@@ -1,0 +1,120 @@
+/* The Commands page and the touch buttons (controls.js). Colours come from the menu: --paper and --gold in title.css. */
+#menu .note{display:none!important}
+#menu .ways button{min-height:0;text-shadow:none}
+#menu .ways .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 .55em;font-size:.86em}
+#menu .ways .row>span{min-width:4.2em;color:#b9c8e6}
+#menu .ways .tabs{margin-bottom:.9em;font-size:1em}
+#menu .ways .pick{min-height:max(36px,2em);padding:0 .7em;border-radius:5px;background:#173463;color:#fff4df}
+#menu .ways .pick.on{box-shadow:inset 0 0 0 2px var(--gold,#ffca73);color:var(--gold,#ffca73)}
+#menu .ways .pick:hover,#menu .ways .key:hover{background:#234a87;color:#fff4df}
+#menu .ways .key{display:inline-grid;place-items:center;min-width:2em;height:2em;padding:0 .5em;background:#173463;color:#fff4df;border:1px solid #849bbe;border-bottom-width:3px;border-radius:5px}
+#menu .ways .key.lit{background:var(--gold,#ffca73);color:#122446;border-color:#c88742}
+#menu .ways button:focus-visible{outline:3px solid var(--gold,#ffca73);outline-offset:2px}
+#menu .ways .arrows .key:first-child{grid-column:2}
+#menu .ways .arrows .key:nth-child(2){grid-column:1}
+#menu .ways .row>.cannot{min-width:0}
+#menu .ways dl+.row{margin-top:.8em}
+#menu .ways dl{gap:.4em 1.1em}
+#menu .ways .arrows{gap:4px}
+#menu .ways .arrows .key{font-family:system-ui,sans-serif;height:1.75em}
+#menu .ways dt{white-space:nowrap}
+#menu .ways kbd{padding:0 .5em}
+#menu .ways .icon svg{width:1.2em;height:1.2em}
+#menu .ways svg,#touch svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#menu .ways .tell{margin:.2em 0 .7em;font-size:.86em;color:#b9c8e6}
+#menu .view[data-view=commands]{padding-block:12px;overflow:auto}
+html[data-title] .view[data-view=commands] .sheet{max-width:32em}
+#board #padhelp{display:block}
+#soundtip{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:6px;background:#0a1f4ae0;color:#ffedcc;font:700 16px/1.3 "Nunito Sans",system-ui,sans-serif;pointer-events:none}
+
+/* a phone held upright: the page is drawn sideways, with a small animation on top that asks to turn it */
+html.turned,html.turned body{overflow:hidden}
+html.turned body{position:fixed;left:0;top:0;margin:0;width:var(--long);height:var(--short);transform-origin:0 0;transform:translateX(var(--short)) rotate(90deg)}
+#sideways{position:fixed;z-index:97;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 9%);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 18px 12px;border-radius:18px;background:#081a40b8;color:#ffedcc;font:700 16px/1.2 "Nunito Sans",system-ui,sans-serif;white-space:nowrap;pointer-events:none;-webkit-user-select:none;user-select:none}
+#sideways[hidden]{display:none}
+#sideways svg{width:104px;height:104px;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#sideways .arc{stroke:#ffca73;stroke-width:4;animation:sideways-arc 2.6s ease-in-out infinite}
+#sideways .phone{animation:sideways-turn 2.6s cubic-bezier(.6,0,.2,1) infinite}
+#sideways .phone>rect{fill:#0b1836;stroke:#ffedcc;stroke-width:4}
+#sideways .scene{stroke:none;animation:sideways-light 2.6s ease-in-out infinite}
+#sideways .scene>rect{fill:#8fc4e8}
+#sideways .scene circle{fill:#ffe3a1}
+#sideways .scene .far{fill:#4d8f9c}
+#sideways .scene .near{fill:#2c5f56}
+#sideways .scene .her{stroke:#fff4df;stroke-width:2.4}
+@keyframes sideways-turn{0%,18%{transform:rotate(0)}52%,90%{transform:rotate(-90deg);opacity:1}100%{transform:rotate(-90deg);opacity:0}}
+@keyframes sideways-light{0%,30%{opacity:.3}56%,100%{opacity:1}}
+@keyframes sideways-arc{0%,10%{opacity:.2}34%{opacity:1}60%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#sideways .phone{animation-timing-function:step-end}#sideways .arc{animation:none}}
+
+/* touch: faint until a finger is on it */
+html[data-controls=touch],html[data-controls=touch] body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html[data-controls=touch] #game,html[data-controls=touch] #menu{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#game{touch-action:none}
+#touch{--s:clamp(50px,15vmin,66px);--right:calc(env(safe-area-inset-right,0px) + 28px);--low:calc(env(safe-area-inset-bottom,0px) + 26px);position:absolute;inset:0;color:#fff6dc;touch-action:none;font:700 11px/1 "Nunito Sans",system-ui,sans-serif}
+#touch>*{position:absolute;touch-action:none}
+#touch small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font-size:13px;font-style:normal;text-shadow:0 1px 3px #0b1622,0 0 6px #0b1622;pointer-events:none}
+#touch .walk{left:0;bottom:0;width:46%;height:78%}
+#touch .base{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;border:2px solid #fff6dc59;background:#13202c2e;left:calc(env(safe-area-inset-left,0px) + 88px);top:calc(100% - var(--low) - 52px);opacity:.6}
+#touch .base::before,#touch .base::after{content:"";position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;border:solid #fff6dc;border-width:2px 0 0 2px;opacity:.8}
+#touch .base::before{left:10px;transform:rotate(-45deg)}
+#touch .base::after{right:10px;transform:rotate(135deg)}
+#touch .base b{position:absolute;inset:29px;border-radius:50%;background:#fff6dc52;border:1.5px solid #fff6dc8c}
+#touch .on .base{opacity:1}
+#touch button{--d:var(--s);display:grid;place-items:center;width:var(--d);height:var(--d);border-radius:50%;border:2px solid #fff6dc73;background:#13202c4d;color:inherit;opacity:.8;padding:0;outline:0;transition:opacity .15s}
+#touch button[hidden]{display:none}
+#touch button svg{width:46%;height:46%;pointer-events:none}
+#touch button.on{opacity:1;background:#ffd24a8c}
+#touch [data-code=Arrow]{--d:calc(var(--s)*1.6);right:var(--right);bottom:var(--low)}
+#touch [data-code=Arrow].empty{opacity:.35}
+#touch [data-code=KeyW]{--d:calc(var(--s)*1.2);right:calc(var(--right) + var(--s)*1.6 + 18px);bottom:var(--low)}
+#touch [data-code=Space]{right:calc(var(--right) + var(--s)*.3);bottom:calc(var(--low) + var(--s)*1.6 + 30px)}
+#touch [data-code=KeyE]{--d:calc(var(--s)*1.2);right:calc(var(--right) + var(--s)*1.6 + 18px);bottom:calc(var(--low) + var(--s)*1.2 + 36px);opacity:1;border-color:#ffd24a;color:#ffd24a;background:#13202c99}
+/* simple: one big button, and the rest of the right side to swipe */
+html[data-touch=simple] #touch :is([data-code=Arrow],[data-code=KeyW],[data-code=Space],[data-code=KeyE]),html:not([data-touch=simple]) #touch :is(.big,.swipe){display:none}
+#touch .swipe{right:0;bottom:0;width:50%;height:82%}
+#touch .swipe small{left:auto;right:calc(var(--right) + var(--s)*2.1 + 22px);top:auto;bottom:calc(var(--low) + var(--s)*.6);margin:0;transform:none;white-space:nowrap;opacity:.85}
+#touch .swipe small::before{content:"‹  ";font-size:18px}
+#touch .swipe small::after{content:"  ›";font-size:18px}
+#touch .big{--d:calc(var(--s)*2);right:var(--right);bottom:var(--low)}
+#touch .big svg{width:40%;height:40%}
+#touch .big small{white-space:nowrap}
+#touch .big[data-does=jump] .use,#touch .big:not([data-does=jump]) .jump{display:none}
+#touch .big:not([data-does=jump]){opacity:1;border:2px solid #ffd24a80;color:#ffd24a;background:none;box-shadow:none} /* only the symbol is yellow, so the world behind stays in view (Arnaud, 26 December 2026) */
+#touch .big .use{overflow:visible;stroke:#13202c;stroke-width:3;stroke-linejoin:round;paint-order:stroke} /* a dark edge, to read it on light grass and at night */
+#touch .big:is([data-does=pay],[data-does=take]) small{color:#ffe9a8}
+#touch .big::before{content:"";position:absolute;inset:-12px;border-radius:50%}
+#touch .big:not([data-does=jump])::before{inset:-34px} /* a finger beside it counts too */
+#touch .big:not([data-does=jump]).on{background:#ffd24a26;border-color:#ffd24a;transform:scale(.95)}
+#touch .wheel{position:absolute;inset:-26px;border-radius:50%;border:2px solid #fff6dc73;background:#13202c40;opacity:0;pointer-events:none}
+#touch .drag .wheel{opacity:1}
+#touch .wheel s{position:absolute;inset:0}
+#touch .wheel s::after{content:"";position:absolute;right:7px;top:50%;width:8px;height:8px;margin-top:-4px;border:solid #fff6dc;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#touch .wheel::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 67.5deg,#ffd24ac0 45deg,#0000 0);transform:rotate(var(--turn,0deg));-webkit-mask:radial-gradient(circle closest-side,#0000 62%,#000 63%);mask:radial-gradient(circle closest-side,#0000 62%,#000 63%)}
+#touch .drag svg{transform:rotate(calc(var(--turn,0deg) + 45deg))}
+#touch [data-code=Escape]{--d:44px;top:calc(env(safe-area-inset-top,0px) + 4px);left:calc(50% - 22px);border-color:#0000;background:none;opacity:.6}
+@media(max-aspect-ratio:1/1){#touch{--low:calc(env(safe-area-inset-bottom,0px) + 48px)}#touch .walk{height:50%}} /* held upright: a little higher, where the thumbs are */
+@media(max-height:520px){#menu .view[data-view=commands] .sheet{font-size:15px}#menu .view[data-view=commands] h2{display:none}#menu .view[data-view=commands] .sheet dl{gap:.35em 1em}}
+
+/* a phone: no zoom by pinching or tapping twice (lists still scroll), the full screen button, and what an iPhone can do instead */
+html[data-phone]{background:var(--deep,#0a1f4a)}
+html[data-phone]:not(.turned) body{position:fixed;left:0;top:0;margin:0;width:var(--short);height:var(--long);transform:translateZ(0)} /* its size comes from the window: an iPhone lays the page out late after a turn */
+html[data-phone],html[data-phone] *{touch-action:pan-x pan-y}
+html[data-phone] body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#game *{touch-action:none}
+[data-fill]{position:absolute;width:48px;height:48px;padding:0;display:grid;place-items:center;border:0;background:none;color:inherit}
+[data-fill][hidden]{display:none}
+[data-fill] svg{width:26px;height:26px}
+#menu [data-fill]{right:68px;bottom:16px}
+#touch>button[data-fill]{width:44px;height:44px;border:0;background:none;top:calc(env(safe-area-inset-top,0px) + 4px);left:calc(50% + 30px);opacity:.75;filter:drop-shadow(0 1px 2px #0b1622)}
+#homecard{position:fixed;inset:0;z-index:98;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 24px;overflow:auto;background:#081a40f2;color:#ffedcc;font:700 17px/1.35 "Nunito Sans",system-ui,sans-serif}
+#homecard h2{margin:0;font:600 26px/1.15 Cinzel,Georgia,serif;color:#fff4df}
+#homecard p,#homecard ol{margin:0;max-width:30em}
+#homecard ol{padding-left:1.4em;display:grid;gap:6px}
+#homecard button{min-height:46px;padding:0 26px;margin-top:6px;border:0;border-radius:6px;background:#ffca73;color:#1a2748;font:700 18px/1 "Nunito Sans",system-ui,sans-serif}
+/* opened from an iPhone's Home Screen: clear of the camera and the round corners */
+#edges{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+html[data-covers] #menu .mute{right:calc(env(safe-area-inset-right,0px) + 16px)}
+html[data-covers] #menu [data-fill]{right:calc(env(safe-area-inset-right,0px) + 68px)}
+html[data-covers] #menu .dev-open{left:calc(env(safe-area-inset-left,0px) + 16px)}
+html[data-covers] #panel{padding-left:calc(env(safe-area-inset-left,0px) + 24px);padding-right:calc(env(safe-area-inset-right,0px) + 24px)}

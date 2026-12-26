@@ -1,0 +1,9 @@
+// Finds names that nobody defines, in one built level:  node tests/names.js build/01   (needs eslint and globals: npm i --prefix /tmp/lint eslint globals)
+'use strict';
+const fs = require('fs'), path = require('path'), at = process.env.LINT || '/tmp/lint/node_modules', {Linter} = require(at + '/eslint'), espree = require(at + '/espree'), G = require(at + '/globals'), dir = process.argv[2];
+const classic = [...fs.readFileSync(path.join(dir, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), known = {...G.browser, ...G.es2025};
+const names = p => p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(q => names(q.value || q.argument)) : p.type === 'ArrayPattern' ? p.elements.filter(Boolean).flatMap(names) : p.type === 'AssignmentPattern' ? names(p.left) : p.type === 'RestElement' ? names(p.argument) : [];
+for (const f of classic) for (const s of espree.parse(fs.readFileSync(path.join(dir, f), 'utf8'), {ecmaVersion: 'latest'}).body) { if (s.type === 'FunctionDeclaration') known[s.id.name] = true; if (s.type === 'VariableDeclaration') for (const d of s.declarations) for (const n of names(d.id)) known[n] = true; if (s.type === 'ClassDeclaration') known[s.id.name] = true; }
+const all = fs.readdirSync(dir, {recursive: true}).filter(f => f.endsWith('.js') && !/^(vendor)\//.test(f)); for (const f of all) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/window\.(\w+) \|?\|?= /g)) known[m[1]] = true;
+let bad = 0; for (const f of all) for (const m of new Linter().verify(fs.readFileSync(path.join(dir, f), 'utf8'), {languageOptions: {ecmaVersion: 'latest', sourceType: classic.includes(f) ? 'script' : 'module', globals: known}, rules: {'no-undef': 'error', 'no-const-assign': 'error', 'no-dupe-keys': 'error'}})) { bad++; console.log(`${f}:${m.line}:${m.column} ${m.message}`); }
+console.log(bad ? `${bad} problems` : 'every name is defined'); process.exit(bad ? 1 : 0);

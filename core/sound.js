@@ -1,0 +1,55 @@
+// The sounds of the level. The rules only know small beeps: those are switched off here, and the real sounds are played by watching what changed since the last frame.
+import {createSounds} from './sounds/sounds.js';
+import * as OWN from './own.js';
+export const sound = {get box() { return box; }}; let eyeVoice = null, box = null, was = null, loops = {}, draw = null, steps = 0, asked = {};
+const HEAR = 520; // how far away something can still be heard, in rules px
+const at = (name, x = p.x, gain = 1, o = {}) => { const d = x - p.x, far = Math.abs(d) / HEAR; if (!box || !soundOn || far > 1) return null; if (window.KEEP) (window.heard ||= {})[name] = (window.heard[name] || 0) + 1; return box.play(name, {pan: Math.max(-0.8, Math.min(0.8, d / 420)), gain: gain * (1 - far) ** 1.4, ...o}); };
+const loop = (name, gain, o) => { if (gain > 0.02 && soundOn) { loops[name] ? loops[name].gain(gain) : loops[name] = box.play(name, {gain, fade: 0.6, ...o}); if (!box.list[name] || !loops[name].stop) delete loops[name]; } else if (loops[name]) { loops[name].stop(0.5); delete loops[name]; } };
+// The beeps of the rules become notes for hear(): asked.name = how often since the last frame.
+window.tone = () => {}; for (const k of Object.keys(sfx)) sfx[k] = () => { asked[k] = (asked[k] || 0) + 1; };
+export async function startSounds(audio) { if (!box) { box = await createSounds(audio, {gain: 0.5, base: new URL('./sounds/', import.meta.url).href}); } }
+const see = () => ({trip: trip && (trip.mode === 'go' && trip.t > 0.62 ? 'in' : trip.mode), hp: p.hp, orb: orb.mode, arrows: p.arrows, ground: p.ground, vy: p.vy, dodge: p.dodge > 0, missed: p.missed > 0, aim: !!p.aim, coins: run.coins, state, part: clock.part, stage: town.stage, build: town.build, hall: town.hall.hp, open: rifts.filter(r => r.open).length, riftHp: rifts.map(r => r.hp), units: units.length, folk: folk.length, jobs: jobs.length, cut: trees.map(t => t.cut), doors: town.walls.map(w => !!w.open), chests: chests.filter(c => c.open).length, purse: folk.map(f => f.job === 'farmer' ? f.coins || 0 : 0),
+  follow: units.some(u => u.follow), waves: waves.length, rocks: rocks.length, own: OWN.seeBoss?.(), embers: embers.length, mobs: new Set(mobs), walls: town.walls.map(w => w.hp), boss: {mode: boss.mode, hits: boss.hits, phase: boss.phase, shut: boss.shut > 0 && !(boss.open > 0), arm: boss.arm, onTop: boss.onTop, fires: rocks.filter(r => r.fire).length, step: Math.floor(boss.step * 0.05 / 2.6), hp: boss.hits, awake: awake(), slammed: boss.slammed > 0}, stuck: arrows.filter(a => a.mode === 'stuck' || a.mode === 'planted').length, foeShots: shots.filter(s => !s.ally).length, allyShots: shots.filter(s => s.ally).length, bolts: shots.filter(s => s.pierce).length});
+const known = new WeakMap();
+// The catapult, its fire and the mounted knights (rules/siege.js). The moments fit the moves of the models.
+const nearby = (list, reach = HEAR) => list.reduce((a, o) => Math.max(a, (1 - Math.min(1, Math.abs(o.x - p.x) / reach)) ** 1.4), 0);
+function siege() {
+  if (stand && !stand.gone) {
+    const Q = stand, k = known.get(Q) || {}, puts = Q.clip === 'stack' ? piled() : 0, again = Q.clip !== k.clip || Q.t < k.t; known.set(Q, {clip: Q.clip, t: Q.t, puts, lit: Q.lit});
+    if (again && Q.clip === 'loose') at('siege-fire', Q.x, 0.8); if (again && Q.clip === 'load') at('siege-load', Q.x, 0.7); if (puts > (k.puts || 0)) at('siege-stack', Q.x, 0.8); if (Q.lit !== null && (k.lit ?? null) === null) { if (Q.from < SIEGE.pile) setTimeout(() => at('siege-light-fast', Q.x, 0.9), 450); else at('siege-light', Q.x, 0.9); }
+  }
+  for (const h of hits) if (!known.has(h)) { known.set(h, 1); at('siege-stone-hit', h.x, 0.8); } for (const f of fires) if (!known.has(f)) { known.set(f, 1); at('siege-burst', f.x, 0.9); } loop('siege-burn-loop', state === 'play' ? nearby(fires.filter(f => f.age > 0.4 && f.age < SIEGE.fire - 0.6)) * 0.8 : 0);
+  let caught = 0; for (const m of mobs) { const on = m.fire > 0; if (on && !burning.has(m) && caught++ < 2) at('siege-catch', m.x, 0.6); on ? burning.add(m) : burning.delete(m); }
+  const riders = units.filter(u => u.kind === 'rider'); for (const u of riders) { const k = known.get(u) || {}; known.set(u, {strike: u.strike}); if (u.strike > 0 && !(k.strike >= u.strike)) setTimeout(() => at('rider-strike', u.x, 0.8), 118); }
+  const charge = nearby(riders.filter(u => u.mode === 'charge')), ride = nearby(riders.filter(u => u.mode === 'go')); loop('rider-gallop-loop', state === 'play' ? Math.max(charge, ride * 0.7) * 0.7 : 0); loops['rider-gallop-loop']?.rate?.(charge ? 1 : 0.913);
+}
+const burning = new WeakSet();
+export function hear(dt) {
+  if (!box || window.hush) { asked = {}; was = null; window.hush = false; return; } const a = asked, now = see(), o = was; asked = {}; was = now; if (!o || state === 'ready' || state === 'paused') { for (const k in loops) loop(k, 0); eyeVoice?.stop(0.2); eyeVoice = null; return; }
+  const day = clock.part === 'day' || clock.part === 'dusk'; loop('day-loop', state === 'play' && day ? 0.35 : 0); loop('night-loop', state === 'play' && !day ? 0.4 : 0);
+  // Sella
+  if (now.aim && !o.aim && p.arrows) draw = at('bow-draw', p.x, 0.5); if (a.shoot) { draw?.stop(); draw = null; at('bow-shot', p.x, 0.9); } if (a.empty) at('no-arrows', p.x, 0.7); if (a.short) at('buy-fail', p.x, 1.1); if (a.bought) at('buy-done', p.x, 1); if (a.jump) at(o.ground ? 'jump' : 'double-jump', p.x, 0.6); if (a.dodge) at('dodge', p.x, 0.8);
+  if (now.missed && !o.missed) at('catch-miss', p.x, 0.6); if (a.caught && now.boss.hits === o.boss.hits) { at('arrow-catch'); at('catch-chime', p.x, 0.8); } if (a.hurt && state !== 'dead') at('hurt'); if (now.state === 'dead' && o.state !== 'dead') at('sella-down'); if (now.hp > o.hp && o.state === 'play') at('heal', p.x, 0.8);
+  if (now.ground && !o.ground && o.vy > 160) at('land', p.x, Math.min(1, o.vy / 500)); if (p.ground && Math.abs(p.vx) > 20) { steps += Math.abs(p.vx) * dt * 0.05; if (steps > 1.05) { steps = 0; at(inTown(p.x) && Math.abs(p.x) < 4000 && town.stage > 1 || p.y < 300 ? 'step-stone' : inTown(p.x) && town.stage === 1 ? 'step-wood' : 'step-grass', p.x, 0.35); } } else steps = 0.8;
+  if (now.arrows > o.arrows && a.pick) at('arrow-pickup', p.x, 0.6); if (now.stuck > o.stuck) { const q = arrows.filter(e => e.mode === 'stuck' || e.mode === 'planted').at(-1); at('arrow-ground', q?.x, 0.55); } if (a.block) at(awake() && Math.abs(boss.x - p.x) < 260 ? 'boss-armour' : 'arrow-blocked', p.x, 0.8);
+  if (now.coins > o.coins) at('coin', p.x, 0.7); if (now.coins < o.coins && a.coin) { const n = Math.min(6, o.coins - now.coins); for (let i = 0; i < n; i++) setTimeout(() => at('coin-pay', p.x, 1), i * 85); } if (now.chests > o.chests) at('chest'); else if (a.loot && now.open === o.open) at('loot');
+  // the town
+  if (now.jobs > o.jobs) { const x = jobs.at(-1)?.x; setTimeout(() => at('build-start', x, 0.6), a.bought ? 450 : 0); } let blows = 0; for (const f of folk) { if (f.hits > (known.get(f) || 0)) { blows++; if (f.mode === 'chop') at('tree-chop', f.x, 0.9); else at('hammer', f.x, 0.75); } known.set(f, f.hits || 0); } if (a.hammer && !blows && now.jobs === o.jobs) at('hammer', 0, 0.45); // each builder's own blow, when it lands
+  if (now.stage > o.stage) at('build-start'); if (o.build > 0 && now.build <= 0) at('town-grow', 0, 1); if (a.build && now.stage === o.stage) at('build-done', p.x, 0.8); now.cut.forEach((c, i) => { if (c && !o.cut[i]) at('tree-fall', trees[i].x, 1); });
+  if (now.units > o.units) { const u = units.at(-1); at('recruit', u.x, 0.9); if (u.kind === 'rider') setTimeout(() => at('rider-bought', u.x, 0.8), 650); } siege(); if (now.folk > o.folk) at('villager-join', p.x, 0.8); if (now.folk === o.folk) folk.forEach((f, i) => { if (now.purse[i] > o.purse[i]) at('crop', f.x, 0.6); });
+  if (a.slash) { const u = units.filter(u => u.mode === 'slash').sort((x, y) => Math.abs(x.x - p.x) - Math.abs(y.x - p.x))[0]; if (u) at('enemy-swing', u.x, 0.45); }
+  if (now.allyShots > o.allyShots && a.troop) { const s = shots.filter(s => s.ally).at(-1); at('troop-shot', s.x, 0.5); }
+  town.walls.forEach((w, i) => { if (w.open && !o.doors[i]) at('bow-draw', w.x, 0.55); if (!w.open && o.doors[i] && w.hp > 0) at('arrow-ground', w.x, 0.4); if (w.hp < o.walls[i]) at(w.hp <= 0 ? 'wall-break' : 'wall-hit', w.x, 0.8); }); if (now.hall < o.hall) at('hall-hit', p.x, 0.8);
+  // the travel portal (ElevenLabs, asked by Arnaud, 2026-12-25): the door opens, you step through while the light grows, it shuts behind you at the other end
+  if (now.trip !== o.trip && now.trip) at({go: 'gate-open', in: 'gate-enter', back: 'gate-arrive'}[now.trip], p.x, 1);
+  if (now.part !== o.part) { if (now.part === 'night') at('night-falls'); if (now.part === 'day') at('dawn'); } else if (a.horn && !a.kill) at('raid-horn');
+  // enemies
+  let wings = 0; for (const m of mobs) { const k = known.get(m) || {}, T = MOBS[m.kind]; known.set(m, {mode: m.mode, hp: m.hp, run: m.walked || 0, hop: m.hop, holds: m.holds}); if (!o.mobs.has(m)) at('enemy-spawn', m.x, 0.5); if (m.mode !== k.mode && k.mode) { if (m.mode === 'warn' || m.mode === 'aim') at('enemy-warn', m.x, 0.8); if (m.mode === 'act') at({leap: 'enemy-leap', swing: 'enemy-swing', sting: 'enemy-dart', charge: 'enemy-charge', slam: 'enemy-slam', lob: 'enemy-lob'}[T.does], m.x, 0.8); }
+    if (m.hp < k.hp) at('enemy-hurt', m.x, 0.7); if (m.hop !== k.hop) at('dodge', m.x, 0.6); if (m.holds && !k.holds) at('arrow-catch', m.x, 0.8); if (T.flies) wings = Math.max(wings, 1 - Math.abs(m.x - p.x) / 300); else if (Math.floor((m.walked || 0) / 0.6) !== Math.floor((k.run || 0) / 0.6) && Math.abs(m.x - p.x) < 200) at('enemy-step', m.x, 0.22); }
+  for (const m of o.mobs) if (m.dead && !mobs.includes(m)) { at('arrow-hit', m.x, 0.6); at(MOBS[m.kind].hp > 3 ? 'enemy-death-big' : 'enemy-death', m.x, 0.8); } loop('enemy-wings-loop', state === 'play' ? wings * 0.35 : 0); if (now.foeShots > o.foeShots) at('enemy-dart', shots.filter(s => !s.ally).at(-1)?.x, 0.6); if (now.embers < o.embers) at('seed-burst', p.x, 0.5);
+  // the Eye: made of sounds the level already has, played at another speed
+  if (orb.mode !== o.orb && o.orb) { const x = orb.x + Math.max(-300, Math.min(300, p.x - orb.x)); eyeVoice?.stop(0.25); eyeVoice = null; const name = {wake: 'eye-wake', charge: 'eye-charge', fire: 'eye-beam', spent: 'eye-spent', dark: 'eye-dark', idle: o.orb === 'spent' && 'eye-ready'}[orb.mode], v = name && at(name, x, 1); if (orb.mode === 'fire') eyeVoice = v; }
+  if (orb.mode === 'spent' && orb.t > 0.5 && !eyeVoice) eyeVoice = at('eye-refill', orb.x, 1) || (Math.abs(orb.x - p.x) > HEAR ? null : {stop() {}}); // only near it
+  rifts.forEach((r, i) => { if (Math.ceil(r.hp * 6) < Math.ceil(o.riftHp[i] * 6)) at('rift-hit', r.x, 0.6); }); if (now.open < o.open) at('rift-close');
+  OWN.hearBoss?.({now, o, a, at, loop, loops}); // the boss
+}

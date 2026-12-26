@@ -1,0 +1,37 @@
+# Elevenfold
+
+A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
+
+    node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
+    npx serve build/01           # any web server will do
+
+| folder | what is in it |
+|---|---|
+| `core/` | the rules (economy, city, waves, the Eye, travel portals, catapult and knights, loot, Sella's moves), the picture, sounds, controls, menu, the recorder, shared models |
+| `levels/NN/` | the level's numbers, monsters, boss, land, words, music and models. `level.json` names its page title and its scripts |
+| `tools/` | putting a level together |
+| `tests/` | see below |
+| `before-core/` | the code of all 12 levels as it was before the core, to compare with |
+
+A level never replaces a file of the core: the build stops if both have the same path. What a level does differently it says in its `LEVEL` object (`levels/NN/rules/level.js`) or in the files below. If a level needs something the core doesn't ask for yet, add the question to the core, with today's behaviour as the answer when a level says nothing.
+
+## What a level brings
+
+- `rules/level.js`, read right after `core/rules/data.js`: `WORLD`, `LINES`, `RIFTS`, `FARMS` and the other places, `MOBS`, `WILD` and `NIGHT` (who comes, and how many), `BEST` and `LUCK` (how good the loot gets), `LEVEL`, `TUNE.boss`.
+- its own rules, named in `level.json` under `rules` (after the core's rules, before the developer menu) or `late` (last). They hold the boss: `GOLEM` (its measures), `calmBoss`, `wakeBoss`, `stepBoss`, `roamFrom`, `footholds`, `arrowMeetsBoss`.
+- `own.js`: `MUSIC`, and if wanted `createGoal`, `seeBoss` and `hearBoss` (its sounds).
+- `view/areas.js` and `view/world.js` (the land), `view/foes.js` (the monsters), `view/level.js` (`createLevel`: the boss and everything else only this level shows).
+
+### LEVEL
+`number`, `name`, `boss`, `hits` (hits per part of the fight), `how`, `wake`, `way`, `done` (words), `ways`, `siege`, `merchant` (where things stand), `vistas` (no trees there), `quiet`, `wet`, `dry` (animals, fishing), `nights`, `places`, `fights` (developer menu).
+
+Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `ending`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
+
+## Tests
+
+| command | what it proves |
+|---|---|
+| `tests/same.sh OLD NEW seeds=3 seconds=40 games=1` | two builds play exactly the same: every scene and whole games with the same random numbers |
+| `tests/same-pictures.sh OLD NEW` | they look the same |
+| `node tests/same-sounds.js OLD NEW` | they sound the same |
+| `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |

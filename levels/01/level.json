@@ -1,0 +1,17 @@
+{
+  "title": "Elevenfold, level 1: Glasshouse gardens",
+  "search": "Elevenfold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Farms pay for walls, towers and soldiers, two monster portals block the road, and the Eye on the last wall shoots monsters, closes portals and wakes the sleeping boss. Nights grow until a wall stands in every garden.",
+  "loading": "Growing the garden",
+  "styles": [
+    "goal/goal.css"
+  ],
+  "rules": [
+    "rules/bossmoves.js",
+    "rules/globe.js",
+    "rules/house.js",
+    "rules/port.js"
+  ],
+  "late": [
+    "elf/tips.js"
+  ]
+}

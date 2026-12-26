@@ -1,0 +1,30 @@
+// The end of level 1 (Arnaud, 2026-12-25: "the boss could die transforming as a zeppelin port, and a zeppelin is coming to take you to the castle and you see it flying").
+// The fallen boss turns into a port: four steps and a deck. A zeppelin comes down from the castle and lets its gangway down. Walk to it and it takes you up (state 'ending'; the film is view/ending/film.js).
+// Numbers in rules px and seconds. The view reads PORT, gate and air.
+const PORT = {change: 8, from: 0.44, to: 0.72, left: 230, wide: 40, steps: 4, rise: 24, deck: 200, board: 30, calls: 0.6, coming: 11, door: 1.6, going: 43, enter: 1.6, rest: 1.6}; // from, to: the part of the change in which stairs and deck come up; left: how far the first step stands left of the boss; board: the gangway, right of its middle; calls: when in the change the zeppelin sets out; enter: the last seconds of going, when we follow Sella through the castle's door as we came into the level from the title screen; rest: the light and the last of the vibration, before the panel comes
+let air = null; // the zeppelin: {t: seconds since it set out, ready: gangway is down, skip: you asked to skip the flight}
+const portGrown = () => 1 - boss.crumble / PORT.change, portRise = (k = portGrown()) => { const v = clamp((k - PORT.from) / (PORT.to - PORT.from), 0, 1); return v * v * (3 - 2 * v); };
+function makePort() {
+  const x0 = boss.x - PORT.left, P = PORT, steps = [...Array(P.steps + 1)].map((_, i) => ({x: x0 + i * P.wide, y: GROUND_Y, high: (i + 1) * P.rise, w: i < P.steps ? P.wide : P.deck, h: 12, stair: true, solid: true}));
+  air = null; gate = {x: boss.x + P.board, y: GROUND_Y - (P.steps + 1) * P.rise, steps, foot: x0, up: false, lift: false, open: false};
+}
+// Stairs and deck come up out of the ground and carry whoever stands there.
+function stepPort(dt) {
+  const r = portRise(), last = gate.steps.at(-1); if (globe?.storm) globe.storm = Math.max(0, globe.storm - dt * 0.6); // the wind of the fight dies down
+  if (r > 0 && !gate.up) { gate.up = true; buildLand(); }
+  if (gate.up && !gate.firm) {
+    for (const s of gate.steps) s.y = GROUND_Y - s.high * r;
+    const s = gate.steps.find(s => p.x > s.x - 5 && p.x < s.x + s.w + 5); if (s && p.y >= s.y - 0.5) { p.y = s.y; p.vy = Math.min(0, p.vy); p.ground = p.vy === 0; p.on = s; }
+    if (r === 1) gate.firm = true;
+  }
+  if (portGrown() >= PORT.calls) { air ||= {t: 0, ready: false, skip: false, entered: false}; air.t += dt; }
+  if (air && !air.ready && air.t > PORT.coming + PORT.door) air.ready = gate.open = true;
+  if (gate.open && p.ground && Math.abs(p.x - gate.x) < 16 && p.y < last.y + 3) { state = 'ending'; ending = 0; air.from = p.x; p.vx = p.vy = 0; held.clear(); }
+}
+// The flight. Any key for jumping, paying or shooting goes straight to the castle's door.
+function stepFlight(dt) {
+  now += dt; ending += dt; air.t += dt; const door = PORT.going - PORT.enter; if (air.skip) ending = Math.max(ending, door);
+  if (ending >= door && !air.entered) { air.entered = true; window.throughPortal?.(); window.feel?.('enter'); }
+  if (ending >= PORT.going + PORT.rest && state === 'ending') { state = 'won'; won(); }
+}
+addEventListener('keydown', e => { if (state === 'ending' && ending > 1.5 && !air.skip && /^(KeyW|KeyE|Space|Enter|Escape|Arrow\w+)$/.test(e.code)) air.skip = true; });
