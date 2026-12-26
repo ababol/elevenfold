@@ -375,7 +375,7 @@ function shoot({x, y}) {
   sfx.shoot();
 }
 function hurtPlayer(from, by) {
-  if (p.safe > 0 || p.hurt > 0 || state !== 'play') return false;
+  if (p.safe > 0 || p.hurt > 0 || state !== 'play' || bossFell() && (!gate || boss.crumble > 0 && !gate.open) /* nobody is hurt while the beaten boss turns into the way out */) return false;
   window.feel?.('hurt'); p.hurt = 1; p.vx = Math.sign(p.x - from || 1) * 190; p.vy = -170; p.dodge = 0; p.jumps = Math.max(p.jumps, 1); hit(0.09, 5); // a second jump pressed at the moment of the hit isn't lost
   if (K.thunder) for (const m of [...mobs]) if (Math.hypot(m.x - p.x, m.y - p.y) < K.thunder) { damage(m, 1, p.x); m.mode = 'stun'; m.t = 1; m.vx = Math.sign(m.x - p.x) * 220; m.vy = -160; }
   if (p.shield) { p.shield = false; sfx.block(); say(p.x, p.y - 50, 'Blocked', '#ffd766'); return true; }
