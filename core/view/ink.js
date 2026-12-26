@@ -78,8 +78,8 @@ export class Look {
       // Back lighting is strongest at the thin serrated edges of the large petals.
       float petal=smoothstep(.15,.55,dye.r-dye.g)*smoothstep(2.,6.,dress.y);
       float fold=1.-abs(dot(normal,normalize(vViewPosition)));
-      outgoingLight+=uRimC*vec3(.82,.09,.047)*petal*fold*fold*1.52;
-      outgoingLight*=1.+petal*vec3(.22,-.20,.12);`:''}
+      outgoingLight+=uRimC*vec3(.91,.042,.024)*petal*fold*fold*1.52;
+      outgoingLight*=1.+petal*vec3(.39,-.43,-.24);`:''}
       float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
       outgoingLight += diffuseColor.rgb * vec3(1.13,1.025,.92) * (uFill*${mat.name==='face'?'1.36':'1.92'}+${mat.name==='foe'?'.11':'.195'}+.11*silk*sheen)+uRimC*sheen*${mat.name==='foe'?'.125':'.095'}; // as the townspeople have it, so her face is never black
       ${mat.name==='face'?`

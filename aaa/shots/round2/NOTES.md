@@ -21,3 +21,19 @@ Review 2 • Reduced the blue mist, preserved green in bright foliage and enlarg
 Review 3 • Broke up the smooth sunset with cirrus, softened the brightest sprays and restored light on low lilies. Kept the courtyard pool calmer than the foreground canal.
 Close checks • 400 × 300 gate, tower, road, forest and Sella pairs. Separate face response avoids classifying cheek colour as leather. Distant grass skips the bend joint and leaves reuse the sun shadow.
 ## Verification
+Final desktop “all” times in ms for 3.4 MP output, original → new
+day4 15.1 → 12.7, forest 16.1 → 12.5, night4 16.1 → 13.7, rift1 20.6 → 17.9, boss2 20.9 → 18.0. All faster, all over 11 ms.
+Three final WebKit phone simulations with identical code. Each triplet is finest / fine / simple. Medians of the three runs, original → new, in ms followed by draw counts.
+Full portal 7.5/7/7.5 → 7/7/6. Draws 190/187/185 → 171/187/178.
+Full city 6/5.5/7 → 5.5/6/5.5. Draws 220/221/219 → 191/188/177.
+Slowed portal 18/18/19 → 19/19.5/19.5. Draws 153/146/146 → 136/132/125.
+Slowed city 20/20.5/20.5 → 19.5/19.5/18.5. Draws 209/207/205 → 179/179/168.
+Largest median paired increase was 13.9%. No median draw count increased. These results do not guarantee the limit on a physical iPhone.
+Run one exceeded 15% in 7 of 12 cases, worst full city finest at 6 → 9 ms. Slowed city with drawing disabled also rose from 2 to 5 ms.
+Run two met the time ceiling but exceeded draws at slowed portal fine (146 → 163) and simple (146 → 153). Run three met both limits in all 12.
+Both nine-scene sets had no shader or page errors. See out/pairs-phone/sheet.jpg and out/pairs-computer/sheet.jpg. Checked both out/motion-{rift1_2,night4_3}.jpg six-frame strips at 4×.
+Rules matched in 384 comparisons and four complete games. Node syntax checks passed. The helper skipped the name check because ESLint was unavailable.
+## Remaining limits
+Desktop redraws the cropped planar mirror every frame. Full-quality phone normally refreshes it every sixth frame, so moving objects can step. Both stagger shadow updates.
+Glass and brass reflect the environment probe. It lacks nearby objects. The directional caster is elevated above the visible disc to clear hills.
+Single-pixel details still shimmer. Wind and particles rely on history rejection without individual velocities. Some clothing and shell distinctions use vertex colour.

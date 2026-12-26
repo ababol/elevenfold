@@ -92,7 +92,7 @@ export function solid(o = {}) {
       #endif
       vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${poolsGLSL}${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
+      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uHouse,uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${poolsGLSL}${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
       float ch(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
       float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
@@ -121,6 +121,23 @@ export function solid(o = {}) {
       if(ki==1||ki==17)outgoingLight+=diffuseColor.rgb*uSunCol*.33*max(vUp,.0);
       if(ki==6)outgoingLight+=diffuseColor.rgb*vec3(.27,.44,.26)*bounce;
       if(ki==3||ki==4||ki==9)outgoingLight+=diffuseColor.rgb*vec3(.44,.357,.22)*bounce;
+      float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+      if(uHouse>0.){
+        float silver=smoothstep(-.2,.88,normal.y-.58*normal.x);
+        outgoingLight+=vec3(.033,.098,.205)*silver*(.12+.78*grazing)*(.12+diffuseColor.g);
+        if(vWP.y<1.6 && vWP.z>-6.){
+          outgoingLight*=mix(vec3(1.),vec3(.5,.71,.83),smoothstep(.16,.59,outgoingLight.g));
+        }
+        if(ki==2||ki==1){
+          // A band of sky reflected across the hammered fire bowl.
+          float skyBand=normal.x+.54-.35*normal.y;
+          outgoingLight+=vec3(.16,.27,.39)*(.12+exp(-51.*skyBand*skyBand)*.85+.68*grazing);
+          outgoingLight+=vec3(.39,.17,.047)*pow(max(0.,normal.x),5.);
+        }
+        vec2 lamp=vWP.xz-vec2(uHouse,-6.);
+        outgoingLight+=vec3(.54,.18,.04)*exp2(-.086*dot(lamp,lamp)-.26*vWP.y*vWP.y)
+          *(.12+diffuseColor.g)*(.12+max(0.,-normal.x));
+      }
       if(ki==15){
         outgoingLight-=totalSpecular*.88;
         float soft=smoothstep(.33,1.16,outgoingLight.g);
@@ -132,16 +149,19 @@ export function solid(o = {}) {
         // Low tufts on the wet stones sit in the bank's shadow.
         if(ki==15)outgoingLight*=mix(vec3(.48,.62,.56),vec3(1.),soak);
         outgoingLight+=soak*diffuseColor.rgb*vec3(.16,.29,.26);
+        if(ki==15)outgoingLight+=soak*diffuseColor.rgb*vec3(.39,.46,.25);
       }
       if(diffuseColor.g>diffuseColor.b*1.7 && diffuseColor.g>.75*diffuseColor.r){
         outgoingLight*=mix(vec3(1.),vec3(.46,.56,.52),smoothstep(.36,.96,outgoingLight.g));
       }
       outgoingLight*=mix(.78,1.,smoothstep(.36,1.,gLight));
-      float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+
       if(uEmber>.01){
         float edgeLight=clamp(.24*vUp+grazing,0.,1.);
         outgoingLight*=mix(vec3(1.),vec3(.66,.65,.82),uEmber);
         outgoingLight+=uEmber*vec3(1.,.345,.088)*(.68*edgeLight+warmSpill(vWP)*.67)*(.14+diffuseColor.rgb);
+        if(diffuseColor.b>diffuseColor.r*1.25 && ki!=15)
+          outgoingLight+=vec3(.034,.17,.36)*uEmber*max(.3,vUp);
         if(ki==11||ki==12||ki==10)outgoingLight*=mix(vec3(1.),vec3(1.76,.85,.39),uEmber);
       }
       if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
@@ -172,7 +192,7 @@ export function leaves(o = {}) {
       #include <alphatest_fragment>
       if(uArea>.5){float aw=arW(vWP.x),an=arN(vWP.x),l=dot(diffuseColor.rgb,vec3(.3,.6,.1)),gr=smoothstep(-.02,.05,diffuseColor.g-max(diffuseColor.b,diffuseColor.r*.92));
        if(an>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.62,.66)*l*1.15+vec3(.006,.012,.03),an*(.25+.6*gr));
-       {float as_=arS(vWP.x),aa=arA(vWP.x);if(as_+aa>.01){float hv=fract(sin(dot(floor(vWP*vec3(.55,.8,.55)),vec3(12.9,78.2,37.7)))*4375.5);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.96,.50,.62),vec3(1.,.80,.84),hv)*(.35+l*1.6),as_*.85);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.72,.16,.05),vec3(1.,.56,.12),hv)*(.25+l*1.7),aa*.92);}}
+       {float as_=arS(vWP.x),aa=arA(vWP.x);if(as_+aa>.01){float hv=fract(sin(dot(floor(vWP*vec3(.55,.8,.55)),vec3(12.9,78.2,37.7)))*4375.5);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.96,.44,.69),vec3(1.,.76,.88),hv)*(.35+l*1.6),as_*.85);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.72,.16,.05),vec3(1.,.56,.12),hv)*(.25+l*1.7),aa*.92);}}
        if(aw>.01)diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.42,.50),vec3(.90,.95,1.),smoothstep(.03,.42,l)),aw*.9);}`)
       .replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'))
       // sunlight that comes through the leaf from behind
@@ -188,19 +208,26 @@ export function leaves(o = {}) {
       vec3 scatter=diffuseColor.rgb*uSunCol;
       outgoingLight*=mix(vec3(.60,.71,.88),vec3(1.12,1.13,1.035),crown);
       if(uHouse>0.){
-        float silver=smoothstep(.15,.95,dot(normal,sv));
-        outgoingLight+=vec3(.047,.16,.49)*silver*silver*crown;
+        float silver=smoothstep(.27,.96,leafUp-.38*normal.x);
+        outgoingLight+=vec3(.064,.173,.35)*silver*silver*crown*(.16+1.-abs(normal.z))*(.2+diffuseColor.g);
+        if(vWP.y<1.5 && vWP.z>-6.)outgoingLight*=vec3(.57,.74,.84);
         vec2 spill=vWP.xz-vec2(uHouse,-6.);
-        outgoingLight+=vec3(.39,.126,.024)*exp2(-.098*dot(spill,spill)-.25*vWP.y*vWP.y)*(.35+crown);
+        outgoingLight+=vec3(.33,.145,.041)*exp2(-.115*dot(spill,spill)-.4*vWP.y*vWP.y)*(.23+crown)*(.09+diffuseColor.g*1.45);
       }
       outgoingLight+=scatter*crown*crown*vec3(.29,.215,.08);
       if(vWP.z>3.){
         float low=1.-smoothstep(-.71,-.47,vWP.y);
-        outgoingLight*=mix(vec3(.46,.59,.56),vec3(.93,1.,.96),low);
+        outgoingLight*=mix(vec3(.46,.59,.56),vec3(1.25,1.4,1.13),low);outgoingLight+=diffuseColor.rgb*vec3(.32,.43,.22)*low;
       }
       // Hold colour in the fine sun-facing sprays of foliage.
       outgoingLight*=1.-.24*smoothstep(.4,1.2,outgoingLight.g);
-      outgoingLight+=vec3(.86,.206,.042)*uEmber*crown*crown*(.035+diffuseColor.g)*(1.-smoothstep(-19.,-2.,vWP.z));
+      if(uEmber>.01){
+        float rim=smoothstep(.45,.95,1.-abs(dot(normal,normalize(vViewPosition))));
+        outgoingLight*=mix(vec3(1.),vec3(.62,1.08,.96),uEmber);
+        outgoingLight+=uEmber*(diffuseColor.rgb*vec3(.065,.195,.095)+vec3(.61,.235,.047)*rim*crown);
+      }
+      float spring=arS(vWP.x);
+      outgoingLight*=mix(vec3(1.),vec3(1.02,.85,1.23),spring);
       outgoingLight*=1./(1.+.26*max(0.,max(outgoingLight.g,outgoingLight.r)-.39));}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'leaf' + tag + still; return m;

@@ -105,7 +105,9 @@ void main(){
   float change=length(c-old)/(.16+length(c));
   float weight=partial?0.:valid*(actor?.42:.55)*(1.-edge*.48)*(1.-mix(.15,.83,smoothstep(.48,2.,speed))*smoothstep(.23,.9,change));
   // Restore detail lost to repeated bilinear reprojection, bounded by the current footprint.
-  vec3 color=mix(clamp(c+(c-mean)*(actor?.15:.34),lo,hi),old,weight);
+  vec3 color=mix(clamp(c+(c-mean)*(actor?.08:.34),lo,hi),old,weight);
+  // Suppress isolated dark samples of the thin animated outline.
+  if(partial||actor)color+=max(vec3(0.),min(min(l,r),min(u,d))-color)*.63;
   // A short centred exposure. Never borrow a bright background for a dark face.
   if(shutter>.0 && !partial && speed>.75 && edge<.2) {
     vec2 delta=travel*px*min(actor?.095:.18,(actor?1.2:2.6)/speed);

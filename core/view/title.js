@@ -29,11 +29,11 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
     for (const k of ['top', 'mid', 'low', 'cloud', 'sunC']) if (m[k]) u[k].value.set(m[k]); if (m.sun) { h.sun.set(m.sun); if (!m.sunC) u.sunC.value.set(m.sun); } if (m.above) h.hemi[0].set(m.above); if (m.below) h.hemi[1].set(m.below); if (m.fog) h.fog.set(m.fog); if (m.dir) h.dir.set(...m.dir).normalize(); if (m.stars != null) u.night.value = m.stars; h.strength = m.strength ?? h.strength; h.power = m.power ?? h.power; h.exposure = m.exposure ?? h.exposure;
     shared.uHouse.value=disc?c.origin+7.05:0;
     if(disc) {
-      h.strength*=1.24;
-      h.hemi[1].multiplyScalar(.69);
+      h.strength*=1.63;
+      h.hemi[1].multiplyScalar(.57);
       lamps[0].intensity=4.65;
       h.dir.subVectors(disc.position,camera.position).normalize();
-      h.light.copy(h.dir); h.light.y=Math.max(.56,h.light.y); h.light.normalize();
+      h.light.copy(h.dir); h.light.y=Math.max(.32,h.light.y); h.light.normalize();
     }
     sky.mirror(scene, 'title' + L.toFixed(1)); scene.environmentIntensity = 0.75;
     shared.uSunDir.value.copy(h.dir); shared.uSunCol.value.copy(h.sun).multiplyScalar(h.strength * 0.3); shared.uNight.value = m.lit ?? clamp(L * 0.8 - 0.35); sun.color.copy(h.sun); sun.intensity = h.strength; hemi.color.copy(h.hemi[0]); hemi.groundColor.copy(h.hemi[1]); hemi.intensity = h.power; scene.fog.color.copy(h.fog); [scene.fog.near, scene.fog.far] = m.mist || [40, 330]; screen.exposure = h.exposure*.78;
