@@ -377,18 +377,60 @@ export function makeChange(T,w,path,uniforms,emit,seam,bones,fins,sail,film) {
   const invertedR=rest(3,'open',1,-1), invertedL=rest(3,'open',-1,-1);
   const dying={neck:line(),face:quat(),cuff:quat()};
   let stoneTime=0, flow=0, stonePath;
+  // Pay the lower strand out into a helix with three front-facing turns.
+  // Keep the material distance of the rest of the train even as the
+  // extra turns change its length. The two ends remain on the live path.
+  const unrolled=line(), spacing=new Float64Array(200), station=new Float64Array(200);
+  let rows=0, hip=0, foot=0;
+  function wind(n,cx,sign) {
+    rows=0;
+    if(stoneTime<=.537)return n;
+    unrolled.save(n);
+    hip=stonePath.dist[sign<0?20:100]/stonePath.length;
+    foot=stonePath.dist[sign<0?35:80]/stonePath.length;
+    const start=min(hip,foot),end=max(hip,foot);
+    rows=188;
+    const lo=Math.round(124*start),hi=lo+64;
+    for(let i=0;i<=rows;i++) {
+      const u=i<lo ? start*i/lo : i>hi ? end+(1-end)*(i-hi)/(rows-hi) : mix(start,end,(i-lo)/64);
+      station[i]=u;
+      const v=unrolled.at(u*unrolled.length,path[i]);
+      if(i>lo && i<hi) {
+        const h=(u-hip)/(foot-hip), angle=5*PI*h;
+        const leave=ease(h,0,.063)*ease(h,1,.941);
+        const arrive=ease(stoneTime,.537+.036*(1-h),.60+.028*(1-h));
+        const seal=ease(stoneTime,.617+.06*(1-h),.687+.054*(1-h));
+        const r=mix(1,.77,seal);
+        v.lerp(d.set(cx+.12+2.10*r*cos(angle),4.21-3.49*h,-.49+1.66*r*sin(angle)),leave*arrive);
+      }
+      if(i) spacing[i]=spacing[i-1]+v.distanceTo(path[i-1]);
+    }
+    return rows;
+  }
+  function materialAt(u) {
+    if(!rows)return u;
+    const x=u*spacing[rows];
+    let i=1,j=rows;
+    while(i<j) { const mid=(i+j)>>1; if(spacing[mid]<x)i=mid+1; else j=mid; }
+    return mix(station[i-1],station[i],(x-spacing[i-1])/max(.000001,spacing[i]-spacing[i-1]));
+  }
   function petrify(l) {
-    const u=l/w.extent;
+    const u=materialAt(l/w.extent);
+    if(rows && u>min(hip,foot) && u<max(hip,foot)) {
+      const h=(u-hip)/(foot-hip);
+      const end=.696+.045*(1-h);
+      return .82*ease(stoneTime,end,end-.061);
+    }
     const tail=ease(u,.72,1);
     const t=sealTime(u,stonePath.at(u*stonePath.length,d));
     const shrink=ease(stoneTime,.18,.57);
-    return 1.15*(1-.59*ease(l,57,73))*(1-shrink*(.26+.2*tail))*ease(stoneTime,t,t-.106);
+    return 1.15*(1-.59*ease(u*w.extent,57,73))*(1-shrink*(.26+.2*tail))*ease(stoneTime,t,t-.106);
   }
   function sealTime(u,v) {
     // At rest each link has a partner in the stone. The step front
     // follows the slope, while the two jambs close up toward the head.
     const step=.534+.023*(v.x+9.9);
-    const arch=.72+.08*ease(v.y,3.8,8)+.065*ease(u,.13,0);
+    const arch=.738+.052*ease(v.y,3.8,8)+.025*ease(u,.13,0);
     return mix(mix(arch,step,ease(v.x,-1.7,-3.63)),.705,ease(u,.72,1));
   }
   function finalRib(l,x,y,z,p,r) {
@@ -447,17 +489,19 @@ export function makeChange(T,w,path,uniforms,emit,seam,bones,fins,sail,film) {
       }
     }
     H.position.copy(path[0]); R.position.copy(path[rim.n]);
-    H.scale=1.18*(1-.23*ease(k,.18,.56))*ease(k,.864,.675);
+    H.scale=1.18*(1-.23*ease(k,.18,.56));
+    H.position.y+=.76*ease(k,.571,.71);
+    H.position.z+=1.84*ease(k,.66,.79);
     R.scale=(1-.48*ease(k,.32,.6))*ease(k,.72,.62);
-    q.setFromAxisAngle(axis.set(0,1,0),sign*mix(1.34,.35,bow));
-    q.multiply(tmp.setFromAxisAngle(axis.set(1,0,0),.17+.31*bow));
+    q.setFromAxisAngle(axis.set(0,1,0),sign*mix(1.34,.02,bow));
+    q.multiply(tmp.setFromAxisAngle(axis.set(1,0,0),.17+.15*bow));
     H.quaternion.copy(start.face).slerp(q,ease(k,.056,.41));
     R.quaternion.copy(start.cuff).slerp(tmp.setFromAxisAngle(axis.set(0,1,0),-sign*1.5),ease(k,.074,.42));
     R.quaternion.premultiply(q.setFromAxisAngle(axis.set(0,0,1),sign*5.4*ease(k,.33,.68)));
     w.jaw=mix(start.jaw,-.12,ease(k,.094,.515))+.3*recoil;
     w.crest=mix(start.crest,0,ease(k,.33,.78));
     w.lid=mix(start.lid,1,ease(k,.02,.254)); f.scowl=0;
-    seam(); emit(rim.n,sign,0,flow); fins.count=blades;
+    seam(); emit(wind(rim.n,cx,sign),sign,0,flow); fins.count=blades;
     uniforms.time.value=k*b.len;
   }
   function play(f,b) {
@@ -503,15 +547,19 @@ function carvings(model) {
   for(let i=0;i<p.count;i++) {
     const r=root(i);
     if(!parts.has(r)) parts.set(r,{parent:model.joints[skin.getX(i)],index:model.joints.length+parts.size,
-      left:Infinity,right:-Infinity,top:-Infinity,bottom:Infinity,z:0,n:0});
+      left:Infinity,right:-Infinity,top:-Infinity,bottom:Infinity,z:0,n:0,indices:[]});
     const o=parts.get(r);
     o.left=min(o.left,p.getX(i)); o.right=max(o.right,p.getX(i));
     o.top=max(o.top,p.getY(i)); o.bottom=min(o.bottom,p.getY(i));
-    o.n++; o.z+=p.getZ(i);
+    o.n++; o.z+=p.getZ(i); o.indices.push(i);
     skin.setX(i,o.index); _kj.setY(i,o.index);
   }
   for(const o of parts.values()) {
     const {parent,left,right,top,bottom}=o;
+    let owner=parent;
+    while(owner.parent && !['ramp','frame','wayout','doorL','doorR'].includes(owner.name))
+      owner=model.joints.find(j=>j.name===owner.parent);
+    o.kind=owner.name;
     let x=(left+right)/2,y=(bottom+top)/2,z=o.z/o.n;
     o.angle=0; o.landing=false; o.rise=0; o.depth=0; o.roll=0; o.cap=false;
     if(parent.name==='ramp') {
@@ -521,12 +569,16 @@ function carvings(model) {
       o.begin=backing ? .50 : .404+.024*x+(tread?0:.036);
       o.end=backing ? .68 : o.begin+.114;
       o.angle=.52; o.rise=backing?0:.4;
-    } else if(parent.name==='doorL'||parent.name==='doorR') {
+    } else if(o.kind==='doorL'||o.kind==='doorR') {
       o.roll=o.n>500 ? 1 : 0;
       x=9.9; y=5.94;
       o.begin=o.roll ? .619 : .583; o.end=o.roll ? .738 : .715; o.depth=1.6;
-    } else if(parent.name==='wayout') {
+    } else if(o.kind==='wayout') {
       o.begin=.85; o.end=.91;
+    } else if(o.kind==='frame' && bottom<1 && top>6) {
+      // The rear slab unfolds as a rigid sheet behind the upper turn.
+      o.rear=true; o.begin=.687; o.end=.853;
+      o.shift=.3*(9.9-x); o.rise=3.53-y; o.depth=-1.26-z;
     } else if(bottom<1) {
       // Landing and rear wall spread from the belly.
       o.begin=top>6 ? .602 : .536; o.end=top>6 ? .806 : .696;
@@ -550,14 +602,25 @@ export function prepareGate(model,figure,scene,halo,openWay) {
   light.position.set(9.9,6,-1); f.root.add(light); scene.add(f.root);
   f.root.visible=false; openWay(f,0);
   for(const o of parts) o.j=f.J[o.name];
-  return function show(g,b) {
+  const setBands=stoneBands(f.mesh.geometry,parts);
+  let crown;
+  function show(g,b) {
     const k=fallProgress(b);
+    if(crown) crown.value.set(g?k:0,g?g.x*.05:0);
     f.root.visible=!!g && k>.4;
     if(!f.root.visible) return;
     f.root.position.x=g.foot*.05;
     const winding=(upsideDown(b) ? -1 : 1)*(b.side||-1);
+    setBands(k,winding);
     for(let i=0;i<parts.length;i++) {
-      const o=parts[i], j=o.j, t=ease(k,o.begin,o.end);
+      const o=parts[i], j=o.j;
+      if(o.flex) continue;
+      const t=ease(k,o.begin,o.end);
+      if(o.rear && t>0) {
+        j.scale.set(.7+.3*t,t,t);
+        j.position.set(o.at[0]+o.shift*(1-t),o.at[1]+o.rise*(1-t),o.at[2]+o.depth*(1-t));
+        continue;
+      }
       j.scale.setScalar(max(.00001,t)+(o.cap ? .046*beat(k,.785,.824,.86) : 0));
       const rise=o.landing ? (winding>0 ? 1.24 : -1.24) : o.rise;
       j.position.set(o.at[0],o.at[1]+rise*(1-t),o.at[2]+o.depth*(1-t));
@@ -566,5 +629,166 @@ export function prepareGate(model,figure,scene,halo,openWay) {
     const lit=ease(k,.87,.966);
     light.visible=lit>.05; light.scale.setScalar(5*lit);
     openWay(f,ease(k,.888,1));
+  }
+  show.pair=(T,head,count)=>{ crown=pairCrown(T,head,count,f.mesh.geometry,parts.find(o=>o.cap && o.flex)); };
+  return show;
+}
+
+
+// Carve in the gate's bind space. Each vertex goes from the matching
+// turn of the serpent to its own place on the original carved surface.
+function stoneBands(mesh,parts) {
+  const {position:p,color:c}=mesh.attributes;
+  const xyz=p.array.slice(), rgb=c.array.slice();
+  const moving=parts.filter(o=>o.kind==='frame' && !o.rear);
+  const stops=new Float32Array(p.count), layers=new Float32Array(p.count);
+  for(const o of moving) {
+    o.flex=true;
+    o.post=o.top<8 && Math.abs((o.left+o.right)*.5-9.9)>1;
+    o.start=o.landing ? .584 : o.cap ? .73 : o.post ? .61 : .678;
+    o.finish=o.landing ? .734 : o.cap ? .86 : .793;
+    o.last=-1;
+    for(const i of o.indices) {
+      const x=xyz[3*i]-9.9,y=xyz[3*i+1],z=xyz[3*i+2];
+      if(o.landing) {
+        // Three courses, separated at the two overhanging lips.
+        const level=y<1.6 ? 0 : y<3.19 ? 1 : 2;
+        layers[i]=level;
+        stops[i]=.593+.024*level-.008*x/2.5;
+      } else if(o.cap) stops[i]=.734+.024*(y-7.62)+.008*Math.abs(x);
+      else stops[i]=.591+.091*ease(y,4,8)+.012*Math.abs(x);
+      if(o.post) o.finish=max(o.finish,stops[i]+.094);
+    }
+  }
+  return function set(k,sign) {
+    let dirty=false;
+    for(let n=0;n<moving.length;n++) {
+      const o=moving[n];
+      if(k<o.start) { o.j.scale.setScalar(.00001); continue; }
+      o.j.scale.setScalar(1);
+      const time=min(k,o.finish);
+      if(time===o.last && sign===o.sign)continue;
+      const last=o.sign===sign ? o.last : -1;
+      o.last=time; o.sign=sign;
+      dirty=true;
+      for(let j=0;j<o.indices.length;j++) {
+        const i=o.indices[j],a=i*3;
+        const x=xyz[a]-9.9,y=xyz[a+1],z=xyz[a+2],run=time-stops[i];
+        if(o.landing && run>=.081 && last>=stops[i]+.081) continue;
+        if(o.post && ((run<=0 && last>=0 && last<=stops[i]) ||
+            (run>=.093 && last>=stops[i]+.093))) continue;
+        let X,Y,Z,t,tone;
+        if(o.landing) {
+          const h=layers[i], r=x/2.6;
+          // The lower strand doubles back. Seat each lip inside its
+          // matching loop before widening it into the original bevel.
+          const f=ease(run,0,.052),cy=1.07+1.395*h;
+          const bulge=1+.13*(1-min(1,Math.abs(y-cy)/.78));
+          const lift=ease(time,.584,.601+.014*h);
+          X=mix(x*.65,x*bulge,f); Y=mix(1.07,cy,lift)+.27*r+(y-cy-.03*r)*f;
+          Z=mix(-.57+(z+.6)*.58,-.57+(z+.6)*bulge,f);
+          t=ease(run,.032,.081); tone=ease(run,.008,.063);
+        } else if(o.cap) {
+          X=x*.46; Y=8.49+.51*(y-8); Z=.16+.18*(z+2);
+          t=ease(run,0,.079); tone=t;
+        } else {
+          const high=ease(y,5.9,8.35), side=x<0?-1:1;
+          const curve=side*(2.44-1.42*high);
+          X=mix(curve,x,high); Y=max(4.23,y); Z=-.54;
+          // The centre of the jamb follows the vertical turn. Its
+          // high end bends over the door with the same radius as the neck.
+          if(!o.post) {
+            const arc=ease(y,5.65,7.88);
+            X=mix(side*2.15,x,arc); Y=mix(max(4.31,y),8-.26*x*x,arc);
+            Z=-.73;
+          }
+          t=ease(run,0,.093); tone=ease(run,.008,.087);
+          if(!o.post) { t=ease(time,.678,.793); tone=ease(time,.666,.75);
+            Y=mix(4.45,Y,ease(time,.678,.722)); }
+        }
+        if(t===1)p.setXYZ(i,xyz[a],y,z);
+        else p.setXYZ(i,9.9+mix(X,x,t),mix(Y,y,t),mix(Z,z,t));
+        const bone=.29+.21*sin(14*y+1.3*x);
+        c.setXYZ(i,mix(bone,rgb[a],tone),mix(bone*.35,rgb[a+1],tone),mix(.047,rgb[a+2],tone));
+      }
+    }
+    if(dirty) p.needsUpdate=c.needsUpdate=true;
   };
+}
+
+
+// Project the jaw onto the lower lip, the paired crests onto the wings
+// and the brow onto the face of the keystone. Use the actual triangles
+// of the cornice, including their vertex paint, for the destination.
+function pairCrown(T,head,count,gate,cap) {
+  const mesh=head.mesh, g=mesh.geometry, {position:p,skinIndex}=g.attributes;
+  const target=new T.BufferAttribute(new Float32Array(p.count*4),4);
+  const paint=new T.BufferAttribute(new Uint8Array(p.count*3),3,true);
+  const {position, color, skinIndex:joint}=gate.attributes, ix=gate.index.array;
+  const triangles=[], cache=new Map();
+  const point=i=>new T.Vector3().fromBufferAttribute(position,i);
+  for(let n=0;n<ix.length;n+=3) {
+    const i=ix[n],j=ix[n+1],k=ix[n+2];
+    if(joint.getX(i)!==cap.index) continue;
+    const face=new T.Triangle(point(i),point(j),point(k));
+    if(face.getArea()>.000001) triangles.push({face,i,j,k});
+  }
+  const query=new T.Vector3(), hit=query.clone(), best=query.clone(), bary=query.clone();
+  const tone=query.clone(), temp=query.clone();
+  for(let i=0;i<count;i++) {
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i), id=skinIndex.getX(i);
+    const key=id+'/'+x+'/'+y+'/'+z;
+    const duplicate=cache.get(key);
+    if(duplicate!==undefined) {
+      target.copyAt(i,target,duplicate); paint.copyAt(i,paint,duplicate); continue;
+    }
+    cache.set(key,i);
+    let part=head.joints[id];
+    while(part.parent!=='skull' && part.parent && part.name!=='skull')
+      part=head.joints.find(j=>j.name===part.parent);
+    const jaw=part.name==='jaw', horn=part.name.startsWith('crest') || (part.name==='brow' && Math.abs(x)>.65);
+    const brow=part.name==='brow' && !horn;
+    const u=horn ? x*1.41 : brow ? x*.92 : jaw ? x*2.35 : x*1.58;
+    const v=horn ? 8.19+.105*y : jaw ? 7.79+.134*y : 7.96+.237*y;
+    query.set(9.9+u,v,-1.23+.085*z);
+    let nearest, distance=Infinity;
+    for(const tri of triangles) {
+      tri.face.closestPointToPoint(query,hit);
+      const d=query.distanceToSquared(hit);
+      if(d<distance) { nearest=tri; best.copy(hit); distance=d; }
+    }
+    nearest.face.getBarycoord(best,bary);
+    tone.fromBufferAttribute(color,nearest.i).multiplyScalar(bary.x);
+    tone.addScaledVector(temp.fromBufferAttribute(color,nearest.j),bary.y);
+    tone.addScaledVector(temp.fromBufferAttribute(color,nearest.k),bary.z);
+    const cue=.644+.039*ease(y,-1,2.4)+.036*ease(z,-1,4)+(horn ? .009 : 0);
+    target.setXYZW(i,best.x-9.9,best.y,best.z,cue);
+    paint.setXYZ(i,tone.x,tone.y,tone.z);
+  }
+  g.setAttribute('crown',target); g.setAttribute('stonePaint',paint);
+  // One interpolation after the live joint pose for solid, ink and shadow.
+  // Both attributes are immutable. Only the progress and origin move.
+  const state={value:new T.Vector2()};
+  function patch(mat,solid) {
+    const compile=mat.onBeforeCompile, key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>key+'CanyonCrown';
+    mat.onBeforeCompile=(shader,renderer)=>{
+      compile.call(mat,shader,renderer);
+      shader.uniforms.seat=state;
+      shader.vertexShader='attribute vec4 crown; attribute vec3 stonePaint; uniform vec2 seat;\n'+shader.vertexShader.replace(
+        '#include <skinning_vertex>', `#include <skinning_vertex>
+        if(crown.w>0. && seat.x>crown.w) {
+          float press=smoothstep(crown.w,.857,seat.x);
+          vec3 dst=crown.xyz+vec3(seat.y,0.,0.);
+          transformed=mix(transformed,dst,press);
+          transformed.x+=.39*crown.x*smoothstep(8.05,8.48,crown.y)*sin(3.14159265*press);
+          ${solid ? 'vColor.rgb=mix(vColor.rgb,stonePaint,smoothstep(.15,.92,press)); if(press>.45)vK=0.;' : ''}
+        }`);
+    };
+  }
+  patch(mesh.material,true);
+  patch(head.look.hulls[0][0].material,false);
+  mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+  patch(mesh.customDepthMaterial,false);
+  return state;
 }

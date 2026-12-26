@@ -18,7 +18,8 @@ import {makeTwin} from './twin.js';
 export {BUILT} from './base.js';
 export {openTitle} from './hoop-title.js';
 const base = Promise.all([loadLand(), loadBase()]); base.catch(() => {}); await loadToned(); // the toned things must be there before core loads its own of the same names
-export const first = () => base, later = async () => { const names = Object.keys(MOBS).map(foeFile); for (const n of names) await loadGlb({[n]: {url: `canyon/${n}.glb`, kinds: {'*': 'enamel'}}}); await loadEater(); await loadPhases(); return names; };
+let prepareEater;
+export const first = () => base, later = async () => { const names = Object.keys(MOBS).map(foeFile); for (const n of names) await loadGlb({[n]: {url: `canyon/${n}.glb`, kinds: {'*': 'enamel'}}}); await loadEater(); prepareEater?.(); await loadPhases(); return names; };
 export const INSIDE = true, PERCH = [-2.7, -2.7];
 export const mood = (m, x) => { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); }; // no deep canyon inside the town
 export const rock = () => model('boss-rock');
@@ -31,6 +32,12 @@ export function createLevel(o) {
   scene.traverse(q => { if (q.isMesh && /^ledge-/.test(q.parent?.userData.model)) q.material = W.rock; });
   const showHoops = makeHoops(scene, shared.uTime), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, vane = null;
   const showGate = prepareGate(M['way-out'], figure, scene, halo, openWay);
+  prepareEater = () => {
+    golem = eater(); golem.glow = halo('#ffb52e', 3);
+    showGate.pair(T, golem, M['boss-head'].solid[0].attributes.position.count);
+    golem.root.visible = golem.glow.visible = false; scene.add(golem.root, golem.glow);
+  };
+  if (have('boss')) prepareEater();
   // A few of the same thing in the canyon overhead
   const upper = (make, max) => { const all = []; return (list, put) => { let n = 0; for (const e of over.visible ? list : []) { if (n >= max) break; const m = all[n] ||= (() => { const m = make(); over.add(m); return m; })(); m.visible = true; put(m, e, X(e.x) - over.position.x); n++; } for (; n < all.length; n++) all[n].visible = false; }; };
   // A wave of bones that rolls over the road
@@ -50,7 +57,7 @@ export function createLevel(o) {
   return {
     boss(dt) {
       phases.show(boss, dt, now, camera.position, clock.light > 1 ? 1 : 0); if (!golem?.root.visible || !boss.act) phases.hide();
-      const b = boss, near = seen(b.x, 75) && !(b.mode === 'fallen' && fallProgress(b) >= .867); if (near && !golem && have('boss')) { golem = eater(); golem.glow = halo('#ffb52e', 3); scene.add(golem.root, golem.glow); } if (golem) golem.root.visible = golem.glow.visible = near;
+      const b = boss, near = seen(b.x, 75) && !(b.mode === 'fallen' && fallProgress(b) >= .867); if (golem) golem.root.visible = golem.glow.visible = near;
       if (near && golem) {
         golem.lod(Math.min(1, quality3.coarse)); const wet = b.act && phases.serpent(golem, b, now, dt); if (wet) poseWater(golem, b, wet, dt); else { phases.hide(); if (b.act && b.mode !== 'fallen') golem.root.visible = false; else poseEater(golem, b, now, dt); }
         behindRoad(golem.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0; const hurt = bossHurt() * 0.8; golem.hurt.value = o.fresh ? hurt : golem.hurt.value + (hurt - golem.hurt.value) * (1 - Math.exp(-dt * 5));
