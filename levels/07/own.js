@@ -18,7 +18,7 @@ export const VOICES = {
 };
 // A hoop: a drop into deep water with a ring to it, made here. One note going in, a higher one coming out.
 function drip(x, gain) {
-  const bus = sound.box?.bus, d = x - p.x, far = Math.abs(d) / 520; if (!bus || !soundOn || far > 1) return; const ctx = bus.context, t = ctx.currentTime, side = ctx.createStereoPanner(), out = ctx.createGain(); side.pan.value = Math.max(-0.8, Math.min(0.8, d / 420)); out.gain.value = gain * (1 - far) ** 1.4; out.connect(side).connect(bus);
+  const bus = sound.box?.bus, d = x - p.x, far = Math.abs(d) / 520; if (!bus || !soundOn || far > 1) return; const ctx = audio, t = ctx.currentTime, side = ctx.createStereoPanner(), out = ctx.createGain(); side.pan.value = Math.max(-0.8, Math.min(0.8, d / 420)); out.gain.value = gain * (1 - far) ** 1.4; out.connect(side).connect(bus);
   for (const [at, from, to, len, loud] of [[0, 220, 620, 0.16, 0.5], [0.05, 740, 740, 0.7, 0.16], [0.05, 1112, 1110, 0.5, 0.07], [0.11, 988, 988, 0.8, 0.13]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(from, t + at); o.frequency.exponentialRampToValueAtTime(to, t + at + len * 0.5); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(loud, t + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + len + 0.02); }
   setTimeout(() => side.disconnect(), 1200);
 }
