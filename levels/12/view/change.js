@@ -294,8 +294,8 @@ const skyLens={value:new T.Vector2()},skyCue={value:new T.Vector4()}, ray=new T.
 export function installSky(mat) {
   mat.uniforms.castSky=skyCue;
   mat.uniforms.castLens=skyLens;
-  mat.vertexShader='uniform vec2 castLens;\n'+mat.vertexShader.replace('gl_Position=p.xyww;',
-    'if(castLens.x>0.)p.xy*=castLens; gl_Position=p.xyww;');
+  mat.vertexShader='uniform vec2 castLens;\n'+mat.vertexShader.replace('vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);',
+    'vec4 p=mat4(mat3(viewMatrix))*vec4(position,1.); if(castLens.x>0.)p.xy*=castLens; p=projectionMatrix*p;'); // before the projection: on phones the far land is drawn in strips, each with its middle elsewhere (core/view/backdrop.js)
   mat.fragmentShader='uniform vec4 castSky;\n'+mat.fragmentShader
     .replace('float l=length(m)',`vec2 orig=m;
       if(castSky.x>0.) {

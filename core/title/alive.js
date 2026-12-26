@@ -59,9 +59,9 @@ export async function alive(c, base, yaw0) {
 
   /* ---------- her bow rests in the grass behind the flowers ---------- */
   const inHand = [], laid = new T.Group(); laid.visible = false; group.add(laid);
-  c.sella.root.traverse(o => { if (!o.isSkinnedMesh || !['cloth', 'line'].includes(o.material.name)) return; const cut = apart(o.geometry, o.skeleton.bones); if (!cut) return; inHand.push([o, o.geometry.index, new T.BufferAttribute(cut.rest, 1)]);
+  c.sella.root.traverse(o => { if (!o.isSkinnedMesh || !['cloth', 'line'].includes(o.material.name)) return; const cut = apart(o.geometry, o.skeleton.bones); if (!cut) return; const own = o.geometry.userData; for (const g of new Set([own.fine || o.geometry, own.light || o.geometry])) { const c = apart(g, o.skeleton.bones); if (c) inHand.push([g, g.index, new T.BufferAttribute(c.rest, 1)]); } // phones: the body for far away too
     const g = new T.BufferGeometry(), m = o.material.clone(); for (const [n, a] of Object.entries(o.geometry.attributes)) if (!n.startsWith('skin')) g.setAttribute(n, a); g.setIndex(new T.BufferAttribute(cut.bow, 1)); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; const b = new T.Mesh(g, m); b.castShadow = b.receiveShadow = true; b.frustumCulled = false; b.position.set(-0.185, -0.65, 0); laid.add(b); });
-  const layDown = down => { if (laid.visible === down) return; laid.visible = down; for (const [o, all, rest] of inHand) o.geometry.setIndex(down ? rest : all); };
+  const layDown = down => { if (laid.visible === down) return; laid.visible = down; for (const [g, all, rest] of inHand) g.setIndex(down ? rest : all); };
 
   /* ---------- the cursor ---------- */
   const cursor = {x: 0, y: 0, last: -99}, eye = new T.Vector3(), at = new T.Vector3(); let clock = 0;

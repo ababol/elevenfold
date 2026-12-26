@@ -2,6 +2,7 @@
 // comes from its kind (stone, wood, brass ...), so whole buildings are drawn in three goes.
 import * as T from 'three';
 import * as LANDS from './areas.js';
+import {lean} from './lean.js';
 const {AREA_GLSL} = LANDS;
 // SURFACES in a level's areas.js: materials only it has. kinds: more rows for KINDS below. glsl: functions. still: {colour, shine} for things that stand still, drawn: {glsl, shine, uniforms(figure)} for the drawn look (view/flat.js); ki is the number of the kind. bare: kinds without a line round them
 export const SURFACES = {kinds: [], glsl: '', still: {}, drawn: {}, bare: [], ...LANDS.SURFACES};
@@ -11,6 +12,7 @@ const C = h => new T.Color(h);
 // A phone or a tablet (Arnaud, 2026-12-26: the same on both; controls/controls.js knows which), see LIGHT in view.js. Its shadows are looked up 4 times for each point, not 16 (a quarter of all the drawing time, leaves twice): on its small picture the edge looks the same.
 export const PHONE = window.controls ? !!window.controls.glass : matchMedia('(pointer: coarse)').matches;
 if (PHONE) { const k = 'shadowmap_pars_fragment', s = T.ShaderChunk[k], a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), b = s.indexOf('( 1.0 / 9.0 );', a); if (a > 0 && b > 0) T.ShaderChunk[k] = s.slice(0, a) + 'shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );' + s.slice(b + 14); }
+if (PHONE) lean();
 export const shared = {uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
@@ -21,13 +23,16 @@ export const KINDS = [
 const N = KINDS.length, f = v => v.toFixed(3), table = `const vec4 KA[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[1])},${f(k[2])},${f(k[3])},${f(k[4])})`)});const vec4 KB[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[5])},${f(k[6])},${f(k[7])},${f(k[8])})`)});`;
 // A building that lost some of its life: dark cracks that spread, and holes where boards, tiles and glass fell out. uHurt: 0 whole to 1 broken.
 export const wreck = () => solid({tag: 'wreck', side: T.DoubleSide, patch: s => { s.fragmentShader = s.fragmentShader.replace('outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack)', 'outgoingLight=mix(outgoingLight,vec3(.02,.014,.012),min(1.,gCrack*1.3))').replace('float burnt=', 'if((ki==5||ki==6||ki==10||ki==12||ki==19||ki==0)&&cn(vP*vec3(2.1,1.5,2.1)+31.)<uHurt*.52-.12)discard;float burnt=').replace('smoothstep(.006,.022+.012*uHurt,line)', 'smoothstep(.004,.018+.016*uHurt,line)').replace('smoothstep(.02,.13,line)', 'smoothstep(.01,.075,line)').replace('jag=cn(vP*3.1)*.16', 'jag=cn(vP*3.1)*.16+(cn(vP*9.)-.5)*.13+(cn(vP*23.)-.5)*.05'); }});
-export const TRI = `
+export const TRI = PHONE ? `
+float triLod(sampler2DArray t,vec3 p){vec3 a=dFdx(p),b=dFdy(p);return .5*log2(max(max(dot(a,a),dot(b,b)),1e-12))+log2(float(textureSize(t,0).x))-.25;}
+vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){float lod=triLod(t,p);vec3 w=pow(abs(n),vec3(4.));w=max(w/(w.x+w.y+w.z)-.12,0.);w/=w.x+w.y+w.z;bump=vec3(0.);vec3 s;float g=0.; // phones: only the sides that count, most often one of three
+ if(w.x>0.){s=textureLod(t,vec3(p.z,-p.y,l),lod).rgb;bump+=vec3(0.,1.-s.g*2.,s.r*2.-1.)*w.x;g+=s.b*w.x;}if(w.y>0.){s=textureLod(t,vec3(p.x,-p.z,l),lod).rgb;bump+=vec3(s.r*2.-1.,0.,1.-s.g*2.)*w.y;g+=s.b*w.y;}if(w.z>0.){s=textureLod(t,vec3(p.x,-p.y,l),lod).rgb;bump+=vec3(s.r*2.-1.,1.-s.g*2.,0.)*w.z;g+=s.b*w.z;}return vec3(g);}` : `
 vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec3 a=texture(t,vec3(p.z,-p.y,l)).rgb,b=texture(t,vec3(p.x,-p.z,l)).rgb,c=texture(t,vec3(p.x,-p.y,l)).rgb;
  vec2 A=a.rg*2.-1.,B=b.rg*2.-1.,D=c.rg*2.-1.;bump=vec3(0.,-A.y,A.x)*w.x+vec3(B.x,0.,-B.y)*w.y+vec3(D.x,-D.y,0.)*w.z;return vec3(a.b*w.x+b.b*w.y+c.b*w.z);}`;
 export function loadTextures(base = '') {
   const get = async (url) => createImageBitmap(await (await fetch(base + url)).blob(), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
-  return Promise.all([get('tex/detail.png').then(im => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; shared.uDetail.value = t; }),
-    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
+  return Promise.all([get('tex/detail.png').then(im => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; shared.uDetail.value = t; }),
+    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
 }
 const leafMap = {value: null}, leafMats = new Set();
 const common = (m, s) => { Object.assign(s.uniforms, shared, m.uniforms2); };
@@ -67,7 +72,7 @@ export function solid(o = {}) {
         float burnt=zone*(1.-smoothstep(.02,.13,line));gCrack=zone*(1.-smoothstep(.006,.022+.012*uHurt,line));diffuseColor.rgb*=mix(vec3(1.),vec3(.20,.17,.17),burnt*.85);diffuseColor.rgb*=1.-uHurt*.22*cn(vP*.8+3.);}
       if(uTough>.5){if(ki==13)diffuseColor.rgb=vec3(.52,.13,1.);else if(ki==0||ki==14)diffuseColor.rgb*=vec3(.30,.22,.42);}
       diffuseColor.rgb*=mix(1.,gLight,.85);${SURFACES.still.colour || ''}
-      gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*.8);
+      ${PHONE ? 'gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9);if(gMoss>.01)gMoss*=smoothstep(.42,.62,textureLod(uDetail,vec3(vP.xz*.11+vP.y*.05,10.),triLod(uDetail,vP*.11)).b+.10*gB.y);' : 'gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);'}diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*.8);
       if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
        if(af>.01)diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.58,.46),af*smoothstep(-.15,-.45,vWP.y+.12*cn(vWP*2.)));}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gA.w+(1.-gLight)*.35*(gA.w>.1?1.:0.)+gMoss*.5+gSnow*.5,.05,1.);')
@@ -98,7 +103,7 @@ export function leaves(o = {}) {
       // sunlight that comes through the leaf from behind
       .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=.10+.5*back;
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      thin*=.25+.75*getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+      thin*=.25+.75*${PHONE ? 'sunShade' : 'getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0])'};
       #endif
       outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.30;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };

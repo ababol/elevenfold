@@ -1,5 +1,6 @@
 // The picture on its way to the screen: soft contact shadows, bloom around lights, and the final colours.
 import * as T from 'three';
+import {joints} from './models.js';
 import {PHONE} from './mat.js';
 // Bones go to the graphics chip before the picture, all at once. three.js sends each person's bones when it comes to draw them, and again for the mirror and the picture: each time Apple's graphics chips have to put the half-made picture aside
 // (45 MB on an iPhone) and fetch it back, up to 25 times in one pass. That kept the phone so busy that it slowed itself down (recordings of 26 December 2026).
@@ -13,9 +14,15 @@ let skip = false; T.Object3D.prototype.updateMatrixWorld = function (force) {
 // A surface used on single things, on crowds and on people in turn made three.js look up its drawing program again each time, about 30 times a picture. So each of these uses has its own copy, which reads everything from the surface itself.
 let ids = 1e8; const uses = new WeakMap(), useOf = o => (o.isInstancedMesh ? o.instanceColor ? 2 : 1 : 0) + (o.isSkinnedMesh ? 3 : 0);
 function apart(r) { const draw = r.renderBufferDirect; r.renderBufferDirect = (camera, scene, geometry, m, o, group) => { let l = uses.get(m), k = useOf(o); if (!l) uses.set(m, l = {[k]: m}); draw.call(r, camera, scene, geometry, l[k] ||= Object.create(m, {id: {value: ids++}}), o, group); }; }
+// Phones: smooth edges for a few looks at the finished picture, after Timothy Lottes' FXAA: where the brightness jumps, the colours along the edge are mixed. Four samples for each point (as on a computer) cost a phone about a quarter of a picture.
+const EDGES = `float li(vec3 c){float l=dot(c,vec3(.3,.59,.11));return sqrt(l/(1.+l));}
+      vec3 smoother(vec3 m){float a=li(texture2D(t,v+px*vec2(-1.,-1.)).rgb),b=li(texture2D(t,v+px*vec2(1.,-1.)).rgb),c=li(texture2D(t,v+px*vec2(-1.,1.)).rgb),d=li(texture2D(t,v+px).rgb),e=li(m),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.03,hi*.10))return m;
+       vec2 w=vec2(-((a+b)-(c+d)),(a+c)-(b+d));w=clamp(w/(min(abs(w.x),abs(w.y))+max((a+b+c+d)*.03125,.0078125)),-6.,6.)*px;vec3 A=.5*(texture2D(t,v-w/6.).rgb+texture2D(t,v+w/6.).rgb),B=A*.5+.25*(texture2D(t,v-w*.5).rgb+texture2D(t,v+w*.5).rgb);float k=li(B);return k<lo||k>hi?A:B;}`;
+// Phones: whole surfaces first, then what is cut out of a picture (leaves), as Apple asks for: its chips leave out what is covered, but only by whole surfaces. Whole ones go by their surface, so that it changes less often, cut out ones from near to far.
+const order = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material.alphaTest > 0) - (b.material.alphaTest > 0) || (a.material.alphaTest > 0 ? a.z - b.z : a.material.id - b.material.id || a.z - b.z) || a.id - b.id;
 export class Screen {
   constructor(renderer) {
-    this.r = renderer; this.samples = 4; apart(renderer); const half = {type: T.HalfFloatType, depthBuffer: false};
+    this.r = renderer; this.samples = 4; apart(renderer); if (PHONE) renderer.setOpaqueSort(order); const half = {type: T.HalfFloatType, depthBuffer: false};
     this.main = new T.WebGLRenderTarget(4, 4, {type: T.HalfFloatType, samples: this.samples}); this.main.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
     this.a = new T.WebGLRenderTarget(4, 4, half); this.b = new T.WebGLRenderTarget(4, 4, half); this.c = new T.WebGLRenderTarget(4, 4, half); this.d = new T.WebGLRenderTarget(4, 4, half);
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new T.Mesh(new T.BufferGeometry()); this.quad.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad.geometry.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); this.quad.frustumCulled = false; this.scene = new T.Scene(); this.scene.add(this.quad);
@@ -28,17 +35,18 @@ export class Screen {
       void main(){vec3 c=at(v);if(-c.z>140.){gl_FragColor=vec4(1.);return;}vec3 dx=at(v+vec2(px.x,0.))-c,dx2=c-at(v-vec2(px.x,0.)),dy=at(v+vec2(0.,px.y))-c,dy2=c-at(v-vec2(0.,px.y));vec3 n=normalize(cross(abs(dx.z)<abs(dx2.z)?dx:dx2,abs(dy.z)<abs(dy2.z)?dy:dy2));
         float R=.55-c.z*.008,rot=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,sum=0.;for(int i=0;i<10;i++){float k=(float(i)+.5)/10.,a=rot+float(i)*2.39996;vec2 o=vec2(cos(a),sin(a))*sqrt(k)*R/(-c.z)/cam*.5;vec3 q=at(v+o)-c;float l=length(q);sum+=max(0.,dot(q,n)/(l+.0001)-.13)*smoothstep(R*2.2,R*.2,l);}
         gl_FragColor=vec4(vec3(clamp(1.-sum*.2,0.,1.)),1.);}`, {depth: {value: null}, px: {value: new T.Vector2()}, cam: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}});
-    this.last = pass(`uniform sampler2D t,depth,b1,b2,ao;uniform vec2 px,apx;uniform float near,far,white,sat,exposure,shade,rest;uniform vec3 tint,air;uniform vec2 apart_;
+    this.last = pass(`uniform sampler2D t,depth,b1,b2,ao;uniform vec2 px,apx;uniform float near,far,white,sat,exposure,shade,rest;uniform vec3 tint,air;uniform vec2 apart_;uniform float edges;
       float lin(float z){z=z*2.-1.;return 2.*near*far/(far+near-z*(far-near));}
+      ${EDGES}
       vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04;c-=o;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float d=1.-.76,np=1.-d*d/(p+d-.76);c*=np/p;float g=1.-1./(.15*(p-np)+1.);return mix(c,vec3(np),g);}
-      void main(){vec3 c=texture2D(t,v).rgb;if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb; // a pixel without a number (NaN) would be a black dot with a glow around it
+      void main(){vec3 c=texture2D(t,v).rgb;if(edges>0.)c=smoother(c);if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb; // a pixel without a number (NaN) would be a black dot with a glow around it
         if(shade>0.){float d=lin(texture2D(depth,v).r),s=0.,w=0.;for(int i=0;i<9;i++){vec2 o=vec2(float(i%3)-1.,float(i/3)-1.)*apx*1.3;float e=lin(texture2D(depth,v+o).r),k=1./(1.+abs(e-d)*8.);s+=texture2D(ao,v+o).r*k;w+=k;}s/=w;c*=mix(vec3(1.),mix(vec3(.10,.13,.22),vec3(1.),s),shade);}
         if(apart_.y>0.&&(rest<.5||texture2D(depth,v).r<.99999)){float d=lin(texture2D(depth,v).r),k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y;float g=dot(c,vec3(.25,.65,.1));c=mix(mix(c,vec3(g),k*.42),air,k*.40);}
         c+=texture2D(b1,v).rgb*.22+texture2D(b2,v).rgb*.2;c*=tint*exposure;c=neutral(c);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,sat),0.);
         vec2 q=v-.5;c*=1.-dot(q,q)*.26;c=mix(c,vec3(1.,.97,.88),white);
         c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
         c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}`,
-      {t: {value: null}, depth: {value: null}, b1: {value: null}, b2: {value: null}, ao: {value: null}, px: {value: new T.Vector2()}, apx: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}, white: {value: 0}, rest: {value: 0} /* 1: the far land comes from view/backdrop.js, which has done this already */, sat: {value: 1.06}, exposure: {value: 1}, shade: {value: 1}, tint: {value: new T.Color(1, 1, 1)}, air: {value: new T.Color(1, 1, 1)}, apart_: {value: new T.Vector2()}});
+      {t: {value: null}, depth: {value: null}, b1: {value: null}, b2: {value: null}, ao: {value: null}, px: {value: new T.Vector2()}, apx: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}, white: {value: 0}, edges: {value: 0} /* 1: steps at edges are smoothed here (phones), see EDGES */, rest: {value: 0} /* 1: the far land comes from view/backdrop.js, which has done this already */, sat: {value: 1.06}, exposure: {value: 1}, shade: {value: 1}, tint: {value: new T.Color(1, 1, 1)}, air: {value: new T.Color(1, 1, 1)}, apart_: {value: new T.Vector2()}});
     this.occ = new T.WebGLRenderTarget(4, 4, {depthBuffer: false}); this.exposure = 1; this.shade = 0.8; this.turns = 1; this.turn = 0; this.fresh = true; // turns: 1 = mirror and shadows in every picture, 2 = in turns, more = in turns, and other pictures neither. backdrop: view/backdrop.js. fresh: both in the next one
   }
   // Seen from the side, everything behind the road steps back a little, so that people and enemies stand out. from = distance of the road, 0 = off
@@ -52,10 +60,10 @@ export class Screen {
   render(scene, camera) {
     const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === (this.turns >> 1), back = this.backdrop; skip = true; scene.updateMatrixWorld(); skip = false; scene.matrixWorldAutoUpdate = false; if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; back?.begin(camera); this.fresh = false; if (due) this.before(camera); // the mirror in the water, with the shadows of the picture before
     // The render clears by itself, after the shadows: cleared before, a graphics card like Apple's puts the empty picture aside and fetches it back.
-    S.needsUpdate = shadows && !this.keepShadows; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, camera); r.autoClear = false; scene.matrixWorldAutoUpdate = true; picture = 0;
-    this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.a);
+    S.needsUpdate = shadows && !this.keepShadows; r.autoClear = true; r.setRenderTarget(this.main); back?.cut(camera, S.needsUpdate); joints.on = true; r.render(scene, camera); joints.on = false; back?.uncut(); r.autoClear = false; scene.matrixWorldAutoUpdate = true; picture = 0;
+    if (all || !PHONE || this.turn & 1) { /* phones: the glow of the picture before does as well */ this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.a);
     const soften = (from, to) => { B.t.value = from.texture; B.dir.value.set(1 / from.width, 0); this.pass(this.blur, to); B.t.value = to.texture; B.dir.value.set(0, 1 / from.height); this.pass(this.blur, from); };
-    soften(this.a, this.b); B.t.value = this.a.texture; B.dir.value.set(1 / this.c.width, 0); this.pass(this.blur, this.c); soften(this.c, this.d); soften(this.c, this.d);
+    soften(this.a, this.b); B.t.value = this.a.texture; B.dir.value.set(1 / this.c.width, 0); this.pass(this.blur, this.c); soften(this.c, this.d); soften(this.c, this.d); }
     L.t.value = this.main.texture; L.depth.value = this.main.depthTexture; L.b1.value = this.a.texture; L.b2.value = this.c.texture; L.px.value.set(1 / this.w, 1 / this.h); L.near.value = camera.near; L.far.value = camera.far; L.exposure.value = this.exposure; L.shade.value = this.shade;
     if (this.shade > 0) { const A = this.ao.uniforms; A.depth.value = this.main.depthTexture; A.px.value.set(1 / this.w, 1 / this.h); A.near.value = camera.near; A.far.value = camera.far; const h = Math.tan(camera.fov * Math.PI / 360); A.cam.value.set(h * camera.aspect, h); this.pass(this.ao, this.occ); L.ao.value = this.occ.texture; L.apx.value.set(1 / this.occ.width, 1 / this.occ.height); } L.rest.value = back?.on ? 1 : 0; this.pass(this.last, null); back?.end();
   }

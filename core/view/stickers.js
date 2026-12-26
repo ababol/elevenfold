@@ -6,15 +6,9 @@
 //   stickers.plan(dt, n)               before anybody moves: who gets a new picture now (n of them, 0: no stickers at all)
 //   stickers.shoot(actors, bones)      right before the picture: takes the new ones and puts all others away; stickers.done() brings them back
 import * as T from 'three';
+import {reachOf} from './models.js';
 const LINE = 0.8, INK = 'vec3(.033,.019,.024)'; // the drawn line round them, in points: worked out from the picture. As shapes of its own behind each part it was a third of the drawing
 const CELL = 160, ACROSS = 12, DOWN = 6, SHEET = [4, 2], SHOTS = SHEET[0] * SHEET[1], PAD = 3, FIRST_LAYER = 8; // the album holds 72 pictures of 160 points; up to 8 are taken at once
-// How far the skin reaches round each joint, in metres: one point in seven is enough.
-const reaches = new WeakMap();
-function reachOf(mesh) {
-  const g = mesh.geometry; let r = reaches.get(g); if (r) return r; r = new Float32Array(mesh.skeleton.bones.length).fill(-1); const p = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, V = new T.Vector3(), inv = mesh.skeleton.boneInverses;
-  for (let i = 0; i < p.count; i += 7) for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > 0.2) { const b = I.getComponent(i, k); r[b] = Math.max(r[b], V.fromBufferAttribute(p, i).applyMatrix4(mesh.bindMatrix).applyMatrix4(inv[b]).length()); }
-  reaches.set(g, r); return r;
-}
 export function createStickers({renderer, scene, camera, sun, lights}) {
   const half = {type: T.HalfFloatType, generateMipmaps: false}, album = new T.WebGLRenderTarget(CELL * ACROSS, CELL * DOWN, {...half, depthBuffer: false}), sheet = new T.WebGLRenderTarget(CELL * SHEET[0], CELL * SHEET[1], {...half, samples: 4});
   const eyes = new T.ArrayCamera(Array.from({length: SHOTS}, (_, i) => { const c = new T.PerspectiveCamera(); c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; c.layers.set(FIRST_LAYER + i); c.viewport = new T.Vector4(i % SHEET[0] * CELL, Math.floor(i / SHEET[0]) * CELL, CELL, CELL); return c; })); eyes.matrixAutoUpdate = eyes.matrixWorldAutoUpdate = false; eyes.layers.mask = 0; for (let i = 0; i < SHOTS; i++) eyes.layers.enable(FIRST_LAYER + i);
