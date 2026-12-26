@@ -1,4 +1,4 @@
-// Do two computers keep the same world?   node tests/coop.js build/01 [seconds=20] [seeds=1] [only=night4] [late=60] [loss=0.05] [join=6]     join: the first plays alone for so many seconds, then the second steps into that game
+// Do two computers keep the same world?   node tests/coop.js build/01 [seconds=20] [seeds=1] [only=night4] [late=60] [loss=0.05] [join=6] [came=9]     came: the second level of a journey, begun on that day with an army (rules/march.js). join: the first plays alone for so many seconds, then the second steps into that game
 // Two copies of the rules, each with its own player who presses random keys, joined by a made up connection that is late, loses messages and lets them overtake each other. Both worlds are compared all the time; one difference and the test fails.
 'use strict';
 const fs = require('fs'), vm = require('vm'), path = require('path'), KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyE', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -11,9 +11,9 @@ exports.load = (dir, name, time, off = 0) => {
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), files = [...page.matchAll(/<script src="((?:rules|coop)\/[\w-]+\.js)"/g)].map(m => m[1]);
   vm.runInContext(files.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') + `\n;for (const k of Object.keys(sfx)) { sfx[k] = () => heard.push(k); } globalThis.run_ = c => eval(c); reset(); for (let i = 0; i < 50; i++) step(STEP);`, g, {filename: name}); g.do = c => vm.runInContext(c, g); return g;
 };
-exports.pair = (dir, {seed, jump = '', late = 0, loss = 0, shake = 0.5, off = 1e-15, fingers, join = 0}) => {
+exports.pair = (dir, {seed, jump = '', late = 0, loss = 0, shake = 0.5, off = 1e-15, fingers, join = 0, came = null}) => {
   const time = {now: 1000}, rnd = lucky(seed * 31), air = [], g = [0, 1].map(i => exports.load(dir, 'AB'[i], time, i ? off : 0)), talk = [];
-  g.forEach((q, me) => { q.out = m => { if (rnd() >= loss) air.push({to: 1 - me, at: time.now + late * (1 + rnd() * shake), m: JSON.stringify(m)}); }; q.cfg = {seed, me, jump, fingers, clock: 5}; q.drift = t => talk.push(`computer ${me} saw a difference at tick ${t}`); q.do(`${join ? '' : 'two.start(cfg);'} globalThis.sync = createSync({me: cfg.me, send: m => out(m), drift}); ${join ? '' : 'sync.begin(0, 1)'}`); });
+  g.forEach((q, me) => { q.out = m => { if (rnd() >= loss) air.push({to: 1 - me, at: time.now + late * (1 + rnd() * shake), m: JSON.stringify(m)}); }; q.cfg = {seed, me, jump, fingers, clock: 5, came}; q.drift = t => talk.push(`computer ${me} saw a difference at tick ${t}`); q.do(`${join ? '' : 'two.start(cfg);'} globalThis.sync = createSync({me: cfg.me, send: m => out(m), drift}); ${join ? '' : 'sync.begin(0, 1)'}`); });
   if (join) { // as core/coop/play.js does it: the second gets the whole world of the first
     const [a, b] = g; a.do('two.stop(); reset(); if (cfg.jump) devJump(cfg.jump); state = "play"'); for (let n = 0; n < join * 120 && a.do('state') === 'play'; n++) { if (rnd() < 0.1) { const k = KEYS[Math.floor(rnd() * 10)]; a.do(`if (held.has('${k}')) held.delete('${k}'); else { press('${k}'); held.add('${k}'); }`); } a.do('step(STEP)'); }
     if (/dead|won/.test(a.do('state'))) a.do('reset(); state = "play"'); a.do('held.clear(); two.join(cfg); sync.begin(0, 1); two.stow()'); b.w_ = JSON.stringify(a.do('world.pack()')); b.do('two.start({...cfg, jump: ""}); world.unpack(JSON.parse(w_)); two.show(); sync.begin(0, 1)');
@@ -29,10 +29,10 @@ exports.where = P => {
   names.forEach((n, i) => go(w[0].roots[i], w[1].roots[i], n)); return `tick ${at}: ` + out.join('\n   ');
 };
 if (require.main === module) {
-  const [dir, ...rest] = process.argv.slice(2), O = {seconds: 20, seeds: 1, only: '', join: 0, late: 60, loss: 0.05, ...Object.fromEntries(rest.map(a => a.split('=')))}, ids = vm.runInContext('JUMPS.map(j => j.id)', exports.load(dir, 'x', {now: 0})), list = ['', ...ids].filter(i => !O.only || O.only.split(',').includes(i)); let bad = 0;
+  const [dir, ...rest] = process.argv.slice(2), O = {seconds: 20, seeds: 1, only: '', join: 0, late: 60, loss: 0.05, ...Object.fromEntries(rest.map(a => a.split('=')))}, ids = vm.runInContext('JUMPS.map(j => j.id)', exports.load(dir, 'x', {now: 0})), list = ['', ...ids].filter(i => !O.only || O.only.split(',').includes(i || 'new')); let bad = 0;
   for (const jump of list) for (let seed = 1; seed <= +O.seeds; seed++) {
     let line = ''; try {
-      const P = exports.pair(dir, {seed, jump, late: +O.late, loss: +O.loss, join: +O.join}), rnd = lucky(seed * 7 + jump.length), down = [new Set(), new Set()], t0 = Date.now(); let ticks = 0;
+      const P = exports.pair(dir, {seed, jump, late: +O.late, loss: +O.loss, join: +O.join, came: O.came ? {level: 1, day: +O.came, rider: 2, knight: 9, kip: 9} : null}), rnd = lucky(seed * 7 + jump.length), down = [new Set(), new Set()], t0 = Date.now(); let ticks = 0;
       for (let n = 0; n < O.seconds * 60; n++) { for (const i of [0, 1]) if (rnd() < 0.12) { const k = KEYS[Math.floor(rnd() * 10)]; if (down[i].has(k)) { down[i].delete(k); P.key(i, '-' + k); } else { down[i].add(k); P.key(i, '+' + k); } } P.frame(16.7, [1, 1.002]); if (P.talk.length) break; }
       const f = P.facts(), g = P.g[0]; line = `ticks ${f.map(x => x.tick)} played again ${f.map(x => x.again)} waits ${f.map(x => x.waits)} | ${g.do('state')} ${Date.now() - t0} ms ${g.ended} ${P.talk[0] || ''}`; if (P.talk.length) { bad++; line += '\n   ' + exports.where(P); }
       const h = P.g.map(q => q.heard.length); line += ` sounds ${h}`;

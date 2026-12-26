@@ -7,6 +7,7 @@ import {change} from './ending/portchange.js';
 import * as SHIP from './ending/zeppelin.js';
 import * as FILM from './ending/film.js';
 import {hum} from './ending/voice.js';
+import {onTheWay} from './ending/crew.js';
 import {X as metres, S} from './kit.js';
 export const FILES = ['port', 'zeppelin', 'quay'], NEEDED = ['port', 'zeppelin'];
 const V = new T.Vector3(), clamp01 = v => Math.max(0, Math.min(1, v));
@@ -30,6 +31,15 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   return {
     get film() { return flying(); }, get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
     ship: hold, port: port.root, root, get now() { return f; }, fly() { shipAt({x: hold.position.x, y: hold.position.y, z: hold.position.z, yaw: hold.rotation.y, power: 1, speed: 1}); }, // for close-ups
+    // The soldiers on the gangway and aboard (rules/port.js: crew). They stay on the ship for the whole flight.
+    crew(draw, dt, now) {
+      if (!gate || !crew.length) return; if (!flying()) root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true);
+      for (const c of crew) {
+        const s = onTheWay(c, (gate.x - boss.x) * S, (c.x - boss.x) * S, SHIP.DOOR, SHIP.DOCK), u = c.u; V.set(s.x, s.y, s.z); (s.on === 'ship' ? hold : root).localToWorld(V); u.seed ??= 0.5;
+        const yaw = (s.on === 'ship' ? hold.rotation.y : 0) + s.yaw; if (u.kind === 'rider') { u.at3 ||= new T.Vector3(); u.at3.copy(V); u.at3.yaw = c.yaw = c.yaw === undefined ? yaw : c.yaw + Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw)) * (1 - Math.exp(-dt * 7)); u.mode = s.walks ? 'go' : 'stand'; u.run = s.run / S; const a = draw.rider(u, dt, now); if (a) a.root.userData.friend = true; continue; }
+        const a = draw.someone(u, draw.who(u), u.look); if (!a) continue; a.root.position.copy(V); a.root.userData.friend = true; if (Math.abs(yaw - a.yaw) > Math.PI) a.yaw += Math.round((yaw - a.yaw) / (2 * Math.PI)) * 2 * Math.PI; draw.move(a, {mode: s.walks ? 'run' : 'stand', run: s.run / S, speed: 120, time: now, seed: u.seed, face: 1, yaw}, dt);
+      }
+    },
     // Before the people are drawn. Sella on foot, on the ship ('ship': the place is the ship's own) or in the world.
     sella(hero, dt, now) {
       const s = film().sella; root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true); shipAt(f.ship); V.set(s.x, s.y, s.z); if (s.on === 'ship') hold.localToWorld(V); else root.localToWorld(V); hero.root.position.copy(V); hero.z = V.z; hero.side = s.mode === 'prow' ? -1 : s.mode === 'ascend' ? 1 : 0; // where a friend stands: beside her at the rail and on the stairs, behind her on the narrow gangway

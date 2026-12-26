@@ -1,5 +1,6 @@
 {
   "title": "Elevenfold, level 11: The Last Hunt",
+  "page": "https://claude.ai/artifact/WfhRJQ1R1JbMLwdmzzxcop",
   "search": "Elevenfold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Level 11 is a royal hunting ride between hedges of copper beech: arrows meet arrows here, so shoot the enemy arrow out of the air and strike while the hare that shot it is stunned. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the White Archer.",
   "loading": "Opening the hunting ride",
   "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/ledge-*"],

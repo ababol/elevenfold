@@ -16,10 +16,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #again{min-height:48px;padding:0 24px;border-radius:6px;background:var(--gold);color:#1a2748}
 #bar{display:block;width:4%;height:100%;border-radius:3px;background:var(--gold);transition:width .2s}
 #panel{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:16px;text-align:center;background:#0a1f4ac9}
-#panel h2,#go{font-family:Garden,system-ui,sans-serif;font-weight:700}
+#panel h2,#go,#next{font-family:Garden,system-ui,sans-serif;font-weight:700}
 #panel h2{font-size:clamp(28px,4.6vw,52px);line-height:1.1;margin:0;text-wrap:balance}
 #panel p{margin:0;max-width:46ch}
-#go{min-height:48px;padding:0 24px;border-radius:6px;background:var(--gold);color:#1a2748;font-size:21px;text-shadow:none}
+#go,#next{min-height:48px;padding:0 24px;border-radius:6px;background:var(--gold);color:#1a2748;font-size:21px;text-shadow:none}
+#next{display:grid;place-content:center;box-sizing:border-box;text-decoration:none}#next[hidden]{display:none}
+#next:not([hidden])+#go{min-height:44px;background:#0a1f4ab3;color:#fff;font-size:17px} /* beside the way on, playing again is the smaller thing */
+#panel[data-state=won]:has(#next:not([hidden])){grid-template-columns:auto auto;justify-content:start;align-items:center}#panel[data-state=won]:has(#next:not([hidden])) :is(h2,p){grid-column:1/-1}
 #panel[data-state=won]{background:none;place-content:center start;justify-items:start;text-align:left;padding-left:6%}
 #panel[data-state=won] p{max-width:34ch;font-weight:700}
 #panel[data-state=won] h2,#panel[data-state=won] p{text-shadow:0 2px 6px #041439,0 0 14px #041439}

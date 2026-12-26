@@ -1,5 +1,6 @@
 {
   "title": "Elevenfold, level 2: The Threshing Plain",
+  "page": "https://claude.ai/artifact/ExGAQgJjAr5fTZKPFkCVP5",
   "search": "Elevenfold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Level 2 is a plain of white wheat inside the castle: red bulls charge along the plank road, and an arrow through their rein nails them to the ground. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes Old Barley.",
   "loading": "Cutting the wheat",
   "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*"],

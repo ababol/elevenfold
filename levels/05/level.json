@@ -1,5 +1,6 @@
 {
   "title": "Elevenfold, level 5: Pearl Lowlands",
+  "page": "https://claude.ai/artifact/JYJjer8fe3j6CbNbT3DxQe",
   "search": "Elevenfold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Level 5 is a pearl coast inside the castle: at low tide you walk and build on the sea floor, at high tide only the quay stays dry. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Net Kraken.",
   "loading": "Waiting for low tide",
   "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/home-a-*", "models/home-b-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/ledge-*", "models/step-*", "models/castle-gate.glb", "models/mender-3.glb"],

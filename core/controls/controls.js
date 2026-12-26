@@ -221,7 +221,7 @@ function inMenu(where, b, a, hit, any, t) {
     if (view() === 'start') { if (any >= 0) tap('Enter'); return; }
     if (view() === 'commands') { if (go) inCommands(go); if (hit(0)) inCommands('Enter'); if (hit(4) || hit(5)) turn(hit(5) ? 1 : -1); if (hit(1) || hit(9)) tap('Escape'); return; }
     if (go) tap(go); if (hit(0)) tap('Enter'); if (hit(1)) tap('Escape'); if (hit(9)) tap(el('menu').dataset.mode === 'pause' ? 'Escape' : 'Enter');
-  } else if (where === 'panel') { if (hit(0) || hit(9)) el('go').click(); else if (hit(1)) tap('Escape'); }
+  } else if (where === 'panel') { if (hit(0) || hit(9)) el(el('next')?.hidden === false ? 'next' : 'go').click(); else if (hit(1)) tap('Escape'); }
   else if (where === 'sheet') onBoard(go, hit);
 }
 // The board of level 12: a name written with the cross, letter by letter, or a button pressed.

@@ -29,7 +29,7 @@ export function createCoop({menu, begun, over, alone, resume}) {
   }
   function oneKeyboard() {
     const row = (l, does) => `<dt>${keys(l)}</dt><dd>${does}</dd>`;
-    card('keys', 'Two on one keyboard', '', [['Start', () => { const live = alone_(); me = 0; mode = 'shared'; begin({seed: Math.random() * 2 ** 31 | 0, leash: LEASH, fingers: [false, false]}, null, live); }], BACK], `<div class="both"><div><h3 class="one">Coral</h3><dl>${row(['KeyA', 'KeyD'], 'Move, twice to dodge')}${row(['KeyW'], 'Jump')}${row(['KeyS'], 'Catch or parry')}${row(['KeyT', 'KeyF', 'KeyG', 'KeyH'], 'Shoot')}${row(['KeyE'], 'Buy, or lift your friend')}</dl></div><div><h3 class="two">Blue</h3><dl>${row(['KeyJ', 'KeyL'], 'Move, twice to dodge')}${row(['KeyI'], 'Jump')}${row(['KeyK'], 'Catch or parry')}<dt><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd>Shoot</dd>${row(['KeyO'], 'Buy, or lift your friend')}</dl></div></div>`, cancel);
+    card('keys', 'Two on one keyboard', '', [['Start', () => { const live = alone_(); me = 0; mode = 'shared'; begin({came, seed: Math.random() * 2 ** 31 | 0, leash: LEASH, fingers: [false, false]}, null, live); }], BACK], `<div class="both"><div><h3 class="one">Coral</h3><dl>${row(['KeyA', 'KeyD'], 'Move, twice to dodge')}${row(['KeyW'], 'Jump')}${row(['KeyS'], 'Catch or parry')}${row(['KeyT', 'KeyF', 'KeyG', 'KeyH'], 'Shoot')}${row(['KeyE'], 'Buy, or lift your friend')}</dl></div><div><h3 class="two">Blue</h3><dl>${row(['KeyJ', 'KeyL'], 'Move, twice to dodge')}${row(['KeyI'], 'Jump')}${row(['KeyK'], 'Catch or parry')}<dt><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd>Shoot</dd>${row(['KeyO'], 'Buy, or lift your friend')}</dl></div></div>`, cancel);
   }
   function cancel() { clearInterval(soon); hangUp(); mode = 'off'; shown = ''; menu.show('main'); }
   async function connect(join) {
@@ -69,9 +69,9 @@ export function createCoop({menu, begun, over, alone, resume}) {
   let mended = -9; function repair(t) { // should never happen: both worlds are no longer the same. The host's counts
     if (performance.now() - mended < 3000) return; mended = performance.now(); console.warn('The two worlds differed at', t); window.drifts = (window.drifts || 0) + 1; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine});
   }
-  function start(o) { age++; const g = {fingers: o.fingers, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
+  function start(o) { age++; const g = {came, fingers: o.fingers, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
   function begin(g, whole, live) { // live: into the game that is being played here
-    game = g; mine = false; for (const d of downs) d.clear(); queue[0] = []; queue[1] = []; late = []; owed = 0; if (live) two.join({seed: g.seed, fingers: g.fingers, leash: g.leash || 0}); else two.start({seed: g.seed, me, jump: g.jump, fingers: g.fingers, leash: g.leash || 0}); if (whole) { world.unpack(whole.world); two.show(); }
+    game = g; mine = false; for (const d of downs) d.clear(); queue[0] = []; queue[1] = []; late = []; owed = 0; if (live) two.join({seed: g.seed, fingers: g.fingers, leash: g.leash || 0}); else two.start({came: g.came, seed: g.seed, me, jump: g.jump, fingers: g.fingers, leash: g.leash || 0}); if (whole) { world.unpack(whole.world); two.show(); }
     if (mode === 'online') { sync = createSync({me, send: m => line?.key(m), drift: t => me === 0 ? repair(t) : line?.tell({drift: t})}); sync.begin(whole ? whole.at : 0, age); } close(); begun(!!whole || !!live);
   }
   function hangUp() { line?.stop(); line = sync = null; }
@@ -107,7 +107,7 @@ export function createCoop({menu, begun, over, alone, resume}) {
     letGo() { for (const i of [0, 1]) { for (const k of downs[i]) put(i, '-' + k); downs[i].clear(); } },
     more: e => put(me, e), // what a finger does besides keys: controls.js
     pause() { api.letGo(); mine = true; line?.tell({pause: 1}); }, resume() { mine = false; line?.tell({pause: 0}); if (menu.mode) menu.close(); shown = ''; },
-    again() { if (mode === 'shared') begin({...game, seed: Math.random() * 2 ** 31 | 0}); else if (me === 0) start(game); else line?.tell({again: 1}); },
+    again() { if (mode === 'shared') begin({...game, came, seed: Math.random() * 2 ** 31 | 0}); else if (me === 0) start(game); else line?.tell({again: 1}); },
   };
   window.coopKey = e => api.more(e);
   return api;

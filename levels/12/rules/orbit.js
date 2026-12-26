@@ -108,7 +108,7 @@ function hitCore() {
 }
 // The way out: seventeen steps that rise beside the bridge and carry you up to the crescent. Solid from below: whoever walks into them walks up.
 const CLIMB = {wide: 121, high: 94}; // Astra's stair: 6.05 m long, 4.7 m high
-const climbY = x => floorAt(gate.foot) - CLIMB.high * clamp((x - gate.foot) / CLIMB.wide, 0, 1);
+const climbY = x => floorAt(gate.foot) - CLIMB.high * clamp((x - gate.foot) / CLIMB.wide, 0, 1); LEVEL.climb = x => x < gate.foot ? floorAt(x) : climbY(x); // the army walks up it too (core/rules/march.js)
 { const fall0 = fall; fall = (b, dt, half, small) => {
   const before = b.y; fall0(b, dt, half, small); if (b !== p) return; b.climbs = false; if (!gate?.open) return; const end = gate.steps.at(-1).x; if (b.x > end) { b.x = end; b.vx = Math.min(0, b.vx); } // nobody falls down behind the gate
   if (b.x < gate.foot || b.x > gate.x + 12) return; const y = climbY(b.x); if (b.vy < 0 || b.y < y - (b.climbed ? 9 : 0)) { b.climbed = false; return; }

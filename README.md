@@ -29,7 +29,7 @@ A level never replaces a file of the core: the build stops if both have the same
   - In the rules: a monster with `hang` (asleep) shows no life bar, `GOLEM.aim` is the height soldiers aim at.
   - Only level 12 so far: `context` the canvas's own drawing context, `hud` (true: the usual lines on the screen stay away); from `createLevel`: `project(x, y, z)` where a place stands in the picture when the level bends it, `paint(dt)` (true: it drew the whole picture itself).
 
-- `level.json`: `title`, `search`, `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
+- `level.json`: `title`, `search`, `page` (where it is published), `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
 
 ### LEVEL
 `number`, `name`, `boss`, `hits` (hits per part of the fight), `how`, `wake`, `way`, `done` (words), `ways`, `siege`, `merchant` (where things stand), `vistas` (no trees there), `quiet`, `wet`, `dry` (animals, fishing), `nights`, `places`, `fights` (developer menu).
@@ -51,6 +51,15 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 What `createLevel` in `view/level.js` may hand back is all optional: search `core/view/view.js` for `own3.` to see each one. Three that move things: `floor(x, y)` is how many metres the ground under somebody is moved up (a raft that is lifted), `depth(o, z)` is how far in front of the road Sella, a monster or a stuck arrow is drawn, `hour(n)` may change the light right after the sky has set it. `DYES` in `core/view/people.js` and `DYE` in `core/view/recruit-banners.js` give a job another colour (level 10: archers in saffron).
 
 What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind and in front of the road that the boss fills, `[-5.5, 2.5]` if not said). `view/world.js` may return `place`, a group that holds the town's buildings and the Eye, for a level whose land can move. `setDoor(level, {place})` in `view/gates.js` says where the gate's doors stand in the level's own walls. In `own.js`, `STEP` names the sound of a step.
+
+## From level to level
+
+`core/rules/march.js`. When the boss has fallen, up to 2 mounted knights and 18 others go to the gate by themselves and through it; in level 1 they board the zeppelin and stay on its decks for the flight (`levels/01/rules/port.js`, `view/ending/crew.js`). The next level begins the morning after, with them. Coins and gear stay behind. Whoever loses starts the level again on day 1, without the army that came along.
+
+- `clock.day` counts the whole journey and is what the player sees. `dayHere()` is the day of this level (loot), `hard()` the day the monsters go by: `MARCH.weighs` says how much the days before count. New rules about "later days" ask `hard()`.
+- `came` holds who comes along, set before the first `reset()`. Every level is a page of its own, so `main.js` reads it from the address, `#came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<a name for this journey>`, and "Next level" on the panel writes it. The address of the next level is `page` in its `level.json`; `--site` leads to `../NN/` instead, for all levels side by side on one site, `--alone` leaves the button out.
+- `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
+- To try a level that way: developer menu, "Begin with an army from the level before".
 
 ## Two players
 
@@ -76,10 +85,10 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `tests/same.sh OLD NEW seeds=3 seconds=40 games=1` | two builds play exactly the same: every scene and whole games with the same random numbers |
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
-| `node tests/coop.js build/01` | two connected players keep exactly the same world |
+| `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
 | `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
-| `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers |
+| `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |

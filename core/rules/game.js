@@ -43,12 +43,12 @@ function reset() {
   p = {x: 30, y: GROUND_Y, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, jumps: 1, airDodge: 1, hp: TUNE.hearts, shield: false,
     arrows: TUNE.arrows, dodge: 0, safe: 0, dodgeWait: 0, dodgeDir: 1, tapKey: '', tapAt: -9, downAt: -9, drop: 0, thrown: 0, cooldown: 0, running: 0, regrow: 0,
     catching: 0, missed: 0, hurt: 0, aim: null, flip: 0, pose: 0, poseDir: [1, 0], run: 0};
-  clock = {day: 1, part: 'day', t: 0, light: 0, queue: [], raids: 0};
+  clock = {day: came ? came.day : 1, from: came ? came.day - 1 : 0, more: came ? MARCH.weighs * (came.day - 1) / came.level : 0, part: 'day', t: 0, light: 0, queue: [], raids: 0}; // from: the days spent in the levels before, more: how much harder they make this one (march.js)
   town = null; town = {stage: 0, from: 0, build: 0, walls: [newWall(0)], towers: [], cottages: [], hall: {hp: STAGES[0].hall, max: STAGES[0].hall, hit: 0}};
   rifts = RIFTS.map((x, i) => ({x, hp: TUNE.riftHp[i], max: TUNE.riftHp[i], hit: 0, open: true, anger: 0, call: 0}));
   mobs = []; arrows = []; shots = []; embers = []; bits = []; coins = []; bags = []; units = [];
   stats = {kills: 0, caught: 0, time: 0, loot: 0}; freeze = 0; shake = 0; ending = 0; cam = p.x - VIEW.w / 2;
-  LEVEL.reset?.(); pay = guide = hold = null; resetFolk(); resetOrb(); resetWays(); resetSiege(); calmBoss(); beasts = []; beastsAt = 0; roamers(); equipChanged(); buildLand(); newWares();
+  LEVEL.reset?.(); pay = guide = hold = null; resetFolk(); resetOrb(); resetWays(); resetSiege(); calmBoss(); beasts = []; beastsAt = 0; roamers(); equipChanged(); buildLand(); newWares(); arrive();
 }
 const wallHp = stage => STAGES[stage].wall, nextRift = () => rifts.find(r => r.open); // rifts stand in a row, the first open one is the one you meet
 const newWall = (line, age = 99) => ({side: 1, line, x: LINES[line], stage: 0, from: 0, raised: 99, hp: wallHp(0), max: wallHp(0), hit: 0, age}); // like a tower, a new wall starts at level 1, whatever the base
@@ -67,12 +67,12 @@ function buildLand() {
 function roamers() {
   if (nextRift()) for (let i = mobs.filter(m => m.stray).length; i < TUNE.strays; i++) {
     const x = edge(1) + 330 + i * 420 + Math.random() * 160; if (p && outside() && x < p.x + 420 || x > comesFrom() - 120) continue; // never behind you, never past the portal
-    spawnMob(pick(LEVEL.strays[clock.day < 2 ? 0 : 1]), x, {home: true}); mobs[mobs.length - 1].stray = true;
+    spawnMob(pick(LEVEL.strays[hard() < 2 ? 0 : 1]), x, {home: true}); mobs[mobs.length - 1].stray = true;
   }
   // Guards stand under a closed chest. Those you beat are back the next morning.
   chests.forEach((c, n) => { if (!c.open && !inTown(c.x, 60)) [...c.guard || ''].forEach((k, i) => { if (!mobs.some(m => m.guards === n * 10 + i)) spawnMob(LETTER[k], c.x + (i % 2 ? 1 : -1) * (30 + i * 22), {home: true, guards: n * 10 + i, tough: c.q > 1 && i < c.q - 1}); }); });
-  for (const r of rifts) if (r.open) for (let i = mobs.filter(m => !m.wave && m.guards === undefined && Math.abs(m.x - r.x) < 500).length; i < 3 + Math.min(3, clock.day - 1); i++)
-    spawnMob(LEVEL.guards ? LEVEL.guards[i] : LETTER[wild()[i % wild().length]], r.x - (46 + i * 42), {home: true, tough: Math.random() < (clock.day - 3) * 0.15});
+  for (const r of rifts) if (r.open) for (let i = mobs.filter(m => !m.wave && m.guards === undefined && Math.abs(m.x - r.x) < 500).length; i < 3 + Math.min(3, hard() - 1); i++)
+    spawnMob(LEVEL.guards ? LEVEL.guards[i] : LETTER[wild()[i % wild().length]], r.x - (46 + i * 42), {home: true, tough: Math.random() < (hard() - 3) * 0.15});
 }
 
 /* ---------- small effects ---------- */
@@ -105,7 +105,7 @@ function dropBag(x, y, slot, i, vx = 0) { // never a field full of loot: the mos
   bags.push({x, y, vx, vy: -230, slot, i, ground: false, wait: 0.5, age: 0});
 }
 function rollLoot(x, y, least = 0) {
-  const luck = LUCK[Math.min(clock.day, LUCK.length) - 1], r = Math.random();
+  const luck = LUCK[Math.min(dayHere(), LUCK.length) - 1], r = Math.random();
   let rarity = r < luck[2] ? 3 : r < luck[2] + luck[1] ? 2 : r < luck[2] + luck[1] + luck[0] ? 1 : 0;
   rarity = Math.min(BEST, Math.max(least, rarity));
   // Slots you have nothing in come first, so a set fills up quickly.
@@ -224,10 +224,9 @@ function stepPay(dt) {
 }
 const shops = () => SHOPS.filter(o => town.stage >= o.level && inTown(o.x));
 function recruit(o, look = Math.floor(Math.random() * 8)) { // look: which of the eight faces, kept from the villager who takes the job
-  const T = TROOPS[o.kind];
-  units.push({kind: o.kind, look, x: o.x, y: GROUND_Y, side: 1, face: 1, hp: T.hp, max: T.hp, wait: 1, mode: 'go', t: 0, run: 0, hurt: 0, mend: 0, follow: false});
-  posts(); chord([523, 659, 784]); say(o.x, 262, `You recruited ${T.name}`);
+  enlist(o.kind, o.x, look); posts(); chord([523, 659, 784]); say(o.x, 262, `You recruited ${TROOPS[o.kind].name}`);
 }
+function enlist(kind, x, look) { const T = TROOPS[kind], u = {kind, look, x, y: GROUND_Y, side: 1, face: 1, hp: T.hp, max: T.hp, wait: 1, mode: 'go', t: 0, run: 0, hurt: 0, mend: 0, follow: false}; units.push(u); return u; }
 // Archers stand on towers and on the front wall (Arnaud, 2026-12-23): as many on a wall as its level, twice as many on a tower.
 // u.tower: the tower or wall where an archer has a place, u.seat: which one, u.row: 1 for the back row, u.lift: how high it stands now.
 const onWall = t => t.line !== undefined, seatsOf = t => STAGES[t.stage].seats * (onWall(t) ? 1 : 2), deckOf = t => onWall(t) ? STAGES[t.stage].top || (LEVEL.camp?.deck ?? 41) : STAGES[t.stage].deck + 7, keeps = u => u.tower && !onWall(u.tower);
@@ -237,7 +236,7 @@ function seatAt(u) {
 }
 // Everyone who isn't following you takes a place: the outermost tower first, then the front wall, then the towers further in. The others stand behind the front wall.
 function posts() {
-  const home = units.filter(u => !u.follow && !u.duty && !u.crew && !TROOPS[u.kind].rides), had = new Map(units.map(u => [u, u.tower])), bows = home.filter(u => TROOPS[u.kind].seat); for (const u of units) u.tower = null;
+  const home = units.filter(u => !u.follow && !u.duty && !u.crew && u.march === undefined && !TROOPS[u.kind].rides), had = new Map(units.map(u => [u, u.tower])), bows = home.filter(u => TROOPS[u.kind].seat); for (const u of units) u.tower = null;
   const line = front(1), safe = town.towers.filter(t => t.x <= (line || LINES[0])).sort((a, b) => b.x - a.x), wall = town.walls.find(w => w.hp > 0 && w.x === line); for (const t of town.towers) t.manned = 0; // no one stays in a tower outside the walls
   for (const t of [...safe.slice(0, 1), ...(wall ? [wall] : []), ...safe.slice(1)]) {
     const n = seatsOf(t), who = bows.filter(u => !u.tower).sort((a, b) => (had.get(b) === t) - (had.get(a) === t) || Math.abs(a.x - t.x) - Math.abs(b.x - t.x)).slice(0, n), taken = new Set(); t.manned = who.length;
@@ -254,7 +253,7 @@ function posts() {
 // The army needs no orders (Arnaud, 2026-12-23): archers in a tower stay there. Everyone else comes with you when you leave the base by day, and goes back to the front wall when you are in it, or at night.
 function stepArmy() {
   const out = clock.part !== 'night' && p.x > edge(1) + (town.out ? -20 : 30); if (out === !!town.out) return;
-  town.out = out; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !u.duty && !u.crew; } posts();
+  town.out = out; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !u.duty && !u.crew && u.march === undefined; } posts();
 }
 /* By day (Arnaud, 2026-12-23: "in day my knight and archer should hunt for animals and defend the lumberjack"):
    whoever works outside the walls gets a knight and an archer, who go ahead and clear the way. The others at home, and all but one archer of each tower, hunt.
@@ -387,7 +386,8 @@ function hurtPlayer(from, by) {
 function lose(title) {
   state = 'dead';
   const c = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  panel(title, `${awake() || boss.mode === 'fallen' ? `${LEVEL.boss} was in phase ${boss.phase} of 3.` : `You reached ${clock.part === 'day' ? 'day' : 'night'} ${clock.day}.`} ${c(stats.kills, 'enemy').replace('enemys', 'enemies')} beaten, ${c(stats.caught, 'shot')} caught.`, 'Try again');
+  panel(title, `${awake() || boss.mode === 'fallen' ? `${LEVEL.boss} was in phase ${boss.phase} of 3.` : `You reached ${clock.part === 'day' ? 'day' : 'night'} ${clock.day}.`} ${c(stats.kills, 'enemy').replace('enemys', 'enemies')} beaten, ${c(stats.caught, 'shot')} caught. The level starts again on day 1${came ? ', without the army that came along' : ''}.`, 'Try again');
+  came = null; // losing puts the days back to 1 (march.js)
 }
 
 /* ---------- movement ---------- */
@@ -744,7 +744,7 @@ function act(m, T, prey) {
 // Archers up on a wall or a tower are safe from everything that walks. Flying monsters can reach them (tower defence test, 2026-12-25: "you can lose your army").
 const aloft = () => units.filter(u => u.lift > 9);
 // A knight: walks up to an enemy and cuts it down, then goes back to its place.
-// The boss has fallen: the army stops at the foot of the stairs and looks up at you.
+// The boss has fallen: who doesn't come along to the next level (march.js) stops at the foot of the stairs and looks up at you.
 function waitBelow(u, dt, T) {
   const at = gate.foot - 70 - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
   if (Math.abs(gap) > 4) { const v = (u.x > gate.foot - 10 ? Math.max(T.speed, 230) : T.speed) * dt; u.mode = 'go'; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else { u.mode = 'stand'; u.face = 1; }
@@ -793,7 +793,7 @@ function launch(u, T, foe, rift) {
 // Guards stand on the far side of whom they guard, the knight in front. A hunter goes up to the animal.
 const dutyPost = u => u.duty.a ? u.duty.a.x - Math.sign(u.duty.a.x - u.x) * (TROOPS[u.kind].melee ? 10 : 150) : u.duty.f.out + (TROOPS[u.kind].melee ? 86 : 56);
 function stepUnit(u, dt, i) {
-  const T = TROOPS[u.kind]; if (T.rides) return stepRider(u, dt, T); if (T.melee) return stepKnight(u, dt, T); u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt);
+  const T = TROOPS[u.kind]; if (gate && u.march !== undefined) return stepMarcher(u, dt); if (T.rides) return stepRider(u, dt, T); if (T.melee) return stepKnight(u, dt, T); u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt);
   const post = u.crew ? u.crew.x : u.duty ? dutyPost(u) : u.follow ? p.x + (Math.sign(u.x - p.x) || 1) * (T.siege ? 130 : 30 + units.filter(o => o.follow && !TROOPS[o.kind].melee && !TROOPS[o.kind].siege).indexOf(u) % 9 * 21) : u.post;
   // Up and down the ladder: it starts to climb at its place, and may walk about on top.
   const at = u.tower, deck = at ? deckOf(at) : 0; u.lift ??= 0; const on = at && (Math.abs(post - u.x) < 6 || u.lift > deck - 9 && Math.abs(u.x - at.x) < 44), before = u.lift; u.lift += clamp((on ? deck : 0) - u.lift, -190 * dt, 120 * dt); u.y = standAt(u.x) - u.lift;
@@ -838,17 +838,17 @@ function stepRifts(dt) {
     r.hit = Math.max(0, r.hit - dt); if (!r.open) continue;
     r.anger = Math.max(0, r.anger - dt);
     // It notices you: the closer you stand, the faster they come out, by day and by night (Arnaud, 2026-12-25: "when i am close to portal monster should appear more often").
-    const gap = r.x - p.x; if (gap < TUNE.riftSees) { if ((r.sense = (r.sense ?? 1) - dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < TUNE.riftCrowd + Math.min(4, clock.day)) { r.sense = 1.6 + 3 * clamp(gap / TUNE.riftSees, 0, 1); spawnMob(LETTER[pick([...wild()])], r.x, {awake: true, hunts: true}); burst(r.x, floorAt(r.x) - 40, ['#cf9bff', '#fff'], 14, 120); } } else r.sense = 0.6;
+    const gap = r.x - p.x; if (gap < TUNE.riftSees) { if ((r.sense = (r.sense ?? 1) - dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < TUNE.riftCrowd + Math.min(4, hard())) { r.sense = 1.6 + 3 * clamp(gap / TUNE.riftSees, 0, 1); spawnMob(LETTER[pick([...wild()])], r.x, {awake: true, hunts: true}); burst(r.x, floorAt(r.x) - 40, ['#cf9bff', '#fff'], 14, 120); } } else r.sense = 0.6;
     if (!r.anger) continue; // it keeps the hurt it has (Arnaud, 2026-12-25)
-    if ((r.call -= dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < 8 + clock.day) {
+    if ((r.call -= dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < 8 + hard()) {
       r.call = TUNE.riftCalls; 
-      spawnMob(LETTER[pick([...wild()])], r.x, {raid: true, awake: true, tough: Math.random() < (clock.day - 2) * 0.12}); burst(r.x, floorAt(r.x) - 40, ['#cf9bff', '#fff'], 14, 120);
+      spawnMob(LETTER[pick([...wild()])], r.x, {raid: true, awake: true, tough: Math.random() < (hard() - 2) * 0.12}); burst(r.x, floorAt(r.x) - 40, ['#cf9bff', '#fff'], 14, 120);
     }
   }
 }
 // Now and then they don't wait for the night.
 function raid() {
-  if (!nextRift()) return; clock.due = Array.from({length: 1 + Math.ceil(clock.day * 1.2)}, (_, i) => ({kind: LETTER[wild()[(i + clock.day) % wild().length]], in: i * 0.35})); sfx.horn(); say(p.x, p.y - 62, 'A raid is coming!', '#ffb0a0');
+  if (!nextRift()) return; clock.due = Array.from({length: 1 + Math.ceil(hard() * 1.2)}, (_, i) => ({kind: LETTER[wild()[(i + clock.day) % wild().length]], in: i * 0.35})); sfx.horn(); say(p.x, p.y - 62, 'A raid is coming!', '#ffb0a0');
 }
 // Enemies only come out of the open portal, never from behind you (Arnaud, 2026-12-23). Once all are closed no wave comes any more (2026-12-25).
 const comesFrom = () => nextRift()?.x ?? WORLD.max - 70;
@@ -860,9 +860,10 @@ function startNight() {
   if (!nextRift()) return; // no portal, no wave: a short, quiet night
   const drawn = NIGHT.army ? Math.round(Math.max(0, units.length - NIGHT.army.from) * NIGHT.army.each) : 0;
   // Every night brings more than the one before, and later ones have more life too, however rich the town is (Arnaud, 2026-12-25). Every garden brings its own kinds.
-  clock.wave = Math.max((clock.wave || 0) + 1, Math.round((NIGHT.first + NIGHT.more * (clock.day - 1) + (NIGHT.grow || 0) * (clock.day - 1) ** 2) * NIGHT.freed ** rifts.filter(r => !r.open).length));
+  const nth = hard() - 1; // how many nights came before, those of earlier levels count for less
+  clock.wave = Math.max((clock.wave || 0) + 1, Math.round((NIGHT.first + NIGHT.more * nth + (NIGHT.grow || 0) * nth ** 2) * NIGHT.freed ** rifts.filter(r => !r.open).length));
   const size = Math.min(NIGHT.most, clock.wave + drawn), kinds = wild(), groups = Math.ceil(size / NIGHT.group), over = Math.min(TUNE.spawnOver, groups * 8);
-  for (let i = 0; i < size; i++) { const n = Math.floor(i / NIGHT.group); clock.queue.push({at: n / groups * over + i % NIGHT.group * 0.6, kind: Math.random() < (clock.day - 3) * (NIGHT.heavy || 0) ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (clock.day - TOUGH.from + 1) * TOUGH.chance}); }
+  for (let i = 0; i < size; i++) { const n = Math.floor(i / NIGHT.group); clock.queue.push({at: n / groups * over + i % NIGHT.group * 0.6, kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance}); }
   clock.queue.sort((a, b) => a.at - b.at);
 }
 function dawn() {
@@ -896,7 +897,7 @@ function stepClock(dt) {
   if (awake() || gate) return; // time waits for the Gatekeeper
   clock.t += dt;
   if (clock.due) { for (const d of clock.due) if ((d.in -= dt) <= 0) comesOut(d.kind, {raid: true}); clock.due = clock.due.filter(d => d.in > 0); }
-  if (clock.part === 'day' && clock.raids < (clock.day < 3 ? 0 : 1) && clock.t > TUNE.raidsAt[0]) { clock.raids++; raid(); }
+  if (clock.part === 'day' && clock.raids < (hard() < 3 ? 0 : 1) && clock.t > TUNE.raidsAt[0]) { clock.raids++; raid(); }
   if (clock.part === 'day' && clock.t > TUNE.day) { clock.part = 'dusk'; clock.t = 0; sfx.horn(); }
   else if (clock.part === 'dusk' && clock.t > TUNE.dusk) startNight();
   else if (clock.part === 'night') {
@@ -924,7 +925,7 @@ function stepCamera(dt) {
   cam += (clamp(goal - VIEW.w / 2, LEFT - VIEW.w / 2, WORLD.max - VIEW.w / 2) - cam) * Math.min(1, dt * 3.4);
 }
 function step(dt) {
-  if (state === 'ending') { if (LEVEL.ending) LEVEL.ending(dt); else { now += dt; ending += dt; if (ending > 7) { state = 'won'; won(); } } return; }
+  if (state === 'ending') { if (LEVEL.ending) LEVEL.ending(dt); else { now += dt; ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
   if (state === 'play' && trip) { now += dt; stepTrip(dt); return; }
   if (state === 'play' && guide) { now += dt; stepGuide(dt); return; }
   if (state === 'play' && freeze > 0) { freeze -= dt; return; }
@@ -935,6 +936,7 @@ function step(dt) {
   if (hold) stepHold(dt);
   stats.time += dt; stepClock(dt); LEVEL.step?.(dt); stepPlayer(dt); stepArmy(); stepDuty(dt); stepBeasts(dt);
   for (const m of [...mobs]) if (state === 'play' && !m.dead) stepMob(m, dt);
+  if (gate && !march) chooseMarch();
   for (const u of [...units]) stepUnit(u, dt);
   stepFolk(dt); stepCarried(dt);
   if (state === 'play') stepArrows(dt);

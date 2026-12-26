@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 // Puts one level together: core/ first, then levels/NN/ on top, into build/NN. That folder is the whole game of that level and can be served as it is.
 //   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for. --two: the title screen offers "Play as two"
+//   "Next level" after a won game leads to the page of the next level ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
 // A level never replaces a file of the core: if both have the same path, the build stops. "without" in level.json: files of the core this level never loads, such as ["models/hall-*"].
 'use strict';
 const {createHash} = require('crypto'), fs = require('fs'), path = require('path'), names = require('./names.js'), root = path.join(__dirname, '..');
-const args = process.argv.slice(2).filter(a => !['--copy', '--two'].includes(a)), COPY = process.argv.includes('--copy'), TWO = process.argv.includes('--two'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
+const args = process.argv.slice(2).filter(a => !['--copy', '--two', '--site', '--alone'].includes(a)), COPY = process.argv.includes('--copy'), TWO = process.argv.includes('--two'), SITE = process.argv.includes('--site'), ALONE = process.argv.includes('--alone'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
 const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile() && f.name !== '.DS_Store').map(f => path.relative(dir, path.join(f.parentPath ?? f.path, f.name)));
 const NOT = new Set(['level.json', 'README.md']), core = path.join(root, 'core'), coreFiles = files(core);
 
 function build(n) {
-  const own = path.join(root, 'levels', n), ownFiles = files(own).filter(f => !NOT.has(f)), info = JSON.parse(fs.readFileSync(path.join(own, 'level.json'), 'utf8')), to = path.join(out, n);
+  const after = String(+n + 1).padStart(2, '0'), last = !fs.existsSync(path.join(root, 'levels', after)), next = last || ALONE ? '' : SITE ? `../${after}/` : JSON.parse(fs.readFileSync(path.join(root, 'levels', after, 'level.json'), 'utf8')).page || '', own = path.join(root, 'levels', n), ownFiles = files(own).filter(f => !NOT.has(f)), info = JSON.parse(fs.readFileSync(path.join(own, 'level.json'), 'utf8')), to = path.join(out, n);
   const both = ownFiles.filter(f => coreFiles.includes(f)); if (both.length) throw Error(`level ${n} has files that belong to the core: ${both.join(', ')}`);
   for (const f of [...info.styles, ...info.rules, ...info.late]) if (!ownFiles.includes(f)) throw Error(`level ${n}: level.json names ${f}, which is not there`);
   const lines = (list, tag) => list.map(f => tag(f) + '\n').join(''), script = f => `<script src="${f}"></script>`;
-  const fill = {title: info.title, search: info.search, loading: info.loading, styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
+  const fill = {title: info.title, search: info.search, loading: info.loading, next, styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
   const page = fs.readFileSync(path.join(core, 'index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (all, k) => { if (fill[k] === undefined) throw Error(`level ${n}: level.json has no "${k}"`); return fill[k]; });
   fs.rmSync(to, {recursive: true, force: true});
   const put = (from, f) => { const p = path.join(to, f); fs.mkdirSync(path.dirname(p), {recursive: true}); try { if (COPY) throw 0; fs.linkSync(path.join(from, f), p); } catch { fs.copyFileSync(path.join(from, f), p); } }; // a link where the disk allows it: 100 MB of models are not copied for every level
