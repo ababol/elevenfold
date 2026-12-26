@@ -50,7 +50,7 @@ vec3 pave(vec2 p,float s,out vec3 g,out float rough){float gap;rough=.95;if(s<.5
 `;
 
 export function makeWorld(scene, sky) {
-  const W = {}; scene.add(sky.mesh);
+  const W = {place:new T.Group()}; scene.add(sky.mesh, W.place);
   const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); f(s); }; m.customProgramCacheKey = () => tag; return m; };
   /* ---------- ground ---------- */
   const xs = [], zs = []; for (let x = LAND.from; x <= LAND.to; x += 1.3) xs.push(x); for (let z = -110; z < -30; z += 7) zs.push(z); for (let z = -30; z < -12; z += 1.6) zs.push(z); for (let z = -12; z < 14; z += 0.75) zs.push(z); for (let z = 14; z <= 44; z += 4) zs.push(z); for (let i = 0; i <= 8; i++) zs.push(CANAL.from - 0.28 + i * 0.22); zs.push(CANAL.to - 0.3, CANAL.to, CANAL.to + 0.4, CANAL.to + 0.9); zs.sort((a, b) => a - b);
