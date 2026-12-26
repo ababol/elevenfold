@@ -75,7 +75,7 @@ export function createLevel(o) {
   prepareHunt = () => {
     if (golem) return;
     golem = archer(); golem.glow = halo('#ffc24a', 3.4); golem.J.mask.add(golem.glow); golem.glow.position.z = 0.5; golem.root.visible = false; scene.add(golem.root);
-    forms.prepare(golem); morph.prepare(golem);
+    forms.prepare(golem); morph.prepare(golem,palace);
   };
   function showHer(dt) {
     const b = boss, near = seen(b.x, 60);
