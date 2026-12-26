@@ -16,7 +16,12 @@ function brain() {
   p.tapKey = ''; for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyS', 'KeyW']) held.delete(k);
   const foes = mobs.filter(m => Math.abs(m.x - p.x) < 240).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)), f = foes[0], day = clock.part === 'day', wall = front(1), F = farms.filter(q => !lost(q)).length;
   if (f && now - shotAt > 0.42 && p.arrows) { const dx = f.x - p.x, dy = middle(f) - (p.y - 20); shotAt = now; press(dx > 0 ? 'ArrowRight' : 'ArrowLeft'); if (dy < -Math.abs(dx) * 0.4) press('ArrowUp'); }
-  if (typeof redMarks === 'function') { const m = redMarks().find(x => Math.abs(x - p.x) < 34); if (m !== undefined) return walk(p.x + (p.x < m ? -60 : 60)); } // out of the red marks
+  // The elite's big attack: jump over what is low, roll through what is high, out of a small red mark, and away from what pulls or slows
+  const e = typeof attacking === 'function' && attacking(); if (e) {
+    const z = zOf(e, p.x), at = t => BIG.danger(e.at + t, e.spots).find(d => Math.abs(d.z - z) < d.r + 0.6), soon = at(0.3) || at(0.2) || at(0.1), safe = sheltered(e, p.x);
+    if (soon && !safe) { if (soon.y1 < 2 && soon.y0 < 0.5) { if (p.ground) press('KeyW'); held.add('KeyW'); } else if (at(0.08)) { p.tapKey = ''; press('Space'); } }
+    const m = [1, 5, 7, 8, 9, 10, 12].includes(LEVEL.number) && redMarks().find(w => w.r < 70 && Math.abs(w.x - p.x) < w.r + 14); if (m) return walk(p.x + (p.x < m.x ? -60 : 60));
+  }
   if (pay) { held.clear(); if (now - payAt > 0.16) { payAt = now; press('KeyE'); } if (pay && (run.coins || pay.coins.length >= pay.cost) && !mobs.some(m => Math.abs(m.x - p.x) < 60)) return; }
   if (f && Math.abs(f.x - p.x) < 60 && f.mode === 'warn' && Math.random() < 0.3) { go(p.x - Math.sign(f.x - p.x) * 50); press('Space'); return; }
   const own = b => run.gear[b.slot] === undefined || b.i % 4 > run.gear[b.slot] % 4, q = bags.find(b => b.ground && b.wait <= 0 && Math.abs(b.x - p.x) < 28 && Math.abs(b.y - p.y) < 30 && own(b)); if (q && p.ground) { equip(q); return; }

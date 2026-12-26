@@ -68,7 +68,7 @@ export async function prepare3() {
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
   const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
-    for (const n of [...SIEGE_FILES, ...(OWN.LATER || [])]) await load([n]).then(() => prepare(M[n])).catch(() => {}); for (const n of await OWN.later?.() || []) prepare(M[n]); };
+    for (const n of [...SIEGE_FILES, ...(OWN.LATER || [])]) await load([n]).then(() => prepare(M[n])).catch(() => {}); for (const n of await OWN.later?.() || []) prepare(M[n]); await red3.load(); };
   const areas = async () => {
     await Promise.all(AREA_MODELS.map(n => load([n]).catch(() => {}))); // a piece that is not there is left out
     const own = {}, fresh = fades => ({solid: solid({tag: 'own', side: T.DoubleSide, fades}), leaf: leaves({tag: 'own'}), glass: glass({tag: 'own'})});
@@ -190,7 +190,7 @@ const targets = crowd(() => { const m = new T.Mesh(new T.RingGeometry(0.55, 0.8,
 const actors = new Map(), spare = {}, cards = PHONE ? createStickers({renderer, scene, camera, sun, lights: [sky, ...lights]}) : null, SMALL = new RegExp(`^(foe|rider-|hare$|deer$|small-|teen-|(${JOBS.join('|')})-)`); // cards: small figures as live stickers
 let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
 function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; if (cards && !f.key && SMALL.test(key)) { if (f.update) cards.slow(f); f.small = true; f.quick = key.startsWith('foe') ? 2 : 1; } f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
-function retire(o, a) { a.root.visible = false; spare[a.key].push(a); actors.delete(o); }
+function retire(o, a) { a.root.visible = false; a.gone?.(); spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
 // Her finds show on her. The rules call dressHero() at the start and when she picks something up; she is dressed out of sight and changes when all is ready, in the same place and pose.
 const wardrobe = (plain, put, who = 'sella') => { // for Sella; the aviator, when two play, has his own (view/friend.js)
@@ -211,7 +211,7 @@ const stand = (a, x, y, z, dt) => { z = depth(x, z); a.z = a.z === null ? z : a.
 const flash = (a, v) => { a.flash.w += (v - a.flash.w) * 0.5; };
 const move = (a, s, dt) => { if (a.fresh) { a.rest(); a.fresh = false; } a.update(dt, s); };
 const deep = (o, z) => own3.depth?.(o, z) ?? z; // how far in front of the road Sella, a monster or a planted arrow stands: a level where they hang on things in front of it says so
-const WHO = {kip: 'archer', knight: 'knight'}, siege3 = createSiege({scene, S, X, Y, FACES, actor, fine}), red3 = createRedMoon({scene, X, low, seen, actor, crowd, still});
+const WHO = {kip: 'archer', knight: 'knight'}, siege3 = createSiege({scene, S, X, Y, FACES, actor, fine}), red3 = createRedMoon({scene, X, low, seen, actor, actors, crowd, still});
 function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one whose turn it is. behind: two of them never stand in one another
   const golemNear = boss.mode !== 'fallen' && Math.abs(p.x - boss.x) < 175 && p.y > boss.y - GOLEM.top + 8, z = deep(p, golemNear ? p.y < boss.y - GOLEM.top + 6 && Math.abs(p.x - boss.x) < GOLEM.half + 6 ? 1.5 : 0.95 : gate?.lift ? 1.6 + behind : behind);
   const mode = p.down ? 'down' : p.hurt > 0.67 ? 'hurt' : p.dodge > 0 ? 'dodge' : p.catching > 0 || p.missed > TUNE.catchMiss - 0.12 ? 'catch' : !p.ground ? 'air' : Math.abs(p.vx) > 20 ? 'run' : 'stand', aim = p.aim ? [p.aim.x || (p.aim.y ? 0 : p.face), p.aim.y] : p.pose > 0 ? p.poseDir : null;
@@ -259,7 +259,7 @@ function showPeople(dt) { cards?.plan(dt, side3() ? LIGHT[quality.level].cards +
     a.update(dt, {mode: b.dead ? 'fall' : b.mode, run: b.away && !b.wet ? gone : b.run * S, ...(b.dead ? {t: b.dead} : {})}, a.fresh); a.fresh = false;
     a.f.flash.set(1, 1, 1, b.flash > 0 ? 0.6 : 0); a.f.fade.value = clamp01(Math.max(b.away - 7, b.dead - 3));
   }
-  for (const m of mobs) if (m.elite && seen(m.x)) red3.elite(m, dt, {stand, deep, flash, now, lod: (a, x) => a.lod(fine(X(x))), rest: (m, a) => siege3.flames(m, a, dt, now)});
+  for (const d of downedElites) if (seen(d.x)) red3.fallen(d, dt); for (const m of mobs) if (m.elite && (seen(m.x) || m.at !== undefined)) red3.elite(m, dt, {stand, deep, flash, now, lod: (a, x) => a.lod(fine(X(x))), rest: (m, a) => siege3.flames(m, a, dt, now)});
   for (const m of mobs) if (!m.elite && seen(m.x) && have(foeFile(m.kind))) { const T0 = MOBS[m.kind], a = actor(m, 'foe' + m.kind + !!m.tough, () => foe(m.kind, m.tough)); m.lane ??= (rnd(m.spawnX, m.sway) - 0.5) * 0.9; stand(a, m.x, m.y, deep(m, m.lane), dt); const warn = m.mode === 'warn' || m.mode === 'aim'; m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * S); m.was = m.x; a.lod(fine(X(m.x))); if (!cards || !cards.waits(a, dt)) poseFoe(a, m, {run: m.walked, time: now + m.lane * 7, moving: Math.abs(m.vx) > 4 && m.mode !== 'stun', warn, act: m.mode === 'act', stun: m.mode === 'stun'}, cards ? cards.paid(a) : dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(m.tough ? 1.1 : 1); siege3.flames(m, a, dt, now); }
   purses(carriers, (m, [at, who]) => { m.position.set(at.x - (who.face || 1) * 0.2, at.y + 0.42, at.z + 0.3); m.scale.setScalar(0.5 + Math.min(12, who.coins) * 0.025); });
 }

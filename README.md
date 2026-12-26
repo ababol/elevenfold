@@ -48,9 +48,11 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ### The red moon
 
-`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave, `ELITE` the numbers of the elite.
+`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now), `ELITE` the numbers of the elite.
 
-A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `special` (its big attack: `quake`, `charge`, `volley` or `leap`), `like` (the monster of the level that stands in for it while it has no model of its own), `own: true` if the level draws the waves along the ground itself. A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
+The elite's own big attack is the entry with the level's number in `core/rules/elite-attacks.js`: plain functions of time and distance, in metres, that say where the road is marked red (`warn`), where it hurts (`danger`), and how it pushes (`push`) or holds time back (`slow`). A standing wall stops it unless it says `over`. The view and the effects read the same functions, so what one sees is what hurts. Its two sounds are `elite-own-wind` and `elite-own-hit` in the level's own bank.
+
+A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `hw` and `h` (its size in rules px), `name`, `model: true` once it has a model of its own (`models/elite.glb` and `view/elite-moves.js`, by Astra, played by `core/view/elite.js`), `like` (the monster of the level that stands in for it until then). A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
 
 ### The picture
 
@@ -67,9 +69,13 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the level before".
 
+## The icon on a phone's home screen
+
+`core/home/` holds it for every level: `icon-180.png` for iPhone and iPad, the rest for Android and the browser's tab, named in `app.webmanifest`. `icon-mask.png` is the same picture a little smaller, because Android cuts icons into circles and other shapes. Only builds with `--alone`, `--two` or `--site` have it: a private page has no room for more files, and nobody adds one to a home screen. A phone keeps the icon it had when the game was added; to see a new one, remove the game from the home screen and add it again.
+
 ## Two players
 
-`core/coop/` lets two people play any level together. Alone, none of it runs, and the title screen only offers "Play as two" in a build made with `--two`. Any other build has none of player two's files, because a private page holds 512 files at most. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` player two, the aviator.
+`core/coop/` lets two people play any level together. Alone, none of it runs, and the title screen only offers "Play as two" in a build made with `--two`. Any other build has none of player two's files, because a private page holds 512 files at most. A level with more than that gets the scripts of its rules in one file, `rules/all-1.js`. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` player two, the aviator.
 
 Each player has their own coins (`run.coins`), gear, and goods at the merchant's (`wares`); the city, the army and the day belong to both. Gear that is found comes once for each (`b.of`), a coin that lies there is for whoever is closest. In a game played alone, the pause menu also offers "Play as two": the friend steps into that game whenever they open the link (`two.join`), and finds their own things again if they leave and come back (`two.part`).
 

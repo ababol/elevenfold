@@ -42,7 +42,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 2, id: 'plain', name: 'The Threshing Plain', boss: 'Old Barley',
-  elite: {special: 'leap', like: 'drumox'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Moon Reaper', model: true, like: 'drumox', hw: 20, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   way: 'Climb the stairs to the next floor', wake: 'Wake Old Barley with the Eye', done: 'The stairs to the next floor are open.', leaving: ['The way up is open', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Nail both reins when he bows, then shoot the eye' : boss.phase === 2 ? 'Nail both reins when he is dizzy, then shoot the eye' : 'Nail both red reins to the planks, then shoot the blue eye',
