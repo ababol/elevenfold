@@ -9,17 +9,18 @@ def busy(): return os.path.exists(MARK) and time.time()-os.path.getmtime(MARK)<1
 def run(a,sec,keep=3500,**e):
     try: r=subprocess.run(a,cwd=R,capture_output=True,text=True,timeout=sec,env={**os.environ,'CHROME':'1',**e}); return (r.stdout+r.stderr)[-keep:].replace(H+'/','')
     except subprocess.TimeoutExpired: return 'too slow, stopped after %d s\n'%sec
-def shots(build,phone,spots,out,pre='b_'): return run(['node',T+'/shoot.js',build,out,'844x390' if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
+def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
-    k=a[0]; rest=a[1:]; phone='phone' in rest; rest=[x for x in rest if x!='phone']
+    k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
     if k not in ('shots','motion','time','rules') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
     if not os.path.exists(b+'/index.html'): return 'THE LEVEL DOES NOT BUILD\n'+s
     if k=='shots':
-        d='phone' if phone else 'computer'; spots=','.join(rest) or ALL; old=f'{H}/before-pictures/{d}'; new=f'{H}/out/{d}'; shutil.rmtree(new,ignore_errors=True)
+        phone=phone or up; d='phone-upright' if up else 'phone' if phone else 'computer'  # upright: the phone held upright, 390x844
+        spots=','.join(rest) or ALL; old=f'{H}/before-pictures/{d}'; new=f'{H}/out/{d}'; shutil.rmtree(new,ignore_errors=True)
         lack=[x for x in spots.split(',') if not os.path.exists(f'{old}/b_{x.replace("@","_")}.png')]
-        if lack: shots(H+'/before/01',phone,','.join(lack),old)
-        s=shots(b,phone,spots,new)+run([PY,T+'/pairs.py',old,new,f'{H}/out/pairs-{d}'],60); return s+f'\nplain pictures: out/{d}/, before above now: out/pairs-{d}/, all at phone size: out/pairs-{d}/sheet.jpg\n'+' '.join(sorted(os.path.basename(f) for f in glob.glob(f'{H}/out/pairs-{d}/*.jpg')))
+        if lack: shots(H+'/before/01',phone,','.join(lack),old,up=up)
+        s=shots(b,phone,spots,new,up=up)+run([PY,T+'/pairs.py',old,new,f'{H}/out/pairs-{d}'],60); return s+f'\nplain pictures: out/{d}/, before above now: out/pairs-{d}/, all at phone size: out/pairs-{d}/sheet.jpg\n'+' '.join(sorted(os.path.basename(f) for f in glob.glob(f'{H}/out/pairs-{d}/*.jpg')))
     if k=='motion':
         x=(rest or ['rift1@2'])[0]; f=f'{H}/out/motion-{x.replace("@","_")}.jpg'; o=f'{H}/out/motion-{x.replace("@","_")}-before.jpg'
         if not os.path.exists(o): run(['node',T+'/motion.js',H+'/before/01',o,x],200)
