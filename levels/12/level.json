@@ -1,5 +1,6 @@
 {
   "title": "Elevenfold, level 12: Night Meridian",
+  "page": "https://claude.ai/artifact/9BhD6MQzRWSWWY4FXTTStx",
   "search": "Elevenfold level 12, Night Meridian: the open top of a floating castle at night. A narrow bridge runs from star bowl to star bowl over a sea of cloud; an arrow shot into a ring of light keeps circling and guards the road. Archery and town defence in 3D for keyboard, controller and touch, with five monsters, a glass dragon of three forms as the last boss, and a party at the top.",
   "loading": "Lighting the stars",
   "without": ["title/props/*", "models/hall-*", "models/home-a-*", "models/home-b-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/lamp-*", "models/tree-*", "models/bush-*", "models/flower-*", "models/wood-*", "models/step-*", "models/ballista.glb", "models/castle-gate.glb", "models/chest.glb", "models/cliff-a.glb", "models/ledge-*", "models/lily.glb", "models/mender-3.glb", "models/reeds.glb", "models/rock-c.glb", "models/stump.glb"],

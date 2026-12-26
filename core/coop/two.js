@@ -137,9 +137,9 @@ const two = (() => {
     globalThis.feel = k => { if (!playing) return w.feel?.(k); if (!LOCAL.has(k) || cur === local) told.push({k: 'f ' + k, x: p.x, run: () => w.feel?.(k)}); };
     for (const k of ['won', 'panel', 'throughPortal']) globalThis[k] = (...a) => { if (!playing) return w[k]?.(...a); told.push({k, x: 0, late: k !== 'throughPortal', run: () => w[k]?.(...a)}); }; // late: only once nothing can change that moment any more
   }
-  /** seed: the same number on both computers. me: 0 or 1, who sits here. jump: a scene of the developer menu. fingers: who plays with them. leash: both on one screen, so many pixels apart at most. clock: what `now` starts from */
-  function start({seed, me = 0, jump = '', fingers = [false, false], leash: far = 0, clock: c = 0}) {
-    stop(); two.fresh(); sameSums(); Object.assign(duo, {eye: 0, lead: 0, tick: 0, dice: seed | 0, easy: fingers.some(f => f), leash: far}); local = me; cur = 0; world = false; now = c; playing = true;
+  /** seed: the same number on both computers. me: 0 or 1, who sits here. jump: a scene of the developer menu. fingers: who plays with them. leash: both on one screen, so many pixels apart at most. clock: what `now` starts from. came: who came along from the level before (rules/march.js) */
+  function start({seed, me = 0, jump = '', fingers = [false, false], leash: far = 0, clock: c = 0, came: with_ = null}) {
+    stop(); two.fresh(); came = with_; sameSums(); Object.assign(duo, {eye: 0, lead: 0, tick: 0, dice: seed | 0, easy: fingers.some(f => f), leash: far}); local = me; cur = 0; world = false; now = c; playing = true;
     gone = null; globalThis.easeFoes?.(duo.easy); const f = globalThis.dressHero; globalThis.dressHero = undefined; try { if (jump) devJump(jump); else reset(); state = 'play'; } finally { globalThis.dressHero = f; playing = false; }
     kits[0] = {...kit(p, K), pay: null, short: -9, tapped: -9, chosen: null, held: [], trip: null, guide: null, hold: null}; kits[1] = kit({...p, x: p.x - 34, poseDir: [1, 0]}, {...K}); begin(fingers);
   }

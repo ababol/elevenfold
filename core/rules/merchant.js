@@ -4,7 +4,7 @@ const MERCHANT = {x: LEVEL.merchant, at: [-36, -12, 12, 36], gear: [3, 6, 10, 14
 let wares = [], soldAt = -9;
 // One piece you don't have yet, seldom worse than what you wear in its place. The better ones come with the days.
 function pieceForSale() {
-  const luck = LUCK[Math.min(clock.day, LUCK.length) - 1], r = Math.random(), q = r < luck[2] ? 3 : r < luck[2] + luck[1] ? 2 : r < luck[2] + luck[1] + luck[0] ? 1 : 0, all = SLOTS.flatMap(slot => LOOT[slot].map((_, i) => ({slot, i}))).filter(o => o.i % 4 < Math.max(1, BEST)); // never as good as the best of the level: that is for the boss and the guarded chests
+  const luck = LUCK[Math.min(dayHere(), LUCK.length) - 1], r = Math.random(), q = r < luck[2] ? 3 : r < luck[2] + luck[1] ? 2 : r < luck[2] + luck[1] + luck[0] ? 1 : 0, all = SLOTS.flatMap(slot => LOOT[slot].map((_, i) => ({slot, i}))).filter(o => o.i % 4 < Math.max(1, BEST)); // never as good as the best of the level: that is for the boss and the guarded chests
   const worn = o => run.gear[o.slot] === undefined ? -1 : run.gear[o.slot] % 4, good = all.filter(o => run.gear[o.slot] !== o.i && o.i % 4 >= worn(o)); return pick(good.filter(o => o.i % 4 === q).length ? good.filter(o => o.i % 4 === q) : good.length ? good : all);
 }
 function newWares() {

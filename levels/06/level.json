@@ -1,5 +1,6 @@
 {
   "title": "Elevenfold, level 6: Cormorant Night",
+  "page": "https://claude.ai/artifact/4jJMRrrJHyoikdvZgsNest",
   "search": "Elevenfold level 6, Cormorant Night: a Japanese canal town at night inside a floating castle. Arrows that fall into the water are fetched by fishing cormorants, which knock down every enemy on their way back. Archery and town defence in 3D for keyboard, controller and touch, with a giant golden catfish as boss.",
   "loading": "Lighting the lanterns",
   "without": ["models/hall-*", "models/home-a-*", "models/home-b-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/lamp-*", "models/ledge-*", "models/step-*", "models/tree-*", "models/bush-*", "models/flower-*", "models/wood-*", "models/castle-gate.glb", "models/chest.glb", "models/cliff-a.glb", "models/crop.glb", "models/farm.glb", "models/lily.glb", "models/reeds.glb", "models/rock-a.glb", "models/rock-b.glb", "models/rock-c.glb", "models/stump.glb", "models/mender-3.glb"],

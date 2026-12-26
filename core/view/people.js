@@ -1,4 +1,4 @@
-// Everyone who walks on two legs, in the style of Comet Scarf Sella (drawn by Astra, chosen by Arnaud on 2026-12-23). Files: people/JOB-FACE.glb and people/sella.glb.
+// Everyone who walks on two legs, in the style of Comet Scarf Sella (drawn by Astra, chosen by Arnaud on 2026-12-23). Files: people/JOB-FACE.glb, people/sella.glb and people/aviator.glb (player two).
 //   await loadPeople(['sella', 'villager-wren']);  const a = newPerson('villager-wren');  scene.add(a.root);
 //   a.update(dt, state);                          // state: see posePerson
 //   a.lit(camera, renderer, position, light);     // before each picture
@@ -35,13 +35,13 @@ function dye(scene, {h, s}) {
   scene.traverse(o => { const c = o.isMesh && /^(cloth|leather|metal)$/.test(o.material.name) && o.geometry.attributes.color; if (!c) return;
     for (let i = 0; i < c.count; i++) { C.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(HSL, T.SRGBColorSpace); if (HSL.h > 0.66 && HSL.h < 0.9 && HSL.s > 0.1) { C.setHSL(h, s, Math.min(0.72, HSL.l * 1.35 + 0.1), T.SRGBColorSpace); c.setXYZ(i, C.r, C.g, C.b); } } });
 }
-export function newPerson(name, friend = false) { // friend: the second Sella, with dark hair, and blue where the first one is coral. name: or a file made by dressed() in gear.js
+export function newPerson(name, friend = false) { // friend: player two. name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
   const {extra, shut} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
   body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face;
   for (const o of meshes) {
     const m = o.material, line = m.name === 'line'; o.frustumCulled = false; o.castShadow = !line; o.receiveShadow = m.name !== 'face'; m.side = T.DoubleSide; m.shadowSide = T.BackSide; m.flatShading = !!own.flat && !/face|line/.test(m.name); m.envMapIntensity = .8; m.emissive.set('#ffffff'); m.emissiveIntensity = 0;
-    if (o.geometry.attributes._shine) shine(m); if (o.geometry.attributes._glow) glow(m); if (m.name === 'face') { face = {m, open: m.map}; m.map.anisotropy = 8; m.roughness = 1; } if (m.name === 'face' || m.name === 'skin') skinLight(m, own.skin ?? .5); if (friend) recolour(m);
+    if (o.geometry.attributes._shine) shine(m); if (o.geometry.attributes._glow) glow(m); if (m.name === 'face') { face = {m, open: m.map}; m.map.anisotropy = 8; m.roughness = 1; } if (m.name === 'face' || m.name === 'skin') skinLight(m, own.skin ?? .5);
     o.userData.ink = line ? {hull: false, tone: .3} : m.name === 'face' ? {tone: own.face ?? .85, back: .012} : m.name === 'hair' ? {tone: 1, back: own.hairBack ?? .010} : {tone: 1, back: .004};
   }
   const joints = Object.keys(J).map(name => ({name, at: J[name].position.toArray()})), f = {root, J, friend, joints: joints.filter(j => !j.name.startsWith('sway_')), yaw: 0}; for (const j of ['armL', 'armR', 'foreL', 'foreR']) J[j].rotation.order = 'YXZ'; J.held.scale.setScalar(.001);
@@ -142,12 +142,5 @@ export function posePerson(f, s, dt) {
 /* skin: the shaded side stays warm and light, as drawn faces have it */
 function skinLight(m, k) { const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
   { float most = dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(.333)); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.05, .98, .95) * dot(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.01)), vec3(.333)) * ${k.toFixed(2)}; ${m.name === 'face' ? 'reflectedLight.directSpecular *= 0.; reflectedLight.indirectSpecular *= .2;' : ''} }`); }; m.customProgramCacheKey = () => (key ? key() : '') + 'sk' + k + m.name; }
-// The friend: coral and red cloth turns blue, ivory hair turns dark. Done in the shader, so it also works on every piece of gear.
-function recolour(m) {
-  const cloth = /^(cloth|leather|metal)$/.test(m.name), hair = m.name === 'hair'; if (!cloth && !hair) return; const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
-  m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (hair ? '{ float v = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(vec3(.035, .028, .06), vec3(.20, .15, .24), v); }'
-    : '{ vec3 c = diffuseColor.rgb; float red = smoothstep(.10, .30, (c.r - max(c.g, c.b)) / max(c.r, .02)) * smoothstep(.06, .2, c.r); diffuseColor.rgb = mix(c, vec3(c.b * .35, c.r * .42 + c.g * .3, c.r * 1.05), red); }')); };
-  m.customProgramCacheKey = () => (key ? key() : '') + 'friend' + m.name;
-}
 function glow(m) { const before = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _glow; varying float vGlo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlo = _glow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlo;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, diffuseColor.rgb * 1.7, clamp(vGlo, 0., 1.));'); }; m.customProgramCacheKey = () => 'glo' + m.flatShading + m.name; }
 function shine(m) { const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 _shine; varying vec2 vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = _shine;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vShine;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vShine.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vShine.y;'); }; m.customProgramCacheKey = () => 'shine'; }
