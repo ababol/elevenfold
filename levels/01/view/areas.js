@@ -22,7 +22,7 @@ export const AREA_GLSL = g(AREAS.flood, 'arF') + g(AREAS.night, 'arN') + g(AREAS
 // Same order as HOURS in sky.js: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure
 export const MOODS = {
   flood: ['#3a7f9e', '#7fc6cf', '#f3f4cf', '#fbf7e2', '#ffe9b0', 4.7, '#cfeee6', '#8fae86', 1.0, '#bfded0', 1.02],
-  night: ['#0d1a44', '#1f3f78', '#4f7f9c', '#35528a', '#a9c4ff', 1.75, '#6099e1', '#16596b', 0.93, '#146086', 1.22],
+  night: ['#090c36', '#242566', '#674b84', '#54488a', '#b6deff', 2.45, '#5968da', '#254699', 0.74, '#272365', 1.22],
   forest: ['#3f86b4', '#86bccb', '#dfeed0', '#f4f6e4', '#ffe7b0', 3.7, '#c4e0c0', '#6d8a58', 0.95, '#a9cdb0', 1.0],
   plain: ['#2f7fc4', '#7cc0e4', '#f8f1d2', '#ffffff', '#fff0c4', 4.9, '#d6ebf5', '#a9b774', 1.05, '#d8e9e4', 1.03],
   spring: ['#4f9ed6', '#a4d3e8', '#ffe3ea', '#fff3f4', '#ffeccb', 4.4, '#ffe9f0', '#a8bd7c', 1.05, '#f3dbe2', 1.03],
@@ -52,8 +52,15 @@ export function plantAreas(scene, {still, relod, have, groundAt, water, mats, sh
   const tear = (bossAt, dt) => { for (const h of halls) { if (bossAt === null) h.gone = 0; else if (Math.abs(bossAt - h.c) < h.w + 9 || h.gone) h.gone = Math.min(1, h.gone + dt * 0.7); for (const k of ['solid', 'leaf']) h.own[k].uniforms2.uFade.value = h.gone; if (h.gone >= 1) h.m.visible = false; for (const q of h.m.children) if (q.name === 'glass') q.visible = h.gone < 0.1; else q.castShadow = h.gone < 0.5; } };
   /* mist that lies between the plants */
   const mist = (from, to, z, high, color, a, speed) => { const m = new T.Mesh(new T.PlaneGeometry(to - from, high), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {uTime: shared.uTime, c: {value: new T.Color(color)}, a: {value: a}, v: {value: speed}, fade: {value: 1}}, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime,a,v,fade;uniform vec3 c;varying vec2 u;varying vec3 w;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-    void main(){vec2 p=vec2(w.x*.16-uTime*v,w.y*.5+w.z);float k=n(p)*.6+n(p*2.3+4.)*.4;float e=smoothstep(0.,.08,u.x)*smoothstep(1.,.92,u.x);gl_FragColor=vec4(c,a*fade*e*smoothstep(.25,.85,k+.25)*pow(max(0.,1.-u.y),1.5)*smoothstep(0.,.35,u.y)*2.);}`})); m.position.set((from + to) / 2, high / 2 - (color === '#e9f6d8' ? 0.9 : 0.5), z); m.renderOrder = 3; m.layers.set(1); add(m, (from + to) / 2, (to - from) / 2 + 30); live.push(m.material.uniforms.fade); return m; };
-  mist(163, 205, -4.4, 2.2, '#5fb4c8', 0.30, 0.05); mist(165, 205, -10.8, 4, '#3d8fb0', 0.42, 0.035); mist(168, 202, -17, 7, '#2f6f9a', 0.5, 0.02);
+    void main(){vec2 p=vec2(w.x*.16-uTime*v,w.y*.5+w.z);float k=n(p)*.6+n(p*2.3+4.)*.4;float e=smoothstep(0.,.08,u.x)*smoothstep(1.,.92,u.x);vec3 tint=c;
+      if(w.x>152.&&w.x<207.){
+        // Soft light inside the existing layers of garden mist.
+        float pulse=.93+.07*sin(uTime*1.3+w.x);
+        vec2 d=vec2(min(abs(w.x-176.5),min(abs(w.x-169.8),abs(w.x-181.4))),w.y-.86);
+        tint+=vec3(.026,.38,.76)*exp2(-dot(d,d)*.54)*pulse;
+      }
+      gl_FragColor=vec4(tint,a*fade*e*smoothstep(.25,.85,k+.25)*pow(max(0.,1.-u.y),1.5)*smoothstep(0.,.35,u.y)*2.);}`})); m.position.set((from + to) / 2, high / 2 - (color === '#e9f6d8' ? 0.9 : 0.5), z); m.renderOrder = 3; m.layers.set(1); add(m, (from + to) / 2, (to - from) / 2 + 30); live.push(m.material.uniforms.fade); return m; };
+  mist(163, 205, -4.4, 2.2, '#4751ac', 0.32, 0.05); mist(165, 205, -10.8, 4, '#3952ae', 0.46, 0.035); mist(168, 202, -17, 7, '#2f6f9a', 0.5, 0.02);
   mist(225, 296, -5.2, 1.5, '#f2f8ff', 0.4, 0.35); mist(229, 296, -10.5, 3.4, '#e4eef8', 0.45, 0.25); mist(107, 136, -9, 2.4, '#e9f6d8', 0.2, 0.03);
   /* sun through the broken roof */
   const beam = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {uTime: shared.uTime, a: {value: 1}}, vertexShader: 'varying vec2 u;varying float k;void main(){u=uv;k=modelMatrix[3].x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime,a;varying vec2 u;varying float k;void main(){float e=smoothstep(0.,.35,u.x)*smoothstep(1.,.65,u.x);gl_FragColor=vec4(vec3(1.,.93,.66)*e*smoothstep(0.,.25,u.y)*smoothstep(1.,.7,u.y)*(.8+.2*sin(uTime*.35+k))*.17*a,1.);}'}), beams = [];

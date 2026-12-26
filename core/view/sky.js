@@ -18,15 +18,28 @@ float fb(vec2 p){float s=0.,w=.5;for(int i=0;i<5;i++){s+=w*n2(p);p=mat2(1.6,1.2,
 vec3 skyAt(vec3 q,float detail){float y=max(q.y,0.);vec3 c=mix(low,mid,smoothstep(0.,.2,y));c=mix(c,top,smoothstep(.12,.7,y));float s=max(dot(q,sunD),0.);
  c+=sunC*(pow(s,6.)*.10+pow(s,40.)*.28+pow(s,240.)*.41)*(1.-night*.6);
  if(q.y>0.){vec2 p=q.xz/(q.y+.16)*.95+vec2(t*.004,0.);float f=fb(p+fb(p*1.7)*.45),k=smoothstep(.45,.70,f);float l=detail>.5?fb(p+sunD.xz*.16):f-.05;vec3 cc=mix(cloud*.38+mid*.32,cloud*1.47,clamp(.5+(f-l)*3.4,0.,1.));cc+=sunC*pow(s,9.)*.25;c=mix(c,cc,k*smoothstep(.015,.2,q.y)*.94);
+  // The warm band stays above the silhouette as the sun drops below the hills.
+  if(uEmber>.001){
+    float horizon=pow(smoothstep(.063,.213,y+.13*(f-.5)+.058*q.x),.71);
+    vec3 afterglow=mix(vec3(2.36,.71,.135),vec3(.12,.046,.265),horizon);
+    afterglow+=vec3(.94,.16,.048)*(1.-horizon)*(.2+.8*s)*(.45+.8*k);
+    // The last rays catch the lower edges of long, thin clouds.
+    float strata=fb(vec2(p.x*3.2,p.y*6.4)+f*.8);
+    float cirrus=smoothstep(.43,.67,strata);
+    afterglow=mix(afterglow,vec3(.48,.096,.244),cirrus*.72);
+    afterglow+=vec3(.86,.194,.11)*cirrus*(1.-cirrus)*2.;
+    afterglow+=vec3(.39,.056,.11)*smoothstep(.2,.8,f);
+    c=mix(c,afterglow,uEmber*.94);
+  }
   if(detail>.5&&night>.01){vec3 g=q*150.;float r=h2(floor(g.xy)+floor(g.z)*17.3);vec3 o=fract(g)-.5;c+=vec3(.85,.93,1.)*step(.989,r)*smoothstep(.35,.05,length(o))*night*(1.-k)*1.6;}}
  return c;}`;
 // The red moon (rules/redmoon.js), large, over the small white one. red: 0 to 1. sea: GLSL for its spots, from m, the place on the moon; a level with a sky of its own (9, 12) puts this in its shader
 export const redMoon = sea => 'if(red>.01){vec3 a=normalize(cross(vec3(0.,1.,0.),sunD)),b=cross(sunD,a);vec2 m=vec2(dot(q,a),dot(q,b))/.058;float l=length(m)+(dot(q,sunD)<0.?9.:0.),sea=' + sea + ';c=mix(c,vec3(1.,.17,.09)*mix(1.5,.95,sea)*(1.-.25*l*l),red*(1.-smoothstep(.96,1.,l)));c+=red*vec3(1.,.13,.06)*(exp(-l*.8)*.35+pow(max(dot(q,sunD),0.),30.)*.2);}';
 export function makeSky(renderer, shared) {
-  const u = {...probes, weights: {value:new T.Vector3()}, top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, red: {value: 0}, ground: {value: C('#fff')}};
+  const u = {...probes, uEmber:shared.uEmber, weights: {value:new T.Vector3()}, top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, red: {value: 0}, ground: {value: C('#fff')}};
   u.nightMap = probes.night;
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red;${SKY_GLSL}
+    fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red,uEmber;${SKY_GLSL}
     uniform sampler2D park,sunset,nightMap,sky;
     uniform vec3 weights;
     vec3 hdr(sampler2D image, vec3 ray, float elevation){
@@ -40,8 +53,8 @@ export function makeSky(renderer, shared) {
     }
     void main(){vec3 q=normalize(d);
     if(flat_>.5){
-      vec3 photo=mix(hdr(park,q,.184)*1.45,hdr(sky,q,.846)*1.35,weights.z);
-      photo=mix(photo,hdr(sunset,q,.061)*vec3(.7,.39,.255),weights.x);
+      vec3 photo=mix(hdr(park,q,.184)*vec3(1.43,1.38,1.53),hdr(sky,q,.846)*1.35,weights.z);
+      photo=mix(photo,hdr(sunset,q,.061)*vec3(.44,.25,.36),weights.x);
       photo=mix(photo,hdr(nightMap,q,.1)*vec3(.38,.75,1.55),weights.y);
       vec3 tint=mix(ground,mix(low,mid,smoothstep(.0,.45,q.y)),smoothstep(-.25,.04,q.y));
       gl_FragColor=vec4(photo*(.65+.55*sqrt(tint))+tint*.15,1.);return;
@@ -50,6 +63,7 @@ export function makeSky(renderer, shared) {
     // Thin silver haze around the moon, darker sky away from the disc.
     float lunar=max(0.,dot(q,sunD));
     c*=1.-night*.21;
+    c+=weights.z*vec3(2.6,.89,.16)*pow(lunar,30.)*(1.-night);
     c+=night*vec3(.11,.23,.48)*(pow(lunar,55.)+.9*pow(lunar,290.));float s=max(dot(q,sunD),0.);if(flat_<.5){${AREAS.DISC || 'c+=sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*1.58+pow(s,600.)*.4,night);'} ${AREAS.DISC ? '' : redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its clouds are worked out */ mesh.frustumCulled = false;
   const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = '';
@@ -68,6 +82,26 @@ export function makeSky(renderer, shared) {
       now.light.copy(u.sunD.value); now.light.y=.39+.56*up; now.light.normalize();
       now.strength*=1.38-.36*(mood.winter||0);
       now.exposure*=1.-.14*(mood.winter||0); }
+    // The valley receives sky bounce from above and the colour of the canopy below.
+    const forest=mood.forest||0;
+    const frost=shared.uFrost.value=mood.winter||0;
+    now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);
+    now.hemi[0].lerp(q.set('#80baff'),frost*.86);
+    now.hemi[1].lerp(q.set('#6c99de'),frost*.8);
+    now.fog.lerp(q.set('#9ebce6'),frost*(1-night)*.82);
+    now.strength*=1+.34*frost*(1-night);
+    const ember=shared.uEmber.value=T.MathUtils.smoothstep(dusk,.64,1)*(1-T.MathUtils.smoothstep(night,.5,.92))*
+      (1-Math.max(mood.night||0,mood.winter||0,mood.spring||0,mood.autumn||0));
+    now.hemi[0].lerp(q.set('#879eee'),ember);
+    now.hemi[1].lerp(q.set('#554366'),ember);
+    now.fog.lerp(q.set('#ab7299'),ember*.85);
+    now.sun.lerp(q.set('#ff9351'),ember*.92);
+    now.power*=1.-.24*ember; now.exposure*=1.-.12*ember;
+    u.sunC.value.copy(now.sun);
+    now.hemi[0].lerp(q.set('#acd9ff'),forest*.55);
+    now.hemi[1].lerp(q.set('#386756'),forest*.65);
+    now.fog.lerp(q.set('#6bb6ab'),forest*.67);
+    now.strength*=1.+.12*forest;
     u.weights.value.set(dusk,Math.max(night,(mood.night || 0)*.93),mood.winter || 0);
     now.forest=mood.forest||0; now.exposure *= 1.14 + night*.17-.16*dusk*(1.-night);
     return now;

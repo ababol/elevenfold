@@ -1,7 +1,7 @@
 // Cloth banners that say who you hire at each place: one tool painted on worn linen, on a tall wooden pole.
 //   const b = banner('archer');  b.position.set(x, 0, z);  scene.add(b);  every frame: swayBanners(time, night)
 import * as T from 'three';
-import {PHONE} from './mat.js';
+import {PHONE, shared} from './mat.js';
 const INK = '#1f3d45', LINEN = '#eadfc3'; export const DYE = {farmer: '#4b83a6', builder: '#c4702e', archer: '#6d5594', knight: '#a63f3c', siege: '#4a5a78', catapult: '#4a5a78', mender: '#3f7f6c', wall: '#b9822e'};
 const WIDE = 1.05, HIGH = 1.8, TOP = 4.65, PX = 512, PY = Math.round(PX * HIGH / WIDE);
 
@@ -52,9 +52,9 @@ export function cloth(job, dyed = false) { // the painted linen, as a canvas
   // the emblem, on its own sheet so that wear eats into the paint only
   const e = document.createElement('canvas'); e.width = PX; e.height = PY; const q = e.getContext('2d'); q.lineCap = 'round'; q.lineJoin = 'round'; q.fillStyle = q.strokeStyle = dyed ? '#f7edd2' : INK; q.translate(PX / 2, PY / 2 + 8); q.scale(1.22, 1.22); q.translate(-150, -262); EMBLEM[job](q); q.setTransform(1, 0, 0, 1, 0, 0);
   q.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 240; i++) { q.fillStyle = `rgba(0,0,0,${0.12 + noise() * 0.3})`; q.fillRect(noise() * PX, noise() * PY, 3 + noise() * 14, 1.5 + noise() * 1.5); }
-  g.globalAlpha = 0.95; g.drawImage(e, 0, 0); g.globalAlpha = 1;
+  g.globalAlpha = 1; g.drawImage(e, 0, 0); g.globalAlpha = 1;
   g.fillStyle = 'rgba(70,50,28,.07)'; for (let y = 0; y < PY; y += 4) g.fillRect(0, y, PX, 1.4); for (let x = 0; x < PX; x += 4) g.fillRect(x, 0, 1.4, PY); // weave
-  g.strokeStyle = dyed ? 'rgba(255,240,210,.45)' : 'rgba(110,82,48,.5)'; g.lineWidth = 3; g.setLineDash([12, 9]); g.strokeRect(24, 52, PX - 48, PY - 108); g.restore(); return c;
+  g.strokeStyle = dyed ? 'rgba(255,240,210,.45)' : 'rgba(110,82,48,.5)'; g.lineWidth = 6; g.setLineDash([16, 8]); g.strokeRect(24, 52, PX - 48, PY - 108); g.restore(); return c;
 }
 const wood = new T.MeshStandardMaterial({color: '#6b5038', roughness: 0.85}), brass = new T.MeshStandardMaterial({color: '#c99a4a', roughness: 0.4, metalness: 0.7}), all = [];
 const rod = (r, l, m) => { const o = new T.Mesh(new T.CylinderGeometry(r * 0.88, r, l, 10), m); o.castShadow = o.receiveShadow = true; return o; };
@@ -63,6 +63,21 @@ export function banner(job, dyed = false) {
   const g = new T.Group(), pole = rod(0.05, TOP + 0.24, wood), bar = rod(0.032, WIDE + 0.3, wood), tip = new T.Mesh(new T.SphereGeometry(0.075, 12, 8), brass); pole.position.y = (TOP + 0.24) / 2; bar.rotation.z = Math.PI / 2; bar.position.set(WIDE / 2 + 0.02, TOP + 0.02, 0.06); tip.position.y = TOP + 0.28;
   const map = new T.CanvasTexture(cloth(job, dyed)); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   const q = new T.PlaneGeometry(WIDE, HIGH, 14, 22); q.translate(WIDE / 2 + 0.09, TOP - HIGH / 2 + 0.04, 0.07); const m = new T.Mesh(q, new T.MeshStandardMaterial({map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.95, emissive: '#ffd9a0', emissiveMap: map, emissiveIntensity: 0})); m.castShadow = m.receiveShadow = true;
+  m.material.onBeforeCompile=s=>{
+    s.uniforms.linen=shared.uDetail;
+    s.fragmentShader=s.fragmentShader.replace('#include <common>', `#include <common>
+      precision highp sampler2DArray;uniform sampler2DArray linen;`)
+      .replace('#include <normal_fragment_maps>',`
+      vec4 weave=texture(linen,vec3(vMapUv*vec2(.6,1.),8.));
+      normal=normalize(normal+vec3(weave.rg-.5,0.));
+      // Roll in the loose linen between its five suspension loops.
+      float fold=cos(vMapUv.x*26.+vMapUv.y*1.6);
+      diffuseColor.rgb*=1.+.105*fold+1.18*(weave.b-.5);
+      roughnessFactor=weave.a;`)
+      .replace('#include <opaque_fragment>',`
+      outgoingLight*=vec3(1.11,1.08,1.02)*(.97+.059*fold);
+      #include <opaque_fragment>`);
+  };
   g.add(pole, bar, tip, m); const b = {m, q, rest: q.attributes.position.array.slice(), seed: all.length * 1.7}; all.push(b); g.userData.banner = b; move(b, 0);
   // One small flag in the colour of the job for everyone who is paid for and still has to come: paid(n, seconds). It swings in when you pay and stays at least 1.5 s; one alone is the biggest
   const cord = rod(0.014, WIDE, wood), low = TOP - HIGH - 0.2, dye = new T.MeshStandardMaterial({color: DYE[job], side: T.DoubleSide, roughness: 0.9, emissive: DYE[job], emissiveIntensity: 0.12}); cord.rotation.z = Math.PI / 2; cord.position.set(WIDE / 2 + 0.05, low, 0.07); g.add(cord);
@@ -76,4 +91,4 @@ function move(b, t) { // hangs from the bar: still at the top, a slow lift at th
   const p = b.q.attributes.position; for (let i = 0; i < p.count; i++) { const x = b.rest[i * 3], y = b.rest[i * 3 + 1], d = (TOP - y) / HIGH; p.setZ(i, b.rest[i * 3 + 2] + Math.sin(x * 7 + b.seed) * 0.022 * (0.5 + d) + d * d * 0.09 * Math.sin(t * 0.8 + b.seed + x * 0.6)); } p.needsUpdate = true; if (!PHONE || (b.turn = (b.turn || 0) + 1) % 3 === 1) b.q.computeVertexNormals();
 }
 let turn = 0; // phones: the cloth moves in every second picture, half of the banners in each
-export function swayBanners(t, night = 0) { turn++; for (const b of all) { if (!b.m.parent?.visible) continue; if (!PHONE || (turn + all.indexOf(b)) % 2 === 0) move(b, t); b.ribbons.forEach((r, i) => { r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); }); b.m.material.emissiveIntensity = 0.34 * night; } }
+export function swayBanners(t, night = 0) { turn++; for (const b of all) { if (!b.m.parent?.visible) continue; if (!PHONE || (turn + all.indexOf(b)) % 2 === 0) move(b, t); b.ribbons.forEach((r, i) => { r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); }); b.m.material.emissiveIntensity = .48 + .11 * night; } }

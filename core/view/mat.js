@@ -32,7 +32,16 @@ if (!PHONE) {
                 +texture2DCompare(shadowMap,shadowCoord.xy+vec2(-off.y,off.x),shadowCoord.z));
   `+src.slice(b+14);
 }
-export const shared = {uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
+export const poolsGLSL=`
+uniform vec4 uPools;
+uniform float uEmber;
+float warmSpill(vec3 p){
+  vec4 d=p.x-uPools;
+  vec2 nearest=min(d.xy*d.xy,d.zw*d.zw);
+  vec2 off=(p.yz-vec2(1.35,-1.))*vec2(.91,.67);
+  return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
+}`;
+export const shared = {uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
   ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 0.94, 0.235, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.7, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
@@ -83,7 +92,7 @@ export function solid(o = {}) {
       #endif
       vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
+      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${poolsGLSL}${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
       float ch(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
       float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
@@ -96,7 +105,7 @@ export function solid(o = {}) {
       if(uTough>.5){if(ki==13)diffuseColor.rgb=vec3(.52,.13,1.);else if(ki==0||ki==14)diffuseColor.rgb*=vec3(.30,.22,.42);}
       diffuseColor.rgb*=mix(1.,gLight,1.14);${SURFACES.still.colour || ''}
       gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*.8);
-      if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
+      if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(ki==2?-.21:.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
        if(af>.01)diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.58,.46),af*smoothstep(-.15,-.45,vWP.y+.12*cn(vWP*2.)));}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gA.w+finishMap*.78+(1.-gLight)*.22*(gA.w>.1?1.:0.)+gMoss*.5+gSnow*.5,.05,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gA.z*(1.-gMoss)*smoothstep(.55,.85,gLight+.1);')
@@ -105,10 +114,41 @@ export function solid(o = {}) {
       vec3 sx=cross(ty,normal),sy=cross(normal,tx);
       vec3 bv=-(dot(dFdx(vP),gBump)*sx+dot(dFdy(vP),gBump)*sy)*sign(dot(tx,sx))/max(abs(dot(tx,sx)),1e-8);normal=normalize(normal-(bv-normal*dot(bv,normal))*gB.x*${f(detail)}*1.15);}`)
       .replace('#include <emissivemap_fragment>', `float shine=mix(gB.z,gB.w,uNight);if(ki==10)shine*=smoothstep(.35,.7,fract(sin(dot(floor(vP*.55),vec3(12.9,78.2,37.7)))*4375.5));totalEmissiveRadiance+=(ki==10?vec3(1.,.62,.27)*(.35+dot(diffuseColor.rgb,vec3(.5))):ki==12?mix(diffuseColor.rgb,vec3(1.,.66,.3),.6):diffuseColor.rgb)*shine;`)
-      .replace('#include <opaque_fragment>', `${SURFACES.still.shine || ''}outgoingLight*=mix(.52,1.,smoothstep(.38,1.,gLight));
+      .replace('#include <opaque_fragment>', `${SURFACES.still.shine || ''}// Warm skylight reflected from the road reaches the fronts of buildings.
+      float bounce=(1.-uNight*.71)*(.55+.45*(1.-abs(vUp)));
+      if(ki==5)outgoingLight+=diffuseColor.rgb*vec3(.66,.44,.17)*bounce;
+      // Sky glints on the ridges of the tiled roofs and brass trim.
+      if(ki==1||ki==17)outgoingLight+=diffuseColor.rgb*uSunCol*.33*max(vUp,.0);
+      if(ki==6)outgoingLight+=diffuseColor.rgb*vec3(.27,.44,.26)*bounce;
+      if(ki==3||ki==4||ki==9)outgoingLight+=diffuseColor.rgb*vec3(.44,.357,.22)*bounce;
+      if(ki==15){
+        outgoingLight-=totalSpecular*.88;
+        float soft=smoothstep(.33,1.16,outgoingLight.g);
+        outgoingLight*=mix(vec3(1.),vec3(.48,.61,.54),soft);
+      }
+      if(vWP.z>3.){
+        float soak=1.-smoothstep(-.72,-.5,vWP.y);
+        outgoingLight*=mix(vec3(1.),vec3(.37,.45,.47),soak);
+        // Low tufts on the wet stones sit in the bank's shadow.
+        if(ki==15)outgoingLight*=mix(vec3(.48,.62,.56),vec3(1.),soak);
+        outgoingLight+=soak*diffuseColor.rgb*vec3(.16,.29,.26);
+      }
+      if(diffuseColor.g>diffuseColor.b*1.7 && diffuseColor.g>.75*diffuseColor.r){
+        outgoingLight*=mix(vec3(1.),vec3(.46,.56,.52),smoothstep(.36,.96,outgoingLight.g));
+      }
+      outgoingLight*=mix(.78,1.,smoothstep(.36,1.,gLight));
       float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+      if(uEmber>.01){
+        float edgeLight=clamp(.24*vUp+grazing,0.,1.);
+        outgoingLight*=mix(vec3(1.),vec3(.66,.65,.82),uEmber);
+        outgoingLight+=uEmber*vec3(1.,.345,.088)*(.68*edgeLight+warmSpill(vWP)*.67)*(.14+diffuseColor.rgb);
+        if(ki==11||ki==12||ki==10)outgoingLight*=mix(vec3(1.),vec3(1.76,.85,.39),uEmber);
+      }
       if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
-      if(ki==21||gSnow>.1)outgoingLight+=uSunCol*smoothstep(.86,.95,finishMap+.8)*grazing;
+      if(ki==21||gSnow>.1){
+        // The blue skylight reaches the cavities, the sun passes through exposed edges.
+        outgoingLight+=uSunCol*(.12+grazing*.62)*max(gSnow,.45);
+      }
       if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
@@ -121,7 +161,12 @@ export function leaves(o = {}) {
       q_=instanceMatrix*q_;
       #endif
       vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
+    // One shadowed sun. Keep its visibility for the transmitted light too.
+    const leafShadow=T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
+      'leafVisibility=mix(1.,shadow,shadowIntensity);return leafVisibility;');
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', 'float leafVisibility=1.;\n'+leafShadow)
+      .replace('#include <common>', '#include <common>\nuniform float uHouse,uEmber,uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
+      .replace('#include <map_fragment>', T.ShaderChunk.map_fragment.replace(/texture2D\(\s*map,\s*vMapUv\s*\)/,'texture2D(map,vMapUv,-.46)'))
       .replace('#include <alphatest_fragment>', `{vec2 px=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));diffuseColor.a*=1.+lod*.28;}
       if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}
       #include <alphatest_fragment>
@@ -133,16 +178,46 @@ export function leaves(o = {}) {
       // sunlight that comes through the leaf from behind
       .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=(.18+.75*back)*(.4+.6*abs(dot(normal,sv)));
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      thin*=.44+.56*getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+      thin*=.44+.56*leafVisibility;
       #endif
-      outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.69;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
+      outgoingLight-=.84*totalSpecular;
+      outgoingLight+=diffuseColor.rgb*vec3(.95,1.08,.38)*uSunCol*thin*.56;
+      // Lift sunlit upper clusters while keeping the understory cool.
+      float leafUp=dot(normal,viewMatrix[1].xyz);
+      float crown=smoothstep(-.4,.87,leafUp);
+      vec3 scatter=diffuseColor.rgb*uSunCol;
+      outgoingLight*=mix(vec3(.60,.71,.88),vec3(1.12,1.13,1.035),crown);
+      if(uHouse>0.){
+        float silver=smoothstep(.15,.95,dot(normal,sv));
+        outgoingLight+=vec3(.047,.16,.49)*silver*silver*crown;
+        vec2 spill=vWP.xz-vec2(uHouse,-6.);
+        outgoingLight+=vec3(.39,.126,.024)*exp2(-.098*dot(spill,spill)-.25*vWP.y*vWP.y)*(.35+crown);
+      }
+      outgoingLight+=scatter*crown*crown*vec3(.29,.215,.08);
+      if(vWP.z>3.){
+        float low=1.-smoothstep(-.71,-.47,vWP.y);
+        outgoingLight*=mix(vec3(.46,.59,.56),vec3(.93,1.,.96),low);
+      }
+      // Hold colour in the fine sun-facing sprays of foliage.
+      outgoingLight*=1.-.24*smoothstep(.4,1.2,outgoingLight.g);
+      outgoingLight+=vec3(.86,.206,.042)*uEmber*crown*crown*(.035+diffuseColor.g)*(1.-smoothstep(-19.,-2.,vWP.z));
+      outgoingLight*=1./(1.+.26*max(0.,max(outgoingLight.g,outgoingLight.r)-.39));}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
 }
 export function glass(o = {}) {
   const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = true; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};
   m.onBeforeCompile = s => { common(m, s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _kj;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;uniform vec4 uFlash;').replace('#include <opaque_fragment>', `float edge=max(0.,1.-abs(dot(normalize(vViewPosition),normal)));diffuseColor.a=clamp(opacity+.62*pow(edge,3.)+.3*dot(totalSpecular,vec3(.33)),0.,.92);outgoingLight+=totalSpecular*1.8+vec3(1.,.6,.26)*uNight*.32;outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uFrost;uniform vec4 uFlash;').replace('#include <opaque_fragment>', `float edge=max(0.,1.-abs(dot(normalize(vViewPosition),normal)));diffuseColor.a=clamp(opacity+.62*pow(edge,3.)+.3*dot(totalSpecular,vec3(.33)),0.,.92);outgoingLight+=totalSpecular*1.8+vec3(1.,.6,.26)*uNight*.32;
+      if(uFrost>.01){
+        vec3 wp=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+        vec2 st=vec2(wp.x+wp.z,wp.y-.2*wp.z);
+        vec4 crystals=texture(uDetail,vec3(st*.23,7.));
+        float rime=smoothstep(.53,1.08,crystals.b+.42*crystals.a+.24*edge)*uFrost;
+        outgoingLight=mix(outgoingLight,vec3(.64,.86,1.1),rime*.76);
+        diffuseColor.a+=rime*(1.-diffuseColor.a)*.72;
+      }
+      outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'glass' + tag; return m;
 }

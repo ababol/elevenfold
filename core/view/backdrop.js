@@ -18,7 +18,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
         vec3 c=texture2D(t,v).rgb;if(apart_.y>0.){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y,g=dot(c,vec3(.25,.65,.1));float elevation=from.y+r.y*d;
           float pool=1.-smoothstep(1.,18.,elevation);
           float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
-          c=mix(c,air,k*.15+mass*(.19+pool*.34));}
+          c=mix(c,air,k*.13+mass*(.22+pool*.45));}
         gl_FragColor=vec4(c,1.);}`}));
   sheet.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); sheet.frustumCulled = false; sheet.matrixAutoUpdate = false; sheet.renderOrder = -1e9; sheet.visible = false; scene.add(sheet);
   sheet.onBeforeRender = (r, s, c) => { const e = c.projectionMatrix.elements; U.lens.value.set(e[0], e[5], e[8], e[9]); U.turn.value.extractRotation(c.matrixWorld); U.now.value.setFromMatrixPosition(c.matrixWorld); sheet.material.uniformsNeedUpdate = true; };

@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {PHONE} from './mat.js';
 
-// The opaque HDR buffer has a spare half float. Negative integers up to 2048
-// are exact. Use them for actor velocity so no geometry needs drawing twice.
+// Two consecutive half-float exponents carry 11 exact bits of velocity.
+// At 3/4 coverage mixing with opaque alpha (+1) always resolves positive.
 const previous = {value:new T.Matrix4()}, viewport = {value:new T.Vector2()};
 export function trackSkin(s, shift = null) {
   if (PHONE) return;
@@ -27,7 +27,8 @@ export function trackSkin(s, shift = null) {
     .replace(end, `${end}
       vec2 speed=gl_FragCoord.xy-(oldClip.xy/max(.001,oldClip.w)*.5+.5)*viewport;
       vec2 code=round(clamp(sign(speed)*sqrt(abs(speed))*vec2(4.,2.8),vec2(-31,-15),vec2(31,15)))+vec2(31,15);
-      gl_FragColor.a=-(1.+code.x+64.*code.y);`);
+      float bits=code.x+64.*code.y;
+      gl_FragColor.a=bits<1024.?-(1024.+bits)/16384.:-bits/8192.;`);
 }
 
 // The arrow pool reorders itself. Follow the projectile, not its slot.
@@ -71,13 +72,17 @@ uniform mat4 reprojection;
 uniform vec2 px,jitter;
 uniform float trust,shutter;
 void main(){
-  vec4 a=texture2D(frame,v);
+  vec4 a=texelFetch(frame,ivec2(gl_FragCoord.xy),0);
   float z=texture2D(zbuf,v).x;
   vec4 p=reprojection*vec4(vec3(v,z)*2.-1.,1.);
   vec2 velocity=v-(p.xy/p.w*.5+.5);
-  bool actor=a.a<0.;
+  // MSAA averages alpha at a silhouette. Never decode a partly covered
+  // vector as motion across the background.
+  bool actor=a.a<=-.0625;
+  bool partial=!actor&&a.a<.96;
+  float edge=smoothstep(.00022,.0012,fwidth(z));
   if(actor){
-    float packedSpeed=round(-a.a)-1.;
+    float packedSpeed=round(a.a>-.125?-a.a*16384.-1024.:-a.a*8192.);
     vec2 k=(vec2(mod(packedSpeed,64.),floor(packedSpeed/64.))-vec2(31,15))/vec2(4.,2.8);
     velocity=k*abs(k)*px;
   }
@@ -98,14 +103,14 @@ void main(){
   vec2 travel=(velocity-jitter)/px;
   float speed=max(0.,length(travel)-.23);
   float change=length(c-old)/(.16+length(c));
-  float weight=valid*(actor?.61:.75)*(1.-mix(.15,.83,smoothstep(.48,2.,speed))*smoothstep(.23,.9,change));
+  float weight=partial?0.:valid*(actor?.42:.55)*(1.-edge*.48)*(1.-mix(.15,.83,smoothstep(.48,2.,speed))*smoothstep(.23,.9,change));
   // Restore detail lost to repeated bilinear reprojection, bounded by the current footprint.
-  vec3 color=mix(clamp(c+(c-mean)*.48,lo,hi),old,weight);
+  vec3 color=mix(clamp(c+(c-mean)*(actor?.15:.34),lo,hi),old,weight);
   // A short centred exposure. Never borrow a bright background for a dark face.
-  if(shutter>.0 && speed>.75) {
+  if(shutter>.0 && !partial && speed>.75 && edge<.2) {
     vec2 delta=travel*px*min(actor?.095:.18,(actor?1.2:2.6)/speed);
     vec3 streak=(texture2D(frame,v+delta).rgb+texture2D(frame,v-delta).rgb)*.5;
-    color=mix(color,clamp(streak,lo,hi),smoothstep(.75,3.,speed)*(actor?.24:.47));
+    color=mix(color,clamp(streak,lo,hi),smoothstep(.75,3.,speed)*(actor?.14:.32));
   }
   gl_FragColor=vec4(color,1.-z);
 }`;
@@ -132,7 +137,7 @@ export class Temporal {
     this.stable.copy(lens);
     const u=this.material.uniforms;
     u.jitter.value.copy(this.offset).negate();
-    this.offset.set(j[0],j[1]).multiply(u.px.value); u.jitter.value.add(this.offset);
+    this.offset.set(j[0]*.47,j[1]*.47).multiply(u.px.value); u.jitter.value.add(this.offset);
     lens.elements[8]-=2*this.offset.x; lens.elements[9]-=2*this.offset.y;
     this.matrix.multiplyMatrices(lens,camera.matrixWorldInverse);
     if(!this.valid)previous.value.copy(this.matrix);
