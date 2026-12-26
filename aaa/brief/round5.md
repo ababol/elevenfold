@@ -1,0 +1,25 @@
+# Round 5: readable first
+
+Arnaud compared all nine places on their iPhone. Their own words: "Most of time today is more readable which is important, but some environment like night garden looks better on aaa Astra or the first sun shaft through cross [the forest], but careful when too much light it become not readable. Be really careful also about reflection in water it's great but sometimes too much réflexion cuz less readable env. Same for title screen a bit too much light and reflection on the water."
+
+What they picked:
+- **Today's picture is better**: day4 (town by day), flood (flooded garden), rift1 (portal).
+- **Yours is better**: forest, garden (night garden), night4 (dusk), winter, boss2, title.
+
+So the goal changes. No longer "the difference is obvious", but: **one sees at a glance, on a small phone, where Sella, friends, monsters, coins, arrows and the ground are; the beauty stays behind that.** Three layers, always in this order of strength: figures and what one can use, then road and buildings, then trees, hills, sky and water.
+
+## What to change
+1. **Town, flooded garden, portal: back to today's picture as the base.** Same brightness, colours and distance haze as today, to be mistaken for it at arm's length. Keep of yours only what does not cost readability: material detail on stone and wood, contact shadows, soft light and shade in the crowns. Seen in the pictures: the crowns behind the houses glow yellow-green and are now stronger than the houses; the iron of the glasshouses is nearly black instead of pale green and grey; long hard shadows cut the road; the people are flatter and merge with the walls. The same holds for every other place by day that has no picture here: look at the whole way from the town to the boss.
+2. **Water, everywhere:** a calm surface that belongs to the background. Now it shows a sharp, bright, high-contrast copy of the world, stronger than the bank above it (in dusk, winter and the night garden too). About half the strength of the mirror image, blurred and broken up more towards the front, darker and less colourful than what it mirrors, no white patches of sky in day4, never brighter than the road. Lamps and the portal may keep a soft path of light.
+3. **Light:** forest shafts stay, but behind the figures and fading out above the road; no shaft, bloom or haze may lie over people, monsters, arrows or coins. Dusk: the sky keeps its fire, the red light on walls and road about a third weaker, so that knights and Sella stand out. Winter: keep the blue shadows and the evening sky, but the snow where one walks stays plain and bright.
+4. **Figures, everywhere:** at least as bright, as colourful and as clearly set off from what is behind them as today. A fine rim of light on their upper edge is welcome. Night garden: they may not sink into the dark.
+5. **Title:** glow of the moon and its clouds about a third weaker, mirrored moon, castle and glasshouse about half as strong and softer, water in front dark and calm. Sella is the strongest thing in the picture. New letters are coming: keep the sky quiet and dark from 5 to 40 % of the width and 8 to 45 % of the height.
+6. **boss2** was chosen in your version: only water and figures as above; the attacks and red zones must be as clear as today.
+
+## How to check
+- **Figures against what is behind them:** draw each spot with and without the people, monsters and arrows; the mean difference over the points that change, in light and in colour, may in no spot be lower than today's. Build that tool as aaa/tools/read.js (phone and computer) and put the table, today against yours, in NOTES.md.
+- `python3 aaa/tools/bands.py FOLDER` on phone pictures: fine contrast of the water not above today's in any spot (round 4: up to twice as much); light of the middle stripe in day4, flood, rift1 within 5 % of today's.
+- Look at every pair shrunk to 844 wide, one second each: what does one see first? It must be Sella or a monster, never the water or a tree.
+- In motion: a fight at the portal and one in winter, 20 pictures each.
+
+Rules, saves, layout and models stay as they are. Speed: in no scene slower than round 4. At the end `shots`, `shots phone`, `time`, `time phone`, `rules`. At most four rounds of pictures. Update NOTES.md, answer in at most 10 lines.
