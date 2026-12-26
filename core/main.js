@@ -118,5 +118,5 @@ function frame(t) {
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
 reset(); state = 'ready'; draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
-await titleReady(); draw3(0.016, true); menu.open('title'); byId('wait').remove(); Object.assign(window, {menu, coop, play, views, draw3, drawHud, quality, resize});
+await titleReady(); draw3(0.016, true); menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });

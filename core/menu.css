@@ -12,6 +12,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #hud{pointer-events:none}
 #wait{position:fixed;inset:0;margin:0;display:grid;place-content:center;justify-items:center;gap:14px;font:700 20px Garden,system-ui,sans-serif;background:var(--deep)}
 #wait i{display:block;width:220px;height:6px;border-radius:3px;background:#ffffff29;overflow:hidden}
+#wait span{max-width:32ch;padding:0 20px;text-align:center}
+#again{min-height:48px;padding:0 24px;border-radius:6px;background:var(--gold);color:#1a2748}
 #bar{display:block;width:4%;height:100%;border-radius:3px;background:var(--gold);transition:width .2s}
 #panel{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:16px;text-align:center;background:#0a1f4ac9}
 #panel h2,#go{font-family:Garden,system-ui,sans-serif;font-weight:700}

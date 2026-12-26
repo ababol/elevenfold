@@ -80,5 +80,6 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
+| `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/controls.js URL keys` (`pad`, `touch`, `sideways`, `simple`, `feel`) | keyboard, controller and phone work in this level |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |

@@ -6,6 +6,44 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Elevenfold">
+<script>
+// Loading over a bad connection. A file that is lost on the way, or stops coming, is asked for again; when that doesn't help either, the page says so and offers a button. It stands here, before everything else, so that it can't get lost itself.
+(() => {
+  const TRIES = [0.5, 1, 2, 4, 8], STILL = 20, SLOW = 45, ask = window.fetch.bind(window), wait = s => new Promise(ok => setTimeout(ok, s * 1000)), ours = url => { try { const u = new URL(url, document.baseURI); return u.origin === location.origin && /^http/.test(u.protocol); } catch { return false; } };
+  let moved = performance.now(), over = false, anew = false, gone = false; const life = () => { moved = performance.now(); };
+  const inTime = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new TypeError('the connection stands still')), STILL * 1000); })]).finally(() => clearTimeout(t)); };
+  async function whole(what, how) { // the answer with its body, because the line can also drop halfway through a file
+    const r = await inTime(ask(what instanceof Request ? what.clone() : what, how)); life(); if (r.status !== 200 || !r.body) return r;
+    const from = r.body.getReader(), parts = [];
+    try { for (;;) { const {done, value} = await inTime(from.read()); if (done) break; life(); parts.push(value); } } catch (e) { from.cancel().catch(() => {}); throw e; }
+    const all = new Response(new Blob(parts), {status: 200, statusText: r.statusText, headers: r.headers}); Object.defineProperty(all, 'url', {value: r.url}); return all;
+  }
+  window.fetch = async (what, how) => {
+    const req = what instanceof Request ? what : null, signal = how?.signal || req?.signal; if ((how?.method || req?.method || 'GET') !== 'GET' || !ours(req ? req.url : what)) return ask(what, how);
+    for (let i = 0; ; i++) {
+      let r, lost; try { r = await whole(what, how); } catch (e) { lost = e; } if (signal?.aborted && lost) throw lost;
+      if (r && r.status < 500 && r.status !== 429) return r; if (i === TRIES.length) { gone = true; if (lost) throw lost; return r; } // a file that isn't there (404) is not asked for again
+      await wait(TRIES[i] * (0.8 + 0.4 * Math.random()));
+    }
+  };
+  const again = () => { try { sessionStorage.removeItem('elevenfold-again'); } catch {} location.reload(); };
+  function stuck(words) {
+    const w = document.getElementById('wait'); if (over || anew || !w || document.getElementById('again')) return;
+    const p = Object.assign(document.createElement('span'), {textContent: words}), b = Object.assign(document.createElement('button'), {id: 'again', type: 'button', textContent: 'Try again'}); p.setAttribute('role', 'alert'); b.addEventListener('click', again); w.append(p, b);
+  }
+  const LOST = 'The connection dropped while loading.', why = () => gone ? LOST : 'Something went wrong while loading.';
+  addEventListener('error', e => { // a script or a style that got lost: the browser doesn't ask for it again, so the page opens anew, twice at most
+    const url = e.target?.src || (e.target?.rel === 'stylesheet' && e.target.href); if (over) return; if (!url) return e.target === window && stuck(why()); if (!/^(SCRIPT|LINK)$/.test(e.target.tagName) || !ours(url)) return;
+    if (anew) return; let n = 2; try { n = +sessionStorage.getItem('elevenfold-again') || 0; if (n < 2) sessionStorage.setItem('elevenfold-again', n + 1); } catch {}
+    if (n < 2 && navigator.onLine !== false) { anew = true; setTimeout(() => location.reload(), 1500); } else stuck(LOST);
+  }, true);
+  addEventListener('unhandledrejection', () => stuck(why())); // the loading itself gave up
+  addEventListener('online', () => { if (!over && document.getElementById('again')) again(); });
+  const look = setInterval(() => { if (!document.hidden && performance.now() - moved > SLOW * 1000) stuck('This takes longer than usual.'); }, 1000);
+  window.onLoading = v => { life(); const bar = document.getElementById('bar'); if (bar) bar.style.width = `${v * 100}%`; };
+  window.loaded = () => { over = true; clearInterval(look); try { sessionStorage.removeItem('elevenfold-again'); } catch {} };
+})();
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&family=Cinzel:wght@600&display=swap">
 <link rel="stylesheet" href="menu.css">
 <link rel="stylesheet" href="title/title.css">
@@ -17,7 +55,6 @@
   <div id="panel" hidden><h2 id="ptitle"></h2><p id="ptext"></p><button id="go">Play</button></div></div>
 <div id="menu"></div>
 <p id="wait"><span>{{loading}}</span><i><b id="bar"></b></i></p>
-<script>window.onLoading = v => { document.getElementById('bar').style.width = `${v * 100}%`; };</script>
 <script src="rules/data.js"></script>
 <script src="rules/level.js"></script>
 <script src="rules/game.js"></script>

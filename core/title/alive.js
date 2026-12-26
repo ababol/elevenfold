@@ -21,7 +21,7 @@ function apart(g, bones) {
 }
 
 export async function alive(c, base, yaw0) {
-  const {T, camera, group, still} = c, el = c.renderer.domElement, shut = new Image(); shut.src = new URL('./blink.webp', import.meta.url); const [things] = await Promise.all([props(T), shut.decode(), c.load(['fire', 'stump'])]);
+  const {T, camera, group, still} = c, el = c.renderer.domElement, shut = new Image(), closed = async (n = 0) => { shut.src = new URL(`./blink.webp${n ? '?again=' + n : ''}`, import.meta.url); try { await shut.decode(); } catch (e) { if (n > 4) throw e; await new Promise(ok => setTimeout(ok, 500 << n)); return closed(n + 1); } }; /* asked for again if it gets lost */ const [things] = await Promise.all([props(T), closed(), c.load(['fire', 'stump'])]);
 
   /* ---------- her face: the same drawing with the irises moved between the lids ---------- */
   const faces = []; c.sella.root.traverse(o => { if (o.isMesh && o.material.name === 'face') faces.push(o.material); });
