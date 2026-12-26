@@ -232,8 +232,8 @@ function recruit(o, look = Math.floor(Math.random() * 8)) { // look: which of th
 // u.tower: the tower or wall where an archer has a place, u.seat: which one, u.row: 1 for the back row, u.lift: how high it stands now.
 const onWall = t => t.line !== undefined, seatsOf = t => STAGES[t.stage].seats * (onWall(t) ? 1 : 2), deckOf = t => onWall(t) ? STAGES[t.stage].top || (LEVEL.camp?.deck ?? 41) : STAGES[t.stage].deck + 7, keeps = u => u.tower && !onWall(u.tower);
 function seatAt(u) {
-  const t = u.tower, n = seatsOf(t), rows = !onWall(t) && n > 3 ? 2 : 1, cols = n / rows, gap = onWall(t) ? 15 : Math.min(15, 34 / cols); u.row = u.seat % rows;
-  u.post = t.x - (onWall(t) && !STAGES[t.stage].top ? LEVEL.camp?.back ?? 24 : 0) + ((cols - 1) / 2 - Math.floor(u.seat / rows)) * gap - (rows > 1 ? (u.row - 0.5) * gap * 0.5 : 0);
+  const t = u.tower, n = seatsOf(t), high = onWall(t) && STAGES[t.stage].top ? LEVEL.tops : null, rows = !onWall(t) && n > 3 ? 2 : 1, cols = n / rows, gap = high ? high.gap : onWall(t) ? 15 : Math.min(15, 34 / cols); u.row = u.seat % rows;
+  u.post = t.x - (onWall(t) && !STAGES[t.stage].top ? LEVEL.camp?.back ?? 24 : high?.back ?? 0) + ((cols - 1) / 2 - Math.floor(u.seat / rows)) * gap - (rows > 1 ? (u.row - 0.5) * gap * 0.5 : 0);
 }
 // Everyone who isn't following you takes a place: the outermost tower first, then the front wall, then the towers further in. The others stand behind the front wall.
 function posts() {
