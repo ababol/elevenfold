@@ -4,6 +4,7 @@ import {Reflector} from '../vendor/Reflector.js';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, solid, leaves, glass, PHONE} from './mat.js';
 import {nearFirst, M, PARTS, still, many, relod} from './models.js';
+import {createGroundSheet} from './groundsheet.js';
 import {AREAS, AREA_GLSL, weigh, clears, inPassage, hill, moved, site} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -52,11 +53,9 @@ export function makeWorld(scene, sky) {
   const gp = [], gi = []; zs.forEach(z => xs.forEach(x => gp.push(x, groundAt(x, z), z)));
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { /* column by column: a stretch of road is one run of the list */ const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.computeVertexNormals();
-  const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.6}), 'ground', s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTownL,uTownR,uStage,uFrom,uSpread;vec3 gN;float gR;${GROUND}${ROAD}`).replace('#include <color_fragment>', `
+  const HEAD = `precision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTownL,uTownR,uStage,uFrom,uSpread;vec3 gN;float gR;${GROUND}${ROAD}`, LOOK = `
       vec2 q=vW.xz;float it=inTown(q.x),mid=step(-3.,q.y)*step(q.y,3.),rd=road(q,it),r=rd*mid;vec3 g1=dt(10.,q*.55),g0=dt(9.,q*.3),g2;float ro;
-      vec3 gc=grassCol(q)*mix(.62,1.12,g1.z*.5)*mix(.8,1.15,vn(q*1.7));gN=vec3(g1.xy*.7,0.);gR=.95;
+      gc=grassCol(q)*mix(.62,1.12,g1.z*.5)*mix(.8,1.15,vn(q*1.7));gN=vec3(g1.xy*.7,0.);gR=.95;
       float bare=smoothstep(.62,.8,vn(q*.33+11.)+.25*(vn(q*2.1)-.5))*.55*mix(1.,1.3,it);vec3 so=mix(${lin('#7d6a4b')},${lin('#a08a60')},vn(q*1.1))*g0.z*.5*1.8;gc=mix(gc,so,bare*.7);
       vec3 rc;if(it>.5)rc=pave(q,abs(q.x)<uSpread?uStage:uFrom,g2,ro);else{rc=dirt(q,g2);ro=.97;}
       gc=mix(gc,gc*.62,smoothstep(.4,.0,abs(rd-.35))*.6*mid);gN=mix(gN,vec3(g2.xy,0.),r);gR=mix(gR,ro,r);
@@ -66,9 +65,13 @@ export function makeWorld(scene, sky) {
       float cliff=smoothstep(-.10,-.32,vW.y+.12*(vn(q*2.7)-.5))*low;vec2 cp=vec2(q.x,vW.y*1.5);vec3 e0=dt(7.,cp*.35);float layer=.6*vn(vec2(q.x*.5,vW.y*6.+vn(q*.7)*2.))+.4*vn(vec2(q.x*3.,vW.y*14.));vec3 earth=mix(${lin('#6d5a45')},${lin('#a08a6a')},layer)*mix(.55,1.5,e0.z*.5)*(.78+.3*smoothstep(-.9,-.1,vW.y));{vec2 pb=vec2(q.x,vW.y*1.3)*3.1,pi_=floor(pb),pf=fract(pb)-.5;float pr=h21(pi_);vec2 po=(vec2(h21(pi_+7.),h21(pi_+19.))-.5)*.5;float pd=length((pf-po)*vec2(.8,1.25));earth=mix(earth,mix(${lin('#7d776a')},${lin('#b3a88f')},h21(pi_+31.))*(1.15-pd*1.3),step(.62,pr)*smoothstep(.30,.25,pd));}float gap;
       vec3 sq=slab(vec2(q.x,vW.y*1.25),vec2(1.3,.42),.5,gap);vec3 st=dt(2.,cp*.45+sq.xy*3.);earth=mix(earth,mix(${lin('#4c5140')},mix(${lin('#9d9886')},${lin('#c4bca6')},sq.x)*st.z*.95,gap),max(it*step(1.5,uStage),af*step(q.y,0.)));earth=mix(earth,mix(${lin('#9fb0c0')},${lin('#eef4fa')},smoothstep(-.8,-.1,vW.y+.5*(vn(q*vec2(1.5,3.))-.5))),aw*.85);
       gc=mix(mix(gc,rc,r),earth,cliff);gN=mix(gN,vec3(e0.xy,0.),cliff);float wet=smoothstep(-.35,-.75,vW.y);gc=mix(gc,mix(${lin('#b7a077')},gc,.35)*.8,wet*.8*low*(1.-aw));gR=mix(gR,.45,wet*low*(1.-aw));gc=mix(gc,${lin('#3f5a3c')},af*wet*step(q.y,0.)*.7);
-      {vec3 nw=normalize(cross(dFdx(vW),dFdy(vW)));float steep=smoothstep(.80,.62,abs(nw.y)+.10*(vn(q*.6)-.5))*step(q.y,-7.);vec3 rk=mix(${lin('#77705f')},${lin('#aaa08a')},vn(vec2(q.x*.3+q.y*.3,vW.y*1.3)))*mix(.7,1.25,g0.z*.5);rk=mix(rk,rk*vec3(.45,.58,.85),an_);rk=mix(rk,${lin('#c8d4e0')},aw*.45);gc=mix(gc,rk,steep*.85);}
+      {vec3 nw=normalize(cross(dFdx(vW),dFdy(vW)));float steep=smoothstep(.80,.62,abs(nw.y)+.10*(vn(q*.6)-.5))*step(q.y,-7.);vec3 rk=mix(${lin('#77705f')},${lin('#aaa08a')},vn(vec2(q.x*.3+q.y*.3,vW.y*1.3)))*mix(.7,1.25,g0.z*.5);rk=mix(rk,rk*vec3(.45,.58,.85),an_);rk=mix(rk,${lin('#c8d4e0')},aw*.45);gc=mix(gc,rk,steep*.85);}`;
+  const sheet = W.sheet = PHONE ? createGroundSheet({geometry: gg, uniforms: Object.fromEntries(['uDetail', 'uTownL', 'uTownR', 'uStage', 'uFrom', 'uSpread', 'uGlobe'].map(k => [k, shared[k]])), head: HEAD, body: 'vec3 gc=vec3(0.);' + LOOK, across: xs, column: (zs.length - 1) * 6, near: 2.4, far: -14, bank: [2.4, 5.2]}) : null;
+  const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.6}), 'ground', s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + (sheet?.vertex || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;' + (sheet?.place || '')); if (sheet) Object.assign(s.uniforms, sheet.uniforms);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${sheet ? sheet.fragment : ''}${HEAD}`).replace('#include <color_fragment>', `${sheet ? sheet.wrap(LOOK) : 'vec3 gc;' + LOOK}
       diffuseColor.rgb=gc;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.55);');
-  })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; scene.add(ground);
+  })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; sheet?.use(ground); scene.add(ground);
 
   /* ---------- grass: one patch of blades that travels with the camera ---------- */
   const PATCH = 76, blade = new T.InstancedBufferGeometry(), COUNT = 90000;
@@ -86,7 +89,7 @@ export function makeWorld(scene, sky) {
       vT=position.y;vG=grassCol(gq)*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.42,1.38,vT);').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
-  sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); g.index = blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
+  sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); g.index = blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS, near3: i < CELLS /* view/backdrop.js: never part of the far land */}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
   W.thick = k => { for (const m of W.grass.children) m.geometry.instanceCount = Math.round(m.userData.all * k); }; // k: how much of the grass, 0 to 1
   W.graze = (x, near = 99, far = 99) => { for (const m of W.grass.children) { const d = ((m.userData.x - x + PATCH / 2) % PATCH + PATCH) % PATCH - PATCH / 2; m.visible = Math.abs(d) < (m.userData.far ? far : near) + WIDE / 2 + 0.6; } }; // how far to each side the picture reaches at the near and the far grass
   W.lay = (x, r = 1e4) => { const at = v => { let n = 0; while (n < xs.length - 1 && xs[n] < v) n++; return n; }, one = (zs.length - 1) * 6, a = Math.max(0, at(x - r) - 1), b = Math.min(xs.length - 1, at(x + r) + 1); gg.setDrawRange(a * one, (b - a) * one); }; // the stretch of ground in the picture
@@ -192,7 +195,8 @@ export function makeWorld(scene, sky) {
     for (let i = 0; i < n; i++) for (let j = 0; j < rows - 1; j++) { const A = at(i, j), B = at(i + 1, j), E = at(i, j + 1), F = at(i + 1, j + 1);
       for (const tri of [[A, B, E], [B, F, E]]) { const u = new T.Vector3(...tri[1].slice(0, 3)).sub(new T.Vector3(...tri[0].slice(0, 3))), v = new T.Vector3(...tri[2].slice(0, 3)).sub(new T.Vector3(...tri[0].slice(0, 3))), nn = u.cross(v).normalize(), y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, light = clamp01(0.5 + nn.y * 0.4 - nn.x * 0.36 * Math.sign(-tri[0][2] || 1) + nn.z * 0.12);
         q.copy(a).multiplyScalar(0.72 + light * 0.5); if (snow && y > high * 0.36 + (rnd(i, j + 5) - 0.5) * high * 0.12 - light * high * 0.1) q.copy(w).multiplyScalar(0.55 + light * 0.42); q.lerp(h, clamp01(1 - (y + 8) / (high * 0.55)) * 0.75); q.lerp(h, 0.28); for (const p of tri) { pos.push(p[0], p[1], p[2]); c.push(q.r, q.g, q.b); } } }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); const m = new T.Mesh(g, farMat({side: T.DoubleSide})); m.frustumCulled = false; W.far.add(m); W.farMats.push(m.material);
+    const mat = farMat({side: T.DoubleSide}), parts = PHONE ? 12 : 1, step = Math.ceil(n / parts) * (rows - 1) * 18; W.farMats.push(mat); // phones: the ring in pieces, so that what lies beside and behind the camera isn't drawn
+    for (let i = 0; i < pos.length; i += step) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos.slice(i, i + step), 3)); g.setAttribute('color', new T.Float32BufferAttribute(c.slice(i, i + step), 3)); const m = new T.Mesh(g, mat); m.frustumCulled = parts > 1; W.far.add(m); }
   }
   range(620, 104, 330, 1.3, '#7d9ab4', '#cfdde6', '#c3dbe2', 13); range(500, 74, 300, 7.7, '#7ba3a6', '#c9dadf', '#bcd6d8', 11); range(400, 40, 220, 4.1, '#6f9468', null, '#b4cfc2', 7);
 
