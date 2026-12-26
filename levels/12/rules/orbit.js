@@ -110,17 +110,20 @@ function hitCore() {
 const CLIMB = {wide: 121, high: 94}; // Astra's stair: 6.05 m long, 4.7 m high
 const climbY = x => floorAt(gate.foot) - CLIMB.high * clamp((x - gate.foot) / CLIMB.wide, 0, 1); LEVEL.climb = x => x < gate.foot ? floorAt(x) : climbY(x); // the army walks up it too (core/rules/march.js)
 { const fall0 = fall; fall = (b, dt, half, small) => {
-  const before = b.y; fall0(b, dt, half, small); if (b !== p) return; b.climbs = false; if (!gate?.open) return; const end = gate.steps.at(-1).x; if (b.x > end) { b.x = end; b.vx = Math.min(0, b.vx); } // nobody falls down behind the gate
+  const before = b.y; fall0(b, dt, half, small); if (b !== p) return; b.climbs = false; if (!gate?.open) return;
+  // Someone beneath the new flight can walk back to its foot.
+  if (!b.climbed && b.x > gate.foot + 12 && before > climbY(b.x) + 10) return;
+  const end = gate.steps.at(-1).x; if (b.x > end) { b.x = end; b.vx = Math.min(0, b.vx); } // nobody falls down behind the gate
   if (b.x < gate.foot || b.x > gate.x + 12) return; const y = climbY(b.x); if (b.vy < 0 || b.y < y - (b.climbed ? 9 : 0)) { b.climbed = false; return; }
   b.climbs = b.climbed = true; b.y = b.y > y ? Math.max(y, Math.min(b.y, before) - 420 * dt) : y; b.vy = 0; b.ground = true;
 }; }
 // The dragon comes down and rushes along the road: a controller shakes hard then.
 function slam() { window.feel?.('slam'); }
 function bossFalls() {
-  window.feel?.('fall'); const b = boss; for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.crumble = 3.4; b.fell = 3.4; b.way = null; for (const g of rings) g.call = 0;
-  setWay([[inland(b.x + b.face * 90), 130, 150], [b.x + b.face * 60, 60, 120], [b.x, -40, 110]]); // it climbs once more and turns into stars, tail first
-  const x = clamp(p.x + 190, BOWLS[0], WORLD.max - 150), steps = [...Array(6)].map(() => ({x: x + 9, y: 900, w: 1, h: 1})); // shared code asks for level 1's steps: here they lie deep under the bridge, the last one marks where nobody can go further
-  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: false}; buildLand(); chestLoot({x: x - 150, y: 200, q: BEST}); dropCoins(x - 120, 130, 12);
+  window.feel?.('fall'); const b = boss; for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.fell = 4.65; b.crumble = other.globe ? b.fell : 0; b.way = null; for (const g of rings) g.call = 0;
+  // Keep the summit over the defeated head, in bridge coordinates.
+  const x = other.far + clamp(b.x - other.far, BOWLS[0], 5920 - 150), steps = [...Array(6)].map(() => ({x: x + 9, y: 900, w: 1, h: 1})); // shared code asks for level 1's steps: here they lie deep under the bridge, the last one marks where nobody can go further
+  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: !b.crumble}; buildLand(); chestLoot({x: x - 150, y: 200, q: BEST}); dropCoins(x - 120, 130, 12);
 }
 // Stars from its mouth, straight at you, one after the other: catch them, roll, or jump.
 function spit(i) { const b = boss, n = TUNE.boss.stars[b.phase - 1], a = Math.atan2(p.y - 20 - b.y, p.x - b.x) + (i - (n - 1) / 2) * 0.13; shots.push({x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, a, sting: true, star: true, own: true, strong: true, wall: 0}); if (near(b.x)) tone(900, 420, 0.12, 'triangle', 0.05); }
@@ -143,11 +146,10 @@ function lowPass() { // along the bridge, claws out: jump over the head or roll 
   const b = boss, d = Math.sign(p.x - b.x) || 1; b.mode = 'lowWarn'; b.t = TUNE.boss.lowWarn; b.dirX = d; setWay([[inland(p.x - d * 300), 170, 330], [inland(p.x - d * 270) , 262, 160]]);
 }
 function stepBoss(dt) {
-  const T = TUNE.boss, b = boss, i = b.phase - 1; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); if (b.mode !== 'roam') trail();
+  const T = TUNE.boss, b = boss, i = b.phase - 1; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); if (b.mode !== 'roam' && b.mode !== 'fallen') trail();
   if (b.mode === 'roam') { const up = Math.sin(b.sweep * 0.7) * 7 - (b.rise || 0); b.rise = (b.rise || 0) + up; b.y += up; for (const t of b.track) t.y += up; b.vx = -60; b.vy = 0; b.v = 60; return; } // asleep: it hangs curled in the air, rising and sinking a little. No pose of its own yet: Astra makes one, Arnaud sees it first
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); flyOn(dt); if (!b.crumble) gate.open = true;
-    if (b.crumble > 0) { const k = 1 - b.crumble / b.fell, t = b.track[Math.floor((1 - k) * (b.track.length - 1))]; if (t && Math.random() < 0.5) { shatter(t.x, t.y, 3); burst(t.x, t.y, ['#e1faff', '#ffcb71', '#ff9ec4', '#fff'], 4, 90); } }
+    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
   b.away = Math.abs(p.x - COMET.mid) > 780 ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Long Comet lost sight of you'); return calmBoss(); }

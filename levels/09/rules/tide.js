@@ -3,7 +3,7 @@
 //   The two black eyes over its gears and its seed are pulled aside by the magnet it lies on: then it is hit as before.
 // Part 3, The Iron Bloom: it pulls the northern lights down, comes apart and floats over the road as a flower of shears. Its gear is up in its heart now: an arrow over the magnet below is flung UP into it, the cage springs open, and the seed can be shot.
 const TIDE = {
-  drink: 4.5, rise: 4.65, // how long the two changes take; nobody can be hurt meanwhile
+  drink: 4.5, rise: 4.65, fall: 4.65, // from the hit pause to idle or the open gate
   hover: 120, low: 96, // height of the heart over the road, and while a magnet drags it down
   free: 46, // no spike closer to a magnet than this
   rowWind: 0.95, row: 0.11, gap: 46, rowN: [0, 8, 0], spikeWarn: 0.5, spikeUp: 0.6, tall: {low: 16, mid: 32, tall: 52},
@@ -16,7 +16,7 @@ const DECKS = [{x: 5134, y: 250, w: 82, h: 8}, {x: 5404, y: 250, w: 82, h: 8}]; 
 let spikes = []; // {x, wait, t, kind}: t < 0 it swells, then it stands for spikeUp seconds
 const heartY = () => GROUND_Y - boss.hover - boss.lift, inBloom = () => boss.phase === 3 && boss.mode !== 'rise' && boss.mode !== 'fallen';
 const over = (name, make) => { const old = globalThis[name]; globalThis[name] = make(old); };
-over('calmBoss', old => x => { old(x); spikes = []; Object.assign(boss, {coat: 0, tide: 0, flower: 0, storm: 0, hover: 0, lids: 0, eyes: 0, fold: 0, snap: [0, 0, 0, 0, 0], needle: 1.2, reach: 0, decks: 0}); });
+over('calmBoss', old => x => { old(x); spikes = []; Object.assign(boss, {rotor: 0, winds: 0, look: 1, coat: 0, tide: 0, flower: 0, storm: 0, hover: 0, lids: 0, eyes: 0, fold: 0, snap: [0, 0, 0, 0, 0], needle: 1.2, reach: 0, decks: 0}); });
 // Developer jumps start with the destination rig already at rest.
 over('devBoss', old => phase => {
   old(phase);
@@ -39,6 +39,11 @@ over('hitCore', old => a => {
   boss.strain = strain; boss.aperture = boss.bloom; boss.iris = boss.eyes; boss.gear = boss.lids;
   spikes = []; boss.mode = boss.phase === 2 ? 'drink' : 'rise'; boss.t = TIDE[boss.mode]; boss.turn = 0; boss.last = ''; if (!calm) shake = 9;
 });
+LEVEL.frame = () => {
+  if (!gate || gate.open) return;
+  const k = clamp(boss.crumble / 1.25, 0, 1), usual = p.x + p.face*46;
+  return usual + (gate.x + clamp((p.x-gate.x)*.34,-100,100) - usual)*k*k*(3-2*k);
+};
 over('bossFalls', old => () => { spikes = []; old(); });
 over('bend', old => (a, g, d, to, speed) => { // to.up: the arrow is flung upwards
   old(a, g, d, to, speed); if (!to.up) return; const P = a.bent.p; P[2] = [to.x, Math.max(a.y, to.y + 40) + 26]; let far = 0, q = P[0]; for (let i = 1; i <= 12; i++) { const r = bow(P, i / 12); far += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; } a.bent.speed = (speed || MAG.speed) / far;
@@ -74,8 +79,14 @@ function settleBloom() { // it floats down beside the magnet nearest to you, on 
 const fromHeart = () => Math.atan2(p.y - 14 - heartY(), p.x - boss.x);
 const turnTo = (a, to, v) => { const d = Math.atan2(Math.sin(to - a), Math.cos(to - a)); return Math.abs(d) <= v ? to : a + Math.sign(d) * v; };
 over('stepBoss', old => dt => {
-  if (!dt && (boss.mode === 'drink' || boss.mode === 'rise')) return;
+  if (!dt && (boss.mode === 'drink' || boss.mode === 'rise' || boss.mode === 'fallen')) return;
   const b = boss, T = TUNE.boss, W = TIDE, i = b.phase - 1, live = b.mode !== 'roam' && b.mode !== 'fallen';
+  // The jam is the take-off pose for the last change. Keep the two
+  // counter-rotating rings and the tilt reproducible even on a late join.
+  if (i === 2 && live && dt && b.mode !== 'rise') {
+    b.rotor += dt * (b.mode === 'saws' ? 0 : b.jam ? .1 : .55);
+    b.look += ((p.x > b.x ? -1 : 1) - b.look) * (1 - Math.exp(-dt * 9));
+  }
   // the shape it is in, and what that does to the place
   const drinking = b.mode === 'drink', rising = b.mode === 'rise';
   b.coat = drinking ? clamp((W.drink - b.t - .6) / 3.5, 0, 1) : rising ? clamp(1 - (W.rise - b.t) / 2.3, 0, 1) : toward(b.coat, live && i === 1 ? 1 : 0, dt * 1.5);
@@ -87,11 +98,11 @@ over('stepBoss', old => dt => {
   b.lids = toward(b.lids, b.mode === 'open' || b.mode === 'jam' ? 1 : 0, dt * 3.4); b.eyes = toward(b.eyes, b.jam ? 1 : 0, dt * 7);
   b.fold = toward(b.fold, ['bud', 'budUp', 'budFall', 'budLow'].includes(b.mode) || b.mode === 'rise' && b.t > 0.7 ? 1 : 0, dt * (b.mode === 'rise' ? 2 : 1.5)); for (let n = 0; n < 5; n++) b.snap[n] = toward(b.snap[n], 0, dt * 2.6);
   GOLEM.top = i === 2 && b.flower > 0.5 ? 235 : b.coat > 0.5 ? 212 : 150; GOLEM.aim = i === 2 && b.flower > 0.5 ? b.hover : 73;
-  if (!['aim', 'stab', 'stuck'].includes(b.mode)) b.needle = 1.2 + 0.9 * Math.sin(b.sweep * 0.7); // idle, its needle swings slowly like a compass
+  if (live && !['aim', 'stab', 'stuck'].includes(b.mode)) b.needle = 1.2 + 0.9 * Math.sin(b.sweep * 0.7); // idle, its needle swings slowly like a compass
   if (b.mode === 'idle' && i > 0 && b.t <= dt) { b.lift = 0; nextMove(); }
   const was = b.mode; old(dt); if (boss !== b || b.mode === 'fallen' || b.mode === 'roam') return; if (i === 2) b.cuff = 0;
   if (was === 'fall' && b.mode === 'idle' && i === 1) { waves = waves.filter(w => w.from !== b.x || w.crest || Math.abs(w.x - b.x) > 60); for (const d of [-1, 1]) ['tall', 'mid', 'low'].forEach((k, n) => spike(b.x + d * (72 + n * 42), n * 0.13 - 0.12, k)); } // the fist splashes
-  if (b.mode === 'drink' || b.mode === 'rise') { b.lift = toward(b.lift, 0, 400 * dt); if (was !== b.mode || b.t <= 0) { b.mode = 'idle'; b.t = 0.7; } return; }
+  if (b.mode === 'drink' || b.mode === 'rise') { b.lift = toward(b.lift, 0, 400 * dt); if (was !== b.mode || b.t <= 0) { if (rising) b.look = p.x > b.x ? -1 : 1; b.mode = 'idle'; b.t = 0.7; } return; }
   if (b.mode === 'row') { if (b.t <= 0) { if (b.thrown < W.rowN[1]) { const n = b.thrown++; spike(b.x + b.side * (84 + n * W.gap), 0, n % 3 === 1 ? 'tall' : 'mid'); if (!calm) shake = Math.max(shake, 1.6); b.t = W.row; } else { b.mode = 'idle'; b.t = W.spikeWarn + T.gap[i] + 0.2; } } }
   else if (b.mode === 'crest') { if (b.t <= 0) { if (!b.thrown) { b.thrown = 1; waves.push({x: b.x + b.side * 96, from: b.x + b.side * 96, d: b.side, crest: true, own: true, h: 0}); b.t = 0.7; if (near(b.x)) sfx.swish(); } else { b.mode = 'idle'; b.t = T.gap[i] + 0.9; } } }
   // The compass needle turns to you, trembles, stands still, and strikes along its line.
@@ -106,7 +117,7 @@ over('stepBoss', old => dt => {
   // One shear after the other snaps shut, and each cuts a strip out of the northern lights.
   else if (b.mode === 'tear') { if (b.t <= 0) { const n = b.thrown, mid = (W.tears - 1) / 2; if (n >= W.tears) { b.mode = 'idle'; b.t = W.tearWarn + T.gap[i]; } else { if (!n) { b.aimX = p.x; b.from = p.x > b.x ? -1 : 1; } b.snap[n] = 1; snips.push({x: clamp(n === W.tears - 1 ? p.x : b.aimX + (n - mid) * 62 * b.from, LEFT, WORLD.max - 10), t: W.tearWarn, all: W.tearWarn, light: true}); b.thrown++; b.t = W.tear; if (near(b.x)) sfx.slash(); } } }
   // Its ring throws saws: from the left and from the right.
-  else if (b.mode === 'saws') { if (b.t <= 0) { if (b.thrown >= W.saws) { b.mode = 'idle'; b.t = T.gap[i] + 0.7; } else { const d = b.thrown % 2 ? 1 : -1, from = clamp(b.x - d * W.sawFrom, LEFT + 10, WORLD.max - 20); waves.push({x: from, from, d, cog: true, own: true, drop: 0, far: true}); if (b.thrown) { const x = clamp(b.x + d * W.sawFrom, LEFT + 10, WORLD.max - 20); waves.push({x, from: x, d: -d, cog: true, own: true, drop: 0, far: true}); } b.thrown++; b.t = W.sawEvery + (b.thrown === W.saws ? 0.4 : 0); if (near(b.x)) sfx.swish(); } } }
+  else if (b.mode === 'saws') { if (b.t <= 0) { if (b.thrown >= W.saws) { b.winds += W.saws - 1; b.mode = 'idle'; b.t = T.gap[i] + 0.7; } else { const d = b.thrown % 2 ? 1 : -1, from = clamp(b.x - d * W.sawFrom, LEFT + 10, WORLD.max - 20); waves.push({x: from, from, d, cog: true, own: true, drop: 0, far: true}); if (b.thrown) { const x = clamp(b.x + d * W.sawFrom, LEFT + 10, WORLD.max - 20); waves.push({x, from: x, d: -d, cog: true, own: true, drop: 0, far: true}); } b.thrown++; b.t = W.sawEvery + (b.thrown === W.saws ? 0.4 : 0); if (near(b.x)) sfx.swish(); } } }
 });
 
 /* ---------- red on the road: where the next blow lands (Arnaud, 2026-12-24: "add red hint where the boss attack to make it more obvious you need to dodge") ---------- */

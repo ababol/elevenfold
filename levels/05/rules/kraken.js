@@ -2,7 +2,7 @@
 // It fills the end of the map and stays there. At low tide its arms strike. Then it sets one arm down in front of you and the tide rises: shoot arrows into that arm, climb on them, and its eye comes up to look at you over the arm. Shoot the eye.
 // THE SEA OBEYS THE KRAKEN (asked by Arnaud, 2026-12-24: "boss mechanic/visual could be a bit more crazy"). Part 1, low sea: as above. Part 2, standing sea: it hauls the whole sea up into a wall behind the road and swims in it (boss.hx, boss.hy: where its eye is). It rushes along the wall from side to side, so jump over it, and then presses its eye out through the water: shoot it from anywhere. Part 3, sea overhead: the wall rolls over and hangs above as a mirror, the Kraken hangs out of it as a black flower. Its arms fall like pillars. One stays: climb it on your arrows, up to the pearl.
 // Part 3 was made a bit easier (Arnaud, 2026-12-24: "last phase should be a bit easier"): two attacks before the pillar stays, two pillars, more time to climb.
-const DEEP = {hy: 150, press: 128, far: 420, speed: 640, fin: 44, pearl: 202, top: 330, pearlX: -80, turn: 4.6, keep: 24};
+const DEEP = {hy: 150, press: 128, far: 420, speed: 640, fin: 44, pearl: 202, top: 330, pearlX: -80, turn: 4.6, fall: 4.6, keep: 24};
 // It sleeps at BOSS_HOME, near enough for the Eye on the last wall. Woken, it slides back into its bay: the fight is at KRAKEN.x, clear of the quay.
 const KRAKEN = {x: 5640, arm: 185, armHalf: 15, slide: 2.4, eyeX: -48, eyeLow: 44, eyeHigh: 212, eyeR: 27, look: 92, keep: 96};
 const GOLEM = {top: 250, half: 80, coreX: KRAKEN.eyeX, stone: []}; // what the shared rules ask of a boss
@@ -39,9 +39,11 @@ function hitCore() {
   boss.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.mode = 'roar'; boss.t = DEEP.turn; boss.rise = 0; boss.turn = 0; if (boss.phase === 2) { boss.hx = boss.x - 60; boss.hy = DEEP.hy; boss.side = 1; } boss.done = 0; shed(); sea.goal = 0; say(boss.x - 150, SEA - 190, boss.phase === 2 ? 'It lifts the sea!' : 'The sea turns over!', '#ffb0a0');
 }
 function bossFalls() {
-  window.feel?.('fall'); sweeps = []; rocks = []; for (const m of mobs) m.mode = 'flee'; boss.mode = 'fallen'; boss.crumble = 2.4; shed(); sea.goal = 0;
-  // The pearl gate comes up on its basalt stairs: 14 low steps, walked like a slope (LEVEL.floor). The shared rules ask for steps too: here they lie deep under the ground.
-  const x = boss.x - 70, steps = [...Array(6)].map(() => ({x, y: 1900, w: 1, h: 1})); gate = {x, y: SEA - STAIR.high, steps, foot: x - STAIR.run, lift: false, open: false}; buildLand(); chestLoot({x: gate.foot - 90, y: SEA - 170, q: BEST}); dropCoins(gate.foot - 60, SEA - 170, 14);
+  window.feel?.('fall'); sweeps = []; rocks = []; for (const m of mobs) m.mode = 'flee';
+  boss.fallTime = now; boss.fallOpen = boss.open; boss.fallPost = boss.post.up; boss.fallSway = boss.sway;
+  boss.mode = 'fallen'; boss.crumble = DEEP.fall; shed(); sea.goal = 0;
+  // The eye becomes the gate, its arms the basalt stairs: 14 low steps, walked like a slope (LEVEL.floor). The shared rules ask for steps too: here they lie deep under the ground.
+  const x = boss.x + DEEP.pearlX, steps = [...Array(6)].map(() => ({x, y: 1900, w: 1, h: 1})); gate = {x, y: SEA - STAIR.high, steps, foot: x - STAIR.run, lift: false, open: false}; buildLand(); chestLoot({x: gate.foot - 90, y: SEA - 170, q: BEST}); dropCoins(gate.foot - 60, SEA - 170, 14);
 }
 function slam(x = boss.x - 120, heard = true) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; burst(x, standAt(x) - 6, ['#fff', '#bff5ee', '#65e8d5'], 22, 170); if (heard) sfx.slam(); } // an arm falls
 const slamAt = (x, t) => boss.slams.push({x: clamp(x, LEFT, boss.x - (boss.phase > 1 ? 30 : 90)), t, hit: false});
@@ -79,8 +81,9 @@ function swim(dt) {
   b.hx = clamp(b.hx, b.x - 1500, b.x + 420); if (dt) b.swim = lerpTo(b.swim || 0, (b.hx - from) / dt, 1 - Math.exp(-dt * 6));
 }
 const lerpTo = (a, b, k) => a + (b - a) * k;
+function takeExit() { if (state === 'play') climbOut(); }
 function stepBoss(dt) {
-  if (!dt && boss.molt) return;
+  if (!dt && (boss.molt || boss.mode === 'fallen')) return;
   const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt; stepSlams(dt);
   const climbs = b.mode === 'climb', high = climbs && heroes().some(q => q.y < SEA - KRAKEN.look || q.on?.boss); b.seen = high ? Math.max(0.9, (b.seen || 0) - dt) : Math.max(0, (b.seen || 0) - dt);
   const press = b.mode === 'press'; b.rise = toward(b.rise, press ? 1 : b.phase === 2 ? 0 : b.phase === 3 && b.mode !== 'fallen' ? 1 : b.mode === 'fallen' ? 0.15 : climbs ? 1 : b.mode === 'roam' ? 0.22 : 0.34, dt * (press ? 1.5 : climbs ? 0.4 : 0.7)); b.open = toward(b.open, (climbs && b.seen > 0 || press) && b.rise > 0.7 && b.shut <= 0 ? 1 : b.mode === 'roar' ? 0.8 : b.mode === 'fallen' ? 0 : 0.18, dt * 4.5);
@@ -89,8 +92,8 @@ function stepBoss(dt) {
   if (b.mode === 'roam') { sea.goal = 0; return; } // asleep: only the Eye wakes it
   if (b.x !== KRAKEN.x && b.from) { const k = b.mode === 'roar' ? clamp(1 - b.t / KRAKEN.slide, 0, 1) : 1; b.x = b.from + (KRAKEN.x - b.from) * k * k * (3 - 2 * k); b.post.x = b.x - 170; b.hx = b.x - 60; }
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; if (b.crumble > 0 && Math.random() < 0.4) burst(b.x + (Math.random() - 0.5) * 200, SEA - Math.random() * 150 * b.crumble / 2.4, ['#fff', '#65e8d5', '#ff8a6a', '#3ee07a'], 4, 90);
-    climbOut(); return;
+    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
+    if (gate.open) each(takeExit); return;
   }
   const keep = b.phase > 1 ? DEEP.keep : KRAKEN.keep; if (p.x > b.x - keep) { p.x = b.x - keep; p.vx = Math.min(0, p.vx); }
   b.away = Math.abs(p.x - b.x) > 860 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Net Kraken lost sight of you'); return calmBoss(); }

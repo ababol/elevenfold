@@ -177,7 +177,8 @@ export function createWaterSerpent(T,{bone,spine,sail}){
  function draw(sign,offset,through=false){
    if(total<.001)return
    if(api.record)api.record(segments)
-   else if(!api.changing && phase===2 && mode==='open')morph.capture(segments,offset,prev)
+   else if(!api.changing && mode==='open')morph.capture(segments,offset,prev,pole,spin)
+   const spacing=api.ending ? total/api.extent : 1
    const n=Math.ceil(total*3),step=total/n
    // During the bridge the nape is on the receiving plane. Continue
    // along its tangent so the far half of the section is closed too.
@@ -185,7 +186,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    for(let i=-extra;i<=n;i++){
      let x=step*i
      frame(x,sign)
-     let r=radius(offset+x)*api.sheath
+     let r=radius(offset+x/spacing)*api.sheath
      // Join disjoint strips with zero area faces, discarded behind the pools.
      for(let j=0;j<=M;j++){
        const k=slots*(M+1)+j,l=k*3
@@ -194,16 +195,16 @@ export function createWaterSerpent(T,{bone,spine,sail}){
        D[l]=nx;D[l+1]=ny;D[l+2]=nz
        P[l]=out.x+r*nx;P[l+1]=out.y+r*ny;P[l+2]=out.z+r*nz
        axes[l]=d.x;axes[l+1]=d.y;axes[l+2]=d.z
-       U[2*k]=x+offset
+       U[2*k]=x/spacing+offset
      }
      slots++
    }
-   for(let x=.5+((spin-offset)%1+1)%1-1-(through?2:0);x<total;x++){
+   for(let x=.5+((spin-offset)%1+1)%1-1-(through?2:0);x<total/spacing;x++){
      if(x<(through?-2:0))continue
-     frame(x,sign)
+     frame(x*spacing,sign)
      let l=x+offset,r=radius(l)*api.sheath,size=r/1.15
      // Keep the lit rib on the near side whichever way the serpent turns.
-     mat.makeBasis(c,b,d).scale(v.set(size,size,1)).setPosition(out)
+     mat.makeBasis(c,b,d).scale(v.set(size,size,api.ending?min(spacing,size*2):1)).setPosition(out)
      bones.setMatrixAt(links++,mat)
      if(api.molting){morph.rib(l,links-1,c,b,d,out,r);continue}
      if((phase===2||Math.round(l-spin-.5)%2===0)&&l>1&&plane(out)>-.9){
@@ -217,7 +218,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
      sample(x,out)
      if(plane(out)>=0){
        points[points.count].copy(out)
-       points.radius[points.count++]=radius(offset+x)
+       points.radius[points.count++]=radius(offset+x/spacing)
      }
    }
  }
@@ -821,7 +822,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
  function reset(s){
    api.sheath=1
    if(api.molting)morph.clear()
-   head.scale=H;tail.scale=1;pole=1;scroll=0;mode='';clock=0;spin=0;lastHurt=0;hit=5;age=0
+   head.scale=H;tail.scale=1;pole=s.pole||1;scroll=0;mode='';clock=0;spin=0;lastHurt=0;hit=5;age=0
    return update(0,s)
  }
  function update(dt,s){
@@ -892,13 +893,13 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    tube.attributes.trainAxis.needsUpdate=tube.attributes.position.needsUpdate=tube.attributes.normal.needsUpdate=tube.attributes.uv.needsUpdate=true
    return api
  }
- const morph=makeChange(T,api,path,uniforms,(n,sign,offset)=>{
-   segments=n;lengths();draw(sign,offset)
+ const morph=makeChange(T,api,path,uniforms,(n,sign,offset,flow=0)=>{
+   spin=flow;segments=n;lengths();draw(sign,offset)
  },seam,bones,fins,sail,film)
  api.change=(f,boss)=>{
    phase=boss.act;cx=boss.cx*.05;side=boss.side
    slots=links=spikes=points.count=spin=api.throat=uniforms.fire.value=0
-   fins.geometry=spine
+   fins.geometry=boss.mode==='fallen'?sail:spine
    api.changing=true;api.sheath=1
    morph.play(f,boss)
    api.changing=false

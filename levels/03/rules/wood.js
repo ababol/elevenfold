@@ -67,9 +67,9 @@ function hitCore() {
 }
 function stopBreath() { boss.breathing = false; for (const g of drafts) if (g.boss && g.mode !== 'still') { g.mode = 'still'; g.t = 9; } }
 function bossFalls() {
-  window.feel?.('fall'); stopBreath(); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = 1.6; shed();
-  // The way on is the rook's own nest, on the road just past it. The shared rules ask for steps: here they lie deep under the ground.
-  const x = Math.min(Math.max(boss.x + 170, p.x + 130), WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1}));
+  window.feel?.('fall'); stopBreath(); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.lastDraw = boss.t; boss.crumble = TUNE.boss.nest; shed();
+  // The way on is the rook's own nest, right where it folded. The shared rules ask for steps: here they lie deep under the ground.
+  const x = clamp(boss.x, LEFT + 130, WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1}));
   gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 190, y: 120, q: BEST}); dropCoins(x - 170, 130, 12);
 }
 function gustAlong(both) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; for (const d of both ? [-1, 1] : [boss.face]) waves.push({x: boss.x + d * 46, from: boss.x, d, own: true}); burst(boss.x + boss.face * 60, 300, ['#fff', '#d9e6ea', '#c98d45'], 18, 170); }
@@ -109,7 +109,7 @@ function stepBoss(dt) {
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = b.breathing ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.stabbed = Math.max(0, (b.stabbed || 0) - dt); b.t -= dt;
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode === 'roam' && b.t <= 0) { b.t = 4 + Math.random() * 3; b.face *= -1; } return; }
   stepSweep(dt); if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; if (dt && b.crumble > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 160, 312 - Math.random() * 130 * b.crumble / 1.6, ['#e9c27a', '#8a5a2c', '#2f8f87', '#fff'], 4, 80);
+    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
   b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); stopBreath(); say(p.x, p.y - 60, 'The Gate Rook lost sight of you'); return calmBoss(b.x); }

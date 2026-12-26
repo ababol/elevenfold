@@ -38,9 +38,9 @@ hitCore = function () {
   b.phase++; b.lostAt = b.x + 60; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.turn = 0; b.gulps = b.phase === 2 ? 6 : 5; shed(); offItsHead(); changeShape();
 };
 bossFalls = function () {
-  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.deep = 0; boss.mode = 'fallen'; boss.crumble = 1.6; shed(); offItsHead();
-  // Its whiskers let go of the bridge they held up: that comes down on the road just past it, and is the way on. There are no stairs (`up`).
-  const x = Math.min(Math.max(boss.x + 170, Math.max(...heroes().map(q => q.x)) + 130), WORLD.max - 130);
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.struckPose = boss.mode; boss.struckOpen = boss.open; boss.deep = 0; boss.mode = 'fallen'; boss.crumble = boss.length = 4.5; shed();
+  // The shrine bridges the boat where it was struck. Its deck is the road.
+  const x = clamp(boss.x, ARENA, WORLD.max - 130);
   gate = {x, y: GROUND_Y, steps: [], foot: x - 60, open: false}; buildLand(); chestLoot({x: x - 190, y: 120, q: BEST}); dropCoins(x - 170, 130, 12);
 };
 function slam(both) { const b = boss; b.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; for (const d of both ? [-1, 1] : [b.face]) waves.push({x: b.x + d * 50, from: b.x, d, own: true, water: true}); burst(b.x + b.face * 50, 300, ['#fff', '#bfe4ff', '#6db6ff'], 18, 180); }
@@ -60,12 +60,12 @@ function tempted(dt) {
 // Its head is solid: jump over it, climb it or roll through.
 function solidHead() { const b = boss; if (b.deep < 0.5 && p.ground && !p.on?.boss && p.y > b.y - 60 && Math.abs(p.x - b.x) < GOLEM.half - 2 && p.dodge <= 0) p.x = b.x + (Math.sign(p.x - b.x) || -b.face) * (GOLEM.half - 2); }
 stepBoss = function (dt) {
-  if (!dt && changingFish()) return;
+  if (!dt && (changingFish() || boss.mode === 'fallen')) return;
   const T = TUNE.boss, b = boss, set = (mode, t) => { b.mode = mode; b.t = b.length = t; }, idle = (more = 0) => set('idle', T.gap[b.phase - 1] + more); b.flash = Math.max(0, b.flash - dt); b.shut = mouthOpen() ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.snap = Math.max(0, (b.snap || 0) - dt); b.t -= dt; b.age = (b.age || 0) + dt;
   b.open = toward(b.open, mouthOpen() ? 1 : b.mode === 'suckWarn' || b.mode === 'spit' ? 0.8 : b.mode === 'roar' ? 0.7 : 0, dt * (b.mode === 'suckWarn' ? 1.1 : b.mode === 'spit' ? 12 : 6)); // a slow drop warns that it is about to draw in water
   if (b.mode === 'roam') { b.deep = 0.22; b.face = -1; if (Math.random() < dt * 0.6) splashes.push({x: b.x + (Math.random() - 0.5) * 80, t: 0, big: 0.4}); solidHead(); return; } // it sleeps with its head on the boats
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; if (b.crumble > 0 && dt > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 130, 312 - Math.random() * 80 * b.crumble / 1.6, ['#ffd98a', '#fff', '#8fd0ff'], 4, 80);
+    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
   b.away = Math.abs(p.x - b.x) > 760 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Long Whisker lost sight of you'); return calmBoss(); }
