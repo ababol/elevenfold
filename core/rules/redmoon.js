@@ -3,11 +3,11 @@
 // After the last portal there are no more waves (Arnaud, 2026-12-25): its red moon is the last night with one.
 //   clock.red: a portal was closed, its night is still to come: {x: where that portal stood, n: how many were closed}. clock.bloody: the same while that night lasts.
 //   A level says in LEVEL.elite what is special about its own: {name, model, like, and any number of ELITE}. model: true = Astra's, models/elite.glb and view/elite-moves.js. like: the monster of the level that stands in for it without one, or if the file doesn't come. Its big attack is the one with the level's number in rules/elite-attacks.js.
-const RED = {soon: 40, size: 1.5, least: 12, strong: 0, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`. strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
+const RED = {soon: 40, size: 1.4, least: 12, strong: 0, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`. strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
 const ELITE = {name: 'The elite', hp: 6, least: 12, second: 8, soldiers: 1, // second: more life for each further portal, soldiers: and for each of your soldiers, never under `least`
   speed: 40, hw: 32, h: 62, reach: 30, wall: 6, blow: 2, coins: 16, spiky: true, // blow: what a soldier loses
   arrive: 1.8, warn: 0.7, act: 0.5, rest: 0.9, every: 8, sees: 330, // warn, act: its usual blow. every: seconds between two big attacks
-  siege: 8, crash: 12, // what a wall loses by its big attack, and when it runs into it
+  siege: 5, crash: 10, // what a wall loses by its big attack, and when it runs into it
   open: 1.5, dazed: 2.4, soft: 2, // open: it needs that long to get up after its big attack, dazed: after a parry or a wall. soft: every hit counts so many times then
   fall: 1.5, drop: 0.9, z: 0}; // the piece flies out so long after its last blow. z: metres it stands nearer to you than everybody else
 Object.assign(ELITE, LEVEL.elite);
