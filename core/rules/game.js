@@ -14,7 +14,7 @@ const held = new Set();
 /* Two players (core/coop). Alone, team is null and all three lines below mean: you. p is always the player whose turn it is.
    heroes(): everyone who stands. each(fn): runs fn for each of them, with p, K and the rest set to theirs. own(a): makes the player whose arrow this is p; own() goes back. */
 let team = null, asks = null; // asks: only while core/coop/state.js collects what every order and every hiring leads to
-const heroes = () => team ? team.heroes() : [p], each = fn => team ? team.each(fn) : fn(), own = a => { if (team) team.own(a); }, mine = a => !team || a.of === p.who;
+const heroes = () => team ? team.heroes() : [p], each = fn => team ? team.each(fn) : fn(), own = a => { if (team) team.own(a); }, mine = a => !team || a.of === p.who, forMe = b => !team || b.of === undefined || b.of === p.who; // forMe: gear that was found for the friend is theirs
 
 /* ---------- sound ---------- */
 let audio, soundOn = true;
@@ -136,7 +136,7 @@ const nextLine = () => town.build <= 0 && LINES[town.walls.length] < (nextRift()
 function spots() {
   const list = [], day = clock.part === 'day', next = STAGES[town.stage + 1], add = (x, label, cost, act, more = {}) => list.push({x, label, cost, act, ...more});
   if (gate) { if (!gate.open) return []; }
-  for (const b of bags) if (b.ground && b.wait <= 0) add(b.x, '', 0, () => equip(b), {bag: b, y: b.y, first: 8});
+  for (const b of bags) if (b.ground && b.wait <= 0 && forMe(b)) add(b.x, '', 0, () => equip(b), {bag: b, y: b.y, first: 8});
   // Something a builder has to make: not offered twice, and not without a builder.
   const work = (key, x, label, cost, seconds, done, more = {}) => asks ? asks.set(key, done) : jobAt(key) ? add(x, 'Waiting for your builders', 0, null, {...more, act: null})
     : builders().length ? add(x, label, cost, () => { order(key, x, seconds, done); Object.assign(jobAt(key), {tree: more.tree, wide: more.wide}); }, more) : add(x, `${label}. Hire a builder first`, 0, null, {...more, lock: 'builder'}); // lock: what is missing, shown with a small cross above the building

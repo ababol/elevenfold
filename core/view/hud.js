@@ -120,7 +120,10 @@ function bossLife() {
 // A coin rises above someone who has just earned one.
 function earned() { for (const f of [...folk, ...units]) if (f.earned > 0) { const q = at(f.x, (f.y ?? 312) - 50, f.job === 'farmer' ? -4.9 : f.lift > 0 ? -3.3 : -1); if (!q) continue; g.save(); g.globalAlpha = clamp(f.earned / 0.4, 0, 1); coin(q[0], q[1] - (1.1 - f.earned) * 12, 4.6); g.restore(); } }
 function counts() {
-  const n = Math.max(K.quiver, p.arrows), cx = 26 + n * 8.5; for (let i = 0; i < n; i++) arrow(17 + i * 8.5, 20, i < p.arrows); const no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no); g.save(); g.translate(cx + 8, 20); g.scale(tight, 2 - tight); g.translate(-cx - 8, -20); coin(cx, 19.5, 5); text(`${run.coins}`, cx + 9, 24, 13, 'left', no > 0 ? '#ff8a7a' : undefined); g.restore();
+  const n = Math.max(K.quiver, p.arrows), cx = 26 + n * 8.5; for (let i = 0; i < n; i++) arrow(17 + i * 8.5, 20, i < p.arrows); purse(cx);
+}
+function purse(cx) {
+  const no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no); g.save(); g.translate(cx + 8, 20); g.scale(tight, 2 - tight); g.translate(-cx - 8, -20); coin(cx, 19.5, 5); text(`${run.coins}`, cx + 9, 24, 13, 'left', no > 0 ? '#ff8a7a' : undefined); g.restore();
 }
 // Her hearts, at the top right. A lost one stays as an empty shape; it swells for a moment when it goes.
 let hpWas = 0, hpAt = 0;
@@ -145,8 +148,8 @@ function wounds() {
 const TINT = ['#ff7a5c', '#4db4ff'], oneScreen = () => two.on && !!two.duo.leash, disc = (x, y, i, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = TINT[i]; g.fill(); g.lineWidth = 1.6; g.strokeStyle = UI.dark; g.stroke(); };
 function friend() {
   const i = 1 - two.local, q = two.kits[i].p, k = two.kits[i].K; for (const b of two.kits) if (b.p.down) fallen(b.p);
-  if (oneScreen()) { // both on this screen: the second one's hearts and arrows in a row below. Each on their own screen, everyone sees just their own (Arnaud, 2026-12-24)
-    const n = k.maxHp, m = Math.max(k.quiver, q.arrows); for (let h = 0; h < n; h++) heart(W - 18 - (n - 1 - h) * 13, 41, 4.8, h < q.hp, 0); g.save(); g.translate(0, 23); for (let a = 0; a < m; a++) arrow(17 + a * 8.5, 20, a < q.arrows); g.restore();
+  if (oneScreen()) { // both on this screen: the second one's hearts, arrows and coins in a row below. Each on their own screen, everyone sees just their own (Arnaud, 2026-12-24)
+    const n = k.maxHp, m = Math.max(k.quiver, q.arrows); for (let h = 0; h < n; h++) heart(W - 18 - (n - 1 - h) * 13, 41, 4.8, h < q.hp, 0); g.save(); g.translate(0, 23); for (let a = 0; a < m; a++) arrow(17 + a * 8.5, 20, a < q.arrows); two.show(1); purse(26 + m * 8.5); two.show(0); g.restore();
     disc(W - 20 - n * 13, 41, 1, 4); disc(W - 24 - K.maxHp * 17, 19.5, 0, 4.6); disc(6, 20, 0, 3.4); disc(6, 43, 1, 3.4); return;
   }
   // Out of the picture: a mark at the edge says where they are.
