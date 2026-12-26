@@ -28,7 +28,7 @@ const solidNow = () => boss.phase === 2 && !['ride', 'break', 'storm', 'burst'].
 function transform() {
   const b = boss; b.hits = 0; rocks = []; waves = []; freeReins();
   if (b.phase === 3) { b.mode = 'burst'; b.t = 4; b.turnFrom = stage.turn; b.turnTo = Math.ceil(stage.turn / (Math.PI * 2) + 0.35) * Math.PI * 2; b.kneel = 0; for (let i = 0; i < 6; i++) burst(stage.x + (Math.random() - 0.5) * 400, 80 + Math.random() * 180, ['#ffd766', '#fff3c0', '#e4b575'], 34, 260); return true; }
-  p.hp = Math.min(K.maxHp, p.hp + 1); b.kneel = 0; b.plan = null; b.round = 0; SCREAM.roar();
+  each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.kneel = 0; b.plan = null; b.round = 0; SCREAM.roar();
   if (b.phase === 1) { b.phase = 2; stage.on = true; stage.x = clamp((p.x + b.x) / 2, LINES[LAST] + RIM + 60, WORLD.max - RIM - 8); b.mode = 'break'; b.t = 4.4; say(b.x, b.y - 200, 'The floor breaks!', '#ffb0a0'); }
   else { b.phase = 3; b.mode = 'storm'; b.t = 4.6; b.from = b.x; say(b.x, b.y - 150, 'He calls the harvest!', '#ffb0a0'); }
   mobs = mobs.filter(m => Math.abs(m.x - stage.x) > 1000); return true;

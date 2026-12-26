@@ -1,6 +1,7 @@
 // Arrows, coins and prices, drawn on a flat canvas over the 3D picture. Units: the screen is always 360 high.
 import {X, Y} from './kit.js';
 import {views} from './view.js';
+const useKey = (who = p.who) => keyName(who && two.duo.leash && two.on ? 'KeyO' : 'KeyE'); // the second one on the same keyboard has O
 const canvas = document.getElementById('hud'), g = canvas.getContext('2d'); let HIGH = 360, W = 640, k = 2;
 const UI = {ivory: '#f6efdb', dark: '#13202c'}, FONT = '"Nunito Sans", system-ui, sans-serif';
 export function sizeHud() { const b = canvas.parentElement, w = b.clientWidth || innerWidth, h = b.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2); canvas.width = w * r; canvas.height = h * r; k = Math.min(canvas.height / 360, canvas.width / 380); HIGH = canvas.height / k; W = canvas.width / k; /* never less than 380 wide: a phone held upright */ }
@@ -13,9 +14,9 @@ function arrow(x, y, on) { g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = UI.dar
 // Arnaud, 2026-12-23: nothing on the screen but arrows and coins, the hearts at the top right, and a life bar above each enemy. Everything else is told by the world itself.
 // Only while you stand at something you can use: the key and its price. Gear also says what it does, in one line.
 function prompt() {
-  const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? 312) - 58, 0); if (!q) return;
+  if (p.down) return; const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? 312) - 58, 0); if (!q) return;
   const words = s.bag ? LOOT[s.bag.slot][s.bag.i][1] : ''; g.font = `800 11px ${FONT}`; const w = 15 + (words ? g.measureText(words).width + 6 : 0), x = clamp(q[0], w / 2 + 10, W - w / 2 - 10) - w / 2, y = q[1];
-  round(x, y - 11.5, 15, 15, 3, UI.ivory), text(keyName('KeyE'), x + 7.5, y, 11, 'center', '#14363a', false);
+  round(x, y - 11.5, 15, 15, 3, UI.ivory), text(useKey(), x + 7.5, y, 11, 'center', '#14363a', false);
   if (words) text(words, x + 21, y, 11);
 }
 // A thing the merchant sells: the coins it costs, and in one line what it does.
@@ -40,7 +41,7 @@ function badge(x, y, what, cross, size = 1) {
   g.restore();
 }
 const above = (x, up = 12) => { const [high, z] = views.top(x), q = at(x, 312 - high * 20 - up, z) || at(x, 254, 0); return q && [clamp(q[0], 24, W - 24), clamp(q[1], 60, HIGH - 40)]; };
-const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(keyName('KeyE'), x, y + 4, 11, 'center', '#14363a', false); };
+const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(useKey(), x, y + 4, 11, 'center', '#14363a', false); };
 // Never more than one icon at a place (Arnaud, 2026-12-23: "too complex, too much symbol"). The main house with its arrow has no cross. E below it: press to see where to go.
 function missing(s) { const q = above(s.x, 36); if (!q) return; badge(...q, s.lock, s.lock !== 'hall', 1.3); if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
 // "Hold E": the ring round the key fills while you hold. Until then it shows by itself, again and again, how it is done.
@@ -48,7 +49,7 @@ function holdKey(x, y, word) {
   const on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); } x += dx;
   g.beginPath(); g.arc(x, y, 11.5, 0, 7); g.fillStyle = 'rgba(16,30,40,.72)'; g.fill(); g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke();
   if (show) { g.beginPath(); g.arc(x, y, 11.5, -Math.PI / 2, -Math.PI / 2 + show * Math.PI * 2); g.lineCap = 'round'; g.strokeStyle = '#ffd24a'; g.globalAlpha = on ? 1 : 0.75; g.stroke(); g.globalAlpha = 1; }
-  g.save(); g.translate(x, y + press * 0.6); g.scale(1 - press * 0.07, 1 - press * 0.07); round(-6.5, -6.5, 13, 13, 3, UI.ivory); text(keyName('KeyE'), 0, 3.8, 10, 'center', '#14363a', false); g.restore();
+  g.save(); g.translate(x, y + press * 0.6); g.scale(1 - press * 0.07, 1 - press * 0.07); round(-6.5, -6.5, 13, 13, 3, UI.ivory); text(useKey(), 0, 3.8, 10, 'center', '#14363a', false); g.restore();
 }
 // While the eye is at the place you were sent to: the same icon above it, moving softly, and what it costs.
 function guided() {
@@ -84,7 +85,7 @@ function slotsOf(s) {
   const n = s.cost, inside = pay ? pay.coins : [], per = n > 10 ? Math.ceil(n / Math.ceil(n / 10)) : n, rows = Math.ceil(n / per), gap = 14, r = 5.6, [high, z] = s.ware ? [3.8, -1.2] : s.top ? views.eyeTop() : views.top(s.x), q = at(s.top || s.x, 312 - high * 20 - 12, z) || at(s.x, 254, 0); if (!q) return;
   const half = per * gap / 2, beside = s.top && q[1] < 48 + rows * gap ? half + 46 : 0 /* no room above the Eye: the price stands beside it, not on it */, cx = clamp(q[0] - beside, half + 34, W - half - 12), cy = clamp(q[1], 48 + rows * gap, HIGH - 40), no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no), dx = 0; priceSigns.push([cx - half - 28, cy - (rows - 1) * gap - 10, cx + half + 2, cy + 10]); g.save(); g.translate(cx, cy); g.scale(tight, 2 - tight); g.translate(-cx, -cy);
   const place = i => { const row = Math.floor(i / per), wide = row < rows - 1 ? per : n - row * per; return [cx + dx + (i % per - (wide - 1) / 2) * gap, cy - (rows - 1 - row) * gap]; };
-  const first = place((rows - 1) * per); if (!s.far) round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory), text(keyName('KeyE'), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false);
+  const first = place((rows - 1) * per); if (!s.far) round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory), text(useKey(), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false);
   for (let i = 0; i < n; i++) { const [x, y] = place(i); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = 'rgba(16,30,40,.62)'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = no > 0 ? '#ff8a7a' : '#f3d58a'; g.stroke(); }
   const hand = at(p.x, p.y - 24, 0) || [cx, cy + 60];
   for (let i = 0; i < inside.length; i++) { const [x, y] = place(i), t = Math.min(1, inside[i] / TUNE.coinFly), e = t * t * (3 - 2 * t), pop = t < 1 ? 0 : Math.max(0, 1 - (inside[i] - TUNE.coinFly) / 0.16); coin(hand[0] + (x - hand[0]) * e, hand[1] + (y - hand[1]) * e - Math.sin(t * Math.PI) * 16, r - 0.9 + pop * 2); }
@@ -139,11 +140,31 @@ function wounds() {
   const a = Math.max(p.hurt > 0 ? Math.min(1, p.hurt) * 0.55 : 0, p.hp <= 1 && K.maxHp > 1 ? 0.32 : 0); if (!a) return;
   const v = g.createRadialGradient(W / 2, HIGH / 2, HIGH * 0.42, W / 2, HIGH / 2, W * 0.62); v.addColorStop(0, 'rgba(190,20,40,0)'); v.addColorStop(1, `rgba(190,20,40,${a})`); g.fillStyle = v; g.fillRect(0, 0, W, HIGH);
 }
+/* ---------- two players (coop/) ---------- */
+const TINT = ['#ff7a5c', '#4db4ff'], oneScreen = () => two.on && !!two.duo.leash, disc = (x, y, i, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = TINT[i]; g.fill(); g.lineWidth = 1.6; g.strokeStyle = UI.dark; g.stroke(); };
+function friend() {
+  const i = 1 - two.local, q = two.kits[i].p, k = two.kits[i].K; for (const b of two.kits) if (b.p.down) fallen(b.p);
+  if (oneScreen()) { // both on this screen: the second one's hearts and arrows in a row below. Each on their own screen, everyone sees just their own (Arnaud, 2026-12-24)
+    const n = k.maxHp, m = Math.max(k.quiver, q.arrows); for (let h = 0; h < n; h++) heart(W - 18 - (n - 1 - h) * 13, 41, 4.8, h < q.hp, 0); g.save(); g.translate(0, 23); for (let a = 0; a < m; a++) arrow(17 + a * 8.5, 20, a < q.arrows); g.restore();
+    disc(W - 20 - n * 13, 41, 1, 4); disc(W - 24 - K.maxHp * 17, 19.5, 0, 4.6); disc(6, 20, 0, 3.4); disc(6, 43, 1, 3.4); return;
+  }
+  // Out of the picture: a mark at the edge says where they are.
+  const s = views.project(X(q.x), Y(q.y - 20), 0); if (q.inTrip || s[2] && s[0] > 0.02 && s[0] < 0.98) return; const right = q.x > p.x, x = right ? W - 20 : 20, beat = q.down ? 1 + 0.16 * Math.sin(now * 7) : 1;
+  g.save(); g.translate(x, 150); g.scale(beat, beat); g.fillStyle = UI.dark; g.beginPath(); g.arc(0, 0, 11.5, 0, 7); g.fill(); g.fillStyle = TINT[i]; g.beginPath(); g.moveTo(right ? 17 : -17, 0); g.lineTo(right ? 9 : -9, -6.5); g.lineTo(right ? 9 : -9, 6.5); g.fill(); g.beginPath(); g.arc(0, 0, 9.3, 0, 7); g.fill(); if (q.down) heart(0, 0, 4.6, true); g.restore();
+}
+// Above who has fallen: a heart in a ring that fills while the friend holds E.
+function fallen(o) {
+  const q = at(o.x, o.y - 40, 0); if (!q) return; const x = clamp(q[0], 24, W - 24), y = clamp(q[1], 70, HIGH - 40), h = two.kits[1 - o.who].p, close = !h.down && Math.abs(h.x - o.x) < two.HELP.reach && Math.abs(h.y - o.y) < two.HELP.high;
+  g.beginPath(); g.arc(x, y, 14, 0, 7); g.fillStyle = 'rgba(16,30,40,.8)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke(); heart(x, y, 6.2 * (1 + 0.12 * Math.sin(now * 6)), true);
+  if (o.help > 0) { g.beginPath(); g.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + o.help * Math.PI * 2); g.lineCap = 'round'; g.strokeStyle = '#ffd24a'; g.stroke(); }
+  if (o === p && !oneScreen()) text(close ? 'Your friend is lifting you up' : 'Your friend can lift you up', x, y - 22, 12, 'center');
+  else if (close) { g.font = `800 12px ${FONT}`; text('Hold', x - 4, y - 23, 12, 'right'); round(x + 1, y - 34.5, 15, 15, 3, UI.ivory); text(useKey(h.who), x + 8.5, y - 23, 11, 'center', '#14363a', false); }
+}
 // What the elf says, drawn after all the rest.
 export function drawElf(elf) { if (!elf) return; g.setTransform(k, 0, 0, k, 0, 0); elf.draw(pen, (x, y, z) => { const q = views.project(x, y, z); return [q[0] * W, q[1] * HIGH]; }, priceSigns); g.setTransform(1, 0, 0, 1, 0, 0); }
 export function drawHud(show) {
   priceSigns.length = 0;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); if (!show) return; g.setTransform(k, 0, 0, k, 0, 0);
   if (state === 'ending') { if (LEVEL.leaving && ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text(LEVEL.leaving[0], 44, 160, 24); text(LEVEL.leaving[1], 44, 184, 15); g.globalAlpha = 1; } return; }
-  if (state === 'won') return; wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); enemyLives(); bossLife(); } prompt(); corners(); newDay();
+  if (state === 'won') return; if (!oneScreen()) wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); enemyLives(); bossLife(); } if (oneScreen()) { two.show(1); prompt(); two.show(0); } prompt(); corners(); if (two.on) friend(); newDay();
 }

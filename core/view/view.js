@@ -5,6 +5,7 @@ import {shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js
 import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
+import {createSecond} from './friend.js'; // the other Sella when two play
 import {newPerson, loadPeople, FACES, JOBS, detail} from './people.js'; // Sella and the townspeople. Everything about them is in showPeople()
 import {dressed, warm, icon} from './gear.js';
 import {flat, prepare} from './flat.js';
@@ -150,13 +151,13 @@ const film3 = () => own3?.film?.(), more3 = () => own3?.more?.() || 0; // film: 
 
 /* ---------- arrows, coins, loot, sparks ---------- */
 // Every arrow has its tip at 0,0,0 and points along +x. [colour, length, thickness]
-const ARROWS = {mine: [0xff5a3c, 1.1, 1.25], ally: [0xffc04a, 1.0, 1.05], foe: [0xb04dff, 0.95, 1.2], bolt: [0xffc04a, 1.9, 1.7]}, arrowBody = {}, arrowModel = k => { const [c, long, wide] = ARROWS[k], body = arrowBody[k] ||= arrow(c).children[0], g = new T.Group(), m = body.clone(); m.scale.set(wide, wide, long); m.rotation.y = Math.PI / 2; m.position.x = -long; g.add(m); return g; };
+const ARROWS = {mine: [0xff5a3c, 1.1, 1.25], friend: [0x2aa8ff, 1.1, 1.25], ally: [0xffc04a, 1.0, 1.05], foe: [0xb04dff, 0.95, 1.2], bolt: [0xffc04a, 1.9, 1.7]}, arrowBody = {}, arrowModel = k => { const [c, long, wide] = ARROWS[k], body = arrowBody[k] ||= arrow(c).children[0], g = new T.Group(), m = body.clone(); m.scale.set(wide, wide, long); m.rotation.y = Math.PI / 2; m.position.x = -long; g.add(m); return g; };
 const trailGeo = new T.PlaneGeometry(1, 1); trailGeo.translate(-0.5, 0, 0); const trailMat = c => new T.ShaderMaterial({transparent: true, depthWrite: false, ...LIGHTEN, side: T.DoubleSide, uniforms: {c: {value: new T.Color(c)}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;varying vec2 u;void main(){gl_FragColor=vec4(c*u.x*u.x*(1.-abs(u.y-.5)*2.),1.);}'});
-const TRAILS = {mine: trailMat('#ff8a5c'), ally: trailMat('#ffe9a8'), foe: trailMat('#b46bff'), bolt: trailMat('#ffe9a8')};
+const TRAILS = {mine: trailMat('#ff8a5c'), friend: trailMat('#5cc4ff'), ally: trailMat('#ffe9a8'), foe: trailMat('#b46bff'), bolt: trailMat('#ffe9a8')};
 // In front of the boss your arrows get a wide bright edge and are drawn larger: a thin red arrow is lost on its colours.
 const RIM = new T.ShaderMaterial({side: T.BackSide, uniforms: {}, vertexShader: 'void main(){vec4 m=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);m.xy+=n.xy*.055;m.z-=.12;gl_Position=projectionMatrix*m;}', fragmentShader: 'void main(){gl_FragColor=vec4(1.6,1.5,1.2,1.);}'});
 const brightRim = arrow => { const m = arrow.clone(); m.traverse(o => { if (o.isMesh) { o.material = RIM; o.castShadow = false; } }); return m; };
-const flying = {}; for (const k in ARROWS) flying[k] = crowd(() => { const g = new T.Group(), t = new T.Mesh(trailGeo, TRAILS[k]); t.position.x = -0.5; g.add(arrowModel(k), t); g.userData.t = t; if (k === 'mine') g.add(g.userData.rim = brightRim(g.children[0].children[0])); return g; }, 40);
+const flying = {}; for (const k in ARROWS) flying[k] = crowd(() => { const g = new T.Group(), t = new T.Mesh(trailGeo, TRAILS[k]); t.position.x = -0.5; g.add(arrowModel(k), t); g.userData.t = t; if (k === 'mine' || k === 'friend') g.add(g.userData.rim = brightRim(g.children[0].children[0])); return g; }, 40);
 const batch = (g, mat, max, shadow) => { const m = new T.InstancedMesh(g, mat, max); m.frustumCulled = false; m.castShadow = !!shadow; m.count = 0; scene.add(m); return m; };
 const flat3 = (name, max) => { const q = M[name].solid[0]; return batch(q, solid({tag: ''}), max, true); }, coins3 = flat3('coin', 120);
 const sparks = batch(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({fog: false}), 700), glassy = batch(new T.TetrahedronGeometry(1, 0), new T.MeshBasicMaterial({fog: false, transparent: true, opacity: 0.85}), 400);
@@ -173,25 +174,33 @@ function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) 
 function retire(o, a) { a.root.visible = false; spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
 // Her finds show on her. The rules call dressHero() at the start and when she picks something up; she is dressed out of sight and changes when all is ready, in the same place and pose.
-const plain = hero; let wears = '', wearing = null;
-window.dressHero = async wear => {
-  const key = wears = wear.join(); if (wear.every(i => i < 0)) return change(plain, null);
-  try { const file = await dressed(wear); if (key !== wears) return file.free(); const next = newPerson(file); await renderer.compileAsync(next.root, camera, scene); if (key === wears) change(next, file); else file.free(); } catch (e) { console.warn('Gear not shown', e); }
+const wardrobe = (plain, put) => { // for one Sella: the second one, when two play, has her own (view/friend.js)
+  let on = plain, wears = '', wearing = null;
+  const change = (next, file) => {
+    if (next === on) return; const old = on, gone = wearing; for (const k in next.J) if (old.J[k]) { next.J[k].position.copy(old.J[k].position); next.J[k].quaternion.copy(old.J[k].quaternion); }
+    next.yaw = old.yaw; next.z = old.z; next.flash.w = old.flash.w; next.rest(); next.root.position.copy(old.root.position); next.root.rotation.copy(old.root.rotation); next.root.visible = old.root.visible; scene.remove(old.root); scene.add(next.root); put(on = next); wearing = file; if (old !== plain) old.root.traverse(o => { if (o.isMesh) { o.skeleton?.dispose(); o.material.dispose(); } }); gone?.free();
+  };
+  return async wear => {
+    const key = wears = wear.join(); if (wear.every(i => i < 0)) return change(plain, null);
+    try { const file = await dressed(wear); if (key !== wears) return file.free(); const next = newPerson(file, plain.friend); await renderer.compileAsync(next.root, camera, scene); if (key === wears) change(next, file); else file.free(); } catch (e) { console.warn('Gear not shown', e); }
+  };
 };
-function change(next, file) {
-  if (next === hero) return; const old = hero, gone = wearing; for (const k in next.J) if (old.J[k]) { next.J[k].position.copy(old.J[k].position); next.J[k].quaternion.copy(old.J[k].quaternion); }
-  next.yaw = old.yaw; next.z = old.z; next.flash.w = old.flash.w; next.rest(); next.root.position.copy(old.root.position); next.root.rotation.copy(old.root.rotation); next.root.visible = old.root.visible; scene.remove(old.root); scene.add(next.root); hero = next; wearing = file; if (old !== plain) old.root.traverse(o => { if (o.isMesh) { o.skeleton?.dispose(); o.material.dispose(); } }); gone?.free();
-}
+window.dressHero = wardrobe(hero, h => { hero = h; });
+const second = createSecond({scene, clamp01, guard, shield, make: () => newPerson('sella', true), wardrobe, show: showHero, dressFirst: window.dressHero, get first() { return hero; }});
 const stand = (a, x, y, z, dt) => { a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y), a.z); };
 const flash = (a, v) => { a.flash.w += (v - a.flash.w) * 0.5; };
 const move = (a, s, dt) => { if (a.fresh) { a.rest(); a.fresh = false; } a.update(dt, s); };
 const WHO = {kip: 'archer', knight: 'knight'}, siege3 = createSiege({scene, S, X, Y, FACES, actor, fine});
-function showPeople(dt) {
-  const golemNear = boss.mode !== 'fallen' && Math.abs(p.x - boss.x) < 175 && p.y > boss.y - GOLEM.top + 8, z = golemNear ? p.y < boss.y - GOLEM.top + 6 && Math.abs(p.x - boss.x) < GOLEM.half + 6 ? 1.5 : 0.95 : gate?.lift ? 1.6 : 0;
-  const mode = p.hurt > 0.67 ? 'hurt' : p.dodge > 0 ? 'dodge' : p.catching > 0 || p.missed > TUNE.catchMiss - 0.12 ? 'catch' : !p.ground ? 'air' : Math.abs(p.vx) > 20 ? 'run' : 'stand', aim = p.aim ? [p.aim.x || (p.aim.y ? 0 : p.face), p.aim.y] : p.pose > 0 ? p.poseDir : null;
-  hero.z ??= 0; stand(hero, p.x, p.y, z, dt); if (film3()) own3.sella(hero, dt, now); else hero.update(dt, {mode, run: p.run, speed: Math.abs(p.vx), vy: p.vy, flip: p.flip > 0 ? p.flip / 0.35 : 0, t: 1 - p.dodge / (TUNE.dodgeTime + K.dodge), aim, drawn: p.aim ? 1 : p.pose > 0.12 ? 0.05 : 0, face: p.dodge > 0 ? p.dodgeDir : p.face, time: now, yaw: aim && !aim[0] ? (p.face > 0 ? 1 : -1) * 1.45 : undefined}); if (p.dodge > 0) hero.root.position.y += 0.2 * Math.sin(Math.PI * clamp01(1 - p.dodge / (TUNE.dodgeTime + K.dodge))); // or her head dips into the ground
-  hero.root.visible = state !== 'dead' && !(p.hurt > 0 && p.hurt < 0.67 && p.hurt * 14 % 2 > 1); flash(hero, p.dodge > 0 ? 0.35 : p.hurt > 0.85 ? 0.8 : 0);
+function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one whose turn it is. behind: two of them never stand in one another
+  const golemNear = boss.mode !== 'fallen' && Math.abs(p.x - boss.x) < 175 && p.y > boss.y - GOLEM.top + 8, z = golemNear ? p.y < boss.y - GOLEM.top + 6 && Math.abs(p.x - boss.x) < GOLEM.half + 6 ? 1.5 : 0.95 : gate?.lift ? 1.6 + behind : behind;
+  const mode = p.down ? 'down' : p.hurt > 0.67 ? 'hurt' : p.dodge > 0 ? 'dodge' : p.catching > 0 || p.missed > TUNE.catchMiss - 0.12 ? 'catch' : !p.ground ? 'air' : Math.abs(p.vx) > 20 ? 'run' : 'stand', aim = p.aim ? [p.aim.x || (p.aim.y ? 0 : p.face), p.aim.y] : p.pose > 0 ? p.poseDir : null;
+  hero.z ??= 0; stand(hero, p.x, p.y, z, dt); if (film3()) { own3.sella(hero, dt, now); if (behind) second.beside(hero); } else hero.update(dt, {mode, run: p.run, speed: Math.abs(p.vx), vy: p.vy, flip: p.flip > 0 ? p.flip / 0.35 : 0, t: 1 - p.dodge / (TUNE.dodgeTime + K.dodge), aim, drawn: p.aim ? 1 : p.pose > 0.12 ? 0.05 : 0, face: p.dodge > 0 ? p.dodgeDir : p.face, time: now, yaw: aim && !aim[0] ? (p.face > 0 ? 1 : -1) * 1.45 : undefined}); if (p.dodge > 0) hero.root.position.y += 0.2 * Math.sin(Math.PI * clamp01(1 - p.dodge / (TUNE.dodgeTime + K.dodge))); // or her head dips into the ground
+  hero.root.visible = (state !== 'dead' || p.down) && !(!p.down && p.hurt > 0 && p.hurt < 0.67 && p.hurt * 14 % 2 > 1); flash(hero, p.dodge > 0 ? 0.35 : p.hurt > 0.85 ? 0.8 : 0);
   guard.visible = p.catching > 0 && state === 'play'; guard.position.set(X(p.x), Y(p.y) + 0.95, z); guard.scale.setScalar((TUNE.catchReach + K.catchReach) / 30 * (0.85 + 0.3 * (1 - clamp01(p.catching / 0.2)))); guard.lookAt(camera.position); shield.visible = !!p.shield && state === 'play'; shield.position.set(X(p.x), Y(p.y) + 0.95, z);
+  return z;
+}
+function showPeople(dt) {
+  const z = second.on ? second.both(dt) : (second.off(), showHero(hero, guard, shield, dt));
   shared.uPlayer.value.set(X(p.x), Y(p.y), z);
   carriers.length = 0; const pouch = (a, who) => { if (who.coins > 0) carriers.push([a.root.position, who]); }; // what they carry until they meet you hangs at their belt
   // Children: small ones, then teenagers, then the villager with the same face (models and moves by Astra, approved by Arnaud on 2026-12-23).
@@ -257,7 +266,8 @@ function showThings(dt) {
   ruins.forEach((g, i) => { g.visible = Math.abs(g.position.x - focus.x) < 50 + more3(); });
   // flying things
   const put = (m, a, z, trail) => { m.position.set(X(a.x), Y(a.y), z); m.rotation.set(0, 0, -a.a); m.userData.t.visible = trail > 0 && !a.still; m.userData.t.scale.set(trail, 0.22, 1); };
-  const planted = a => a.mode === 'planted'; flying.mine(arrows.filter(a => seen(a.x)), (m, a) => { const by = planted(a) || boss.mode !== 'fallen' && Math.abs(a.x - boss.x) < 220 && a.y > boss.y - 330; m.userData.rim.visible = by; m.scale.setScalar(by ? 1.35 : 1); if (planted(a)) { const dir = Math.cos(a.a) < -0.01 ? -1 : 1, slip = a.hold - a.age < 1.5 ? Math.sin(now * 30) * 0.08 : 0; put(m, {x: a.x - Math.cos(a.a) * 9 + dir * 11, y: a.y + 1, a: dir > 0 ? slip : Math.PI + slip}, 0.95, 0); m.rotation.y = dir * 0.28; } else put(m, a, a.mode === 'stuck' && a.rests ? 0.1 : 0, a.mode === 'fly' || a.mode === 'home' ? Math.min(2.6, a.age * 26) : 0); });
+  const planted = a => a.mode === 'planted'; const showArrow = (m, a) => { const by = planted(a) || boss.mode !== 'fallen' && Math.abs(a.x - boss.x) < 220 && a.y > boss.y - 330; m.userData.rim.visible = by; m.scale.setScalar(by ? 1.35 : 1); if (planted(a)) { const dir = Math.cos(a.a) < -0.01 ? -1 : 1, slip = a.hold - a.age < 1.5 ? Math.sin(now * 30) * 0.08 : 0; put(m, {x: a.x - Math.cos(a.a) * 9 + dir * 11, y: a.y + 1, a: dir > 0 ? slip : Math.PI + slip}, 0.95, 0); m.rotation.y = dir * 0.28; } else put(m, a, a.mode === 'stuck' && a.rests ? 0.1 : 0, a.mode === 'fly' || a.mode === 'home' ? Math.min(2.6, a.age * 26) : 0); };
+  flying.mine(arrows.filter(a => seen(a.x) && !a.of), showArrow); flying.friend(arrows.filter(a => a.of && seen(a.x)), showArrow);
   const side = (s, k) => { s.z ??= s.ally ? (s.y < 290 ? -3 : -0.8) : 0; s.z *= Math.exp(-dt * 7); flying[k]; return s.z; };
   flying.ally(shots.filter(s => s.ally && !s.pierce && seen(s.x)), (m, s) => put(m, s, side(s), 1.6)); flying.bolt(shots.filter(s => s.pierce && seen(s.x)), (m, s) => put(m, s, side(s), 3)); flying.foe([...shots, ...fallen].filter(s => !s.ally && seen(s.x)), (m, s) => put(m, s, 0, 1.4)); for (const m of mobs) if (m.mode === 'aim') { /* shown by its raised claws */ }
   embers3(list(embers), (m, e) => { m.position.set(X(e.x), Y(e.y), 0); m.children[0].rotation.set(now * 3 + e.x, 0, now * 5); }); waves3(waves.filter(w => seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.85 + Math.sin(now * 30) * 0.15, 1); });
@@ -307,7 +317,7 @@ function moveCamera(dt) {
     const t = state === 'won' ? 7 + (goodbye.t += dt) : ending, k = smooth(1.2, 6.5, t), a = 0.5 - k * 0.62 - (state === 'won' && !still ? goodbye.t * 0.012 : 0); W.castle.userData.relod(0); W.castle.position.set(focus.x, 150, -260); W.castle.scale.setScalar(1); W.castle.rotation.y = 0; const r = lerp(170, 118, k), cx = lerp(0, -30, k); camera.fov = 46; camera.position.set(focus.x + Math.sin(a) * r, lerp(112, 158, k), -260 + Math.cos(a) * r); camera.lookAt(focus.x + cx, lerp(180, 176, k), -260); camera.updateProjectionMatrix(); const m = W.castle.userData; m.hazeAmount.value = 0.05; m.first.value = smooth(4, 5.5, t); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); return; }
   goodbye.t = 0; W.castle.userData.relod(1 + quality3.coarse); W.castle.userData.first.value = 0; 
   const {about = 0, tall = 0, aside = false} = own3.eye?.() || {}; eye.close += ((behind && !aside ? 1 : 0) - eye.close) * ease(3.2); eye.back = p.face !== eye.dir && Math.abs(p.vx) > 40 ? eye.back + dt : 0; if (eye.back > 0.45) { eye.dir = p.face; eye.back = 0; } if (behind && awake() && fight) eye.dir = Math.sign(boss.x - p.x) || eye.dir;
-  eye.turn += (eye.dir - eye.turn) * ease(2.6); eye.far += ((fight ? 1 : danger ? 0.24 : 0) - eye.far) * ease(1.6); eye.px += (X(p.x) - eye.px) * ease(9); eye.py += (Y(p.y) - eye.py) * ease(5); eye.x += (X(cam + 320) - eye.x) * ease(12); if (trip?.mode === 'back' && Math.abs(X(p.x) - eye.px) > 20) { eye.x = X(cam + 320); eye.px = X(p.x); }
+  eye.turn += (eye.dir - eye.turn) * ease(2.6); eye.far += (Math.max(fight ? 1 : danger ? 0.24 : 0, second.apart) - eye.far) * ease(1.6); eye.px += (X(p.x) - eye.px) * ease(9); eye.py += (Y(p.y) - eye.py) * ease(5); eye.x += (X(cam + 320) - eye.x) * ease(12); if (trip?.mode === 'back' && Math.abs(X(p.x) - eye.px) > 20) { eye.x = X(cam + 320); eye.px = X(p.x); }
   eye.globe = views.snap ? about : (eye.globe ?? 0) + (about - (eye.globe ?? 0)) * ease(2.4); eye.high = views.snap ? tall : (eye.high ?? 0) + (tall - (eye.high ?? 0)) * ease(1.5); // about: the eye steps back to see all of the boss's place, 0 to 1. tall: it looks higher for a taller boss, 0 to 1. aside: always from the side
   // Led to another place (rules: guide): the eye glides there and steps back a little, or is simply there if it is far
   const G = guide, led = !G ? 0 : G.far ? +(G.t > G.go && G.t < G.go + G.stay) : smooth(0, G.go, G.t) * (1 - smooth(G.go + G.stay, G.go * 2 + G.stay, G.t));
@@ -327,7 +337,7 @@ const nearestTo = x => builders().sort((a, b) => Math.abs(a.x - x) - Math.abs(b.
 // The drawn look of everyone: two clear steps of light, and a thin line round them that fits the distance.
 function drawnLight() {
   camera.updateMatrixWorld(); const one = (a, up, high) => { if (a?.lit && a.root.visible && a.root.parent?.visible !== false) a.lit(camera, renderer, V.copy(a.root.position).setY(a.root.position.y + up), hourNow, high); };
-  elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
+  elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); if (second.on) one(second.hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
 }
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
 // A phone (not a tablet): drawing fewer points hardly made it faster on Arnaud's iPhone (26 December 2026), it only looked coarse. So it saves on the mirror, shadows and grass, and stays sharp. Three steps, 0 to 2.
@@ -369,5 +379,5 @@ export function draw3(dt, showTitle) {
   elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, 1 - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } screen.render(scene, camera);
 }
 export const ending3 = () => own3.ending; // for pictures and tests
-export const debug = {get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
+export const debug = {get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
 if (PHONE) quality.set(0); else resize(); addEventListener('resize', resize);

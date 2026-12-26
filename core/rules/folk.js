@@ -44,6 +44,7 @@ const hire = (x, done) => { waitlist.push({x, done}); serve(); sfx.pick(); };
 function serve() { while (waitlist.length && idle().length) { const w = waitlist.shift(); send(1, w.x, w.done); } }
 // The place where you hire: its price, or a villager with a cross once enough people are paid for there. need: where holding E leads when nobody is free.
 function hirePlace(add, x, label, cost, done, more) {
+  if (asks) return asks.set(x, done);
   if (!idle().length && waitingAt(x) >= TUNE.waitMost) add(x, 'No free villager. Invite some at the camp', 0, null, {...more, lock: 'folk'}); else add(x, label, cost, () => hire(x, done), {...more, need: idle().length ? '' : 'folk'});
 }
 // Everything that gets built is paid first, then waits for a builder.
@@ -68,7 +69,7 @@ function stepCamp(dt) {
 }
 // People without a weapon run as soon as they see a monster (Arnaud, 2026-12-23). Behind a standing wall they don't see it.
 const walledOff = (a, b) => town.walls.some(w => w.hp > 0 && w.x > Math.min(a, b) && w.x < Math.max(a, b));
-const guarded = x => state === 'play' && Math.abs(p.x - x) < 240 || units.some(u => !TROOPS[u.kind].siege && Math.abs(u.x - x) < 200);
+const guarded = x => state === 'play' && heroes().some(q => Math.abs(q.x - x) < 240) || units.some(u => !TROOPS[u.kind].siege && Math.abs(u.x - x) < 200);
 const idler = m => m.home && !m.awake;
 // A broken wall comes first: whoever goes to rebuild one doesn't fear guards that have not noticed anybody, and those leave them alone (stepMob).
 const rebuilds = f => f.job === 'builder' && jobs.some(j => /^rebuild/.test(j.key));

@@ -4,6 +4,7 @@ import {createMenu} from './menu.js';
 import {logo, mark, leave as flight} from './title/title.js'; // the picture behind the menu
 import {drawHud, drawElf, pen} from './view/hud.js';
 import {startSounds, hear} from './sound.js';
+import {createCoop, invited} from './coop/play.js'; // two players: asleep until somebody plays with a friend
 import * as OWN from './own.js'; // the level's own music, words and extras (levels/NN/own.js)
 const byId = id => document.getElementById(id), LEVEL_MUSIC = OWN.MUSIC, letters = {};
 window.keyName = code => letters[code] || code.slice(3);
@@ -13,8 +14,8 @@ function won() {
   panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}`, 'Play again');
 }
 window.won = won;
-function play() { startMusic(); if (state !== 'paused') { reset(); views.snap = true; } held.clear(); state = 'play'; byId('panel').hidden = true; byId('go').blur(); }
-function pause() { held.clear(); if (state === 'play') state = 'paused'; }
+function play() { if (coop.on) return coop.waits ? coop.resume() : coop.again(); startMusic(); if (state !== 'paused') { reset(); views.snap = true; } held.clear(); state = 'play'; byId('panel').hidden = true; byId('go').blur(); }
+function pause() { if (coop.on) return coop.pause(); held.clear(); if (state === 'play') state = 'paused'; }
 
 /* ---------- music: one song by day, one for night attacks, one while the boss fights you ---------- */
 let songs, played = '';
@@ -64,9 +65,14 @@ function mixMusic() {
 }
 
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
-const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, onPlay() { state = 'ready'; play(); menu.close(); if (intro.first()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, onJump(id) { // the developer menu, rules/dev.js
+const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, onPlay() { state = 'ready'; play(); menu.close(); if (intro.first()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); else { devJump(id); views.snap = true; } menu.close();
 }});
+const coop = createCoop({menu,
+  begun(again) { startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
+  over() { byId('panel').hidden = true; held.clear(); reset(); state = 'ready'; views.snap = true; menu.open('title'); },
+  alone() { last = performance.now(); owed = 0; },
+});
 const goal = OWN.createGoal?.(byId('menu')); byId('go').addEventListener('click', play);
 const USED = /^(Key[WASDEC]|Space|Arrow(Left|Right|Up|Down))$/;
 try { navigator.keyboard?.getLayoutMap?.().then(m => m.forEach((key, code) => { if (/^Key/.test(code)) letters[code] = key.toUpperCase(); }), () => {}); } catch {}
@@ -74,14 +80,15 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || menu.mode) return;
   if (/^Key/.test(e.code) && /^\p{L}$/u.test(e.key)) letters[e.code] = e.key.toUpperCase();
   if (intro.on) { e.preventDefault(); if (!e.repeat) intro.skip(); return; } // any key skips the opening shot
-  if (e.code === 'Escape') { if (state === 'play') { pause(); openPause(); } else if (/dead|won/.test(state)) { byId('panel').hidden = true; state = 'ready'; reset(); menu.open('title'); } return; }
+  if (e.code === 'Escape') { if (state === 'play') { pause(); openPause(); } else if (/dead|won/.test(state)) { if (coop.on) return coop.leave(); byId('panel').hidden = true; state = 'ready'; reset(); menu.open('title'); } return; }
   if (/dead|won/.test(state)) { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && document.activeElement !== byId('go')) { e.preventDefault(); play(); } return; }
-  if (state !== 'play' || !USED.test(e.code)) return;
+  if (coop.shared && e.code !== 'KeyC' ? coop.press(e.code) : false) return e.preventDefault();
+  if (state !== 'play' && !(coop.on && state === 'ending') || !USED.test(e.code)) return;
   e.preventDefault(); if (e.repeat) return; if (e.code === 'KeyC') { views.behind = !views.behind; return; }
-  press(e.code); held.add(e.code);
+  if (coop.on) coop.press(e.code); else { press(e.code); held.add(e.code); }
 });
-addEventListener('keyup', e => held.delete(e.code));
-const leave = () => { intro.stop(); if (state === 'play') { pause(); openPause(); } held.clear(); };
+addEventListener('keyup', e => coop.on ? coop.release(e.code) : held.delete(e.code));
+const leave = () => { if (coop.mode === 'online') return coop.letGo(); intro.stop(); if (state === 'play') { pause(); openPause(); } held.clear(); };
 addEventListener('blur', leave); document.addEventListener('visibilitychange', () => document.hidden && leave());
 
 /* ---------- running, and a simpler picture on slower computers ---------- */
@@ -103,7 +110,7 @@ const CAP = window.cap = PHONE ? 30 : 0; window.painted = 0; // pictures a secon
 function frame(t) {
   requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (CAP && t - last < 1000 / CAP - 6) return; const begun = performance.now(); window.painted++;
   const dt = (t - last) / 1000; last = t; owed = Math.min(owed + dt, 0.1);
-  if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
+  if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
   hear(dt);
   if (!intro.on) follow(dt); // before the drawing: a finer or simpler picture changes the canvas, and a canvas that changes its size is empty until it is drawn
   draw3(dt, menu.mode === 'title'); drawHud(menu.mode !== 'title' && !intro.on); if (menu.mode !== 'title') { drawElf(elf()); intro.draw(pen); } byId('hud').style.opacity = 1 - (views.white || 0);
@@ -111,5 +118,5 @@ function frame(t) {
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
 reset(); state = 'ready'; draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
-await titleReady(); draw3(0.016, true); menu.open('title'); byId('wait').remove(); Object.assign(window, {menu, play, views, draw3, drawHud, quality, resize});
+await titleReady(); draw3(0.016, true); menu.open('title'); byId('wait').remove(); Object.assign(window, {menu, coop, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });

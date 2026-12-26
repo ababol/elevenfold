@@ -9,6 +9,10 @@ const STEP = 1 / 120, GROUND = {x: WORLD.min - 200, y: GROUND_Y, w: WORLD.max - 
 let state = 'loading', now = 0, freeze = 0, shake = 0, land = [GROUND], K = {};
 let p, run, mobs, arrows, shots, embers, bits, coins, bags, units, boss, waves, rocks, flames, gate, clock, town, rifts, stats, ending, cam;
 const held = new Set();
+/* Two players (core/coop). Alone, team is null and all three lines below mean: you. p is always the player whose turn it is.
+   heroes(): everyone who stands. each(fn): runs fn for each of them, with p, K and the rest set to theirs. own(a): makes the player whose arrow this is p; own() goes back. */
+let team = null, asks = null; // asks: only while core/coop/state.js collects what every order and every hiring leads to
+const heroes = () => team ? team.heroes() : [p], each = fn => team ? team.each(fn) : fn(), own = a => { if (team) team.own(a); }, mine = a => !team || a.of === p.who;
 
 /* ---------- sound ---------- */
 let audio, soundOn = true;
@@ -84,7 +88,7 @@ function shatter(x, y, n) {
 }
 const say = (x, y, text, color) => bits.push({x, y, vx: 0, vy: -28, life: 0.9, text, color});
 function hit(stop, power) { freeze = stop; if (!calm) shake = Math.max(shake, power); }
-const near = x => Math.abs(x - p.x) < 380;
+const near = x => team ? team.near(x) : Math.abs(x - p.x) < 380;
 
 /* ---------- gear ---------- */
 function equipChanged() {
@@ -132,7 +136,7 @@ function spots() {
   if (gate) { if (!gate.open) return []; }
   for (const b of bags) if (b.ground && b.wait <= 0) add(b.x, '', 0, () => equip(b), {bag: b, y: b.y, first: 8});
   // Something a builder has to make: not offered twice, and not without a builder.
-  const work = (key, x, label, cost, seconds, done, more = {}) => jobAt(key) ? add(x, 'Waiting for your builders', 0, null, {...more, act: null})
+  const work = (key, x, label, cost, seconds, done, more = {}) => asks ? asks.set(key, done) : jobAt(key) ? add(x, 'Waiting for your builders', 0, null, {...more, act: null})
     : builders().length ? add(x, label, cost, () => { order(key, x, seconds, done); Object.assign(jobAt(key), {tree: more.tree, wide: more.wide}); }, more) : add(x, `${label}. Hire a builder first`, 0, null, {...more, lock: 'builder'}); // lock: what is missing, shown with a small cross above the building
   if (town.build <= 0) {
     // The Eye and its wall have a place each (Arnaud, 2026-12-25: "hard to enable eye when its in concurrent with upgrade wall"): the Eye behind the wall, raising it in the gate. In an attack, the Eye alone.
@@ -285,7 +289,7 @@ function stepBeasts(dt) {
   for (const a of beasts) {
     const B = BEASTS[a.kind]; a.t -= dt; a.vx = 0; a.flash = Math.max(0, a.flash - dt);
     if (a.dead) { a.dead += dt; continue; } if (a.away || clock.part !== 'day') { a.away += dt; a.mode = 'walk'; a.run += dt * B.walk; if (a.wet) a.x += a.face * B.walk * dt; continue; } a.wet = !!LEVEL.wet && a.x > LEVEL.wet[0] && a.x < LEVEL.wet[1]; // at dusk they leave for the woods
-    let foe = null, d = 1e9; for (const o of [p, ...units.filter(u => !(u.lift > 9)), ...folk.filter(f => !f.inside), ...mobs]) { const n = Math.abs(o.x - a.x); if (n < d) { d = n; foe = o; } }
+    let foe = null, d = 1e9; for (const o of [...heroes(), ...units.filter(u => !(u.lift > 9)), ...folk.filter(f => !f.inside), ...mobs]) { const n = Math.abs(o.x - a.x); if (n < d) { d = n; foe = o; } }
     if (d < B.scare && a.mode !== 'run') { a.mode = 'run'; a.dir = Math.sign(a.x - foe.x) || 1; a.t = 2.2; }
     if (a.mode === 'run') {
       if (a.x < first && a.dir < 0 || a.x > last + 200 && a.dir > 0) a.dir *= -1; a.face = a.dir; a.vx = a.dir * B.run; if (a.t <= 0) { if (noBeast(a.x)) a.t = 0.4; else if (d > B.scare * 1.6) { a.mode = 'alert'; a.t = 1.6; } else { a.t = 0.8; if (d > 40) a.dir = Math.sign(a.x - foe.x) || a.dir; } }
@@ -317,7 +321,7 @@ function openDoors() {
   for (const w of town.walls) {
     if (w.hp <= 0) { w.open = false; continue; }
     const comes = (x, go, far) => Math.abs(x - w.x) < 24 || Math.abs(x - w.x) < far && go * (w.x - x) > 0; let who = null;
-    if (p.y > GROUND_Y - 70 && comes(p.x, Math.abs(p.vx) > 20 ? p.vx : 0, 90)) who = p; else who = [...units, ...folk].find(u => !(u.lift > 9) && comes(u.x, u.mode === 'go' ? u.face : 0, 52));
+    const her = heroes().find(q => q.y > GROUND_Y - 70 && comes(q.x, Math.abs(q.vx) > 20 ? q.vx : 0, 90)); if (her) who = her; else who = [...units, ...folk].find(u => !(u.lift > 9) && comes(u.x, u.mode === 'go' ? u.face : 0, 52));
     if (who && !w.open) w.way = who.x < w.x ? 1 : -1; w.open = !!who;
   }
 }
@@ -434,7 +438,7 @@ function stepPlayer(dt) {
   if (p.ground) { p.coyote = TUNE.coyote; p.jumps = 1 + K.jumps; p.airDodge = 1 + K.airDodges; p.run += Math.abs(p.vx) * dt; }
   if (p.aim && !(p.cooldown > 0 && p.cooldown < 0.15) && ((p.aim.wait -= dt) <= 0 || (p.aim.x && p.aim.y))) { const a = p.aim; p.aim = null; shoot(a); }
   // Arrows are never lost for good: a used one grows back after a while.
-  const owned = p.arrows + arrows.filter(a => !a.ghost && a.mode !== 'held').length;
+  const owned = p.arrows + arrows.filter(a => !a.ghost && a.mode !== 'held' && mine(a)).length;
   if (owned < K.quiver && (p.regrow += dt) > (K.regrow || 3)) { p.regrow = 0; p.arrows++; } else if (K.regrow && p.arrows < K.quiver && (p.regrow += dt) > K.regrow) { p.regrow = 0; p.arrows++; }
 }
 
@@ -463,15 +467,16 @@ function trick(a, m) {
 // No arrow is ever lost (Arnaud, 2026-12-24: after 15 s, in "every level"): 15 s after it left the bow it flies back to her, wherever it is, and 6 s later it is in the quiver. The steps she shoots into the boss stay as long as they hold.
 function arrowsBack(dt) {
   for (const a of arrows) {
-    if (a.ghost || a.gone) continue; a.out = (a.out || 0) + dt; if (a.mode === 'planted' || a.out < TUNE.arrowStays || LEVEL.keeps?.(a)) continue;
+    if (a.ghost || a.gone) continue; own(a); a.out = (a.out || 0) + dt; if (a.mode === 'planted' || a.out < TUNE.arrowStays || LEVEL.keeps?.(a)) continue;
     if (a.mode !== 'home') { if (a.mode === 'held') { if (a.by?.holds === a) a.by.holds = null; if (p.arrows >= K.quiver) { a.gone = true; continue; } } comeBack(a); } // a new one has already grown for the one a monster holds
     a.late = (a.late || 0) + dt; if (a.late > TUNE.arrowHome) { a.gone = true; p.arrows++; }
   }
+  own();
 }
 function stepArrows(dt) {
   arrowsBack(dt);
   for (const a of arrows) {
-    a.age += dt; if (LEVEL.arrow?.(a, dt)) continue;
+    own(a); a.age += dt; if (LEVEL.arrow?.(a, dt)) continue;
     if (a.mode === 'held') { const m = a.by; if (mobs.includes(m)) { a.x = m.x + m.face * 13; a.y = m.y - 44; a.a = -Math.PI / 2 + m.face * 0.5; } else { a.mode = 'loose'; a.vx = 0; a.vy = -140; a.age = 0; } continue; } // it drops your arrow when you beat it
     if (a.mode === 'fly') {
       if (!a.ghost) for (const m of mobs) trick(a, m);
@@ -522,7 +527,7 @@ function stepArrows(dt) {
     if (a.mode === 'stuck' && (K.back || K.recall) && a.age > (K.back ? 0.2 : 1.5)) { comeBack(a); continue; }
     if (a.mode !== 'fly') pickUp(a);
   }
-  arrows = arrows.filter(a => !a.gone);
+  own(); arrows = arrows.filter(a => !a.gone);
   const reach = TUNE.catchReach + K.catchReach;
   for (const s of shots) {
     s.age = (s.age || 0) + dt; if (!LEVEL.shot?.(s, dt)) { s.vy += (s.g || 0) * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.g) s.a = Math.atan2(s.vy, s.vx); } if (s.gone) continue;
@@ -847,7 +852,7 @@ function dawn() {
   for (const m of mobs) if (m.wave) m.mode = 'flee';
   clock.raids = 0; dawnFolk(); newWares(); town.hall.hp = Math.min(town.hall.max, town.hall.hp + 3);
   for (const u of units) u.hp = u.max;
-  p.hp = K.dawn ? K.maxHp : Math.min(K.maxHp, p.hp + 1); if (K.shield) p.shield = true;
+  each(() => { p.hp = K.dawn ? K.maxHp : Math.min(K.maxHp, p.hp + 1); if (K.shield) p.shield = true; });
   roamers(); buildLand(); posts(); say(p.x, p.y - 62, `Day ${clock.day}`, '#ffd766');
 }
 // Outside the walls at night, hunters come for you alone, faster than you run, more and more of them. They let go once you are back inside.
