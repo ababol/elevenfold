@@ -31,7 +31,7 @@ const MOBS = {
 };
 const LETTER = {d: 'pup', t: 'jaw', s: 'moth', b: 'hound', p: 'stump'}, WILD = ['dt', 'dttsd', 'dtbtds', 'tstbdsp', 'tsbptds']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 6, more: 2.2, grow: 0.18, most: 80, freed: 0.58, army: {from: 10, each: 0.6}, group: 5, heavy: 0.03, calm: 12}; // as in level 1
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary). Purple comes from the two last chests and always from the boss, and very rarely from a monster.
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary). Purple comes from the two last chests and always from the boss, and very rarely from a monster.
 const BEST = 2, LUCK = [[0.15, 0, 0], [0.2, 0.01, 0], [0.25, 0.03, 0]];
 const DROP = {pup: 0.002, jaw: 0.006, moth: 0.006, hound: 0.015, stump: 0.02, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16}); EYE.mast = true; // the Eye stands on poles behind the wall, above the archers

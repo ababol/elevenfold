@@ -31,7 +31,7 @@ const MOBS = { // what each one does with arrows and hoops: rules/canyon.js
 };
 const LETTER = {d: 'hopper', t: 'lizard', s: 'hook', b: 'coil', p: 'crab'}, WILD = ['dt', 'dtsdt', 'dtbtds', 'tstbdsp', 'tsbptsb']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 6, more: 2.2, grow: 0.15, most: 60, freed: 0.58, army: {from: 10, each: 0.5}, group: 5, heavy: 0.03, calm: 12};
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
 const BEST = 2, LUCK = [[0.2, 0, 0], [0.3, 0.03, 0], [0.4, 0.06, 0], [0.45, 0.1, 0]];
 const DROP = {hopper: 0.002, lizard: 0.006, hook: 0.006, coil: 0.018, crab: 0.018, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 18});
