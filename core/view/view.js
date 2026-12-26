@@ -306,7 +306,7 @@ function light(L) { // 0 day, 1 dusk, 2 night
 /* ---------- the camera: from the side like the 2D game, or behind Sella ---------- */
 const focus = new T.Vector3(), eye = {x: 0, y: 4.6, turn: 0, close: 0, far: 0, dir: 1, back: 0, px: 0, py: 0}; let behind = false;
 export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top() : 6, -2.7], get behind() { return behind; }, set behind(v) { behind = v; }, camera, project(x, y, z = 0) { V.set(x, y, z).project(camera); return [(V.x + 1) / 2, (1 - V.y) / 2, V.z < 1]; }, snap: true};
-own3 = OWN.createLevel({scene, camera, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, seen, behindRoad, quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
+own3 = OWN.createLevel({scene, camera, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, seen, behindRoad, quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
 const none = () => {};
 export const intro = OWN.createOpening?.({camera, W, focus, still, loaded: rest}) || {on: false, calm: 0, first: () => false, start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot, only before the first game, where the level has one
 const goodbye = {t: 0}, V3c = new T.Color();
