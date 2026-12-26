@@ -112,8 +112,8 @@ function enemyLives() {
 }
 let bossWas = 1;
 function bossLife() {
-  if (LEVEL.noBar?.() || boss.mode === 'roam' || boss.mode === 'fallen' && !(boss.crumble > 0) || Math.abs(boss.x - p.x) > 900) return; const life = 1 - bossHurt(), q = views.project(X(boss.x), Y(boss.y - GOLEM.top - (LEVEL.barUp?.() ?? 92)), 0); bossWas = life === 1 ? 1 : Math.max(life, bossWas - 0.008);
-  if (!q[2] || q[0] < -0.15 || q[0] > 1.15) return; const y = Math.max(16, q[1] * HIGH), side = y < 40 ? 200 : 90; lifeBar(clamp(q[0] * W, side, W - side), y, 150, 6, LEVEL.hits.reduce((n, k) => n + k, 0), life, bossWas); // above its face, never over her or the hearts
+  if (LEVEL.noBar?.() || boss.mode === 'roam' || boss.mode === 'fallen' && !(boss.crumble > 0) || Math.abs(boss.x - p.x) > 900) return; const life = 1 - bossHurt(), q = LEVEL.barTop?.() ? [0.5, 22 / HIGH, true] : views.project(X(boss.x), Y(boss.y - GOLEM.top - (LEVEL.barUp?.() ?? 92)), 0); bossWas = life === 1 ? 1 : Math.max(life, bossWas - 0.008);
+  if (!q[2] || q[0] < -0.15 || q[0] > 1.15) return; const y = Math.max(16, q[1] * HIGH), side = Math.min(W / 2, y < 40 ? 200 : 90); lifeBar(clamp(q[0] * W, side, W - side), y, 150, 6, LEVEL.hits.reduce((n, k) => n + k, 0), life, bossWas); // above its face, never over her or the hearts
 }
 // A coin rises above someone who has just earned one.
 function earned() { for (const f of [...folk, ...units]) if (f.earned > 0) { const q = at(f.x, (f.y ?? 312) - 50, f.job === 'farmer' ? -4.9 : f.lift > 0 ? -3.3 : -1); if (!q) continue; g.save(); g.globalAlpha = clamp(f.earned / 0.4, 0, 1); coin(q[0], q[1] - (1.1 - f.earned) * 12, 4.6); g.restore(); } }
@@ -144,6 +144,6 @@ export function drawElf(elf) { if (!elf) return; g.setTransform(k, 0, 0, k, 0, 0
 export function drawHud(show) {
   priceSigns.length = 0;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); if (!show) return; g.setTransform(k, 0, 0, k, 0, 0);
-  if (state === 'ending') { return; }
+  if (state === 'ending') { if (LEVEL.leaving && ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text(LEVEL.leaving[0], 44, 160, 24); text(LEVEL.leaving[1], 44, 184, 15); g.globalAlpha = 1; } return; }
   if (state === 'won') return; wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); enemyLives(); bossLife(); } prompt(); corners(); newDay();
 }

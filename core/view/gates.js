@@ -29,11 +29,14 @@ const DRAW = [
       for (const q of [0.27, 0.73]) { b.add(box(), '#bfe9dc', s * 0.066, 1.87, w * q, [0.012, 1.2, 0.84], K('window')); b.add(box(), '#f2ead6', s * 0.085, 1.87, w * q, [0.035, 1.2, 0.035], K('enamel')); for (const y of [1.6, 2.1]) b.add(box(), '#f2ead6', s * 0.085, y, w * q, [0.035, 0.035, 0.84], K('enamel')); b.add(cut(0.035, 0.66, 0.6, 0.02), '#3f8d73', s * 0.072, 0.64, w * q, 1, K('enamel')); b.add(ring(0.14, 14), '#e8bd5c', s * 0.1, 0.64, w * q, [0.15, 0.15, 0.15], {...K('gold'), ry: Math.PI / 2}); }
       for (const y of [0.4, 2.3]) b.add(box(), '#d9a441', s * 0.12, y, 0.42, [0.022, 0.08, 0.84], K('brass')); b.add(ring(0.16, 14), '#f0c25a', s * 0.15, 1.16, w - 0.24, [0.12, 0.12, 0.12], {...K('gold'), ry: Math.PI / 2}); }
   }];
+// A level can bring its own door: {geometry, at: [x, y, z] of the hinge}
+export const setDoor = (level, {geometry, at}) => { made[level] = geometry; own[level] = at; };
+const own = [], hinge = level => own[level] || [PLACE[level].x, 0, PLACE[level].z];
 function leafOf(level) { return made[level] ||= (() => { const b = new Build(), q = PLACE[level]; DRAW[level](b, q.w, q.h); const g = b.done(), n = b.glow.length, kj = new Float32Array(n * 4); b.glow.forEach((k, i) => { kj[i * 4] = k; }); g.setAttribute('_kj', new T.BufferAttribute(kj, 4)); g.deleteAttribute('glow'); return g; })(); }
 // slot: the place of a wall in view.js. Turns its door a little further each picture.
 export function turnDoor(slot, dt, still) {
   const w = slot.wall, mat = slot.model?.children.find(m => m.name === 'solid')?.material || mats().solid, level = typeof slot.level === 'number' ? slot.level : -1; let d = slot.door; if (!w || !slot.m.visible || level < 0) { if (d) d.visible = false; return; }
   if (!d) { d = slot.door = new T.Mesh(leafOf(level), mats().solid); d.castShadow = d.receiveShadow = true; d.turn = 0; slot.m.add(d); }
-  if (d.level !== level) { d.level = level; d.geometry = leafOf(level); d.position.set(PLACE[level].x, 0, PLACE[level].z); }
+  if (d.level !== level) { d.level = level; d.geometry = leafOf(level); d.position.set(...hinge(level)); }
   d.material = mat; const goal = w.open ? (w.way || 1) * 1.38 : 0; d.turn = still ? goal : d.turn + (goal - d.turn) * (1 - Math.exp(-dt * (w.open ? 11 : 5.5))); d.rotation.y = d.turn; d.visible = true;
 }

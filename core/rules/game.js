@@ -65,12 +65,12 @@ function buildLand() {
 function roamers() {
   if (nextRift()) for (let i = mobs.filter(m => m.stray).length; i < TUNE.strays; i++) {
     const x = edge(1) + 330 + i * 420 + Math.random() * 160; if (p && outside() && x < p.x + 420 || x > comesFrom() - 120) continue; // never behind you, never past the portal
-    spawnMob(pick(clock.day < 2 ? ['dewcap', 'tuskling'] : ['dewcap', 'tuskling', 'tuskling', 'stinger']), x, {home: true}); mobs[mobs.length - 1].stray = true;
+    spawnMob(pick(LEVEL.strays[clock.day < 2 ? 0 : 1]), x, {home: true}); mobs[mobs.length - 1].stray = true;
   }
   // Guards stand under a closed chest. Those you beat are back the next morning.
   chests.forEach((c, n) => { if (!c.open && !inTown(c.x, 60)) [...c.guard || ''].forEach((k, i) => { if (!mobs.some(m => m.guards === n * 10 + i)) spawnMob(LETTER[k], c.x + (i % 2 ? 1 : -1) * (30 + i * 22), {home: true, guards: n * 10 + i, tough: c.q > 1 && i < c.q - 1}); }); });
   for (const r of rifts) if (r.open) for (let i = mobs.filter(m => !m.wave && m.guards === undefined && Math.abs(m.x - r.x) < 500).length; i < 3 + Math.min(3, clock.day - 1); i++)
-    spawnMob(['dewcap', 'tuskling', 'dewcap', 'tuskling', 'stinger', 'thornboar', 'pebbler'][i], r.x - (46 + i * 42), {home: true, tough: Math.random() < (clock.day - 3) * 0.15});
+    spawnMob(LEVEL.guards ? LEVEL.guards[i] : LETTER[wild()[i % wild().length]], r.x - (46 + i * 42), {home: true, tough: Math.random() < (clock.day - 3) * 0.15});
 }
 
 /* ---------- small effects ---------- */
@@ -228,10 +228,10 @@ function recruit(o, look = Math.floor(Math.random() * 8)) { // look: which of th
 }
 // Archers stand on towers and on the front wall (Arnaud, 2026-12-23): as many on a wall as its level, twice as many on a tower.
 // u.tower: the tower or wall where an archer has a place, u.seat: which one, u.row: 1 for the back row, u.lift: how high it stands now.
-const onWall = t => t.line !== undefined, seatsOf = t => STAGES[t.stage].seats * (onWall(t) ? 1 : 2), deckOf = t => onWall(t) ? STAGES[t.stage].top || 41 : STAGES[t.stage].deck + 7, keeps = u => u.tower && !onWall(u.tower);
+const onWall = t => t.line !== undefined, seatsOf = t => STAGES[t.stage].seats * (onWall(t) ? 1 : 2), deckOf = t => onWall(t) ? STAGES[t.stage].top || (LEVEL.camp?.deck ?? 41) : STAGES[t.stage].deck + 7, keeps = u => u.tower && !onWall(u.tower);
 function seatAt(u) {
   const t = u.tower, n = seatsOf(t), rows = !onWall(t) && n > 3 ? 2 : 1, cols = n / rows, gap = onWall(t) ? 15 : Math.min(15, 34 / cols); u.row = u.seat % rows;
-  u.post = t.x - (onWall(t) && !STAGES[t.stage].top ? 24 : 0) + ((cols - 1) / 2 - Math.floor(u.seat / rows)) * gap - (rows > 1 ? (u.row - 0.5) * gap * 0.5 : 0);
+  u.post = t.x - (onWall(t) && !STAGES[t.stage].top ? LEVEL.camp?.back ?? 24 : 0) + ((cols - 1) / 2 - Math.floor(u.seat / rows)) * gap - (rows > 1 ? (u.row - 0.5) * gap * 0.5 : 0);
 }
 // Everyone who isn't following you takes a place: the outermost tower first, then the front wall, then the towers further in. The others stand behind the front wall.
 function posts() {
@@ -314,7 +314,7 @@ function extendTown(n) {
 function raiseTown() {
   cheer(); town.from = town.stage; town.stage++; town.build = 4; sfx.build();
   const S = STAGES[town.stage], shop = SHOPS.find(o => o.level === town.stage); town.hall = {hp: S.hall, max: S.hall, hit: 0};
-  say(p.x, p.y - 72, `Unlocked: ${S.walls} and ${S.tower}s`, '#ffd766'); say(p.x, p.y - 56, inTown(shop.x) ? `New building: ${shop.name}` : `${shop.name}: extend your wall to make room`, '#ffd766');
+  say(p.x, p.y - 72, `Unlocked: ${S.walls} and ${S.tower}s`, '#ffd766'); if (shop) say(p.x, p.y - 56, inTown(shop.x) ? `New building: ${shop.name}` : `${shop.name}: extend your wall to make room`, '#ffd766');
 }
 // The door of a wall opens for you and your people: when someone walks towards it, or stands in it. Enemies never get through a standing wall.
 function openDoors() {
@@ -467,7 +467,7 @@ function trick(a, m) {
 // No arrow is ever lost (Arnaud, 2026-12-24: after 15 s, in "every level"): 15 s after it left the bow it flies back to her, wherever it is, and 6 s later it is in the quiver. The steps she shoots into the boss stay as long as they hold.
 function arrowsBack(dt) {
   for (const a of arrows) {
-    if (a.ghost || a.gone) continue; own(a); a.out = (a.out || 0) + dt; if (a.mode === 'planted' || a.out < TUNE.arrowStays) continue;
+    if (a.ghost || a.gone) continue; own(a); a.out = (a.out || 0) + dt; if (a.mode === 'planted' || a.out < TUNE.arrowStays || LEVEL.keeps?.(a)) continue;
     if (a.mode !== 'home') { if (a.mode === 'held') { if (a.by?.holds === a) a.by.holds = null; if (p.arrows >= K.quiver) { a.gone = true; continue; } } comeBack(a); } // a new one has already grown for the one a monster holds
     a.late = (a.late || 0) + dt; if (a.late > TUNE.arrowHome) { a.gone = true; p.arrows++; }
   }
@@ -476,13 +476,13 @@ function arrowsBack(dt) {
 function stepArrows(dt) {
   arrowsBack(dt);
   for (const a of arrows) {
-    own(a); a.age += dt;
+    own(a); a.age += dt; if (LEVEL.arrow?.(a, dt)) continue;
     if (a.mode === 'held') { const m = a.by; if (mobs.includes(m)) { a.x = m.x + m.face * 13; a.y = m.y - 44; a.a = -Math.PI / 2 + m.face * 0.5; } else { a.mode = 'loose'; a.vx = 0; a.vy = -140; a.age = 0; } continue; } // it drops your arrow when you beat it
     if (a.mode === 'fly') {
       if (!a.ghost) for (const m of mobs) trick(a, m);
       let best = TUNE.assistRange, turn = 0; const dir = Math.atan2(a.vy, a.vx), wide = K.seek ? 1.2 : TUNE.assistAngle + K.assist;
       for (const m of mobs) {
-        if (a.struck.has(m)) continue;
+        if (a.struck.has(m) || LEVEL.unbent?.(a, m)) continue;
         const to = Math.atan2(middle(m) - a.y, m.x - a.x), d = Math.hypot(m.x - a.x, middle(m) - a.y), off = Math.atan2(Math.sin(to - dir), Math.cos(to - dir));
         if (d < best && Math.abs(off) < wide) { best = d; turn = off; }
       }
@@ -490,7 +490,7 @@ function stepArrows(dt) {
         const t = K.seek || TUNE.assistTurn + K.assist * 3, n = dir + clamp(turn, -t * dt, t * dt), s = Math.hypot(a.vx, a.vy);
         a.vx = Math.cos(n) * s; a.vy = Math.sin(n) * s;
       }
-      if (!LEVEL.fly?.(a, dt)) { a.vy += (a.age > 0.25 + (K.flat || 0) ? 500 : 0) * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.a = Math.atan2(a.vy, a.vx); } if (a.gone || a.mode !== 'fly') continue;
+      if (!LEVEL.fly?.(a, dt)) { a.vy += (a.age > 0.25 + (K.flat || 0) ? 500 : 0) * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.a = Math.atan2(a.vy, a.vx); } if (a.gone || a.mode !== 'fly' || LEVEL.lands?.(a)) continue;
       if (!turn && !K.seek) { const b = beasts.find(b => !b.dead && !b.away && !a.struck.has(b) && (b.x - a.x) * a.vx > 0 && Math.abs(b.x - a.x) < 95 && a.y > b.y - BEASTS[b.kind].top - 6 && a.y < b.y - BEASTS[b.kind].h * 0.7); if (b) a.y = Math.min(b.y - BEASTS[b.kind].h * 0.7, a.y + 75 * dt); } // it dips a little into a small animal, so you see it hit
       const m = mobs.find(m => !a.struck.has(m) && touches(m, a.x, a.y, 3));
       if (m) {
@@ -553,7 +553,7 @@ function stepArrows(dt) {
     if (p.catching > 0 && Math.hypot(e.x - p.x, e.y - (p.y - 19)) < reach + 6) { e.gone = true; caught(e); continue; }
     if (Math.hypot(e.x - p.x, e.y - (p.y - 19)) < 17 && hurtPlayer(e.x - e.vx)) e.gone = true;
     const w = town.walls.find(w => w.hp > 0 && Math.abs(e.x - w.x) < 24 && e.y > GROUND_Y - wallTop(w) && Math.sign(e.vx) !== w.side);
-    if (w) { hurtWall(w, LEVEL.ember ?? MOBS[LEVEL.role?.stiltwick || 'stiltwick'].wall); e.gone = true; const on = units.filter(u => u.tower === w && u.lift > 9); if (on.length) hurtUnit(pick(on)); } // its seeds burst among the archers on the wall
+    if (w) { hurtWall(w, LEVEL.ember ?? 3); e.gone = true; const on = units.filter(u => u.tower === w && u.lift > 9); if (on.length) hurtUnit(pick(on)); } // its seeds burst among the archers on the wall
     if (!e.gone && e.y > GROUND_Y - 4) { e.gone = true; for (const u of targets()) if (Math.abs(u.x - e.x) < 20) hurtUnit(u); if (Math.abs(e.x) < 84) hurtHall(2); }
     if (e.gone) { burst(e.x, e.y, ['#ff4f8b', '#ffd766', '#5a3b3b'], 14, 120); if (near(e.x)) sfx.wall(); }
   }
@@ -580,9 +580,9 @@ function spawnMob(kind, x, more = {}) {
     hp: T.hp + (tough ? TOUGH.hp : 0), max: T.hp + (tough ? TOUGH.hp : 0), flash: 0, bag: 0, spawnX: x, sway: Math.random() * 6, ...more});
 }
 function damage(m, n, from, mine, by) { // by: the soldier who did it, who then keeps the coins
-  if (m.dead) return;
+  if (m.dead) return; n = LEVEL.harm?.(m, n) ?? n;
   m.hp -= n; m.flash = 0.12; m.awake = true; burst(m.x, middle(m), ['#fff', '#ffd766'], 6, 90);
-  if (m.hp > 0) { if (near(m.x)) sfx.knock(); if (!['act', 'stun'].includes(m.mode) && !MOBS[m.kind].shield) m.vx += Math.sign(m.x - from) * 60; if (mine) hit(0.03, 1); return; }
+  if (m.hp > 0) { if (near(m.x)) sfx.knock(); if (!['act', 'stun', 'pinned'].includes(m.mode) && !MOBS[m.kind].shield) m.vx += Math.sign(m.x - from) * 60; if (mine) hit(0.03, 1); return; }
   m.dead = true; stats.kills++; if (near(m.x)) { sfx.kill(); hit(0.05, 3); }
   shatter(m.x, middle(m), m.tough ? 44 : 30);
   const worth = MOBS[m.kind].coins * (m.tough ? TOUGH.coins : 1), gold = Math.floor(worth + Math.random()) + m.bag; dropCoins(m.x, middle(m), units.includes(by) ? earn(by, gold) : gold);
@@ -600,7 +600,7 @@ function strike(m, reach, high) {
   const dx = p.x - m.x;
   if (!m.struck && Math.abs(p.y - m.y) < high && dx * m.face > -14 && dx * m.face < reach) {
     if (p.catching > 0) { m.struck = true; parry(m); return true; }
-    if (m.kind === 'tuskling' && run.coins > 0 && p.safe <= 0 && p.hurt <= 0) { // it would rather have your money
+    if (MOBS[m.kind].steals && run.coins > 0 && p.safe <= 0 && p.hurt <= 0) { // it would rather have your money
       const n = Math.min(3, run.coins); run.coins -= n; m.bag = n; m.struck = true; m.mode = 'flee'; p.hurt = 0.5; p.vx = m.face * 120; sfx.hurt(); say(p.x, p.y - 50, `-${n} ${n === 1 ? 'coin' : 'coins'}`, '#ffb0a0'); return true;
     }
     if (hurtPlayer(m.x)) { m.struck = true; return true; }
@@ -664,7 +664,7 @@ function stepMob(m, dt) {
     m.face = Math.sign(prey === p ? dx : gx) || m.face; if (!prey && !m.vx) m.face = side * -1;
     const level = prey !== p || Math.abs(dy) < (T.does === 'lob' || T.flies ? 220 : 34);
     if (prey && level && (m.ground || T.flies) && m.t <= 0) {
-      if (dist < (prey === 'wall' || prey === 'hall' ? (T.does === 'lob' || T.does === 'sting' ? T.reach : T.does === 'charge' ? 120 : 14) : T.reach)) { m.mode = 'warn'; m.t = T.warn; m.prey = prey; if (near(m.x)) tone(520, 620, 0.05, 'square', 0.02); }
+      if (dist < (prey === 'wall' || prey === 'hall' ? (T.does === 'lob' || T.does === 'sting' ? T.reach : T.does === 'charge' ? T.runup || 120 : 14) : T.reach)) { m.mode = 'warn'; m.t = T.warn; m.prey = prey; if (near(m.x)) tone(520, 620, 0.05, 'square', 0.02); }
       else if (T.shoots && prey === p && m.wait <= 0 && far > 95 && far < 260) { m.mode = 'aim'; m.t = 0.6; }
     }
   } else if (m.mode === 'flee') {
@@ -680,7 +680,7 @@ function stepMob(m, dt) {
     else if (T.does === 'swing') { m.vx = 0; strike(m, 42, 32); }
     else if (T.does === 'slam') { m.vx = 0; if (m.t < 0.3) strike(m, 62, 30); }
     else if (T.does === 'charge') {
-      m.vx = m.face * 285; strike(m, 38, 34); if (Math.random() < 0.2) burst(m.x - m.face * 20, m.y - 2, ['#d9c08a'], 1, 50);
+      m.vx = m.face * (T.dash || 285); strike(m, 38, 34); if (Math.random() < 0.2) burst(m.x - m.face * 20, m.y - 2, ['#d9c08a'], 1, 50);
       if (walled && side === -m.face && Math.abs(m.x) < line + 52) { hurtWall(wall, T.wall); m.mode = 'stun'; m.t = 1.6; m.vx = side * 120; m.vy = -120; if (near(m.x)) hit(0.04, 5); }
       else if (!walled && Math.abs(m.x) < 70) { hurtHall(T.wall); m.mode = 'stun'; m.t = 1.6; m.vx = -m.face * 140; m.vy = -120; }
     } else m.vx = 0;
@@ -706,7 +706,7 @@ function act(m, T, prey) {
     const x = m.x + m.face * 14, y = m.y - 22, a = Math.atan2(p.y - 20 - y, p.x - x);
     shots.push({x, y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, a}); m.mode = 'rest'; m.t = 0.35; m.wait = 2 + Math.random() * 2; tone(320, 180, 0.1, 'triangle', 0.08); return;
   }
-  m.mode = 'act'; m.struck = false; m.hitUnits = null; m.t = {leap: 0.42, swing: 0.16, slam: 0.44, charge: 1.15, sting: 0.3, lob: 0.37}[T.does] ?? T.act; if (m.goal) m.goal = null;
+  m.mode = 'act'; m.struck = false; m.hitUnits = null; m.t = {leap: 0.42, swing: 0.16, slam: 0.44, charge: T.time || 1.15, sting: 0.3, lob: 0.37}[T.does] ?? T.act; if (m.goal) m.goal = null;
   const building = prey === 'wall' || prey === 'hall', side = Math.sign(m.x);
   if (building && T.does !== 'charge' && T.does !== 'lob' && T.does !== 'sting') { if (prey === 'wall') hurtWall(wallBefore(m.x), T.wall); else hurtHall(T.wall); }
   if (T.does === 'leap') { m.vx = m.face * (building ? 40 : 185); m.vy = -215; }
@@ -740,7 +740,7 @@ function stepKnight(u, dt, T) {
   let foe = null, best = 1e9; // the nearest enemy on the ground, close to the place this knight holds
   for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > GROUND_Y - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw) { best = d; foe = m; } }
   if (!foe && u.duty?.a && !u.duty.a.dead) foe = u.duty.a;
-  const rift = null, rock = !foe && !rift && u.follow && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;
+  const rift = null, rock = !foe && !rift && u.follow && !LEVEL.aloof?.() && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;
   const tx = foe ? foe.x : rift ? rift.x : rock ? boss.x : 0, wide = foe ? kindOf(foe).hw : rift ? 24 : GOLEM.half - 20, away = Math.abs(tx - u.x), some = foe || rift || rock;
   if (u.mode === 'slash') {
     if (!u.cut && u.t <= 0.16) {
@@ -844,7 +844,7 @@ function startNight() {
   // Every night brings more than the one before, and later ones have more life too, however rich the town is (Arnaud, 2026-12-25). Every garden brings its own kinds.
   clock.wave = Math.max((clock.wave || 0) + 1, Math.round((NIGHT.first + NIGHT.more * (clock.day - 1) + (NIGHT.grow || 0) * (clock.day - 1) ** 2) * NIGHT.freed ** rifts.filter(r => !r.open).length));
   const size = Math.min(NIGHT.most, clock.wave + drawn), kinds = wild(), groups = Math.ceil(size / NIGHT.group), over = Math.min(TUNE.spawnOver, groups * 8);
-  for (let i = 0; i < size; i++) { const n = Math.floor(i / NIGHT.group); clock.queue.push({at: n / groups * over + i % NIGHT.group * 0.6, kind: Math.random() < (clock.day - 3) * (NIGHT.heavy || 0) ? pick(['thornboar', 'pebbler', 'stiltwick']) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (clock.day - TOUGH.from + 1) * TOUGH.chance}); }
+  for (let i = 0; i < size; i++) { const n = Math.floor(i / NIGHT.group); clock.queue.push({at: n / groups * over + i % NIGHT.group * 0.6, kind: Math.random() < (clock.day - 3) * (NIGHT.heavy || 0) ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (clock.day - TOUGH.from + 1) * TOUGH.chance}); }
   clock.queue.sort((a, b) => a.at - b.at);
 }
 function dawn() {
@@ -861,7 +861,7 @@ function hunters(dt) {
   if (!outside() || !nextRift()) { clock.out = 0; for (const m of mobs) if (m.hunts && m.mode !== 'flee') m.mode = 'flee'; return; }
   clock.out = (clock.out || 0) + dt; if (clock.out < TUNE.huntAfter || mobs.filter(m => m.hunts).length >= TUNE.huntMost || mobs.length >= TUNE.crowdAll) return;
   clock.out -= TUNE.huntEvery; const n = clock.hunted = (clock.hunted || 0) + 1;
-  for (const k of n < 3 ? [n % 2 ? 'stinger' : 'dewcap'] : ['stinger', n % 4 ? 'dewcap' : 'thornboar']) comesOut(k, {hunts: true, awake: true, t: 0, tough: n > 8});
+  for (const k of LEVEL.hunters(n)) comesOut(k, {hunts: true, awake: true, t: 0, tough: n > 8});
 }
 function stepClock(dt) {
   // light: 0 day, 1 dusk, 2 night
@@ -906,7 +906,7 @@ function stepCamera(dt) {
   cam += (clamp(goal - VIEW.w / 2, LEFT - VIEW.w / 2, WORLD.max - VIEW.w / 2) - cam) * Math.min(1, dt * 3.4);
 }
 function step(dt) {
-  if (state === 'ending') { LEVEL.ending?.(dt); return; }
+  if (state === 'ending') { if (LEVEL.ending) LEVEL.ending(dt); else { now += dt; ending += dt; if (ending > 7) { state = 'won'; won(); } } return; }
   if (state === 'play' && trip) { now += dt; stepTrip(dt); return; }
   if (state === 'play' && guide) { now += dt; stepGuide(dt); return; }
   if (state === 'play' && freeze > 0) { freeze -= dt; return; }

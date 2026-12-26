@@ -27,9 +27,9 @@ const SHOPS = [ // who sells what, from which base level on
 ];
 
 // hw = half width, h = height, warn = time between the warning and the blow
-const MOBS = { // trick: how often it hops over your arrow, or catches it (never the same enemy twice)
+const MOBS = { // trick: how often it hops over your arrow, or catches it (never the same enemy twice). steals: it takes coins instead of a heart
   dewcap: {trick: {dodge: 0.2}, does: 'leap', hp: 1, speed: 88, hw: 12, h: 26, reach: 82, warn: 0.42, rest: 0.45, wall: 1, coins: 0.06, spiky: true, jumps: true},
-  tuskling: {trick: {dodge: 0.12, catch: 0.16}, does: 'swing', hp: 1, speed: 84, hw: 13, h: 38, reach: 42, warn: 0.36, rest: 0.4, wall: 1, coins: 0.18, jumps: true, shoots: true},
+  tuskling: {trick: {dodge: 0.12, catch: 0.16}, does: 'swing', hp: 1, speed: 84, hw: 13, h: 38, reach: 42, warn: 0.36, rest: 0.4, wall: 1, coins: 0.18, jumps: true, shoots: true, steals: true},
   stinger: {trick: {dodge: 0.2}, does: 'sting', hp: 1, speed: 105, hw: 13, h: 36, reach: 145, warn: 0.4, rest: 0.95, wall: 1, coins: 0.18, flies: true},
   thornboar: {does: 'charge', hp: 4, speed: 62, hw: 26, h: 44, reach: 210, warn: 0.56, rest: 0.55, wall: 4, coins: 0.6, spiky: true},
   pebbler: {does: 'slam', hp: 5, speed: 38, hw: 20, h: 52, reach: 56, warn: 0.54, rest: 0.8, wall: 5, coins: 0.6, shield: true},
@@ -53,6 +53,9 @@ const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425,
+  // Which monsters walk alone on the road by day (day 1, later days), stand at an open portal, are the big ones of late nights, and hunt you outside at night (n: how many have come)
+  strays: [['dewcap', 'tuskling'], ['dewcap', 'tuskling', 'tuskling', 'stinger']], guards: ['dewcap', 'tuskling', 'dewcap', 'tuskling', 'stinger', 'thornboar', 'pebbler'], heavy: ['thornboar', 'pebbler', 'stiltwick'],
+  hunters: n => n < 3 ? [n % 2 ? 'stinger' : 'dewcap'] : ['stinger', n % 4 ? 'dewcap' : 'thornboar'],
   // No tree to cut stands in front of the palm house, the fan window, the weeping tree and the winter dome.
   vistas: [[1790, 2560], [2870, 3340], [3440, 3630], [4200, 5900]], // and none in the land of the boss (Arnaud, 2026-12-25)
   // No animals at the camp or in the passages. In the flooded glasshouses (wet) they keep to the edge of the road (view.js).

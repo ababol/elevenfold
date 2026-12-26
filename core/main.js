@@ -59,7 +59,7 @@ addEventListener('pointerdown', () => intro.skip());
 // The pause screen says what to do now, and how far the road to the castle is built (goal/goal.js).
 const openPause = () => { goal?.show({say: goalLine(), walls: town.walls.filter(w => w.hp > 0).length, of: LINES.length, boss: gate ? 'beaten' : awake() ? 'awake' : 'asleep'}); menu.open('pause'); };
 function mixMusic() {
-  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state), playing = awake() ? 'boss' : clock.part === 'night' ? 'fight' : 'explore';
+  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state), playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore';
   if (on && playing !== played) { if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
   for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume : 0, audio.currentTime, on ? 0.9 : 0.4);
 }

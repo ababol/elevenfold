@@ -60,7 +60,7 @@ function brain() {
   go(L < 3 ? 300 : wall - 300);
 }
 function pilot() { // climbs the boss on its own arrows, first part; the later parts are tested by themselves, so here a hit simply counts from time to time
-  p.tapKey = ''; for (const c of ['KeyA', 'KeyD', 'ArrowRight']) held.delete(c); go(boss.x - 230); if (now - shotT > 6 && Math.abs(p.x - boss.x) < 420 && !turning()) { shotT = now; hitCore(); }
+  p.tapKey = ''; for (const c of ['KeyA', 'KeyD', 'ArrowRight']) held.delete(c); go(boss.x - 230); if (now - shotT > 6 && Math.abs(p.x - boss.x) < 420 && !(typeof turning === 'function' && turning())) { shotT = now; hitCore(); }
 }
 function stairs() { p.tapKey = ''; held.clear(); if (!gate.open) return go(gate.x - 420); const st = gate.steps.filter(s => s.y < p.y - 4).sort((a, b) => b.y - a.y)[0], tx = st ? st.x + st.w / 2 : gate.x; if (Math.abs(tx - p.x) > 5) held.add(tx > p.x ? 'KeyD' : 'KeyA'); if (st && Math.abs(tx - p.x) < 70 && (p.ground || p.vy > -30 && p.jumps)) press('KeyW'); held.add('KeyW'); }
 window.game = () => {
