@@ -5,6 +5,8 @@ const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goa
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STEP = 1 / 120, GROUND = {x: WORLD.min - 200, y: GROUND_Y, w: WORLD.max - WORLD.min + 400, h: 60, solid: true};
+// A level's ground may rise and fall (LEVEL.floor), and something may hold a body above it, like water (LEVEL.stand). floorAt: the ground at x. standAt: where feet are held there; who: the body that asks, if one does. Both only read the rules.
+const floorAt = x => LEVEL.floor ? LEVEL.floor(x) : GROUND_Y, standAt = (x, who) => LEVEL.stand ? LEVEL.stand(x, who) : floorAt(x);
 
 let state = 'loading', now = 0, freeze = 0, shake = 0, land = [GROUND], K = {};
 let p, run, mobs, arrows, shots, embers, bits, coins, bags, units, boss, waves, rocks, flames, gate, clock, town, rifts, stats, ending, cam;
@@ -180,7 +182,7 @@ function spot() {
   let best = null, score = 1e9;
   for (const s of spots()) {
     // What you can do goes before what is missing.
-    const d = Math.abs(p.x - s.x), y = s.y ?? GROUND_Y; if (d > (s.reach || 28) || Math.abs(p.y - y) > 30) continue;
+    const d = Math.abs(p.x - s.x), y = s.y ?? standAt(s.x); if (d > (s.reach || 28) || Math.abs(p.y - y) > 30) continue;
     const v = d - (s.first || 0) + (s.last || 0) + (s.act ? 0 : 60) - (s.act && chosen !== null && s.x === chosen ? KEEP : 0); if (v < score) { score = v; best = s; }
   }
   chosen = best?.act ? best.x : null; return best;
@@ -213,8 +215,8 @@ function use() {
 // Paying, as in Kingdom Two Crowns (Arnaud, 2026-12-23): one press of E is one coin. Each coin flies into a slot above the thing, and the thing is bought once all are full. Walk away before that and they come back to you.
 let pay = null, short = -9;
 const isPaid = s => s.act && (s.who ? s.who === pay.who : s.x === pay.x) && s.label === pay.label && s.cost === pay.cost;
-const paying = () => awake() ? null : spots().find(s => isPaid(s) && Math.abs(p.x - s.x) < (s.reach || 28) + 16 && Math.abs(p.y - (s.y ?? GROUND_Y)) < 90);
-function giveBack() { for (let i = 0; i < pay.coins.length; i++) coins.push({x: pay.x + (i % 10 - 4.5) * 6, y: GROUND_Y - 70, vx: (Math.random() - 0.5) * 60, vy: -60, age: 0, mine: true}); pay = null; }
+const paying = () => awake() ? null : spots().find(s => isPaid(s) && Math.abs(p.x - s.x) < (s.reach || 28) + 16 && Math.abs(p.y - (s.y ?? standAt(s.x))) < 90);
+function giveBack() { for (let i = 0; i < pay.coins.length; i++) coins.push({x: pay.x + (i % 10 - 4.5) * 6, y: standAt(pay.x) - 70, vx: (Math.random() - 0.5) * 60, vy: -60, age: 0, mine: true}); pay = null; }
 function stepPay(dt) {
   if (!pay) return; for (let i = 0; i < pay.coins.length; i++) pay.coins[i] += dt;
   const s = paying(); if (!s) return giveBack();
@@ -284,7 +286,7 @@ function stepBeasts(dt) {
   const last = nextRift() ? nextRift().x - 300 : ARENA - 560, first = edge(1) + 180;
   if ((beastsAt -= dt) <= 0) { beastsAt = TUNE.animalEvery; if (clock.part === 'day' && clock.t < TUNE.day - 20 && beasts.length < TUNE.animals && last > first) for (let i = 0; i < 12; i++) {
     const x = first + Math.random() * Math.min(last - first, TUNE.duty.far); if (noBeast(x) || Math.abs(x - p.x) < 380 || mobs.some(m => Math.abs(m.x - x) < 200) || beasts.some(b => Math.abs(b.x - x) < 110)) continue;
-    const kind = Math.random() < 0.6 ? 'hare' : 'deer'; beasts.push({kind, x, y: GROUND_Y, vx: 0, hp: BEASTS[kind].hp, mode: 'graze', t: 2 + Math.random() * 4, face: Math.random() < 0.5 ? 1 : -1, run: 0, dir: 1, away: 0, dead: 0, seed: Math.random(), flash: 0}); break;
+    const kind = Math.random() < 0.6 ? 'hare' : 'deer'; beasts.push({kind, x, y: floorAt(x), vx: 0, hp: BEASTS[kind].hp, mode: 'graze', t: 2 + Math.random() * 4, face: Math.random() < 0.5 ? 1 : -1, run: 0, dir: 1, away: 0, dead: 0, seed: Math.random(), flash: 0}); break;
   } }
   for (const a of beasts) {
     const B = BEASTS[a.kind]; a.t -= dt; a.vx = 0; a.flash = Math.max(0, a.flash - dt);
@@ -297,7 +299,7 @@ function stepBeasts(dt) {
     else if (noBeast(a.x + a.face * 12) && a.mode === 'walk' || noBeast(a.x)) { const q = noBeast(a.x + a.face * 12) || noBeast(a.x); a.face = a.x < (q[0] + q[1]) / 2 ? -1 : 1; a.mode = 'walk'; a.t = 2; a.vx = a.face * B.walk; }
     else if (a.mode === 'walk') { a.vx = a.face * B.walk; if (a.t <= 0 || a.x < first || a.x > last) { if (a.x < first) a.face = 1; if (a.x > last) a.face = -1; a.mode = 'graze'; a.t = 3 + Math.random() * 6; } }
     else if (a.t <= 0) { if (a.mode === 'graze' && Math.random() < 0.6) { a.mode = 'walk'; a.t = 1.5 + Math.random() * 2; a.face = Math.random() < 0.5 ? 1 : -1; } else { a.mode = a.mode === 'graze' ? 'alert' : 'graze'; a.t = 1.5 + Math.random() * 4; } }
-    a.x += a.vx * dt; a.run += Math.abs(a.vx) * dt;
+    a.x += a.vx * dt; a.y = floorAt(a.x); a.run += Math.abs(a.vx) * dt;
   }
   beasts = beasts.filter(a => a.dead < 4 && a.away < 8);
 }
@@ -391,10 +393,11 @@ function lose(title) {
 /* ---------- movement ---------- */
 // Moves a body and lands it on ledges, which can be jumped through from below.
 function fall(b, dt, half, small) { // small things (coins, loot) don't stay on top of a wall, out of reach
-  const before = b.y;
+  const before = b.y, stood = b.ground && b.on === GROUND;
   b.x = clamp(b.x + b.vx * dt, LEFT + half, WORLD.max - half); b.y += b.vy * dt; b.ground = false; b.on = null; if (gate?.firm) stairsStop(b, half, before);
   if (b.vy < 0) return;
-  for (const l of b === p ? [...land, ...footholds()] : land) if (!(small && l.wall) && before <= l.y + 0.01 && b.y >= l.y && b.x > l.x - half && b.x < l.x + l.w + half && (l.solid || !(b.drop > 0))) {
+  if (LEVEL.floor) { const y = standAt(b.x, b); if (b.y >= y || stood && y - b.y < 7) { b.y = y; b.vy = 0; b.ground = true; b.on = GROUND; } } // on ground that slopes she stays on it going down too
+  for (const l of b === p ? [...land, ...footholds()] : land) if (!(LEVEL.floor && l === GROUND) && !(small && l.wall) && before <= l.y + 0.01 && b.y >= l.y && b.x > l.x - half && b.x < l.x + l.w + half && (l.solid || !(b.drop > 0))) {
     b.y = l.y; b.vy = 0; b.ground = true; b.on = l; return;
   }
 }
@@ -446,7 +449,7 @@ function stepPlayer(dt) {
 const kindOf = m => MOBS[m.kind] || BEASTS[m.kind];
 const middle = m => m.y - kindOf(m).h / 2;
 const touches = (m, x, y, r = 0) => !LEVEL.hidden?.(m) && Math.abs(x - m.x) < kindOf(m).hw + r && y > m.y - kindOf(m).h - r && y < m.y + r;
-const inside = (x, y) => land.find(l => !l.wall && x > l.x && x < l.x + l.w && y > l.y && (l.stair || y < l.y + l.h));
+const inside = (x, y) => LEVEL.floor && y > floorAt(x) ? {y: floorAt(x)} : land.find(l => !(LEVEL.floor && l === GROUND) && !l.wall && x > l.x && x < l.x + l.w && y > l.y && (l.stair || y < l.y + l.h));
 const shielded = (m, vx, vy) => LEVEL.shielded ? LEVEL.shielded(m, vx, vy) : MOBS[m.kind].shield && !['warn', 'act', 'stun'].includes(m.mode) && vx * m.face < 0 && Math.abs(vy) < Math.abs(vx) * 0.9;
 function comeBack(a) { if (a.ghost) a.gone = true; else { a.mode = 'home'; a.age = 0; } }
 // Every arrow that lies, hangs or sticks between her feet and the top of her head is hers when she touches it, also in a full quiver or in the boss (Arnaud, 24 December 2026). In the boss only while she stands on the ground: higher up they are her steps.
@@ -502,7 +505,7 @@ function stepArrows(dt) {
         continue;
       }
       const q = beasts.find(b => !b.dead && !b.away && !a.struck.has(b) && Math.abs(a.x - b.x) < BEASTS[b.kind].hw + 4 && a.y > b.y - BEASTS[b.kind].top && a.y < b.y + 6); if (q) { a.struck.add(q); hurtBeast(q, K.dmg); if (a.pierce-- > 0) continue; if (K.back) comeBack(a); else a.gone = true; continue; }
-      const r = rifts.find(r => r.open && Math.hypot(a.x - r.x, a.y - (GROUND_Y - 44)) < 34);
+      const r = rifts.find(r => r.open && Math.hypot(a.x - r.x, a.y - (floorAt(r.x) - 44)) < 34);
       if (r) { hitRift(r); if (a.ghost) a.gone = true; else { a.mode = 'loose'; a.vx = -Math.sign(r.x) * 60; a.vy = -140; } continue; }
       if (arrowMeetsBoss(a)) continue;
       const l = inside(a.x, a.y);
@@ -535,7 +538,7 @@ function stepArrows(dt) {
       const m = mobs.find(m => touches(m, s.x, s.y, s.pierce ? (s.g ? 16 : 9) : s.g ? 6 : 4) && !s.pierce?.includes(m));
       if (s.hunts && !s.hunts.dead && touches(s.hunts, s.x, s.y, 7)) { s.gone = true; hurtBeast(s.hunts, s.dmg, s.by); }
       else if (m) { if (s.pierce) s.pierce.push(m); else s.gone = true; if (shielded(m, s.vx, s.vy) && s.dmg < 3) sfx.block(); else damage(m, s.dmg, s.x - s.vx, false, s.by); }
-      else if (rifts.some(r => r.open && Math.hypot(s.x - r.x, s.y - (GROUND_Y - 44)) < 30 && (hitRift(r), true))) s.gone = true;
+      else if (rifts.some(r => r.open && Math.hypot(s.x - r.x, s.y - (floorAt(r.x) - 44)) < 30 && (hitRift(r), true))) s.gone = true;
       else if (awake() && Math.abs(s.x - boss.x) < GOLEM.half && s.y > boss.y - GOLEM.top) { s.gone = true; boss.flinch = TUNE.boss.flinch * (s.pierce ? 3 : 1); burst(s.x, s.y, ['#fff', '#c9c2cf'], 5, 60); }
       if (s.age > 2 || inside(s.x, s.y)) s.gone = true;
       continue;
@@ -554,7 +557,7 @@ function stepArrows(dt) {
     if (Math.hypot(e.x - p.x, e.y - (p.y - 19)) < 17 && hurtPlayer(e.x - e.vx)) e.gone = true;
     const w = town.walls.find(w => w.hp > 0 && Math.abs(e.x - w.x) < 24 && e.y > GROUND_Y - wallTop(w) && Math.sign(e.vx) !== w.side);
     if (w) { hurtWall(w, LEVEL.ember ?? 3); e.gone = true; const on = units.filter(u => u.tower === w && u.lift > 9); if (on.length) hurtUnit(pick(on)); } // its seeds burst among the archers on the wall
-    if (!e.gone && e.y > GROUND_Y - 4) { e.gone = true; for (const u of targets()) if (Math.abs(u.x - e.x) < 20) hurtUnit(u); if (Math.abs(e.x) < 84) hurtHall(2); }
+    if (!e.gone && e.y > standAt(e.x) - 4) { e.gone = true; for (const u of targets()) if (Math.abs(u.x - e.x) < 20) hurtUnit(u); if (Math.abs(e.x) < 84) hurtHall(2); }
     if (e.gone) { burst(e.x, e.y, ['#ff4f8b', '#ffd766', '#5a3b3b'], 14, 120); if (near(e.x)) sfx.wall(); }
   }
   embers = embers.filter(e => !e.gone);
@@ -576,7 +579,7 @@ function spawnMob(kind, x, more = {}) {
   if (more.home) x = homeOf(x);
   if (gate) return; // the garden is free
   kind = LEVEL.role?.[kind] || kind; const T = MOBS[kind], tough = !!more.tough;
-  mobs.push({kind, x, y: T.flies ? GROUND_Y - 110 : GROUND_Y, vx: 0, vy: 0, face: x > 0 ? -1 : 1, ground: true, mode: 'rest', t: 0.4 + Math.random() * 0.4, wait: 1 + Math.random() * 2, run: Math.random() * 6,
+  mobs.push({kind, x, y: T.flies ? GROUND_Y - 110 : standAt(x), vx: 0, vy: 0, face: x > 0 ? -1 : 1, ground: true, mode: 'rest', t: 0.4 + Math.random() * 0.4, wait: 1 + Math.random() * 2, run: Math.random() * 6,
     hp: T.hp + (tough ? TOUGH.hp : 0), max: T.hp + (tough ? TOUGH.hp : 0), flash: 0, bag: 0, spawnX: x, sway: Math.random() * 6, ...more});
 }
 function damage(m, n, from, mine, by) { // by: the soldier who did it, who then keeps the coins
@@ -689,7 +692,7 @@ function stepMob(m, dt) {
   if (m.dead) return;
   if (m.mode === 'stun' && m.t <= 0) m.mode = 'walk';
 
-  if (T.flies) { m.x += m.vx * dt; m.y = Math.min(GROUND_Y - 6, m.y + m.vy * dt); m.ground = false; } else fall(m, dt, 6);
+  if (T.flies) { m.x += m.vx * dt; m.y = Math.min(standAt(m.x) - 6, m.y + m.vy * dt); m.ground = false; } else fall(m, dt, 6);
   // A standing wall holds everything, the flying ones too.
   if (walled && wall.hp > 0 && Math.abs(m.x) < line + 14 + T.hw) m.x = side * (line + 14 + T.hw);
   for (const o of mobs) if (o !== m && o.kind === m.kind && Math.abs(o.x - m.x) < 13 && Math.abs(o.y - m.y) < 20) m.x += (m.x >= o.x ? 1 : -1) * 14 * dt; // don't stack up
@@ -718,7 +721,7 @@ function act(m, T, prey) {
   }
   if (T.does === 'lob') {
     const tx = prey === 'wall' ? wallBefore(m.x)?.x ?? 0 : building ? 0 : prey?.x ?? p.x, x = m.x + m.face * 18, y = m.y - 62, t = 0.95;
-    embers.push({x, y, vx: (tx - x) / t, vy: (GROUND_Y - 14 - y - 0.5 * 420 * t * t) / t}); if (near(m.x)) tone(240, 480, 0.12, 'triangle', 0.06);
+    embers.push({x, y, vx: (tx - x) / t, vy: (standAt(tx) - 14 - y - 0.5 * 420 * t * t) / t}); if (near(m.x)) tone(240, 480, 0.12, 'triangle', 0.06);
   }
 }
 
@@ -732,13 +735,13 @@ function waitBelow(u, dt, T) {
   if (Math.abs(gap) > 4) { const v = (u.x > gate.foot - 10 ? Math.max(T.speed, 230) : T.speed) * dt; u.mode = 'go'; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else { u.mode = 'stand'; u.face = 1; }
 }
 function stepKnight(u, dt, T) {
-  u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.y = GROUND_Y; u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
+  u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.y = standAt(u.x); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
   const post = u.duty ? dutyPost(u) : u.follow ? p.x + p.face * (34 + units.filter(o => o.follow && TROOPS[o.kind].melee).indexOf(u) * 22) : u.tired ? u.rest ?? u.post : u.post;
   if (gate && u.follow) return waitBelow(u, dt, T);
   if (u.hp <= T.tired && !u.follow) u.tired = true; if (u.follow || u.hp >= T.hp - 2) u.tired = false;
   if (u.calm > T.rest && u.hp < u.max && Math.abs(u.x - post) < 60) { u.calm = 0; u.hp++; }
   let foe = null, best = 1e9; // the nearest enemy on the ground, close to the place this knight holds
-  for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > GROUND_Y - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw) { best = d; foe = m; } }
+  for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > standAt(m.x) - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw) { best = d; foe = m; } }
   if (!foe && u.duty?.a && !u.duty.a.dead) foe = u.duty.a;
   const rift = null, rock = !foe && !rift && u.follow && !LEVEL.aloof?.() && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;
   const tx = foe ? foe.x : rift ? rift.x : rock ? boss.x : 0, wide = foe ? kindOf(foe).hw : rift ? 24 : GOLEM.half - 20, away = Math.abs(tx - u.x), some = foe || rift || rock;
@@ -761,7 +764,7 @@ function stepKnight(u, dt, T) {
 }
 // How a troop shoots: straight when the way is free, in a high curve over the wall when one of your walls stands between (Arnaud, 2026-12-23).
 function launch(u, T, foe, rift) {
-  const grip = T.siege ? 28 : 20, speed = T.siege ? 560 : 420, y0 = u.y - grip, ty = foe ? middle(foe) : rift ? GROUND_Y - 44 : boss.y - 120; let time = 0.2, out = null;
+  const grip = T.siege ? 28 : 20, speed = T.siege ? 560 : 420, y0 = u.y - grip, ty = foe ? middle(foe) : rift ? floorAt(rift.x) - 44 : boss.y - 120; let time = 0.2, out = null;
   for (let i = 0; i < 3; i++) {
     let tx = foe ? foe.x + foe.vx * time : rift ? rift.x : boss.x - 90; const between = town.walls.filter(w => w.hp > 0 && w !== u.tower && (w.x - u.x) * ((foe ? foe.x : tx) - u.x) > 0 && Math.abs(w.x - u.x) < Math.abs((foe ? foe.x : tx) - u.x));
     for (const w of between) if (foe && foe.x > w.x) tx = Math.max(tx, w.x + 14 + kindOf(foe).hw); // it stops at the wall
@@ -778,7 +781,7 @@ function stepUnit(u, dt, i) {
   const T = TROOPS[u.kind]; if (T.rides) return stepRider(u, dt, T); if (T.melee) return stepKnight(u, dt, T); u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt);
   const post = u.crew ? u.crew.x : u.duty ? dutyPost(u) : u.follow ? p.x + (Math.sign(u.x - p.x) || 1) * (T.siege ? 130 : 30 + units.filter(o => o.follow && !TROOPS[o.kind].melee && !TROOPS[o.kind].siege).indexOf(u) % 9 * 21) : u.post;
   // Up and down the ladder: it starts to climb at its place, and may walk about on top.
-  const at = u.tower, deck = at ? deckOf(at) : 0; u.lift ??= 0; const on = at && (Math.abs(post - u.x) < 6 || u.lift > deck - 9 && Math.abs(u.x - at.x) < 44), before = u.lift; u.lift += clamp((on ? deck : 0) - u.lift, -190 * dt, 120 * dt); u.y = GROUND_Y - u.lift;
+  const at = u.tower, deck = at ? deckOf(at) : 0; u.lift ??= 0; const on = at && (Math.abs(post - u.x) < 6 || u.lift > deck - 9 && Math.abs(u.x - at.x) < 44), before = u.lift; u.lift += clamp((on ? deck : 0) - u.lift, -190 * dt, 120 * dt); u.y = standAt(u.x) - u.lift;
   if (on && u.lift < deck) { u.mode = 'climb'; u.run += u.lift - before; return; } if (u.mode === 'climb') u.mode = 'stand'; const up = on && u.lift >= deck, strong = up && keeps(u) && !T.siege ? TUNE.inTower : {dmg: 1, wait: 1}, range = T.range + (up ? STAGES[at.stage].range * (onWall(at) ? 0.5 : 1) : 0);
   if (gate && u.follow) return waitBelow(u, dt, T);
   let foe = null, best = range;
@@ -808,23 +811,23 @@ function stepUnit(u, dt, i) {
 
 /* ---------- rifts, days and nights ---------- */
 function hitRift(r, n = 0) { // n: what the Eye burns away, in beams. Everything else bounces off
-  if (!n) { if (near(r.x)) sfx.block(); burst(r.x - 24, GROUND_Y - 44, ['#cf9bff', '#fff'], 4, 60); return; }
+  if (!n) { if (near(r.x)) sfx.block(); burst(r.x - 24, floorAt(r.x) - 44, ['#cf9bff', '#fff'], 4, 60); return; }
   if (r.anger <= 0) { r.call = 0.8; say(r.x, 224, 'It calls for help!', '#cf9bff'); }
-  r.hp -= n; r.hit = 0.25; r.anger = EYE.rest + 2.5; if (Math.random() < 0.06) burst(r.x, GROUND_Y - 44, ['#cf9bff', '#ff4f8b', '#fff'], 5, 140);
+  r.hp -= n; r.hit = 0.25; r.anger = EYE.rest + 2.5; if (Math.random() < 0.06) burst(r.x, floorAt(r.x) - 44, ['#cf9bff', '#ff4f8b', '#fff'], 5, 140);
   if (r.hp > 0) return;
-  r.open = false; cheer(); hit(0.15, 10); sfx.kill(); sfx.loot(); burst(r.x, GROUND_Y - 44, ['#cf9bff', '#ff4f8b', '#fff', '#ffd766'], 60, 260);
-  dropCoins(r.x, GROUND_Y - 50, TUNE.riftCoins); rollLoot(r.x, GROUND_Y - 50); say(r.x, 214, `Rift closed, the way is free`, '#cf9bff');
+  r.open = false; cheer(); hit(0.15, 10); sfx.kill(); sfx.loot(); burst(r.x, floorAt(r.x) - 44, ['#cf9bff', '#ff4f8b', '#fff', '#ffd766'], 60, 260);
+  dropCoins(r.x, floorAt(r.x) - 50, TUNE.riftCoins); rollLoot(r.x, floorAt(r.x) - 50); say(r.x, 214, `Rift closed, the way is free`, '#cf9bff');
 }
 function stepRifts(dt) {
   for (const r of rifts) {
     r.hit = Math.max(0, r.hit - dt); if (!r.open) continue;
     r.anger = Math.max(0, r.anger - dt);
     // It notices you: the closer you stand, the faster they come out, by day and by night (Arnaud, 2026-12-25: "when i am close to portal monster should appear more often").
-    const gap = r.x - p.x; if (gap < TUNE.riftSees) { if ((r.sense = (r.sense ?? 1) - dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < TUNE.riftCrowd + Math.min(4, clock.day)) { r.sense = 1.6 + 3 * clamp(gap / TUNE.riftSees, 0, 1); spawnMob(LETTER[pick([...wild()])], r.x, {awake: true, hunts: true}); burst(r.x, GROUND_Y - 40, ['#cf9bff', '#fff'], 14, 120); } } else r.sense = 0.6;
+    const gap = r.x - p.x; if (gap < TUNE.riftSees) { if ((r.sense = (r.sense ?? 1) - dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < TUNE.riftCrowd + Math.min(4, clock.day)) { r.sense = 1.6 + 3 * clamp(gap / TUNE.riftSees, 0, 1); spawnMob(LETTER[pick([...wild()])], r.x, {awake: true, hunts: true}); burst(r.x, floorAt(r.x) - 40, ['#cf9bff', '#fff'], 14, 120); } } else r.sense = 0.6;
     if (!r.anger) continue; // it keeps the hurt it has (Arnaud, 2026-12-25)
     if ((r.call -= dt) <= 0 && mobs.filter(m => Math.abs(m.x - r.x) < 500).length < 8 + clock.day) {
       r.call = TUNE.riftCalls; 
-      spawnMob(LETTER[pick([...wild()])], r.x, {raid: true, awake: true, tough: Math.random() < (clock.day - 2) * 0.12}); burst(r.x, GROUND_Y - 40, ['#cf9bff', '#fff'], 14, 120);
+      spawnMob(LETTER[pick([...wild()])], r.x, {raid: true, awake: true, tough: Math.random() < (clock.day - 2) * 0.12}); burst(r.x, floorAt(r.x) - 40, ['#cf9bff', '#fff'], 14, 120);
     }
   }
 }
@@ -835,7 +838,7 @@ function raid() {
 // Enemies only come out of the open portal, never from behind you (Arnaud, 2026-12-23). Once all are closed no wave comes any more (2026-12-25).
 const comesFrom = () => nextRift()?.x ?? WORLD.max - 70;
 const wild = () => WILD[Math.min(town.walls.length, WILD.length) - 1]; // the monsters of the gardens the town has reached
-function comesOut(kind, more) { const x = comesFrom(); spawnMob(kind, x, more); burst(x, GROUND_Y - 40, ['#cf9bff', '#fff'], 14, 100); }
+function comesOut(kind, more) { const x = comesFrom(); spawnMob(kind, x, more); burst(x, standAt(x) - 40, ['#cf9bff', '#fff'], 14, 100); }
 function startNight() {
   clock.part = 'night'; clock.t = 0; clock.paid = false; sfx.horn();
   mobs = mobs.filter(m => !m.stray || Math.abs(m.x - p.x) < 720); for (const m of mobs) if (m.stray) m.mode = 'flee'; // the loners on the road are gone by night: nothing stands between you and your town

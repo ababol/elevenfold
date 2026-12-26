@@ -23,7 +23,7 @@ A level never replaces a file of the core: the build stops if both have the same
 - `rules/level.js`, read right after `core/rules/data.js`: `WORLD`, `LINES`, `RIFTS`, `FARMS` and the other places, `MOBS`, `WILD` and `NIGHT` (who comes, and how many), `BEST` and `LUCK` (how good the loot gets), `LEVEL`, `TUNE.boss`.
 - its own rules, named in `level.json` under `rules` (after the core's rules, before the developer menu) or `late` (last). They hold the boss: `GOLEM` (its measures), `calmBoss`, `wakeBoss`, `stepBoss`, `roamFrom`, `footholds`, `arrowMeetsBoss`.
 - `own.js`: `MUSIC`, and if wanted `createGoal`, `seeBoss` and `hearBoss` (its sounds).
-- `view/areas.js` and `view/world.js` (the land), `view/foes.js` (the monsters), `view/level.js` (`createLevel`: the boss and everything else only this level shows).
+- `view/areas.js` and `view/world.js` (the land), `view/foes.js` (the monsters), `view/level.js` (`createLevel`: the boss and everything else only this level shows). `BUILT` there names the buildings the level brings itself, `ledge` included; `openTitle` its own title screen. From `createLevel`: `rifts(list)` its own portals (true: drawn), `arrow(m, a, put)` its own look for one arrow (true: drawn), `staged(dt, now, actors)` and `unstage()` just before and after the picture is taken (see level 8).
 
 - `level.json`: `title`, `search`, `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
 
@@ -32,12 +32,13 @@ A level never replaces a file of the core: the build stops if both have the same
 
 Optional, each explained where the core asks for it:
 
+- uneven ground: `floor(x)` gives the height of the ground at x, `stand(x, who)` where feet are held there, on the ground or afloat (`who`: the body that asks, if one does). The rules ask through `floorAt` and `standAt`; both may only read what the rules hold. Without them everything lies at `GROUND_Y`.
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page. Without `aim` she shoots at the lit heart as in level 1.
-- the picture: `barTop`, `leaving` (two lines when a floor is left)
+- the picture: `barTop`, `leaving` (two lines when a floor is left). A wave or a falling stone with `own: true` is drawn by the level itself; `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
-Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
+Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
 
 ## Two players
 

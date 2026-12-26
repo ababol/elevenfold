@@ -14,7 +14,7 @@ function arrow(x, y, on) { g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = UI.dar
 // Arnaud, 2026-12-23: nothing on the screen but arrows and coins, the hearts at the top right, and a life bar above each enemy. Everything else is told by the world itself.
 // Only while you stand at something you can use: the key and its price. Gear also says what it does, in one line.
 function prompt() {
-  if (p.down) return; const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? 312) - 58, 0); if (!q) return;
+  if (p.down) return; const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? standAt(s.x)) - 58, 0); if (!q) return;
   const words = s.bag ? LOOT[s.bag.slot][s.bag.i][1] : ''; g.font = `800 11px ${FONT}`; const w = 15 + (words ? g.measureText(words).width + 6 : 0), x = clamp(q[0], w / 2 + 10, W - w / 2 - 10) - w / 2, y = q[1];
   round(x, y - 11.5, 15, 15, 3, UI.ivory), text(useKey(), x + 7.5, y, 11, 'center', '#14363a', false);
   if (words) text(words, x + 21, y, 11);
@@ -63,7 +63,7 @@ function travel() { const v = tripVeil(); if (v > 0) { g.fillStyle = `rgba(255,2
 function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (q) badge(...q, 'heart', false, 1.2); }
 // Above an open portal: the Eye breaks it (Arnaud, 2026-12-25). The cross goes once the Eye is near enough, on a wall that stands. Below the icon, the life of the portal once it is hurt: one part for each beam.
 function portals() {
-  for (const r of rifts) { if (!r.open || Math.abs(r.x - p.x) > 460) continue; const q = at(r.x, 312 - 176, -1); if (!q) continue; const x = q[0], y = clamp(q[1], 62, HIGH - 60); badge(x, y, 'eye', !orbSees(r.x), 1.35); if (r.hp < r.max) lifeBar(x, y + 22, 56, 4.5, r.max, r.hp / r.max, r.hp / r.max); }
+  for (const r of rifts) { if (!r.open || Math.abs(r.x - p.x) > 460) continue; const q = at(r.x, floorAt(r.x) - 176, -1); if (!q) continue; const x = q[0], y = clamp(q[1], 62, HIGH - 60); badge(x, y, 'eye', !orbSees(r.x), 1.35); if (r.hp < r.max) lifeBar(x, y + 22, 56, 4.5, r.max, r.hp / r.max, r.hp / r.max); }
 }
 // Each morning: the day in Roman numerals, as in Kingdom Two Crowns (Arnaud, 2026-12-23).
 const roman = n => [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, c]) => { while (n >= v) { s += c; n -= v; } return s; }, ''), TITLE = 'Cinzel, Georgia, "Times New Roman", serif'; let told = null, since = 0, toldAt = 0; document.fonts?.load(`600 40px Cinzel`);

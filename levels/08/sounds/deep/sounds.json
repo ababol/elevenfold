@@ -1,0 +1,524 @@
+{
+ "version": 1,
+ "note": "Mastered against music at -14 LUFS. With the music at gain 0.4, play the sounds at gain 0.5: they stay below the music.",
+ "groups": {
+  "boss": "Level 8: the Old Nautilus",
+  "sea": "Level 8: the far rumble of the deep"
+ },
+ "pack": {
+  "naut-crack.mp3": [
+   0,
+   15091
+  ],
+  "naut-roll-1.mp3": [
+   15091,
+   20525
+  ],
+  "naut-roll-2.mp3": [
+   35616,
+   22614
+  ],
+  "naut-roll-3.mp3": [
+   58230,
+   19689
+  ],
+  "naut-slap-1.mp3": [
+   77919,
+   15091
+  ],
+  "naut-slap-2.mp3": [
+   93010,
+   18435
+  ],
+  "naut-slap-3.mp3": [
+   111445,
+   12583
+  ],
+  "naut-sweep-1.mp3": [
+   124028,
+   7568
+  ],
+  "naut-sweep-2.mp3": [
+   131596,
+   10076
+  ],
+  "naut-sweep-3.mp3": [
+   141672,
+   19271
+  ],
+  "naut-turn.mp3": [
+   160943,
+   21360
+  ],
+  "naut-wake-1.mp3": [
+   182303,
+   35989
+  ],
+  "naut-roar-1.mp3": [
+   218292,
+   26376
+  ],
+  "naut-roar-2.mp3": [
+   244668,
+   25540
+  ],
+  "naut-slapwarn-1.mp3": [
+   270208,
+   16763
+  ],
+  "naut-slapwarn-2.mp3": [
+   286971,
+   16763
+  ],
+  "naut-tuckwarn-1.mp3": [
+   303734,
+   18017
+  ],
+  "naut-tuckwarn-2.mp3": [
+   321751,
+   18017
+  ],
+  "naut-slamwarn-1.mp3": [
+   339768,
+   21360
+  ],
+  "naut-slamwarn-2.mp3": [
+   361128,
+   22614
+  ],
+  "naut-stop-1.mp3": [
+   383742,
+   13837
+  ],
+  "naut-stop-2.mp3": [
+   397579,
+   16345
+  ],
+  "naut-dizzy-1.mp3": [
+   413924,
+   25958
+  ],
+  "naut-dizzy-2.mp3": [
+   439882,
+   21360
+  ],
+  "naut-rise-1.mp3": [
+   461242,
+   38079
+  ],
+  "naut-land-1.mp3": [
+   499321,
+   27212
+  ],
+  "naut-land-2.mp3": [
+   526533,
+   24286
+  ],
+  "naut-step-1.mp3": [
+   550819,
+   9240
+  ],
+  "naut-step-2.mp3": [
+   560059,
+   8822
+  ],
+  "naut-step-3.mp3": [
+   568881,
+   8404
+  ],
+  "naut-shut-1.mp3": [
+   577285,
+   8822
+  ],
+  "naut-shut-2.mp3": [
+   586107,
+   7568
+  ],
+  "naut-open-1.mp3": [
+   593675,
+   12583
+  ],
+  "naut-open-2.mp3": [
+   606258,
+   6314
+  ],
+  "naut-hit-1.mp3": [
+   612572,
+   5478
+  ],
+  "naut-hit-2.mp3": [
+   618050,
+   5896
+  ],
+  "naut-hit-3.mp3": [
+   623946,
+   5060
+  ],
+  "naut-fall-1.mp3": [
+   629006,
+   38915
+  ],
+  "naut-armour-1.mp3": [
+   667921,
+   3388
+  ],
+  "naut-armour-2.mp3": [
+   671309,
+   3806
+  ],
+  "naut-armour-3.mp3": [
+   675115,
+   4642
+  ],
+  "sea-loop.mp3": [
+   679757,
+   92368
+  ]
+ },
+ "sounds": {
+  "naut-crack": {
+   "files": [
+    "naut-crack.mp3"
+   ],
+   "ms": [
+    900
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-roll-1": {
+   "files": [
+    "naut-roll-1.mp3"
+   ],
+   "ms": [
+    1235
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-roll-2": {
+   "files": [
+    "naut-roll-2.mp3"
+   ],
+   "ms": [
+    1372
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-roll-3": {
+   "files": [
+    "naut-roll-3.mp3"
+   ],
+   "ms": [
+    1191
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-slap-1": {
+   "files": [
+    "naut-slap-1.mp3"
+   ],
+   "ms": [
+    901
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-slap-2": {
+   "files": [
+    "naut-slap-2.mp3"
+   ],
+   "ms": [
+    1100
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-slap-3": {
+   "files": [
+    "naut-slap-3.mp3"
+   ],
+   "ms": [
+    734
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-sweep-1": {
+   "files": [
+    "naut-sweep-1.mp3"
+   ],
+   "ms": [
+    427
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-sweep-2": {
+   "files": [
+    "naut-sweep-2.mp3"
+   ],
+   "ms": [
+    575
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-sweep-3": {
+   "files": [
+    "naut-sweep-3.mp3"
+   ],
+   "ms": [
+    1163
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-turn": {
+   "files": [
+    "naut-turn.mp3"
+   ],
+   "ms": [
+    1298
+   ],
+   "vary": 0.05,
+   "gap": 40,
+   "group": "boss"
+  },
+  "naut-wake": {
+   "files": [
+    "naut-wake-1.mp3"
+   ],
+   "ms": [
+    2197
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-roar": {
+   "files": [
+    "naut-roar-1.mp3",
+    "naut-roar-2.mp3"
+   ],
+   "ms": [
+    1612,
+    1556
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-slapwarn": {
+   "files": [
+    "naut-slapwarn-1.mp3",
+    "naut-slapwarn-2.mp3"
+   ],
+   "ms": [
+    1000,
+    1000
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-tuckwarn": {
+   "files": [
+    "naut-tuckwarn-1.mp3",
+    "naut-tuckwarn-2.mp3"
+   ],
+   "ms": [
+    1080,
+    1080
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-slamwarn": {
+   "files": [
+    "naut-slamwarn-1.mp3",
+    "naut-slamwarn-2.mp3"
+   ],
+   "ms": [
+    1303,
+    1360
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-stop": {
+   "files": [
+    "naut-stop-1.mp3",
+    "naut-stop-2.mp3"
+   ],
+   "ms": [
+    825,
+    981
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-dizzy": {
+   "files": [
+    "naut-dizzy-1.mp3",
+    "naut-dizzy-2.mp3"
+   ],
+   "ms": [
+    1586,
+    1290
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-rise": {
+   "files": [
+    "naut-rise-1.mp3"
+   ],
+   "ms": [
+    2337
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-land": {
+   "files": [
+    "naut-land-1.mp3",
+    "naut-land-2.mp3"
+   ],
+   "ms": [
+    1659,
+    1478
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-step": {
+   "files": [
+    "naut-step-1.mp3",
+    "naut-step-2.mp3",
+    "naut-step-3.mp3"
+   ],
+   "ms": [
+    525,
+    513,
+    485
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-shut": {
+   "files": [
+    "naut-shut-1.mp3",
+    "naut-shut-2.mp3"
+   ],
+   "ms": [
+    507,
+    441
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-open": {
+   "files": [
+    "naut-open-1.mp3",
+    "naut-open-2.mp3"
+   ],
+   "ms": [
+    744,
+    344
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-hit": {
+   "files": [
+    "naut-hit-1.mp3",
+    "naut-hit-2.mp3",
+    "naut-hit-3.mp3"
+   ],
+   "ms": [
+    302,
+    329,
+    274
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-fall": {
+   "files": [
+    "naut-fall-1.mp3"
+   ],
+   "ms": [
+    2387
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "naut-armour": {
+   "files": [
+    "naut-armour-1.mp3",
+    "naut-armour-2.mp3",
+    "naut-armour-3.mp3"
+   ],
+   "ms": [
+    161,
+    204,
+    253
+   ],
+   "vary": 0.04,
+   "gap": 60,
+   "group": "boss"
+  },
+  "sea-day-loop": {
+   "group": "sea",
+   "when": "always, very low",
+   "files": [
+    "sea-loop.mp3"
+   ],
+   "ms": [
+    11111
+   ],
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 11.211111,
+   "vary": 0
+  },
+  "sea-night-loop": {
+   "group": "sea",
+   "when": "always, very low",
+   "files": [
+    "sea-loop.mp3"
+   ],
+   "ms": [
+    11111
+   ],
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 11.211111,
+   "vary": 0
+  }
+ }
+}
