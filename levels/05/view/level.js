@@ -58,7 +58,7 @@ export function createLevel(o) {
     glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) add(eyeOf().x, Y(eyeOf().y), 1.2, '#4dffa0', 1.3); if (quay.end > 0) for (let i = 1; i < 6; i++) add(quay.end - i * 160 + 80, -0.8, 2.6, '#ffc27a', 0.55); }, // lanterns under the edge of the quay
     dressed(slot, level) { if (slot.kind !== 'hall') return; wheel = vane(level); if (wheel) slot.model.add(wheel); },
     things(dt, now) { if (wheel) wheel.rotation.z = -now * 0.7; quills(rocks.filter(r => r.ink && seen(r.x)), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.children[0].rotation.set(now * 5, now * 7, 0); const q = 1 + 0.14 * Math.sin(now * 16 + r.goal); m.children[0].scale.set(q, 2 - q, q); }); },
-    water(dt) { W.tide(dt, focus.x, now); W.wet(dt, focus.x); },
+    water(dt) { if (state === 'ending' && ending < 1.2) screen.last.uniforms.white.value = ending / 1.2; /* into the light of the gate */ W.tide(dt, focus.x, now); W.wet(dt, focus.x); },
     // The eye stands a little lower and further back than on the other floors: the sea floor lies deep below the quay.
     view(at, eye) { const k = 1 - smooth(0, 1, eye.close), far = eye.far; return {...at, cy: at.cy - (lerp(1.5, 1.3, far) - (camera.aspect < 1.6 ? 0.55 * (1 - far) : 0)) * k, dist: at.dist * lerp(1, lerp(24.5 / 21.5, 35 / 34, far), k)}; },
     // Up the stairs: a last look over the bay from above.
