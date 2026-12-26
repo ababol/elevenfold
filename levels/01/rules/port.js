@@ -27,4 +27,5 @@ function stepFlight(dt) {
   if (ending >= door && !air.entered) { air.entered = true; window.throughPortal?.(); window.feel?.('enter'); }
   if (ending >= PORT.going + PORT.rest && state === 'ending') { state = 'won'; won(); }
 }
-addEventListener('keydown', e => { if (state === 'ending' && ending > 1.5 && !air.skip && /^(KeyW|KeyE|Space|Enter|Escape|Arrow\w+)$/.test(e.code)) air.skip = true; });
+LEVEL.skip = () => { if (state === 'ending' && ending > 1.5) air.skip = true; };
+addEventListener('keydown', e => { if (!team && /^(KeyW|KeyE|Space|Enter|Escape|Arrow\w+)$/.test(e.code)) LEVEL.skip(); }); // two players: the key goes to both computers first (core/coop)
