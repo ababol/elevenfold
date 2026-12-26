@@ -5,6 +5,7 @@ import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {S, X, lerp, clamp01, smooth} from './kit.js';
 import {shared} from './mat.js';
+import {changes} from './change.js';
 import {sawMotion} from './saw-motion.js';
 import {spiderMotion} from './spider-motion.js';
 const {PI, sin, cos, min, max, abs, exp, hypot, atan2, acos, sqrt} = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), V = (...a) => new T.Vector3(...a), UP = V(0, 1, 0), Z = V(0, 0, 1), Y1 = V(0, 1, 0), Q = new T.Quaternion(), Q2 = new T.Quaternion(), A = V(), B = V();
@@ -39,10 +40,9 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
   // the teeth glow up through the gaps between the planks, where the saw is about to come
   const embers = new T.Mesh(new T.PlaneGeometry(9, 4.35).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {k: {value: 0}, uTime: shared.uTime}, vertexShader: PLAIN, fragmentShader: `uniform float k,uTime;varying vec2 u;${NOISE}void main(){vec2 p=(u-.5)*vec2(9.,4.35);float d=length(p*vec2(1.,.8));float gap=smoothstep(.86,.98,abs(fract(p.x*1.9)*2.-1.))+.6*smoothstep(.9,.98,abs(fract(p.y*.7+.2)*2.-1.));float f=smoothstep(3.6,.2,d);float a=f*(.16+gap*1.3)*(.7+.5*n(p*2.+uTime*3.));gl_FragColor=vec4(vec3(1.9,.62,.12)*a*k,1.);}`})); embers.renderOrder = 4; embers.layers.set(1); embers.visible = false; scene.add(embers);
   function crownOn(golem, m, b) {
-    const J = golem.J, c = crown.J, on = !!m; if (crown.root.parent !== J.house) J.house.add(crown.root); crown.root.visible = on; for (const k of ['doorL', 'doorR', 'funnel']) if (on) J[k].scale.setScalar(max(0.0001, 1 - m.grown * 1.2)); else if (k !== 'funnel') J[k].scale.setScalar(1);
-    if (!on) return;
-    const g = max(.02, m.grown);
-    crown.root.scale.set(lerp(.8, 1, g), g, lerp(.8, 1, g));
+    const J = golem.J, c = crown.J;
+    if (crown.root.parent !== J.house) J.house.add(crown.root);
+
     c.plateL.rotation.y = lerp(.12, 2.36, m.plates);
     c.plateR.rotation.y = -c.plateL.rotation.y;
     for (let i = 0; i < 6; i++) {
@@ -51,18 +51,21 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
       q.rotation.z = PIPES[i] * spread;
       q.scale.y = lerp(.5, 1.08, spread) * (1 + (calmly ? 0 : .022 * sin(now3 * 23 + i * 2)));
     }
-    crown.rack ||= c.teeth.position.clone(); c.teeth.position.copy(crown.rack); c.teeth.position.x -= (1 - m.teeth) * 0.91; c.teeth.position.y -= (1 - m.teeth) * 0.38;
+    c.teeth.position.copy(crown.rack); c.teeth.position.x -= (1 - m.teeth) * 0.91; c.teeth.position.y -= (1 - m.teeth) * 0.38;
   }
+
+  const truckPose = {};
   let now3 = 0, life2 = {}, life3 = {}, lastMode = '';
   function showSaw(golem, b, now, dt) {
     const J = golem.J, m = sawMotion(b, now, dt, life2), h = m.house, s = b.saw; shoulder ??= J.slewR.position.clone();
     crownOn(golem, m, b);
+    change.forge(golem,b);
     // The truck faces +X. Roll the boiler in the plane of the road.
     if (b.mode === 'stuck') J.house.rotateZ(-b.aim * h.lean);
     else J.house.quaternion.premultiply(Q.setFromAxisAngle(A.set(1, 0, 0), b.aim * h.lean));
     J.house.position.y += h.y - .03;
     J.jibL.rotation.x += m.log;
-    J.slewR.position.set(lerp(shoulder.x, -2.72, m.cast), shoulder.y - .53 * m.cast, shoulder.z);
+    J.slewR.position.set(lerp(J.slewR.position.x, -2.72, m.cast), shoulder.y - .53 * m.cast, shoulder.z);
 
     // Aim the telescoping jib in house space. Solve for the actual pulley
     // (7.5 along the boom, 2.9 above it), even as the boiler pitches.
@@ -102,6 +105,7 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
     f.root.rotation.set(0, 0, 0);
     f.J.clawL.rotation.z = .83 - .76 * m.grip;
     f.J.clawR.rotation.z = -f.J.clawL.rotation.z;
+    change.cast(golem,b,now);
     for (let i = 0; i < 2; i++) {
       const rope = sawRopes[i], offset = i ? .21 : -.21;
       rope.visible = true;
@@ -109,19 +113,20 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
       rope.position.x += offset;
     }
     // water, wood and sparks
-    const R = Math.random, out = s.y > -100, x = a.x, up = b.mode === 'rise' && s.y > -60 && s.y < 30; if (up) dust.spray(22, x, a.z, 4.4, 9); else if (out && b.mode !== 'stuck' && R() < 0.6) dust.spray(3, x, a.z, 4.2, 3);
+    road.x = a.x; road.y = a.y;
+    if (b.mode==='rise' || b.jammed) { embers.visible=false; embers.material.uniforms.k.value=0; return; }
+    const R = Math.random, out = s.y > -100, x = a.x; if (out && b.mode !== 'stuck' && R() < 0.6) dust.spray(3, x, a.z, 4.2, 3);
     if (b.mode === 'cutWarn') { const k = clamp01(1 - b.t / TUNE.boss.cutWarn); if (k > 0.25) dust.spray(2 + 9 * k, X(b.spot), 2.2, 1 + k, 1.6 + 3 * k); } if (b.mode === 'cut') { dust.spray(20, x, a.z, 4, 10); for (const q of [-1, 1]) dust.sparks(8, x + q * sqrt(max(0, 25 - a.y * a.y)), 0.1, 1, q, 0.8); }
     if (b.mode === 'roll') { dust.sparks(17, x - s.dir * 4.4, 0.1, 1, -s.dir); dust.spray(14, x, a.z, 4, 5); } if (b.mode === 'stuck' && lastMode === 'roll') { dust.sparks(60, x + s.dir * 3.6, 1.2, 1, -s.dir, 0.9); dust.sparks(30, x + s.dir * 3.6, 1.2, 1, s.dir, 0.7); }
     for (let i = 0; i < 6; i++) if (R() < 0.5 * m.spread) { crown.J['pipe' + i].localToWorld(A.set((R() - 0.5) * 0.5, [2.6, 3.11, 3.62, 3.62, 3.11, 2.6][i], 0.1)); dust.add({x: A.x, y: A.y, z: A.z, vx: (R() - 0.3) * 2, vy: 2 + R() * 3, g: -1, life: 0.5 + R() * 0.6, w: 0.03, l: 2.6, c: '#ff7a20', hot: 3.4}); }
     embers.material.uniforms.k.value = b.mode === 'cutWarn' ? clamp01((1 - b.t / TUNE.boss.cutWarn) * 1.6 - 0.35) : max(0, embers.material.uniforms.k.value - dt * 6); embers.visible = embers.material.uniforms.k.value > 0.01; embers.position.set(X(b.spot), 0.14, 0.2);
-    road.x = a.x; road.y = a.y;
   }
   function showRoad(b, dt, now) {
-    const cut = b.phase === 2 && b.sawOn && (road.on || b.mode !== 'rise' || b.saw.y > -40) || b.phase === 3 && !!b.claw; if (cut !== road.on) { road.on = cut; W.arena(cut); road.open = 0; } for (const r of rafts) r.g.visible = cut && !top3; if (!cut || top3) return;
+    const cut = b.phase === 2 && b.sawOn && (road.on || b.mode !== 'rise' || b.saw.y > -40) || b.phase === 3 && !!(b.claw || b.saw); if (cut !== road.on) { road.on = cut; W.arena(cut); road.open = 0; } for (const r of rafts) r.g.visible = cut && !top3; if (!cut || top3) return;
     road.open = min(1, road.open + dt * 0.8); const press = b.phase === 2 ? clamp01((road.y + 4) / 4) * (/^(cut|roll|stuck)$/.test(b.mode) ? 1 : 0.35) : 0, bx = X(b.x), side = i => i - round3(b); road.press = (road.press || 0) + (press - (road.press || 0)) * (1 - exp(-dt * 14));
     for (const r of rafts) {
-      let x = FROM + PITCH * (r.i + 0.5); if (b.phase === 3) { const j = r.i - mid(b), q = j >= 0 ? 1 : -1; x = bx + q * (DECK + 0.4 + PITCH * ((j >= 0 ? j : -j - 1) + 0.5)); }
-      r.x = b.phase === 3 ? r.x + (x - r.x) * (1 - exp(-dt * 5)) : x; r.cut.scale.x = lerp(1.144, LONG, road.open); const d = road.x - r.x, near = road.press * clamp01(1 - (abs(d) - 6.4) / 3) * (abs(r.x - bx) < 5 ? 0.12 : 1), quiet = calmly ? 0 : 1; r.tilt = 0.11 * Math.tanh(d / 1.6) * near + 0.006 * sin(now * 1.7 + r.i * 2) * quiet; r.up = 0.3 * near + 0.025 * sin(now * 1.3 + r.i) * quiet; r.g.position.set(r.x, r.up - sink, 0); r.g.rotation.z = r.tilt; r.r.visible = true;
+      let x = FROM + PITCH * (r.i + 0.5); if (b.claw) { const j = r.i - mid(b), q = j >= 0 ? 1 : -1; x = bx + q * (DECK + 0.4 + PITCH * ((j >= 0 ? j : -j - 1) + 0.5)); }
+      r.x = b.mode === 'hoist' ? lerp(FROM + PITCH * (r.i + .5),x,smooth(.32,.89,TUNE.boss.hoist-b.t)) : x; r.cut.scale.x = lerp(1.144, LONG, road.open); const d = road.x - r.x, near = road.press * clamp01(1 - (abs(d) - 6.4) / 3) * (abs(r.x - bx) < 5 ? 0.12 : 1), quiet = calmly ? 0 : 1; r.tilt = 0.11 * Math.tanh(d / 1.6) * near + 0.006 * sin(now * 1.7 + r.i * 2) * quiet; r.up = 0.3 * near + 0.025 * sin(now * 1.3 + r.i) * quiet; r.g.position.set(r.x, r.up - sink, 0); r.g.rotation.z = r.tilt; r.r.visible = true;
     }
   }
   const mid = b => clamp(Math.round((X(b.x) - FROM) / PITCH), 1, COUNT - 1), round3 = mid;
@@ -135,6 +140,7 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
   const wave = new T.Mesh(new T.RingGeometry(0.62, 1, 90, 1).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {k: {value: 0}}, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float k;varying vec3 v;${NOISE}void main(){float r=length(v.xz),a=atan(v.z,v.x);float f=smoothstep(.62,.93,r)*smoothstep(1.,.96,r);float q=.55+.6*n(vec2(a*14.,r*9.-k*6.));gl_FragColor=vec4(vec3(.62,1.15,1.35)*q,f*(1.-k*k)*1.2);}`})); wave.visible = false; wave.layers.set(1); scene.add(wave);
   const key3 = new T.PointLight('#ff7a30', 0, 16, 1.5); key3.layers.enable(1); scene.add(key3);
   let sink = 0, top3 = false; // how far the land lies below
+  const change = changes(crown,saw,spider,sawRopes,slings,span,key3);
   const J = spider.J, rest = Object.fromEntries(spider.joints.map(j => [j.name, j.at])), world = new T.Quaternion();
   // Orient each link along its solved 3D vector, keeping the hinge facing
   // the camera. The foot cancels the link rotations so its aim is absolute.
@@ -215,15 +221,17 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
           J['bladeB' + i].rotation.z = .46 * g.open;
         }
       }
-      const doors = max(b.doors, m.doors || 0, m.limp); J.doorL.rotation.y = 2.19 * doors + 0.12; J.doorR.rotation.y = -J.doorL.rotation.y; J.fire.scale.set(1, (0.25 + 0.95 * doors + 0.06 * sin(now * 21) + 1.6 * m.limp) * m.fire, 1); J.fire.rotation.z = 0.12 * sin(now * 7) - o.rz * 0.5; J.fire.getWorldPosition(A); key3.position.set(A.x, A.y - 0.4, A.z + 3.4); key3.intensity = 18 + 46 * doors; if (R() < 0.35 + doors * 0.6) dust.add({x: A.x + (R() - 0.5) * 1.6, y: A.y + 1, z: A.z, vx: (R() - 0.5) * 2, vy: 3 + R() * 3, g: -2, life: 0.5 + R() * 0.7, w: 0.025, l: 2.6, c: '#ff7a20', hot: 3.4});
-      golem.fireAt = A.clone();
+      if (b.mode==='hoist') change.unfold(TUNE.boss.hoist-b.t);
+      const doors = max(b.doors, m.doors || 0, m.limp); J.doorL.rotation.y = 2.19 * doors + 0.12; J.doorR.rotation.y = -J.doorL.rotation.y; J.fire.scale.set(1, (0.25 + 0.95 * doors + 0.06 * sin(now * 21) + 1.6 * m.limp) * m.fire, 1); J.fire.rotation.z = 0.12 * sin(now * 7) - o.rz * 0.5; J.fire.getWorldPosition(A); key3.position.set(A.x, A.y - 0.4, A.z + 3.4); key3.intensity = 18 + 46 * doors; if (b.mode!=='hoist' && R() < 0.35 + doors * 0.6) dust.add({x: A.x + (R() - 0.5) * 1.6, y: A.y + 1, z: A.z, vx: (R() - 0.5) * 2, vy: 3 + R() * 3, g: -2, life: 0.5 + R() * 0.7, w: 0.025, l: 2.6, c: '#ff7a20', hot: 3.4});
+      golem.fireAt?.copy(A);
     } else key3.intensity = 0;
     // your raft hangs on four cables
     deck.root.visible = true;
     const j = !calmly && up > 0 ? m.deck * smooth(0, .3, up) : 0;
     const hung = up > 0 && !(b.mode === 'fallen' && b.crumble < .2);
     deck.root.position.set(bx, 0, 0); deck.root.rotation.z = j;
-    const pull = b.mode === 'hoist' ? smooth(.5, 1.1, TUNE.boss.hoist - b.t) : 1;
+    const pull = b.mode === 'hoist' ? smooth(.1,.8,TUNE.boss.hoist-b.t) : 1;
+    if (b.mode==='hoist') deck.root.position.y = -1.35*(1-smooth(0,.41,TUNE.boss.hoist-b.t));
     for (let i = 0; i < 4; i++) {
       const hook = deck.J['hook' + i], s = i % 2 ? 1 : -1;
       hook.position.y = -.51 + 21 * (1 - pull);
@@ -233,8 +241,8 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
       if (hung) span(cables[i], link.set(e.x + s * (i < 2 ? -1 : 2), 30, e.z), e);
     }
     const beams = smooth(0.32, 0.62, up); high.visible = up > 0.3 && beams > 0; high.position.x = bx; for (const g of rails) g.position.set(g.userData.x, 15.35 + (1 - beams) * 16, 0);
-    show(up > 0 && beams < 1 && root.visible, ...slings); if (slings[0].visible) for (const q of [-1, 1]) span(slings[(q + 1) / 2], root.localToWorld(V(q * 1.17, 2.9, 1.13)), V(root.position.x + q * 3, 32, -5));
-    const come = b.mode === 'fallen' ? smooth(0.5, 1, up) : smooth(0.35, 0.9, up); for (const l of logs3) { const x = X(hangX({side: l.side})), y = (CRANE.low + CRANE.log) * S + (1 - come) * 17, sway = calmly ? 0 : 0.012 * sin(now * 1.3 + l.side); l.g.visible = come > 0.02; show(come > 0.02, ...l.c); l.g.position.set(x, y, 0.6); l.g.rotation.set(0, 0.6, sway * come); for (const q of [-1, 1]) span(l.c[(q + 1) / 2], V(x + q * 0.22, y - 0.1, 0.6), V(x + q * 0.5, 32, -0.6)); }
+    change.suspend(up,beams);
+    const come = b.mode === 'fallen' ? smooth(0.5, 1, up) : smooth(0.35, 0.9, up); for (const l of logs3) { const x = X(hangX(l)), y = (CRANE.low + CRANE.log) * S + (1 - come) * 17, sway = calmly ? 0 : 0.012 * sin(now * 1.3 + l.side); l.g.visible = come > 0.02; show(come > 0.02, ...l.c); l.g.position.set(x, y, 0.6); l.g.rotation.set(0, 0.6, sway * come); for (let q=-1;q<=1;q+=2) span(l.c[(q + 1) / 2], B.set(x + q * 0.22, y - 0.1, 0.6), link.set(x + q * 0.5, 32, -0.6)); }
     // Haul against the two lines until release. From there ramAt owns
     // the entire arc, including the passage through the player's lane.
     const r = b.ram;
@@ -258,14 +266,13 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
     }
     // the claw's shadow grows under it as it is raised, and stands still when the blow is certain
     const c = b.claw, warn = b.mode === 'punchWarn' ? clamp01((1 - b.t / TUNE.boss.punchWarn) * 1.5) : 0; shade.material.uniforms.k.value = 0.62 * warn; shade.visible = warn > 0.02; shade.position.x = X(c.x); shade.scale.set(3.4 - 0.9 * warn, 1, 3);
-    if (b.mode !== lastMode) { if (b.mode === 'punch') { dust.burst(46, X(c.x), 0.3, 1, 8, ['#e8c49a', '#ffb060'], 1.3); } if (b.mode === 'hoist') dust.spray(120, bx, 1.5, 13, 7); if (b.mode === 'idle' && lastMode === 'sweep') dust.burst(40, bx, 1, 1.5, 8); }
-    if (b.mode === 'hoist' && up > 0.001 && up < 0.4) for (let i = 0; i < 12; i++) dust.add({x: bx + (R() - 0.5) * 25, y: -0.6, z: R() * 2.4, vx: 0, vy: -1, g: 9, life: 1, w: 0.03 + R() * 0.03, l: 4, c: '#7fd6e6', hot: 1.1, floor: -sink - 0.4});
+    if (b.mode !== lastMode) { if (b.mode === 'punch') { dust.burst(46, X(c.x), 0.3, 1, 8, ['#e8c49a', '#ffb060'], 1.3); } if (b.mode === 'idle' && lastMode === 'sweep') dust.burst(40, bx, 1, 1.5, 8); }
     if (b.mode === 'fallen') { const k = TUNE.boss.fall - b.crumble, w = clamp01((k - 1.7) / 1.3); wave.visible = k > 1.7 && w < 1; wave.material.uniforms.k.value = w; const e = 6 + 60 * (1 - (1 - w) ** 2); wave.position.set(bx, -112, -300); wave.scale.set(e, 1, e); } else wave.visible = false;
   }
 
   /* ---------- the way up and down ---------- */
   function lift(camera, b) {
-    const up = b.phase === 3 ? b.aloft || 0 : 0; sink = HIGH * smooth(0, 1, clamp01(up / 0.42) ** 1.6 * 1); top3 = up > 0.44; const veil = smooth(0.24, 0.4, up) * (1 - smooth(0.5, 0.72, up)); land.position.y = -sink; W.canal.lower(sink); land.visible = !top3;
+    const up = b.phase === 3 ? b.aloft || 0 : 0; sink = HIGH * smooth(0, 1, clamp01(up / 0.42) ** 1.6 * 1); top3 = up > 0.44; const veil = smooth(0.21, 0.43, up) * (1 - smooth(0.45, 0.68, up)); land.position.y = -sink; W.canal.lower(sink); land.visible = !top3;
     far.visible = top3; if (top3) { const slide = (1 - up) * 0.55; far.quaternion.copy(camera.quaternion); far.position.copy(camera.position).add(A.set(0, 0, -640).applyQuaternion(camera.quaternion)).add(B.set((X(b.x) - camera.position.x) * 3, 640 * 0.38 * -slide + (camera.position.y - 10.3) * -3, 0).applyQuaternion(camera.quaternion)); }
     curtain.visible = veil > 0.002; curtain.material.uniforms.k.value = veil; curtain.material.uniforms.d.value = up * 14; curtain.position.set(camera.position.x, 4, -7);
     return up;
@@ -278,13 +285,36 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
     // floor under someone at x (px): the rafts bob
     floor(x) { if (!road.on || sink > 0 || boss.phase !== 2) return 0; const r = rafts.find(r => abs(X(x) - r.x) < PITCH / 2); return r ? r.up + Math.tan(r.tilt) * (X(x) - r.x) : 0; },
     // what poseCrane draws in part three: the truck alone, pushed aside
-    truck(b) { if (b.phase !== 3 || !b.claw) return b; const t = b.mode === 'hoist' ? TUNE.boss.hoist - b.t : 9, dir = Math.sign(b.wasX - b.x) || 1, to = b.x + dir * 380, k = smooth(0.1, 1.1, t); const x = lerp(b.wasX, abs(b.wasX - b.x) > 380 ? b.wasX : to, k); return {...b, x, step: x, mode: 'idle', phase: 3, t: 9, doors: 0, open: false, arm: false, lift: 0, flash: 0}; },
+    truck(b,golem) {
+      change.reset();
+      if (!b.claw) golem.J.house.scale.setScalar(1);
+      if (shoulder) {
+        golem.J.slewR.position.copy(shoulder);
+        golem.J.jibR.scale.z = 1;
+        golem.J.doorL.scale.setScalar(1);
+        golem.J.doorR.scale.setScalar(1);
+      }
+      if (b.phase !== 3 || !b.claw) return b;
+      const t = b.mode === 'hoist' ? TUNE.boss.hoist - b.t : 9, dir = Math.sign(b.wasX - b.x) || 1, to = b.x + dir * 380, k = smooth(0.1, 1.1, t); const x = lerp(b.wasX, abs(b.wasX - b.x) > 380 ? b.wasX : to, k); Object.assign(truckPose,b);
+      truckPose.x=x; truckPose.step=b.step+x-b.wasX; truckPose.mode='idle'; truckPose.t=9;
+      truckPose.doors=truckPose.lift=truckPose.flash=0; truckPose.open=truckPose.arm=false;
+      return truckPose; },
     update(golem, b, now, dt) {
       now3 = now; dt = min(dt, 0.1); const two = b.phase === 2 && !!b.saw, three = b.phase === 3 && !!b.claw;
-      if (two) showSaw(golem, b, now, dt); else { if (saw.root.visible || crown.root.visible) { show(false, saw.root, crown.root, embers, ...sawRopes); if (shoulder) { golem.J.slewR.position.copy(shoulder); golem.J.jibR.scale.z = 1; } life2 = {}; } if (golem.J.doorL.scale.x < 1) for (const k of ['doorL', 'doorR']) golem.J[k].scale.setScalar(1); }
+      if (deck.root.visible && !three) { life3 = {}; key3.intensity = 0; show(false, deck.root, spider.root, high, shade, wave, ram.g, ...cables, ...slings, ...ram.c, ...logs3.flatMap(l => [l.g, ...l.c])); ram.at = null; }
+      change.wind(golem,b);
+      const release = b.phase===3 && b.mode==='roar' && b.saw;
+      if (release) {
+        showSaw(golem,change.struck(b),now,0);
+        change.release(golem,b,now);
+        behindRoad(spider.behind.value);
+      } else if (two) showSaw(golem, b, now, dt);
+      else if (life2.pose) {
+        show(false, saw.root, crown.root, embers, ...sawRopes);
+        life2 = {};
+      }
       showRoad(b, dt, now);
       if (three) { showSpider(golem, b, now, dt); golem.J.house.scale.setScalar(0.0001); show(false, golem.big.root, golem.free.root, golem.timber, ...golem.ropes, golem.glow); golem.root.position.y -= sink; golem.coal.position.y -= sink; golem.root.visible = golem.coal.visible = !top3; for (const f of [spider]) behindRoad(f.behind.value); }
-      else if (deck.root.visible) { golem.J.house.scale.setScalar(1); life3 = {}; key3.intensity = 0; show(false, deck.root, spider.root, high, shade, wave, ram.g, ...cables, ...slings, ...ram.c, ...logs3.flatMap(l => [l.g, ...l.c])); ram.at = null; }
-      if (two) for (const f of [saw, crown]) behindRoad(f.behind.value); for (const f of [crown, saw, spider]) { f.flash.w = golem.flash.w; f.hurt.value = golem.hurt.value; } dust.step(dt); lastMode = b.mode;
+      if (two || release) for (const f of [saw, crown]) behindRoad(f.behind.value); for (const f of [crown, saw, spider]) { f.flash.w = golem.flash.w; f.hurt.value = golem.hurt.value; } dust.step(dt); lastMode = b.mode;
     }};
 }

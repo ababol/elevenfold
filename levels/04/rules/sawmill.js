@@ -46,7 +46,8 @@ hitCore = function () {
   const T = TUNE.boss, b = boss, x = lifted() ? b.x : b.x + b.face * 44; b.hits++; b.taken++; b.flash = 0.35; b.shut = 0.12; if (b.phase === 3) b.push = 40; window.feel?.('core'); sfx.kill(); sfx.caught(); hit(0.12, 8); burst(x, GROUND_Y - CRANE.fire, ['#ffd766', '#fff3c0', '#ff8a3d'], 34, 220); burst(b.x, GROUND_Y - 235, ['#8d8798', '#5a4a44'], 12, 120);
   if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= T.perLift) { b.t = Math.min(b.t, 0.3); b.shut = 0.5; } return; }
   b.hits = 0; waves = []; rocks = []; flames = []; if (b.phase === 3) return bossFalls();
-  b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.mode = 'roar'; b.t = 1.4; b.turn = 0; b.open = false; shed(); say(b.x, GROUND_Y - 262, b.phase === 2 ? 'It wants its great saw!' : 'It reaches for your raft!', '#ffb0a0');
+  if (b.phase === 2) { b.jam = b.t; b.turnOver = b.aim; b.sawOn = false; }
+  b.phase++; each(() => { p.safe = Math.max(p.safe,.2); p.hp = Math.min(K.maxHp, p.hp + 1); }); b.mode = 'roar'; b.t = b.phase === 3 ? T.unbolt : 1.4; b.turn = 0; b.open = false; shed(); say(b.x, GROUND_Y - 262, b.phase === 2 ? 'It wants its great saw!' : 'It reaches for your raft!', '#ffb0a0');
 };
 bossFalls = function () {
   window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; const b = boss; b.mode = 'fallen'; b.crumble = 1.8; b.open = true; b.offAt = b.x; shed(); each(() => { if (p.on?.boss) toss(); });
