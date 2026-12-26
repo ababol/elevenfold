@@ -67,5 +67,5 @@ export function createStickers({renderer, scene, camera, sun, lights}) {
     let n = 0; for (const [a, c] of cards) { const p = a.root.position; at.setXYZ(n, p.x, p.y, p.z); box.setXYZW(n, ...c.box); uv.setXYZW(n, ...c.uv); n++; a.root.visible = false; away.push(a); } geo.instanceCount = n; for (const b of all) { b.clearUpdateRanges(); b.addUpdateRange(0, n * b.itemSize); b.needsUpdate = true; } body.visible = glow.visible = n > 0;
   }
   const done = () => { for (const a of away) a.root.visible = true; away = []; body.visible = glow.visible = false; };
-  return {plan, slow, waits, paid, shoot, done, cards, album, sheet, get on() { return on; }};
+  return {body, plan, slow, waits, paid, shoot, done, cards, album, sheet, get on() { return on; }};
 }
