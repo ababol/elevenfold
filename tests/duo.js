@@ -11,13 +11,14 @@ exports.duo = async (folder, {jump = '', late = 0, loss = 0, size = [960, 540], 
   const open = async (name, [width, height], phone) => {
     const b = await pw.chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required']}), c = await b.newContext({viewport: {width, height}, hasTouch: phone, isMobile: phone, ...(phone && {deviceScaleFactor: 1})}), p = await c.newPage();
     p.on('pageerror', e => { bad.push(name + ' ' + e.stack.slice(0, 500)); console.log(name, 'ERROR', e.stack.slice(0, 500)); }); p.on('console', m => /error|warning/.test(m.type()) && !/GPU stall|swiftshader|fallback|ERR_FAILED/i.test(m.text()) && console.log(name, m.text().slice(0, 300)));
-    await p.addInitScript(([late, loss, port, more]) => {
+    await p.addInitScript(([late, loss, port]) => {
       window.KEEP = true; if (late || loss) { const send = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { if (this.label === 'fast' && Math.random() * 100 < loss) return; setTimeout(() => { try { send.call(this, d); } catch {} }, late * (this.label === 'fast' ? 0.8 + Math.random() * 0.5 : 1)); }; }
-      window.ELEVENFOLD_SERVERS = {meeting: {host: '127.0.0.1', port, path: '/', secure: false}, ice: []}; try { localStorage.setItem('elevenfold-opening', '1'); } catch {} if (more) (0, eval)(more);
-    }, [late, loss, P2, more]);
+      window.ELEVENFOLD_SERVERS = {meeting: {host: '127.0.0.1', port, path: '/', secure: false}, ice: []}; try { localStorage.setItem('elevenfold-opening', '1'); } catch {}
+      const real = performance.now.bind(performance); window.CLOCK = null; performance.now = () => CLOCK ?? real(); // CLOCK: a time of our own, for films
+    }, [late, loss, P2]);
     await p.route('**/fonts.g*/**', r => r.abort());
-    /** the game without its picture: a beat of our own, so that a slow computer doesn't slow the game down. window.bot() may press keys */
-    p.load = async u => { await p.goto(u); await p.waitForFunction('window.coop && window.menu?.mode', null, {timeout: 120000}); await p.evaluate(() => { let was = performance.now(); auto = false; setInterval(() => { const t = performance.now(), dt = Math.min(0.2, (t - was) / 1000); was = t; if (window.auto) return; if (coop.on) coop.frame(dt); window.bot?.(); }, 8); }); };
+    /** the game without its picture: a beat of our own, so that a slow computer doesn't slow the game down. window.bot() may press keys. more: code that runs in both, for scenes of our own (JUMPS.push) */
+    p.load = async u => { await p.goto(u); await p.waitForFunction('window.coop && window.menu?.mode', null, {timeout: 120000}); await p.evaluate(() => { let was = performance.now(); auto = false; setInterval(() => { const t = performance.now(), dt = Math.min(0.2, (t - was) / 1000); was = t; if (window.auto) return; if (window.CLOCK !== null) return; if (coop.on) coop.frame(dt); window.bot?.(); }, 8); }); if (more) await p.evaluate(more); };
     p.b = b; await p.load(`http://localhost:${P1}/`); return p;
   };
   const [A, B] = await Promise.all([open('A', size, false), open('B', sizeB, phoneB)]);

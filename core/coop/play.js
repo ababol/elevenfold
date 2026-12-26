@@ -58,7 +58,7 @@ export function createCoop({menu, begun, over, alone}) {
   let mended = -9; function repair(t) { // should never happen: both worlds are no longer the same. The host's counts
     if (performance.now() - mended < 3000) return; mended = performance.now(); console.warn('The two worlds differed at', t); window.drifts = (window.drifts || 0) + 1; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine});
   }
-  function start(o) { age++; const g = {fingers: o.fingers, seed: Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
+  function start(o) { age++; const g = {fingers: o.fingers, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
   function begin(g, whole) {
     game = g; mine = false; for (const d of downs) d.clear(); queue[0] = []; queue[1] = []; late = []; owed = 0; two.start({seed: g.seed, me, jump: g.jump, fingers: g.fingers, leash: g.leash || 0}); if (whole) { world.unpack(whole.world); two.show(); }
     if (mode === 'online') { sync = createSync({me, send: m => line?.key(m), drift: t => me === 0 ? repair(t) : line?.tell({drift: t})}); sync.begin(whole ? whole.at : 0, age); } close(); begun(!!whole);
@@ -89,7 +89,7 @@ export function createCoop({menu, begun, over, alone}) {
   let beats = null; function beat() { if (!beats) try { const w = beats = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], {type: 'text/javascript'}))); let was = 0; w.onmessage = () => { const t = performance.now(); if (document.hidden && mode === 'online' && window.auto) frame(Math.min(0.12, (t - was) / 1000)); was = t; }; } catch (e) { console.warn('No beat in the background', e); } }
 
   const api = {
-    jump: '', open, frame, leave, get on() { return playing(); }, get shared() { return mode === 'shared'; }, get mode() { return mode; }, get sync() { return sync; }, get line() { return line; }, get waits() { return waits(); },
+    jump: '', seed: null, open, frame, leave, get on() { return playing(); }, get shared() { return mode === 'shared'; }, get mode() { return mode; }, get sync() { return sync; }, get line() { return line; }, get waits() { return waits(); },
     /** a key of the game goes down or up. True when it was one of ours */
     press(code) { const [i, k] = whose(code); if (!two.KEYS.includes(k)) return false; if (state === 'ending') put(i, '='); if (!downs[i].has(k)) { downs[i].add(k); put(i, '+' + k); } return true; },
     release(code) { const [i, k] = whose(code); if (downs[i].delete(k)) put(i, '-' + k); },

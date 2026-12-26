@@ -64,7 +64,7 @@ export function newPerson(name, friend = false) { // friend: the second Sella, w
     fresh = false;
   }
   const flash = {w: 0}; let lines = true;
-  const me = {root, J, flash, look, own, blinks: true, get yaw() { return f.yaw; }, set yaw(v) { f.yaw = v; }, rest() { fresh = true; },
+  const me = {root, J, friend, flash, look, own, blinks: true, get yaw() { return f.yaw; }, set yaw(v) { f.yaw = v; }, rest() { fresh = true; },
     update(dt, s) { // own.tool: how far the tool tips up while standing or walking; toolWork, toolSwing, toolGuard: while digging, hammering and guarding
       const to = s.mode === 'work' ? own.toolWork || 0 : s.mode === 'swing' ? (own.toolSwing || 0) + (s.axe ? 0 : wrist3(s)) : s.mode === 'slash' ? 0 : s.mode === 'guard' ? -(own.toolGuard ?? 0) : -(own.tool || 0); tip += (to - tip) * (1 - Math.exp(-dt * (s.mode === 'swing' ? 45 : 12))); moveBody(dt, s); J.tool.rotation.x = tip;
       if (own.shield && s.mode === 'cheer') { J.armL.rotation.set(-1, 0, .35); J.foreL.rotation.set(-.35, 0, 0); } // both arms up would push the shield through the head
