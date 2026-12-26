@@ -41,10 +41,10 @@ function hitCore(n = 1) { // an arrow out of a bubble counts twice
   boss.phase++; boss.arm = boss.phase < 3; boss.lostAt = boss.x; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.zone = null; boss.mode = boss.phase === 3 ? 'rise' : 'roar'; boss.t = boss.phase === 3 ? T.rise : T.crack; boss.turn = 0; boss.dizzy = 0; shed(); if (boss.phase === 2) say(boss.x, boss.y - 200, 'Its shell cracks!', '#ffb0a0');
 }
 function bossFalls() {
-  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.zone = null; boss.crumble = isle.on ? 3 : 2; shed(); for (const s of shots) s.gone = true; if (!isle.on) wayOut();
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.zone = null; boss.crumble = isle.on ? TUNE.boss.descent : 0; shed(); for (const s of shots) s.gone = true; if (!isle.on) { wayOut(); gate.open = true; }
 }
-function wayOut() { // the giant bubble has set the arena down again: its arms let go of the wreck that lay on the lift, a diving bell on a chain, on the road just past it. No steps to climb here.
-  const x = Math.min(Math.max(boss.x + 190, p.x + 140), WORLD.max - 120);
+function wayOut() { // The bell hangs where the Nautilus sat, level with the road.
+  const x = Math.min(boss.x, WORLD.max - 120);
   gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 190, y: 120, q: BEST}); dropCoins(x - 170, 130, 12);
 }
 function setIsle(on) { // the edge of the sand is clear of the trench
@@ -83,11 +83,17 @@ function rollOver() { // the shell rolls past her: dodge through it, or be out o
 }
 function onShell(dt) { const b = boss; b.onTop = p.on?.boss && p.y < b.y - NAUT.top + 4 ? b.onTop + dt : 0; if (b.onTop > TUNE.boss.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; } }
 function stepBoss(dt) {
-  if (!dt && (boss.mode === 'rise' || boss.mode === 'roar')) return;
+  if (!dt && (boss.mode === 'fallen' && !gate?.open || boss.mode === 'rise' || boss.mode === 'roar')) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.again = Math.max(0, (b.again || 0) - dt); if (b.toss && !b.again) { b.toss = false; if (p.on?.boss) throwOff(); } b.slammed = Math.max(0, b.slammed - dt); b.slapped = Math.max(0, b.slapped - dt); b.t -= dt;
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode === 'roam' && b.t <= 0) { b.t = 4 + Math.random() * 3; } return; }
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); isle.t += dt; if (isle.on) p.x = clamp(p.x, isle.x - isle.half, isle.x + isle.half); if (!b.crumble) { if (isle.on) setIsle(false); if (!gate) wayOut(); gate.open = true; } if (b.crumble > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 200, 312 - Math.random() * 150 * b.crumble / 2, ['#fff0e3', '#7a55d8', '#ffbd5b', '#fff'], 4, 80);
+    b.crumble = Math.max(0, b.crumble - dt); isle.t += dt;
+    if (isle.on) {
+      each(() => { p.x = clamp(p.x, isle.x - isle.half, isle.x + isle.half); });
+      if (b.crumble <= T.descent - 2.1) setIsle(false);
+    }
+    if (!gate && b.crumble <= T.descent - 3) wayOut();
+    if (!b.crumble && !gate.open) { gate.open = true; isle.t = 0; }
     if (gate) climbOut(); return;
   }
   b.away = Math.abs(p.x - b.x) > 760 ? b.away + dt : inCity() ? b.away + dt / 2 : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Old Nautilus lost sight of you'); return calmBoss(b.x); }

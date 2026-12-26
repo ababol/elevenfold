@@ -41,7 +41,7 @@ TROOPS.kip.hp = 4;
 TUNE.boss = {
   gap: [0.9, 0.9, 0.55], crawl: [44, 54, 54], come: [112, 0, 150], near: [150, 0, 186], // per part: the pause between attacks, how fast it moves, how fast it comes close before it strikes, how close
   slapWarn: 0.97, tuckWarn: 1.1, slamWarn: 1.4, // the moment of the blow in Astra's moves (view/boss-moves.js)
-  down: 3.2, stuck: 3.7, free: 0.9, roll: 1.9, dizzy: 3.6, crack: 4.2, rise: 4.9, swap: 3.65,
+  down: 3.2, stuck: 3.7, free: 0.9, roll: 1.9, dizzy: 3.6, crack: 4.2, rise: 4.9, descent: 4.8, swap: 3.65,
   shellShut: 0, again: 0.4, // every arrow that reaches the open hole counts, however quick (Arnaud, 2026-12-24)
   bubble: 0.42, // seconds between two bubbles of the fight
   arrowHold: [12, 8, 6], sight: 400, topTime: 4, flinch: 0.3, wallShare: 0.25, losesYou: 6, waveSpeed: 285, waveReach: 560, rockGravity: 500, fireLife: 2.6};

@@ -55,7 +55,7 @@ export const openTitle = o => springTitle({...o, spring3: spring});
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, land, crowd, halo, seen, behindRoad, quality3, sun, sky, sky3, mixed, shared} = o; for (const n in TONED) tone(n, TONED[n]);
-  let hour = null, golem = null, isle3 = null, lift = null; const zone3 = redZone(scene), doors = [];
+  let hour = null, golem = null, isle3 = null; const zone3 = redZone(scene), doors = [];
 
   /* ---------- springs, bubbles, portals, arrows in a bubble ---------- */
   const bubbles3 = makeBubbles(scene, {spring, uTime: shared.uTime});
@@ -65,19 +65,13 @@ export function createLevel(o) {
     beam.position.set(0, 7.5, 0); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5); h.position.set(-0.3, 1.9, -1); g.add(f.root, beam, sheet, h); g.userData = {f, h}; return g; }, 2);
   const FREED = new T.Color(2.6, 1.0, 0.25), trails = new WeakMap();
 
-  /* ---------- the diving bell on its chain, the way to the next floor: it comes down when the arms let go, and lights up ---------- */
-  function showLift(dt) {
-    if (gate && !lift) { lift = figure('way-out'); lift.open = 0; lift.halo = halo('#ffd08a', 7); lift.halo.position.set(0, 2.2, 0.6); lift.root.add(lift.halo); scene.add(lift.root); } if (!lift) return;
-    lift.root.visible = !!gate && seen(gate.x, 60); if (!gate) { lift.open = 0; return; }
-    lift.open += ((gate.open ? 1 : 0) - lift.open) * (1 - Math.exp(-dt * 2.2)); const down = smooth(0, 1, (1.9 - boss.crumble) / 1.8); lift.root.position.set(X(gate.x), 11 * (1 - down) ** 2, -0.5); lift.root.rotation.z = (1 - down) * 0.12 * Math.sin(now * 3);
-    for (const [n, e] of [['L', 1], ['R', -1]]) if (lift.J['door' + n]) lift.J['door' + n].rotation.y = e * 1.58 * smooth(0, 1, lift.open); lift.halo.visible = lift.open > 0.05; lift.halo.scale.setScalar(6 * lift.open);
-  }
   return {
     view: inFrame,
     boss(dt) {
-      const b = boss, near = seen(b.x, 60) || b.mode === 'rise' || b.mode === 'roar' && b.phase === 2; zone3(b.zone, dt, isle.on); showLift(dt);
+      const b = boss, near = seen(b.x, 60) || b.mode === 'fallen' && (b.crumble > 0 || gate && seen(gate.x, 60)) || b.mode === 'rise' || b.mode === 'roar' && b.phase === 2; zone3(b.zone, dt, isle.on);
       if (near && !isle3 && have('boss-3') && have('torn-island')) { isle3 = makeIsle({scene, W, land, vents:bubbles3.sets, actors:o.actors, camera, renderer, shared, halo, still: o.still, lights: o.lights, sun, sky, behindRoad, hour: () => hour, get golem() { return golem; }}); isle3.build(); renderer.compileAsync(isle3.root, camera, scene).catch(() => {}); }
       if (near && !golem && have('boss')) { golem = nautilus(); prepareChange(golem); golem.glow = halo('#ffb04a', 3.4); golem.glow.renderOrder = 8; scene.add(golem.root, golem.glow); } if (!golem) return; golem.root.visible = near;
+      if (isle3?.ending(b, now, near)) { golem.root.visible = golem.glow.visible = false; return; }
       const morph = (near || golem.changing) && changing(golem, b, now, isle3?.bare);
       isle3?.poseBare(b, now, dt);
       if (near) {
@@ -89,7 +83,9 @@ export function createLevel(o) {
       golem.glow.visible = near && golem.open; // it shines only while it can be hurt
     },
     // The giant bubble: for one picture the trench is put aside and the arena drawn instead.
-    staged(dt, now, actors) { const u = screen.last.uniforms; u.apart_.value.y *= 0.55; /* the sea is blue by itself */ if (state === 'ending' && ending < 1.2) u.white.value = clamp01(ending / 1.2); if (!isle3) return; isle3.stage(dt, land, actors, boss, now); if (state === 'play') u.white.value = Math.max(u.white.value, isle3.white); },
+    staged(dt, now, actors) { const u = screen.last.uniforms; u.apart_.value.y *= 0.55; /* the sea is blue by itself */ if (state === 'ending' && ending < 1.2) u.white.value = clamp01(ending / 1.2); // A direct island start can still have the title fade over the killing blow.
+      if (state === 'play' && isle.on && boss.mode !== 'rise') u.white.value = 0;
+      if (!isle3) return; isle3.stage(dt, land, actors, boss, now); },
     unstage() { isle3?.unstage(); },
     rifts(list) { portals(list, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(f.axis, o.still ? 0 : now * 1.6); f.J.core?.scale.setScalar(1.08 + 0.08 * Math.sin(now * 4)); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     // An arrow a bubble holds is drawn large with a bright edge; one that a bubble let go burns until it hits. All others look as in every level.
