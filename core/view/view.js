@@ -49,14 +49,15 @@ let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* la
 // Phones: everything is prepared behind the loading bar, so that nothing stops the game when it is first seen. New models that are neither in the scene nor in a crowd: add their names to WARM.
 let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
   const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
-  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights], extra: [worn, () => ways3.prepare(WAY.home), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts]});
+  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts]});
 };
 const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
+let all3 = null; export const prepareTitle = () => all3?.run(breath); // the title screen has things of its own
 export async function prepare3() {
   if (!PHONE) return; const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
   const files = [...REST, ...AREA_MODELS], look = setInterval(() => tell(0.3 * files.filter(have).length / files.length), 250);
   const here = await Promise.race([rest.then(() => elfReady).then(() => true, () => true), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); clearInterval(look); window.prepared = here; if (!here) return late(); // a slow line: play with what is there, the rest is prepared while playing
-  const all = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
+  const all = all3 = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
   const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x); // then the whole road is really drawn, piece by piece, and the city also at night
   for (const [i, x] of places.entries()) { const was = {x: p.x, cam, state, light: clock.light}; p.x = x; cam = x - VIEW.w / 2; state = 'play'; if (!i) clock.light = 2; views.snap = true; try { draw3(0, false); } finally { p.x = was.x; cam = was.cam; state = was.state; clock.light = was.light; } tell(0.8 + 0.15 * (i + 1) / places.length); await breath(); }
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;

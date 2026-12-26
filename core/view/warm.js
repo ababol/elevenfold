@@ -4,7 +4,7 @@
 //   await warm3.run(pause, tell)   everything, as fast as it goes: pause() lets the page breathe, tell(0 to 1) how far it is
 //   warm3.step()                   before each picture, for what came too late for that: one thing at a time
 import * as T from 'three';
-const LAYER = 7, EVERY = 150, WAIT = 1500, PIECE = 12; // EVERY: ms from one to the next while playing; WAIT: ms a program gets to be finished; PIECE: ms of work between two pauses behind the loading bar
+const LAYER = 7, EVERY = 150, WAIT = 1500, PIECE = 12, AHEAD = window.AHEAD || 4; // EVERY: ms from one to the next while playing; WAIT: ms a program gets to be finished; PIECE: ms of work between two pauses behind the loading bar; AHEAD: programs ordered at once (all of them at once kept Safari's engine still for 4 s)
 export function createWarm({renderer, scene, target, lights, extra}) {
   const cam = new T.PerspectiveCamera(30, 2, 0.5, 900), queue = [], ordered = [], done = new Set(), seen = new Set(); cam.layers.set(LAYER); for (const l of lights) l.layers.enable(LAYER);
   const program = m => renderer.properties.get(m).currentProgram, box = new T.Group(); box.name = 'warm'; scene.add(box);
@@ -23,10 +23,10 @@ export function createWarm({renderer, scene, target, lights, extra}) {
   return {left: () => +!looked + making.length + queue.length + ordered.length,
     async run(pause, tell = () => {}) { // may run again: only what is new since then
       collect(scene); let t = performance.now(); const breathe = async () => { if (performance.now() - t > PIECE) { await pause(); t = performance.now(); } };
-      while (making.length) { make(); await breathe(); } const plain = [], own = [];
-      for (const o of queue.splice(0)) { const q = standIn(o), p = order(q); if (p && !done.has(p)) { done.add(p); own.push([q, p]); } else plain.push(q); await breathe(); } // all programs are ordered first: the browser may work on several at once
-      const all = own.length * 3 + plain.length; let n = 0, begun = performance.now(); if (!all) return;
-      for (const [q, p] of own) { while (!p.isReady() && performance.now() - begun < WAIT * 4) await pause(); draw([q], true); tell((n += 3) / all); await pause(); t = begun = performance.now(); }
+      while (making.length) { make(); await breathe(); } const plain = [], own = [], all = queue.length; let n = 0; if (!all) return;
+      const finish = async () => { const [q, p] = own.shift(), begun = performance.now(); while (!p.isReady() && performance.now() - begun < WAIT * 4) await pause(); draw([q], true); tell(++n / all); await pause(); t = performance.now(); };
+      for (const o of queue.splice(0)) { const q = standIn(o), p = order(q); if (p && !done.has(p)) { done.add(p); own.push([q, p]); if (own.length >= AHEAD) await finish(); } else plain.push(q); await breathe(); }
+      while (own.length) await finish();
       while (plain.length) { const some = plain.splice(0, 6); draw(some, true); tell((n += some.length) / all); await breathe(); }
     },
     step() {
