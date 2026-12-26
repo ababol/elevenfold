@@ -2,7 +2,8 @@
 // Every level brings: GOLEM (its measures), TUNE.boss, LEVEL.hits (how many hits each part takes) and its own versions of the functions under "What a level's boss replaces".
 const awake = () => boss.mode !== 'roam' && boss.mode !== 'fallen';
 // How badly it is hurt, 0 to 1. The view shows it as glowing cracks.
-const bossHurt = () => boss.mode === 'fallen' ? 1 : (LEVEL.hits.slice(0, boss.phase - 1).reduce((n, k) => n + k, 0) + boss.hits) / LEVEL.hits.reduce((n, k) => n + k, 0);
+const bossFell = () => boss.mode === 'fallen' || boss.mode === 'burst'; // beaten for good; 'burst': it still sinks down with the ground it stands on (level 2)
+const bossHurt = () => bossFell() ? 1 : (LEVEL.hits.slice(0, boss.phase - 1).reduce((n, k) => n + k, 0) + boss.hits) / LEVEL.hits.reduce((n, k) => n + k, 0);
 function throwOff() { p.vy = -260; p.vx = -290; p.thrown = 0.8; p.drop = 0.95; p.bounce = true; p.dodge = 0; p.jumps = 1 + K.jumps; p.airDodge = 1 + K.airDodges; } // she keeps her second jump and her dodge (Arnaud, 2026-12-24: "dont prevent double jump")
 
 /* ---------- what a level's boss replaces, by writing a function of the same name in its own rules ---------- */
