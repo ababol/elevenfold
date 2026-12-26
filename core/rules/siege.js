@@ -33,7 +33,7 @@ function siegeAim() {
   return best;
 }
 function throwStone(x, lit) {
-  const x0 = stand.x + SIEGE.hand[0], y0 = GROUND_Y - SIEGE.hand[1], t = 1.2 + Math.abs(x - x0) / 1000, g = 430; stones.push({x: x0, y: y0, vx: (x - x0) / t, vy: (GROUND_Y - 6 - y0 - 0.5 * g * t * t) / t, g, lit, age: 0});
+  const x0 = stand.x + SIEGE.hand[0], y0 = GROUND_Y - SIEGE.hand[1], t = 1.2 + Math.abs(x - x0) / 1000, g = 430; stones.push({x: x0, y: y0, vx: (x - x0) / t, vy: (standAt(x) - 6 - y0 - 0.5 * g * t * t) / t, g, lit, age: 0});
 }
 function stepStand(dt) {
   for (const q of downed) q.age += dt; downed = downed.filter(q => q.age < 3.4);
@@ -51,24 +51,24 @@ function stepStand(dt) {
   }
   for (const h of hits) h.age += dt; hits = hits.filter(h => h.age < 0.9);
   for (const s of stones) {
-    s.age += dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.y < GROUND_Y - 8) continue; s.gone = true;
-    for (const m of [...mobs]) if (!m.dead && Math.abs(m.x - s.x) < SIEGE.blast[s.lit ? 1 : 0] + MOBS[m.kind].hw && m.y > GROUND_Y - 70) damage(m, SIEGE.dmg, s.x);
+    s.age += dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.y < standAt(s.x) - 8) continue; s.gone = true;
+    for (const m of [...mobs]) if (!m.dead && Math.abs(m.x - s.x) < SIEGE.blast[s.lit ? 1 : 0] + MOBS[m.kind].hw && m.y > standAt(m.x) - 70) damage(m, SIEGE.dmg, s.x);
     (s.lit ? fires : hits).push({x: s.x, age: 0});
   }
   stones = stones.filter(s => !s.gone);
-  for (const f of fires) { f.age += dt; for (const m of mobs) if (!MOBS[m.kind].flies && Math.abs(m.x - f.x) < SIEGE.floor + MOBS[m.kind].hw * 0.5 && m.y > GROUND_Y - 30) { if (!(m.fire > 0)) m.bite = SIEGE.bite; m.fire = SIEGE.burn; } }
+  for (const f of fires) { f.age += dt; for (const m of mobs) if (!MOBS[m.kind].flies && Math.abs(m.x - f.x) < SIEGE.floor + MOBS[m.kind].hw * 0.5 && m.y > standAt(m.x) - 30) { if (!(m.fire > 0)) m.bite = SIEGE.bite; m.fire = SIEGE.burn; } }
   for (const m of [...mobs]) if (m.fire > 0) { m.fire -= dt; if ((m.bite -= dt) <= 0) { m.bite = SIEGE.bite; damage(m, 1, m.x); } }
   fires = fires.filter(f => f.age < SIEGE.fire);
 }
 // It waits behind the front wall, or behind you. When monsters come, it rides out through them once, strikes a few, turns and rides back.
 function stepRider(u, dt, T) {
-  u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.y = GROUND_Y; u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
+  u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.y = standAt(u.x, u); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
   const post = u.follow ? p.x - p.face * (70 + u.place * 52) : Math.max(60, front(1) - 96 - u.place * 60); if (gate && u.follow) return waitBelow(u, dt, T);
   if (u.hp <= T.tired) u.tired = true; if (u.hp >= T.hp - 3) u.tired = false; if (u.calm > T.rest && u.hp < u.max && u.mode !== 'charge') { u.calm = 0; u.hp++; }
   const stop = nextRift() ? nextRift().x - 60 : Infinity;
   if (u.mode === 'charge') {
     const v = RIDER.charge * dt, was = u.x; u.x = Math.min(stop, u.x + u.face * v); u.run += v; if (u.strike > 0) u.strike -= dt;
-    for (const m of [...mobs]) if (!m.dead && u.struck.size < RIDER.hits && !u.struck.has(m) && m.y > GROUND_Y - 60 && (m.x - was) * u.face > -20 && (m.x - u.x) * u.face < 34 + MOBS[m.kind].hw) { u.struck.add(m); u.strike = 0.55; if (Math.random() < RIDER.back[MOBS[m.kind].wall > 3 ? 1 : 0]) hurtUnit(u, MOBS[m.kind].wall > 3 ? 2 : 1); damage(m, T.dmg, u.x, false, u); if (near(u.x)) sfx.slash(); if (u.hp <= 0) return; }
+    for (const m of [...mobs]) if (!m.dead && u.struck.size < RIDER.hits && !u.struck.has(m) && m.y > standAt(m.x) - 60 && (m.x - was) * u.face > -20 && (m.x - u.x) * u.face < 34 + MOBS[m.kind].hw) { u.struck.add(m); u.strike = 0.55; if (Math.random() < RIDER.back[MOBS[m.kind].wall > 3 ? 1 : 0]) hurtUnit(u, MOBS[m.kind].wall > 3 ? 2 : 1); damage(m, T.dmg, u.x, false, u); if (near(u.x)) sfx.slash(); if (u.hp <= 0) return; }
     if ((u.x - u.goal) * u.face >= 0 || u.x >= stop || u.struck.size >= RIDER.hits || u.t <= 0) { u.mode = 'go'; u.wait = RIDER.wait * (0.9 + Math.random() * 0.2); } return;
   }
   if (u.wait <= 0 && !u.tired && Math.abs(u.x - post) < 130) {

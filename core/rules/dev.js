@@ -59,5 +59,5 @@ function devJump(id) {
   // Everyone stands at their place already. With `army` the troops that follow you are right behind you.
   posts(); units.forEach((u, i) => { u.x = u.follow && j.army ? p.x - 40 - i * 9 : u.follow ? Math.min(p.x - 40, edge(1)) - i * 6 : u.post; u.mode = 'stand'; });
   j.more?.(); if (j.id === 'night1') units.forEach(u => { u.x = u.post; });
-  bits = []; window.hush = true; cam = p.x - VIEW.w / 2; shake = 0; freeze = 0; return true;
+  LEVEL.jumped?.(); p.y = standAt(p.x, p); bits = []; window.hush = true; cam = p.x - VIEW.w / 2; shake = 0; freeze = 0; return true;
 }

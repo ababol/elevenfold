@@ -32,12 +32,13 @@ A level never replaces a file of the core: the build stops if both have the same
 
 Optional, each explained where the core asks for it:
 
+- uneven ground: `floor(x)` gives the height of the ground at x, `stand(x, who)` where feet are held there, on the ground or afloat (`who`: the body that asks, if one does). The rules ask through `floorAt` and `standAt`; both may only read what the rules hold. Without them everything lies at `GROUND_Y`.
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page. Without `aim` she shoots at the lit heart as in level 1.
 - the picture: `barTop`, `leaving` (two lines when a floor is left)
 
-Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
+Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
 
 ## Two players
 

@@ -36,7 +36,7 @@ function stepHazards(dt) {
   LEVEL.hazards?.(dt);
   for (const w of waves) {
     w.x += w.d * TUNE.boss.waveSpeed * dt;
-    if (Math.abs(w.x - p.x) < 11 && p.y > GROUND_Y - 16) hurtPlayer(w.x);
+    if (Math.abs(w.x - p.x) < 11 && p.y > standAt(w.x) - 16) hurtPlayer(w.x);
     if (Math.abs(w.x - w.from) > TUNE.boss.waveReach || (w.d < 0 && town.walls.some(o => o.hp > 0 && o.x < w.from && w.x < o.x + 24 && w.x > o.x - 24))) w.gone = true;
   }
   for (const r of rocks) {
@@ -45,11 +45,11 @@ function stepHazards(dt) {
     if (a) { a.mode = 'loose'; a.vx *= -0.1; a.vy = -80; if (a.ghost) a.gone = true; r.gone = true; }
     else if (p.catching > 0 && d < TUNE.catchReach + K.catchReach + 8) { window.feel?.('parry'); p.catching = 0; r.gone = true; sfx.caught(); hit(0.06, 2); say(p.x, p.y - 50, 'Parry!', '#ffd766'); }
     else if (d < 22 && hurtPlayer(r.x)) r.gone = true;
-    else if (r.y > 304) r.gone = true;
+    else if (r.y > standAt(r.x) - 8) r.gone = true;
     if (r.gone && LEVEL.rockLands?.(r)) continue;
-    if (r.gone && r.fire) { burst(r.x, r.y, ['#ff7a3d', '#ffd766', '#5a3b3b'], 12, 110); if (r.y > 300) flames.push({x: r.x, t: TUNE.boss.fireLife}); if (near(r.x)) tone(120, 60, 0.14, 'triangle', 0.05); }
+    if (r.gone && r.fire) { burst(r.x, r.y, ['#ff7a3d', '#ffd766', '#5a3b3b'], 12, 110); if (r.y > standAt(r.x) - 12) flames.push({x: r.x, t: TUNE.boss.fireLife}); if (near(r.x)) tone(120, 60, 0.14, 'triangle', 0.05); }
     else if (r.gone) { burst(r.x, r.y, ['#c9c2cf', '#8d8798', '#5f5a6b'], 14, 130); tone(150, 60, 0.12, 'square', 0.05); }
   }
-  for (const f of flames) { if (f.wait > 0 && (f.wait -= dt) > 0) continue; f.t -= dt; if (Math.abs(f.x - p.x) < 15 && p.y > GROUND_Y - 20 && p.dodge <= 0) hurtPlayer(f.x); } // what it spat burns on the ground for a while
+  for (const f of flames) { if (f.wait > 0 && (f.wait -= dt) > 0) continue; f.t -= dt; if (Math.abs(f.x - p.x) < 15 && p.y > standAt(f.x) - 20 && p.dodge <= 0) hurtPlayer(f.x); } // what it spat burns on the ground for a while
   flames = flames.filter(f => f.t > 0); waves = waves.filter(w => !w.gone); rocks = rocks.filter(r => !r.gone);
 }

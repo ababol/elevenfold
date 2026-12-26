@@ -172,7 +172,7 @@ function stepFolk(dt) {
   stepCamp(dt); serve();
   for (const f of [...folk]) {
     if (f.bank && !f.wet) { f.bank = Math.max(0, f.bank - dt / 0.9); if (f.mode === 'fish') f.mode = 'stand'; } f.wet = false;
-    f.hurt = Math.max(0, f.hurt - dt); f.cheer = Math.max(0, f.cheer - dt);
+    f.y = standAt(f.x); f.hurt = Math.max(0, f.hurt - dt); f.cheer = Math.max(0, f.cheer - dt);
     if (f.home) { // back to the camp, where you can hire them again
       if (walkTo(f, camp.x + SEATS[freeSeat()], 105, dt)) { folk = folk.filter(o => o !== f); if (camp.guests.length < TUNE.campMost) joinCamp(f.look); } continue; }
     const shelter = (f.seed - 0.5) * 150, scared = !calm4work(f.x);
@@ -226,12 +226,12 @@ function earn(who, n) {
   if (more > 0) { who.coins = (who.coins || 0) + more; who.earned = 1.1; } return n - more;
 }
 // Whoever is hit out of their job or dies leaves the coins where they stood.
-function spill(who) { if (who.coins) dropCoins(who.x, (who.y ?? GROUND_Y) - 14, who.coins); who.coins = 0; }
+function spill(who) { if (who.coins) dropCoins(who.x, (who.y ?? standAt(who.x)) - 14, who.coins); who.coins = 0; }
 function stepCarried(dt) {
   for (const who of [...folk, ...units]) {
     if (who.earned > 0) who.earned -= dt;
-    if (!who.coins || state !== 'play' || Math.abs(p.x - who.x) > TUNE.carry.meet || p.y < GROUND_Y - 80) continue;
-    for (let i = 0; i < who.coins; i++) coins.push({x: who.x, y: (who.y ?? GROUND_Y) - 26, vx: (Math.random() - 0.5) * 90 + p.vx * 0.5, vy: -130 - Math.random() * 90, age: -i * 0.07, mine: true});
+    if (!who.coins || state !== 'play' || Math.abs(p.x - who.x) > TUNE.carry.meet || p.y < standAt(who.x) - 80) continue;
+    for (let i = 0; i < who.coins; i++) coins.push({x: who.x, y: (who.y ?? standAt(who.x)) - 26, vx: (Math.random() - 0.5) * 90 + p.vx * 0.5, vy: -130 - Math.random() * 90, age: -i * 0.07, mine: true});
     who.coins = 0;
   }
 }
@@ -258,7 +258,7 @@ function folkSpots(add, work) {
   }
   // Every tree up to the next portal can be cut (Arnaud, 2026-12-23: "we should"). Builders walk there by day only.
   for (const t of trees) if (!t.cut && t.x > 0 && !inTown(t.x, 60) && t.x < (nextRift()?.x ?? WORLD.max) - 120)
-    work('tree' + t.x, t.x, 'Cut this tree', TUNE.tree, 5, f => { t.cut = clock.day; earn(f, TUNE.wood); burst(t.x, 270, ['#7ccb4a', '#c98d45', '#fff'], 24, 130); }, {reach: 21, last: 30, tree: t});
+    work('tree' + t.x, t.x, 'Cut this tree', TUNE.tree, 5, f => { t.cut = clock.day; earn(f, TUNE.wood); burst(t.x, floorAt(t.x) - 42, ['#7ccb4a', '#c98d45', '#fff'], 24, 130); }, {reach: 21, last: 30, tree: t});
   for (const c of chests) if (!c.open) add(c.x, 'Open the chest', 0, () => {
     c.open = true; dropCoins(c.x, c.y, c.coins); chestLoot(c); sfx.loot(); burst(c.x, c.y - 14, [RARITY[c.q].color, '#ffd766', '#fff'], 20 + c.q * 10, 150);
   }, {y: c.y, first: 20});
