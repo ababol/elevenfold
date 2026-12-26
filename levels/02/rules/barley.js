@@ -44,7 +44,7 @@ hitCore = function () {
   b.hits = 0; rocks = []; waves = []; if (b.phase === 3) { freeReins(); return bossFalls(); }
   b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); rise(1.4); SCREAM.roar(); say(b.x, b.y - 200, b.phase === 2 ? 'Old Barley is angry!' : 'Old Barley is furious!', '#ffb0a0');
 };
-function rise(t) { freeReins(); boss.mode = 'roar'; boss.t = t; boss.kneel = 0; if (p.on?.boss) throwOff(); }
+function rise(t) { freeReins(); boss.mode = 'roar'; boss.t = t; boss.kneel = 0; each(() => { if (p.on?.boss) throwOff(); }); }
 function throwRock(i) { // sheaves torn from the field, three in a row
   const x = boss.x + boss.face * 90, y = boss.y - 110, goal = clamp(p.x + (i - 1) * 62, LEFT, WORLD.max), t = 1.1; rocks.push({x, y, goal, sheaf: true, vx: (goal - x) / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); tone(200, 90, 0.12, 'triangle', 0.09);
 }

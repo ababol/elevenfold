@@ -41,7 +41,7 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ## Two players
 
-`core/coop/` lets two people play any level together. Alone, none of it runs. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` the second Sella.
+`core/coop/` lets two people play any level together. Alone, none of it runs, and the title screen only offers "Play as two" in a build made with `--two`. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` the second Sella.
 
 `p` is always the player whose turn it is. The boss (`stepBoss`), what it throws (`stepHazards`, `LEVEL.hazards`) and `LEVEL.step` run twice in every step: with `dt = 0` for one player, then with the real `dt` for the one closest to the boss. `LEVEL.player` runs for each. What a level's rules have to respect:
 

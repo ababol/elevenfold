@@ -65,7 +65,7 @@ function mixMusic() {
 }
 
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
-const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, onPlay() { state = 'ready'; play(); menu.close(); if (intro.first()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()}, onJump(id) { // the developer menu, rules/dev.js
+const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, onPlay() { state = 'ready'; play(); menu.close(); if (intro.first()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); else { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,
