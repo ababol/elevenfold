@@ -22,6 +22,7 @@ import {banner as linen, swayBanners} from './recruit-banners.js';
 import {createPlot, createHints} from './plot.js';
 import {createChosen} from './chosen.js';
 import {createWays} from './ways.js';
+import {arrowMotion} from './temporal.js';
 import {Screen} from './screen.js';
 import {MODELS as AREA_MODELS, MIST, KEYS, weigh, plantAreas, glows} from './areas.js';
 import {openTitle} from './title.js';
@@ -37,7 +38,7 @@ import * as OWN from './level.js'; // what only this level has: its boss, its we
 const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
-const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
+const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(1792, 1792); sun.shadow.bias = -0.00032; sun.shadow.normalBias = 0.024; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
 const sky3 = (OWN.makeSky || makeSky)(renderer, shared), glowMat = (color, o = {}) => new T.MeshBasicMaterial({color, transparent: true, depthWrite: false, ...LIGHTEN, fog: false, ...o});
 const V = new T.Vector3(), D = new T.Object3D(), Cc = new T.Color(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- loading: what the first picture needs, then the rest while the player is in the menu ---------- */
@@ -178,7 +179,7 @@ const trail = c => { const t = new T.Mesh(trailGeo, trailMat(c)); t.position.x =
 // In front of the boss your arrows get a wide bright edge and are drawn larger: a thin red arrow is lost on its colours.
 const RIM = new T.ShaderMaterial({side: T.BackSide, uniforms: {}, vertexShader: 'void main(){vec4 m=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);m.xy+=n.xy*.055;m.z-=.12;gl_Position=projectionMatrix*m;}', fragmentShader: 'void main(){gl_FragColor=vec4(1.6,1.5,1.2,1.);}'});
 const brightRim = arrow => { const m = arrow.clone(); m.traverse(o => { if (o.isMesh) { o.material = RIM; o.castShadow = false; } }); return m; };
-const flying = {}; for (const k in ARROWS) flying[k] = crowd(() => { const g = new T.Group(), t = new T.Mesh(trailGeo, TRAILS[k]); t.position.x = -0.5; g.add(arrowModel(k), t); g.userData.t = t; if (k === 'mine' || k === 'friend') g.add(g.userData.rim = brightRim(g.children[0].children[0])); return g; }, 40);
+const flying = {}; for (const k in ARROWS) flying[k] = crowd(() => { const g = new T.Group(), t = new T.Mesh(trailGeo, TRAILS[k]); t.position.x = -0.5; g.add(arrowModel(k), t); arrowMotion(g.children[0]); g.userData.t = t; if (k === 'mine' || k === 'friend') g.add(g.userData.rim = brightRim(g.children[0].children[0])); return g; }, 40);
 const batch = (g, mat, max, shadow) => { const m = new T.InstancedMesh(g, mat, max); m.frustumCulled = false; m.castShadow = !!shadow; m.count = 0; scene.add(m); return m; };
 const flat3 = (name, max) => { const q = M[name].solid[0]; return batch(q, solid({tag: ''}), max, true); }, coins3 = flat3('coin', 120);
 const sparks = batch(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({fog: false}), 700), glassy = batch(new T.TetrahedronGeometry(1, 0), new T.MeshBasicMaterial({fog: false, transparent: true, opacity: 0.85}), 400);
@@ -193,6 +194,30 @@ const actors = new Map(), spare = {}, cards = PHONE ? createStickers({renderer, 
 let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
 function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; if (cards && !f.key && SMALL.test(key)) { if (f.update) cards.slow(f); f.small = true; f.quick = key.startsWith('foe') ? 2 : 1; } f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
 function retire(o, a) { a.root.visible = false; a.gone?.(); spare[a.key].push(a); actors.delete(o); }
+// The low side view hides most of a foot from depth AO. One batch of soft
+// ellipses follows the feet even on frames when the shadow map is reused.
+const contact = new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),
+  new T.ShaderMaterial({transparent:true, depthWrite:false,
+    vertexShader:`varying vec2 p; varying float opacity;
+      void main(){p=uv*2.-1.; opacity=instanceMatrix[1].y;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p; varying float opacity;
+      void main(){float d=max(0.,1.-length(p)); gl_FragColor=vec4(.006,.009,.021,opacity*d*d);}`}),192);
+contact.frustumCulled=false; contact.count=0; scene.add(contact);
+const sole=new T.Matrix4();
+function footprints(){
+  contact.count=0;
+  function place(f){
+    if(!f?.root.visible || contact.count>=192)return;
+    const {x,y,z}=f.root.position, base=groundAt(x,z), h=Math.max(0,y-base);
+    if(h>1.8 || base<-.15 || Math.abs(z)>6)return;
+    const size=.68+.25*h;
+    contact.setMatrixAt(contact.count++,sole.makeScale(size,.82/(1.+3.*h),size*.87).setPosition(x,base+.016,z));
+  }
+  place(hero); if(second.on||second.lone)place(second.hero);
+  for(const a of actors.values())if(a.used)place(a);
+  contact.instanceMatrix.needsUpdate=true;
+}
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
 // Her finds show on her. The rules call dressHero() at the start and when she picks something up; she is dressed out of sight and changes when all is ready, in the same place and pose.
 const wardrobe = (plain, put, who = 'sella') => { // for Sella; the aviator, when two play, has his own (view/friend.js)
@@ -293,7 +318,7 @@ function showThings(dt) {
   
   ruins.forEach((g, i) => { g.visible = Math.abs(g.position.x - focus.x) < 50 + more3(); });
   // flying things
-  const put = (m, a, z, trail) => { m.position.set(X(a.x), Y(a.y), z); m.rotation.set(0, 0, -a.a); m.userData.t.visible = trail > 0 && !a.still; m.userData.t.scale.set(trail, 0.22, 1); };
+  const put = (m, a, z, trail) => { m.position.set(X(a.x), Y(a.y), z); m.children[0]?.userData.motion?.(a,m.position); m.rotation.set(0, 0, -a.a); m.userData.t.visible = trail > 0 && !a.still; m.userData.t.scale.set(trail, 0.22, 1); };
   const planted = a => a.mode === 'planted'; const showArrow = (m, a) => { if (own3.arrow?.(m, a, put)) return; const by = planted(a) || boss.mode !== 'fallen' && Math.abs(a.x - boss.x) < 220 && a.y > boss.y - 330; m.userData.rim.visible = by; m.scale.setScalar(by ? 1.35 : 1); if (planted(a)) { const dir = Math.cos(a.a) < -0.01 ? -1 : 1, slip = a.hold - a.age < 1.5 ? Math.sin(now * 30) * 0.08 : 0; put(m, {x: a.x - Math.cos(a.a) * 9 + dir * 11, y: a.y + 1, a: dir > 0 ? slip : Math.PI + slip}, deep(a, 0.95), 0); m.rotation.y = dir * 0.28; } else put(m, a, a.mode === 'stuck' && a.rests ? 0.1 : 0, a.mode === 'fly' || a.mode === 'home' ? Math.min(2.6, a.age * 26) : 0); };
   flying.mine(arrows.filter(a => seen(a.x) && !a.of), showArrow); flying.friend(arrows.filter(a => a.of && seen(a.x)), showArrow);
   const side = (s, k) => { s.z ??= s.ally ? (s.y < 290 ? -3 : -0.8) : 0; s.z *= Math.exp(-dt * 7); flying[k]; return s.z; };
@@ -318,9 +343,9 @@ function skyPath(dt) {
   return clock.part === 'night' || time && !moonlit ? 0 : path.fight > 0.01 ? 2 * path.fight : Math.max(0.5 * (1 - smooth(0.02, 0.14, path.sun)), 0.65 * smooth(0.76, 0.92, path.sun)); // warm light in the morning and before dusk
 }
 function light(L, dt = 0) { // 0 day, 1 dusk, 2 night
-  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x), path}); own3.hour?.(n); /* the level can change the light itself here */ if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh); sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } scene.environmentIntensity = 0.75;
+  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x), path}); own3.hour?.(n); /* the level can change the light itself here */ if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh); sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } scene.environmentIntensity = .81;
   sunDir.copy(n.light); shared.uSunDir.value.copy(n.light); shared.uSunCol.value.copy(n.sun).multiplyScalar(n.strength * 0.3); shared.uNight.value = Math.max(clamp01(L * 0.8 - 0.35), mood.night * 0.75); scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], mood[k]), 40); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], mood[k]), 330);
-  sun.color.copy(n.sun); sun.intensity = n.strength; sky.color.copy(n.hemi[0]); sky.groundColor.copy(n.hemi[1]); sky.intensity = n.power; scene.fog.color.copy(n.fog); screen.exposure = n.exposure;
+  sun.color.copy(n.sun); sun.intensity = n.strength; sky.color.copy(n.hemi[0]); sky.groundColor.copy(n.hemi[1]); sky.intensity = n.power * .85; scene.fog.color.copy(n.fog); screen.exposure = n.exposure;
   const w = W.water.material.uniforms; w.fogColor.value.copy(n.fog); mixed(w.deep.value, water.deep, L); mixed(w.shallow.value, water.shallow, L); mixed(w.glint.value, water.glint, L); red3.water(w); mixed(V3c, water.far, L); V3c.lerp(Cc.set('#4a6fa0'), mood.night * 0.7 * (1 - clamp01(L - 1))); for (const m of W.farMats) m.color.copy(V3c); own3.sky?.(n, L); W.castle.userData.haze.value.copy(n.fog).lerp(sky3.u.mid.value, 0.35);
   const far = more3() > 0, half = far ? 38 : behind ? 30 : 26; if (far !== !!sun.wide) { sun.wide = far; Object.assign(sun.shadow.camera, {left: -half, right: half}); sun.shadow.camera.updateProjectionMatrix(); } sun.target.position.set(focus.x - (far ? 8 : 0), 0, -3); const step = half * 2 / sun.shadow.mapSize.x; sun.target.position.x = Math.round(sun.target.position.x / step) * step; sun.position.copy(sun.target.position).addScaledVector(sunDir, 60);
   // the nearest lamps and fires really light their surroundings
@@ -370,9 +395,13 @@ function drawnLight() {
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
 // Phones and tablets: drawing fewer points hardly made it faster on Arnaud's iPhone (26 December 2026), it only looked coarse. So it saves on the mirror, shadows and grass, and stays sharp. Three steps, 0 to 2.
 export {PHONE};
-const LIGHT = [{sharp: 1.5, grass: 0.667, near: 0.8, coarse: 0, shade: 0.8, water: [800, 450], cards: 6}, {sharp: 1.5, grass: 0.378, near: 0.6, coarse: 0, shade: 0.8, water: [512, 288], cards: 5}, {sharp: 1.25, grass: 0.378, near: 0.6, coarse: 1, shade: 0, water: [512, 288], cards: 5}, {sharp: 1.25, grass: 0.2, near: 0.45, coarse: 1, shade: 0, water: [512, 288], turns: 3, cards: 4}]; // the last one is for a phone that is warm and slows itself down
-function setPhone(n) { const q = LIGHT[n]; resize(); W.thick(q.grass); quality3.coarse = q.coarse; quality3.near = q.near; screen.shade = q.shade; screen.turns = quality.steady ? q.turns || 2 : q.turns ? 6 : 4; if (backdrop) backdrop.every = quality.steady ? 4 : 8; screen.fresh = true; if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...q.water); }
-export const quality = {level: 0, steady: false /* phones: 30 pictures a second instead of 60 */, most: PHONE ? LIGHT.length - 1 : 3, set(n, steady = false) { this.level = n; this.steady = steady; if (PHONE) return setPhone(n); resize(); W.thick([1, 0.667, 0.378, 0.2][n]); quality3.coarse = n > 1 ? 1 : 0; detail.lines = n < 3; quality3.near = [1, 0.8, 0.6, 0.45][n]; screen.shade = n > 2 ? 0 : 0.8; screen.antialias(n > 2 ? 0 : 4); const s = n > 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...[[960, 540], [800, 450], [512, 288], [320, 180]][n]); }};
+// 1 lowers grass, cards and reflection resolution. 2 lowers pixel density
+// and geometry and drops AO. 3 also skips more shadows and reflections.
+const LIGHT = [{sharp: 1.375, grass: 0.52, near: 0.73, coarse: 0, shade: 0.8, water: [704, 396], cards: 5}, {sharp: 1.3, grass: 0.36, near: 0.6, coarse: 0, shade: 0.8, water: [512, 288], cards: 4}, {sharp: 1.25, grass: 0.31, near: 0.53, coarse: 1, shade: 0, water: [448, 252], cards: 3, turns: 2}, {sharp: 1.25, grass: 0.2, near: 0.45, coarse: 1, shade: 0, water: [384, 216], turns: 3, cards: 3}]; // the last one is for a phone that is warm and slows itself down
+function setPhone(n) { const q = LIGHT[n]; resize(); W.thick(q.grass); quality3.coarse = q.coarse; quality3.near = q.near; screen.shade = q.shade; screen.turns = quality.steady ? q.turns || 2 : q.turns ? 8 : 6; if (backdrop) backdrop.every = quality.steady ? 4 : 10; screen.fresh = true; if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...q.water); }
+// Desktop 1 removes the velocity shutter and thins grass. 2 halves the
+// shadow map and cuts geometry. 3 also removes shafts, AO and ink detail.
+export const quality = {level: 0, steady: false /* phones: 30 pictures a second instead of 60 */, most: PHONE ? LIGHT.length - 1 : 3, set(n, steady = false) { this.level = n; this.steady = steady; if (PHONE) return setPhone(n); resize(); W.thick([.74, 0.53, 0.378, 0.2][n]); quality3.coarse = n > 1 ? 1 : 0; detail.lines = n < 3; quality3.near = [1, 0.8, 0.6, 0.45][n]; screen.shade = n > 2 ? 0 : 0.8; screen.tier=n; screen.turns=n<2?4:5; screen.fresh=true; const s = n > 1 ? 1024 : 1792; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...[[832, 468], [704, 396], [512, 288], [320, 180]][n]); }};
 export function resize() { const b = canvas.parentElement, w = b.clientWidth || innerWidth, h = b.clientHeight || innerHeight, most = PHONE ? LIGHT[quality.level].sharp : [1.75, 1.25, 1, 0.75][quality.level], r = Math.min(devicePixelRatio || 1, most, Math.sqrt((PHONE ? 1.5e6 : 3.4e6) / (w * h))); renderer.setPixelRatio(1); renderer.setSize(Math.round(w * r), Math.round(h * r), false); screen.size(canvas.width, canvas.height); camera.aspect = w / h; camera.updateProjectionMatrix(); screen.fresh = true; own3?.sharp?.(PHONE ? Math.min(2, quality.level) : quality.level); }
 // The title screen (OWN.IN_FRONT: the menu stands in front of the level itself instead): opened when it is first asked for, put away when the level is drawn again. The level then comes out of the white it ended in.
 let night = null, opening = null, arrive = 0;
@@ -393,6 +422,7 @@ function lookThrough(dt) {
   const free = eye.close > 0.01 || guide || state !== 'play', half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, sees = z => (camera.position.z - z) * half; W.update(seenAt = fx, q => q / S < STONE_TO + 40 && inside(q / S, 30), quality3.near, quality3.coarse, eye.close); W.stand(fx, free ? 1e4 : sees(-17) + 16); W.lay(fx, free ? 1e4 : sees(-150) + 6); W.graze(fx, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); shared.uCam.value = fx; areas3?.update(fx, canvas.height, quality3.coarse, 1 - clamp01(clock.light * 0.6));
 }
 export function draw3(dt, showTitle) {
+  if (views.snap && !showTitle || screen.title!==showTitle) screen.fresh=true; screen.title=showTitle;
   dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) backdrop.swift = changing3(dt); backdrop?.look(camera, side3() && !own3.flat?.() ? BEHIND : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
@@ -404,7 +434,7 @@ export function draw3(dt, showTitle) {
   if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
   own3.end?.(dt, now, second.lone || hero);
   light(Math.max(clock.light, skyPath(dt)), dt); own3.late?.(dt, now); W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8); 
-  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } if (backdrop) { backdrop.sky = sky3.mesh; backdrop.stays.length = 0; backdrop.stays.push(hero.root, ...[own3.golem?.root, cards?.body].filter(Boolean)); } cards?.shoot(actors.values(), screen.bones); screen.render(scene, camera); cards?.done(); own3.unstage?.();
+  elf3?.update(dt, intro.on); drawnLight(); footprints(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } if (backdrop) { backdrop.sky = sky3.mesh; backdrop.stays.length = 0; backdrop.stays.push(hero.root, ...[own3.golem?.root, cards?.body].filter(Boolean)); } cards?.shoot(actors.values(), screen.bones); screen.render(scene, camera); cards?.done(); own3.unstage?.();
 }
 export const ending3 = () => own3.ending; // for pictures and tests
 export const debug = {cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};

@@ -54,7 +54,7 @@ export function makeWorld(scene, sky) {
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.computeVertexNormals();
   const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.6}), 'ground', s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTownL,uTownR,uStage,uFrom,uSpread;vec3 gN;float gR;${GROUND}${ROAD}`).replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTownL,uTownR,uStage,uFrom,uSpread;uniform vec3 uSunCol;vec3 gN;float gR;${GROUND}${ROAD}`).replace('#include <color_fragment>', `
       vec2 q=vW.xz;float it=inTown(q.x),mid=step(-3.,q.y)*step(q.y,3.),rd=road(q,it),r=rd*mid;vec3 g1=dt(10.,q*.55),g0=dt(9.,q*.3),g2;float ro;
       vec3 gc=grassCol(q)*mix(.62,1.12,g1.z*.5)*mix(.8,1.15,vn(q*1.7));gN=vec3(g1.xy*.7,0.);gR=.95;
       float bare=smoothstep(.62,.8,vn(q*.33+11.)+.25*(vn(q*2.1)-.5))*.55*mix(1.,1.3,it);vec3 so=mix(${lin('#7d6a4b')},${lin('#a08a60')},vn(q*1.1))*g0.z*.5*1.8;gc=mix(gc,so,bare*.7);
@@ -67,7 +67,15 @@ export function makeWorld(scene, sky) {
       vec3 sq=slab(vec2(q.x,vW.y*1.25),vec2(1.3,.42),.5,gap);vec3 st=dt(2.,cp*.45+sq.xy*3.);earth=mix(earth,mix(${lin('#4c5140')},mix(${lin('#9d9886')},${lin('#c4bca6')},sq.x)*st.z*.95,gap),max(it*step(1.5,uStage),af*step(q.y,0.)));earth=mix(earth,mix(${lin('#9fb0c0')},${lin('#eef4fa')},smoothstep(-.8,-.1,vW.y+.5*(vn(q*vec2(1.5,3.))-.5))),aw*.85);
       gc=mix(mix(gc,rc,r),earth,cliff);gN=mix(gN,vec3(e0.xy,0.),cliff);float wet=smoothstep(-.35,-.75,vW.y);gc=mix(gc,mix(${lin('#b7a077')},gc,.35)*.8,wet*.8*low*(1.-aw));gR=mix(gR,.45,wet*low*(1.-aw));gc=mix(gc,${lin('#3f5a3c')},af*wet*step(q.y,0.)*.7);
       {vec3 nw=normalize(cross(dFdx(vW),dFdy(vW)));float steep=smoothstep(.80,.62,abs(nw.y)+.10*(vn(q*.6)-.5))*step(q.y,-7.);vec3 rk=mix(${lin('#77705f')},${lin('#aaa08a')},vn(vec2(q.x*.3+q.y*.3,vW.y*1.3)))*mix(.7,1.25,g0.z*.5);rk=mix(rk,rk*vec3(.45,.58,.85),an_);rk=mix(rk,${lin('#c8d4e0')},aw*.45);gc=mix(gc,rk,steep*.85);}
-      diffuseColor.rgb=gc;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.55);');
+      float damp=(1.-aw)*r*smoothstep(.54,.77,vn(q*vec2(.47,.85))+.13*g0.z-.12);
+      gR=mix(gR,.19,damp*.76);gN*=1.-damp*.65;
+      gc*=1.-damp*.31;
+      if(aw>.01) gc+=aw*.48*smoothstep(.89,.97,texture(uDetail,vec3(q*1.1,3.)).a);
+      diffuseColor.rgb=gc;`).replace('#include <opaque_fragment>', `
+      // Sun flecks scattered under the canopy.
+      float fleck=smoothstep(.43,.69,vn(q*.61)+.33*(vn(q*2.7)-.5));
+      outgoingLight+=gc*uSunCol*fleck*.38*(1.-aw)*(1.-an_);
+      #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.83);');
   })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; scene.add(ground);
 
   /* ---------- grass: one patch of blades that travels with the camera ---------- */
@@ -84,7 +92,7 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;vG=grassCol(gq)*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.42,1.38,vT);').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.23,1.52,vT);').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); g.index = blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
   W.thick = k => { for (const m of W.grass.children) m.geometry.instanceCount = Math.round(m.userData.all * k); }; // k: how much of the grass, 0 to 1
@@ -92,24 +100,36 @@ export function makeWorld(scene, sky) {
   W.lay = (x, r = 1e4) => { const at = v => { let n = 0; while (n < xs.length - 1 && xs[n] < v) n++; return n; }, one = (zs.length - 1) * 6, a = Math.max(0, at(x - r) - 1), b = Math.min(xs.length - 1, at(x + r) + 1); gg.setDrawRange(a * one, (b - a) * one); }; // the stretch of ground in the picture
 
   /* ---------- river ---------- */
-  const water = W.water = new Reflector(new T.PlaneGeometry(1300, 115, 1, 1), {textureWidth: 960, textureHeight: 540, clipBias: 0.02, multisample: 0, shader: {name: 'River',
+  const water = W.water = new Reflector(new T.PlaneGeometry(1300, 115, 1, 1), {textureWidth: 832, textureHeight: 468, clipBias: 0.02, multisample: 0, shader: {name: 'River',
     uniforms: {color: {value: null}, tDiffuse: {value: null}, textureMatrix: {value: null}, uTime: shared.uTime, deep: {value: new T.Color('#1b5a5c')}, shallow: {value: new T.Color('#5f9a80')}, glint: {value: new T.Color('#ffffff')}, fogColor: {value: new T.Color()}, sunD: shared.uSunDir, uGlobe: shared.uGlobe, uTownL: shared.uTownL, uTownR: shared.uTownR},
     vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv4;varying vec3 vW;void main(){vUv4=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform sampler2D tDiffuse;uniform vec3 deep,shallow,glint,fogColor,sunD;uniform float uTime,uTownL,uTownR;varying vec4 vUv4;varying vec3 vW;${GROUND}
+    fragmentShader: `uniform sampler2D tDiffuse;uniform vec3 deep,shallow,glint,fogColor,sunD,sunRadiance;uniform float uTime,uTownL,uTownR;varying vec4 vUv4;varying vec3 vW;${GROUND}
       float hgt(vec2 p){float t=uTime*.5;return vn(vec2(p.x*.4-t*.30,p.y*1.1))+.28*vn(vec2(p.x*1.1-t*.45,p.y*2.6+t*.12))+.06*vn(p*vec2(3.1,7.)+vec2(-t*.7,t*.2));}
       void main(){vec2 p=vW.xz;if(p.y<2.&&arF(p.x)<.004)discard;float t=uTime,e=.07,aw=arW(p.x+(vn(p*.6)-.5)*5.),an=arN(p.x),af=arF(p.x)*step(p.y,2.);float h=hgt(p);vec2 n=vec2(hgt(p+vec2(e,0.))-h,hgt(p+vec2(0.,e))-h)/e;float dist=length(cameraPosition-vW);n*=.055/(1.+dist*.012)*(1.-.92*aw)*(1.-.45*af);
-        vec4 uv=vUv4;uv.x+=n.x*.30*uv.w;uv.y+=n.y*.34*uv.w;vec3 refl=texture2DProj(tDiffuse,uv).rgb;
+        vec4 uv=vUv4;uv.x+=n.x*.23*uv.w;uv.y+=n.y*.32*uv.w;vec2 coord=uv.xy/uv.w;
+        vec3 refl=texture2D(tDiffuse,coord).rgb;
+        ${PHONE?'':`// Stretch reflected highlights along the wave slope.
+        vec2 spread=vec2(.00063,.001+.025*abs(n.y));
+        refl=.5*refl+.25*(texture2D(tDiffuse,coord+spread).rgb+texture2D(tDiffuse,coord-spread).rgb);`}
         float shore=p.y+.25*sin(p.x*.8)+.2*sin(p.x*.31);float near=1.-smoothstep(3.4,7.2,shore);near=max(near,smoothstep(27.,31.,p.y));near=mix(near,.35+.5*vn(p*.4),af);
-        vec3 v=normalize(cameraPosition-vW),nn=normalize(vec3(-n.x,1.,-n.y));float fres=.10+.78*pow(max(0.,1.-max(dot(v,nn),0.)),3.2);vec3 c=mix(mix(deep,shallow,near*.75)*glint*mix(vec3(1.),vec3(.85,1.15,.8),af),refl,clamp(fres+.12*af,0.,.92));c*=mix(vec3(1.),vec3(.55,.72,1.),an*.6);
-        vec3 hv=normalize(v+sunD);c+=glint*pow(max(dot(nn,hv),0.),420.)*5.;
+        vec3 v=normalize(cameraPosition-vW),nn=normalize(vec3(-n.x,1.,-n.y));float fres=.0204+.9796*pow(1.-clamp(dot(v,nn),0.,1.),5.);
+        float bank=1.-smoothstep(3.2,4.55,shore);
+        vec3 bed=mix(deep*vec3(.46,.79,1.08),shallow*vec3(.58,1.23,1.19),near);
+        bed*=.61+.28*smoothstep(.35,.8,h);vec3 c=mix(bed*glint*mix(vec3(1.),vec3(.85,1.15,.8),af),refl*1.25,clamp(fres+.13*af,.28,.95));c*=mix(vec3(1.),vec3(.55,.72,1.),an*.6);
+        vec3 hv=normalize(v+sunD);float nh=clamp(dot(nn,hv),0.,1.);
+        float rough=.00095+.00064*smoothstep(.0,.08,length(n));
+        float glitter=rough/(1.+rough-nh*nh);
+        c*=1.-bank*.48*(1.-af);
+        c+=sunRadiance*glitter*glitter*27.*(1.-bank);
+        c+=glint*pow(max(0.,h-.05),6.)*.16*near;
         float line=smoothstep(.07,.0,abs(shore-3.42-.10*sin(t*.9+p.x*.6)-.12*vn(p*2.)))*.22*vn(p*vec2(6.,9.)+t*.2);c=mix(c,glint*.9,line*(1.-aw));
         if(aw>.01){float k=vn(p*vec2(.5,.9)),cr=min(abs(vn(p*.9+7.)-.5),abs(vn(p*1.7+2.)-.5)*1.6);vec3 ice=mix(vec3(.24,.42,.55),vec3(.46,.63,.74),k)*glint;ice=mix(ice,refl,clamp(fres*.75+.10,0.,.7));ice=mix(ice,vec3(.80,.90,.97)*glint,smoothstep(.016,.003,cr)*.6);float dr=smoothstep(.50,.64,vn(p*vec2(.28,.75)+11.)+.16*vn(p*2.3)-.06+.35*smoothstep(4.6,3.2,shore));ice=mix(ice,vec3(.80,.87,.95)*glint,dr*.95);c=mix(c,ice,aw);}
         c=mix(c,fogColor,smoothstep(60.,240.,dist)*.8);gl_FragColor=vec4(c,1.);}`}});
-  for (const k of ['uTime', 'uTownL', 'uTownR']) water.material.uniforms[k] = shared[k]; water.material.uniforms.sunD = shared.uSunDir; water.material.uniforms.uGlobe = shared.uGlobe; // the reflector copies its settings, these must stay live
+  for (const k of ['uTime', 'uTownL', 'uTownR']) water.material.uniforms[k] = shared[k]; water.material.uniforms.sunD = sky.u.sunD; water.material.uniforms.sunRadiance = shared.uSunCol; water.material.uniforms.uGlobe = shared.uGlobe; // the reflector copies its settings, these must stay live
   water.rotation.x = -Math.PI / 2; water.position.set(300, LAND.water, 25.5); scene.add(water); water.renderOrder = 4;
   // What the water mirrors is drawn before the picture, not in the middle of it: Apple's graphics cards would have to put the half-made picture aside and fetch it back.
   const reflect = water.onBeforeRender; water.onBeforeRender = () => {}; const swapped = []; W.mirror = (renderer, camera) => { water.updateMatrixWorld();
-    scene.traverseVisible(o => { if (PHONE && small(o)) { o.castShadow = false; hidden.push(o, o.layers.mask); o.layers.mask = 0; return; } const far = o.isMesh && !o.isSkinnedMesh && o.layers.mask & 1 && o.geometry.userData.coarse; if (far) { swapped.push(o, o.geometry); o.geometry = far; } }); // one version coarser: ripples hide the difference
+    scene.traverseVisible(o => { if (small(o)) { if (PHONE) o.castShadow = false; hidden.push(o, o.layers.mask); o.layers.mask = 0; return; } const far = o.isMesh && !o.isSkinnedMesh && o.layers.mask & 1 && o.geometry.userData.coarse; if (far) { swapped.push(o, o.geometry); o.geometry = far; } }); // one version coarser: ripples hide the difference
     reflect.call(water, renderer, scene, camera); for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1]; swapped.length = 0; for (let i = 0; i < hidden.length; i += 2) hidden[i].layers.mask = hidden[i + 1]; hidden.length = 0; };
   // Smaller than 40 cm to each side (bottles, rods, cords): on a phone nobody sees their shadow or their reflection.
   const hidden = [], small = o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o === water) return false; const u = o.userData; if (u.small === undefined) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); u.small = !g.isInstancedBufferGeometry && g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.4 && o.matrixWorld.getMaxScaleOnAxis() > 0.5; } return u.small; };
@@ -215,7 +235,7 @@ export function makeWorld(scene, sky) {
     for (const q of pools.values()) { const m = q.one = new T.InstancedMesh(own(q.from.geometry), q.from.material, q.room); m.name = q.from.name; m.castShadow = q.from.castShadow; m.receiveShadow = q.from.receiveShadow; m.layers.mask = q.from.layers.mask; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0; m.visible = false; scene.add(m); }
     const gather = x => {
       for (const q of pools.values()) {
-        const more = q.from.castShadow ? 15 : 7, on = q.list.filter(({c, m}) => { if (!c.g.visible) return false; const s = m.boundingSphere; return !W.sees || !s || Math.abs(s.center.x - x) < s.radius + W.sees(s.center.z - s.radius) + more; }), sig = on.map(e => q.list.indexOf(e)).join(); // more: the picture moves on before the next look, and shadows fall into it from outside
+        const more = q.from.castShadow ? 11 : 4, on = q.list.filter(({c, m}) => { if (!c.g.visible) return false; const s = m.boundingSphere; return !W.sees || !s || Math.abs(s.center.x - x) < s.radius + W.sees(s.center.z - s.radius) + more; }), sig = on.map(e => q.list.indexOf(e)).join(); // more: the picture moves on before the next look, and shadows fall into it from outside
         if (sig === q.last && !dirty) continue; q.last = sig; let n = 0; const to = q.one.instanceMatrix; for (const {m} of on) { to.array.set(m.instanceMatrix.array.subarray(0, m.count * 16), n * 16); n += m.count; }
         q.one.count = n; q.one.visible = n > 0; to.clearUpdateRanges(); if (n) { to.addUpdateRange(0, n * 16); to.needsUpdate = true; }
       } dirty = false; };

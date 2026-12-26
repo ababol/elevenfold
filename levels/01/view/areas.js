@@ -22,12 +22,12 @@ export const AREA_GLSL = g(AREAS.flood, 'arF') + g(AREAS.night, 'arN') + g(AREAS
 // Same order as HOURS in sky.js: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure
 export const MOODS = {
   flood: ['#3a7f9e', '#7fc6cf', '#f3f4cf', '#fbf7e2', '#ffe9b0', 4.7, '#cfeee6', '#8fae86', 1.0, '#bfded0', 1.02],
-  night: ['#0d1a44', '#1f3f78', '#4f7f9c', '#35528a', '#a9c4ff', 1.75, '#6c93d6', '#2c5560', 0.95, '#24506a', 1.22],
+  night: ['#0d1a44', '#1f3f78', '#4f7f9c', '#35528a', '#a9c4ff', 1.75, '#6099e1', '#16596b', 0.93, '#146086', 1.22],
   forest: ['#3f86b4', '#86bccb', '#dfeed0', '#f4f6e4', '#ffe7b0', 3.7, '#c4e0c0', '#6d8a58', 0.95, '#a9cdb0', 1.0],
   plain: ['#2f7fc4', '#7cc0e4', '#f8f1d2', '#ffffff', '#fff0c4', 4.9, '#d6ebf5', '#a9b774', 1.05, '#d8e9e4', 1.03],
   spring: ['#4f9ed6', '#a4d3e8', '#ffe3ea', '#fff3f4', '#ffeccb', 4.4, '#ffe9f0', '#a8bd7c', 1.05, '#f3dbe2', 1.03],
   autumn: ['#3a2a4e', '#a5503a', '#ffb164', '#f39a63', '#ffab5a', 4.0, '#f4b48c', '#8a5636', 1.0, '#e09a6a', 1.1],
-  winter: ['#7f9fc0', '#b4cbdc', '#e9eef2', '#f4f7fa', '#fff0de', 2.7, '#dce9fa', '#b9c6d6', 1.0, '#d5e1ea', 0.98]};
+  winter: ['#5a87c2', '#98bce0', '#e9eef2', '#f4f7fa', '#fff0de', 2.7, '#b0d7ff', '#adc4e6', 1.0, '#d5e1ea', 0.98]};
 export const MIST = {flood: [42, 290], night: [20, 170], forest: [22, 115], plain: [60, 420], winter: [20, 210], spring: [34, 300], autumn: [40, 260]}; // where the haze begins and closes
 export const MODELS = ['flood-nave', 'flood-gable', 'flood-lilies', 'flood-palm', 'night-caps', 'night-low', 'night-bells', 'night-tree', 'winter-dome', 'winter-tree', 'winter-fountain', 'winter-plants', 'winter-ice', ...PASSAGES.map(p => p[0])];
 // Old landmarks that make room (by their place in metres)

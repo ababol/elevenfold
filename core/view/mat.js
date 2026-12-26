@@ -11,23 +11,51 @@ const C = h => new T.Color(h);
 // A phone or a tablet (Arnaud, 2026-12-26: the same on both; controls/controls.js knows which), see LIGHT in view.js. Its shadows are looked up 4 times for each point, not 16 (a quarter of all the drawing time, leaves twice): on its small picture the edge looks the same.
 export const PHONE = window.controls ? !!window.controls.glass : matchMedia('(pointer: coarse)').matches;
 if (PHONE) { const k = 'shadowmap_pars_fragment', s = T.ShaderChunk[k], a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), b = s.indexOf('( 1.0 / 9.0 );', a); if (a > 0 && b > 0) T.ShaderChunk[k] = s.slice(0, a) + 'shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );' + s.slice(b + 14); }
+// Estimate penumbra width from the distance to the blocker. Keep the four
+// bilinear taps at contacts and spread the pattern across distant shadows.
+if (!PHONE) {
+  const name='shadowmap_pars_fragment', src=T.ShaderChunk[name];
+  const a=src.indexOf('shadow = (',src.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )'));
+  const b=src.indexOf('( 1.0 / 9.0 );',a);
+  if(a>0 && b>a) T.ShaderChunk[name]=src.slice(0,a)+`
+    float dz=shadowCoord.z-unpackRGBAToDepth(texture2D(shadowMap,shadowCoord.xy));
+    float penumbra=smoothstep(.0007,.048,dz);
+    vec2 spread=texelSize*(.7+penumbra*2.7);
+    shadow=mix(mix(texture2DCompare(shadowMap,uv,shadowCoord.z),
+                   texture2DCompare(shadowMap,uv+vec2(dx,0),shadowCoord.z),f.x),
+               mix(texture2DCompare(shadowMap,uv+vec2(0,dy),shadowCoord.z),
+                   texture2DCompare(shadowMap,uv+texelSize,shadowCoord.z),f.x),f.y)*.48;
+    vec2 off=spread*vec2(.85,.35);
+    shadow+=.13*(texture2DCompare(shadowMap,shadowCoord.xy+off,shadowCoord.z)
+                +texture2DCompare(shadowMap,shadowCoord.xy-off,shadowCoord.z)
+                +texture2DCompare(shadowMap,shadowCoord.xy+vec2(off.y,-off.x),shadowCoord.z)
+                +texture2DCompare(shadowMap,shadowCoord.xy+vec2(-off.y,off.x),shadowCoord.z));
+  `+src.slice(b+14);
+}
 export const shared = {uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
-  ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 1.0, 0.34, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.86, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
-  ['wood', 4, 0.7, 0.0, 0.66, 0.9, 0.3, 0, 0], ['tile', 5, 0.7, 0.0, 0.36, 0.8, 0.8, 0, 0], ['bark', 6, 0.42, 0.0, 0.95, 1.3, 0.7, 0, 0], ['rock', 7, 0.3, 0.0, 0.90, 1.3, 1.0, 0, 0], ['cloth', 8, 0.9, 0.0, 0.93, 0.8, 0.0, 0, 0],
+  ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 0.94, 0.235, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.7, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
+  ['wood', 4, 0.7, 0.0, 0.66, 0.9, 0.3, 0, 0], ['tile', 5, 0.7, 0.0, 0.21, 0.8, 0.8, 0, 0], ['bark', 6, 0.42, 0.0, 0.95, 1.3, 0.7, 0, 0], ['rock', 7, 0.3, 0.0, 0.90, 1.3, 1.0, 0, 0], ['cloth', 8, 0.9, 0.0, 0.93, 0.8, 0.0, 0, 0],
   ['pane', 0, 0.3, 0.0, 0.07, 0.12, 0.0, 0, 0.75], ['lamp', 0, 0.5, 0.0, 0.3, 0.1, 0.0, 0.55, 3.2], ['window', 0, 0.3, 0.0, 0.08, 0.12, 0.0, 0.06, 1.9], ['ember', 0, 0.5, 0.0, 0.5, 0.3, 0.0, 2.2, 2.6], ['warn', 0, 0.55, 0.0, 0.36, 0.6, 0.0, 0, 0],
   ['leafy', 10, 0.8, 0.0, 0.72, 0.3, 0.0, 0, 0], ['soil', 9, 0.5, 0.0, 0.96, 1.3, 0.2, 0, 0], ['gold', 1, 0.7, 1.0, 0.22, 0.35, 0.0, 0, 0], ['cool', 0, 0.5, 0.0, 0.4, 0.2, 0.0, 1.8, 2.2], ['shell', 0, 0.8, 0.12, 0.24, 0.5, 0.1, 0, 0], ['paving', 11, 0.4, 0.0, 0.84, 1.1, 0.35, 0, 0], ['snow', 3, 0.35, 0.0, 0.82, 0.45, 0.0, 0.05, 0.10], ['ice', 0, 0.35, 0.0, 0.07, 0.25, 0.0, 0.10, 0.22], ...SURFACES.kinds];
 const N = KINDS.length, f = v => v.toFixed(3), table = `const vec4 KA[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[1])},${f(k[2])},${f(k[3])},${f(k[4])})`)});const vec4 KB[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[5])},${f(k[6])},${f(k[7])},${f(k[8])})`)});`;
 // A building that lost some of its life: dark cracks that spread, and holes where boards, tiles and glass fell out. uHurt: 0 whole to 1 broken.
 export const wreck = () => solid({tag: 'wreck', side: T.DoubleSide, patch: s => { s.fragmentShader = s.fragmentShader.replace('outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack)', 'outgoingLight=mix(outgoingLight,vec3(.02,.014,.012),min(1.,gCrack*1.3))').replace('float burnt=', 'if((ki==5||ki==6||ki==10||ki==12||ki==19||ki==0)&&cn(vP*vec3(2.1,1.5,2.1)+31.)<uHurt*.52-.12)discard;float burnt=').replace('smoothstep(.006,.022+.012*uHurt,line)', 'smoothstep(.004,.018+.016*uHurt,line)').replace('smoothstep(.02,.13,line)', 'smoothstep(.01,.075,line)').replace('jag=cn(vP*3.1)*.16', 'jag=cn(vP*3.1)*.16+(cn(vP*9.)-.5)*.13+(cn(vP*23.)-.5)*.05'); }});
 export const TRI = `
-vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec3 a=texture(t,vec3(p.z,-p.y,l)).rgb,b=texture(t,vec3(p.x,-p.z,l)).rgb,c=texture(t,vec3(p.x,-p.y,l)).rgb;
+float finishMap;
+vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec4 a=texture(t,vec3(p.z,-p.y,l)),b=texture(t,vec3(p.x,-p.z,l)),c=texture(t,vec3(p.x,-p.y,l));finishMap=dot(w,vec3(a.a,b.a,c.a))-.8;
  vec2 A=a.rg*2.-1.,B=b.rg*2.-1.,D=c.rg*2.-1.;bump=vec3(0.,-A.y,A.x)*w.x+vec3(B.x,0.,-B.y)*w.y+vec3(D.x,-D.y,0.)*w.z;return vec3(a.b*w.x+b.b*w.y+c.b*w.z);}`;
+export const probes = {park:{}, sunset:{}, night:{}, sky:{}};
 export function loadTextures(base = '') {
   const get = async (url) => createImageBitmap(await (await fetch(base + url)).blob(), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
-  return Promise.all([get('tex/detail.png').then(im => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; shared.uDetail.value = t; }),
-    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
+  return Promise.all([...Object.keys(probes).map(async name => {
+    // RGBE's exponent is data. Never let a canvas premultiply or interpolate it.
+    const t = new T.Texture(await get('tex/' + name + '.png'));
+    t.flipY = t.generateMipmaps = false; t.minFilter = t.magFilter = T.NearestFilter;
+    t.wrapS = T.RepeatWrapping; t.needsUpdate = true; probes[name].value = t;
+  }), get('tex/detail.png').then(im => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 2 : 4; t.needsUpdate = true; shared.uDetail.value = t; }),
+    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 2 : 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
 }
 const leafMap = {value: null}, leafMats = new Set();
 const common = (m, s) => { Object.assign(s.uniforms, shared, m.uniforms2); };
@@ -66,15 +94,22 @@ export function solid(o = {}) {
       if(uHurt>0.){float zone=smoothstep(.62-uHurt*.5,.70-uHurt*.5,cn(vP*.42+7.)),jag=cn(vP*3.1)*.16,line=abs(cn(vP*vec3(1.15,.85,1.15)+jag)-.5);
         float burnt=zone*(1.-smoothstep(.02,.13,line));gCrack=zone*(1.-smoothstep(.006,.022+.012*uHurt,line));diffuseColor.rgb*=mix(vec3(1.),vec3(.20,.17,.17),burnt*.85);diffuseColor.rgb*=1.-uHurt*.22*cn(vP*.8+3.);}
       if(uTough>.5){if(ki==13)diffuseColor.rgb=vec3(.52,.13,1.);else if(ki==0||ki==14)diffuseColor.rgb*=vec3(.30,.22,.42);}
-      diffuseColor.rgb*=mix(1.,gLight,.85);${SURFACES.still.colour || ''}
+      diffuseColor.rgb*=mix(1.,gLight,1.14);${SURFACES.still.colour || ''}
       gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*.8);
       if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
        if(af>.01)diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.58,.46),af*smoothstep(-.15,-.45,vWP.y+.12*cn(vWP*2.)));}`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gA.w+(1.-gLight)*.35*(gA.w>.1?1.:0.)+gMoss*.5+gSnow*.5,.05,1.);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gA.w+finishMap*.78+(1.-gLight)*.22*(gA.w>.1?1.:0.)+gMoss*.5+gSnow*.5,.05,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gA.z*(1.-gMoss)*smoothstep(.55,.85,gLight+.1);')
-      .replace('#include <normal_fragment_maps>', `{vec3 vb=normalize(vNormal);vec3 bv=(viewMatrix*vec4(gBump,0.)).xyz;normal=normalize(normal-(bv-normal*dot(bv,normal))*gB.x*${f(detail)}*1.15);}`)
+      .replace('#include <normal_fragment_maps>', `{// Carry object slopes through instance rotation using surface derivatives.
+      vec3 tx=dFdx(vViewPosition),ty=dFdy(vViewPosition);
+      vec3 sx=cross(ty,normal),sy=cross(normal,tx);
+      vec3 bv=-(dot(dFdx(vP),gBump)*sx+dot(dFdy(vP),gBump)*sy)*sign(dot(tx,sx))/max(abs(dot(tx,sx)),1e-8);normal=normalize(normal-(bv-normal*dot(bv,normal))*gB.x*${f(detail)}*1.15);}`)
       .replace('#include <emissivemap_fragment>', `float shine=mix(gB.z,gB.w,uNight);if(ki==10)shine*=smoothstep(.35,.7,fract(sin(dot(floor(vP*.55),vec3(12.9,78.2,37.7)))*4375.5));totalEmissiveRadiance+=(ki==10?vec3(1.,.62,.27)*(.35+dot(diffuseColor.rgb,vec3(.5))):ki==12?mix(diffuseColor.rgb,vec3(1.,.66,.3),.6):diffuseColor.rgb)*shine;`)
-      .replace('#include <opaque_fragment>', `${SURFACES.still.shine || ''}if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
+      .replace('#include <opaque_fragment>', `${SURFACES.still.shine || ''}outgoingLight*=mix(.52,1.,smoothstep(.38,1.,gLight));
+      float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+      if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
+      if(ki==21||gSnow>.1)outgoingLight+=uSunCol*smoothstep(.86,.95,finishMap+.8)*grazing;
+      if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
 }
@@ -96,18 +131,18 @@ export function leaves(o = {}) {
        if(aw>.01)diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.42,.50),vec3(.90,.95,1.),smoothstep(.03,.42,l)),aw*.9);}`)
       .replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'))
       // sunlight that comes through the leaf from behind
-      .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=.10+.5*back;
+      .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=(.18+.75*back)*(.4+.6*abs(dot(normal,sv)));
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      thin*=.25+.75*getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+      thin*=.44+.56*getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
       #endif
-      outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.30;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
+      outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.69;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
 }
 export function glass(o = {}) {
-  const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = PHONE; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};
+  const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = true; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};
   m.onBeforeCompile = s => { common(m, s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _kj;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;uniform vec4 uFlash;').replace('#include <opaque_fragment>', `float edge=max(0.,1.-abs(dot(normalize(vViewPosition),normal)));diffuseColor.a=clamp(opacity+.42*pow(edge,3.)+.3*dot(totalSpecular,vec3(.33)),0.,.92);outgoingLight+=vec3(1.,.6,.26)*uNight*.32;outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;uniform vec4 uFlash;').replace('#include <opaque_fragment>', `float edge=max(0.,1.-abs(dot(normalize(vViewPosition),normal)));diffuseColor.a=clamp(opacity+.62*pow(edge,3.)+.3*dot(totalSpecular,vec3(.33)),0.,.92);outgoingLight+=totalSpecular*1.8+vec3(1.,.6,.26)*uNight*.32;outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'glass' + tag; return m;
 }

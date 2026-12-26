@@ -15,7 +15,10 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     fragmentShader: `uniform sampler2D t,depth;uniform mat4 to;uniform vec3 from,at,now,axis,air;uniform vec2 ends,apart_;varying vec3 r;
       float lin(float z){z=z*2.-1.;return 2.*ends.x*ends.y/(ends.y+ends.x-z*(ends.y-ends.x));}
       void main(){vec3 way=now-at;float d=ends.x,a=dot(r,axis),sky=0.;vec2 v;for(int i=0;i<4;i++){float k=.9*smoothstep(${FOLLOWS[0]}.,${FOLLOWS[1]}.,d)+.1*smoothstep(${FOLLOWS[2]}.,${FOLLOWS[3]}.,d);vec3 c=sky>.5?from:now-way*k;vec4 p=to*vec4(c+r*d,1.);v=clamp(p.xy/p.w*.5+.5,.001,.999);if(i<3){float z=texture2D(depth,v).r;sky=step(.99999,z);d=max(ends.x,(lin(z)-dot(c-from,axis))/a);}}
-        vec3 c=texture2D(t,v).rgb;if(apart_.y>0.){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y,g=dot(c,vec3(.25,.65,.1));c=mix(mix(c,vec3(g),k*.42),air,k*.40);}
+        vec3 c=texture2D(t,v).rgb;if(apart_.y>0.){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y,g=dot(c,vec3(.25,.65,.1));float elevation=from.y+r.y*d;
+          float pool=1.-smoothstep(1.,18.,elevation);
+          float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
+          c=mix(c,air,k*.15+mass*(.19+pool*.34));}
         gl_FragColor=vec4(c,1.);}`}));
   sheet.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); sheet.frustumCulled = false; sheet.matrixAutoUpdate = false; sheet.renderOrder = -1e9; sheet.visible = false; scene.add(sheet);
   sheet.onBeforeRender = (r, s, c) => { const e = c.projectionMatrix.elements; U.lens.value.set(e[0], e[5], e[8], e[9]); U.turn.value.extractRotation(c.matrixWorld); U.now.value.setFromMatrixPosition(c.matrixWorld); sheet.material.uniformsNeedUpdate = true; };
