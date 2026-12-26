@@ -57,8 +57,8 @@ export async function prepare3() {
   if (!PHONE) return; const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
   const files = [...REST, ...AREA_MODELS], look = setInterval(() => tell(0.3 * files.filter(have).length / files.length), 250);
   const here = await Promise.race([rest.then(() => elfReady).then(() => true, () => true), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); clearInterval(look); window.prepared = here; if (!here) return late(); // a slow line: play with what is there, the rest is prepared while playing
-  const all = all3 = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
-  const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x); // then the whole road is really drawn, piece by piece, and the city also at night
+  views.fresh = true; light(clock.light); /* the light things mirror and the lamps come first: every program is another one without them */ screen.ready(); await breath(); const all = all3 = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
+  while (!screen.ready()) await breath(); const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x); // then the whole road is really drawn, piece by piece, and the city also at night
   for (const [i, x] of places.entries()) { const was = {x: p.x, cam, state, light: clock.light}; p.x = x; cam = x - VIEW.w / 2; state = 'play'; if (!i) clock.light = 2; views.snap = true; try { draw3(0, false); } finally { p.x = was.x; cam = was.cam; state = was.state; clock.light = was.light; } tell(0.8 + 0.15 * (i + 1) / places.length); await breath(); }
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
 }

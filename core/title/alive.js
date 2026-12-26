@@ -42,13 +42,13 @@ export async function alive(c, base, yaw0) {
   pen.drawImage(open.image, 0, 0, 768, 768); const skin = pen.getImageData(384, 700, 1, 1).data; draw(0, 0); for (const m of faces) m.map = face;
 
   /* ---------- the campfire ---------- */
-  const camp = new T.Group(), wood = c.model('fire'), heat = {value: 0}, glow = new T.PointLight('#ff9340', 0, 9, 1.8); wood.scale.setScalar(0.62);
+  const camp = new T.Group(), wood = c.model('fire'), heat = {value: 0}, own = !c.phone, glow = own ? new T.PointLight('#ff9340', 0, 9, 1.8) : c.lamps[2]; if (!own) { glow.color.set('#ff9340'); glow.intensity = 0; glow.distance = 9; glow.decay = 1.8; } /* phones: a fifth light would need every drawing program of the title once more, 3 s of waiting */ wood.scale.setScalar(0.62);
   const flames = new T.Mesh(new T.PlaneGeometry(0.92, 0.9), new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {heat, t: c.shared.uTime},
     vertexShader: 'varying vec2 u;uniform float heat;void main(){u=uv;vec4 o=modelMatrix*vec4(0.,0.,0.,1.);vec3 r=normalize(cross(vec3(0.,1.,0.),cameraPosition-o.xyz));gl_Position=projectionMatrix*viewMatrix*vec4(o.xyz+r*position.x*(.6+.4*heat)*(1.+.1*max(0.,heat-1.))+vec3(0.,(position.y+.45)*(.35+.65*heat),0.),1.);}',
     fragmentShader: `varying vec2 u;uniform float heat,t;float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
       void main(){vec2 p=vec2(u.x*2.-1.,u.y);p.x+=(n(vec2(p.x*1.6,p.y*2.4-t*1.7))-.5)*.75*p.y;p.y/=.5+.3*n(vec2(p.x*2.6+7.,t*.9))+.14*(1.-abs(p.x));float w=.6*sqrt(max(0.,1.-p.y))*smoothstep(-.12,.2,p.y);if(p.y>1.)discard;float e=abs(p.x)/max(w,.001)+.55*(n(vec2(p.x*4.,p.y*3.5-t*2.6))-.5)+p.y*.32;
         float a=smoothstep(1.,.86,e),b=smoothstep(.72,.6,e),d=smoothstep(.42,.3,e+p.y*.25);vec3 k=mix(mix(vec3(1.25,.3,.05),vec3(1.7,.72,.13),b),vec3(2.,1.5,.65),d);gl_FragColor=vec4(k*a*smoothstep(.0,.12,heat),1.);}`}));
-  flames.position.y = 0.06; flames.frustumCulled = false; glow.position.y = 0.62; camp.add(wood, flames, glow); group.add(camp);
+  flames.position.y = 0.06; flames.frustumCulled = false; glow.position.y = 0.62; camp.add(wood, flames); if (own) camp.add(glow); group.add(camp);
 
   /* ---------- the rod, the fish on its stick and the banjo ---------- */
   const angler = newFishing(T, {...things, hang: 0.05}), stick = new T.Group(), sweet = new T.Group(), rack = new T.Vector3(), banjo = newBanjo(T, things.banjo);
@@ -275,7 +275,7 @@ export async function alive(c, base, yaw0) {
     update(dt, playing) {
       clock += dt; busy = !!playing; pulse = beatNow() ?? (begun ? (pulse + dt * 1.5) % LOOP : 0); if (!still && begun) { if (!plan && !playing && (rest -= dt) < 0) { plan = ACTS[nth++ % ACTS.length](); plan.next(); } else if (plan?.next(dt).done) { plan = null; me.x = spot.x; rest = REST[0] + Math.random() * (REST[1] - REST[0]); } }
       const stood = !plan; me.home = clamp(me.home + (stood || (me.mode === 'stand' && Math.abs(me.x - spot.x) < 0.02) ? dt : -dt) * 4, 0, 1);
-      burn = Math.max(0, burn - dt); fuel += (EMBER - fuel) * (1 - Math.exp(-dt / 32)); const hot = burn > 0 ? fuel * Math.min(1, burn / 7) : 0; lit += (hot - lit) * (1 - Math.exp(-dt * 1.6)); heat.value = lit < 0.01 ? 0 : lit; flames.visible = lit > 0.01; glow.intensity = lit * (still ? 13 : 12.4 + 1.1 * Math.sin(clock * 7.3) * Math.sin(clock * 3.1));
+      burn = Math.max(0, burn - dt); fuel += (EMBER - fuel) * (1 - Math.exp(-dt / 32)); const hot = burn > 0 ? fuel * Math.min(1, burn / 7) : 0; lit += (hot - lit) * (1 - Math.exp(-dt * 1.6)); heat.value = lit < 0.01 ? 0 : lit; flames.visible = lit > 0.01; if (!own) glow.position.copy(camp.position).y += 0.62; glow.intensity = lit * (still ? 13 : 12.4 + 1.1 * Math.sin(clock * 7.3) * Math.sin(clock * 3.1));
       if (savedPose) for (const {o,q,p} of kept) { o.quaternion.copy(q); o.position.copy(p); }
 
       if (me.work && me.work<9 && me.work!==2) {

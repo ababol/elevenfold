@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {MOODS, KEYS, LOOK, morning} from './areas.js';
 import {PHONE} from './mat.js';
+import {keepBackdrop} from './sky.js';
 const C = h => new T.Color(h);
 export const HOURS = LOOK.hours;
 const DUEL = 0.66; // how far the sun is on its way while the dragon is awake
@@ -47,7 +48,7 @@ export function makeSky(renderer, shared) {
     if (mood.eclipse > 0.5) { u.sunD.value.set(0, -0.21, -1).normalize(); now.light.set(0.45, 0.62, 0.65).normalize(); } // the planet stands right before the sun
     return now;
   }
-  let madeAt = 0; function mirror(scene, own, first) { const key = own ?? [now.night.toFixed(1), u.low.value.getHexString().slice(0, 3)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: each new light stops the picture for a moment */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256}); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else env = made3; scene.environment = env.texture; }
+  let madeAt = 0; function mirror(scene, own, first) { const key = own ?? [now.night.toFixed(1), u.low.value.getHexString().slice(0, 3)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: each new light stops the picture for a moment */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256}); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); } scene.environment = env.texture; }
   // The new light is copied into the picture everything already uses. A new picture made every surface in the game look up its shader again: a stop of about 50 ms, many times in every dawn, dusk and change of land.
   const paste = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false, uniforms: {from: {value: null}}, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D from;void main(){gl_FragColor=texelFetch(from,ivec2(gl_FragCoord.xy),0);}'})), flatEye = new T.Camera(), ps = new T.Scene(); paste.frustumCulled = false; ps.add(paste);
   function refill(texture) { const to = renderer.getRenderTarget(); paste.material.uniforms.from.value = texture; renderer.setRenderTarget(env); renderer.render(ps, flatEye); renderer.setRenderTarget(to); }
