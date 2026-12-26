@@ -89,6 +89,7 @@ export function makeSky(renderer, shared) {
       now.exposure*=1.-.14*(mood.winter||0); }
     // The valley receives sky bounce from above and the colour of the canopy below.
     const forest=mood.forest||0;
+    shared.uGrove.value=day*(mood.flood||0)+forest*(1-dusk)*(1-night);
     const frost=shared.uFrost.value=mood.winter||0;
     now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);
     now.hemi[0].lerp(q.set('#80baff'),frost*.86);

@@ -434,12 +434,12 @@ export async function setup(c){
         dx+=.14*(wave-.5)+.043*(h-.55);
         vec3 pools=exp(-dx*dx*vec3(155.,360.,600.));
         float facet=smoothstep(.57,.76,wave);
-        c=mix(vec3(.005,.023,.094),refl,.32-.17*reach);
+        c=mix(vec3(.004,.022,.146),refl,.50-.23*reach);
         c*=vec3(.8,.85,.96);
         c*=1.-.44*smoothstep(.33,1.23,refl.g)*(1.-facet);
         c+=vec3(.015,.031,.067)*(1.-smoothstep(3.1,3.8,vW.z))*(.12+vn(p*2.7+.065*t));
-        c+=vec3(1.,.43,.074)*pools.x*(.027+.41*facet);
-        c+=vec3(.64,.82,1.)*pools.y*(.006+.115*facet);
+        c+=vec3(1.,.43,.074)*pools.x*(.034+.47*facet);
+        c+=vec3(.64,.82,1.)*pools.y*(.007+.133*facet);
         c+=vec3(1.,.61,.24)*pools.z*(.009+.14*facet);
         gl_FragColor=vec4(c,1.);`)
   })

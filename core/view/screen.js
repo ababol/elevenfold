@@ -62,14 +62,18 @@ export class Screen {
           float extinction=k*.13+mass*(.22+pool*.45);
           vec3 original=mix(mix(c,vec3(dot(c,vec3(.25,.65,.1))),k*.30),air,k*.40);
           c=mix(mix(c,air,extinction),original,daylight);
-          // Project breaks in the canopy along the light, anchored to the ground.
-          if(canopy.w>.01 && d<110.){
-            float along=canopy.x+(v.x-.5)*canopy.y*apart_.x-elevation*canopy.z;
-            float gap=sin(along*.89)+.62*sin(along*2.15+.3)+.21*sin(along*5.7);
-            float ray=smoothstep(.45,1.85,gap)*canopy.w*(1.-smoothstep(50.,110.,d))*smoothstep(apart_.x+4.,apart_.x+9.,d);
-            c+=scatter*ray*(.22+.34*smoothstep(1.,9.,elevation))*smoothstep(.3,2.4,elevation);
-          }
           ${PHONE?'':'if(shade>0.)c+=scatter*texture2D(ao,v).g*smoothstep(apart_.x+4.,apart_.x+14.,d)*smoothstep(.2,2.6,elevation)*(1.-.92*daylight);'}}
+        // The phone backdrop has no depth. Evaluate the beam on a plane
+        // just beyond the path so cached and live foliage share the light.
+        if(canopy.w>.01 && apart_.y>0. && d>apart_.x+2.){
+          float plane=apart_.x+4.;
+          float y=altitude.x+plane*(altitude.y+altitude.z*(v.y-.5));
+          float x=canopy.x+(v.x-.5)*canopy.y*plane-y*canopy.z;
+          float gap=sin(x*.89)+.53*sin(x*2.15+.3)+.23*sin(x*4.85+.22*y);
+          float ray=smoothstep(.12,1.75,gap)*canopy.w*smoothstep(1.2,3.8,y)
+                   *smoothstep(apart_.x+2.,apart_.x+6.,d);
+          c+=scatter*vec3(.334,.242,.112)*ray;
+        }
         // Keep glow off the playing plane, including dark outlines.
         float bloom=apart_.x>0.?smoothstep(apart_.x+4.,apart_.x+8.,d):.65;
         c+=bloom*(texture2D(b1,v).rgb*${PHONE?'.055':'.144'}+texture2D(b2,v).rgb*${PHONE?'.19':'.16'});c*=tint*exposure;c=film(c);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,sat+.06*daylight),0.);
