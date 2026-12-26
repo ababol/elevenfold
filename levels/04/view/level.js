@@ -13,6 +13,7 @@ import {file} from './foes.js';
 import {crane, poseCrane} from './boss.js';
 import {makePhases, loadView} from './phases.js';
 import {makeRopeway} from './ropeway.js';
+import {openTitle as raftTitle} from './raft-title.js';
 
 export {BUILT} from './town.js'; // Astra's own for this floor
 const DRAWN = [...Object.keys(MOBS).map(file), 'boss', 'boss-tongs', 'boss-crown', 'boss-saw', 'boss-spider'], SHAPE = {boss: 'master', 'boss-tongs': 'tongs'}; let all = null; // all: the boss and everything of its three parts is there
@@ -20,7 +21,8 @@ export const first = () => Promise.all([loadLand(), loadTown()]), later = async 
   await loadMill(Object.fromEntries([...DRAWN, 'boss-timber', 'boss-cut', 'boss-hoist'].map(n => [n, {url: `mill/${n}.glb`, stand: SHAPE[n] || n.replace('foe-', ''), tint: FIRE, joints: !/timber|cut/.test(n)}])));
   for (const n of DRAWN) prepare(M[n]); all = {picture: await loadView()}; return []; // prepared here: the parts of the boss are put together as soon as they are all there
 };
-export const IN_FRONT = true, INSIDE = true, PERCH = [0.32, 0.32], BOSS_DEPTH = [-4.5, 3.4];
+export const INSIDE = true, PERCH = [0.32, 0.32], BOSS_DEPTH = [-4.5, 3.4];
+let ropes = null; export const openTitle = o => raftTitle({...o, ropes: () => ropes ||= makeRopeway(o.scene)}); // the cable is there on the title already
 let now3 = {}; export const mood = (m, x) => { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); now3 = m; }; // the wood closes in only beyond the last wall
 // The portals of this floor: a ring of glowing coals with a whirl that turns about its own axis.
 export const RIFT_LIGHT = '#ff7a30';
@@ -35,7 +37,7 @@ const PLANK = new T.BoxGeometry(0.34, 0.09, 0.62);
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, still, crowd, halo, seen, behindRoad, mixed} = o, wide = () => W.sees ? Math.min(46, W.sees(-6) + 9) : 46;
   const portals = crowd(() => portal(o), 2);
-  let golem = null, phases = null, ropes = null, hoist = null, vane = null, big = 0;
+  let golem = null, phases = null, hoist = null, vane = null, big = 0;
   const sink = () => phases?.sink || 0, high = () => !!phases?.high, up3 = () => smooth(0, 0.3, boss.aloft || 0);
   // The blow of the log runs along the planks: boards jump up.
   const planks = crowd(() => { const g = new T.Group(), mats = ['#d8b084', '#b98764', '#e6c79a'].map(c => new T.MeshStandardMaterial({color: c, roughness: 0.8})); g.userData.f = []; for (let i = 0; i < 12; i++) { const m = new T.Mesh(PLANK, mats[i % 3]); m.castShadow = true; g.add(m); g.userData.f.push(m); } g.add(g.userData.h = halo('#ffd9a0', 2.6)); return g; }, 10);
