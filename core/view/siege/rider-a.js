@@ -1,12 +1,18 @@
 import {soft, mix} from './tools.js';
 const {sin,cos,PI,max,min,abs,sqrt} = Math, TAU=2*PI;
+export const hits = {jab:.22, stomp:.49};
 export const clips = {
   stand: {time:6, loop:true},
   ride: {time:.46, loop:true, stride:4.37, speed:9.5, look:.128},
   charge: {time:.42, loop:true, stride:5.67, speed:13.5, look:.126},
   strike: {time:.55, next:'charge', look:.127, blend:.08},
   hurt: {time:.35, look:.128, blend:.05},
-  fall: {time:1.2, look:1.2, blend:.08}
+  fall: {time:1.2, look:1.2, blend:.08},
+  guard: {time:2, loop:true, look:.81, blend:.08},
+  trot: {time:.46, loop:true, stride:2.53, speed:5.5, look:.105},
+  jab: {time:.62, next:'guard', look:hits.jab, blend:.08},
+  stomp: {time:.95, next:'guard', look:.30, blend:.08},
+  rear: {time:.96, next:'charge', look:.46, blend:.12}
 };
 const pulse=(t,a,b,c)=>soft((t-a)/(b-a))*(1-soft((t-b)/(c-b)));
 const thrust=t=>pulse(t,0,.118,.41);
@@ -108,6 +114,7 @@ function flight(t,keys,speed){
   }
 }
 export function horse(g,clip,s,H){
+  if(combat(clip)) return fightHorse(g,clip,s,H);
   if(clip==='stand'||clip==='hurt') return wait(g,s.t,H,clip==='hurt');
   if(clip==='fall') return collapse(g,s.t,H);
   const easy=clip==='ride', L=easy?clips.ride.stride:clips.charge.stride;
@@ -163,6 +170,7 @@ export function horse(g,clip,s,H){
   H.all(g,(end,e)=>feet[end+e]);
 }
 export function ride(P,clip,s,R){
+  if(combat(clip)) return fightRider(P,clip,s,R);
   const t=s.t, easy=clip==='ride', fast=clip==='charge'||clip==='strike', move=easy||fast;
   const w=s.run/(easy?clips.ride.stride:clips.charge.stride)*TAU-.377;
   const breath=TAU*(clip==='fall'?min(t,1.12):t)/3;
@@ -203,4 +211,215 @@ export function ride(P,clip,s,R){
   P.coatR.rotation.x=flag;
   R.reach('R',hand,[-.62,-.54,-.74]);
   R.point(dir);
+}
+
+// Mounted combat. All attacks start from the same collected stance.
+const combat=c=>c==='guard'||c==='trot'||c==='jab'||c==='stomp'||c==='rear';
+const windowed=(t,a,b,c,d)=>soft((t-a)/(b-a))*(1-soft((t-c)/(d-c)));
+const blendVec=(a,b,k)=>a.map((v,i)=>mix(v,b[i],k));
+function beats(c,s){
+  const t=s.t, high=c==='rear', stomp=c==='stomp', jab=c==='jab', trot=c==='trot';
+  const w=trot?TAU*s.run/clips.trot.stride:0;
+  const u=c==='guard'?t%2:0;
+  const b=sin(PI*u);
+  const paw=pulse(u,.49,.79,1.04);
+  const gather=jab?pulse(t,0,.128,hits.jab):high||stomp?pulse(t,0,.105,.23):0;
+  const lunge=jab?windowed(t,.124,hits.jab,.276,.472):0;
+  const check=jab?pulse(t,.251,.301,.441):0;
+  const lift=high?windowed(t,.097,.42,.535,.807):stomp?windowed(t,.078,.297,.331,hits.stomp):0;
+  const land=stomp?windowed(t,.334,hits.stomp,.574,.843):0;
+  const impact=stomp?pulse(t,hits.stomp,.542,.64):high?pulse(t,.75,.812,.90):0;
+  const launch=high?soft((t-.786)/(.96-.786)):0;
+  return {t,high,stomp,jab,trot,w,u,b,paw,gather,lunge,check,lift,land,impact,launch};
+}
+function readyFoot(end,e){
+  return [0,end==='F'?-.074*side(e):0,0];
+}
+function diagonal(H,end,e,w){
+  const L=clips.trot.stride, duty=.219, front=end==='F';
+  const o=H.step(w/TAU+((end+e==='FR'||end+e==='BL')?0:.5)+duty/2,duty,L);
+  if(o.down) return [0,o.z,0];
+  const d=L*duty/2;
+  return flight(o.t,front?[
+    [0,0,-d,0],[.18,.168,-.437,.82],[.43,.345,-.15,1.28],
+    [.63,.37,.189,.85],[.82,.224,.5,-.28],[1,0,d,0]
+  ]:[
+    [0,0,-d,0],[.22,.14,-.452,.43],[.52,.263,.007,.59],
+    [.79,.18,.435,-.13],[1,0,d,0]
+  ],L*(1-duty));
+}
+// Both front feet clear the chest going up. Extend before the drop and
+// leave the toes on the impact spot through compression.
+function raisedFoot(d,e,g){
+  const {t,high,lift}=d, k=side(e), start=readyFoot('F',e);
+  if(high){
+    // Tuck in body space so the pastern tracks the rotating breast.
+    const a=g.body[0], [,y,z]=g['@body'];
+    const tuck=windowed(t,.106+.011*k,.391+.021*k,.534+.018*k,.77);
+    const reach=pulse(t,.51,.644+.022*k,.798);
+    const h=mix(.034,.359-.065*k,tuck)-1.08;
+    const f=mix(.596+start[1],.203+.133*k,tuck)+.205*reach;
+    const height=max(0,1.08+y+h*cos(a)-f*sin(a))*windowed(t,.095,.16,.745,.785);
+    const forward=z-.485+h*sin(a)+f*cos(a);
+    return [height,mix(start[1],forward,soft(height/.215)),
+            max(-4*height,min(4*height,(1.59-.19*k)*tuck-.32*reach+a*lift))];
+  }
+  // Retain downward velocity right up to the contact frame.
+  const drop=max(0,min(1,(t-.341)/(hits.stomp-.341)));
+  const up=soft((t-.082-.011*k)/(.187+.011*k))*(1-mix(soft(drop),drop*drop,.36));
+  const reach=soft((t-.311)/(.477-.311));
+  const take=soft((t-.564-.012*k)/.238);
+  const clear=take===1?0:sin(PI*take);
+  return [up*(.871+.085*k)+.223*clear,
+          mix(start[1]+(-.04+.186*k)*lift,1.173+.022*k,reach*(1-take)),
+          (.814-.208*k)*up+.188*clear-.72*pulse(t,.344,.435,hits.stomp)];
+}
+// Bring the trunk down before the two-link solver would pull a hoof
+// off its mark. Leave a small bend even at the end of the dive.
+function settle(g,feet,H){
+  const a=g.body[0], c=cos(a), s=sin(a), move=g['@body'];
+  for(const key in feet){
+    const [y,z,p]=feet[key], gap=key[0]==='F'?.03:.02;
+    const [,ay,az]=H.rest('leg'+key), [,fy,fz]=H.rest('foot'+key);
+    const [,ky,kz]=H.rest('shin'+key);
+    const span=.995*(Math.hypot(ky-ay,kz-az)+Math.hypot(fy-ky,fz-kz));
+    const dy=(ay-1.08)*c-(az+.02)*s+1.08-y-fy*cos(p)-gap*sin(p);
+    const dz=(az+.02)*c+(ay-1.08)*s-.02+move[2]-fz-z-gap*(1-cos(p))-fy*sin(p);
+    const limit=sqrt(max(0,span*span-dz*dz))-dy;
+    move[1]=min(move[1],limit);
+  }
+}
+function fightHorse(g,c,s,H){
+  const d=beats(c,s);
+  const {t,high,stomp,jab,trot,w,u,b,paw,gather,lunge,check,lift,land,impact,launch}=d;
+  if(launch===1) return horse(g,'charge',s,H);
+  let tilt=-.057-.019*paw-.036*gather+.123*lunge-.035*check;
+  let y=-.058+.007*b-.021*paw-.049*gather-.031*lunge-.018*check;
+  let z=-.043-.035*paw-.114*gather+.196*lunge-.037*check;
+  if(trot){
+    tilt=.008-.024*sin(2*w);
+    y=-.072-.032*cos(2*w);
+    z=0;
+  }
+  tilt-=(high?.923:.641)*lift;
+  tilt+=.163*land+.036*impact;
+  y+=(high?.293:.208)*lift-.255*land-(stomp?.091:.054)*impact;
+  z-=(high?.269:.133)*lift;
+  z+=.633*land;
+  if(stomp) z+=.018*impact;
+  if(jab){
+    tilt-=.049*gather;
+    y-=.041*gather+.026*lunge;
+    z+=.112*lunge-.065*gather;
+  }
+  g.body=[tilt,0,0];
+  g['@body']=[0,y,z];
+  const nod=trot?.079*sin(2*w-.33):.027*b+.05*paw;
+  const toss=high?windowed(t,.165,.468,.57,.827):stomp?windowed(t,.139,.312,.35,.518):0;
+  g.neck=[-.048+nod-.097*gather+.142*lunge+.087*check+.355*lift-.14*land+.123*impact,0,0];
+  g.neck2=[.119+.032*b-.047*gather+.098*toss-.062*land,0,0];
+  g.head=[.158-.55*nod-.135*lunge-.112*check+.124*toss-.22*land-.14*impact,.041*b,0];
+  g.earR=[-.78+.11*b-.26*lunge-.26*lift,0,.11];
+  g.earL=[-.56-.36*pulse(u,.14,.26,.44)-.28*lift,0,-.11];
+  const lash=pulse(u,1.26,1.49,1.91);
+  const wake=high?windowed(t,.105,.399,.61,.898):stomp?windowed(t,.083,.281,.36,.594):jab?pulse(t,.161,.308,.555):0;
+  g.crest=[-.045*b+.155*toss+.096*check+.062*sin(2*w),0,0];
+  g.mane=[-.057*b+.263*wake+.112*impact+.081*sin(2*w-.76)*(trot?1:0),0,0];
+  g.tail=[.195+.372*lash+.11*gather+(high?1.655:1.174)*lift+.14*wake+.23*lunge+(trot?.44+.117*sin(2*w-.42):0),0,.41*lash+.07*b];
+  const flick=high?pulse(t,.325,.515,.694):0;
+  g.tail2=[.072+.365*wake+.235*flick+.27*pulse(u,1.41,1.68,1.98)+(trot?.129*sin(2*w-1.11):0),0,.54*pulse(u,1.42,1.72,1.99)];
+  for(const e of 'LR'){
+    const k=side(e);
+    g['skirt'+e]=[.047+.072*lash+.578*lift+.146*wake+.13*land+(trot?.121+.068*sin(w-1.14*k):0),0,.037*k];
+    g['bib'+e]=[.025-.121*lift+.045*toss-.262*land+(trot?.08*sin(w-1.23*k):0),0,.049*k];
+  }
+  const feet={};
+  for(const end of 'FB') for(const e of 'LR'){
+    let f=readyFoot(end,e);
+    if(trot) f=diagonal(H,end,e,w);
+    else if(end==='F'){
+      if(high||stomp) f=raisedFoot(d,e,g);
+      else if(e==='R') f=[.206*paw,f[1]+.117*pulse(u,.64,.887,1.04),.815*paw];
+    }
+    feet[end+e]=f;
+  }
+  if((stomp||jab)&&(gather||lunge||lift||land)) settle(g,feet,H);
+  if(launch){
+    // Sample the original gallop before IK so the hind pair can push off
+    // and join any running phase without blending bent joints backwards.
+    const target={}, stride={};
+    horse(target,'charge',s,{...H,all(_,fn){
+      for(const end of 'FB') for(const e of 'LR') stride[end+e]=fn(end,e);
+    }});
+    for(const n in g) g[n]=blendVec(g[n],target[n]||[0,0,0],launch);
+    for(const n in feet){
+      feet[n]=blendVec(feet[n],stride[n],launch);
+      feet[n][0]+=.146*sin(PI*launch);
+    }
+  }
+  H.all(g,(end,e)=>feet[end+e]);
+}
+// Turn the shield arm as one piece. Aim the wrist along the rein at
+// the withers, then roll the board outwards around that same line.
+function reinArm(P,lean,rise,launch){
+  const arm=P.armL, fore=P.foreL;
+  arm.rotation.set(-.84-lean*.79,1.31,.033,'YXZ');
+  fore.rotation.set(-.09,0,0);
+  const wrist=fore.position.clone().add(P.nock.position).normalize();
+  const local=P.chest.quaternion.clone().invert();
+  const to=wrist.clone().set(.224,1.432-1.411-rise,.222+.045);
+  to.sub(P.chest.position).applyQuaternion(local).sub(arm.position).normalize();
+  const swing=arm.quaternion.clone().setFromUnitVectors(wrist,to);
+  const normal=wrist.clone().set(-.242,-.794,.555).applyQuaternion(swing);
+  const outward=wrist.clone().set(1,0,.24).applyQuaternion(local);
+  for(const v of [normal,outward]) v.addScaledVector(to,-v.dot(to)).normalize();
+  const roll=arm.quaternion.clone().setFromUnitVectors(normal,outward);
+  arm.quaternion.slerp(roll.multiply(swing),1-launch);
+}
+function fightRider(P,c,s,R){
+  const {t,high,stomp,jab,trot,w,b,paw,gather,lunge,check,lift,land,impact,launch}=beats(c,s);
+  if(launch===1) return ride(P,'charge',s,R);
+  const stride=TAU*s.run/clips.charge.stride-.377;
+  const brace=high?windowed(t,.097,.419,.542,.814):stomp?windowed(t,.083,.29,.344,.515):0;
+  const rise=(high?.102:.07)*brace+.028*land;
+  const lean=mix(.338+.027*b+.044*paw-(jab?.465:.278)*gather+.494*lunge-.203*check+
+    (high?.261:.281)*brace+.183*land+.239*impact+.074*sin(2*w),.67+.079*cos(stride-.81),launch);
+  P.hips.position.y+=rise;
+  for(const e of 'LR'){
+    const k=side(e);
+    P['leg'+e].rotation.set(mix(-.899+.16*brace+.048*sin(2*w),-.899+.052*sin(stride-.37),launch),k*.09,k*.695);
+    P['shin'+e].rotation.set(1.11-.264*brace,0,-k*.417);
+  }
+  P.chest.rotation.set(lean,.21*lunge-(jab?.46:.18)*gather-.093*check,0);
+  P.head.rotation.x=mix(-.71*lean+.09+.042*b-.065*lunge+(high?.69:.551)*lift-.273*land-.118*impact+.04*sin(2*w),-.71*lean+.074*cos(stride-.36),launch);
+  if(jab){
+    P.head.rotation.x-=.207*lunge-.118*gather;
+    P.head.rotation.y=.35*gather-.28*lunge;
+  }
+  reinArm(P,lean,rise,launch);
+  const trail=high?windowed(t,.161,.46,.62,.874):stomp?windowed(t,.147,.357,.413,.629):jab?pulse(t,.147,.288,.533):0;
+  P.coatL.rotation.x=mix(-.156+.049*b+.258*trail-.16*land+(trot?.142+.094*sin(2*w-1.2):0),-.222+.116*sin(stride-1.19),launch);
+  P.tail.rotation.x=mix(.053*b+.181*trail-.184*impact+(trot?.116*sin(2*w-1.34):0),.136*sin(stride-1.44)-.062,launch);
+  let hand=[-.385,1.544+.014*b,.128];
+  let angle=-.2+.013*b, flag=-2.295+.084*b;
+  if(trot){
+    hand[1]+=.019*sin(2*w-.6);
+    angle+=.025*sin(2*w-.67);
+    flag=-1.98+.146*sin(2*w-1.1);
+  }
+  if(jab){
+    hand=[-.385,1.544+.112*gather-.002*lunge+.027*check,.128-.447*gather+.34*lunge-.045*check];
+    angle+=.146*gather-.009*lunge+.047*check;
+    flag+=.47*trail-.284*check;
+  }
+  if(high||stomp){
+    const raise=high?windowed(t,.071,.382,.561,.792):windowed(t,.063,.247,.441,.806);
+    hand=blendVec(hand,high?[-.339,1.548,.451]:[-.357,1.526,.425],raise);
+    angle+=(high?1.527:1.228)*raise;
+    flag+=1.973*raise+.26*trail-.275*impact+(high?.24*pulse(t,.372,.526,.71):0);
+  }
+  hand=blendVec(hand,[-.375,1.505+.026*sin(stride-.2),.069],launch);
+  P.coatR.rotation.x=mix(flag,-1.85+.149*sin(2*stride-.53),launch);
+  R.reach('R',R.at('seat',hand),[-.62,-.54,-.74]);
+  R.point(blendVec([0,sin(angle),cos(angle)],[-.013,-.034+.012*sin(stride-.16),1],launch));
 }

@@ -53,7 +53,7 @@ const TROOPS = {
   kip: {name: 'an archer', cost: 2, people: 1, range: 220, wait: 1.6, dmg: 1, hp: 3, speed: 245, seat: 1},
   // Fights up close (Arnaud, 2026-12-23: a knight in place of the longbow). Holds the ground behind the front wall and steps out as far as `guard` to meet enemies. The shield stops arrows from the front.
   knight: {name: 'a knight', cost: 4, people: 1, melee: true, range: 30, guard: 170, wait: 0.8, dmg: 2, hp: 6, speed: 215, tired: 1, rest: 4}, // less health and a later retreat since 2026-12-25 (Arnaud: "they should die a bit more easily"); a blow of a big monster takes 2 (hurtUnit). tired: with this much health left a knight steps back behind the wall, and gets 1 back every `rest` seconds
-  rider: {name: 'a mounted knight', cost: 12, people: 1, melee: true, rides: true, range: 30, guard: 0, wait: 7, dmg: 3, hp: 8, speed: 190, tired: 1, rest: 9}, // rules/siege.js
+  rider: {name: 'a mounted knight', cost: 12, people: 1, melee: true, rides: true, range: 30, guard: 0, wait: 0.5, dmg: 2, hp: 10, speed: 190, tired: 2, rest: 9}, // wait, dmg: its normal blows. How it fights and charges: RIDER in rules/siege.js
 };
 
 // Animals of the garden, hunted by day (Arnaud, 2026-12-23). scare: how close anybody may come before it runs. top: how high an arrow may fly over the ground and still hit (Arnaud, 2026-12-25: "i have trouble killing rabbit": a level shot leaves the bow at 20 and passed over every hare nearer than 200 px).

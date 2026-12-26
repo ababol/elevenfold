@@ -4,7 +4,7 @@
 const CALM = 'mobs = []; clock.queue = []; clock.raids = 9; ';
 module.exports = {
   build: {scene: {town: 0, x: 60}, setup: CALM + 'each(() => { run.coins = 17; }); folk.push(newFolk("free", -60), newFolk("free", -40));', ask: 'units.length >= 1 && town.stage + jobs.length > 0', tail: 3,
-    *a(k) { yield 0.6; k.say('I pay for a bigger base'); yield* k.walk(0); yield* k.pay(8); yield 0.8; k.say('We share the purse, not the work'); yield* k.walk(-110); yield 4; },
+    *a(k) { yield 0.6; k.say('I pay for a bigger base'); yield* k.walk(0); yield* k.pay(8); yield 0.8; k.say('Each of us pays with their own coins'); yield* k.walk(-110); yield 4; },
     *b(k) { yield 0.8; k.say('I hire an archer'); yield* k.walk(-190); yield* k.pay(2); yield 0.8; k.say('and a builder'); yield* k.walk(-300); yield* k.pay(2); yield 0.6; yield* k.walk(-140); yield 1; }},
   lift: {scene: {x: 700}, setup: CALM + "units = []; each(() => { run.coins = 0; }); each(() => { p.hp = p.who ? 1 : 4; }); for (const x of [1010, 1060]) spawnMob('tuskling', x, {awake: true});", ask: 'two.kits.every(b => !b.p.down)', tail: 2,
     *a(k) { yield 1; yield* k.walk(640); yield () => two.kits[1].p.down; yield 0.7; k.say('My friend is down!'); yield 0.5; for (let i = 0; i < 12 && mobs.length; i++) { yield* k.shoot('ArrowRight'); } const f = two.kits[1].p; yield* k.walk(f.x - 16); k.say('I hold E beside them'); k.down('KeyE'); yield () => !f.down; yield 0.2; k.up('KeyE'); k.say('Back up, with two hearts'); yield 2; },

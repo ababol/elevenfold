@@ -749,6 +749,8 @@ function waitBelow(u, dt, T) {
   const at = gate.foot - 70 - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
   if (Math.abs(gap) > 4) { const v = (u.x > gate.foot - 10 ? Math.max(T.speed, 230) : T.speed) * dt; u.mode = 'go'; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else { u.mode = 'stand'; u.face = 1; }
 }
+// Blades don't hurt the boss, but it flinches.
+function knockBoss(u) { boss.flinch = TUNE.boss.flinch; if (near(u.x) && now > (boss.rang || 0)) { boss.rang = now + 0.9; sfx.block(); } burst(u.x + u.face * 26, u.y - 24, ['#fff', '#c9c2cf'], 5, 60); }
 function stepKnight(u, dt, T) {
   u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.y = standAt(u.x); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
   const post = u.duty ? dutyPost(u) : u.follow ? p.x + p.face * (34 + units.filter(o => o.follow && TROOPS[o.kind].melee).indexOf(u) * 22) : u.tired ? u.rest ?? u.post : u.post;
@@ -765,7 +767,7 @@ function stepKnight(u, dt, T) {
       u.cut = true;
       if (foe && away < T.range + wide + 14) { if (BEASTS[foe.kind]) hurtBeast(foe, T.dmg, u); else damage(foe, T.dmg, u.x, false, u); } // a sword goes past a shield
       else if (rift && away < T.range + wide + 14) hitRift(rift, T.dmg);
-      else if (rock && away < T.range + wide + 14) { boss.flinch = TUNE.boss.flinch; if (near(u.x) && now > (boss.rang || 0)) { boss.rang = now + 0.9; sfx.block(); } burst(u.x + u.face * 26, u.y - 24, ['#fff', '#c9c2cf'], 5, 60); }
+      else if (rock && away < T.range + wide + 14) knockBoss(u);
     }
     if (u.t <= 0) { u.mode = 'stand'; u.wait = T.wait * (K.rally || 1) * (0.9 + Math.random() * 0.2); }
     return;

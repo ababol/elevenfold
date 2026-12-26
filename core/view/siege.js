@@ -46,7 +46,8 @@ function thing(name, MOVES) {
 export function createSiege({scene, S, X, Y, FACES, actor, fine}) {
   const posts = []; let swing = null;
   const place = (a, x, y, z) => { a.root.position.set(X(x), y, z); a.root.scale.set(1, 1, 1); a.lod(fine(X(x))); return a; }, turn = (a, face, dt) => { const want = (face > 0 ? 1 : -1) * (Math.PI / 2 - 0.16); a.yaw = a.yaw === null ? want : a.yaw + (want - a.yaw) * (1 - Math.exp(-dt * 7)); a.root.rotation.y = a.yaw; };
-  const clipOf = u => u.hurt > 0.35 && u.mode !== 'charge' ? ['hurt', 0.7 - u.hurt] : u.mode === 'charge' ? u.strike > 0 ? ['strike', 0.55 - u.strike] : ['charge', u.run * S / RIDE.clips.charge.speed] : u.mode === 'go' ? ['ride', u.run * S / RIDE.clips.ride.speed] : ['stand', 0];
+  // Which move, and how far into it: the blow and the rearing by the clock of the rules, the gaits by the way it has gone
+  const gait = (u, c) => [c, u.run * S / RIDE.clips[c].speed], clipOf = u => u.mode === 'blow' ? [u.blow, RIDER.blows[u.blow].time - u.t] : u.mode === 'rear' ? ['rear', RIDER.rear - u.t] : u.mode === 'charge' ? u.strike > 0 ? ['strike', 0.55 - u.strike] : gait(u, 'charge') : u.hurt > 0.35 ? ['hurt', 0.7 - u.hurt] : u.mode === 'go' ? gait(u, u.trot ? 'trot' : 'ride') : [u.ready ? 'guard' : 'stand', 0];
   const knight = (u, dt) => { const face = FACES[u.look % 8], a = actor(u, 'rider-' + face, () => crewed('rider-a', riderFile(face), RIDE, true)); if (!a) return null; if (a.fresh) { a.rest(); a.fresh = false; } place(a, u.x, Y(u.y), -0.75 - (u.place || 0) * 0.2); turn(a, u.face, dt); return a; };
   function statues(dt, now, seen, near) {
     if (!have('post-a')) return;
@@ -71,7 +72,7 @@ export function createSiege({scene, S, X, Y, FACES, actor, fine}) {
       for (const f of fires) if (seen(f.x, 50)) { const a = actor(f, 'fire-field', () => thing('fire-field', FIELD)), out = SIEGE.fire - FIELD.clips.out.time, burst = FIELD.clips.burst.time; if (a) place(a, f.x, Y(standAt(f.x)), 0).update(...f.age < burst ? ['burst', f.age] : f.age < out ? ['burn', f.age - burst] : ['out', f.age - out]); }
     },
     // The knight steps out of the light of the statue: not before its flash.
-    rider(u, dt, now) { const q = posts[u.place]; if (q && q.taken === u && q.clip === 'buy' && q.t < BUY) return null; const a = knight(u, dt); if (!a) return null; const [clip, t] = clipOf(u); if (clip === 'stand' && u.pose3 !== 'stand') u.since3 = now; u.pose3 = clip; a.flash.w += ((u.hurt > 0.5 ? 0.8 : 0) - a.flash.w) * 0.5; a.update(dt, {clip, t: clip === 'stand' ? (now - u.since3 + u.place * 2.3) % RIDE.clips.stand.time : t, run: u.run * S, time: now}); return a; },
+    rider(u, dt, now) { const q = posts[u.place]; if (q && q.taken === u && q.clip === 'buy' && q.t < BUY) return null; const a = knight(u, dt); if (!a) return null; const [clip, t] = clipOf(u); const waits = clip === 'stand' || clip === 'guard'; if (waits && u.pose3 !== clip) u.since3 = now; u.pose3 = clip; a.flash.w += ((u.hurt > 0.6 ? 0.5 : 0) - a.flash.w) * 0.5; a.update(dt, {clip, t: waits ? (now - u.since3 + u.place * 2.3) % RIDE.clips[clip].time : t, run: u.run * S, time: now}); return a; },
     fall({unit: u, age}, dt, now) { const a = knight(u, dt); if (!a) return; a.flash.w = age < 0.1 ? 0.8 : 0; a.root.position.y -= Math.max(0, age - 2.6) * 1.6; a.update(dt, {clip: 'fall', t: Math.min(age, RIDE.clips.fall.time), run: u.run * S, time: now}); },
     // Fire on a monster. The model is made for one that walks to the left.
     flames(m, b, dt, now) {
