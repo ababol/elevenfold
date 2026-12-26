@@ -360,7 +360,7 @@ function drawnLight() {
   elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); if (second.on || second.lone) one(second.hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
 }
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
-// A phone (not a tablet): drawing fewer points hardly made it faster on Arnaud's iPhone (26 December 2026), it only looked coarse. So it saves on the mirror, shadows and grass, and stays sharp. Three steps, 0 to 2.
+// Phones and tablets: drawing fewer points hardly made it faster on Arnaud's iPhone (26 December 2026), it only looked coarse. So it saves on the mirror, shadows and grass, and stays sharp. Three steps, 0 to 2.
 export {PHONE};
 const LIGHT = [{sharp: 1.5, grass: 0.667, near: 0.8, coarse: 0, shade: 0.8, water: [800, 450]}, {sharp: 1.5, grass: 0.378, near: 0.6, coarse: 0, shade: 0.8, water: [512, 288]}, {sharp: 1.25, grass: 0.378, near: 0.6, coarse: 1, shade: 0, water: [512, 288]}, {sharp: 1.25, grass: 0.2, near: 0.45, coarse: 1, shade: 0, water: [512, 288], turns: 3}]; // the last one is for a phone that is warm and slows itself down
 function setPhone(n) { const q = LIGHT[n]; resize(); W.thick(q.grass); quality3.coarse = q.coarse; quality3.near = q.near; screen.shade = q.shade; screen.turns = q.turns || 2; screen.fresh = true; if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...q.water); }
