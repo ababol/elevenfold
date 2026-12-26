@@ -52,7 +52,7 @@ const LEVEL = {number: 8, id: 'trench', name: 'Bubble Trench', boss: 'The Old Na
   elite: {name: 'The Crescent Hammerhead', model: true, like: 'crab', hw: 38, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [6, 6, 6], // a plain arrow takes 1, one out of a bubble 2 (it was 9: a third less life, Arnaud, 2026-12-24)
   dry: true, // nobody fishes
-  way: () => gate.open ? 'Step into the diving bell' : 'A diving bell is coming for you', how: 'Shoot a bubble, then burst it: your arrow flies to the glowing hole', wake: 'Wake the Old Nautilus with the Eye',
+  way: () => gate.open ? 'Step into the diving bell' : 'The Old Nautilus turns into a diving bell', how: 'Shoot a bubble, then burst it: your arrow flies to the glowing hole', wake: 'Wake the Old Nautilus with the Eye',
   done: 'The eighth floor of the castle comes next.', leaving: ['The way up is open', 'The next floor is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it

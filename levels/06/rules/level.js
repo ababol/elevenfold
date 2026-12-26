@@ -52,7 +52,7 @@ TUNE.boss = {
 const LEVEL = {number: 6, id: 'canal', name: 'Cormorant Night', boss: 'The Long Whisker',
   elite: {name: 'The Crescent Tengu', model: true, like: 'toad', hp: 14, soldiers: 6, hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2], // it was 12 in all: "every boss should have 1/3 less life its too hard" (Arnaud, 2026-12-24)
-  way: 'Cross the bridge to the next floor', wake: 'Wake the Long Whisker with the Eye', done: 'The sixth floor of the castle comes next.', leaving: ['The bridge is down', 'The next floor is waiting'],
+  way: 'Step into the red shrine', wake: 'Wake the Long Whisker with the Eye', done: 'The sixth floor of the castle comes next.', leaving: ['The shrine stands open', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Shoot the pearl when it drinks, or let a wet bird pass its nose' : boss.phase === 2 ? 'Shoot the pearl when it lies on the boats or breathes in' : 'Shoot the pearl when its mouth is open. A bird before its nose opens it',
   ways: {1740: 1486, 2520: 2350, 3800: 3625, 4740: 4490}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4585}, // last wall -> where the catapult stands behind it
