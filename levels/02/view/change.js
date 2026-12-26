@@ -65,7 +65,7 @@ function meet(f,target,k) {
   J.head.updateMatrixWorld(true);
 }
 
-function gather(f,t,dir,yaw,z) {
+function gather(f,t,dir,yaw,z,storm) {
   const B=f.J, bow=ease(t,.06,.37), tuck=ease(t,.27,.68);
   const load=arc(t,.03,.24,.5), arch=arc(t,.13,.37,.62);
   f.root.rotation.y=yaw*(1-ease(t,.15,.61));
@@ -100,6 +100,7 @@ function gather(f,t,dir,yaw,z) {
     m.rotation.z+=dir*curl*.76;
     size(m,1-curl);
   }
+  if(!storm) return;
   for(let i=0;i<2;i++) {
     const h=B['horn'+sides[i]], close=ease(t,.32+i*.035,.57+i*.035);
     h.rotation.z+=(i?-1:1)*.86*close;
@@ -109,17 +110,32 @@ function gather(f,t,dir,yaw,z) {
 
 // The rim rises behind his face. Lock each hoof into a shoe, then sweep
 // round the barrel, iron first and red hair following it by half a beat.
-function rim(f,t,dir) {
-  const J=f.J, grow=ease(t,.185,.64), rock=arc(t,.66,.795,.975);
-  const roll=dir*(1.46*(1-ease(t,.29,.78))-.31*rock);
-  J.body.position.y+=.34*arc(t,.29,.51,.73)-.12*rock;
-  J.body.position.x-=dir*.42*rock;
-  J.body.scale.y*=1-.052*rock;
+function rim(f,t,dir,storm) {
+  const J=f.J, grow=ease(t,.185,.64);
   size(J.body,grow);
-  J.wheel.rotation.z=roll;
+  if(storm) {
+    const rock=arc(t,.66,.795,.975);
+    J.wheel.rotation.z=dir*(1.46*(1-ease(t,.29,.78))-.31*rock);
+    J.body.position.y+=.34*arc(t,.29,.51,.73)-.12*rock;
+    J.body.position.x-=dir*.42*rock;
+    J.body.scale.y*=1-.052*rock;
+  } else {
+    // Let the top of the drum crest the mane before the face bows.
+    // Keep its centre above the eye until the brow comes up to meet it.
+    const drum=ease(t,.19,.405)*(1.32-.32*ease(t,.51,.76));
+    J.wheel.scale.multiplyScalar(max(.00001,drum)/max(.00001,grow));
+    J.wheel.position.y+=1.38*arc(t,.2,.33,.495);
+    const step=ease(t,.675,.92), brake=arc(t,.82,.915,.995);
+    J.wheel.rotation.z=dir*(PI/2*(1-step)+1.08*(1-ease(t,.265,.635))-.115*brake);
+    J.body.position.x=dir*(-2.34*ease(t,.35,.675)+2.34*step+.19*brake);
+    J.body.position.y=2.52+.89*arc(t,.295,.5,.75)-.23*brake;
+    J.body.scale.y*=1-.09*brake;
+  }
   for(let i=0;i<12;i++){
-    const j=J['rib'+i], step=(dir>0?15-i:i+9)%12;
-    const s=ease(t,.398+.026*step,.537+.026*step);
+    const j=J['rib'+i];
+    const start=storm ? .398+.026*((dir>0?15-i:i+9)%12)
+                      : .263+.031*((dir*(i-3)+16)%12);
+    const s=ease(t,start,start+.139);
     j.rotation.z-=dir*1.37*(1-s);
     j.position.multiplyScalar(.79+.21*s);
     size(j,s);
@@ -136,6 +152,27 @@ function rim(f,t,dir) {
     j.rotation.z+=dir*(1-s); plate.rotation.z-=dir*(1-s);
     j.position.multiplyScalar(.63+.37*s); plate.position.multiplyScalar(.76+.24*s);
     size(j,s); size(plate,s);
+  }
+}
+
+// Guide each ivory crescent by its base. Leave the cheek at the bottom
+// of the drum, follow the outer arc, then bed the tip under the treads.
+const pivot=new Vector3(), rotation=new Quaternion(), inverse=new Quaternion();
+function horns(B,W,t,dir) {
+  B.head.getWorldQuaternion(inverse).invert();
+  for(let i=0;i<2;i++) {
+    const side=i?-1:1, h=B['horn'+sides[i]];
+    const u=t-(side===dir?0:.096);
+    const grip=ease(u,.293,.456), sweep=ease(u,.355,.568), seat=ease(u,.485,.605);
+    const a=-1.05+1.54*sweep, r=2.29+.27*sin(PI*sweep);
+    world(W.body,pivot);
+    pivot.x+=side*r*cos(a); pivot.y+=r*sin(a);
+    pivot.z=1.84-1.42*seat;
+    h.position.lerp(B.head.worldToLocal(pivot),grip);
+    rotation.setFromEuler(e.set(.08,side*.16,side*(.66+1.54*sweep),'YXZ'));
+    h.quaternion.slerp(rotation.premultiply(inverse),grip);
+    const scale=.8*B.body.scale.x*B.head.scale.x;
+    size(h,mix(1,(.69-.18*sweep)*(1-seat)/scale,grip));
   }
 }
 
@@ -339,22 +376,36 @@ export function makeChange(old,wheel,giant,straps,light) {
     wheel.quiet.value.set(storm ? .84*ease(k,.39,.59) : 0,rimIndex-.5,99);
     behind(old.behind.value); wheel.behind.value.copy(old.behind.value);
 
-    rim(wheel,t,dir);
+    rim(wheel,t,dir,storm);
     wheel.root.updateMatrixWorld(true);
     world(W.eye,lens);
     if(old.root.visible) {
       start.put();
       cut(t>=.68?0:t>=.62?2:3);
-      gather(old,t,dir,yaw,z);
+      gather(old,t,dir,yaw,z,storm);
       // Keep the lens ahead of the mane while the neck concertinas.
       lens.z+=3.8*(1-ease(t,.31,.64));
       lens.y+=.46*arc(t,.18,.37,.56);
-      const fit=ease(t,.12,.43), transfer=ease(t,.43,.63);
-      size(B.head,1-.94*ease(t,.395,.69));
+      const fit=ease(t,.12,.43), transfer=storm?ease(t,.43,.63):ease(t,.49,.695);
+      if(storm) size(B.head,1-.94*ease(t,.395,.69));
+      else {
+        const dip=arc(t,.312,.503,.684), draw=ease(t,.355,.684);
+        lens.z+=1.02*arc(t,.24,.425,.65)-.56*ease(t,.585,.695);
+        lens.y-=1.4*dip;
+        lens.x+=dir*.67*dip;
+        B.head.rotation.x+=.55*dip;
+        B.head.rotation.z+=dir*.26*arc(t,.29,.45,.61);
+        B.jaw.rotation.x-=.16*dip;
+        // Cancel the barrel compression at the neck. The cheeks draw
+        // in as the face dives behind the hub, independently of the legs.
+        size(B.head,(1-.57*draw)*(1-ease(t,.64,.705))/B.body.scale.x);
+        B.head.scale.z*=1-.28*dip;
+      }
       meet(old,lens,fit);
+      if(!storm) horns(B,W,t,dir);
       world(B.eye,lens);
       size(W.head,transfer+.27*sin(PI*transfer));
-      meet(wheel,lens,1);
+      meet(wheel,lens,storm?1:1-ease(t,.585,.695));
       world(B.reinL,left).lerp(world(W.reinL,v),transfer);
       world(B.reinR,right).lerp(world(W.reinR,v),transfer);
     } else {
