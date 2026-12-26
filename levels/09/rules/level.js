@@ -49,7 +49,7 @@ const BRANCHES = [1420, 1540, 2790, 3060, 3440, 3640, 4070, 4600]; // trees whos
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 9, id: 'aurora', name: 'Aurora Works', boss: 'The Pruning Hand',
-  elite: {like: 'anvil', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. like: the monster that stands in for it until that model is approved
+  elite: {name: 'The Magnet Ape', model: true, like: 'anvil', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2], // 8, a third less than the 12 it had (Arnaud, 2026-12-24, every boss)
   way: 'Cross the hand to the stairs', wake: 'Wake the Pruning Hand with the Eye', done: 'The great wheel turns freely again. The stairs lead up to the tenth floor.', leaving: ['You climbed to the next floor', 'The tenth floor of the castle is waiting'],
   how: () => boss.jam ? 'Shoot the amber seed in its palm' : 'Shoot over the bright magnet, into the gears of its wrist',

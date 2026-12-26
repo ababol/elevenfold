@@ -2,8 +2,8 @@
 // Closing a portal ends the day early. The moon of that night is red, a big wave comes, and in the middle of it one elite. It never runs away, stays until it is beaten, and drops one piece as good as the boss's.
 // After the last portal there are no more waves (Arnaud, 2026-12-25): its red moon is the last night with one.
 //   clock.red: a portal was closed, its night is still to come: {x: where that portal stood, n: how many were closed}. clock.bloody: the same while that night lasts.
-//   A level says in LEVEL.elite what is special about its own: {name, like, and any number of ELITE}. Its big attack is the one with the level's number in rules/elite-attacks.js.
-const RED = {soon: 40, size: 1.5, least: 12, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
+//   A level says in LEVEL.elite what is special about its own: {name, model, like, and any number of ELITE}. model: true = Astra's, models/elite.glb and view/elite-moves.js. like: the monster of the level that stands in for it without one, or if the file doesn't come. Its big attack is the one with the level's number in rules/elite-attacks.js.
+const RED = {soon: 40, size: 1.5, least: 12, strong: 0, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`. strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
 const ELITE = {name: 'The elite', hp: 6, least: 12, second: 8, soldiers: 1, // second: more life for each further portal, soldiers: and for each of your soldiers, never under `least`
   speed: 40, hw: 32, h: 62, reach: 30, wall: 6, blow: 2, coins: 16, spiky: true, // blow: what a soldier loses
   arrive: 1.8, warn: 0.7, act: 0.5, rest: 0.9, every: 8, sees: 330, // warn, act: its usual blow. every: seconds between two big attacks
@@ -81,11 +81,11 @@ const behindElite = m => MOBS[m.kind].hw * 0.6;
 const eliteHarm = (m, n) => m.mode === 'stun' ? n * MOBS.elite.soft : m.mode === 'arrive' || m.under ? 0 : n;
 
 /* ---------- its big attack: BIG, the rule of this level in rules/elite-attacks.js ----------
-   While it lasts, m.at = seconds since it began, m.from = where, m.spots = {at: [...]} the places it aims at, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */
-const zOf = (m, x) => (x - m.from) * m.face / METRE, xOf = (m, z) => m.from + z * m.face * METRE;
-function bigBegins(m, goal) { m.at = 0; m.from = m.x; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, goal); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
+   While it lasts, m.at = seconds since it began, m.from = where, m.way = which way (it may turn round before the attack is over), m.spots = {at: [...]} the places it aims at, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */
+const zOf = (m, x) => (x - m.from) * m.way / METRE, xOf = (m, z) => m.from + z * m.way * METRE;
+function bigBegins(m, goal) { m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, goal); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
 // How far it can go before its body meets the wall, in metres.
-const roomFor = (m, wall, line, side) => wall && m.face === -side ? Math.max(0, (Math.abs(m.from) - line - 14 - MOBS.elite.hw) / METRE) : Infinity;
+const roomFor = (m, wall, line, side) => wall && m.way === -side ? Math.max(0, (Math.abs(m.from) - line - 14 - MOBS.elite.hw) / METRE) : Infinity;
 function bigAims(m, goal, room = Infinity) { BIG.lock.forEach((t, i) => { if (m.at <= t) m.spots.at[i] = Math.min(BIG.dives ? room : Infinity, clamp(zOf(m, goal), ...BIG.reach)); }); }
 // A wall that stands keeps everything on the other side of it safe, unless the attack comes from above or below.
 const sheltered = (m, x) => !BIG.over && town.walls.some(w => w.hp > 0 && (w.x - m.from) * (w.x - x) < 0);
@@ -98,7 +98,7 @@ function bigStep(m, dt, {goal}) {
     if (first) { m.met.add(d.n); if (near(x)) { hit(0.02, 6); window.feel?.('slam'); } }
     each(() => { const key = `${p.who || 0} ${d.n}`; if (!m.met.has(key) && meets(p) && hurtPlayer(x)) m.met.add(key); });
     for (const u of targets()) if (!m.met.has(u) && meets(u)) { m.met.add(u); hurtUnit(u, T.blow); }
-    if (!m.met.has('wall')) { const z = zOf(m, wall ? wall.x : side * 84); if (m.face === -side && Math.abs(z - d.z) < d.r + (BIG.dives ? (16 + T.hw) / METRE : 1.1)) { m.met.add('wall'); if (wall) hurtWall(wall, T.siege); else hurtHall(3); } }
+    if (!m.met.has('wall')) { const z = zOf(m, wall ? wall.x : side * 84); if (m.way === -side && Math.abs(z - d.z) < d.r + (BIG.dives ? (16 + T.hw) / METRE : 1.1)) { m.met.add('wall'); if (wall) hurtWall(wall, T.siege); else hurtHall(3); } }
   }
 }
 // The elite's own way while it attacks.
@@ -109,7 +109,7 @@ function bigMoves(m, dt, wall, line, side) {
 }
 const attacking = () => mobs.find(m => m.elite && m.at !== undefined);
 /** pixels a second that its attack pushes or pulls whoever stands at x */
-const eliteWind = x => { const m = attacking(); return m && !sheltered(m, x) ? BIG.push(m.at, m.spots, zOf(m, x)) * m.face * METRE : 0; };
+const eliteWind = x => { const m = attacking(); return m && !sheltered(m, x) ? BIG.push(m.at, m.spots, zOf(m, x)) * m.way * METRE : 0; };
 /** 1, or less where its attack holds time back */
 const eliteTime = x => { const m = attacking(); return m ? BIG.slow(m.at, m.spots, zOf(m, x)) : 1; };
 /** the red marks on the road: here it will hurt soon. [{x, r}] in pixels */

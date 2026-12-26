@@ -588,7 +588,7 @@ function damage(m, n, from, mine, by) { // by: the soldier who did it, who then 
   m.hp -= n; m.flash = 0.12; m.awake = true; burst(m.x, middle(m), ['#fff', '#ffd766'], 6, 90);
   if (m.hp > 0) { if (near(m.x)) sfx.knock(); if (!m.elite && !['act', 'stun', 'pinned'].includes(m.mode) && !MOBS[m.kind].shield) m.vx += Math.sign(m.x - from) * 60; if (mine) hit(0.03, 1); return; }
   m.dead = true; stats.kills++; if (near(m.x)) { sfx.kill(); hit(0.05, 3); }
-  shatter(m.x, middle(m), m.tough ? 44 : 30);
+  shatter(m.x, middle(m), m.elite && MOBS.elite.model ? 10 : m.tough ? 44 : 30);
   const worth = MOBS[m.kind].coins * (m.tough ? TOUGH.coins : 1), gold = Math.floor(worth + Math.random()) + m.bag; if (!m.elite) dropCoins(m.x, middle(m), units.includes(by) ? earn(by, gold) : gold);
   mobs = mobs.filter(o => o !== m); if (m.elite) return eliteFalls(m);
   const last = m.wave && !clock.queue.length && !mobs.some(o => o.wave) && clock.part === 'night';
@@ -866,8 +866,8 @@ function startNight() {
   // Every night brings more than the one before, and later ones have more life too, however rich the town is (Arnaud, 2026-12-25). Every garden brings its own kinds.
   const nth = hard() - 1, plan = NIGHT.first + NIGHT.more * nth + (NIGHT.grow || 0) * nth ** 2; // nth: how many nights came before, those of earlier levels count for less
   clock.wave = Math.max((clock.wave || 0) + 1, Math.round(plan * NIGHT.freed ** rifts.filter(r => !r.open).length));
-  const usual = clock.wave + drawn, size = Math.min(NIGHT.most, clock.bloody ? redSize(usual) : usual), kinds = wild(), group = NIGHT.group * (clock.bloody ? RED.group : 1), groups = Math.ceil(size / group), over = Math.min(TUNE.spawnOver, groups * 8);
-  for (let i = 0; i < size; i++) { const n = Math.floor(i / group); clock.queue.push({at: n / groups * over + i % group * (clock.bloody ? RED.gap : 0.6), kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance}); }
+  const usual = clock.wave + drawn, size = Math.min(NIGHT.most, clock.bloody ? redSize(usual) : usual), kinds = wild(), group = NIGHT.group * (clock.bloody ? RED.group : 1), groups = Math.ceil(size / group), over = Math.min(TUNE.spawnOver, groups * 8), few = clock.bloody ? RED.strong : 1;
+  for (let i = 0; i < size; i++) { const n = Math.floor(i / group); clock.queue.push({at: n / groups * over + i % group * (clock.bloody ? RED.gap : 0.6), kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) * few ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance * few}); }
   if (clock.bloody) queueElites(over);
   clock.queue.sort((a, b) => a.at - b.at);
 }
