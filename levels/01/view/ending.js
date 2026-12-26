@@ -53,6 +53,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
       wide = f.t >= 3.4 && f.t < 10.35; focus.set(x + (wide ? 16 : f.ship.x), 0, 0); if (castle) { W.castle.visible = true; m.relod(0); W.castle.position.set(x + castle.x, castle.y, castle.z); W.castle.rotation.y = castle.yaw || 0; W.castle.scale.setScalar(castle.scale || 1); m.hazeAmount.value = castle.haze ?? 0.1; m.first.value = castle.first || 0; }
       screen.last.uniforms.white.value = f.white || 0; return true;
     },
+    ahead(hero) { if (warm) return; warm = 3; prepare([port.root, hold, sky?.group]); prepare([hold, hero?.root, W.castle, sky?.group, shore], true, hero); }, // everything below at once, while nobody plays yet
     show(dt, now, {golem, hero}) {
       if (!warm) { warm = 1; prepare([port.root, hold, sky?.group]); } else if (gate && warm === 1 && portGrown() > 0.1) { warm = 2; prepare([hold, hero?.root], true, hero); } else if (warm === 2 && portGrown() > 0.15) { warm = 3; prepare([W.castle, sky?.group, shore], true, hero); }
       if (!flying()) { won3 = 0; f = null; at = -1; hide(false); } else if (state === 'won') { won3 += dt; at = PORT.going + PORT.rest + won3; f = FILM.going(at, o()); }

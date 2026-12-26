@@ -19,7 +19,7 @@ export function createWarm({renderer, scene, target, lights, extra, drawn = () =
   const making = [...extra || []];
   const inside = work => { const was = renderer.getRenderTarget(), other = strange.filter(l => l.visible), out = lights.filter(l => !l.visible); for (const l of other) l.visible = false; for (const l of out) l.visible = true; renderer.setRenderTarget(target()); try { work(); } catch (e) { console.warn('Not prepared', e); } renderer.setRenderTarget(was); for (const l of other) l.visible = true; for (const l of out) l.visible = false; }; // the program depends on the picture it draws into, and on the number of lamps: exactly those of the game (the title screen hides them)
   const draw = (list, shade) => { box.add(...list); box.updateMatrixWorld(true); const S = renderer.shadowMap, need = S.needsUpdate, clear = renderer.autoClear; S.needsUpdate = shade; /* only this layer is drawn into the shadows too */ renderer.autoClear = true; scene.matrixWorldAutoUpdate = false; inside(() => renderer.render(scene, cam)); scene.matrixWorldAutoUpdate = true; renderer.autoClear = clear; S.needsUpdate = need; box.remove(...list); for (const q of list) if (q.isInstancedMesh) q.dispose(); drawn(); };
-  const make = () => { try { const o = making.shift()(); if (o) collect(o); } catch (e) { console.warn('Not prepared', e); } };
+  const make = () => { try { const o = making.shift()(); if (o) collect(o); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } }; // missing: a thing this level doesn't have, so it is never drawn either
   const order = q => { inside(() => renderer.compile(q, cam, scene)); return program(q.material); };
   let last = 0, looked = false;
   return {left: () => +!looked + making.length + queue.length + ordered.length,
