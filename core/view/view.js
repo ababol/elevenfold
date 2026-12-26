@@ -31,6 +31,7 @@ import {createSiege, FILES as SIEGE_FILES, riderFile} from './siege.js';
 import {createWarm} from './warm.js';
 import {createStickers} from './stickers.js';
 import {createBackdrop} from './backdrop.js';
+import {paintBlades} from './blades.js';
 import {shineOwn} from './own-lamps.js';
 import * as OWN from './level.js'; // what only this level has: its boss, its weather, its ending (levels/NN/view/level.js)
 
@@ -389,7 +390,7 @@ function lookThrough(dt) {
   W.sees = null; gold.light.visible = false; const fx = focus.x, fy = focus.y, was = span, x = X(to === WAY.home ? 20 : front(1) - 30), dist = 24; span = 16; focus.set(x, 3.2, 0); other.position.set(x, 4.2, dist); other.fov = 2 * Math.atan(LOOKS.high / 2 / (dist + 1)) * 180 / Math.PI; other.lookAt(x, 3.2, 0); other.updateProjectionMatrix(); other.updateMatrixWorld();
   W.update(x, q => q / S < STONE_TO + 40 && inside(q / S, 30), 1, 1, 0); W.stand(x, 24); W.lay(x, 30); W.graze(x, 14, 20); shared.uCam.value = x; areas3?.update(x, 400, 1, 1 - clamp01(clock.light * 0.6));
   dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0); light(Math.max(clock.light, skyPath(0))); ways3.hide();
-  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); r.setRenderTarget(l.target); r.render(scene, other); r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r); r.setRenderTarget(l.target); r.render(scene, other); r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
   focus.set(fx, fy, 0); span = was; seenAt = 1e9; for (const a of actors.values()) a.used = false; ways3.look(at, l.target.texture);
   const free = eye.close > 0.01 || guide || state !== 'play', half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, sees = z => (camera.position.z - z) * half; W.update(seenAt = fx, q => q / S < STONE_TO + 40 && inside(q / S, 30), quality3.near, quality3.coarse, eye.close); W.stand(fx, free ? 1e4 : sees(-17) + 16); W.lay(fx, free ? 1e4 : sees(-150) + 6); W.graze(fx, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); shared.uCam.value = fx; areas3?.update(fx, canvas.height, quality3.coarse, 1 - clamp01(clock.light * 0.6));
 }
