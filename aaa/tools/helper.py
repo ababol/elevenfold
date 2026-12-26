@@ -1,0 +1,42 @@
+"""Takes the pictures and runs the checks Astra orders, outside its sandbox, one at a time. Only fixed commands and fixed names. Ends when 'stop-helper' exists.
+Lives in the work folder beside repo/ (the clone) and before/01 (level 1 as it is today)."""
+import os,re,shutil,subprocess,time,glob
+H=os.path.dirname(os.path.abspath(__file__)); R=H+'/repo'; T=R+'/aaa/tools'; MARK=os.path.join(os.path.dirname(H),'MEASURING')
+ALL='title,day4@2,forest@1,flood@1,garden@1,winter@1,night4@3,rift1@1,boss2@2'; SPOT=r'[a-z][a-z0-9]{1,11}(@\d+(\.\d+)?(@-?\d+)?)?'
+def busy(): return os.path.exists(MARK) and time.time()-os.path.getmtime(MARK)<1200 and open(MARK).read().strip()!='aaa-astra'
+def run(a,sec,**e):
+    try: r=subprocess.run(a,cwd=R,capture_output=True,text=True,timeout=sec,env={**os.environ,'CHROME':'1',**e}); return (r.stdout+r.stderr)[-3500:].replace(H+'/','')
+    except subprocess.TimeoutExpired: return 'too slow, stopped after %d s\n'%sec
+def shots(build,phone,spots,out,pre='b_'): return run(['node',T+'/shoot.js',build,out,'844x390' if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
+def work(a):
+    k=a[0]; rest=a[1:]; phone='phone' in rest; rest=[x for x in rest if x!='phone']
+    if k not in ('shots','motion','time','rules') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
+    if not os.path.exists(b+'/index.html'): return 'THE LEVEL DOES NOT BUILD\n'+s
+    if k=='shots':
+        d='phone' if phone else 'computer'; spots=','.join(rest) or ALL; old=f'{H}/before-pictures/{d}'; new=f'{H}/out/{d}'; shutil.rmtree(new,ignore_errors=True)
+        lack=[x for x in spots.split(',') if not os.path.exists(f'{old}/b_{x.replace("@","_")}.png')]
+        if lack: shots(H+'/before/01',phone,','.join(lack),old)
+        s=shots(b,phone,spots,new)+run(['python3',T+'/pairs.py',old,new,f'{H}/out/pairs-{d}'],60); return s+f'\nplain pictures: out/{d}/, before above now: out/pairs-{d}/, all at phone size: out/pairs-{d}/sheet.jpg\n'+' '.join(sorted(os.path.basename(f) for f in glob.glob(f'{H}/out/pairs-{d}/*.jpg')))
+    if k=='motion':
+        x=(rest or ['rift1@2'])[0]; f=f'{H}/out/motion-{x.replace("@","_")}.jpg'; o=f'{H}/out/motion-{x.replace("@","_")}-before.jpg'
+        if not os.path.exists(o): run(['node',T+'/motion.js',H+'/before/01',o,x],200)
+        return run(['node',T+'/motion.js',b,f,x],200)+f'\nout/{os.path.basename(f)} (today: out/{os.path.basename(o)})'
+    if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+run(['node','tests/names.js',b],100)
+    t=time.time()
+    while busy() and time.time()-t<900: time.sleep(5)
+    open(MARK,'w').write('aaa-astra')
+    try:
+        if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400)
+        return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)
+    finally: os.remove(MARK)
+for d in ('orders','out','logs'): os.makedirs(f'{H}/{d}',exist_ok=True)
+while not os.path.exists(H+'/stop-helper'):
+    for o in sorted(glob.glob(H+'/orders/*.order'),key=os.path.getmtime):
+        t=time.time()
+        while busy() and time.time()-t<900: time.sleep(5)
+        a=[x for x in open(o).read().split('\n') if x]; os.remove(o); t=time.time()
+        try: s=work(a) if a else 'empty order'
+        except Exception as e: s='the helper failed: %r'%e
+        done=o[:-5]+'done'; open(done+'.t','w').write(s+f'\n({int(time.time()-t)} s)\n'); os.rename(done+'.t',done); print(time.strftime('%H:%M'),a,s[-300:].replace('\n',' | '),flush=True)
+    time.sleep(.3)
