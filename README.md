@@ -93,5 +93,6 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |
+- `node tests/cost.js build/01 NAME slow` on a Mac: what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. Never send anything (bones, points, pictures) to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why.
 | `node tests/controls.js URL keys` (`pad`, `touch`, `sideways`, `simple`, `ipad`, `samsung`, `feel`) | keyboard, controller, phone and tablet work in this level; `TABLET=1` plays `simple` on a tablet |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |
