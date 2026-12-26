@@ -101,7 +101,8 @@ export function makeWorld(scene, sky) {
       }
       outgoingLight+=gc*uSunCol*fleck*.23*(1.-aw)*(1.-an_);
       if(uEmber>.01){
-        outgoingLight*=mix(vec3(1.),vec3(.69,.7,.95),uEmber);
+        outgoingLight-=totalSpecular*.12*uEmber;
+        outgoingLight*=mix(vec3(1.),vec3(.62,.64,.86),uEmber);
         outgoingLight+=vec3(1.,.36,.068)*(.06+gc)*warmSpill(vW)*uEmber*1.63;
       }
       outgoingLight+=arG(q.x)*vec3(.39,.227,.109)*gc*(.28+fleck)*r;
@@ -154,7 +155,9 @@ export function makeWorld(scene, sky) {
         bed*=.38+.28*smoothstep(.35,.8,h);
         float coverage=mix(.49,.92,fres);
         coverage*=1.-.4*af;
-        coverage*=1.-.21*arS(p.x);
+        float petals=arS(p.x);
+        coverage*=1.-.31*petals;
+        refl=mix(refl,refl/(.94+refl*.79)+vec3(.064,.046,.069),petals);
         vec3 c=mix(bed*glint,refl*1.12,coverage);
         c*=mix(vec3(1.),vec3(.55,.72,1.),an*.6);
         if(uEmber>.01){

@@ -54,7 +54,7 @@ export class Screen {
       void main(){vec3 c=texture2D(t,v).rgb;if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb; // a pixel without a number (NaN) would be a black dot with a glow around it
         ${PHONE?'':`vec3 crossMean=.25*(texture2D(t,v+vec2(px.x,0)).rgb+texture2D(t,v-vec2(px.x,0)).rgb+texture2D(t,v+vec2(0,px.y)).rgb+texture2D(t,v-vec2(0,px.y)).rgb);
         c+=clamp((c-crossMean)*.43,-c*.18,c*.22);`}
-        if(shade>0.){float d=lin(texture2D(depth,v).r),s=0.,w=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i%2,i/2)-.5)*apx*1.32;float e=lin(texture2D(depth,v+o).r),k=1./(1.+abs(e-d)*8.);s+=texture2D(ao,v+o).r*k;w+=k;}s/=w;c*=mix(vec3(1.),mix(vec3(.055,.078,.15),vec3(1.),s),shade);}
+        if(shade>0.){float d=lin(texture2D(depth,v).r),s=0.,w=0.;for(int i=0;i<${PHONE?2:4};i++){vec2 o=${PHONE?'vec2(0.,float(i)-.5)*apx':'(vec2(i%2,i/2)-.5)*apx*1.32'};float e=lin(texture2D(depth,v+o).r),k=1./(1.+abs(e-d)*8.);s+=texture2D(ao,v+o).r*k;w+=k;}s/=w;c*=mix(vec3(1.),mix(vec3(.055,.078,.15),vec3(1.),s),shade);}
         if(apart_.y>0.&&(rest<.5||texture2D(depth,v).r<.99999)){float d=lin(texture2D(depth,v).r),k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y;float elevation=altitude.x+d*(altitude.y+altitude.z*(v.y-.5));
           float pool=1.-smoothstep(1.,18.,elevation);
           float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
