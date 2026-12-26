@@ -10,7 +10,7 @@ const SIEGE = {level: 2, cost: 10, flame: 3, pile: 6, // base level it comes wit
   fire: 3, floor: 37, burn: 2.4, bite: 0.8}; // fire: seconds the ground burns; floor: how far to each side (3.7 m wide in all). A monster in it catches fire: it burns on for `burn` seconds and loses 1 life every `bite`
 const RIDER = {level: 3, places: [-12, 52], // places: two, on both sides of the door of the hall, one for each knight
   // They fight all the time, and charge every now and then (Arnaud, 2026-12-26: "They should charge every like 20/30 s but otherwise they can attack normally")
-  guard: 200, out: 330, ride: 190, trot: 110, apart: 20, // guard, out: how far from you, and before the wall, they go for a monster. apart: the second one keeps so much closer to it than the first
+  guard: 200, out: 330, ride: 190, trot: 110, apart: 14, room: 24, step: 70, // guard, out: how far from you, and before the wall, they go for a monster. apart: the second one keeps so much closer to it than the first. room, step: a monster closer than this makes the horse step back, this fast
   blows: {jab: {time: 0.62, hit: 0.22, reach: 48, most: 1}, stomp: {time: 0.95, hit: 0.49, reach: 40, most: 2}}, stomps: 4, // seconds from the model's moves (view/siege/rider-a.js). reach: from the horse's middle to the monster's edge. most: how many it strikes. stomps: every so many blows the horse does it
   again: [16, 24], rear: 0.96, sees: 380, charge: 270, over: 70, hits: 3, dmg: 3, stun: 0.8, back: [0.65, 1]}; // again: seconds between two charges. rear: the horse rears first. hits: how many monsters one charge may strike. back: how often a small and a big monster it rides through strikes it
 // stand: {x, look, clip and t: what the villager does and since when (ready, loose, load, stack, light), stones: on the pile when that began, hot: how many of them burn, bowl: the stone in the sling ('' none, 'raw', 'fire'), from and lit: stones that lay there when you paid for the fire and seconds since, aim, moved: seconds it stands here, gone: seconds since its place moved}
@@ -101,6 +101,7 @@ function stepRider(u, dt, T) {
   if (u.ready && away < reach) {
     u.face = dir; if (u.mode === 'go') u.mode = 'stand';
     if (u.wait <= 0) { u.count = (u.count || 0) + 1; u.blow = foe && u.count % RIDER.stomps === 0 && away < RIDER.blows.stomp.reach + wide ? 'stomp' : 'jab'; u.mode = 'blow'; u.t = RIDER.blows[u.blow].time; u.cut = false; return; }
+    u.steps = !!foe && away < wide + RIDER.room + (u.steps ? 14 : 0) && (u.x - post) * dir > -60; if (u.steps) { const v = RIDER.step * dt; u.mode = 'go'; u.trot = true; u.x -= dir * v; u.run -= v; return; } // too close for the lance: the horse steps back
     if (away < reach - 6 - u.place * RIDER.apart || u.x >= stop) return; // near enough, for the second one too
   }
   const goal = Math.min(stop, u.ready ? tx - dir * (reach - 10 - u.place * RIDER.apart) : post), gap = goal - u.x;
