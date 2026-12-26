@@ -79,6 +79,16 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 - The trail (`save.trail`: deaths, days, seconds, and the level it began in) goes along from level to level and survives dying. `save.finish()` ends the journey and gives the trail to the leaderboard: fewest deaths, then fewest days, then the fastest time. Days and time count lost lives too.
 - The name of the game that was won goes into the next level's address. Once that level is lost, the address gives no army any more.
 
+## Online: the personal link and one leaderboard
+
+Only on our own site, in builds with `--online` (`NAMES.online`); everywhere else nothing changes. `core/cloud.js` talks to `online/api/online.js`, a small service on Vercel with a Neon database. `online/api/_game.js` holds what it does and makes its tables by itself.
+
+- No accounts: the browser makes up a key, and the personal link (`#resume-KEY`) holds it. The database keeps only its hash. The link leads to the newest saved game, never to an older one, and a lost game stays lost on every device.
+- The browser saves every 5 s as always, the service once a minute and whenever play stops. When the service is down, the browser goes on alone.
+- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels, not those the page sends. So it fills only once all levels are on one address (`--site`).
+- Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
+- Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
+
 ## The icon on a phone's home screen
 
 `core/home/` holds it for every level: `icon-180.png` for iPhone and iPad, the rest for Android and the browser's tab, named in `app.webmanifest`. `icon-mask.png` is the same picture a little smaller, because Android cuts icons into circles and other shapes. Only builds with `--alone`, `--two` or `--site` have it: a private page has no room for more files, and nobody adds one to a home screen. A phone keeps the icon it had when the game was added; to see a new one, remove the game from the home screen and add it again.
@@ -110,6 +120,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
 | `node tests/save.js build/NN` | every scene of a level, saved and opened again, goes on exactly where it was, and a save of an older version opens |
 | `node tests/save-page.js build/NN` | the same in the real page: closing, continuing, dying, a new game, the next level, claude.ai's database |
+| `node tests/online.js`, `node tests/online-page.js FOLDER/01` | the service, and two devices with one personal link in the real page. Both need `@electric-sql/pglite` from npm (`LITE=`), the second a build with `--online` |
 | `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
