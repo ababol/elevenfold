@@ -1,5 +1,9 @@
 // The picture on its way to the screen: soft contact shadows, bloom around lights, and the final colours.
 import * as T from 'three';
+// Bones go to the graphics chip before the picture, all at once. three.js sends each person's bones when it comes to draw them, and again for the mirror and the picture: each time Apple's graphics chips have to put the half-made picture aside
+// (45 MB on an iPhone) and fetch it back, up to 25 times in one pass. That kept the phone so busy that it slowed itself down (recordings of 26 December 2026).
+let picture = 0; const sent = new WeakMap(), updateBones = T.Skeleton.prototype.update; T.Skeleton.prototype.update = function () { if (picture && sent.get(this) === picture) return; updateBones.call(this); };
+let pictures = 0; function sendBones(r, scene) { picture = 0; const now = ++pictures; scene.traverseVisible(o => { const s = o.isSkinnedMesh && o.skeleton; if (!s || sent.get(s) === now) return; sent.set(s, now); s.update(); if (!s.boneTexture) s.computeBoneTexture(); r.initTexture(s.boneTexture); }); picture = now; }
 export class Screen {
   constructor(renderer) {
     this.r = renderer; this.samples = 4; const half = {type: T.HalfFloatType, depthBuffer: false};
@@ -36,9 +40,9 @@ export class Screen {
   ready() { const r = this.r, was = r.getRenderTarget(), all = [[this.bright, this.a], [this.blur, this.a], [this.ao, this.occ], [this.last, null]], has = m => r.properties.get(m).currentProgram; for (const [m, to] of all) if (!has(m)) { this.quad.material = m; r.setRenderTarget(to); r.compile(this.scene, this.cam); } r.setRenderTarget(was); return all.every(([m]) => has(m).isReady()); }
   pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
-    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; const mirror = due && this.before(camera) !== false; /* false: nothing was mirrored */ // the mirror in the water, with the shadows of the picture before
-    // Where everything is was worked out for the mirror. The render clears by itself, after the shadows: cleared before, a graphics card like Apple's puts the empty picture aside and fetches it back.
-    S.needsUpdate = shadows && !this.keepShadows; scene.matrixWorldAutoUpdate = !mirror; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, camera); r.autoClear = false; scene.matrixWorldAutoUpdate = true;
+    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; if (due) this.before(camera); // the mirror in the water, with the shadows of the picture before
+    // The render clears by itself, after the shadows: cleared before, a graphics card like Apple's puts the empty picture aside and fetches it back.
+    S.needsUpdate = shadows && !this.keepShadows; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, camera); r.autoClear = false; scene.matrixWorldAutoUpdate = true; picture = 0;
     this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.a);
     const soften = (from, to) => { B.t.value = from.texture; B.dir.value.set(1 / from.width, 0); this.pass(this.blur, to); B.t.value = to.texture; B.dir.value.set(0, 1 / from.height); this.pass(this.blur, from); };
     soften(this.a, this.b); B.t.value = this.a.texture; B.dir.value.set(1 / this.c.width, 0); this.pass(this.blur, this.c); soften(this.c, this.d); soften(this.c, this.d);
