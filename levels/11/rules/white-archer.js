@@ -20,6 +20,7 @@ wakeBoss = () => {
   if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 206, 'The last hunt begins', '#ffb0a0'); boss.face = Math.sign(p.x - boss.x) || -1; turnTo('roar', 1.5); if (!calm) shake = 6;
 };
 footholds = () => {
+  if (changingHunt()) return [];
   if (boss.form === 'stag') return [...formSteps(), ...(boss.mode === 'leap' ? [] : arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a})))];
   if (['fallen', 'gallop', 'kneel'].includes(boss.mode) || Math.abs(p.x - boss.x) > 200) return [];
   return [{x: boss.x - boss.face * 44 - 38, y: boss.y - HUNTRESS.back, w: 76, boss: true}, ...arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a}))];
@@ -27,7 +28,7 @@ footholds = () => {
 // Her outline, seen from the side: the hound's body, and the woman that grows out of its shoulders.
 const onHer = (x, up) => { const f = x * boss.face; return f > -78 && f < 66 && up > 58 && up < 102 || f > 14 && f < 66 && up >= 102 && up < 172; };
 arrowMeetsBoss = a => {
-  if (boss.mode === 'fallen') return false; if (boss.form === 'stag') return arrowMeetsStag(a); const x = a.x - boss.x, up = boss.y - a.y, m = maskAt(), glance = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx = (x < 0 ? -1 : 1) * 70; a.vy = -90; };
+  if (boss.mode === 'fallen' || changingHunt()) return false; if (boss.form === 'stag') return arrowMeetsStag(a); const x = a.x - boss.x, up = boss.y - a.y, m = maskAt(), glance = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx = (x < 0 ? -1 : 1) * 70; a.vy = -90; };
   if (Math.hypot(a.x - m.x, a.y - m.y) < HUNTRESS.wide) { const bare = boss.mode === 'open' && boss.shut <= 0; glance(); if (bare) hitCore(); else sfx.block(); return true; }
   if (a.age < 0.03 || !onHer(x, up)) return false;
   if (boss.mode === 'gallop' || boss.mode === 'kneel' || up > 104) { glance(); sfx.block(); return true; }
@@ -42,8 +43,8 @@ hitCore = () => {
   const T = TUNE.boss, b = boss, m = maskAt(); b.hits++; b.taken++; b.flash = 0.35; b.shut = 0.08; /* two arrows shot one right after the other both count (Arnaud, 2026-12-24), two of one shot do not */ sfx.kill(); sfx.caught(); hit(0.12, 8); burst(m.x, m.y, ['#ffd766', '#fff', '#ff9a3d'], 34, 220);
   window.feel?.('core');
   if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= (WILDS[b.form]?.perOpen || T.perOpen)) { offHer(); turnTo('hurt', 0.75); } return; }
-  b.hits = 0; rolls = []; rocks = []; shots = shots.filter(s => !s.big); hounds.forEach(endHound); offHer(); shed(); if (b.phase === 3) return bossFalls();
-  b.phase++; b.turn = 0; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); }); if (b.form === 'stag') { turnTo('burst', WILDS.change.burst); return; } turnTo('kneel', 2.1);
+  b.hits = 0; rolls = []; rocks = []; shots = shots.filter(s => !s.big); hounds.forEach(endHound); shed(); if (b.phase === 3) { offHer(); return bossFalls(); }
+  b.phase++; b.turn = 0; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); }); if (b.form === 'stag') { turnTo('burst', WILDS.change.burst); return; } turnTo('kneel', WILDS.change.kneel);
 };
 const offHer = () => each(() => { if (p.on?.boss) throwOff(); });
 bossFalls = () => { // she kneels and opens the royal gate, on the ride just past her
@@ -65,6 +66,7 @@ LEVEL.hazards = dt => {
   rolls = rolls.filter(w => !w.gone);
 };
 stepBoss = dt => {
+  if (!dt && changingHunt()) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
   if (b.mode === 'roam') { b.speed = 0; b.dir = 0; b.face = -1; return; } // asleep: only the Eye on the last wall wakes her
   if (b.mode === 'fallen') {
@@ -94,7 +96,7 @@ stepBoss = dt => {
   if (state !== 'play') return; const moved = b.x - was; if (dt) b.speed = moved / dt; if (moved) { b.step += Math.abs(moved); for (const a of arrows) if (a.mode === 'planted') a.x += moved; if (p.on?.boss) p.x += moved; }
   b.onTop = p.on?.boss && !p.on.arrow && !p.on.stair ? b.onTop + dt : 0; if (b.onTop > T.topTime && b.mode !== 'open') { throwOff(); b.onTop = 0; if (!calm) shake = 5; }
 };
-devBoss = phase => { calmBoss(); boss.x = BOSS_HOME - 60; boss.phase = phase; turnTo('kneel', 0.4); }; // the developer menu: she gets up from her knees as the next shape
+devBoss = phase => { calmBoss(); boss.x = BOSS_HOME - 60; boss.phase = phase; boss.form = phase === 2 ? 'stag' : 'bow'; boss.call = 8; turnTo('idle', 0.9); }; // the developer menu starts in the requested shape
 
 /* ---------- on simple phone controls, where Sella shoots by herself ---------- */
 LEVEL.warns = ['draw', 'stompWarn', 'gallopWarn', 'tineWarn', 'rakeWarn', 'bellWarn', 'leapWarn', 'bigDraw', 'pluckWarn', 'shakeWarn', 'sinkWarn'];
