@@ -88,6 +88,15 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 - The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels, not those the page sends. So it fills only once all levels are on one address (`--site`).
 - Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
 - Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
+## Phones and tablets: 60 pictures a second, never under 30
+
+A drawing order costs a phone more than the points it covers, so everything here saves orders. In the last part of level 1's boss fight there were about 725 a picture; now there are about 270. All of it runs only where `PHONE` is true; a computer draws as before.
+
+- `core/view/stickers.js`: small people, monsters and animals are drawn now and then into an album and stand in the world as pictures. A new kind of small figure joins through `SMALL` in `view.js`; one with an `update()` of its own needs nothing else, one that is posed from outside asks `cards.waits` and `cards.paid` as the monsters do.
+- `core/view/backdrop.js`: what lies more than `BEHIND` metres behind the road is drawn every 8th picture and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
+- Mirror and shadows: every 4th picture each, never in the same one.
+- The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30, which lets a warm phone cool down. It tries 60 again after 15 s, and later each time it fails.
+- Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
 ## The icon on a phone's home screen
 
@@ -128,6 +137,6 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |
-| `node tests/cost.js build/01 name slow` | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |
+| `node tests/cost.js build/01 name slow` (then `fights`: all three parts of the boss fight; `boss`: its last part, thing by thing) | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. 60 pictures a second need 16.7 ms, 30 need 33.3. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |
 | `node tests/controls.js URL keys` (`pad`, `touch`, `sideways`, `simple`, `ipad`, `samsung`, `feel`) | keyboard, controller, phone and tablet work in this level; `TABLET=1` plays `simple` on a tablet |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |
