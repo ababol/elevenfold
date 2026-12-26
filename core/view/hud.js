@@ -100,7 +100,7 @@ function lifeBar(x, y, w, h, parts, life, was, fade = 1) {
 }
 function enemyLives() {
   const dt = clamp(now - livesAt, 0, 0.1), bars = []; livesAt = now;
-  for (const m of mobs) { const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
+  for (const m of mobs) { if (m.hang) continue; /* asleep under a branch */ const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
   for (const [m, b] of lives) {
     if (!mobs.includes(m) && (b.gone += dt || 0.001) > 0.3 || m.hp > 0 && !mobs.includes(m)) { lives.delete(m); continue; } // a beaten enemy's bar empties before it goes
     const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: 13 + m.max * 2.8});

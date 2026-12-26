@@ -34,7 +34,7 @@ const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({can
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
 const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
-const sky3 = makeSky(renderer, shared), glowMat = (color, o = {}) => new T.MeshBasicMaterial({color, transparent: true, depthWrite: false, ...LIGHTEN, fog: false, ...o});
+const sky3 = (OWN.makeSky || makeSky)(renderer, shared), glowMat = (color, o = {}) => new T.MeshBasicMaterial({color, transparent: true, depthWrite: false, ...LIGHTEN, fog: false, ...o});
 const V = new T.Vector3(), D = new T.Object3D(), Cc = new T.Color(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- loading: what the first picture needs, then the rest while the player is in the menu ---------- */
 const STAGED = {hall: 0, 'home-a': 0, 'home-b': 0, 'builder-hut': 0, bowmaker: 0, armourer: 1, workshop: 2, 'gate-wall': 0, 'town-wall': 0, 'archer-tower': 0, lamp: 0}; for (const k of OWN.BUILT || []) delete STAGED[k]; // BUILT: buildings the level brings itself (OWN.first, OWN.later)
@@ -188,7 +188,8 @@ const wardrobe = (plain, put) => { // for one Sella: the second one, when two pl
 };
 window.dressHero = wardrobe(hero, h => { hero = h; });
 const second = createSecond({scene, clamp01, guard, shield, make: () => newPerson('sella', true), wardrobe, show: showHero, dressFirst: window.dressHero, get first() { return hero; }});
-const stand = (a, x, y, z, dt) => { a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y) + (own3.floor?.(x, y) || 0), a.z); }; // floor: metres by which a level's ground moves up under this place
+const depth = OWN.depth || ((x, z) => z); // how far back somebody at x may stand, where the road is narrower than elsewhere
+const stand = (a, x, y, z, dt) => { z = depth(x, z); a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y) + (own3.floor?.(x, y) || 0), a.z); }; // floor: metres by which a level's ground moves up under this place
 const flash = (a, v) => { a.flash.w += (v - a.flash.w) * 0.5; };
 const move = (a, s, dt) => { if (a.fresh) { a.rest(); a.fresh = false; } a.update(dt, s); };
 const deep = (o, z) => own3.depth?.(o, z) ?? z; // how far in front of the road Sella, a monster or a planted arrow stands: a level where they hang on things in front of it says so
@@ -233,7 +234,7 @@ function showPeople(dt) {
   // The hare and the deer (by Astra, approved by Arnaud on 2026-12-23) keep to the grass behind the road. At dusk they walk off into the woods; in the flooded glasshouses (wet) they stay on the edge of the road and leave along it.
   for (const b of beasts) if (seen(b.x) && have(b.kind)) {
     const a = actor(b, b.kind, () => { const n = animal(b.kind); n.lod = n.f.lod; if (b.kind === 'hare') n.root.scale.setScalar(1.25); return n; }), gone = b.wet ? 0 : b.away * 0.9, want = b.away && !b.wet ? Math.PI * 0.95 : b.face > 0 ? Math.PI / 2 - 0.25 : -Math.PI / 2 + 0.25; if (!a) continue;
-    b.yaw = b.yaw === undefined ? want : b.yaw + (want - b.yaw) * (1 - Math.exp(-dt * 9)); a.root.position.set(X(b.x), low(b.x), (b.wet ? -1 - b.seed * 0.4 : -1.5 - b.seed * 0.8) - gone); a.root.rotation.y = b.yaw; a.lod(fine(X(b.x)));
+    b.yaw = b.yaw === undefined ? want : b.yaw + (want - b.yaw) * (1 - Math.exp(-dt * 9)); a.root.position.set(X(b.x), low(b.x), depth(b.x, (b.wet ? -1 - b.seed * 0.4 : -1.5 - b.seed * 0.8) - gone)); a.root.rotation.y = b.yaw; a.lod(fine(X(b.x)));
     a.update(dt, {mode: b.dead ? 'fall' : b.mode, run: b.away && !b.wet ? gone : b.run * S, ...(b.dead ? {t: b.dead} : {})}, a.fresh); a.fresh = false;
     a.f.flash.set(1, 1, 1, b.flash > 0 ? 0.6 : 0); a.f.fade.value = clamp01(Math.max(b.away - 7, b.dead - 3));
   }
@@ -378,7 +379,7 @@ export function draw3(dt, showTitle) {
   if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
   own3.end?.(dt, now, hero);
   light(Math.max(clock.light, skyPath(dt))); own3.late?.(dt, now); W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8); 
-  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, 1 - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } screen.render(scene, camera); own3.unstage?.();
+  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } screen.render(scene, camera); own3.unstage?.();
 }
 export const ending3 = () => own3.ending; // for pictures and tests
 export const debug = {get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
