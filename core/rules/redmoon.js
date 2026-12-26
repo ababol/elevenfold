@@ -25,7 +25,7 @@ function callRedMoon(r) {
 // What a portal leaves behind that has just been closed.
 function riftCloses(r) {
   if (nextRift()) { if (rifts.filter(o => !o.open).length === 1) { say(r.x, 214, 'Rift closed. The moon rises red tonight!', '#ff8a75'); callRedMoon(r); } else say(r.x, 214, 'Rift closed!', '#cf9bff'); return; }
-  clock.red = null; clock.queue = []; clock.due = []; say(r.x, 214, 'The last rift is closed. No more monsters can come!', '#cf9bff'); // those that are out already fight on
+  clock.red = null; clock.queue = []; clock.due = []; say(r.x, 214, 'Last rift closed. No more waves!', '#cf9bff'); // those that are out already fight on
 }
 const redSize = usual => Math.max(RED.least, Math.round(usual * RED.size + Math.max(0, units.length - RED.from) * RED.army));
 function eliteComes() {
