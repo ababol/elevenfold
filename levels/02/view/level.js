@@ -1,0 +1,52 @@
+// What only level 2 has in its picture: its land and monsters (Astra's single models), Old Barley and the Great Threshing, the red zones, the canal and the round wall of the castle around it all.
+// core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
+import * as T from 'three';
+import {S, X, Y, clamp01, lerp, smooth} from './kit.js';
+import {MAT, have, still as model} from './models.js';
+import {loadLand, loadBase, loadBoss, SAILS} from './world.js';
+import {barley, poseBarley} from './foes.js';
+import {loadThreshing, makeThreshing} from './threshing.js';
+import {makeZones} from './zones.js';
+import {STAIR_FILES, makeStairs} from './stairs.js';
+
+export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower']; // Astra's own for this level, loaded by loadBase
+export const first = loadLand, later = async () => { for (const level of [1, 2, 3]) await loadBase(level); await loadBoss(); await loadThreshing(); return ['bull', 'calf', 'ox', 'barley']; };
+export const SOON = STAIR_FILES, IN_FRONT = true, INSIDE = true, PERCH = [-2.1, -1.1];
+export const rock = () => { const g = new T.Group(), sheaf = model('l2-sheaf'); sheaf.position.y = -0.67; g.add(sheaf); g.scale.setScalar(1.6); return g; }; // Old Barley throws sheaves
+const CANAL = {deep: ['#1f5f78', '#4a4658', '#0c1f36'], sky: ['#8fc4dc', '#e0a583', '#2c4a72'], tint: ['#d6ecf4', '#ffd0a0', '#7f9fd0']}; // the water by day, dusk and night
+
+export function createLevel(o) {
+  const {scene, camera, screen, W, focus, land, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o;
+  const zones = makeZones(scene), stairs = makeStairs(o), fight = makeThreshing({scene, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
+  W.mirror = (renderer, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(renderer, scene, c); };
+  let bull = null, sails = null; const body = () => { const g = barley(); scene.add(g.root); return g; };
+  return {
+    boss(dt) {
+      const b = boss, near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble); if (near && !bull && have('barley')) bull = body(); if (bull) bull.root.visible = near;
+      if (near && bull) { bull.lod(Math.min(1, quality3.coarse)); const fall = b.mode === 'fallen' ? 1.6 - b.crumble : 0, shakes = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; bull.root.position.set(X(b.x) + shakes, Y(b.y) - fall * 5.5, 0); bull.root.rotation.z = fall * 0.05; behindRoad(bull.behind.value); poseBarley(bull, b, now, dt); bull.flash.w = b.flash > 0 ? 0.5 : 0; }
+      if (fight.boss(dt, now, behindRoad) && bull) bull.root.visible = false;
+      if (bull) bull.hurt.value = o.fresh ? bossHurt() : bull.hurt.value + (bossHurt() - bull.hurt.value) * (1 - Math.exp(-dt * 5));
+      zones(dt); stairs();
+    },
+    glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); },
+    lit(one) { one(bull, 5, 9); for (const f of fight.figures) one(f, 5, 9); },
+    // The sails of the great halls turn in the wind.
+    dressed(slot, level) { if (slot.kind !== 'hall') return; sails = null; const part = SAILS[level]; if (!part) return; sails = new T.Mesh(part.geometry, MAT.solid); sails.name = 'sails'; sails.castShadow = true; sails.position.set(...part.at); slot.model.add(sails); },
+    things(dt, now) { if (sails) sails.rotation.z = -now * 0.35; },
+    // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
+    set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
+    late(dt, now) { fight.late(dt, now); },
+    eye: () => ({aside: stage.on}), deep: () => stage.on ? 34 : 0,
+    view(at, eye, dt, snap) {
+      eye.stage = (eye.stage ?? 0) + ((stage.on ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on) eye.sx = X(stage.x);
+      return {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)};
+    },
+    // Inside the castle you rise towards the open ceiling.
+    leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
+    sky(n, L) { W.around(camera, n, clamp01((focus.x - X(WORLD.min)) / X(WORLD.max - WORLD.min))); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
+    lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
+    water(dt, pastimes) { W.wet(dt, focus.x, pastimes?.lines); },
+    sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); }, // 'high' looks the same and costs twice as much
+    get golem() { return bull; }, get fight() { return fight; },
+  };
+}

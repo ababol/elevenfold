@@ -406,7 +406,7 @@ const assist = (() => {
     try {
       if (on !== eased) {
         eased = on; if (!on) { for (const [o, k, v] of was) o[k] = v; was = []; }
-        else { const set = (o, k, by) => { if (typeof o?.[k] === 'number') { was.push([o, k, o[k]]); o[k] *= by; } }; for (const m of Object.values(MOBS)) set(m, 'warn', slower); for (const k of WARNS) set(TUNE.boss, k, slower); set(TUNE.boss, 'waveSpeed', softer); }
+        else { const set = (o, k, by) => { if (typeof o?.[k] === 'number') { was.push([o, k, o[k]]); o[k] *= by; } else if (Array.isArray(o?.[k])) { was.push([o, k, o[k]]); o[k] = o[k].map(v => v * by); } }; for (const m of Object.values(MOBS)) set(m, 'warn', slower); for (const k of LEVEL.warns || WARNS) set(TUNE.boss, k, slower); set(TUNE.boss, 'waveSpeed', softer); }
       }
       if (on) for (const s of shots) if (!s.ally && !s.eased) { s.eased = true; if (!s.g) { s.vx *= softer; s.vy *= softer; } }
     } catch {}
@@ -424,6 +424,7 @@ const assist = (() => {
     return null;
   }
   function atAnimals() { if (p.arrows < 3 || typeof beasts === 'undefined') return null; for (const a of beasts) if (!a.dead && !a.away && Math.abs(a.x - p.x) < HUNT) { const g = angleTo(a, BEASTS[a.kind].h); if (free(g, a)) return g; } return null; }
+  // A level says itself where she should aim at its boss: LEVEL.aim({fly, angleTo, free}) gives an angle, or null when nothing is worth an arrow now. LEVEL.warns: which times in TUNE.boss are warnings.
   // The boss of level 1: its core opens only from above. Below, she shoots the next step to climb into its stone; above, the core.
   function atCore() {
     if (boss.shut > 0 || p.y - 20 > boss.y - GOLEM.top - 2) return null; const cx = boss.x + GOLEM.coreX, y0 = p.y - 20;
@@ -447,8 +448,8 @@ const assist = (() => {
   // Called again and again while playing: one arrow when it is time and there is something worth it.
   function shoot() {
     if (now < last) last = -9; if (!p.arrows || p.cooldown > 0 || p.catching > 0 || p.dodge > 0 || p.thrown > 0 || p.aim || now - last < CORE || calm()) return false; let a = null;
-    const big = typeof awake === 'function' && awake() && boss.mode !== 'turn' && typeof GOLEM === 'object' && typeof fistAt === 'function'; if (big) a = atCore();
-    if (a === null) { if (now - last < PACE) return false; a = atEnemies(big ? 130 : FAR); if (a === null && big) a = atStone() ?? atEnemies(FAR); if (a === null && !big) a = atAnimals(); }
+    const big = typeof awake === 'function' && awake() && boss.mode !== 'turn' && (LEVEL.aim || typeof GOLEM === 'object' && typeof fistAt === 'function'); if (big) a = LEVEL.aim ? LEVEL.aim({fly, angleTo, free}) : atCore();
+    if (a === null) { if (now - last < PACE) return false; a = atEnemies(big ? 130 : FAR); if (a === null && big) a = (LEVEL.aim ? null : atStone()) ?? atEnemies(FAR); if (a === null && !big) a = atAnimals(); }
     if (a === null) return false; last = now; const x = Math.cos(a), y = Math.sin(a), look = Math.abs(x) > 0.05 ? Math.sign(x) : p.face; if (typeof two === 'object' && two.on) globalThis.coopKey(`s ${x} ${y} ${look}`); else { globalThis.shoot({x, y}); p.face = look; } return true;
   }
   globalThis.easeFoes = ease; // for two players the rules call it themselves, when one of them plays with fingers (coop/two.js)
@@ -474,7 +475,7 @@ function paint(focus) {
   } else {
     const way2 = (on, name, id) => `<button class="pick${on ? ' on' : ''}" aria-pressed="${on}" data-is="touch${id}" data-touch="${id}">${name}</button>`;
     body = `<p class="row"><span>Buttons</span>${way2(simple, 'Simple', 'simple')}${way2(!simple, 'All buttons', 'buttons')}</p>` + (simple
-      ? rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('KeyW'), 'The big button: jump, and again in the air'], [icon('KeyE'), 'Next to something to build or buy, it pays. Hold it to put in all the coins'], ['Swipe right side', 'Dodge left or right. Just before a shot hits you: catch it'], ['Shooting', 'Sella shoots by herself. At a boss she shoots steps to climb, then its weak spot']])
+      ? rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('KeyW'), 'The big button: jump, and again in the air'], [icon('KeyE'), 'Next to something to build or buy, it pays. Hold it to put in all the coins'], ['Swipe right side', 'Dodge left or right. Just before a shot hits you: catch it'], ['Shooting', `Sella shoots by herself. ${LEVEL.aims || 'At a boss she shoots steps to climb, then its weak spot'}`]])
       : rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('Arrow'), 'Tap: shoots the nearest enemy. To aim yourself, drag and let go'], [icon('KeyW'), 'Jump, and again in the air'], [icon('Space'), 'Dodge. Catches a shot that is about to hit you'], [icon('KeyE'), 'Shows up where you can build, recruit or pick up']]));
   }
   box.innerHTML = `<p class="row tabs">${TABS.map(([id, name]) => `<button class="pick${id === tab ? ' on' : ''}" aria-pressed="${id === tab}" data-is="tab${id}" data-tab="${id}">${name}</button>`).join('')}</p>${body}`;

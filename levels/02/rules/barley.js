@@ -1,0 +1,93 @@
+// Old Barley, the boss of level 2: the oldest bull of the herd, as big as a barn, half iron. Two red reins trail from the rings at his head.
+// Nothing hurts him while he stands. Nail both reins to the planks and he drops to his knees: then a level shot reaches the blue eye. Six hits.
+// boss: x, face (where he looks), mode, t, reins [{x: where it is nailed, a: the arrow, t}, ...] or null. He charges across the threshing floor, stamps when you are under him, and in the last part goes for your walls.
+const BARLEY = {eye: {x: 88, up: 42}, stand: {x: 90, up: 106}, ring: [66, 78], back: 124, reach: [44, 112]}; // measured from his feet: eye when he kneels and when he stands, rings, height of his back, the horns
+const GOLEM = {top: 150, half: 84, coreX: 0};
+const SCREAM = {roar: () => tone(110, 48, 1, 'sawtooth', 0.13)};
+calmBoss = function (x = BOSS_HOME) {
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, v: 0, reins: [null, null], kneel: 0};
+  waves = []; rocks = []; flames = []; gate = null;
+};
+wakeBoss = function () {
+  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 200, 'Old Barley has seen you!', '#ffb0a0');
+  boss.mode = 'roar'; boss.t = 1.3; boss.face = Math.sign(p.x - boss.x) || -1; SCREAM.roar(); if (!calm) shake = 7;
+};
+const kneels = () => boss.mode === 'kneel'; let eyeAt = () => { const e = kneels() ? BARLEY.eye : BARLEY.stand; return {x: boss.x + boss.face * e.x, y: boss.y - e.up}; };
+// You can stand on his back. He shakes you off after a while.
+footholds = () => boss.mode === 'fallen' || Math.abs(p.x - boss.x) > 200 ? [] : [{x: boss.x - 62, y: boss.y - BARLEY.back + (kneels() ? 34 : 0), w: 112, boss: true}];
+// How high rein i hangs at x, -1 where it isn't.
+function bossReinAt(i, x) {
+  if (boss.reins[i] || kneels() || boss.mode === 'fallen') return -1; const d = (boss.x + boss.face * BARLEY.ring[i] - x) * boss.face, long = TUNE.boss.rein + i * 30; if (d < 12 || d > long) return -1;
+  return 88 * (1 - clamp(d / (long * 0.5), 0, 1)) ** 1.6;
+}
+function bossRein(a, up) {
+  if (!awake()) return false;
+  for (const i of [0, 1]) { const h = bossReinAt(i, a.x); if (h < 0 || up > h + TUNE.pin.reach) continue; if (up > 12) return false; if (!stage.on && onStone(a.x)) { clink(a); return true; }
+    a.mode = 'pin'; a.pins = boss; a.age = 0; a.vx = a.vy = 0; a.y = GROUND_Y - 6; a.a = Math.PI / 2 + boss.face * 0.25; boss.reins[i] = {a, x: a.x, t: TUNE.boss.pin[boss.phase - 1]};
+    sfx.block(); sfx.caught(); hit(0.05, 3); burst(a.x, GROUND_Y - 4, ['#ff5a48', '#fff7cc', '#ffd766'], 20, 170); say(a.x, GROUND_Y - 48, boss.reins.every(r => r) ? 'Both reins!' : 'One rein', '#ffd766'); return true; }
+  return false;
+}
+function freeReins(fling = true) { boss.reins.forEach((r, i) => { if (!r) return; const a = r.a; boss.reins[i] = null; a.pins = null; if (a.ghost) a.gone = true; else { a.mode = 'loose'; a.vx = fling ? (Math.random() - 0.5) * 120 : 0; a.vy = fling ? -220 : 0; } }); }
+arrowMeetsBoss = function (a) {
+  if (boss.mode === 'fallen') return false; const e = eyeAt(), d = Math.hypot(a.x - e.x, a.y - e.y);
+  if (d < (kneels() ? 26 : 15) && a.vx * boss.face < 0) {
+    const open = kneels() && boss.shut <= 0; if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx *= -0.2; a.vy = -150; if (open) hitCore(); else { sfx.block(); say(e.x, e.y - 24, 'Nail both reins first'); wakeBoss(); } return true;
+  }
+  const x = (a.x - boss.x) * boss.face, up = boss.y - a.y, low = kneels() ? 6 : 58;
+  if (a.age < 0.03 || !(x > -76 && x < 60 && up > low && up < BARLEY.back - (kneels() ? 34 : 0) || x >= 60 && x < 104 && !(kneels() && Math.abs(up - BARLEY.eye.up) < 24) && up > (kneels() ? 8 : 70) && up < 128 && a.vx * boss.face < 0)) return false;
+  sfx.block(); burst(a.x, a.y, ['#fff', '#c43a28', '#ffd766'], 6, 80); if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx *= -0.15; a.vy = -120; wakeBoss(); return true; // hide and iron: it bounces off
+};
+hitCore = function () {
+  const b = boss, e = eyeAt(); b.hits++; b.flash = 0.35; b.shut = 0.45; window.feel?.('core'); sfx.kill(); sfx.caught(); hit(0.12, 9); burst(e.x, e.y, ['#9fe4ff', '#fff', '#28a7e8'], 36, 230);
+  if (b.hits < LEVEL.hits[b.phase - 1]) return;
+  if (transform()) return;
+  b.hits = 0; rocks = []; waves = []; if (b.phase === 3) { freeReins(); return bossFalls(); }
+  b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); rise(1.4); SCREAM.roar(); say(b.x, b.y - 200, b.phase === 2 ? 'Old Barley is angry!' : 'Old Barley is furious!', '#ffb0a0');
+};
+function rise(t) { freeReins(); boss.mode = 'roar'; boss.t = t; boss.kneel = 0; if (p.on?.boss) throwOff(); }
+function throwRock(i) { // sheaves torn from the field, three in a row
+  const x = boss.x + boss.face * 90, y = boss.y - 110, goal = clamp(p.x + (i - 1) * 62, LEFT, WORLD.max), t = 1.1; rocks.push({x, y, goal, sheaf: true, vx: (goal - x) / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); tone(200, 90, 0.12, 'triangle', 0.09);
+}
+function slam() { const x = boss.x + boss.face * 46; boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 9; tone(90, 30, 0.4, 'sawtooth', 0.14); for (const d of [-1, 1]) waves.push({x: x + d * 16, from: x, d}); burst(x, 308, ['#fff7cc', '#e4b575', '#fff'], 24, 170); }
+const chargeEnd = goal => { const b = boss, wall = wallBefore(b.x); return clamp(b.face > 0 ? Math.min(goal, b.x + 540) : Math.max(goal, b.x - 540), (wall ? wall.x : 40) + 100, BOSS_HOME) + b.face * BARLEY.reach[1]; }; // how far his horns come
+stepBoss = function (dt) {
+  const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt);
+  if (stage.on || b.phase > 1 && awake()) return stepThreshing(dt);
+  if (b.mode === 'roam') {
+    if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode !== 'roam') return; if ((b.t -= dt) > 0) return;
+    const was = b.x, lo = roamFrom(); b.x = clamp(b.x + b.dir * T.roam * dt, Math.min(lo, b.x), BOSS_HOME); b.face = b.dir; b.step += Math.abs(b.x - was); if (p.on?.boss) p.x += b.x - was;
+    if (b.dir < 0 && b.x <= lo || b.dir > 0 && b.x >= BOSS_HOME) { b.dir *= -1; b.t = 2.5; } return;
+  }
+  if (b.mode === 'fallen') {
+    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
+    if (b.crumble > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 200, 312 - Math.random() * 90, ['#c43a28', '#fff7cc', '#e4b575'], 4, 90);
+    climbOut(); return;
+  }
+  b.away = b.phase < 3 && Math.abs(p.x - b.x) > 900 ? b.away + dt : 0; if (b.away > T.losesYou) { freeReins(); say(p.x, p.y - 60, 'Old Barley lost sight of you'); return calmBoss(b.x); }
+  b.t -= dt; const from = b.x, gap = p.x - b.x, wall = wallBefore(b.x), stopAt = (wall ? wall.x : 40) + 100, one = b.reins.filter(r => r).length;
+  // Nailed reins hold for a while; two of them bring him down.
+  for (const r of b.reins) if (r && !kneels()) r.t -= dt; if (!kneels() && b.reins.some(r => r && r.t <= 0)) { freeReins(); say(b.x, b.y - 180, 'He tore free!', '#ffb0a0'); sfx.wall(); }
+  if (one === 2 && !kneels() && b.mode !== 'roar') { b.mode = 'kneel'; b.t = T.kneels; b.v = 0; b.shut = 0.35; if (!calm) shake = 11; hit(0.1, 11); tone(80, 26, 0.7, 'sawtooth', 0.16); burst(b.x + b.face * 50, 308, ['#fff7cc', '#e4b575', '#fff'], 40, 240); if (gap * b.face < 0 && !p.on?.boss) b.face = Math.sign(gap); } // he looks for you as he goes down
+  if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1] + 3; for (let i = 0; i < 2 && mobs.length < T.guards[b.phase - 1]; i++) { spawnMob(i && b.phase > 1 ? 'redmane' : 'yearling', clamp(b.x + (i ? 380 : -380), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); } }
+  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.5; } }
+  else if (b.mode === 'kneel') { b.kneel += dt; if (b.t <= 0) rise(0.8); }
+  else if (b.mode === 'idle') {
+    if (!p.on?.boss) { b.face = Math.sign(gap) || b.face; if (Math.abs(gap) > 210) { const v = Math.sign(gap) * T.chase[Math.min(1, b.phase - 1)] * 1.5 * dt; b.x = clamp(b.x + v, stopAt, BOSS_HOME); } }
+    if (b.t <= 0) { b.turn++; const under = Math.abs(gap) < 90 && p.y > b.y - 100;
+      if (under && b.turn % 2) { b.mode = 'slamWarn'; b.t = T.slamWarn * 0.75; } else if (b.phase > 1 && b.turn % 3 === 0 && Math.abs(gap) > 120) { b.mode = 'rockWarn'; b.t = T.rockWarn; b.thrown = 0; }
+      else { if (b.phase === 3 && wall && b.turn % 2 === 0) b.face = -1; b.mode = 'chargeWarn'; b.t = T.lower[b.phase - 1]; } }
+  }
+  else if (b.mode === 'chargeWarn') { b.x -= b.face * 14 * dt; if (b.t <= 0) { b.mode = 'charge'; b.t = b.phase === 3 && b.face < 0 ? 4 : 1.9; b.struck = false; b.goal = b.x + gap + b.face * 330; b.path = chargeEnd(b.goal); tone(90, 190, 0.5, 'sawtooth', 0.1); } }
+  else if (b.mode === 'charge') {
+    const top = T.dash[b.phase - 1] * (one ? 0.62 : 1); b.v = toward(b.v, top, 900 * dt); b.x += b.face * b.v * dt; if (Math.random() < 0.4) burst(b.x - b.face * 50, 309, ['#fff7cc', '#e4b575'], 1, 90);
+    const dx = (p.x - b.x) * b.face, up = b.y - p.y; if (!b.struck && dx > BARLEY.reach[0] && dx < BARLEY.reach[1] && up < 84 && p.safe <= 0 && hurtPlayer(b.x)) b.struck = true;
+    for (const u of [...units]) { const d = (u.x - b.x) * b.face; if (d > 30 && d < 110 && !(u.lift > 60)) hurtUnit(u); } for (const m of [...mobs]) { const d = (m.x - b.x) * b.face; if (d > 40 && d < 110 && m.y > GROUND_Y - 60) damage(m, 99, b.x); } // he doesn't look where he runs
+    const end = b.face < 0 && b.x <= stopAt || b.face > 0 && b.x >= BOSS_HOME;
+    if (end || b.t <= 0 || (b.goal - b.x) * b.face < 0 && b.phase < 3) { if (end && b.face < 0 && b.phase === 3) { if (wall) hurtWall(wall, Math.ceil(wall.max * T.wallShare)); else hurtHall(Math.ceil(town.hall.max * T.wallShare)); if (!calm) shake = 10; } b.mode = 'brake'; b.t = 0.7; if (state !== 'play') return; }
+  }
+  else if (b.mode === 'brake') { b.v = toward(b.v, 0, 700 * dt); b.x = clamp(b.x + b.face * b.v * dt, stopAt - 4, BOSS_HOME); if (b.t <= 0) { b.v = 0; b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
+  else if (b.mode === 'rockWarn') { if (b.t <= 0) { throwRock(b.thrown++); b.t = 0.35; if (b.thrown === 3) { b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } } }
+  else if (b.t <= 0) { slam(); b.mode = 'idle'; b.t = T.gap[b.phase - 1]; const x = b.x + b.face * 46; each(() => { if (Math.abs(p.x - x) < 34 && p.y > b.y - 40) hurtPlayer(x); }); }
+  const moved = b.x - from; b.step += Math.abs(moved); if (p.on?.boss) p.x += moved;
+  b.onTop = p.on?.boss && !kneels() ? b.onTop + dt : 0; if (b.onTop > T.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; }
+};

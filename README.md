@@ -4,6 +4,7 @@ A browser game in 12 levels. What all levels share is in `core/`, what makes a l
 
     node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
     npx serve build/01           # any web server will do
+    node tools/build.js 02 --copy  # real files instead of links, for publishing
 
 | folder | what is in it |
 |---|---|
@@ -12,6 +13,8 @@ A browser game in 12 levels. What all levels share is in `core/`, what makes a l
 | `tools/` | putting a level together |
 | `tests/` | see below |
 | `before-core/` | the code of all 12 levels as it was before the core, to compare with |
+
+`levels/02/` is the best example to follow for a level with its own land, monsters and boss; `levels/01/` is the garden the core came from.
 
 A level never replaces a file of the core: the build stops if both have the same path. What a level does differently it says in its `LEVEL` object (`levels/NN/rules/level.js`) or in the files below. If a level needs something the core doesn't ask for yet, add the question to the core, with today's behaviour as the answer when a level says nothing.
 
@@ -22,8 +25,17 @@ A level never replaces a file of the core: the build stops if both have the same
 - `own.js`: `MUSIC`, and if wanted `createGoal`, `seeBoss` and `hearBoss` (its sounds).
 - `view/areas.js` and `view/world.js` (the land), `view/foes.js` (the monsters), `view/level.js` (`createLevel`: the boss and everything else only this level shows).
 
+- `level.json`: `title`, `search`, `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
+
 ### LEVEL
 `number`, `name`, `boss`, `hits` (hits per part of the fight), `how`, `wake`, `way`, `done` (words), `ways`, `siege`, `merchant` (where things stand), `vistas` (no trees there), `quiet`, `wet`, `dry` (animals, fishing), `nights`, `places`, `fights` (developer menu).
+
+Optional, each explained where the core asks for it:
+
+- who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
+- arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
+- the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page. Without `aim` she shoots at the lit heart as in level 1.
+- the picture: `barTop`, `leaving` (two lines when a floor is left)
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
 
@@ -52,4 +64,8 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 | `node tests/coop.js build/01` | two connected players keep exactly the same world |
 | `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
+| `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers |
+| `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
+| `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
+| `node tests/controls.js URL keys` (`pad`, `touch`, `sideways`, `simple`, `feel`) | keyboard, controller and phone work in this level |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |
