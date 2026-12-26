@@ -6,6 +6,7 @@ import {MAT, have, still as model} from './models.js';
 import {loadLand, loadBase, loadBoss, SAILS} from './world.js';
 import {barley, poseBarley} from './foes.js';
 import {loadThreshing, makeThreshing} from './threshing.js';
+import {frameChange} from './change.js';
 import {makeZones} from './zones.js';
 import {STAIR_FILES, makeStairs} from './stairs.js';
 
@@ -23,8 +24,8 @@ export function createLevel(o) {
   return {
     boss(dt) {
       const b = boss, near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble); if (near && !bull && have('barley')) bull = body(); if (bull) bull.root.visible = near;
-      if (near && bull) { bull.lod(Math.min(1, quality3.coarse)); const fall = b.mode === 'fallen' ? 1.6 - b.crumble : 0, shakes = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; bull.root.position.set(X(b.x) + shakes, Y(b.y) - fall * 5.5, 0); bull.root.rotation.z = fall * 0.05; behindRoad(bull.behind.value); poseBarley(bull, b, now, dt); bull.flash.w = b.flash > 0 ? 0.5 : 0; }
-      if (fight.boss(dt, now, behindRoad) && bull) bull.root.visible = false;
+      if (near && bull && !stage.on) { bull.lod(Math.min(1, quality3.coarse)); const fall = b.mode === 'fallen' ? 1.6 - b.crumble : 0, shakes = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; bull.root.position.set(X(b.x) + shakes, Y(b.y) - fall * 5.5, 0); bull.root.rotation.z = fall * 0.05; behindRoad(bull.behind.value); poseBarley(bull, b, now, dt); bull.flash.w = b.flash > 0 ? 0.5 : 0; }
+      if (fight.boss(dt, now, behindRoad, bull) && bull) bull.root.visible = false;
       if (bull) bull.hurt.value = o.fresh ? bossHurt() : bull.hurt.value + (bossHurt() - bull.hurt.value) * (1 - Math.exp(-dt * 5));
       zones(dt); stairs();
     },
@@ -39,7 +40,7 @@ export function createLevel(o) {
     eye: () => ({aside: stage.on}), deep: () => stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
       eye.stage = (eye.stage ?? 0) + ((stage.on ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on) eye.sx = X(stage.x);
-      return {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)};
+      return frameChange(boss, {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)});
     },
     // Inside the castle you rise towards the open ceiling.
     leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
