@@ -1,0 +1,15 @@
+{
+  "title": "Elevenfold, level 7: Canyon of Twins",
+  "search": "Elevenfold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Level 7 is a sandstone canyon beside a red river inside the castle: brass hoops filled with water stand in pairs, and an arrow shot into one comes out of the other, over a wall or behind a monster. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes a fossil serpent.",
+  "loading": "Filling the hoops",
+  "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/home-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/ledge-*"],
+  "styles": [],
+  "rules": [
+    "rules/hoops.js",
+    "rules/canyon.js",
+    "rules/eater-bones.js",
+    "rules/eater.js",
+    "rules/phases.js"
+  ],
+  "late": []
+}
