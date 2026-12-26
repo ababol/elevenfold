@@ -15,10 +15,11 @@ const eyeHint = () => boss.act === 2 ? 'Its eye is open: shoot into the great ho
 
 function startAct(n) {
   const b = boss; allOff(); shed(); if (!b.act) b.cx = clamp(Math.round(p.x), ...MIDDLE); if (n === 3 && b.act !== 3) b.cx = clamp(b.cx, ...MIDDLE);
-  b.act = n; b.x = b.cx; b.side = p.x > b.cx ? -1 : 1; b.turn = 0; b.up = 0; b.first = true; waves = []; rocks = []; for (const m of mobs) if (Math.abs(m.x - b.cx) < 700) m.mode = 'flee';
+  if (b.morph && n === 2) b.cx = clamp(clamp(b.cx, b.x - 100, b.x + 100), ...MIDDLE);
+  b.act = n; b.x = b.cx; b.side = b.morph?.side ? -b.morph.side : p.x > b.cx ? -1 : 1; b.turn = 0; b.up = 0; b.first = true; waves = []; rocks = []; for (const m of mobs) if (Math.abs(m.x - b.cx) < 700) m.mode = 'flee';
   stowed ||= hoops; hoops = stowed.filter(h => ![h.lo, h.hi].some(o => Math.abs(o.x - b.cx) < 520));
   if (n === 3) { const h = {i: 90, boss: true, shut: false, full: 0}; for (const [k, d] of [['lo', -1], ['hi', 1]]) h[k] = {x: b.cx + d * ARENA3.end, y: GROUND_Y - HOOP.height, how: 'ground', wave: 0, at: 0, pair: h}; h.lo.twin = h.hi; h.hi.twin = h.lo; hoops.push(h); }
-  bossDoes('enter', TUNE.boss.enter[n - 1]); if (!calm) shake = 8;
+  bossDoes('enter', b.morph ? TUNE.boss.morph[n - 1] : TUNE.boss.enter[n - 1]); if (!b.morph && !calm) shake = 8;
 }
 
 /* ---------- through the great hoops ---------- */
@@ -73,7 +74,7 @@ function stepAct(dt) {
   for (const r of rocks) if (r.land && Math.abs(r.x - b.cx) > ARENA2.hoop - 6) { r.x = b.cx + b.side * (ARENA2.hoop - 4); r.y = 160; r.vx = (r.goal - r.x) / r.land; r.vy = (300 - r.y - 0.5 * T.rockGravity * r.land ** 2) / r.land; r.land = 0; splash(160); }
   for (const a of arrows) if (a.mode === 'stuck' && Math.abs(a.x - b.cx) > half() && a.age > 1.2 && !a.ghost) comeBack(a); // nobody has to leave the arena for an arrow
   const next = () => bossDoes('idle', T.gap[i + 1]);
-  if (b.mode === 'enter') { if (Math.random() < 0.5) burst(b.cx + (Math.random() - 0.5) * 2 * half(), b.act === 3 && Math.random() < 0.5 ? twinY(306) : 306, b.act === 2 ? ['#d99a62', '#7fe6ee', '#fff'] : ['#d99a62', '#8a4a5a', '#ffb52e'], 4, 130); const h = b.act === 3 && hoops.at(-1); if (h) h.shut = k < 0.6; if (b.t <= 0) bossDoes('idle', 0.6); }
+  if (b.mode === 'enter') { if (!b.morph && Math.random() < 0.5) burst(b.cx + (Math.random() - 0.5) * 2 * half(), b.act === 3 && Math.random() < 0.5 ? twinY(306) : 306, b.act === 2 ? ['#d99a62', '#7fe6ee', '#fff'] : ['#d99a62', '#8a4a5a', '#ffb52e'], 4, 130); const h = b.act === 3 && hoops.at(-1); if (h) h.shut = k < 0.6; if (b.t <= 0) { b.morph = null; bossDoes('idle', 0.6); } }
   else if (b.mode === 'roar') { if (b.t <= 0) b.phase > b.act ? startAct(3) : next(); }
   else if (b.mode === 'idle') {
     if ((b.flinch = Math.max(0, b.flinch - dt)) > 0 && (b.stall += dt) < 0.4) b.t = Math.max(b.t, 0.2);

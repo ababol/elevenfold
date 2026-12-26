@@ -1,3 +1,4 @@
+import {smallHoop} from './change.js';
 // The twin hoops of level 7 as the player sees them: a brass ring, the rock it stands on, and a thin sheet of water across the opening that ripples where an arrow goes through.
 // The rules (rules/hoops.js) say where they are, how full, and where an arrow went in: o.how, o.wave (0.7 to 0 seconds), o.at (px from the middle), h.full.
 import * as T from 'three';
@@ -20,6 +21,6 @@ export function makeHoops(scene, uTime) {
     if (stand) { const rock = still(stand[0]); rock.scale.y = stand[2] / stand[1]; rock.position.set(0, -stand[2], z); g.add(rock); } scene.add(g); g.position.set(X(o.x), (Y0 - o.y) * S - 1.05, 0); return {g, side: i % 2 ? 1 : -1, u: sheet.material.uniforms, sheet, turned}; };
   // reach: metres to each side in which they are drawn. eye: the camera's place
   // The pair before the open eye of the boss shines (hot).
-  return function update(hoops, at, reach, eye) { let i = 0; for (const h of hoops) for (const o of [h.lo, h.hi]) { const near = Math.abs(X(o.x) - at) < reach; let m = made.get(o); i++; if (!near) { if (m) m.g.visible = false; continue; } if (!m) made.set(o, m = make(o, i)); m.g.visible = true; m.turned.rotation.y = m.side * TURN - Math.atan2(X(o.x) - eye.x, eye.z + 1) * 0.9; m.u.wave.value = o.wave; m.u.at.value = -o.at * S / 0.95; m.u.full.value = h.full; m.sheet.visible = h.full > 0.01; const lit = h.boss && LEVEL.eyeLit(h) ? 1 : 0; m.u.hot.value += (lit - m.u.hot.value) * 0.12; }
+  return function update(hoops, at, reach, eye) { let i = 0; for (const h of hoops) for (const o of [h.lo, h.hi]) { const near = Math.abs(X(o.x) - at) < reach; let m = made.get(o); i++; if (!near) { if (m) m.g.visible = false; continue; } if (!m) made.set(o, m = make(o, i)); m.g.position.y = (Y0-o.y)*S-1.05-smallHoop(o); m.g.visible = true; m.turned.rotation.y = m.side * TURN - Math.atan2(X(o.x) - eye.x, eye.z + 1) * 0.9; m.u.wave.value = o.wave; m.u.at.value = -o.at * S / 0.95; m.u.full.value = h.full; m.sheet.visible = h.full > 0.01; const lit = h.boss && LEVEL.eyeLit(h) ? 1 : 0; m.u.hot.value += (lit - m.u.hot.value) * 0.12; }
     const kept = new Set(hoops.flatMap(h => [h.lo, h.hi])); for (const [o, m] of made) if (!kept.has(o)) { m.g.removeFromParent(); m.sheet.material.dispose(); made.delete(o); } };
 }

@@ -1,3 +1,4 @@
+import {upperHoops} from './change.js';
 // What only level 7 has in its picture: its land, buildings and monsters (Astra's single models), the twin hoops, the Fossil Eater, and the canyon that hangs upside down over the road in its last part.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
@@ -59,8 +60,8 @@ export function createLevel(o) {
       if (gate3) { gate3.root.visible = !!gate && seen(gate.x, 60); if (!gate) gate3.open = 0; else { gate3.open += ((gate.open ? 1 : 0) - gate3.open) * (1 - Math.exp(-dt * 2.2)); const up = clamp01((1.6 - b.crumble) / 1.5); gate3.root.position.set(X(gate.foot) + (up < 1 ? Math.sin(now * 55) * 0.05 : 0), -9 * (1 - up) ** 2, 0); openWay(gate3, smooth(0, 1, gate3.open)); gate3.halo.visible = gate3.open > 0.05; gate3.halo.scale.setScalar(5 * gate3.open); } }
     },
     things(dt, now) {
-      showHoops(hoops, focus.x, 52, camera.position); const cx = over.position.x, ring = over.visible && hoops.find(h => h.i === 90);
-      phases.upper(ring ? [ring.above ||= {i: 90, full: 1, boss: true, lo: {...ring.lo, x: ring.lo.x - boss.cx}, hi: {...ring.hi, x: ring.hi.x - boss.cx}}] : [], 0, 60, V.copy(camera.position).setX(camera.position.x - cx));
+      showHoops(boss.morph && boss.act===2 && boss.t>boss.len*.62 ? stowed : hoops, focus.x, 52, camera.position); const cx = over.position.x, ring = over.visible && hoops.find(h => h.i === 90);
+      phases.upper(upperHoops(ring,boss.cx), 0, 60, V.copy(camera.position).setX(camera.position.x - cx));
       waves3(waves.filter(w => w.own && !w.up && seen(w.x)), (m, w) => roll(m, w, X(w.x), now)); wavesUp(waves.filter(w => w.up), (m, w, x) => roll(m, w, x, now));
       const stones = rocks.filter(r => r.up); rocksUp(stones, (m, r, x) => { m.position.set(x, Y(r.y), 0); m.rotation.set(now * 5, now * 3, 0); }); ringsUp(stones, (m, r) => { m.position.x = X(r.goal) - cx; m.scale.setScalar(1 + Math.sin(now * 12) * 0.12); });
       arrowsUp(arrows.filter(a => seen(a.x)), (m, a, x) => { const trail = a.mode === 'fly' || a.mode === 'home' ? Math.min(2.6, a.age * 26) : 0; m.position.set(x, Y(a.y), 0); m.rotation.z = -a.a; m.children[1].visible = trail > 0; m.children[1].scale.x = trail || 1; });
