@@ -1,0 +1,107 @@
+// The White Archer.
+// A huntress as high as the hedge on the body of a white greyhound. Her antler bow covers her mask and every arrow glances off or stays in her harness (you can climb on those).
+// She draws, a red arrow glows; strike it down in the air and the bow sinks for one breath: now the mask can be hit. Three parts of the fight; each ends with her on her knees.
+// Ten hits in all (LEVEL.hits). In part 1 she is the Archer; parts 2 and 3 are in forms.js, which this file asks for: boss.form is 'archer', 'stag' or 'bow'.
+const GOLEM = {coreX: 0, get top() { return stagOn() ? 262 : 172; }, get half() { return stagOn() ? STAG.half : 62; }}; // its measures change with its shape
+const HUNTRESS = {mask: [50, 146], sunk: [70, 130], kneel: [76, 98], bow: [90, 134], wide: 26, back: 104}; // forward of her middle, above the ground; px
+const HOME = [ARENA + 110, WORLD.max - 120]; // how far she goes to each side
+let rolls = []; // what runs along the ride: dust from a stamp (dust) and waves of wine (wine): {x, from, d, v, high, reach}
+function maskAt() { const other = formMask(); if (other) return other; const b = boss, m = b.mode === 'open' ? HUNTRESS.sunk : b.mode === 'kneel' || b.mode === 'fallen' ? HUNTRESS.kneel : HUNTRESS.mask; return {x: b.x + b.face * m[0], y: b.y - m[1]}; }
+const bowAt = () => ({x: boss.x + boss.face * HUNTRESS.bow[0], y: boss.y - HUNTRESS.bow[1]});
+calmBoss = (x = BOSS_HOME) => {
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, taken: 0, speed: 0, aim: 0, long: 1, form: 'archer', grown: 0};
+  waves = []; rocks = []; flames = []; rolls = []; hounds = []; halves = []; gate = null;
+};
+// She calls the pack: a big breath in and a roar, and at the end of it the monsters come.
+const packRoom = () => mobs.filter(m => Math.abs(m.x - boss.x) < 900).length < TUNE.boss.guards[boss.phase - 1];
+function callPack() { const b = boss; for (let i = 0; i < 2 && packRoom(); i++) { spawnMob(pick([['setter'], ['setter', 'page'], ['setter', 'page', 'kite']][b.phase - 1]), clamp(b.x + (i ? -330 : 230), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#e4a654'], 14, 110); } }
+const turnTo = (mode, t) => { boss.mode = mode; boss.t = boss.long = t; };
+wakeBoss = () => {
+  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 206, 'The last hunt begins', '#ffb0a0'); boss.face = Math.sign(p.x - boss.x) || -1; turnTo('roar', 1.5); if (!calm) shake = 6;
+};
+footholds = () => {
+  if (boss.form === 'stag') return [...formSteps(), ...(boss.mode === 'leap' ? [] : arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a})))];
+  if (['fallen', 'gallop', 'kneel'].includes(boss.mode) || Math.abs(p.x - boss.x) > 200) return [];
+  return [{x: boss.x - boss.face * 44 - 38, y: boss.y - HUNTRESS.back, w: 76, boss: true}, ...arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a}))];
+};
+// Her outline, seen from the side: the hound's body, and the woman that grows out of its shoulders.
+const onHer = (x, up) => { const f = x * boss.face; return f > -78 && f < 66 && up > 58 && up < 102 || f > 14 && f < 66 && up >= 102 && up < 172; };
+arrowMeetsBoss = a => {
+  if (boss.mode === 'fallen') return false; if (boss.form === 'stag') return arrowMeetsStag(a); const x = a.x - boss.x, up = boss.y - a.y, m = maskAt(), glance = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx = (x < 0 ? -1 : 1) * 70; a.vy = -90; };
+  if (Math.hypot(a.x - m.x, a.y - m.y) < HUNTRESS.wide) { const bare = boss.mode === 'open' && boss.shut <= 0; glance(); if (bare) hitCore(); else sfx.block(); return true; }
+  if (a.age < 0.03 || !onHer(x, up)) return false;
+  if (boss.mode === 'gallop' || boss.mode === 'kneel' || up > 104) { glance(); sfx.block(); return true; }
+  sfx.block(); a.mode = 'planted'; a.age = 0; a.hold = TUNE.boss.arrowHold; if (a.ghost) a.hold = Math.min(a.hold, 5); burst(a.x, a.y, ['#fff', '#e4a654'], 5, 50); wakeBoss(); return true;
+};
+const shed = () => { for (const a of arrows) if (a.mode === 'planted') { a.mode = 'loose'; a.vx = (a.x < boss.x ? -1 : 1) * 60; a.vy = -60; } };
+function openHer() { // her arrow was struck down
+  const b = boss, T = TUNE.boss; if (!awake() || b.mode === 'kneel') return; for (const s of shots) if (s.big && !s.gone) { s.gone = true; burst(s.x, s.y, ['#ff3a4e', '#fff'], 8, 90); }
+  if (b.mode === 'open' || b.mode === 'hurt' || ['ram', 'rise', 'burst', 'grow'].includes(b.mode)) return; b.taken = 0; b.shut = 0; b.face = Math.sign(p.x - b.x) || b.face; turnTo('open', (WILDS[b.form]?.open || T.open) + (b.phase === 1 && !b.hits ? 0.9 : 0)); if (b.form === 'stag') { hounds.forEach(endHound); if (!b.hits) say(p.x, p.y - 60, 'Climb its antlers!', '#ffd766'); } if (b.phase === 1 && b.hits < 2) say(maskAt().x, maskAt().y - 34, 'Now, her mask!', '#ffd766'); // longer until the first hit, so there is time to understand it
+}
+hitCore = () => {
+  const T = TUNE.boss, b = boss, m = maskAt(); b.hits++; b.taken++; b.flash = 0.35; b.shut = 0.08; /* two arrows shot one right after the other both count (Arnaud, 2026-12-24), two of one shot do not */ sfx.kill(); sfx.caught(); hit(0.12, 8); burst(m.x, m.y, ['#ffd766', '#fff', '#ff9a3d'], 34, 220);
+  window.feel?.('core');
+  if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= (WILDS[b.form]?.perOpen || T.perOpen)) { offHer(); turnTo('hurt', 0.75); } return; }
+  b.hits = 0; rolls = []; rocks = []; shots = shots.filter(s => !s.big); hounds.forEach(endHound); offHer(); shed(); if (b.phase === 3) return bossFalls();
+  b.phase++; b.turn = 0; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); }); if (b.form === 'stag') { turnTo('burst', WILDS.change.burst); return; } turnTo('kneel', 2.1);
+};
+const offHer = () => each(() => { if (p.on?.boss) throwOff(); });
+bossFalls = () => { // she kneels and opens the royal gate, on the ride just past her
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = boss.long = 2.4; shed(); shots = [];
+  const x = Math.min(Math.max(boss.x + 190, ...heroes().map(q => q.x + 130)), WORLD.max - 110);
+  gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 210, y: 190, q: BEST}); dropCoins(x - 190, 130, 12);
+};
+function loose() { // her big red arrow
+  const b = boss, T = TUNE.boss, o = bowAt(), v = T.shot, a = b.aim; shots.push({x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, big: true, own: true, wall: 0}); /* she never harms the city (Arnaud, 2026-12-25) */ if (!calm) shake = Math.max(shake, 3); (sfx.bigshot || sfx.shoot)();
+}
+const aimAt = () => { const o = bowAt(); return Math.atan2(p.y - 20 - o.y, p.x - o.x); };
+function stompDown() { const b = boss; b.slammed = 0.35; window.feel?.('slam'); if (!calm) shake = 9; tone(90, 30, 0.4, 'sawtooth', 0.14); roll(b.x + b.face * 70, b.x, b.face); burst(b.x + b.face * 70, 306, ['#d9c08a', '#fff'], 18, 150); if ((p.x - b.x) * b.face > 0 && Math.abs(p.x - b.x) < 104 && p.y > GROUND_Y - 40 && p.dodge <= 0) hurtPlayer(b.x); for (const u of targets()) if ((u.x - b.x) * b.face > 0 && Math.abs(u.x - b.x) < 104) hurtUnit(u); }
+const roll = (x, from, d, o = {}) => rolls.push({x, from, d, high: 16, v: TUNE.boss.waveSpeed, reach: TUNE.boss.waveReach, ...o});
+LEVEL.hazards = dt => {
+  for (const w of rolls) {
+    w.x += w.d * w.v * dt; if (Math.abs(w.x - p.x) < 11 && p.y > GROUND_Y - w.high) hurtPlayer(w.x);
+    if (Math.abs(w.x - w.from) > w.reach || (w.d < 0 && town.walls.some(o => o.hp > 0 && o.x < w.from && Math.abs(w.x - o.x) < 24))) w.gone = true;
+  }
+  rolls = rolls.filter(w => !w.gone);
+};
+stepBoss = dt => {
+  const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
+  if (b.mode === 'roam') { b.speed = 0; b.dir = 0; b.face = -1; return; } // asleep: only the Eye on the last wall wakes her
+  if (b.mode === 'fallen') {
+    b.speed = 0; b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
+    climbOut(); return;
+  }
+  b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The White Archer lies down again'); calmBoss(); return; }
+  b.call -= dt;
+  const gap = p.x - b.x, look = () => { if (Math.abs(gap) > 40) b.face = Math.sign(gap); }, rest = (more = 0) => turnTo('idle', T.gap + more);
+  if (b.form === 'stag') stepStag(dt); else if (b.form === 'bow') stepBow(dt);
+  else if (b.mode === 'roar' || b.mode === 'kneel') { if (b.t <= 0) { if (b.mode === 'kneel' && nextForm()) return; if (b.calls) callPack(); b.calls = false; look(); turnTo('idle', 0.4); } }
+  else if (b.mode === 'idle') {
+    look(); const far = Math.abs(gap), want = far < 170 && !p.on?.boss ? -1 : far > 330 ? 1 : 0; b.x = clamp(b.x + b.face * want * T.walk * dt, HOME[0], HOME[1]); // keeps the distance of an archer
+    if (b.t <= 0 && b.call <= 0) { b.call = T.calls[b.phase - 1]; if (packRoom()) { b.calls = true; turnTo('roar', T.roar); } }
+    else if (b.t <= 0) { b.turn++; const n = b.turn % 3; // every third move at the latest is a shot she can answer: never more than two between
+      if (n === 1 || b.turn < 3) { b.aim = aimAt(); turnTo('draw', T.draw + (b.turn === 1 ? 0.5 : 0)); if (b.turn < 5 && !b.hits) say(b.x, b.y - 200, 'Shoot her arrow out of the air!', '#fff'); }
+      else if (n === 2) turnTo('stompWarn', T.stompWarn);
+      else { b.goal = clamp(p.x + Math.sign(gap) * 270, HOME[0], HOME[1]); if (Math.abs(b.goal - b.x) < 200) b.goal = b.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] : HOME[0]; b.face = Math.sign(b.goal - b.x); turnTo('gallopWarn', T.gallopWarn); } } }
+  else if (b.mode === 'draw') { if (b.t > 0.16) { look(); b.aim = aimAt(); } if (b.t <= 0) { loose(); turnTo('loose', 0.7); } }
+  else if (b.mode === 'loose') { if (b.t <= 0) rest(); }
+  else if (b.mode === 'open') { if (b.t <= 0) rest(0.2); }
+  else if (b.mode === 'hurt') { if (b.t <= 0) rest(); }
+  else if (b.mode === 'stompWarn') { if (b.t > 0.25) look(); if (b.t <= 0) { b.landed = false; turnTo('stomp', 0.62); } }
+  else if (b.mode === 'stomp') { if (!b.landed && b.long - b.t >= 1 / 6) { b.landed = true; stompDown(); } if (b.t <= 0) rest(-0.1); } // her paws reach the road a sixth of a second after she lets herself fall
+  else if (b.mode === 'gallopWarn') { if (b.t <= 0) { shed(); offHer(); b.met = false; turnTo('gallop', Math.abs(b.goal - b.x) / T.gallop + 0.2); } }
+  else if (b.mode === 'gallop') { b.x += clamp(b.goal - b.x, -T.gallop * dt, T.gallop * dt); if (!b.met && p.dodge <= 0 && (p.x - b.x) * b.face > -40 && (p.x - b.x) * b.face < 66 && p.y > b.y - 92) { b.met = hurtPlayer(b.x); } for (const u of targets()) if (Math.abs(u.x - b.x) < 40) hurtUnit(u); if (Math.random() < 0.3) burst(b.x - b.face * 60, 308, ['#d9c08a', '#c9803a'], 2, 70); if (Math.abs(b.goal - b.x) < 2 || b.t <= 0) { b.face = Math.sign(p.x - b.x) || b.face; rest(-0.25); } }
+  if (state !== 'play') return; const moved = b.x - was; if (dt) b.speed = moved / dt; if (moved) { b.step += Math.abs(moved); for (const a of arrows) if (a.mode === 'planted') a.x += moved; if (p.on?.boss) p.x += moved; }
+  b.onTop = p.on?.boss && !p.on.arrow && !p.on.stair ? b.onTop + dt : 0; if (b.onTop > T.topTime && b.mode !== 'open') { throwOff(); b.onTop = 0; if (!calm) shake = 5; }
+};
+devBoss = phase => { calmBoss(); boss.x = BOSS_HOME - 60; boss.phase = phase; turnTo('kneel', 0.4); }; // the developer menu: she gets up from her knees as the next shape
+
+/* ---------- on simple phone controls, where Sella shoots by herself ---------- */
+LEVEL.warns = ['draw', 'stompWarn', 'gallopWarn', 'tineWarn', 'rakeWarn', 'bellWarn', 'leapWarn', 'bigDraw', 'pluckWarn', 'shakeWarn', 'sinkWarn'];
+LEVEL.aims = 'At the White Archer she waits for the red arrow, strikes it down, and then shoots the golden mask';
+LEVEL.aim = ({fly, angleTo, free}) => {
+  const b = boss, big = shots.filter(s => s.big && !s.gone && (p.x - s.x) * s.vx > 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+  if (big && Math.abs(big.x - p.x) < 420) { const a = angleTo(big, 0); return free(a, big) ? a : null; }
+  if (b.mode !== 'open' || b.shut > 0) return null; const m = maskAt(), to = angleTo({x: m.x, y: m.y}, 0);
+  for (const off of [0, -0.05, 0.05, -0.1, 0.1]) if (fly(to + off, (x, y) => Math.hypot(x - m.x, y - m.y) < 24 ? 'mask' : b.form === 'stag' && onAntlers((x - b.x) * b.face, b.y - y) || y > GROUND_Y ? 'no' : null) === 'mask') return to + off; return null;
+};
