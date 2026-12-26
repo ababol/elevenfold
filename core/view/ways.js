@@ -31,8 +31,8 @@ export function createWays(scene, {uTime}) {
     light.position.z = 0.02; root.add(body, light); Object.assign(root, {on, view, has, light}); scene.add(root); return root;
   };
   // Astra's portal: it opens when you pay and closes once you are through, at both ends.
-  let own = null, asked = false; const gates = new Map(); // where it stands -> portal
-  window.useGate = name => { for (const g of gates.values()) scene.remove(g.f.root); gates.clear(); NAME = name; own = null; asked = false; }; // tests
+  let own = null, asked = null; const gates = new Map(); // where it stands -> portal
+  window.useGate = name => { for (const g of gates.values()) scene.remove(g.f.root); gates.clear(); NAME = name; own = null; asked = null; }; // tests
   const get = async () => { try { const mod = await import(`./gates/${NAME}.js`); await load([NAME]); own = mod; } catch (err) { console.warn('No model for the travel portal', err); } };
   const built = x => { const f = flat(figure(NAME), M[NAME].solid), light = own.makeLight(T); light.look?.(pictures.get(x) || null); f.root.add(light.group); scene.add(f.root); return {f, light, clip: '', t: 0, rest: Object.fromEntries(f.joints.map(j => [j.name, {at: [...j.at]}]))}; };
   function move(g, x, dt, still) {
@@ -40,12 +40,13 @@ export function createWays(scene, {uTime}) {
     g.t += dt; if (g.clip !== want && !(g.clip === 'travel' && want === 'idle' && g.t < C.travel.time)) { g.clip = want; g.t = want === 'wake' ? young : 0; }
     const c = C[g.clip], t = c.loop ? still ? 0 : g.t % c.time : Math.min(g.t, c.time); own.pose(g.f.J, g.clip, t, {rest: g.rest, seed: 1}); g.light.update(g.clip, t); g.f.root.position.set(X(x), 0, Z); g.f.root.scale.setScalar(leaving ? Math.max(0.01, 1 - way.gone / WAY.moves) : 1);
   }
+  const ready = () => NAME ? asked ||= get() : null; // its model is there (or can't be had)
   const hide = () => { for (const m of all.values()) m.visible = false; for (const g of gates.values()) g.f.root.visible = false; };
   const prepare = x => { if (!own || gates.has(x)) return null; const g = built(x); g.f.root.visible = false; gates.set(x, g); return g.f.root; }; // built before it is needed (view/warm.js)
-  return {high: HIGH, prepare, hide, figure: x => { const g = gates.get(x); return g?.f.root.visible ? g.f : null; }, colour: () => own?.light || '#ffd98a', lit(camera, renderer, hour, at) { for (const g of gates.values()) if (g.f.root.visible) g.f.lit(camera, renderer, at.copy(g.f.root.position).setY(2.2), hour, 3); },
+  return {high: HIGH, ready, prepare, hide, figure: x => { const g = gates.get(x); return g?.f.root.visible ? g.f : null; }, colour: () => own?.light || '#ffd98a', lit(camera, renderer, hour, at) { for (const g of gates.values()) if (g.f.root.visible) g.f.lit(camera, renderer, at.copy(g.f.root.position).setY(2.2), hour, 3); },
     look(x, texture) { pictures.set(x, texture); const g = gates.get(x); if (g) g.light.look?.(texture); },
     show(list, still, dt) {
-      if (NAME && !asked) { asked = true; get(); } hide(); if (!list) return;
+      ready(); hide(); if (!list) return;
       for (const x of list) {
         if (own) { let g = gates.get(x); if (!g) gates.set(x, g = built(x)); g.f.root.visible = true; move(g, x, dt, still); continue; }
         let m = all.get(x); if (!m) all.set(x, m = make()); const t = x === way.x ? way.moved : way.age, k = (1 - (1 - clamp01(t / 1.2)) ** 3) * (x === way.x && way.gone ? Math.max(0, 1 - way.gone / WAY.moves) : 1); m.visible = k > 0.01; m.position.set(X(x), 0, Z); m.scale.set(1, Math.max(0.01, k), 1);

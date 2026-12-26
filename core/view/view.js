@@ -58,7 +58,7 @@ let warm3 = null; const makeWarm = () => { // extra: things that are not in the 
 };
 const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
 let all3 = null; export const prepareTitle = () => all3?.run(breath); // the title screen has things of its own
-// The boss is made when the player first comes near it, some of its later parts after that: a stop of up to 0.2 s. On a computer the level is shown the place of the boss during the title screen and makes it then. What belongs only to a later part of the fight: own3.ahead(hero) makes it, and may give a list of functions for what is left to do, one for each picture.
+// The boss is made when the player first comes near it, some of its later parts after that: a stop of up to 0.2 s. So the level is shown the place of the boss during the title screen (phones: behind the loading bar) and makes it then. What belongs only to a later part of the fight: own3.ahead(hero) makes it, and may give a list of functions for what is left to do, one for each picture.
 const aside = []; function atBoss(work) {
   const x = focus.x, was = new Map(scene.children.map(o => [o, o.visible])), target = renderer.getRenderTarget(), lamps = [sun, sky, ...lights, ...moreLights]; let out; scene.traverse(o => { if (o.isLight && o.visible !== lamps.includes(o)) { was.set(o, o.visible); o.visible = !o.visible; } }); // the lamps of the game, not those of the title screen: they are part of every drawing program, and so is the picture it draws into
   focus.x = X(boss.x); renderer.setRenderTarget(screen.main); try { out = work(); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } renderer.setRenderTarget(target); focus.x = x;
@@ -71,17 +71,18 @@ export function calmly() {
 }
 // Computers: while the title screen is open. Nothing has to wait for it.
 async function warmComputer() {
-  window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; do await pause(); while (!scene.environment);
+  window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; await ways3.ready(); do await pause(); while (!scene.environment);
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } /* twice, because some parts wait for others */ for (const job of atBoss(() => own3.ahead?.(hero)) || []) { await pause(); atBoss(job); }
   await makeWarm().run(pause, undefined, true); window.prepared = true;
 }
 export async function prepare3() {
   if (!PHONE) { if (!window.KEEP) warmComputer(); return; } const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
   const files = [...REST, ...AREA_MODELS], look = setInterval(() => tell(0.3 * files.filter(have).length / files.length), 250);
-  const here = await Promise.race([rest.then(() => elfReady).then(() => true, () => true), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); clearInterval(look); window.prepared = here; if (!here) return late(); // a slow line: play with what is there, the rest is prepared while playing
+  const here = await Promise.race([rest.then(() => elfReady).then(() => ways3.ready()).then(() => true, () => true), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); clearInterval(look); window.prepared = here; if (!here) return late(); // a slow line: play with what is there, the rest is prepared while playing
   views.fresh = true; light(clock.light); /* the light things mirror and the lamps come first: every program is another one without them */ screen.ready(); await breath(); const all = all3 = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
   while (!screen.ready()) await breath(); const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x); // then the whole road is really drawn, piece by piece, and the city also at night
   for (const [i, x] of places.entries()) { const was = {x: p.x, cam, state, light: clock.light}; p.x = x; cam = x - VIEW.w / 2; state = 'play'; if (!i) clock.light = 2; views.snap = true; try { draw3(0, false); } finally { p.x = was.x; cam = was.cam; state = was.state; clock.light = was.light; } tell(0.8 + 0.15 * (i + 1) / places.length); await breath(); }
+  for (const job of atBoss(() => own3.ahead?.(hero)) || []) { await breath(); atBoss(job); } // the later parts of the boss fight, and what comes after it
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
 }
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
