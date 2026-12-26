@@ -1,0 +1,13 @@
+{
+  "title": "Elevenfold, level 6: Cormorant Night",
+  "search": "Elevenfold level 6, Cormorant Night: a Japanese canal town at night inside a floating castle. Arrows that fall into the water are fetched by fishing cormorants, which knock down every enemy on their way back. Archery and town defence in 3D for keyboard, controller and touch, with a giant golden catfish as boss.",
+  "loading": "Lighting the lanterns",
+  "without": [],
+  "styles": [],
+  "rules": [
+    "rules/birds.js",
+    "rules/whisker.js",
+    "rules/shapes.js"
+  ],
+  "late": []
+}
