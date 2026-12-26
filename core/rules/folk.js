@@ -28,7 +28,7 @@ const farmers = farm => folk.filter(f => f.farm === farm).length;
 const homes = () => TOWN.homes.filter(h => inTown(h[0])).length + (town.cottages?.length || 0);
 const room = () => TUNE.hallRoom + homes() * STAGES[town.stage].home;
 const young = f => f.job === 'baby' || f.job === 'teen';
-const people = () => folk.filter(f => !f.home).length + units.reduce((n, u) => n + TROOPS[u.kind].people, 0);
+const people = () => folk.filter(f => !f.home).length + units.reduce((n, u) => n + (u.came ? 0 : TROOPS[u.kind].people), 0); // who came along from the level before needs no house here (march.js)
 
 // Sends the nearest free villagers to x. Once all of them are there, they turn into whatever was paid for.
 function send(count, x, done) {

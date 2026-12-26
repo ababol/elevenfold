@@ -52,7 +52,7 @@
 <script type="importmap">{"imports": {"three": "./vendor/three.module.min.js"}}</script>
 </head><body>
 <div id="game"><canvas id="c" aria-label="Game"></canvas><canvas id="hud" aria-hidden="true"></canvas>
-  <div id="panel" hidden><h2 id="ptitle"></h2><p id="ptext"></p><button id="go">Play</button></div></div>
+  <div id="panel" hidden><h2 id="ptitle"></h2><p id="ptext"></p><a id="next" href="{{next}}" hidden>Next level</a><button id="go">Play</button></div></div>
 <div id="menu"></div>
 <p id="wait"><span>{{loading}}</span><i><b id="bar"></b></i></p>
 <script src="rules/data.js"></script>
@@ -64,6 +64,7 @@
 <script src="rules/siege.js"></script>
 <script src="rules/folk.js"></script>
 <script src="rules/merchant.js"></script>
+<script src="rules/march.js"></script>
 {{rules}}<script src="rules/dev.js"></script>
 <script src="rules/crossing.js"></script>
 <script src="rules/fps.js"></script>

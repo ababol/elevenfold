@@ -4,12 +4,26 @@
 const PORT = {change: 8, from: 0.44, to: 0.72, left: 230, wide: 40, steps: 4, rise: 24, deck: 200, board: 30, calls: 0.6, coming: 11, door: 1.6, going: 43, enter: 1.6, rest: 1.6}; // from, to: the part of the change in which stairs and deck come up; left: how far the first step stands left of the boss; board: the gangway, right of its middle; calls: when in the change the zeppelin sets out; enter: the last seconds of going, when we follow Sella through the castle's door as we came into the level from the title screen; rest: the light and the last of the vibration, before the panel comes
 let air = null; // the zeppelin: {t: seconds since it set out, ready: gangway is down, skip: you asked to skip the flight}
 const portGrown = () => 1 - boss.crumble / PORT.change, portRise = (k = portGrown()) => { const v = clamp((k - PORT.from) / (PORT.to - PORT.from), 0, 1); return v * v * (3 - 2 * v); };
+// The army boards first, by itself (Arnaud, 2026-12-26: "They board the zeppelin automatically and fill it you can see that"): it climbs the port as soon as that stands, waits on the deck on both sides of the way to the gangway, and goes aboard one after the other. Then the way is free for Sella.
+// crew: who is aboard or on the gangway: {u, n: the how manyth, x: where on the deck they stood, aside, t: seconds since they set out}. The view knows the way on the ship (view/ending/crew.js).
+const CREW = {every: 0.13, horse: 0.45, walk: 7, door: 5.4, most: 8}; // seconds between two of them, and after a horse; metres a second; metres from the middle of the deck to the ship's door; Sella never waits longer than this many seconds
+let crew = [];
+const berth = u => TROOPS[u.kind].rides ? [70, u.march % 2 ? 0.85 : -0.95] : (i => i % 9 < 7 ? [-20 - i % 9 * 12, i >= 9 ? 0.95 : -1] : [i % 9 === 7 ? 19 : 32, i >= 9 ? 0.95 : -1])(u.march - march.rider); // px beside the gangway, metres in front of the middle of the deck
+const wayAboard = c => Math.abs(c.x - gate.x) * 0.05 + CREW.door, docked = () => air?.t > PORT.coming + PORT.door - 0.3;
+const boarded = () => !units.some(u => u.march !== undefined) && crew.every(c => c.t * CREW.walk > wayAboard(c));
+LEVEL.marches = (u, dt) => {
+  if (!gate.firm) return false; const [dx, aside] = berth(u), x = gate.x + dx; u.aside = aside; if (u.x < gate.foot - 10) u.lined = true;
+  if (docked() && Math.abs(u.x - x) < 4 && u.march === march.through && now >= (march.next || 0)) { march.through++; march.next = now + (TROOPS[u.kind].rides ? CREW.horse : CREW.every); units.splice(units.indexOf(u), 1); crew.push({u, n: u.march, x: u.x, aside, t: 0}); tone(300 + 20 * (u.march % 5), 210, 0.05, 'triangle', 0.03); return true; }
+  walkMarch(u, u.lined ? x : gate.foot - MARCH.wait - u.back, dt, MARCH.hurry, Math.sign(gate.x - x) || 1); return true;
+};
+function stepCrew(dt) { for (const c of crew) c.t += dt; }
 function makePort() {
   const x0 = boss.x - PORT.left, P = PORT, steps = [...Array(P.steps + 1)].map((_, i) => ({x: x0 + i * P.wide, y: GROUND_Y, high: (i + 1) * P.rise, w: i < P.steps ? P.wide : P.deck, h: 12, stair: true, solid: true}));
-  air = null; gate = {x: boss.x + P.board, y: GROUND_Y - (P.steps + 1) * P.rise, steps, foot: x0, up: false, lift: false, open: false};
+  air = null; crew = []; gate = {x: boss.x + P.board, y: GROUND_Y - (P.steps + 1) * P.rise, steps, foot: x0, up: false, lift: false, open: false};
 }
 // Stairs and deck come up out of the ground and carry whoever stands there.
 function stepPort(dt) {
+  stepCrew(dt);
   const r = portRise(), last = gate.steps.at(-1); if (globe?.storm) globe.storm = Math.max(0, globe.storm - dt * 0.6); // the wind of the fight dies down
   if (r > 0 && !gate.up) { gate.up = true; buildLand(); }
   if (gate.up && !gate.firm) {
@@ -18,12 +32,12 @@ function stepPort(dt) {
     if (r === 1) gate.firm = true;
   }
   if (portGrown() >= PORT.calls) { air ||= {t: 0, ready: false, skip: false, entered: false}; air.t += dt; }
-  if (air && !air.ready && air.t > PORT.coming + PORT.door) air.ready = gate.open = true;
+  if (air && !air.ready && air.t > PORT.coming + PORT.door && (boarded() || air.t > PORT.coming + PORT.door + CREW.most)) air.ready = gate.open = true;
   if (gate.open && p.ground && Math.abs(p.x - gate.x) < 16 && p.y < last.y + 3) { state = 'ending'; ending = 0; air.from = p.x; p.vx = p.vy = 0; held.clear(); }
 }
 // The flight. Any key for jumping, paying or shooting goes straight to the castle's door.
 function stepFlight(dt) {
-  now += dt; ending += dt; air.t += dt; const door = PORT.going - PORT.enter; if (air.skip) ending = Math.max(ending, door);
+  now += dt; ending += dt; air.t += dt; stepCrew(dt); const door = PORT.going - PORT.enter; if (air.skip) ending = Math.max(ending, door);
   if (ending >= door && !air.entered) { air.entered = true; window.throughPortal?.(); window.feel?.('enter'); }
   if (ending >= PORT.going + PORT.rest && state === 'ending') { state = 'won'; won(); }
 }

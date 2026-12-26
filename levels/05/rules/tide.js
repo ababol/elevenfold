@@ -27,7 +27,7 @@ function stepSea(dt) {
   // A wave
   const w = sea.surge;
   if (!w && clock.part === 'day' && clock.t < TUNE.day - 6 && !awake() && !gate && (sea.next -= dt) <= 0) {
-    sea.next = TIDE.every[clock.day > 3 ? 1 : 0] + Math.random() * 4; const x = Math.min(Math.max(...heroes().map(q => q.x)) + 680, ARENA + 60); if (x > quay.end + 260) { sea.surge = {x, to: quay.end + SLIP * 0.7, age: 0, n: ++sea.waves}; if (near(p.x)) sfx.surge(); }
+    sea.next = TIDE.every[hard() > 3 ? 1 : 0] + Math.random() * 4; const x = Math.min(Math.max(...heroes().map(q => q.x)) + 680, ARENA + 60); if (x > quay.end + 260) { sea.surge = {x, to: quay.end + SLIP * 0.7, age: 0, n: ++sea.waves}; if (near(p.x)) sfx.surge(); }
   }
   if (w) {
     w.age += dt; w.x -= TIDE.speed * dt; if (w.x < w.to) { burst(w.to, SEA - 14, ['#fff', '#bff5ee', '#65e8d5'], 26, 150); sea.surge = null; }
