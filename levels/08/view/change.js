@@ -818,12 +818,12 @@ function forge(lift,pieces) {
     else if (n===2||n===3||n>=35&&n<=44) {q.cap=true;q.start=.585;q.end=.667;}
     else {q.start=.582+.014*y+.028*x;q.end=q.start+.064;}
   }
-  return function plate(k,swing) {
+  return function plate(k,swing,lit) {
     const co=cos(swing), si=sin(swing);
     let dirty=false;
     for (let n=0;n<min(154,pieces.length);n++) {
       if (n>=71 && n<=92) continue;
-      const q=pieces[n], t=ease(k,q.start,q.end), light=q.pane ? .42-.28*ease(k,.65,.733)+.86*ease(k,.828,.941) : 0;
+      const q=pieces[n], t=ease(k,q.start,q.end), light=q.pane ? .42-.28*ease(k,.65,.733)+.86*lit : 0;
       const plant=n>=99 && !q.link && (q.rod || q.y<3.55) ? .69*pulse(k,.364,.416,.489) : 0;
       if (q.last===t+light && !plant && !q.plant && (!q.front || angle===swing)) continue;
       q.plant=plant; q.last=t+light; dirty=true;
@@ -863,6 +863,31 @@ function forge(lift,pieces) {
     angle=swing;
     if (dirty) p.needsUpdate=true;
   };
+}
+
+// Seconds after hit stop -> original pose. Match the speed at each join so
+// the two skins, the arm paths and the ironwork always meet on the same beat.
+function beat(t,a,b,x,y,v,w) {
+  const u=(t-a)/(b-a);
+  return mix(x,y,u*u*(3-2*u))+(b-a)*u*(1-u)*((1-u)*v-u*w);
+}
+function bellPose(t) {
+  const end=TUNE.boss.descent;
+  if (t<=1.6) return t/end;
+  if (t<1.96) return beat(t,1.6,1.96,1.6/end,.416,1/end,.16); // plant before the film clears
+  if (t<2.51) return beat(t,1.96,2.51,.416,.489,.16,.12); // wrap the shaft
+  if (t<3.13) return beat(t,2.51,3.13,.489,.562,.12,.12); // wall and brow
+  if (t<3.98) return beat(t,3.13,3.98,.562,.686,.12,.21); // pane and petals
+  return beat(t,3.98,end,.686,1,.21,.46);
+}
+
+// Put the loose film in the current behind the ironwork. Keep the road
+// coordinates of interactive bubbles and anything they carry unchanged.
+export function bubbleDepth(b) {
+  if (boss?.mode!=='fallen' || b.arrow || b.foe) return 0;
+  const near=1-ease(abs(X(b.x-boss.x)),5,7);
+  const back=boss.crumble>0 ? ease(TUNE.boss.descent-boss.crumble,1.6,1.94) : 1-ease(isle.t,0,1.2);
+  return -5*near*back;
 }
 
 export function makeEnding(D,bare,life) {
@@ -946,10 +971,11 @@ export function makeEnding(D,bare,life) {
 
   for (const piece of pieces) piece.faces=null;
   rest(bare,0);
-  function hang(k) {
-    const swing=-.184*pulse(k,.752,.818,.896)+.05*pulse(k,.896,.927,.975);
-    const light=ease(k,.828,.941), open=ease(k,.887,.997);
-    plate(k,swing);
+  function hang(k,t) {
+    // Take the weight as the dome seats. Cross vertical at speed on the return.
+    const swing=-.184*pulse(t,3.89,4.14,4.49)+.05*pulse(t,4.14,4.49,4.64);
+    const light=ease(t,4.15,4.52), open=ease(t,4.29,4.60);
+    plate(k,swing,light);
     L.wheel.scale.setScalar(max(.001,ease(k,.488,.582)));
     L.wheel.rotation.z=-1.98*(1-ease(k,.505,.812));
     L.bell.position.set(.43*(1-cos(swing))+6.14*sin(swing),6.14*(1-cos(swing))-.43*sin(swing)+.95*abs(swing),0);
@@ -973,7 +999,8 @@ export function makeEnding(D,bare,life) {
       lift.root.visible=false;
       return false;
     }
-    const k=gate?.open || !b.crumble ? 1 : 1-b.crumble/TUNE.boss.descent;
+    const t=TUNE.boss.descent-(gate?.open ? 0 : b.crumble || 0);
+    const k=bellPose(t);
     if (who!==b) {
       who=b; done=false;
       const live=life.boss===b;
@@ -991,7 +1018,7 @@ export function makeEnding(D,bare,life) {
     if (bare.root.visible) bow(b,k);
     dress(k);
     if (bare.root.visible && k>.14) wind(k,mirror);
-    if (lift.root.visible) hang(k);
+    if (lift.root.visible) hang(k,t);
     done=k===1 && lift.root.visible;
     return true;
   };
