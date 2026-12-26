@@ -52,6 +52,10 @@ function settle() {
 // A blow that can be parried: true when she caught it.
 function parried() { if (!(p.catching > 0)) return false; window.feel?.('parry'); p.catching = 0; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); p.safe = Math.max(p.safe, 0.5); return true; }
 const slideTo = (x, v, dt) => { const b = boss, was = b.x; b.x = toward(b.x, inHand(x), v * dt); b.vx = (b.x - was) / dt; b.step += Math.abs(b.x - was); return Math.abs(b.x - inHand(x)) < 0.5; };
+function slam() { // it lands on its fist, and a wave runs off to both sides
+  const b = boss, i = b.phase - 1, T = TUNE.boss;
+  b.lift = 0; b.slammed = 0.3; b.mode = 'idle'; b.t = T.gap[i] + 0.4; if (!calm) shake = 8; sfx.wall(); burst(b.x, GROUND_Y - 4, ['#ffd766', '#fff', '#c98d45'], 22, 190); for (const d of [-1, 1]) waves.push({x: b.x + d * 34, from: b.x, d, own: true}); window.feel?.('slam'); each(() => { if (Math.abs(p.x - b.x) < 44 && p.y > GROUND_Y - 90 && p.dodge <= 0) hurtPlayer(b.x); });
+}
 function rollCogs(n) { const b = boss; waves.push({x: b.x + b.side * 90, from: b.x, d: b.side, cog: true, own: true, n}); if (near(b.x)) tone(130, 60, 0.2, 'sawtooth', 0.08); }
 function stepBoss(dt) {
   const T = TUNE.boss, b = boss, i = b.phase - 1; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.vx = 0; b.slammed = Math.max(0, b.slammed - dt);
@@ -74,7 +78,7 @@ function stepBoss(dt) {
   // Up and out of sight, and down again where you stand: the shadow on the road shows where.
   else if (b.mode === 'liftWarn') { b.last = 'lift'; b.lift = -8 * Math.sin(Math.max(0, b.t) / T.liftWarn * Math.PI); if (b.t <= 0) { b.mode = 'up'; b.t = T.hang[i] + 0.4; if (near(b.x)) sfx.swish(); } }
   else if (b.mode === 'up') { b.lift = Math.min(HAND.up, b.lift + 1100 * dt); if (b.lift > 250) { if (b.t > 0.32) slideTo(p.x, 520, dt); b.side = Math.sign(p.x - b.x) || b.side; } if (b.t <= 0) b.mode = 'fall'; }
-  else if (b.mode === 'fall') { b.lift -= 1500 * dt; if (b.lift <= 0) { b.lift = 0; b.slammed = 0.3; b.mode = 'idle'; b.t = T.gap[i] + 0.4; if (!calm) shake = 8; sfx.wall(); burst(b.x, GROUND_Y - 4, ['#ffd766', '#fff', '#c98d45'], 22, 190); for (const d of [-1, 1]) waves.push({x: b.x + d * 34, from: b.x, d, own: true}); window.feel?.('slam'); each(() => { if (Math.abs(p.x - b.x) < 44 && p.y > GROUND_Y - 90 && p.dodge <= 0) hurtPlayer(b.x); }); } }
+  else if (b.mode === 'fall') { b.lift -= 1500 * dt; if (b.lift <= 0) slam(); }
   // It bends over its own wrist and slaps the road on your side.
   else if (b.mode === 'come') { b.last = 'swat'; const gap = Math.abs(p.x - b.x); if (gap < 150 || b.t <= 0 || slideTo(p.x - b.side * 135, T.slide[i], dt)) { b.mode = 'swatWarn'; b.t = T.swatWarn[i]; if (near(b.x)) tone(300, 520, 0.2, 'triangle', 0.05); } }
   else if (b.mode === 'swatWarn') { b.swat = toward(b.swat, -0.22, dt * 0.8); if (b.t <= 0) { b.mode = 'swat'; b.t = T.swat; } }
