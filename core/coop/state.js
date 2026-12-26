@@ -1,4 +1,4 @@
-// The whole world of the rules as one thing: save it, put it back, compare it, send it to the friend. For two players only (two.js, sync.js).
+// The whole world of the rules as one thing: save it, put it back, compare it, send it to the friend. For two players (two.js, sync.js), and for the saved game of one (core/save.js).
 // It knows no level: NAMES (made by tools/build.js) lists every `let` of the rules, and every `const` list or object. NAMES IN CAPITALS are tables that never change: they are not saved, only pointed at.
 const world = (() => {
   const {lets, consts, tables} = NAMES, all = [...lets, ...consts], get = new Function(`return [${all.join()}]`), put = new Function('v', lets.map((n, i) => `${n} = v[${i}]`).join(';')), n = lets.length;
@@ -42,26 +42,31 @@ const world = (() => {
   }
 
   /* ---------- to the friend's computer and back ---------- */
-  function pack() {
+  /** solo: for the saved game of one player, without what belongs to two */
+  function pack(solo) {
     const T = table(), nodes = [], ids = new Map(), val = x => {
       if (x === undefined) return {u: 1}; if (typeof x === 'number') return Number.isFinite(x) && !Object.is(x, -0) ? x : {n: Object.is(x, -0) ? '-0' : String(x)}; if (typeof x === 'function') return {f: 1}; if (x === null || typeof x !== 'object') return x;
       if (T.has(x)) return {t: T.get(x)}; if (!plain(x)) return {u: 1}; if (ids.has(x)) return {r: ids.get(x)}; const i = nodes.length; ids.set(x, i); nodes.push(null);
       nodes[i] = Array.isArray(x) ? ['a', x.map(val)] : x instanceof Set ? ['s', [...x].map(val)] : x instanceof Map ? ['m', [...x].map(e => e.map(val))] : ['o', Object.keys(x), Object.values(x).map(val)]; return {r: i};
     };
-    const v = get(), roots = [...v, two.kits[0], two.kits[1], two.duo].map(val); return {roots, nodes};
+    const v = get(), roots = [...v, ...solo ? [] : [two.kits[0], two.kits[1], two.duo]].map(val); return {roots, nodes};
   }
-  function unpack({roots, nodes}) {
-    const T = new Map([...table()].map(([o, at]) => [at, o])), made = nodes.map(([k]) => k === 'a' ? [] : k === 's' ? new Set() : k === 'm' ? new Map() : {});
-    const val = x => x === null || typeof x !== 'object' ? x : 'r' in x ? made[x.r] : 't' in x ? T.get(x.t) : 'n' in x ? Number(x.n) : 'f' in x ? NOTHING : undefined;
+  /** names: what the rules held when it was packed, if that was another version of the game. What has come since stays as reset() left it */
+  function unpack({roots, nodes}, names = null, solo = false) {
+    const T = new Map([...table()].map(([o, at]) => [at, o])), known = at => { if (names && !T.has(at)) throw Error(`${at.replaceAll('\n', '.')} is no longer there`); return T.get(at); }, made = nodes.map(([k]) => k === 'a' ? [] : k === 's' ? new Set() : k === 'm' ? new Map() : {});
+    const val = x => x === null || typeof x !== 'object' ? x : 'r' in x ? made[x.r] : 't' in x ? known(x.t) : 'n' in x ? Number(x.n) : 'f' in x ? NOTHING : undefined;
     nodes.forEach(([k, a, b], i) => { const o = made[i]; if (k === 'a') for (const x of a) o.push(val(x)); else if (k === 's') for (const x of a) o.add(val(x)); else if (k === 'm') for (const e of a) o.set(...e.map(val)); else a.forEach((name, j) => { o[name] = val(b[j]); }); });
-    const v = roots.map(val), old = get(); lets.forEach((name, i) => { if (v[i] === NOTHING) v[i] = old[i]; }); put(v);
-    consts.forEach((name, i) => { const o = old[n + i], q = v[n + i]; if (o instanceof Set || o instanceof Map) { o.clear(); for (const x of q) o instanceof Set ? o.add(x) : o.set(...x); } else { for (const k of Object.keys(o)) if (!(k in q)) delete o[k]; Object.assign(o, q); } });
-    [two.kits[0], two.kits[1], two.duo].forEach((o, i) => Object.assign(o, v[all.length + i])); again();
+    const got = roots.map(val), old = get(), v = names ? all.map((name, i) => { const at = names.indexOf(name); return at < 0 ? old[i] : filled(got[at], old[i]); }) : got; lets.forEach((name, i) => { if (v[i] === NOTHING) v[i] = old[i]; }); put(v);
+    consts.forEach((name, i) => { const o = old[n + i], q = v[n + i]; if (o === q) return; if (o instanceof Set || o instanceof Map) { o.clear(); for (const x of q) o instanceof Set ? o.add(x) : o.set(...x); } else { for (const k of Object.keys(o)) if (!(k in q)) delete o[k]; Object.assign(o, q); } });
+    if (!solo) [two.kits[0], two.kits[1], two.duo].forEach((o, i) => Object.assign(o, v[all.length + i])); again(solo);
   }
+  // An object from an older version gets what it doesn't know yet from the new one
+  const simple = o => o !== null && typeof o === 'object' && plain(o) && !Array.isArray(o) && !(o instanceof Set) && !(o instanceof Map);
+  function filled(q, o) { if (q === undefined) return o; if (simple(q) && simple(o) && !table().has(q) && !table().has(o)) for (const k of Object.keys(o)) q[k] = k in q ? filled(q[k], o[k]) : o[k]; return q; }
   // What happens once a builder is done, or somebody hired arrives, is a function and can't be sent. The rules are asked for it again: spots() names every order and every hiring.
   const NOTHING = () => {};
-  function again() {
-    const was = {folk, mobs, waitlist, gate, build: town.build, p, K}, q = asks = new Map(); try { folk = []; mobs = []; waitlist = []; gate = null; town.build = 0; two.show(0); spots(); } catch (e) { console.warn('Could not ask for the orders again', e); } finally { asks = null; ({folk, mobs, waitlist, gate} = was); town.build = was.build; }
+  function again(solo) {
+    const was = {folk, mobs, waitlist, gate, build: town.build, p, K}, q = asks = new Map(); try { folk = []; mobs = []; waitlist = []; gate = null; town.build = 0; if (!solo) two.show(0); spots(); } catch (e) { console.warn('Could not ask for the orders again', e); } finally { asks = null; ({folk, mobs, waitlist, gate} = was); town.build = was.build; }
     const of = k => q.get(k) || (console.warn('Nobody knows what comes of', k), NOTHING); for (const j of jobs) j.done = of(j.key); for (const w of waitlist) w.done = of(w.x); for (const f of folk) if (f.task) f.task.done = of(f.task.x);
   }
   return {save, back, mark, pack, unpack};

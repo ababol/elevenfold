@@ -29,6 +29,9 @@ html[data-title=a1] kbd{font:inherit;background:#173463;border:1px solid #849bbe
 html[data-title=a1] kbd.on{background:var(--gold);color:#122446;border-color:#c88742}
 html[data-title=a1] .back{color:var(--gold);font-size:1.21em;margin-top:.85em;padding:0 .4em}
 html[data-title=a1] button:focus-visible:not(.on){outline:2px solid currentColor;outline-offset:3px}
+html[data-title=a1] .elsewhere{font:700 16px/1.4 "Nunito Sans",system-ui,sans-serif;min-height:44px;text-decoration:underline;text-underline-offset:.25em;color:#e0e9ff}html[data-title=a1] .elsewhere.on{color:var(--gold)}
+#menu .view[data-view=card] .mail{flex-wrap:nowrap;margin-top:16px;max-width:468px}#menu .mail .link{flex:1;min-width:0;margin:0}#menu .mail button{white-space:nowrap}#menu .view[data-view=card] .told{min-height:1.5em;margin:10px 0 0}
+html[data-title=a1] .kept{font:700 16px/1.4 "Nunito Sans",system-ui,sans-serif;max-width:24em;margin:.9em 0 0;text-align:center;text-wrap:balance;color:#c9d6f2}
 html[data-title=a1] .note{font-size:16px;max-width:16em;text-align:center}
 @media(max-aspect-ratio:6/5){
   html[data-title=a1] #menu{--axis:50%;--top:6vh;--width:min(84vw,80vh)}
