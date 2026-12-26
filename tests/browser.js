@@ -10,7 +10,7 @@ exports.open = async (folder, {size = '960x540', sounds = false} = {}) => {
   await page.addInitScript(() => {
     let a = 1; window.seed = n => { a = n; }; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     window.CLOCK = null; const real = performance.now.bind(performance), day = Date.now(); performance.now = () => CLOCK ?? real(); Date.now = () => CLOCK === null ? day : day + CLOCK;
-    try { localStorage.setItem('elevenfold-opening', '1'); } catch {}
+    try { localStorage.setItem('elevenfold-no-opening', '1'); } catch {}
   });
   if (sounds) await page.addInitScript(() => { // a made up audio device that writes down what is played, how loud and how fast
     window.HEARD = []; const say = (...x) => HEARD.push(x.map(v => typeof v === 'number' ? +v.toFixed(4) : v).join(' ')); let n = 0;

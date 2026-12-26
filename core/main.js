@@ -58,8 +58,8 @@ async function throughPortal() {
   } catch (e) { console.warn('No portal sound', e); }
 }
 window.throughPortal = throughPortal; // the way into the castle sounds and feels like the way into the level (rules/port.js)
-// The voice of the opening shot (opening/opening.js): fetched with the title screen when this is the first game, so that it never comes late.
-let story = null; const fetchStory = () => story ||= fetch('opening/voice.mp3').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)); if (intro.first()) fetch('opening/voice.mp3').catch(() => {});
+// The voice of the opening shot (opening/opening.js): fetched with the title screen, so that it never comes late.
+let story = null; const fetchStory = () => story ||= fetch('opening/voice.mp3').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)); if (intro.wanted()) fetch('opening/voice.mp3').catch(() => {});
 intro.voice = {
   now: null,
   async play(from) {
@@ -79,7 +79,7 @@ function mixMusic() {
 }
 
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
-const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.first()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
+const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,
