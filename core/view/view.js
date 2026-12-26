@@ -67,7 +67,7 @@ const land = new Set(scene.children); // land: what the title screen borrows; ev
 const quality3 = {coarse: 0, near: 1}, reach = x => more3() ? Math.abs(x - focus.x) * 0.9 + 12 : Math.hypot(x - camera.position.x, camera.position.z + 3), /* in the ending's flight the detail stays as it is while the camera climbs */ fine = x => { const d = reach(x); return Math.min(2, (d < 33 ? 0 : d < 62 ? 1 : 2) + quality3.coarse); };
 
 /* ---------- things that stand still: one slot for each place in the town ---------- */
-const slots = []; const slot = (kind, x, z, o = {}) => { const m = new T.Group(); m.position.set(X(x), 0, z); m.rotation.y = o.turn || 0; m.visible = false; scene.add(m); slots.push({kind, x, m, level: -1, ...o}); return slots.at(-1); };
+const slots = []; const slot = (kind, x, z, o = {}) => { const m = new T.Group(); m.position.set(X(x), 0, z); m.rotation.y = o.turn || 0; m.visible = false; (W.place || scene).add(m); /* W.place: a level whose land can move keeps the town on it */ slots.push({kind, x, m, level: -1, ...o}); return slots.at(-1); };
 const inside = (x, margin = 0) => inTown(x, margin);
 for (const [x, k] of TOWN.homes) slot(k, x, -5.6); for (const [x, k] of COTTAGES) slot(k, x, -5.2, {cottage: true}); slot('hall', 20, -5.6); slot('builder-hut', HUT.x, -5.3); for (const o of SHOPS) slot(o.art, o.x, -4.7, {from: o.level}); for (const x of TOWN.lamps) slot('lamp', x, -2.05);
 for (let x = -1600; x <= STONE_TO; x += 80) slot('town-wall', x, -10.4, {works: true, odd: ((x / 80) % 5 + 5) % 5 === 2});
@@ -188,12 +188,13 @@ const wardrobe = (plain, put) => { // for one Sella: the second one, when two pl
 };
 window.dressHero = wardrobe(hero, h => { hero = h; });
 const second = createSecond({scene, clamp01, guard, shield, make: () => newPerson('sella', true), wardrobe, show: showHero, dressFirst: window.dressHero, get first() { return hero; }});
-const stand = (a, x, y, z, dt) => { a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y), a.z); };
+const stand = (a, x, y, z, dt) => { a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y) + (own3.floor?.(x, y) || 0), a.z); }; // floor: metres by which a level's ground moves up under this place
 const flash = (a, v) => { a.flash.w += (v - a.flash.w) * 0.5; };
 const move = (a, s, dt) => { if (a.fresh) { a.rest(); a.fresh = false; } a.update(dt, s); };
+const deep = (o, z) => own3.depth?.(o, z) ?? z; // how far in front of the road Sella, a monster or a planted arrow stands: a level where they hang on things in front of it says so
 const WHO = {kip: 'archer', knight: 'knight'}, siege3 = createSiege({scene, S, X, Y, FACES, actor, fine});
 function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one whose turn it is. behind: two of them never stand in one another
-  const golemNear = boss.mode !== 'fallen' && Math.abs(p.x - boss.x) < 175 && p.y > boss.y - GOLEM.top + 8, z = golemNear ? p.y < boss.y - GOLEM.top + 6 && Math.abs(p.x - boss.x) < GOLEM.half + 6 ? 1.5 : 0.95 : gate?.lift ? 1.6 + behind : behind;
+  const golemNear = boss.mode !== 'fallen' && Math.abs(p.x - boss.x) < 175 && p.y > boss.y - GOLEM.top + 8, z = deep(p, golemNear ? p.y < boss.y - GOLEM.top + 6 && Math.abs(p.x - boss.x) < GOLEM.half + 6 ? 1.5 : 0.95 : gate?.lift ? 1.6 + behind : behind);
   const mode = p.down ? 'down' : p.hurt > 0.67 ? 'hurt' : p.dodge > 0 ? 'dodge' : p.catching > 0 || p.missed > TUNE.catchMiss - 0.12 ? 'catch' : !p.ground ? 'air' : Math.abs(p.vx) > 20 ? 'run' : 'stand', aim = p.aim ? [p.aim.x || (p.aim.y ? 0 : p.face), p.aim.y] : p.pose > 0 ? p.poseDir : null;
   hero.z ??= 0; stand(hero, p.x, p.y, z, dt); if (film3()) { own3.sella(hero, dt, now); if (behind) second.beside(hero); } else hero.update(dt, {mode, run: p.run, speed: Math.abs(p.vx), vy: p.vy, flip: p.flip > 0 ? p.flip / 0.35 : 0, t: 1 - p.dodge / (TUNE.dodgeTime + K.dodge), aim, drawn: p.aim ? 1 : p.pose > 0.12 ? 0.05 : 0, face: p.dodge > 0 ? p.dodgeDir : p.face, time: now, yaw: aim && !aim[0] ? (p.face > 0 ? 1 : -1) * 1.45 : undefined}); if (p.dodge > 0) hero.root.position.y += 0.2 * Math.sin(Math.PI * clamp01(1 - p.dodge / (TUNE.dodgeTime + K.dodge))); // or her head dips into the ground
   hero.root.visible = (state !== 'dead' || p.down) && !(!p.down && p.hurt > 0 && p.hurt < 0.67 && p.hurt * 14 % 2 > 1); flash(hero, p.dodge > 0 ? 0.35 : p.hurt > 0.85 ? 0.8 : 0);
@@ -236,17 +237,17 @@ function showPeople(dt) {
     a.update(dt, {mode: b.dead ? 'fall' : b.mode, run: b.away && !b.wet ? gone : b.run * S, ...(b.dead ? {t: b.dead} : {})}, a.fresh); a.fresh = false;
     a.f.flash.set(1, 1, 1, b.flash > 0 ? 0.6 : 0); a.f.fade.value = clamp01(Math.max(b.away - 7, b.dead - 3));
   }
-  for (const m of mobs) if (seen(m.x) && have(foeFile(m.kind))) { const T0 = MOBS[m.kind], a = actor(m, 'foe' + m.kind + !!m.tough, () => foe(m.kind, m.tough)); m.lane ??= (rnd(m.spawnX, m.sway) - 0.5) * 0.9; stand(a, m.x, m.y, m.lane, dt); const warn = m.mode === 'warn' || m.mode === 'aim'; m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * S); m.was = m.x; a.lod(fine(X(m.x))); poseFoe(a, m, {run: m.walked, time: now + m.lane * 7, moving: Math.abs(m.vx) > 4 && m.mode !== 'stun', warn, act: m.mode === 'act', stun: m.mode === 'stun'}, dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(m.tough ? 1.1 : 1); siege3.flames(m, a, dt, now); }
+  for (const m of mobs) if (seen(m.x) && have(foeFile(m.kind))) { const T0 = MOBS[m.kind], a = actor(m, 'foe' + m.kind + !!m.tough, () => foe(m.kind, m.tough)); m.lane ??= (rnd(m.spawnX, m.sway) - 0.5) * 0.9; stand(a, m.x, m.y, deep(m, m.lane), dt); const warn = m.mode === 'warn' || m.mode === 'aim'; m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * S); m.was = m.x; a.lod(fine(X(m.x))); poseFoe(a, m, {run: m.walked, time: now + m.lane * 7, moving: Math.abs(m.vx) > 4 && m.mode !== 'stun', warn, act: m.mode === 'act', stun: m.mode === 'stun'}, dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(m.tough ? 1.1 : 1); siege3.flames(m, a, dt, now); }
   purses(carriers, (m, [at, who]) => { m.position.set(at.x - (who.face || 1) * 0.2, at.y + 0.42, at.z + 0.3); m.scale.setScalar(0.5 + Math.min(12, who.coins) * 0.025); });
 }
 let fresh3 = true; // the first picture after a jump: nothing glides there
 // Whatever is on the road stays visible in front of the boss (Arnaud, 2026-12-24: "why dont i see my arrow / character when i shoot boss"): only for the question "who covers whom", its depth from BOSS_BACK to BOSS_FRONT is pressed into the space behind the road. It looks the same.
-const BOSS_FRONT = 2.5, BOSS_BACK = -5.5, ROAD = -0.3;
+const [BOSS_BACK, BOSS_FRONT] = OWN.BOSS_DEPTH || [-5.5, 2.5], ROAD = -0.3;
 function behindRoad(out) { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BOSS_BACK), k = (at(ROAD) - back) / (at(BOSS_FRONT) - back); out.set(k, back * (1 - k)); }
 // The Eye sits on the outermost wall that stands (rules/orb.js).
 let eye3 = null, eyeSoon = null; window.useEye = key => eye3?.use(key); // the developer menu
 function showEye(dt) {
-  eyeSoon ||= createEye(scene, {halo, uTime: shared.uTime}).then(e => { eye3 = e; }); if (!eye3) return;
+  eyeSoon ||= createEye(W.place || scene, {halo, uTime: shared.uTime}).then(e => { eye3 = e; }); if (!eye3) return;
   const w = town.walls.find(w => w.x === orb.x), s = slots.find(s => s.gate && s.x === orb.x), up = w && w.hp > 0 && s?.m.visible && s.model;
   eye3.show(orb, up ? topOf(s) * s.m.scale.y - 0.5 : 0, w?.stage ?? 0, !!up && seen(orb.x), now, dt, fresh3);
 }
@@ -267,7 +268,7 @@ function showThings(dt) {
   ruins.forEach((g, i) => { g.visible = Math.abs(g.position.x - focus.x) < 50 + more3(); });
   // flying things
   const put = (m, a, z, trail) => { m.position.set(X(a.x), Y(a.y), z); m.rotation.set(0, 0, -a.a); m.userData.t.visible = trail > 0 && !a.still; m.userData.t.scale.set(trail, 0.22, 1); };
-  const planted = a => a.mode === 'planted'; const showArrow = (m, a) => { if (own3.arrow?.(m, a, put)) return; const by = planted(a) || boss.mode !== 'fallen' && Math.abs(a.x - boss.x) < 220 && a.y > boss.y - 330; m.userData.rim.visible = by; m.scale.setScalar(by ? 1.35 : 1); if (planted(a)) { const dir = Math.cos(a.a) < -0.01 ? -1 : 1, slip = a.hold - a.age < 1.5 ? Math.sin(now * 30) * 0.08 : 0; put(m, {x: a.x - Math.cos(a.a) * 9 + dir * 11, y: a.y + 1, a: dir > 0 ? slip : Math.PI + slip}, 0.95, 0); m.rotation.y = dir * 0.28; } else put(m, a, a.mode === 'stuck' && a.rests ? 0.1 : 0, a.mode === 'fly' || a.mode === 'home' ? Math.min(2.6, a.age * 26) : 0); };
+  const planted = a => a.mode === 'planted'; const showArrow = (m, a) => { if (own3.arrow?.(m, a, put)) return; const by = planted(a) || boss.mode !== 'fallen' && Math.abs(a.x - boss.x) < 220 && a.y > boss.y - 330; m.userData.rim.visible = by; m.scale.setScalar(by ? 1.35 : 1); if (planted(a)) { const dir = Math.cos(a.a) < -0.01 ? -1 : 1, slip = a.hold - a.age < 1.5 ? Math.sin(now * 30) * 0.08 : 0; put(m, {x: a.x - Math.cos(a.a) * 9 + dir * 11, y: a.y + 1, a: dir > 0 ? slip : Math.PI + slip}, deep(a, 0.95), 0); m.rotation.y = dir * 0.28; } else put(m, a, a.mode === 'stuck' && a.rests ? 0.1 : 0, a.mode === 'fly' || a.mode === 'home' ? Math.min(2.6, a.age * 26) : 0); };
   flying.mine(arrows.filter(a => seen(a.x) && !a.of), showArrow); flying.friend(arrows.filter(a => a.of && seen(a.x)), showArrow);
   const side = (s, k) => { s.z ??= s.ally ? (s.y < 290 ? -3 : -0.8) : 0; s.z *= Math.exp(-dt * 7); flying[k]; return s.z; };
   flying.ally(shots.filter(s => s.ally && !s.pierce && seen(s.x)), (m, s) => put(m, s, side(s), 1.6)); flying.bolt(shots.filter(s => s.pierce && seen(s.x)), (m, s) => put(m, s, side(s), 3)); flying.foe([...shots, ...fallen].filter(s => !s.ally && seen(s.x)), (m, s) => put(m, s, 0, 1.4)); for (const m of mobs) if (m.mode === 'aim') { /* shown by its raised claws */ }
@@ -291,7 +292,7 @@ function skyPath(dt) {
   return clock.part === 'night' || time ? 0 : Math.max(0.5 * (1 - smooth(0.02, 0.14, path.sun)), 0.65 * smooth(0.76, 0.92, path.sun)); // warm light in the morning and before dusk
 }
 function light(L) { // 0 day, 1 dusk, 2 night
-  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x), path}); sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } scene.environmentIntensity = 0.75;
+  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x), path}); own3.hour?.(n); /* the level can change the light itself here */ sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } scene.environmentIntensity = 0.75;
   sunDir.copy(n.light); shared.uSunDir.value.copy(n.light); shared.uSunCol.value.copy(n.sun).multiplyScalar(n.strength * 0.3); shared.uNight.value = Math.max(clamp01(L * 0.8 - 0.35), mood.night * 0.75); scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], mood[k]), 40); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], mood[k]), 330);
   sun.color.copy(n.sun); sun.intensity = n.strength; sky.color.copy(n.hemi[0]); sky.groundColor.copy(n.hemi[1]); sky.intensity = n.power; scene.fog.color.copy(n.fog); screen.exposure = n.exposure;
   const w = W.water.material.uniforms; w.fogColor.value.copy(n.fog); mixed(w.deep.value, water.deep, L); mixed(w.shallow.value, water.shallow, L); mixed(w.glint.value, water.glint, L); mixed(V3c, water.far, L); V3c.lerp(Cc.set('#4a6fa0'), mood.night * 0.7 * (1 - clamp01(L - 1))); for (const m of W.farMats) m.color.copy(V3c); own3.sky?.(n, L); W.castle.userData.haze.value.copy(n.fog).lerp(sky3.u.mid.value, 0.35);
