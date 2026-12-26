@@ -66,7 +66,7 @@ export function createCoop({menu, begun, over, alone}) {
   function hangUp() { line?.stop(); line = sync = null; }
   function leave() { if (line) line.tell({bye: 1}); hangUp(); two.stop(); mode = 'off'; mine = theirs = left = false; shown = ''; over(); }
   function goOn() { // alone, in the world as it is
-    const lies = two.kits[me].p.down; hangUp(); two.show(me); two.stop(); mode = 'off'; mine = theirs = left = false; if (lies) { p.down = false; p.hp = 1; p.safe = 1.6; } for (const a of arrows) delete a.of; held.clear(); close(); alone();
+    const lies = two.kits[me].p.down; hangUp(); two.show(me); two.stop(); mode = 'off'; mine = theirs = left = false; if (lies) { p.down = false; p.hp = 1; p.safe = 1.6; } for (const a of arrows) delete a.of; held.clear(); window.dressHero?.(two.kits[me].look); close(); alone();
   }
 
   /* ---------- keys ---------- */
