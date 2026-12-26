@@ -12,7 +12,7 @@ const COMMANDS = [
 ];
 const MENU_MUSIC = {file: 'music/menu.mp3', loop: 128, volume: 0.55}; // loop: length in seconds of its 48 bars
 
-export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}, two = null}) {
+export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
   const stop = new AbortController(), opt = {signal: stop.signal};
   const caps = {ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→', Escape: 'Esc'};
   const cap = code => `<kbd data-key="${code}">${caps[code] || code.slice(3)}</kbd>`;
@@ -21,7 +21,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   root.tabIndex = -1;
   root.innerHTML = `<h1 class="logo" aria-label="Elevenfold">${logo}</h1>
     <div class="view" data-view="start"><button class="start">Press any key</button></div>
-    <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
+    <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="anew" hidden>${mark}<span>New game</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="kept" hidden></p><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
     <div class="view" data-view="dev"><section class="sheet" aria-label="Developer"><h2>Developer</h2>${[...new Set(jumps.map(j => j.group))].map(g => jumpRow(g, jumps.filter(j => j.group === g))).join('')}${jumpRow('Right now', helps)}<button class="back">Back</button></section></div>
     <div class="view" data-view="card"><section class="sheet" aria-live="polite"></section></div>
@@ -74,18 +74,28 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   function choose(i, quiet) {
     if (busy) return;
-    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
+    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : d === 'anew' ? !items[q].hidden : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
     items.forEach((b, n) => { b.classList.toggle('on', n === i); b.classList.remove('shot'); }); items[i].focus({preventScroll: true});
   }
   function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); if (two?.first()) two.open(); }
   // Choosing an entry shoots its arrow, then acts.
   function fire(i) {
     if (busy) return;
-    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) { root.dataset.leaving = ''; wanted = false; mix(); } on(plays ? 'play' : /commands|dev|two/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
+    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) return depart(saved?.info ? 'continue' : ''); on(/commands|dev|two|anew/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
     setTimeout(() => {
       busy = false; if (!mode) return;
-      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') two.open(); else if (mode === 'pause') onResume(); else onPlay();
-    }, plays ? leave * 1000 : 210);
+      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') two.open(); else if (items[i].dataset.do === 'anew') giveUp(); else onResume();
+    }, 210);
+  }
+  /** the title screen flies into the garden. how: '' a new game, 'continue' the saved one, 'anew' a new one instead of it */
+  function depart(how) { busy = true; root.dataset.leaving = ''; wanted = false; mix(); on('play', chosen); setTimeout(() => { busy = false; if (mode) onPlay(how); }, leave * 1000); }
+  function giveUp() {
+    const box = api.card(`<h2>Start a new game?</h2><p>Your saved game on day ${saved.info?.day} will be erased, and you begin on day 1 without your army.</p><div class="row"><button class="go">Keep my game</button><button>Start a new game</button></div>`, () => show('main')), [stay, go] = box.querySelectorAll('button');
+    stay.onclick = () => { back(); }; go.onclick = () => { if (!busy) { blip(900, 220, 0.12); depart('anew'); } };
+  }
+  /** the entries and the line below them, by what is saved */
+  function refresh() {
+    if (!mode) return; const r = mode === 'title' && saved?.info; items[0].querySelector('span').textContent = mode === 'pause' ? 'Resume' : !r ? 'Play' : r.won ? 'Continue to the next level' : `Continue, day ${r.day}`; $('[data-do=anew]').hidden = !r; const k = $('.kept'); k.textContent = mode === 'pause' && saved?.note || ''; k.hidden = !k.textContent;
   }
   function back() { on('back'); blip(700, 480, 0.07); show('main'); }
 
@@ -131,15 +141,16 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   addEventListener('keyup', e => { if (/^(Key|Arrow)/.test(e.code)) light(e.code, false); }, opt);
 
   mute(muted);
-  return {
+  const api = {
     get mode() { return mode; }, begin, show, choose, fire,
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
     open(next) {
-      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; items[0].querySelector('span').textContent = next === 'pause' ? 'Resume' : 'Play'; if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
+      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; refresh(); if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
       wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
-    close() { mode = null; root.hidden = true; wanted = false; mix(); document.activeElement?.blur(); },
+    close() { mode = null; root.hidden = true; wanted = false; mix(); document.activeElement?.blur(); }, refresh,
   };
+  return api;
 }

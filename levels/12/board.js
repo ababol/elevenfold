@@ -1,10 +1,10 @@
-// The leaderboard of paradise: who reached the top of the castle, ranked by the fewest days, then by the fastest time (Arnaud, 2026-12-24).
-//   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, day, time, kills, test});
+// The leaderboard of paradise: who reached the top of the castle, ranked by the fewest deaths, then the fewest days, then the fastest time (Arnaud, 2026-12-26). All three count the whole journey, lost lives too (core/save.js).
+//   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, deaths, day, time, kills, test});
 // The names are kept in the page's own database, so everyone who can open the game sees the same board. Where there is none (the files opened on a computer), they stay in this browser.
 // Runs in which the developer menu was used carry test: true and stand below the real ones.
-const KEY = 'elevenfold-paradise', MOST = 200, clean = r => ({id: String(r.id || ''), name: nameOf(r.name) || 'Someone', day: Math.max(1, Math.min(999, Math.round(+r.day) || 1)), time: Math.max(0, Math.min(1e6, Math.round(+r.time) || 0)), kills: Math.max(0, Math.round(+r.kills) || 0), test: !!r.test});
+const KEY = 'elevenfold-paradise', MOST = 200, clean = r => ({id: String(r.id || ''), name: nameOf(r.name) || 'Someone', deaths: Number.isFinite(r.deaths) ? Math.max(0, Math.min(999, Math.round(r.deaths))) : null, /* null: written down before deaths were counted */ day: Math.max(1, Math.min(999, Math.round(+r.day) || 1)), time: Math.max(0, Math.min(1e6, Math.round(+r.time) || 0)), kills: Math.max(0, Math.round(+r.kills) || 0), test: !!r.test});
 export const nameOf = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
-const order = (a, b) => a.test - b.test || a.day - b.day || a.time - b.time, late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('no answer')), ms))]);
+const order = (a, b) => a.test - b.test || (a.deaths ?? 1e4) - (b.deaths ?? 1e4) || a.day - b.day || a.time - b.time, late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('no answer')), ms))]);
 export function createBoard() {
   let runs = null, asked = null; const me = {rows: [], shared: false, load, add, onChange: null};
   const local = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }, show = list => { me.rows = list.map(clean).sort(order); me.onChange?.(me.rows); };

@@ -29,6 +29,7 @@ html[data-title=a1] kbd{font:inherit;background:#173463;border:1px solid #849bbe
 html[data-title=a1] kbd.on{background:var(--gold);color:#122446;border-color:#c88742}
 html[data-title=a1] .back{color:var(--gold);font-size:1.21em;margin-top:.85em;padding:0 .4em}
 html[data-title=a1] button:focus-visible:not(.on){outline:2px solid currentColor;outline-offset:3px}
+html[data-title=a1] .kept{font:700 16px/1.4 "Nunito Sans",system-ui,sans-serif;max-width:24em;margin:.9em 0 0;text-align:center;text-wrap:balance;color:#c9d6f2}
 html[data-title=a1] .note{font-size:16px;max-width:16em;text-align:center}
 @media(max-aspect-ratio:6/5){
   html[data-title=a1] #menu{--axis:50%;--top:6vh;--width:min(84vw,80vh)}
