@@ -47,6 +47,7 @@ export function createLevel(o) {
   const gate3 = prepareNest(scene, figure('way-out'), halo);
   return {
     view: frameChange,
+    ahead() { if (have('boss') && have('lung-fold')) phases ||= createPhases({scene, shared, halo, wood: W.sway}); }, // what the fight itself brings, made during the title screen (computers)
     boss(dt) {
       const b = boss, ready = have('boss') && have('lung-fold'), near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble);
       if (ready && !phases && (awake() || b.crumble > 0)) { phases = createPhases({scene, shared, halo, wood: W.sway}); renderer.compileAsync(scene, camera).catch(() => {}); } phases?.update(dt, focus.x, o.fresh);
