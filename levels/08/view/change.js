@@ -1,6 +1,7 @@
 // The whorl is a single continuous surface. Cut along existing triangle
 // edges, once, before figure() binds the bones. Each lip gets a return of
 // luminous nacre. All three passes (colour, line, shadow) share the cuts.
+import {tooFar} from './nearest.js';
 import * as T from 'three';
 import {figure} from './models.js';
 import {X} from './kit.js';
@@ -580,6 +581,7 @@ function windArms(f,pieces) {
     u.set(t.x+width*q.across*d.y,t.y-width*q.across*d.x,t.z+q.depth*width);
     let best=Infinity;
     for (const n of target) for (const tri of pieces[n].faces) {
+      if (tooFar(tri,u,best)) continue;
       tri.closestPointToPoint(u,v);
       const distance=u.distanceToSquared(v);
       if (distance<best) { best=distance; w.copy(v); }
@@ -677,6 +679,7 @@ function layStaves(f,pieces,pose) {
     dest.set(x,y,z);
     let best=Infinity;
     for (const id of list) for (const face of pieces[id].faces) {
+      if (tooFar(face,dest,best)) continue;
       face.closestPointToPoint(dest,test);
       const d=test.distanceToSquared(dest);
       if (d<best) { best=d; hit.copy(test); }
