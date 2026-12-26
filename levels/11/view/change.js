@@ -342,14 +342,25 @@ function copper(f,a) {
     }
     const at=name==='body'?1.67:name==='rump'?1.29:
       (name.startsWith('fore')?.24:0)+(name.endsWith('L')?.12:0)+(/Foot/.test(name)?.49:/Thigh/.test(name)?1:.73);
-    strips.push({offsets:Int32Array.from(offsets),at,last:0});
+    const light=name==='body' || name==='rump';
+    const cast=light ? (name==='body'?2.63:2.26) : 1.06+(/Thigh/.test(name)?.58:/Foot/.test(name)?0:.24)
+      +.11*name.startsWith('hind')+.08*name.endsWith('L');
+    strips.push({offsets:Int32Array.from(offsets),at,cast,light,last:0});
   }
   return t=>{
     for(const r of strips) {
-      const dye=ease(t,r.at,r.at+.64);
+      // Negative time is the last change. The hooves go bronze first,
+      // then the flanks take on the warm white of the passage.
+      const dye=t<0 ? -ease(-t,r.cast,r.cast+(r.light?.89:.5)) : ease(t,r.at,r.at+.64);
       if(r.last===dye) continue;
       r.last=dye;
       for(const i of r.offsets) {
+        if(dye<0) {
+          color.array[i]=mix(home[i],r.light?3.6:.83,-dye);
+          color.array[i+1]=mix(home[i+1],r.light?2.54:.32,-dye);
+          color.array[i+2]=mix(home[i+2],r.light?1.26:.046,-dye);
+          continue;
+        }
         color.array[i]=home[i]*(1-.55*dye);
         color.array[i+1]=home[i+1]*(1-.90*dye);
         color.array[i+2]=home[i+2]*(1-.94*dye);
@@ -457,7 +468,7 @@ function bowPose(bow,b) {
 
 export function makeChange(forms) {
   let clipHer,clipStag,dye,band,stagHit,bowed,spring,proud,wear;
-  let her,stag,a,s,A,S,hit,low,idle,open,active=0;
+  let her,stag,a,s,A,S,hit,low,idle,open,ending,active=0;
   const base=M(), unit=M();
   function prepare(f) {
     if (her) return;
@@ -471,6 +482,7 @@ export function makeChange(forms) {
     low=sample(her,'kneel',.81);
     spring=sample(her,'grow',0,true);
     proud=sample(her,'roam',0,true);
+    ending=lastHunt(forms,her,a,A,hit,proud,sample(her,'open',1,true),clipHer,dye);
     stagHit=bank(stag);
     bowed=sample(stag,'open',1);
     idle=sample(stag,'idle',0);
@@ -478,6 +490,7 @@ export function makeChange(forms) {
   }
   function clear(b) {
     if (!active) return;
+    if(active===4) ending.reset();
     clipHer(true); clipStag(true); dye(0); band.value=0;
     for (const n of a.list) n.o.matrixAutoUpdate=true;
     for (const n of s.list) n.o.matrixAutoUpdate=true;
@@ -589,5 +602,290 @@ export function makeChange(forms) {
     for(const n of a.list) { n.p.applyQuaternion(q); n.r.premultiply(q); }
     write(a); write(s); dye(t); band.value=t; clipHer(); clipStag();
   }
-  return {prepare,clear,pose,bowPose};
+  function finish(b,palace,near) {
+    // A completed save needs the open gate alone. It never has to
+    // manufacture an impact pose or run the movement backwards.
+    if(palace.t>=3.96) {
+      clear(b);
+      her.root.visible=false;
+      return;
+    }
+    if(active && active!==4) clear(b);
+    if(active!==4) ending.strike(b);
+    active=4;
+    ending.draw(b,palace,near);
+  }
+  function finishBow(bow) { return ending.bend(bow); }
+  return {prepare,clear,pose,bowPose,finish,finishBow};
+}
+
+// Split the bronze by connected ornament, so a shaft, cornice or scroll
+// never tears in two. All pivots below are in the gate's bind space.
+function hinges(model) {
+  const {joints}=model;
+  if (joints.some(j=>j.name==='post0')) return;
+  const g=model.solid[0], {position:p,skinIndex:skin}=g.attributes;
+  const body=joints.findIndex(j=>j.name==='body');
+  const first=joints.length;
+  function socket(name,x,y,z) { joints.push({name,parent:'body',at:[x,y,z],world:[x,y,z]}); }
+  for(let i=0;i<4;i++) socket('post'+i,i<2?-1.61:1.61,0,i%2?2.41:-2.41);
+  socket('arch',0,5.75,0); socket('roof',0,6,0); socket('crown',0,6.45,0);
+  socket('passage',1.85,3,0); socket('lamp',0,7.88,0);
+  const links=Int32Array.from({length:p.count},(_,i)=>i);
+  function find(i) {
+    while(links[i]!==i) i=links[i]=links[links[i]];
+    return i;
+  }
+  for(let i=0;i<g.index.count;i+=3) {
+    const j=find(g.index.getX(i));
+    links[find(g.index.getX(i+1))]=j;
+    links[find(g.index.getX(i+2))]=j;
+  }
+  const boxes=[];
+  for(let i=0;i<p.count;i++) {
+    const j=find(i);
+    (boxes[j] ||= new T.Box3()).expandByPoint(v.fromBufferAttribute(p,i));
+  }
+  for(let i=0;i<p.count;i++) {
+    const j=skin.getX(i);
+    if(j!==body && joints[j].parent!=='body') continue;
+    if(joints[j].name.startsWith('door')) continue;
+    const box=boxes[find(i)];
+    const {x,y,z}=box.getCenter(v);
+    const key=x>1.5 && Math.abs(z)<2 && y<4.4 ? 7 :
+      y>7.7 && Math.abs(z)<.5 ? 8 : y>6.48 ? 6 : y>5.86 ? 5 :
+      y>4.65 || box.max.x-box.min.x>2.5 || box.max.z-box.min.z>2.5 ? 4 :
+      (x>0?2:0)+(z>0?1:0);
+    skin.setX(i,first+key);
+  }
+  skin.needsUpdate=true;
+}
+
+export function royalGate(model,figure,halo,scene) {
+  hinges(model);
+  const f=figure('way-out'), J=f.J, light=halo('#ffd98a',7);
+  const posts=[J.post0,J.post1,J.post2,J.post3], doors=[J.doorL,J.doorR];
+  light.position.set(1,2.4,0); f.root.add(light); scene.add(f.root);
+  f.root.visible=false;
+  const out={show,t:0,x:0,turn:Q()};
+  function show(g,b,seen) {
+    f.root.visible=!!seen;
+    if(!g) return;
+    const t=out.t=g.open || !b.crumble ? 4.65 : b.long-b.crumble;
+    const yaw=.43*(1-ease(t,3.38,4.62));
+    out.turn.setFromAxisAngle(up,yaw);
+    out.x=(g.x-b.x)*.05+2.4;
+    f.root.position.set(g.x*.05+2.4,0,0);
+    f.root.quaternion.copy(out.turn);
+    f.root.visible=seen && t>1.13;
+    for(let i=0;i<4;i++) {
+      const k=t-.106*(b.face<0?i:3-i), n=posts[i];
+      const width=ease(k,1.13,1.98);
+      n.scale.set(width,ease(k,1.13,2.48),width);
+    }
+    const arch=ease(t,2.08,3.02), roof=ease(t,2.5,3.42);
+    J.arch.scale.setScalar(arch);
+    J.roof.scale.set(roof,ease(t,2.84,3.6),roof);
+    J.crown.scale.setScalar(ease(t,3.04,3.79)+.065*pulse(t,3.49,3.79,4.08));
+    const open=ease(t,3.91,4.62);
+    for(let i=0;i<2;i++) {
+      const n=doors[i], k=t-.13*i, fall=ease(k,1.93,3.04);
+      n.position.y=4.18*(1-fall);
+      n.position.z=(i?-1:1)*mix(.25,2.08,fall);
+      n.position.x=-2.26*fall;
+      n.rotation.y=(i?-1:1)*(1.45*open+.67*(1-fall));
+      n.scale.set(ease(k,1.93,2.68),fall,ease(k,1.96,2.84));
+    }
+    const white=ease(t,3.02,3.94);
+    J.passage.scale.set(white,ease(t,3.02,3.68),white);
+    J.lamp.scale.setScalar(ease(t,3.69,4.05));
+    light.visible=t>3.74; light.scale.setScalar(8*ease(t,3.74,4.56));
+  }
+  return out;
+}
+
+// One bend per bay of the great bow. The upper return traces the lintel,
+// the buried return comes round the sill. Both end inside the far post.
+const upper=[[-1.7,4.5],[-1.72,5.55],[-1.15,6.12],[-.45,6.27],[.4,6.27],[1.22,6.12],[1.7,5.58],[1.7,4.85],[1.7,4.24]];
+const lower=[[-1.7,4.5],[-1.7,3.22],[-1.7,1.8],[-1.68,.54],[-1.12,.15],[0,.12],[1.15,.15],[1.68,.54],[1.7,1.38]];
+function gild(f,time) {
+  const m=f.mesh.material, before=m.onBeforeCompile;
+  m.customProgramCacheKey=()=> 'hunt-filigree';
+  m.onBeforeCompile=(shader,r)=>{
+    before.call(m,shader,r);
+    shader.uniforms.uWeave=time;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+      uniform float uWeave;`).replace('#include <color_vertex>',`#include <color_vertex>
+      if(uWeave>0.) {
+        float k = smoothstep(0.,.78,uWeave-1.53-.042*(position.x+12.48));
+        vColor.rgb=mix(vColor.rgb,vec3(.88,.4,.046)*(.58+min(1.,vColor.r*3.)),k);
+      }`);
+  };
+}
+function lastHunt(forms,her,a,A,hit,proud,sunk,clip,dye) {
+  const garden=forms.garden, time={value:0}, base=M().makeRotationY(-YAW);
+  const old=garden.limbs.map(f=>bank(f)), rest=garden.limbs.map(f=>bank(f));
+  const rows=garden.limbs.map((f,i)=>{
+    gild(f,time);
+    f.root.updateMatrix(); f.root.parent.updateMatrix();
+    return {f, inv:M().multiplyMatrices(f.root.parent.matrix,f.root.matrix).invert(),
+      links:bays.map(name=>rest[i].by[name]), arc:i?lower:upper};
+  });
+  const ends=[V(),V()], middle=V(), tip=V(), goal=V(), cursor=V(), rot=Q(), tilt=Q();
+  const face=[A.head,A.mask], tail=[A.tail1,A.tail2,A.tail3,A.tail4];
+  const exposed={mode:'open',garden:true,t:1,length:3,face:-1,seed:.3};
+  let portal,side,slack,facing;
+  function strike(b) {
+    const live=her.s.garden && her.s.mode==='open' && garden.out;
+    facing=live ? her.root.scale.x : -b.face;
+    side=Math.sign(facing) || -b.face;
+    if(!live) {
+      blend(her,sunk,sunk,0);
+      garden.out=garden.motion.reset(exposed);
+    }
+    read(her,hit);
+    for(let i=0;i<2;i++) {
+      read(rows[i].f,old[i]); ends[i].copy(garden.out.ties[i]);
+    }
+    slack=garden.out.sag; middle.copy(garden.out.string);
+  }
+  function reset() {
+    time.value=0;
+    for(const row of rows) for(const n of row.links) n.o.matrixAutoUpdate=true;
+  }
+  // Gate coordinates to mirrored archer space. The door threshold is
+  // on the hit mark, with the royal pavilion extending down the ride.
+  function point(out,x,y,z) {
+    out.set(x,y,z).applyQuaternion(portal.turn);
+    out.x=(out.x+portal.x)*side;
+    return out;
+  }
+  function tuck(n,x,y,z,k,from,to) {
+    n.p.lerp(point(goal,x,y,z),ease(k,from,to));
+    size(n,1-ease(k,mix(from,to,.34),to));
+  }
+  function draw(b,palace,near) {
+    portal=palace;
+    const t=time.value=palace.t;
+    her.root.visible=near;
+    if(!her.root.visible) return;
+    her.root.position.set(b.x*.05,0,0);
+    forms.side=her.root.scale.x=mix(facing,side,ease(t,0,.62));
+    her.root.rotation.y=0; her.rig.rotation.y=-YAW;
+    her.flash.w=b.flash>0?.5:0;
+    her.shine=her.shines.value=hit.shine*(1-ease(t,0,.43));
+    her.glow.visible=her.shine>.01; her.glow.scale.setScalar(5*her.shine);
+    her.hurt.value=hit.hurt*(1-ease(t,.27,1.33));
+    const stand=ease(t,.08,1.12);
+    blend(her,hit,proud,stand);
+    her.J.body.position.y+=.36*pulse(t,.32,1.08,1.82);
+    her.J.head.rotation.x-=.28*pulse(t,.42,1.15,2.1);
+    her.J.arrow.visible=her.J.bow.visible=her.J.plate0.visible=her.J.plate1.visible=false;
+    resolve(a,base);
+    // Transfer her weight over the threshold before her legs set.
+    const stride=side*portal.x*ease(t,.47,1.81);
+    for(const n of a.list) n.p.x+=stride;
+    for(let i=0;i<4;i++) {
+      const h=A[legs[i]], post=(i+2)%4;
+      const k=t-.106*(side>0?post:3-post);
+      const x=(i<2?1:-1)*side*1.61, z=i%2?2.41:-2.41;
+      const step=ease(k,.52,1.42);
+      h.foot.p.lerp(point(goal,x,.27,z),step);
+      h.foot.p.y+=.48*pulse(k,.52,.99,1.42);
+      h.shin.p.lerp(point(goal,x,h.hock?3:2.63,z),ease(k,.66,1.74));
+      if(h.hock) h.hock.p.lerp(point(goal,x,1.45,z),ease(k,.64,1.57));
+      h.p.lerp(point(goal,x,4.72,z),ease(k,.89,2.03));
+      align(h,h.p,h.shin.p,h.shin.o.position,1);
+      h.s.x=h.s.z=1-.46*ease(k,1.09,1.89);
+      const next=h.hock || h.foot;
+      align(h.shin,h.shin.p,next.p,next.o.position,1);
+      if(h.hock) align(h.hock,h.hock.p,h.foot.p,h.foot.o.position,1);
+      size(h.foot,1-ease(k,1.24,1.78));
+      if(h.hock) size(h.hock,1-ease(k,1.39,1.94));
+      size(h.shin,1-ease(k,1.49,2.21)); size(h,1-ease(k,1.78,2.44));
+    }
+    for(let i=0;i<4;i++) tuck(tail[i],1.61*side,3.9-i*.78,2.41,t+.12*i,1.17,2.33);
+    for(let i=0;i<A.arms.length;i++) tuck(A.arms[i],-1.65*side,4.76,i<4?2.41:-2.41,t-.06*(i%4),1.01,2.49);
+    for(const n of A.skirts) {
+      const left=n.o.name.startsWith('skirtL');
+      const k=t-(left?0:.13);
+      n.p.lerp(point(goal,-2.26,4.67,left?1:-1),ease(k,1.22,2.71));
+      hinge(n,-1.12*ease(k,1.4,2.36));
+      size(n,1-ease(k,2.24,3.06));
+    }
+    tuck(A.rump,1.85,3.15,.25,t,1.53,3.16);
+    A.body.p.lerp(point(goal,1.85,3,0),ease(t,1.94,3.58));
+    A.body.r.slerp(identity,ease(t,2.26,3.43));
+    A.body.s.y*=1+.59*pulse(t,2.46,3.36,3.96);
+    size(A.body,1-ease(t,3.29,3.87));
+    tuck(A.torso,0,5.81,0,t,1.61,3.26);
+    tuck(A.neck,0,7.24,0,t,1.56,3.32);
+    for(const n of A.train) {
+      const k=t+.055*n.order;
+      const gather=ease(k,1.87,3.36);
+      n.p.lerp(point(goal,(n.order-1)*.52*side,7.77-(n.order-1)*.49,.6*n.order),gather);
+      size(n,1-ease(k,2.89,3.91));
+    }
+    for(const n of face) {
+      n.p.lerp(point(goal,0,n===A.mask?7.92:7.39,0),ease(t,1.35,3.39));
+      n.p.y+=1.01*pulse(t,1.04,2.31,3.43);
+      n.r.slerp(identity,ease(t,1.41,3.12));
+      size(n,1-ease(t,n===A.mask?3.25:3.09,n===A.mask?3.94:3.64));
+    }
+    tilt.setFromAxisAngle(up,YAW);
+    for(const n of a.list) { n.p.applyQuaternion(tilt); n.r.premultiply(tilt); }
+    write(a); clip(); dye(-t);
+  }
+  function bend(bow) {
+    const t=portal.t, stand=ease(t,.08,1.12);
+    const o=bow.motion.reset(bowRest);
+    for(let i=0;i<2;i++) {
+      const row=rows[i], f=row.f;
+      read(f,rest[i]);
+      blend(f,old[i],rest[i],stand);
+      o.ties[i].lerp(ends[i],1-stand);
+      if(t<.89) {
+        for(const n of row.links) n.o.matrixAutoUpdate=true;
+        continue;
+      }
+      const arc=row.arc;
+      rot.identity();
+      point(tip,arc[0][0]*side,arc[0][1],2.41).applyMatrix4(row.inv);
+      for(let j=0;j<8;j++) {
+        const node=row.links[j].o, k=t-.034*j;
+        const u=ease(k,.89,2.57);
+        if(!j) {
+          cursor.copy(node.position);
+          cursor.add(v.set(side*portal.x*ease(t,.89,1.81),0,0).applyQuaternion(q.copy(f.root.quaternion).invert()).divide(f.root.scale));
+          cursor.lerp(tip,u);
+        }
+        point(goal,arc[j+1][0]*side,arc[j+1][1],2.41).applyMatrix4(row.inv);
+        d.subVectors(goal,tip); tip.copy(goal);
+        const length=d.length()/3.2;
+        rot.multiply(node.quaternion);
+        // Turn towards the road first, then curl the tips down. This
+        // selects the inward arc even for a tip turning through 180°.
+        q.setFromAxisAngle(v.set(0,0,1),i?PI/2:-PI/2);
+        tilt.copy(rot).slerp(q,pulse(k,.89,1.83,2.57)*.57);
+        q.setFromUnitVectors(axis,d.normalize());
+        tilt.slerp(q,u);
+        const fold=ease(t+.055*j,2.39,3.54);
+        const thin=max(.0001,mix(1,.48,u)*(1-fold));
+        const span=mix(1,length,u), mat=row.links[j].mat;
+        // Pinch the last line of each shrinking strip into its gold
+        // fitting. A long zero-width strip can still leave an ink line.
+        const along=span*max(.0001,1-ease(fold,.68,1));
+        mat.compose(cursor,tilt,v.set(along,thin,thin));
+        node.matrixAutoUpdate=false;
+        if(!j) node.matrix.copy(mat);
+        else node.matrix.multiplyMatrices(inv.copy(row.links[j-1].mat).invert(),mat);
+        node.matrixWorldNeedsUpdate=true;
+        cursor.add(v.set(3.2*span,0,0).applyQuaternion(tilt));
+      }
+    }
+    o.string.lerp(middle,1-stand); o.sag=mix(slack,o.sag,stand);
+    o.wine=1-ease(t,.13,.73);
+    return o;
+  }
+  return {strike,draw,bend,reset};
 }

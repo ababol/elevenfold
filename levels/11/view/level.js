@@ -13,7 +13,7 @@ import {split} from './parts.js';
 import {loadLand, SURFACES} from './world.js';
 import {MIST, OPEN, KEYS} from './areas.js';
 import {file as foeFile, teeth, fallen} from './foes.js';
-import {makeChange} from './change.js';
+import {makeChange, royalGate} from './change.js';
 import {archer, poseArcher} from './boss.js';
 import {makeForms, loadForms} from './forms3.js';
 export {openTitle} from './wine-title.js';
@@ -70,7 +70,8 @@ export function createLevel(o) {
   W.mirror = (renderer, c) => W.canal.mesh.visible && W.canal.mirror(renderer, scene, c);
   // Whatever is on the ride stays visible in front of her: for "who covers whom" her depth is pressed into the space behind the ride, as behindRoad in view.js does it. The stag and the bow are deeper.
   const behind = (out, BACK = -5.5, FRONT = 2.5) => { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BACK), k = (at(-0.3) - back) / (at(FRONT) - back); out.set(k, back * (1 - k)); };
-  const forms = makeForms({scene, halo, trail}), morph = makeChange(forms), ctx = {behind, morph, change: false}; let golem = null, gate3 = null, vane = null, fell = 0;
+  const forms = makeForms({scene, halo, trail}), morph = makeChange(forms), ctx = {behind, morph, change: false, fall: false}; let golem = null, vane = null;
+  const palace = royalGate(M['way-out'], figure, halo, scene);
   prepareHunt = () => {
     if (golem) return;
     golem = archer(); golem.glow = halo('#ffc24a', 3.4); golem.J.mask.add(golem.glow); golem.glow.position.z = 0.5; golem.root.visible = false; scene.add(golem.root);
@@ -80,24 +81,22 @@ export function createLevel(o) {
     const b = boss, near = seen(b.x, 60);
     if (!golem && have('boss') && have('stag') && have('bowlimb') && have('cypress')) prepareHunt();
     ctx.change = near && !!golem && changingHunt();
-    if (!ctx.change) morph.clear(b);
+    ctx.fall = b.mode === 'fallen' && !!gate;
+    palace.show(ctx.fall ? gate : null, b, ctx.fall && seen(gate.x, 60));
+    if (!ctx.change && !ctx.fall) morph.clear(b);
     forms.show(b, now, dt, ctx);
     if (golem) golem.root.visible = near && !forms.hides(b);
-    if (ctx.change) {
+    if (ctx.fall && golem) {
+      behind(golem.behind.value); morph.finish(b, palace, near);
+    } else if (ctx.change) {
       golem.root.position.set(X(b.x), Y(b.y), 0);
       behind(golem.behind.value); morph.pose(b);
-    } else if (near && golem) { // beaten, she stays where she knelt: the gate opens beside her
+    } else if (near && golem) {
       golem.lod(Math.min(1, quality3.coarse)); golem.root.position.set(X(b.x) + (b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), 0); poseArcher(golem, b, now, dt, forms); behind(golem.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0;
       const bare = b.mode === 'open' && b.shut <= 0, ease = r => o.fresh ? 1 : 1 - Math.exp(-dt * r); golem.shine = (golem.shine || 0) + ((bare ? 1 : 0) - (golem.shine || 0)) * ease(12); golem.glow.visible = golem.shine > 0.02; golem.shines.value = golem.shine; golem.glow.scale.setScalar((5 + Math.sin(now * 11) * 0.6) * golem.shine); // the mask shines only while it can be hurt. What she does next is told by her body alone (Arnaud, 2026-12-24)
       golem.hurt.value += ((b.mode === 'fallen' ? 0.25 : bossHurt() * 0.55) - golem.hurt.value) * ease(5);
     }
-    forms.bow(golem, b, now, dt, ctx); fell = b.mode === 'fallen' ? fell + dt : 0;
-  }
-  // The royal gate, the way to the next floor: rises when she kneels, its two doors open when she is still.
-  function showGate(dt) {
-    if (gate && !gate3) { gate3 = figure('way-out'); gate3.open = 0; gate3.halo = halo('#ffd98a', 7); gate3.halo.position.set(1, 2.4, 0); gate3.root.add(gate3.halo); scene.add(gate3.root); } if (!gate3) return;
-    gate3.root.visible = !!gate && seen(gate.x, 60); if (!gate) { gate3.open = 0; return; } gate3.open += ((gate.open ? 1 : 0) - gate3.open) * (1 - Math.exp(-dt * 1.6));
-    const up = clamp01((2.2 - boss.crumble) / 1.9), w = 1.45 * smooth(0, 1, gate3.open); gate3.root.position.set(X(gate.x) + 2.4 + (up < 1 ? Math.sin(now * 55) * 0.04 : 0), -9 * (1 - up) ** 2, 0); gate3.J.doorL.rotation.y = w; gate3.J.doorR.rotation.y = -w; gate3.halo.visible = gate3.open > 0.05; gate3.halo.scale.setScalar(8 * gate3.open);
+    forms.bow(golem, b, now, dt, ctx);
   }
   const steps = new WeakMap(); // how far in front each player last stood
   const bigShots = crowd(() => { const g = new T.Group(), q = redArrow(), h = halo('#ff3048', 3); q.scale.setScalar(2.5); g.add(q, trail(5.5, 0.8), trail(3, 0.34), h); g.userData = {h}; return g; }, 6), lying = crowd(redArrow, 24);
@@ -106,7 +105,7 @@ export function createLevel(o) {
   const dust = crowd(() => { const g = new T.Group(), air = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 3.2, 24, 1, true, 0, Math.PI * 1.35), dustMat); air.rotation.x = Math.PI / 2; air.position.y = 0.6; g.add(air); g.userData.f = [0, 1, 2, 3, 4].map(() => { const m = model('litter'); m.scale.setScalar(1.6); g.add(m); return m; }); return g; }, 10); // her stamp runs along the ride: a low roll of golden dust with leaves in it
   return {
     boss(dt) {
-      showHer(dt); showGate(dt);
+      showHer(dt);
       for (const [m, a] of actors) if (a.motion && m.dead && m.hp <= 0 && !a.used) a.used = fallen(a, m, dt, q => { a.root.position.set(X(q.x), Y(q.y), m.lane || 0); });
     },
     glow(add) { if (boss.mode === 'open') { const m = maskAt(); add(m.x, Y(m.y), 1.2, '#ffbb34', 1.2); } for (const c of sparks) add(c.x, Y(c.y), 0.8, '#ffcb63', 1.6 * (1 - c.age / CLASH.shines), 9); },
