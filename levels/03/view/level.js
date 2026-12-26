@@ -8,7 +8,8 @@ import {loadLand, LAND} from './world.js';
 import {loadBase} from './base.js';
 import {KEYS, MIST, OPEN} from './areas.js';
 import {file as foeFile} from './foes.js';
-import {rook, poseRook, brokenWing, dropWing} from './boss.js';
+import {prepareChange, change, wreck, frameChange} from './change.js';
+import {rook, poseRook, brokenWing} from './boss.js';
 import {loadPhases, createPhases, dress} from './rook-phases.js';
 import {makeDrafts} from './draft.js';
 import {grate3, vents} from './grate.js';
@@ -42,7 +43,7 @@ export function createLevel(o) {
   }, 10);
   const quills3 = crowd(() => { const g = new T.Group(), m = new T.Mesh(M.feather.solid[0], steel); m.scale.set(4.6, 4.2, 4.6); g.add(m, halo('#ff9a4a', 1.5)); return g; }, 18), scaffolds = crowd(() => model('scaffold'), 6); // steel feathers that rain from the Gate Rook; the stage archers stand on behind a palisade
   const wind3 = makeDrafts(scene, {feather: M.feather.solid[0], uTime: shared.uTime, tint: '#dff6ff', grate: grate3});
-  const body = () => { const g = rook(); g.glow = halo('#5fc8ff', 3.4); g.J.turbine.add(g.glow); g.glow.position.z = 0.7; scene.add(g.root); dress(g); return g; };
+  const body = () => { const g = rook(); g.glow = halo('#5fc8ff', 3.4); g.J.turbine.add(g.glow); g.glow.position.z = 0.7; scene.add(g.root); dress(g); arm3 = brokenWing(); scene.add(arm3.root); prepareChange(g, arm3); return g; };
   // The Rook's nest, the way to the next floor: comes up when the boss falls, its blades open when it is still.
   function nest(dt) {
     if (gate && !gate3) { gate3 = figure('way-out'); gate3.open = 0; gate3.halo = halo('#dff2ff', 7); gate3.halo.position.set(-1.6, 2.2, 0); gate3.root.add(gate3.halo); scene.add(gate3.root); }
@@ -51,18 +52,18 @@ export function createLevel(o) {
     [-1.62, -1.02, -1.02, -1.02, -1.02, 1.62].forEach((r, i) => { gate3.J['blade' + i].rotation.x = r * smooth(0, 1, gate3.open); }); gate3.halo.visible = gate3.open > 0.05; gate3.halo.scale.setScalar(7 * gate3.open);
   }
   return {
+    view: frameChange,
     boss(dt) {
       const b = boss, ready = have('boss') && have('lung-fold'), near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble);
       if (ready && !phases && awake()) { phases = createPhases({scene, shared, halo, wood: W.sway}); renderer.compileAsync(scene, camera).catch(() => {}); } phases?.update(dt, focus.x, o.fresh);
       if (near && ready) golem ||= body(); if (golem) golem.root.visible = near;
       if (near && golem) {
-        golem.lod(Math.min(1, quality3.coarse)); poseRook(golem, b, now, dt); const shakes = b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0, sink = b.mode === 'fallen' ? clamp01(0.75 - b.crumble) / 0.75 : 0;
-        golem.root.position.set(X(b.x) + golem.shift + shakes, Y(b.y) - sink * sink * 5.5, 0); behindRoad(golem.behind.value); behindRoad(golem.grow.wing.behind.value, -22, -2.3, -4.6); /* the long wing of wood stays in front of the ribs */ golem.flash.w = b.flash > 0 ? 0.5 : 0; golem.glow.visible = b.breathing && b.shut <= 0; golem.glow.scale.setScalar(4.6 + Math.sin(now * 11) * 0.5); // it shines only while it can be hurt
+        golem.lod(Math.min(1, quality3.coarse)); golem.flash.w = b.flash > 0 ? 0.5 : 0; change(golem, b, now, dt, poseRook); const shakes = b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0, sink = b.mode === 'fallen' ? clamp01(0.75 - b.crumble) / 0.75 : 0;
+        golem.root.position.set(X(b.x) + golem.shift + shakes, Y(b.y) - sink * sink * 5.5, 0); behindRoad(golem.behind.value); behindRoad(golem.grow.wing.behind.value, -22, -2.3, -4.6); /* the long wing of wood stays in front of the ribs */ golem.glow.visible = b.breathing && b.shut <= 0; golem.glow.scale.setScalar(4.6 + Math.sin(now * 11) * 0.5); // it shines only while it can be hurt
       }
       if (golem) { // what the fight did to it
         golem.hurt.value = o.fresh ? bossHurt() : golem.hurt.value + (bossHurt() - golem.hurt.value) * (1 - Math.exp(-dt * 5)); if (b.arm) golem.hurt.value = Math.min(golem.hurt.value, bossHurt());
-        if (!b.arm && !arm3) { arm3 = brokenWing(); scene.add(arm3.root); }
-        if (arm3) { if (b.arm) arm3.age = 0; arm3.root.visible = !b.arm && Math.abs(X(b.lostAt) - focus.x) < 60 && !(b.mode === 'fallen' && !b.crumble); arm3.hurt.value = golem.hurt.value * 0.6; if (!b.arm) dropWing(arm3, dt); arm3.root.position.set(X(b.lostAt), 0, -3.4); }
+        wreck(golem, b, focus.x);
       }
       nest(dt);
     },

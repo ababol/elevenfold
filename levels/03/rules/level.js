@@ -37,6 +37,7 @@ const BEST = 1, LUCK = [[0.15, 0, 0], [0.2, 0, 0], [0.25, 0, 0]];
 const DROP = {chick: 0, needle: 0.006, kite: 0.006, hen: 0.02, hammer: 0.02, tough: 0.02, night: 0.3};
 TUNE.riftHp = [2, 2];
 TUNE.boss = {
+  change: [0, 0, 4.35, 4.8], breakAt: 1.36,
   gap: [0.88, 0.58, 0.42], arrowHold: [12, 7, 5.5], stoop: 0.9, breath: [2.7, 2.25, 1.95], perBreath: 2, // per part of the fight: pause between attacks, how long an arrow stays in its wings, how long it breathes in. perBreath: hits it takes in one breath
   beatWarn: 1, stabWarn: 0.8, rainWarn: 1, hopWarn: 0.6, flyWarn: 0.75, diveWarn: 0.7, sweepWarn: 1.15, hop: 1.15, fly: 4.4, flyHigh: 92, sweep: 0.55, sweepReach: 215, sweepHigh: 44, stay: 1.25,
   waveSpeed: 280, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, topTime: 4, calls: [14, 11, 9], guards: [1, 2, 3], losesYou: 6};

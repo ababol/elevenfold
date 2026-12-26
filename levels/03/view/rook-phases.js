@@ -1,6 +1,7 @@
 // How the Gate Rook and its wood change in the second and third part of the fight (models by Astra; the rules are in rules/breath.js).
 //   phase 2: its armour opens on a giant bellows, the trees bow towards it, slabs of the road float on columns of wind
 //   phase 3: a tree grows as its broken wing, and the trunks close over the road like the ribs of a breathing chest
+import {firstBreath, changing} from './change.js';
 import {branch, wood} from './bough.js';
 import * as T from 'three';
 import {M, figure} from './models.js';
@@ -288,6 +289,8 @@ export function createPhases({scene, shared, halo, wood}) {
       if (k > 0 && abs(d) < 1.5 || abs(q.x - x) > 24) { q.x = k > 0 ? cx - s * (4 + q.r * 22) : k < 0 ? cx + (i % 2 ? 1 : -1) * (1 + q.r * 4) : x + (q.r - 0.5) * 44; q.y = 0.3 + rnd(i, frame & 255) ** 2 * 6; }
       const speed = min(1, abs(q.v) / 6); O.position.set(q.x, q.y + 0.25 * sin(now * 2.2 + i * 1.7), q.z); O.rotation.set(now * (1 + q.r * 2) + i, 0, 0.25 * sin(now * 3 + i) * (1 - speed * 0.5)); O.scale.set((0.28 + 0.2 * q.r) * (1 + speed * 0.8), 0.34, 0.34); O.updateMatrix(); leaves.setMatrixAt(i, O.matrix); } leaves.instanceMatrix.needsUpdate = true;
   }
+  build();
+  for (const s of roadLayout()) slabs3.push(slab3(s));
   return {get shut() { return shut; }, get full() { return full; }, get slabs3() { return activeSlabs; },
     update(dt, x, snap) {
       const b=boss, p2=awake()&&b.phase>1&&b.mode!=='fallen', p3=p2&&b.phase===3;
@@ -295,9 +298,10 @@ export function createPhases({scene, shared, halo, wood}) {
       resetPose=snap;
       lastBoss=b; lastPhase=b.phase; frame++;
       const old=full, target=p3?.5+.5*lung:0;
-      shut=snap?+p3:clamp01(shut+(p3?dt/2.6:-dt/RELEASE));
-      full=snap?target:follow(full,target,4,dt);
-      if(snap){
+      const closing=changing(b)&&p3;
+      shut=closing?smooth(1.18,4.78,TUNE.boss.change[3]-b.t):snap?+p3:clamp01(shut+(p3?dt/2.6:-dt/RELEASE));
+      full=closing?.5:snap?target:follow(full,target,4,dt);
+      if(snap||closing){
         history.fill(full);
         pending=0;
       }else{
@@ -309,14 +313,14 @@ export function createPhases({scene, shared, halo, wood}) {
         }
       }
       const bow=p2?1-shut*.6:0;
-      wood.bow.value=snap?bow:follow(wood.bow.value,bow,1.3,dt);
+      wood.bow.value=changing(b)&&!p3?firstBreath(TUNE.boss.change[2]-b.t):snap||closing?bow:follow(wood.bow.value,bow,1.3,dt);
       wood.bowX.value=snap?X(b.x):follow(wood.bowX.value,X(b.x),.8,dt);
       wood.sink.value=soft(shut*1.3); wood.mid.value=mid;
       swell.value=full*shut; glow.value=shut*(.18+.82*full);
-      if(shut>0&&!ribs) build();
+
       root.visible=shut>0;
-      if(root.visible&&(snap||dt>0)) breathe(p3,snap);
-      while (slabs3.length < slabs.length) slabs3.push(slab3(slabs[slabs3.length]));
+      if(root.visible&&(snap||dt>0||closing)) breathe(p3,snap||closing);
+
       activeSlabs.length=0;
       for(let i=0;i<slabs3.length;i++) floatStone(slabs3[i],slabs[i],dt,snap);
       stream(dt, b, x);
