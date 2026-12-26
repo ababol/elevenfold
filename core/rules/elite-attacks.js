@@ -40,12 +40,11 @@ return {
     ball(i, t) { const u = (t - 1 - i * .26) / this.beat, k = floor(u), f = u - k; return u < 0 || u >= this.hops ? null : {z: .9 + u * this.hop, y: k ? 4 * f * (1 - f) * this.high * .93 ** k : 1.9 * (1 - f) + 4 * f * (1 - f) * 1.5}; },
     warn(t) { return is(t, .55, 3.4) ? [1, 2, 3].map(k => ({z: .9 + k * this.hop, r: .75})) : []; },
     danger(t) { return [0, 1, 2].flatMap(i => { const b = this.ball(i, t); return b ? [{z: b.z, r: .5, y0: b.y, y1: b.y + 1, n: i}] : []; }); }}),
-  // 6 Crescent Tengu: one sweep of the moon fan sends a whirlwind down the road. Jump over it or roll through.
-  '06': rule({name: 'Whirlwind', time: 2.2, until: 3.3, reach: [2.5, 13], speed: 6.4, toss: 7,
-    wind(t) { return 1.4 + this.speed * max(0, t - 1); },
-    warn(t) { return is(t, .55, 1) ? [{z: 2.6, r: 1.6}] : is(t, 1, 2.75) ? [{z: this.wind(t) + 1.6, r: 1}] : []; },
-    danger(t) { return is(t, 1, 3) ? [{z: this.wind(t), r: .95, y0: 0, y1: 2.3, n: 0}] : []; },
-    push(t, s, z) { const d = this.wind(t) - z; return is(t, 1, 3) && abs(d) < 2.6 ? d * .9 : 0; }}),
+  // 6 Crescent Tengu: he throws his fan. It spins over the player's head, turns behind them and comes back low. Stay down first, then jump.
+  '06': rule({name: 'The moon fan', time: 3.5, until: 3.1, reach: [2.5, 10], go: 1, turn: 1.75, dive: 2.2, back: 3, far: 11, // go: it leaves his hand. turn: it hangs in the air behind the player. dive: it is down and comes back. back: he catches it
+    fan(t) { const e = u => u * u * (3 - 2 * u), out = k01((t - 1) / .75), home = k01((t - 2.2) / .8); return {z: 1.1 + (this.far - 1.1) * (t < 2 ? 1 - (1 - out) ** 1.6 : 1 - home ** 1.25), y: t < 1.75 ? 1.7 + 1.15 * e(k01((t - 1) / .22)) : t < 2.2 ? 2.85 - 2.3 * e(k01((t - 1.8) / .4)) : .55 + 1.15 * e(k01((t - 2.86) / .14))}; }, // middle of the fan
+    warn(t) { return is(t, 1.55, 2.25) ? [{z: 6.4, r: 5.4}] : []; },
+    danger(t) { const f = this.fan(t); return is(t, 1.12, 1.75) ? [{z: f.z, r: .9, y0: f.y - .35, y1: f.y + .35, n: 0}] : is(t, 2.12, 2.92) ? [{z: f.z, r: .9, y0: 0, y1: 1.05, n: 1}] : []; }}),
   // 7 Moonsting: its tail stabs into a portal; the sting comes down out of the twin portal above the prey. Twice.
   '07': rule({name: 'Twin sting', over: true, time: 3, until: 3, lock: [.75, 1.85], reach: [2.5, 12], hit: [1.25, 2.35], high: 3.7,
     warn(t, s) { return [0, 1].filter(i => is(t, this.hit[i] - .65, this.hit[i])).map(i => ({z: s.at[i], r: 1})); },

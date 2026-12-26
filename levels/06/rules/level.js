@@ -50,7 +50,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 6, id: 'canal', name: 'Cormorant Night', boss: 'The Long Whisker',
-  elite: {like: 'toad', hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. like: the monster that stands in for it until that model is approved
+  elite: {name: 'The Crescent Tengu', model: true, like: 'toad', hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2], // it was 12 in all: "every boss should have 1/3 less life its too hard" (Arnaud, 2026-12-24)
   way: 'Cross the bridge to the next floor', wake: 'Wake the Long Whisker with the Eye', done: 'The sixth floor of the castle comes next.', leaving: ['The bridge is down', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Shoot the pearl when it drinks, or let a wet bird pass its nose' : boss.phase === 2 ? 'Shoot the pearl when it lies on the boats or breathes in' : 'Shoot the pearl when its mouth is open. A bird before its nose opens it',
