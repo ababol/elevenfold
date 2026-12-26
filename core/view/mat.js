@@ -41,7 +41,7 @@ float warmSpill(vec3 p){
   vec2 off=(p.yz-vec2(1.35,-1.))*vec2(.91,.67);
   return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
 }`;
-export const shared = {uGrove:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
+export const shared = {uCrownFill:{value:0},uGrove:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
   ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 0.94, 0.235, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.7, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
@@ -198,9 +198,11 @@ export function leaves(o = {}) {
       vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway));
     // One shadowed sun. Keep its visibility for the transmitted light too.
     const leafShadow=T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
-      'leafVisibility=mix(1.,shadow,shadowIntensity);return leafVisibility;');
+      `// Diffuse sky light reaches the high leaves between shadow updates.
+       float fill=uCrownFill*smoothstep(1.7,3.8,vWP.y);
+       leafVisibility=mix(1.,shadow,shadowIntensity*(1.-.94*fill));return leafVisibility;`);
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', 'float leafVisibility=1.;\n'+leafShadow)
-      .replace('#include <common>', '#include <common>\nuniform float uGrove,uDay,uHouse,uEmber,uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float uCrownFill,uGrove,uDay,uHouse,uEmber,uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
       .replace('#include <map_fragment>', T.ShaderChunk.map_fragment.replace(/texture2D\(\s*map,\s*vMapUv\s*\)/,'texture2D(map,vMapUv,-.46)'))
       .replace('#include <alphatest_fragment>', `{vec2 px=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));diffuseColor.a*=1.+lod*.28;}
       if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}
@@ -221,6 +223,7 @@ export function leaves(o = {}) {
       float leafUp=dot(normal,viewMatrix[1].xyz);
       float crown=smoothstep(-.4,.87,leafUp);
       vec3 scatter=diffuseColor.rgb*uSunCol;
+      outgoingLight+=scatter*(.08+.10*crown)*uCrownFill*smoothstep(1.7,3.8,vWP.y);
       outgoingLight*=mix(vec3(.60,.71,.88),vec3(1.12,1.13,1.035),crown);
       if(uHouse>0.){
         outgoingLight*=.73;

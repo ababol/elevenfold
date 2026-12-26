@@ -143,7 +143,7 @@ export function makeWorld(scene, sky) {
     vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv4;varying vec3 vW;void main(){vUv4=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `uniform sampler2D tDiffuse;uniform float mirrorScale,uGrove;uniform vec3 deep,shallow,glint,fogColor,sunD,sunRadiance;uniform float uTime,uTownL,uTownR;${poolsGLSL}varying vec4 vUv4;varying vec3 vW;${GROUND}
       float hgt(vec2 p){float t=uTime*.5;return vn(vec2(p.x*.65-t*.30,p.y*1.25))+.32*vn(vec2(p.x*1.37-t*.45,p.y*3.1+t*.12))+.078*vn(p*vec2(3.5,8.)+vec2(-t*.7,t*.2));}
-      void main(){vec2 p=vW.xz;if(p.y<2.&&arF(p.x)<.004)discard;float t=uTime,e=.07,aw=arW(p.x+(vn(p*.6)-.5)*5.),an=arN(p.x),af=arF(p.x)*step(p.y,2.);float h=hgt(p);vec2 n=vec2(hgt(p+vec2(e,0.))-h,hgt(p+vec2(0.,e))-h)/e;float dist=length(cameraPosition-vW);n*=.055/(1.+dist*.012)*(1.-.92*aw)*(1.-.84*af);
+      void main(){vec2 p=vW.xz;if(p.y<2.&&arF(p.x)<.004)discard;float t=uTime,e=.07,aw=arW(p.x+(vn(p*.6)-.5)*5.),an=arN(p.x),af=arF(p.x)*step(p.y,2.);float h=hgt(p);vec2 n=vec2(hgt(p+vec2(e,0.))-h,hgt(p+vec2(0.,e))-h)/e;float dist=length(cameraPosition-vW);n*=.055/(1.+dist*.012)*(1.-.92*aw)*(1.-.53*af);
         vec4 uv=vUv4;uv.x+=n.x*.21*uv.w;uv.y+=n.y*.197*uv.w*mirrorScale;vec2 coord=uv.xy/uv.w;
         vec3 refl=texture2D(tDiffuse,coord).rgb;
         ${PHONE?'':`// Stretch reflected highlights along the wave slope.
@@ -160,9 +160,17 @@ export function makeWorld(scene, sky) {
         bed=mix(bed,vec3(.026,.12,.166),an);
         // Dissolved colour and a wider wave footprint take over in the foreground.
         float coverage=mix(.48,.78,fres)*(.78+.22*near)*(1.-.30*an-.23*uEmber);
-        // Keep the rear pool and its light on the path unchanged.
+        // Soft reflection shared by the flooded garden and the ice.
         vec3 pool=mix(refl,vec3(dot(refl,vec3(.25,.65,.1))),.22);
         pool=pool/(1.+pool*1.05);
+        if(p.y<2.){
+          // The inland pool sits under the canopy. Its bed follows the hour,
+          // and glints from the exposed canal cannot reach it.
+          vec3 silt=mix(deep,shallow,.28*near)*glint*vec3(.33,.40,.16);
+          vec3 pond=silt+pool*vec3(.45,1.23,.49)*(.2+.49*fres);
+          gl_FragColor=vec4(pond/(1.+2.2*pond),1.);
+          return;
+        }
         // Roll off the whole reflection together so bright panes keep their hue.
         float peak=max(refl.r,max(refl.g,refl.b));
         float spring=arS(p.x);
@@ -180,8 +188,6 @@ export function makeWorld(scene, sky) {
         // channel absorbs more of the dark canopy, leaving skylight intact.
         c+=woods*(.29*min(c,vec3(.31))-.029+vec3(.083,.068,.024)*near*near);
         c=mix(c,vec3(dot(c,vec3(.25,.65,.1))),.24*uEmber+.17*woods*arG(p.x));
-        // The shallow pool behind the path has a pale silty floor.
-        c=mix(c,vec3(.264,.325,.203)+pool*.43,af);
         c+=vec3(.004,.012,.018)*(1.-uEmber)-vec3(.008)*uEmber;
         if(uEmber>.01){
           vec3 beam=v*(p.y+1.)/max(v.z,.16);

@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules','read') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read','film') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
     if not os.path.exists(b+'/index.html'): return 'THE LEVEL DOES NOT BUILD\n'+s
     if k=='shots':
@@ -31,6 +31,10 @@ def work(a):
         try: j=[json.loads(x.strip().split('\n')[-1]) for x in r]
         except Exception: return 'read.js failed\n'+'\n'.join(r)
         return ''.join(x for x in r if 'ERRORS' in x)+'figures against what is behind them, today > now ('+('phone' if phone else 'computer')+')\n'+'\n'.join('%-9s light %5.1f > %5.1f   colour %5.1f > %5.1f   area %5.2f > %5.2f %s'%(x,o['light'],n['light'],o['colour'],n['colour'],o['area'],n['area'],'' if n['light']>=o['light']*.98 and n['colour']>=o['colour']*.98 else '  < TODAY IS CLEARER') for x in j[0] for o,n in [(j[0][x],j[1][x])] if o and n)
+    if k=='film':  # the same six seconds of play in both versions, 30 pictures a second, as a phone draws them
+        x=(rest or ['forest'])[0].split('@')[0]; r=''
+        for v,d in ((H+'/before/01','today'),(b,'now')): shutil.rmtree(f'{H}/out/film-{d}/{x}',ignore_errors=True); r+=run(['node',T+'/film.js',v,f'{H}/out/film-{d}','1180x542',x],120,PHONE='1')
+        return r+run([PY,T+'/steps.py',f'{H}/out/film-today/{x}',f'{H}/out/film-now/{x}',f'{H}/out/film-{x}.jpg'],60)+f'single pictures: out/film-now/{x}/0000.jpg and so on, six moments: out/film-{x}.jpg'
     if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
     if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400,9000)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400,9000)
     return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)
