@@ -357,3 +357,248 @@ export function project(s,b,t,renderer,size,lit){
 export function pageLift(g){
   return g.boss && boss.phase>1 ? 12*smooth(.35,.97,g.up) : 0;
 }
+
+// The projection is printed on the silk. Keep p in the original loom
+// coordinates even as the vertices turn over and gather into the book.
+function foldSilk(m,root){
+  const bind=new T.Vector4();
+  m.uniforms.binding={value:bind};
+  m.uniforms.cover={value:root.matrixWorld};
+  const common='uniform vec4 binding;\n';
+  m.vertexShader=common+'uniform mat4 cover;\n'+m.vertexShader.replace('p=world.xyz;',`
+    // The three middle bays keep their weave. Stretch only the two dark
+    // outer bays to the rail ends, so the gathering cloth uses five bays.
+    if(binding.z>0.){
+      float l=binding.z, r=binding.w;
+      world.x+=max(l-world.x,0.)*(1.-(l-236.)/8.)
+              +max(world.x-r,0.)*((316.-r)/8.-1.);
+    }
+    p=world.xyz;
+    if(binding.x>0.){
+      float t=binding.x, x=p.x-binding.y, d=abs(x), side=sign(x);
+      float y=p.y;
+      // Let the two corners go in succession, turning the top behind the print.
+      float delay=.17*sin(x*.13)+.04*sin(x*.6);
+      float a=3.14159*smoothstep(.57,1.65,t-delay);
+      float flap=max(0.,y-10.2);
+      y+=flap*(cos(a)-1.);
+      float z=(p.z+3.)*(1.-smoothstep(.59,2.4,t));
+      z-=(sin(a)+.045*a)*flap;
+      // Gather the surplus velvet before swinging the two sides under.
+      float reach=x<0.?binding.y-236.:316.-binding.y;
+      float ear=max(0.,d-8.);
+      float lead=(x>0.?.27:0.)+.21*y/10.;
+      ear*=mix(1.,7.65/(reach-8.),smoothstep(.74,1.89,t-lead));
+      float angle=3.14159*smoothstep(1.43,2.37,t-lead);
+      x=side*(min(8.,d)+ear*cos(angle));
+      z-=ear*(sin(angle)+.035*angle);
+      float press=smoothstep(1.38,2.98,t);
+      vec3 loose=vec3(binding.y+x,y,-3.+z);
+      vec3 bound=vec3(3.05+.375*x,.19+.441176*y,.31+z);
+      float c=cos(.06),s=sin(.06);
+      bound.xz=mat2(c,s,-s,c)*bound.xz-vec2(3.,0.);
+      world.xyz=mix(loose,(cover*vec4(bound,1.)).xyz,press);
+    }`);
+  m.fragmentShader=common+m.fragmentShader.replace('vec3 sampleMask=',`
+    // Ease the hook left into the engraved eye and spread the flight
+    // feathers over their wider printed counterparts.
+    if(binding.x>1.6){
+      float lay=smoothstep(1.6,2.94,binding.x);
+      float shoulder=smoothstep(0.,3.8,abs(q.x))*(1.-smoothstep(5.5,8.,abs(q.x)));
+      st.x-=lay*shoulder*sign(q.x)*(.052-.033*smoothstep(1.,4.,-q.y));
+    }
+    vec3 sampleMask=`).replace('#include <tonemapping_fragment>',`
+    if(binding.x>0.){
+      float t=binding.x, x=p.x-binding.y;
+      float vellum=smoothstep(1.39,2.97,t-.018*x);
+      float rim=min(8.-abs(x),min(p.y,10.2-p.y));
+      float gold=smoothstep(.71,1.79,t)*(1.-smoothstep(.04,.12,abs(rim-.19)));
+      float border=min(min(p.x-236.,316.-p.x),20.4-p.y);
+      float hem=smoothstep(.42,.91,t)*(1.-smoothstep(.08,.27,abs(border-.34)));
+      float velvet=smoothstep(.42,1.7,t)*smoothstep(0.,2.,-rim);
+      gl_FragColor.rgb+=vec3(.17,.007,.018)*velvet*folds+hem*vec3(.65,.24,.055);
+      vec3 leather=vec3(.195,.015,.039)*(.6+folds*.64);
+      float fillet=1.-smoothstep(.028,.08,abs(rim-.43));
+      vec3 grain=vec3(.72,.307,.106)*(.77+.23*bright+.32*thread);
+      vec3 page=mix(vec3(.045,.009,.019),grain*(1.-.56*fillet),edge);
+      vec3 paper=mix(leather,page,smoothstep(.01,.17,rim));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,paper,vellum);
+      gl_FragColor.rgb+=gold*vec3(.72,.33,.06);
+      // The leading edge of the press exposes the actual model below.
+      float line=x+.28*(p.y-5.)-mix(10.,-10.,smoothstep(2.77,3.95,t));
+      if(t<2.77) line=-1.;
+      if(rim < -mix(60.,.01,smoothstep(2.46,2.86,t)) || line>0.)discard;
+      gl_FragColor.rgb+=vec3(1.5,.71,.12)*(1.-smoothstep(.0,.45,abs(line)));
+    }
+    #include <tonemapping_fragment>`);
+  return bind;
+}
+
+// Built at stage load, including the book, the pose record and the material
+// patch. Only the struck pose is sampled. All subsequent motion is seekable.
+export function bindBook(book,left,right,rod,door,s,bays,bird,arm,shafts,back,renderer,size,still){
+  const {root,leaf}=book, {U,material}=s.play, bind=foldSilk(material,root);
+  const rig=s.root.parent, bill=bird.root, origin=new T.Vector3(), travel=new T.Vector3();
+  const hand=new T.Vector3(), bowPose={open:0,claw:0,bankAngle:0,through:false,bite:false};
+  const joints=Object.values(s.J).filter(j=>j!==s.root).map(j=>({
+    j,p:j.position.clone(),q:j.quaternion.clone(),v:j.scale.clone()
+  }));
+  const panels=[], cuts=new Float32Array(U.cuts.value.length), beams=new Float32Array(shafts.length);
+  bays.traverse(o=>{if(o.isMesh) panels.push(o);});
+  let owner=null, live, at, height, lamp, gape, claw, count, stab, facing, reach, printed;
+
+  function strike(b,x){
+    owner=b; live=s.of===b; printed=false;
+    reach=live && arm.visible;
+    if(reach) hand.copy(arm.position);
+    at=live?rig.position.x:x;
+    facing=live?s.flip:-b.face;
+    height=live?s.root.position.y:0;
+    lamp=live?U.lamp.value.x:x;
+    gape=live?s.gape:.12; claw=live?s.claw:0;
+    stab=live && bill.visible;
+    if(stab) origin.copy(bill.position);
+    count=live?U.count.value:0;
+    for(let i=0;i<count;i++) cuts[i]=U.cuts.value[i].z;
+    for(let i=0;i<shafts.length;i++) beams[i]=live && shafts[i].visible?shafts[i].material.uniforms.a.value:0;
+    s.pose.restore();
+    for(const a of joints){
+      a.p.copy(a.j.position); a.q.copy(a.j.quaternion); a.v.copy(a.j.scale);
+    }
+    const start=T.MathUtils.clamp(Math.round((x-240)/8)-2,0,bays.children.length-5);
+    bind.z=244+8*start; bind.w=bind.z+24;
+    for(const o of panels) o.frustumCulled=false;
+    for(let i=0;i<bays.children.length;i++) bays.children[i].visible=i>=start && i<start+5;
+  }
+
+  function bow(b,t,x){
+    const from=live?1-smooth(0,.84,t):0, retreat=smooth(.03,.54,t), close=smooth(.16,.65,t);
+    const bend=pulse(t,.14,.95,2.39), rest=smooth(.38,1.66,t);
+    s.pose.restore();
+    rig.position.setScalar(0); rig.scale.setScalar(1);
+    rig.rotation.y=0;
+    s.root.position.y=height*from+.51*rest+.74*smooth(1.59,2.88,t);
+    target.headY=lerp(Math.max(.9,b.beak/20/size-1.05),1.85,smooth(0,1.27,t));
+    s.motion.reset(target);
+    s.J.neck1.rotation.x+=.51*bend;
+    s.J.head.rotation.y+=.31*bend;
+    s.J.tail1.rotation.x-=.33*rest;
+    s.J.tail3.rotation.x-=.23*rest;
+    s.J.neck1.scale.setScalar(1);
+    if(from>0) for(const {j,p,q,v} of joints){
+      j.position.lerp(p,from); j.quaternion.slerp(q,from); j.scale.lerp(v,from);
+    }
+    if(stab) s.J.neck1.scale.multiplyScalar(Math.max(.001,retreat));
+    bowPose.open=gape*(1-retreat);
+    bowPose.claw=claw*from;
+    bowPose.bankAngle=-.8*smooth(.16,1.24,t)+.51*smooth(1.52,2.71,t);
+    bowPose.through=reach && retreat<.95;
+    bowPose.bite=stab && retreat===0;
+    s.pose(bowPose);
+    const c=s.cast;
+    // A rightward reader turns through the light before the plate is printed.
+    rig.rotation.y=facing<0?-Math.PI*smooth(.91,2.41,t):0;
+    c.scale=size-.12*rest; c.flip=facing; c.at=lerp(at,x-.12,smooth(.06,1.61,t));
+    c.soft=.35; c.lamp[0]=lerp(lamp,x,rest); c.lamp[1]=5;
+    material.uniforms.plant.value=Math.max(0,height*from*size);
+    U.lit.value=1;
+    s.play.draw(renderer,c);
+    U.count.value=close<1?count:0;
+    for(let i=0;i<count;i++) U.cuts.value[i].z=cuts[i]*(1-close);
+    arm.visible=reach && retreat<1;
+    if(arm.visible){
+      travel.set(0,0,-6*retreat).applyQuaternion(arm.quaternion);
+      arm.position.copy(hand).add(travel);
+    }
+    bill.visible=stab && retreat<1;
+    if(bill.visible){
+      travel.set(0,0,-7*retreat).applyEuler(bill.rotation);
+      bill.position.copy(origin).add(travel);
+    }
+    for(let i=0;i<shafts.length;i++){
+      shafts[i].material.uniforms.a.value=beams[i]*(1-close);
+      shafts[i].visible=beams[i]>0 && close<1;
+    }
+    back.visible=count>0 && close<1; back.scale.y=.45; back.position.x=lamp; back.material.uniforms.lit.value=1;
+  }
+
+  return (stage,b,gate,cloth)=>{
+    if(!gate){
+      root.visible=false;
+      if(owner){
+        owner=null; bind.setScalar(0);
+        arm.visible=bill.visible=false;
+        book.open=0;
+        s.pose.restore(); s.J.neck1.scale.setScalar(1);
+        s.of=null; s.off=s.root.position.y=rig.rotation.y=0;
+        for(const o of panels) o.frustumCulled=true;
+        for(const bay of bays.children) bay.visible=true;
+        back.scale.y=1;
+        if(cloth){cloth.position.z=0; cloth.visible=false;}
+      }
+      return false;
+    }
+    const length=TUNE.boss.binding, t=gate.open?length:length-b.crumble, x=X(gate.x);
+    if(owner!==b){
+      curtain(s,b,bays,9);
+      strike(b,x);
+    }
+    stage.dark=1-smooth(.61,2.84,t);
+    stage.lit=1-smooth(.49,2.65,t);
+    stage.silkDown=1-smooth(.72,2.75,t);
+    stage.paper=false; stage.behind=0;
+    bays.position.set(0,0,-3);
+    bays.visible=t<3.98;
+    bind.x=t; bind.y=x;
+    if(cloth){
+      cloth.visible=live && count>0 && t<.49;
+      cloth.position.z=-2.3*smooth(.0,.52,t);
+    }
+    // Once the ink has settled, the same mask serves the rest of the
+    // press. A seek back into the bow invalidates it immediately.
+    if(bays.visible && (!printed || t<2.88)){
+      bow(b,t,x);
+      printed=t>=2.88;
+    }
+    root.position.set(x+.3,0,-2.9); root.rotation.y=-.12;
+    const board=smooth(2.14,2.94,t), spine=smooth(2.46,3.12,t), free=smooth(2.79,3.94,t);
+    root.visible=board>0;
+    if(root.visible){
+      right.scale.set(board,board,board);
+      left.scale.copy(right.scale);
+      left.position.z=-.66*(1-free);
+      left.rotation.y=lerp(-Math.PI+.24,.14,free)+.12*pulse(t,3.65,3.91,4.2);
+      rod.visible=spine>0;
+      rod.scale.set(spine,spine,spine); rod.position.y=2.45*spine;
+      for(let i=0;i<4;i++){
+        const ring=root.children[i+3], k=smooth(2.59+i*.16,2.88+i*.16,t);
+        ring.visible=k>0; ring.scale.setScalar(k);
+      }
+      const open=book.open=smooth(3.79,length,t);
+      right.rotation.y=-.06-.8*open;
+      door.visible=board===1; door.material.uniforms.a.value=open;
+      book.halo.visible=open>0; book.halo.scale.setScalar(6*open);
+      if(leaf.J.eye) leaf.J.eye.rotation.y=still || !gate.open?0:.4*Math.sin(now*.7);
+    }
+    return true;
+  };
+}
+
+// As the picture shrinks, keep both its spine and the traveller in frame.
+export function frameBook(view,gate){
+  if(!gate || gate.open) return view;
+  const t=TUNE.boss.binding-boss.crumble, k=smooth(.15,2.52,t)*smooth(TUNE.boss.binding,3.54,t);
+  const x=X(gate.x), hero=X(p.x), bound=smooth(1.17,2.82,t);
+  const lo=Math.min(hero-1.6,x-9.9), hi=Math.max(hero+1.6,x+9.9-5*bound);
+  view.cx=lerp(view.cx,(lo+hi)*.5,k);
+  view.cy=lerp(view.cy,5.5-1.48*bound,k);
+  view.dist=lerp(view.dist,Math.max(20,(hi-lo)/.97),k);
+  return view;
+}
+
+// The open tip reaches 2.15 metres in front of the road. Walk around
+// it on the camera side, without introducing a collider or a step.
+export function passBook(z,gate){
+  const turn=gate.open?1:smooth(3.38,4.52,TUNE.boss.binding-boss.crumble);
+  return z+turn*3.1*smooth(110,49,Math.abs(p.x-gate.x-13));
+}
