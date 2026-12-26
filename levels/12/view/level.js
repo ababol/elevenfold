@@ -15,6 +15,7 @@ import {prepareBody} from './dragon.js';
 import {makeDuel, EXTRA} from './duel.js';
 import {makePlanet} from './planet.js';
 import {makeThings} from './things.js';
+import {makeGuide} from './guide.js';
 import {makeLight} from './light-at.js';
 import {makeParty} from './party.js';
 import {loadParadise} from './paradise.js';
@@ -30,13 +31,13 @@ export async function later() {
   return Object.keys(M).filter(n => /^(foe|dragon|wyrm|eclipse)-/.test(n));
 }
 let noon3 = null, party3 = null; export const hud = (pen, tools) => party3?.hud(pen, tools); // what the party writes over the picture
-const WATER = {deep: ['#0d5c92', '#3a3a8c', '#0a2a66'], sky: ['#4a86d8', '#a27ad0', '#34509c'], tint: ['#7fe4ff', '#e0b0ff', '#6fc8ff']}, GOLD = {deep: new T.Color('#d0641a'), sky: new T.Color('#ffd68a'), tint: new T.Color('#ffd98c')}; // the canal by day, dusk and night; at noon it is molten gold
+const WATER = {deep: ['#0d5c92', '#3a3a8c', '#0a2a66'], sky: ['#4a86d8', '#a27ad0', '#34509c'], tint: ['#7fe4ff', '#e0b0ff', '#6fc8ff']}, GOLD = {deep: new T.Color('#d0641a'), sky: new T.Color('#ffd68a'), tint: new T.Color('#ffd98c')}, DARK = {deep: new T.Color('#071028'), sky: new T.Color('#16264a'), tint: new T.Color('#27406f')}; // the canal by day, dusk and night; at noon it is molten gold; on the little planet dark, so that it doesn't draw the eye
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, seen, sun, sky, sky3, mixed, still} = o; furnish(); camera.far = 700;
   for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { g.position.y = Y(RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01).y); ledges.push(g); } // brass platforms that float beside the bridge
   const apart = screen.apart.bind(screen); screen.apart = (c, from, light) => apart(c, from, light, 0.55); // the night behind the bridge is calm already
-  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W, LEVEL.rings.map(g => g.x)), things = makeThings(o, noon), planet = makePlanet(o), duel = makeDuel(o), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
+  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W, LEVEL.rings.map(g => g.x)), things = makeThings(o, noon), guide = makeGuide(o), planet = makePlanet(o), duel = makeDuel(o), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
@@ -50,13 +51,14 @@ export function createLevel(o) {
     dressed(slot, level) { if (slot.gate && !gates.includes(slot)) gates.push(slot); if (slot.kind !== 'hall') return; vane = null; const v = M[`vane-${level}`]; if (v) { vane = model(`vane-${level}`); vane.position.set(...v.pivot); slot.model.add(vane); } },
     things(dt, now) {
       if (vane) vane.rotation.z = -now * 0.7; for (const s of gates) plates(s, dt); things(dt, now); if (W.round) for (const g of ledges) g.visible = false;
-      rings3.update(other.globe ? rings.filter(g => g.boss) : gate ? rings.filter(g => Math.abs(g.x - gate.x + 40) > 130) : rings, focus.x, dt); noon.update(!!other.noon && !W.round, focus.x, now, dt, other.hold); // no ring where the last stair stands
+      rings3.update(other.globe ? [] : gate ? rings.filter(g => Math.abs(g.x - gate.x + 40) > 130) : rings, focus.x, dt); noon.update(!!other.noon && !W.round, focus.x, now, dt, other.hold); guide(dt, now); // no ring where the last stair stands, and none on the planet: they do nothing there
     },
     boss: duel.show, lit: duel.lit, end(dt, now, hero) { hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
     water(dt) { W.wet(dt, focus.x); W.sway(shared.uTime.value); },
-    glow(add) { for (const g of rings) add(g.x, 1.6, 0.9, g.call > 0 ? '#ffb040' : '#58d8ff', g.glow * (0.32 + 0.25 * g.lit), 8); },
+    arrow: guide.arrow,
+    glow(add) { if (W.round) { add(p.x, 1.7, 1.6, '#fff0d8', 1.1); return; } for (const g of rings) add(g.x, 1.6, 0.9, g.call > 0 ? '#ffb040' : '#58d8ff', g.glow * (0.32 + 0.25 * g.lit), 8); },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
-    sky(n, L) { for (const k in WATER) { const to = W.canal.uniforms[k].value; mixed(to, WATER[k], L); if (morning.noon) to.lerp(GOLD[k], 0.92); } },
+    sky(n, L) { for (const k in WATER) { const to = W.canal.uniforms[k].value; mixed(to, WATER[k], L); if (morning.eclipse) to.lerp(DARK[k], 0.9); else if (morning.noon) to.lerp(GOLD[k], 0.92); } },
     late() { scene.environmentIntensity = 0.8; },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); },
     get golem() { return duel.first; }, duel, planet, get party() { return party3.now; }, lightAt,

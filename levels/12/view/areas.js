@@ -13,7 +13,7 @@ export const LOOK = {
   dawn: ['#3f6fc0', '#8fb4e6', '#ffd2a4', '#ffd9c4', '#fff0d2', 4.2, '#cfe0ff', '#c08f88', 1.45, '#c3b4d0', 1.02], // after the dragon: morning
   heaven: ['#46489c', '#b878b4', '#ffb78c', '#f3a4ae', '#ffd9b0', 3.3, '#e2c6f6', '#d98a86', 1.3, '#c98fae', 1.02], // paradise, the party above everything: the sky of the first morning, peach and rose
   noon: ['#0a7fa6', '#3fb4bd', '#ffd07a', '#f7a24c', '#fff0c4', 4.4, '#c9f1ff', '#e2743c', 1.5, '#e9a65a', 0.98], // the other side of the world: burning noon
-  eclipse: ['#07030f', '#2a0f3f', '#a5324a', '#3c1648', '#ffc58a', 3.4, '#b9a0ff', '#c2405a', 1.35, '#4a1c48', 1.12], // the last form of the dragon: it has swallowed the sun
+  eclipse: ['#030714', '#08142a', '#183257', '#0e1f3b', '#ffd9a8', 3.6, '#cfdcff', '#8a5a78', 1.45, '#142444', 1.14], // the last form of the dragon: it has swallowed the sun. A dark, plain blue, so that its burning seams and Sella stand out
   overgrow: '#2c6f86', flower: '#e8f0ff'};
 // far: the last bridge. dawn: the boss is beaten (0 to 1, set by level.js).
 export const KEYS = ['base', 'far', 'dawn', 'noon', 'eclipse', 'heaven'], MOODS = {far: LOOK.far, noon: LOOK.noon, eclipse: LOOK.eclipse, dawn: LOOK.dawn, heaven: LOOK.heaven}, MIST = {base: [30, 160], far: [30, 170], dawn: [40, 220], noon: [36, 210], eclipse: [60, 260], heaven: [34, 150]}; // where the haze begins and closes. base: the whole bridge
