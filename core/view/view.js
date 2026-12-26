@@ -408,4 +408,4 @@ export function draw3(dt, showTitle) {
 }
 export const ending3 = () => own3.ending; // for pictures and tests
 export const debug = {cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
-if (PHONE) quality.set(0); else resize(); addEventListener('resize', resize);
+if (PHONE) quality.set(0); else { resize(); screen.turns = 2; } addEventListener('resize', resize);
