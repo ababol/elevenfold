@@ -79,7 +79,7 @@ export function newPerson(name, friend = false) { // friend: player two. name: o
       w.b.parent.getWorldQuaternion(Q).invert(); D.copy(w.at).applyQuaternion(Q); w.b.rotation.set(-D.z * 1.1 + Math.max(-.4, Math.min(.4, -D.y)) * .4, 0, D.x * 1.1); }
     fresh = false;
   }
-  const flash = {w: 0}, bodies = PHONE ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry)]) : []; let lines = true;
+  const flash = {w: 0}, bodies = PHONE ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry)]) : []; let lines = true; for (const [o, , light] of bodies) o.geometry = light; for (const [ink, o, copies] of look.hulls) if (!copies) ink.geometry = o.geometry; // who never asks for her light (the merchant) stays with the light body
   const me = {root, J, friend, flash, look, own, blinks: true, get yaw() { return f.yaw; }, set yaw(v) { f.yaw = v; }, rest() { fresh = true; },
     update(dt, s) { // own.tool: how far the tool tips up while standing or walking; toolWork, toolSwing, toolGuard: while digging, hammering and guarding
       const to = s.mode === 'work' ? own.toolWork || 0 : s.mode === 'swing' ? (own.toolSwing || 0) + (s.axe ? 0 : wrist3(s)) : s.mode === 'slash' ? 0 : s.mode === 'guard' ? -(own.toolGuard ?? 0) : -(own.tool || 0); tip += (to - tip) * (1 - Math.exp(-dt * (s.mode === 'swing' ? 45 : 12))); moveBody(dt, s); J.tool.rotation.x = tip;

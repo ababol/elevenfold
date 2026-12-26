@@ -50,7 +50,7 @@ export function makeWorld(scene, sky) {
   })); ground.receiveShadow = true; ground.frustumCulled = false; ground.renderOrder = 2; ground.layers.set(1); scene.add(ground);
   W.lay = (x, r = 1e4) => { const n = cols.length - 1, one = (zs.length - 1) * 6; let a = 0, b = n; while (a < n - 1 && cols[a + 1] < x - r) a++; while (b > a + 1 && cols[b - 1] > x + r) b--; gg.setDrawRange(a * one, (b - a) * one); }; W.thick = W.graze = () => {}; // there is no meadow here
   W.grass = new T.Group(); W.water = {material: {uniforms: Object.fromEntries(['fogColor', 'deep', 'shallow', 'glint'].map(k => [k, {value: new T.Color()}]))}, getRenderTarget: () => ({setSize() {}})}; W.farMats = []; W.far = new T.Group(); // what view.js asks for and this land doesn't have
-  W.hall = own.hall; scene.add(W.hall.group); W.hall.group.traverse(m => m.layers.enable(0)); shared.uMoss.value.set(C.overgrow);
+  W.hall = own.hall; scene.add(W.hall.group); W.hall.group.userData.rear3 = true; /* the great vault stands wholly behind the road: core/view/backdrop.js */ W.hall.group.traverse(m => m.layers.enable(0)); shared.uMoss.value.set(C.overgrow);
 
   /* ---------- planting ---------- */
   const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length || !M[name]) continue; const g = many(name, list, o.lod || 0, {shadow: o.shadow, solid: o.solid}); g.children[0].name = 'solid'; /* for relod: all of these are solid */ if (o.layer) g.traverse(m => m.layers.set(o.layer)); g.userData.model = name; g.userData.lod = o.lod || 0; scene.add(g); chunks.push({g, x: cx, r: o.r || 90, wild: !!o.wild, fine: !!o.fine, fades: o.fades, lod: o.lod || 0}); } }, put = (o, name, e) => (o[name] ||= []).push(e);

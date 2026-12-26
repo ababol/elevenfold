@@ -58,7 +58,7 @@ export function makeWorld(scene, sky) {
   })); ground.receiveShadow = true; ground.frustumCulled = false; ground.renderOrder = 2; scene.add(ground);
   W.lay = (x, r = 1e4) => { const n = xs.length - 1, one = (zs.length - 1) * 6; let a = 0, b = n; while (a < n - 1 && xs[a + 1] < x - r) a++; while (b > a + 1 && xs[b - 1] > x + r) b--; gg.setDrawRange(a * one, (b - a) * one); }; W.thick = W.graze = () => {}; // no meadow here
   W.grass = {geometry: {}}; W.water = {material: {uniforms: Object.fromEntries(['fogColor', 'deep', 'shallow', 'glint'].map(k => [k, {value: new T.Color()}]))}, getRenderTarget: () => ({setSize() {}})}; W.farMats = []; W.far = new T.Group(); // what view.js asks for and this land doesn't have
-  const vault = own.hall; scene.add(vault.group);
+  const vault = own.hall; scene.add(vault.group); vault.group.userData.rear3 = true; /* it stands wholly behind the road: core/view/backdrop.js */
   W.around = (camera, n, u, along) => { vault.haze.value.copy(n.fog); vault.top.value.copy(u.mid.value).lerp(u.top.value, 0.45); vault.sun.value.copy(n.light); vault.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); vault.follow(camera, along); };
 
   /* ---------- the sea: one sheet of water in front of the sand and behind it. It rises at dusk ---------- */

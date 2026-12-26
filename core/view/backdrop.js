@@ -6,6 +6,7 @@
 //   backdrop.begin(camera)          before the picture and its mirror in the water: draws the next strip if it is time, and puts it in the place of the far things
 //   backdrop.end()
 import * as T from 'three';
+import {joints} from './models.js';
 const OVER = 0.3 /* metres that both pictures show */, WIDER = 1.16, HIGHER = 1.12, STRIPS = 4, FOLLOWS = [200, 330, 480, 580]; // metres: the mountains (W.far) go along with nine tenths of the camera's way, the castle and the sky with all of it
 export function createBackdrop({renderer, scene, screen, stays = []}) { // stays: what always belongs to the front, whatever it measures (Sella, the boss ...)
   // strip: where a strip is drawn. whole: the backdrop on show and the next one, its colours and in the fourth number the distance (0: the sky).
@@ -24,7 +25,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
   let on = false, age = 1e9, since = 1e9, line = 0, full = 0, cam = null, back = [], front = [], hidden = [], plane = 0; const V = new T.Vector3(), S = new T.Vector3();
   // Crowds of plants and the ground: only what is in the picture. A crowd is one order, so three.js draws all of it or nothing: at the ruins of level 1 that made a million triangles a picture, for half a million points of the screen.
   // From each a part is taken for the picture itself (as far as the line) and for each strip (from the line on), a little wider than what is seen, so that it changes only every metre or so.
-  const LOOSE = 1.5, cutNow = [];
+  const LOOSE = 2.5, cutNow = [];
   function field(c, lo, hi) { const e = c.projectionMatrix.elements, x = c.matrixWorld.elements[12], z = c.matrixWorld.elements[14]; return {x, z, l: (e[8] - 1) / e[0], r: (e[8] + 1) / e[0], lo, hi}; } // what a camera sees: at the depth z from x + l * d to x + r * d, d metres away
   const same = (a, b) => a && Math.abs(a.x - b.x) < LOOSE * .8 && Math.abs(a.z - b.z) < .5 && Math.abs(a.l - b.l) + Math.abs(a.r - b.r) < .02 && a.lo === b.lo && a.hi === b.hi;
   function balls(m) { // where each plant of a crowd is and how big: x, z, half its width
@@ -38,12 +39,21 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     if (!q.n) { m.visible = false; cutNow.push(() => { m.visible = true; }); return; } const was = m.instanceMatrix, count = m.count, g = m.geometry; let b = (q.of ||= new Map()).get(g); if (!b) { q.of.set(g, b = new T.BufferGeometry()); Object.assign(b.attributes, g.attributes); b.index = g.index; b.boundingSphere = g.boundingSphere; b.userData = g.userData; } /* a shape of its own for each part: with one shape for all, three.js ties places and shape together anew for each order, 300 calls a picture */
     m.geometry = b; m.instanceMatrix = q.a; m.count = q.n; cutNow.push(() => { m.geometry = g; m.instanceMatrix = was; m.count = count; });
   }
-  function patch(m, slot, F) { const g = m.geometry, u = m.userData; if (!g.index) return; if (u.tiles3?.g !== g) { const a = g.index.array, p = g.attributes.position, n = a.length / 3 | 0, at = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const x = [0, 1, 2].map(k => p.getX(a[i * 3 + k])), z = [0, 1, 2].map(k => p.getZ(a[i * 3 + k])); at.set([Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)], i * 4); } u.tiles3 = {g, at, n, parts: {}}; }
-    const t = u.tiles3, q = t.parts[slot] ||= (() => { const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(g.index.array.length), 1)); b.index.setUsage(T.DynamicDrawUsage); b.boundingSphere = g.boundingSphere; return {b, F: null, n: 0}; })();
-    if (!same(q.F, F)) { q.F = F; let n = 0; const a = g.index.array, to = q.b.index.array, at = t.at; for (let i = 0; i < t.n; i++) { const z = at[i * 4 + 2], d = F.z - z; if (at[i * 4 + 3] < F.lo || z > F.hi || at[i * 4 + 1] + LOOSE < F.x + F.l * d || at[i * 4] - LOOSE > F.x + F.r * d) continue; to[n++] = a[i * 3]; to[n++] = a[i * 3 + 1]; to[n++] = a[i * 3 + 2]; } q.n = n; q.b.setDrawRange(0, n); q.b.index.clearUpdateRanges(); if (n) { q.b.index.addUpdateRange(0, n); q.b.index.needsUpdate = true; } }
+  // Ground: its triangles are put in order once, by squares of 8 by 8 metres. A part is then a few pieces copied as they are, and only when another square comes into view.
+  const SIDE = 8;
+  function patch(m, slot, F) { const g = m.geometry, u = m.userData; if (!g.index) return;
+    if (u.tiles3?.g !== g) { const a = g.index.array, p = g.attributes.position, n = a.length / 3 | 0, of = new Map(); for (let i = 0; i < n; i++) { const x = [0, 1, 2].map(k => p.getX(a[i * 3 + k])), z = [0, 1, 2].map(k => p.getZ(a[i * 3 + k])), x0 = Math.min(...x), x1 = Math.max(...x), z0 = Math.min(...z), z1 = Math.max(...z), key = Math.floor((x0 + x1) / 2 / SIDE) + ',' + Math.floor((z0 + z1) / 2 / SIDE); let q = of.get(key); if (!q) of.set(key, q = {x0, x1, z0, z1, l: []}); q.x0 = Math.min(q.x0, x0); q.x1 = Math.max(q.x1, x1); q.z0 = Math.min(q.z0, z0); q.z1 = Math.max(q.z1, z1); q.l.push(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); }
+      u.tiles3 = {g, parts: {}, squares: [...of.values()].sort((p, q) => q.z1 - p.z1 || p.x0 - q.x0).map(q => ({...q, l: new a.constructor(q.l)}))}; }
+    const t = u.tiles3, q = t.parts[slot] ||= (() => { const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(g.index.array.length), 1)); b.index.setUsage(T.DynamicDrawUsage); b.boundingSphere = g.boundingSphere; return {b, F: null, had: new Uint8Array(t.squares.length)}; })();
+    if (!same(q.F, F)) { q.F = F; let other = false; const S = t.squares, had = q.had; for (let i = 0; i < S.length; i++) { const s = S[i], d = F.z - s.z0, y = +!(s.z1 < F.lo || s.z0 > F.hi || s.x1 + LOOSE < F.x + F.l * d || s.x0 - LOOSE > F.x + F.r * d); if (y !== had[i]) { had[i] = y; other = true; } }
+      if (other) { let n = 0; const to = q.b.index.array; for (let i = 0; i < S.length; i++) if (had[i]) { to.set(S[i].l, n); n += S[i].l.length; } q.b.setDrawRange(0, n); q.b.index.clearUpdateRanges(); if (n) { q.b.index.addUpdateRange(0, n); q.b.index.needsUpdate = true; } } }
     m.geometry = q.b; cutNow.push(() => { m.geometry = g; });
   }
-  function cut(slot, F, casts) { if (!api.parts) return; const go = o => { if (!o.visible) return; if (o.isInstancedMesh) { if (o.count > 1 && !o.instanceColor && !o.morphTexture && !(casts && o.castShadow)) some(o, slot, F); } else if (api.tiles.includes(o)) patch(o, slot, F); for (const c of o.children) go(c); }; for (const o of scene.children) go(o); }
+  let crowds = [], looked = 0; // all crowds, looked up twice a second: going through the whole level for each part cost more than the parts
+  function cut(slot, F, casts) {
+    if (!api.parts) return; if (looked-- <= 0) { looked = 60; crowds = []; scene.traverse(o => { if (o.isInstancedMesh && !o.instanceColor && !o.morphTexture) crowds.push(o); }); }
+    for (const o of crowds) if (o.visible && o.parent?.visible && o.count > 1 && !(casts && o.castShadow)) some(o, slot, F); for (const o of api.tiles) if (o.visible) patch(o, slot, F);
+  }
   const line3 = c => c.matrixWorld.elements[14] - c.far;
   const uncut = () => { while (cutNow.length) cutNow.pop()(); };
   const hide = list => { for (const o of list) if (o.visible) { o.visible = false; hidden.push(o); } }, show = () => { for (const o of hidden) o.visible = true; hidden.length = 0; };
@@ -51,7 +61,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
   function reach(m) { const u = m.userData, v = m.instanceMatrix.version; if (u.reach3 && u.reach3[2] === v && u.reach3[3] === m.count) return u.reach3; const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); const e = m.instanceMatrix.array, B = g.boundingSphere, r0 = B.radius + B.center.length(); let lo = 1e9, hi = -1e9; for (let i = 0; i < m.count; i++) { const k = i * 16, r = r0 * Math.max(Math.hypot(e[k], e[k + 1], e[k + 2]), Math.hypot(e[k + 4], e[k + 5], e[k + 6])); if (r === 0) continue; lo = Math.min(lo, e[k + 14] - r); hi = Math.max(hi, e[k + 14] + r); } const z = m.matrixWorld.elements[14]; return u.reach3 = [lo + z, hi + z, v, m.count]; }
   // Who stands wholly behind the line, who wholly before it. three.js leaves out by itself what it can measure; the rest is sorted here.
   function sort(z) {
-    back = []; front = []; const go = o => { if (!o.visible || o === sheet) return; if (stays.includes(o) || o.userData.near3) { front.push(o); return; } if (api.rear.includes(o)) { back.push(o); return; }
+    back = []; front = []; const go = o => { if (!o.visible || o === sheet) return; if (stays.includes(o) || o.userData.near3) { front.push(o); return; } if (api.rear.includes(o) || o.userData.rear3) { back.push(o); return; }
       if (o.isInstancedMesh) { if (o.count) { const [lo, hi] = reach(o); if (hi < z) back.push(o); else if (lo > z) front.push(o); } } else if (o.isSkinnedMesh) { V.setFromMatrixPosition(o.skeleton.bones[0].matrixWorld); if (V.z > z) front.push(o); }
       else if (o.isMesh && !o.isSkinnedMesh && o.frustumCulled && !o.geometry.isInstancedBufferGeometry) { const g = o.geometry; g.boundingSphere || g.computeBoundingSphere(); const B = g.boundingSphere; if (V.copy(B.center).applyMatrix4(o.matrixWorld).z + B.radius * o.matrixWorld.getMaxScaleOnAxis() < z) back.push(o); }
       else if (o === api.sky) back.push(o);
@@ -69,7 +79,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     const r = renderer, J = job, n = J.n++, wide = J.w / STRIPS, s = r.shadowMap.needsUpdate, clear = r.autoClear;
     eye.matrixWorld.copy(J.turn); eye.matrixWorldInverse.copy(J.turn).invert(); eye.near = J.near; eye.far = J.far; const q = eye.projectionMatrix.copy(J.lens).elements; q[0] *= STRIPS; q[8] = 2 * n + 1 - STRIPS; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     J.at.push(new T.Vector3().setFromMatrixPosition(cam.matrixWorld)); // castle and mountains stand round the camera of this moment
-    hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); r.render(scene, eye); uncut(); show();
+    hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); joints.on = true; r.render(scene, eye); joints.on = false; uncut(); show();
     lay.uniforms.ends.value.set(J.near, J.far); J.to.viewport.set(n * wide, 0, wide, J.h); r.autoClear = false; screen.pass(lay, J.to); r.shadowMap.needsUpdate = s; r.autoClear = clear;
     if (J.n < STRIPS) return; shown = 1 - shown; job = null; U.t.value = J.to.texture; U.to.value.copy(J.whole); U.from.value.copy(J.from); J.at.forEach((v, i) => U.at.value[i].copy(v)); U.axis.value.set(0, 0, -1).transformDirection(J.turn); U.ends.value.set(J.near, J.far); plane = J.z; api.drawn++;
   }
