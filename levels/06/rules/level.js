@@ -33,7 +33,7 @@ const MOBS = {
 };
 const LETTER = {d: 'fantail', t: 'imp', s: 'lantern', b: 'mink', p: 'toad'}, WILD = ['dt', 'dttdb', 'dtbtds', 'tsdbtd', 'tsbdpts']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 7, more: 2.2, grow: 0.16, most: 70, freed: 0.58, army: {from: 10, each: 0.5}, group: 5, heavy: 0.025, calm: 12}; // what each number means: level 1. Tried with the computer player (tests/games.js)
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
 const BEST = 2, LUCK = [[0.14, 0.02, 0], [0.2, 0.05, 0], [0.26, 0.08, 0]];
 const DROP = {fantail: 0.004, imp: 0.008, lantern: 0.008, mink: 0.02, toad: 0.03, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2]});

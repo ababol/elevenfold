@@ -32,7 +32,7 @@ const MOBS = {
 };
 const LETTER = {l: 'louse', k: 'knight', o: 'owl', m: 'moth', p: 'press'}, WILD = ['llk', 'lklmo', 'lkoklp', 'lkolmkl', 'koklpmlo']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 6, more: 2.2, grow: 0.18, most: 80, freed: 0.58, army: {from: 10, each: 0.5}, group: 5, heavy: 0.03, calm: 12};
-// Loot (Claude's proposal, 2026-12-26: levels 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 9 to 12 legendary).
 const BEST = 3, LUCK = [[0.4, 0.1, 0.01], [0.45, 0.14, 0.02], [0.45, 0.2, 0.04]];
 const DROP = {louse: 0.002, knight: 0.008, owl: 0.008, moth: 0.004, press: 0.025, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16});

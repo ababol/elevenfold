@@ -31,7 +31,7 @@ const MOBS = {
 };
 const LETTER = {p: 'page', s: 'setter', k: 'kite', b: 'boar'}, WILD = ['sp', 'spps', 'spksp', 'spskpb', 'pskbspks']; // who comes, by the number of walls the town has: hounds and hares first, kites over the third garden, boars from the fourth
 const NIGHT = {first: 5, more: 1.8, grow: 0.1, most: 60, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12};
-// Loot (Claude's proposal, 2026-12-26: levels 9 to 12 up to legendary). LUCK: chance of rare, epic and legendary by day.
+// Loot (approved by Arnaud, 2026-12-26: levels 9 to 12 up to legendary). LUCK: chance of rare, epic and legendary by day.
 const BEST = 3, LUCK = [[0.2, 0.04, 0], [0.26, 0.07, 0.01], [0.32, 0.1, 0.02]];
 const DROP = {page: 0.012, setter: 0.006, kite: 0.014, boar: 0.03, tough: 0.03, night: 0.4};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 17, nightMax: 52, spawnOver: 22, riftCrowd: 4, riftSees: 310}); // shorter nights, smaller guards at the portals and a quicker first day than in level 1

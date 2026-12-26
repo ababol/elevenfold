@@ -37,7 +37,7 @@ export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, seen, sun, sky, sky3, mixed, still} = o; furnish(); camera.far = 700;
   for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { g.position.y = Y(RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01).y); ledges.push(g); } // brass platforms that float beside the bridge
   const apart = screen.apart.bind(screen); screen.apart = (c, from, light) => apart(c, from, light, 0.55); // the night behind the bridge is calm already
-  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W, LEVEL.rings.map(g => g.x)), things = makeThings(o, noon), guide = makeGuide(o), planet = makePlanet(o), duel = makeDuel(o), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
+  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W), things = makeThings(o, noon), guide = makeGuide(o), planet = makePlanet(o), duel = makeDuel(o), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
