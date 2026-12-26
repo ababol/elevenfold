@@ -835,7 +835,7 @@ function hitRift(r, n = 0) { // n: what the Eye burns away, in beams. Everything
   r.hp -= n; r.hit = 0.25; r.anger = EYE.rest + 2.5; if (Math.random() < 0.06) burst(r.x, floorAt(r.x) - 44, ['#cf9bff', '#ff4f8b', '#fff'], 5, 140);
   if (r.hp > 0) return;
   r.open = false; cheer(); hit(0.15, 10); sfx.kill(); sfx.loot(); burst(r.x, floorAt(r.x) - 44, ['#cf9bff', '#ff4f8b', '#fff', '#ffd766'], 60, 260);
-  dropCoins(r.x, floorAt(r.x) - 50, TUNE.riftCoins); rollLoot(r.x, floorAt(r.x) - 50); say(r.x, 214, 'Rift closed. The moon rises red tonight!', '#ff8a75'); callRedMoon(r);
+  dropCoins(r.x, floorAt(r.x) - 50, TUNE.riftCoins); rollLoot(r.x, floorAt(r.x) - 50); riftCloses(r);
 }
 function stepRifts(dt) {
   for (const r of rifts) {
@@ -854,22 +854,22 @@ function stepRifts(dt) {
 function raid() {
   if (!nextRift()) return; clock.due = Array.from({length: 1 + Math.ceil(hard() * 1.2)}, (_, i) => ({kind: LETTER[wild()[(i + clock.day) % wild().length]], in: i * 0.35})); sfx.horn(); say(p.x, p.y - 62, 'A raid is coming!', '#ffb0a0');
 }
-// Enemies only come out of the open portal, never from behind you (Arnaud, 2026-12-23). Once all are closed no wave comes any more (2026-12-25), after the last red moon (redmoon.js).
-const comesFrom = () => nextRift()?.x ?? redGate();
+// Enemies only come out of the open portal, never from behind you (Arnaud, 2026-12-23). Once all are closed nothing comes any more (2026-12-25).
+const comesFrom = () => nextRift()?.x ?? WORLD.max - 70;
 const wild = () => WILD[Math.min(town.walls.length, WILD.length) - 1]; // the monsters of the gardens the town has reached
 function comesOut(kind, more) { const x = comesFrom(); spawnMob(kind, x, more); burst(x, standAt(x) - 40, ['#cf9bff', '#fff'], 14, 100); }
 const nightPlan = nth => NIGHT.first + NIGHT.more * nth + (NIGHT.grow || 0) * nth ** 2;
 function startNight() {
-  clock.part = 'night'; clock.t = 0; clock.paid = false; clock.bloody = clock.red; clock.red = null; sfx.horn();
+  clock.part = 'night'; clock.t = 0; clock.paid = false; clock.bloody = nextRift() ? clock.red : null; clock.red = null; sfx.horn();
   mobs = mobs.filter(m => !m.stray || Math.abs(m.x - p.x) < 720); for (const m of mobs) if (m.stray) m.mode = 'flee'; // the loners on the road are gone by night: nothing stands between you and your town
-  if (!nextRift() && !clock.bloody) return; // no portal, no wave: a short, quiet night
+  if (!nextRift()) return; // no portal, no wave: a short, quiet night
   const drawn = NIGHT.army ? Math.round(Math.max(0, units.length - NIGHT.army.from) * NIGHT.army.each) : 0;
   // Every night brings more than the one before, and later ones have more life too, however rich the town is (Arnaud, 2026-12-25). Every garden brings its own kinds.
   const nth = hard() - 1, plan = nightPlan(nth); // nth: how many nights came before, those of earlier levels count for less
   clock.wave = Math.max((clock.wave || 0) + 1, Math.round(plan * NIGHT.freed ** rifts.filter(r => !r.open).length));
   const usual = clock.wave + drawn, size = Math.min(NIGHT.most, clock.bloody ? redSize(usual) : usual), kinds = wild(), group = NIGHT.group * (clock.bloody ? RED.group : 1), groups = Math.ceil(size / group), over = Math.min(TUNE.spawnOver, groups * 8), few = clock.bloody ? RED.strong : 1;
   for (let i = 0; i < size; i++) { const n = Math.floor(i / group); clock.queue.push({at: n / groups * over + i % group * (clock.bloody ? RED.gap : 0.6), kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) * few ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance * few}); }
-  if (clock.bloody) queueElites(over);
+  if (clock.bloody) clock.queue.push({at: over * RED.at, elite: true});
   clock.queue.sort((a, b) => a.at - b.at);
 }
 function dawn() {
@@ -883,7 +883,7 @@ function dawn() {
 // Outside the walls at night, hunters come for you alone, faster than you run, more and more of them. They let go once you are back inside.
 const outside = () => p.x > edge(1) + 24; // a broken wall still counts, so you can stand there and rebuild it
 function hunters(dt) {
-  if (!outside() || !nextRift() && !clock.bloody) { clock.out = 0; for (const m of mobs) if (m.hunts && m.mode !== 'flee') m.mode = 'flee'; return; }
+  if (!outside() || !nextRift()) { clock.out = 0; for (const m of mobs) if (m.hunts && m.mode !== 'flee') m.mode = 'flee'; return; }
   clock.out = (clock.out || 0) + dt; if (clock.out < TUNE.huntAfter || mobs.filter(m => m.hunts).length >= TUNE.huntMost || mobs.length >= TUNE.crowdAll) return;
   clock.out -= TUNE.huntEvery; const n = clock.hunted = (clock.hunted || 0) + 1;
   for (const k of LEVEL.hunters(n)) comesOut(k, {hunts: true, awake: true, t: 0, tough: n > 8});
@@ -910,7 +910,7 @@ function stepClock(dt) {
     if (clock.queue.length && clock.queue[0].at > clock.t && !mobs.some(m => m.wave)) { const d = clock.queue[0].at - clock.t; for (const q of clock.queue) q.at -= d; } // all beaten: the next ones come at once
     while (clock.queue.length && clock.queue[0].at <= clock.t && mobs.filter(m => m.wave).length < (clock.bloody ? RED.crowd : TUNE.crowd)) { const q = clock.queue.shift(); if (q.elite) eliteComes(); else comesOut(q.kind, {wave: true, tough: q.tough}); }
     hunters(dt);
-    if ((clock.t > (nextRift() || clock.bloody ? TUNE.nightMin : NIGHT.calm || 12) && !clock.queue.length && !mobs.some(m => m.wave)) || clock.t > (clock.bloody ? RED.max : TUNE.nightMax)) dawn();
+    if ((clock.t > (nextRift() ? TUNE.nightMin : NIGHT.calm || 12) && !clock.queue.length && !mobs.some(m => m.wave)) || clock.t > (clock.bloody ? RED.max : TUNE.nightMax)) dawn();
   }
 }
 
