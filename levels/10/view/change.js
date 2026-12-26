@@ -561,6 +561,9 @@ export function bindBook(book,left,right,rod,door,s,bays,bird,arm,shafts,back,re
       printed=t>=2.88;
     }
     root.position.set(x+.3,0,-2.9); root.rotation.y=-.12;
+    // The silk's shader reads this place while the book is still hidden, and
+    // on phones hidden things are not placed by the picture itself.
+    root.updateWorldMatrix(true,false);
     const board=smooth(2.14,2.94,t), spine=smooth(2.46,3.12,t), free=smooth(2.79,3.94,t);
     root.visible=board>0;
     if(root.visible){
