@@ -20,8 +20,9 @@ function arrowMeetsMoon(a) {
   clang(a); if (!b.high || ['float', 'lying', 'gulp', 'hurt', 'inhale'].includes(b.mode)) { a.mode = 'planted'; a.fist = false; a.age = 0; a.hold = TUNE.boss.arrowHold[1]; if (a.ghost) a.hold = Math.min(a.hold, 3); burst(a.x, a.y, ['#ffe9a8', '#ffb65a'], 5, 50); } else loose(); return true;
 }
 /* ---------- from one shape to the next ---------- */
+const changingFish = () => boss.mode === 'swallow' || boss.mode === 'pour';
 function changeShape() { // called by hitCore when a phase is over: it can't be hurt, and it hurts nobody
-  const b = boss; if (b.phase === 2) { b.mode = 'swallow'; b.t = b.length = TUNE.boss.swallow; say(b.x, b.y - 130, 'It swallows the moon!', '#ffe9a8'); } else { b.mode = 'pour'; b.t = b.length = TUNE.boss.pour; turned.x = b.x; b.from = b.x; b.fell = b.high; b.to = HOLES.slice().sort((x, y) => Math.abs(x - b.x) - Math.abs(y - b.x))[0]; say(b.x, b.y - 130, 'The lantern tears!', '#ffb0a0'); }
+  const b = boss; b.struckPose = b.mode; b.struckOpen = b.open; if (b.phase === 2) { b.mode = 'swallow'; b.t = b.length = TUNE.boss.swallow; say(b.x, b.y - 130, 'It swallows the moon!', '#ffe9a8'); } else { b.mode = 'pour'; b.t = b.length = TUNE.boss.pour; turned.x = b.x; b.from = b.x; b.fell = b.high; b.to = HOLES.slice().sort((x, y) => Math.abs(x - b.x) - Math.abs(y - b.x))[0]; say(b.x, b.y - 130, 'The lantern tears!', '#ffb0a0'); }
 }
 /* ---------- 2: the Lantern Moon ---------- */
 function rakeAt() { const b = boss, T = TUNE.boss, n = Math.floor((b.length - b.t) / T.rake), k = ((b.length - b.t) % T.rake) / T.rake; return {n, x: b.x + b.face * (n % 2 ? 1 - k : k) * T.rakeReach}; } // where the whiskers sweep the boards: out, and back
@@ -30,9 +31,12 @@ function hitsBoats() { const b = boss; b.slammed = 0.3; window.feel?.('slam'); i
 function stepLantern(dt) {
   const T = TUNE.boss, b = boss, set = (mode, t) => { b.mode = mode; b.t = b.length = t; }, float = (more = 0) => set('float', T.floatGap + more), gap = p.x - b.x, look = () => { if (Math.abs(gap) > 30) b.face = Math.sign(gap); };
   const swim = (x, high, fast = T.follow, rise = 2.6) => moveBoss(toward(b.x, clamp(x, HOLES[0] - 170, HOLES[2] + 150), fast * dt), b.high + (high - b.high) * Math.min(1, rise * dt)), beside = () => p.x - (Math.sign(gap) || -b.face) * T.near;
-  if (b.mode === 'swallow') { // sinks, the moon goes out, and up comes the lantern
-    const s = b.length - b.t; if (s < 1.1) b.deep = ease(s / 0.7); else if (b.shape === 1) { setShape(2); b.deep = 0; moveBoss(b.x, -110); turned.x = b.x; splash(b.x, 3); if (!calm) shake = 6; } else moveBoss(b.x, -110 + (T.float + 110) * ease((s - 1.5) / 1.5));
-    turned.moon = clamp((s - 0.75) / 0.5, 0, 1); if (b.t <= 0) { look(); b.turn = 0; float(0.2); } return; }
+  if (b.mode === 'swallow') {
+    const k = 1 - b.t / b.length;
+    turned.moon = ease((k - .16) / .31);
+    moveBoss(b.x, 62 * ease((k - .08) / .31) + (T.float - 62) * ease((k - .57) / .36));
+    if (k >= .45 && b.shape === 1) { setShape(2); splash(b.x, 3); }
+    if (b.t <= 0) { b.turn = 0; float(.2); } return; }
   turned.moon = 1; if (lure(dt)) { b.away = 0; return; }
   if (b.mode === 'float') { look(); swim(beside(), T.float + 8 * Math.sin(b.age * 2)); if (b.t <= 0) { const move = AIR[b.turn++ % AIR.length]; b.lashes++; set(move + 'Warn', T[move + 'Warn']); } }
   else if (b.mode === 'rakeWarn') { if (b.t > 0.35) look(); swim(p.x - b.face * T.near, 56); if (b.t <= 0) { set('rake', T.rake * T.rakes); sfx.slash(); } }
@@ -55,7 +59,12 @@ function flyStroke(i) { const b = boss; strokes.push({x: b.x + b.face * 52, y: G
 function stepStrokes(dt) { for (const s of strokes) { s.x += s.d * TUNE.boss.boltSpeed * dt; if (Math.abs(s.x - p.x) < 13 && Math.abs(s.y - (p.y - 18)) < 24) { if (p.catching > 0) { window.feel?.('parry'); p.catching = 0; s.gone = true; sfx.caught(); hit(0.06, 2); say(p.x, p.y - 50, 'Parry!', '#ffd766'); } else if (hurtPlayer(s.x)) s.gone = true; } if (Math.abs(s.x - s.from) > 560) s.gone = true; } strokes = strokes.filter(s => !s.gone); }
 function stepInk(dt, set, idle, look) { // true: this move was one of its own
   const T = TUNE.boss, b = boss;
-  if (b.mode === 'pour') { const s = b.length - b.t, k = ease((s - 1) / 0.8); moveBoss(b.from + (b.to - b.from) * k, (b.fell || 0) * (1 - k)); turned.print = clamp((s - 0.7) / 1.6, 0, 1); turned.moon = 1 - turned.print; if (s > 1.7 && b.shape === 2) { setShape(3); splash(b.x, 3); if (!calm) shake = 8; } if (b.t <= 0) { moveBoss(b.to, 0); b.turn = 0; look(); idle(); } return true; }
+  if (b.mode === 'pour') {
+    const k = 1 - b.t / b.length, glide = ease((k - .32) / .61);
+    moveBoss(b.from + (b.to - b.from) * glide, b.fell * (1 - glide) + 52 * ease(k / .36) * (1 - glide));
+    turned.print = .073 * ease((k - .213) / .262) + .927 * ease((k - .464) / .47); turned.moon = 1 - ease((k - .3) / .42);
+    if (k >= .82 && b.shape === 2) { setShape(3); splash(b.x, 3); }
+    if (b.t <= 0) { b.turn = 0; idle(); } return true; }
   if (b.mode === 'paintWarn') { if (b.t > 0.3) look(); if (b.t <= 0) { set('paint', T.paint); b.drawn = 0; } return true; }
   if (b.mode === 'paint') { if (b.drawn < T.paints && b.length - b.t >= b.drawn * T.paintEach) paintWave(b.drawn++); if (b.t <= 0) idle(0.1); return true; }
   if (b.mode === 'boltWarn') { if (b.t > 0.3) look(); if (b.t <= 0) { set('bolt', T.bolt); b.drawn = 0; } return true; }
