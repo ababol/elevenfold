@@ -31,7 +31,7 @@ function copyOf(scene) {
 }
 export function newPerson(name, friend = false) { // friend: the second Sella, with dark hair, and blue where the first one is coral. name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
-  const {extra, shut} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = new T.Group(), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
+  const {extra, shut} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
   body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face;
   for (const o of meshes) {
     const m = o.material, line = m.name === 'line'; o.frustumCulled = false; o.castShadow = !line; o.receiveShadow = m.name !== 'face'; m.side = T.DoubleSide; m.shadowSide = T.BackSide; m.flatShading = !!own.flat && !/face|line/.test(m.name); m.envMapIntensity = .8; m.emissive.set('#ffffff'); m.emissiveIntensity = 0;

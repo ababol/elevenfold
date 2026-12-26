@@ -21,7 +21,7 @@ export function createSecond(from) {
       }
       two.show(); cam = eye; return z;
     },
-    /** in the film at the end: a step behind the first */
-    beside(h) { h.root.position.x -= Math.sin(h.yaw) * 0.85; h.root.position.z -= Math.cos(h.yaw) * 0.85; },
+    /** in the film at the end: a step behind the first, or beside her where the film sets h.side */
+    beside(h, dt) { const to = h.side || 0, k = h.aside = (h.aside ?? to) + (to - (h.aside ?? to)) * (1 - Math.exp(-dt * 4)), back = 0.85 * (1 - Math.abs(k)), s = Math.sin(h.yaw), c = Math.cos(h.yaw); h.root.position.x -= s * back + c * k; h.root.position.z -= c * back - s * k; },
   };
 }
