@@ -15,7 +15,7 @@ const WOODS = [[1400, 1800], [1930, 2480], [2980, 3500], [4230, 4640]], PLAINS =
 const CHESTS = [{x: 1590, y: 312, q: 0, coins: 4}, {x: 2770, y: 236, q: 1, coins: 6, guard: 'dt'}, {x: 4041, y: 110, q: 2, coins: 10, guard: 'tst'}, {x: 4965, y: 312, q: 3, coins: 14, guard: 'bsk'},
   {x: 1895, y: 70, q: 1, coins: 6}, {x: 3435, y: 70, q: 1, coins: 8}, {x: 4545, y: 70, q: 2, coins: 11}];
 // Floating platforms: [x, y, width, model]
-const RUINS = [[2700, 236, 130, 'c'], [2585, 172, 100, 'b'], [3984, 236, 130, 'c'], [3868, 172, 100, 'b'], [4006, 110, 70, 'a']].map(([x, y, w, art]) => ({x, y, w, h: 12, art}));
+const RUINS = [[2700, 236, 130, 2], [2585, 172, 100, 1], [3984, 236, 130, 2], [3868, 172, 100, 1], [4006, 110, 70, 0]].map(([x, y, w, art]) => ({x, y, w, h: 12, art}));
 const SHOPS = [ // who sells what, from which base level on
   {x: -190, kind: 'kip', level: 0, art: 'bowmaker', name: 'Archer house'},
   {x: 200, kind: 'knight', level: 1, art: 'armourer', name: 'Armour house'},
@@ -43,7 +43,8 @@ Object.defineProperty(TUNE, 'gravity', {get: () => other?.round ? 720 : 900}); /
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 12, id: 'orbit', name: 'Night Meridian', boss: 'The Long Comet',
   hits: [2, 3, 4], // for each form of the dragon
-  dry: true, wallHalf: 17, // wallHalf: the tops of these walls are 1.7 m wide
+  dry: true, wet: [0, 7000], // wet: hares and deer stay on the bridge, there is no meadow behind it
+  wallHalf: 17, // wallHalf: the tops of these walls are 1.7 m wide
   wake: 'Wake the Long Comet with the Eye', way: () => gate.open ? 'Climb the stairs to the top' : 'The dragon turns into stars',
   how: () => boss.phase === 1 ? 'Let your arrows circle in the amber ring' : boss.phase === 3 ? 'Shoot away from it: your arrow flies round the world' : boss.mode === 'cold' ? 'Shoot its heart now' : 'Dodge until it is out of breath',
   done: 'All eleven floors of the castle are free. There is only morning above you now.', leaving: ['You reached the top of the castle', 'All eleven floors are free, and morning comes'],

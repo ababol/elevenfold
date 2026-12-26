@@ -3,9 +3,12 @@
   "search": "Elevenfold level 12, Night Meridian: the open top of a floating castle at night. A narrow bridge runs from star bowl to star bowl over a sea of cloud; an arrow shot into a ring of light keeps circling and guards the road. Archery and town defence in 3D for keyboard, controller and touch, with five monsters, a glass dragon of three forms as the last boss, and a party at the top.",
   "loading": "Lighting the stars",
   "without": [],
-  "styles": [],
+  "styles": [
+    "board.css"
+  ],
   "rules": [
     "rules/orbit.js",
+    "rules/bridge.js",
     "rules/turn.js"
   ],
   "late": []

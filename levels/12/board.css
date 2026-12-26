@@ -1,0 +1,16 @@
+/* Paradise: the board of names, on the right so that the party stays in view (view/party.js) */
+#board{position:absolute;right:clamp(16px,5vw,80px);top:50%;transform:translateY(-50%);width:min(430px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;margin:0;padding:26px 28px 24px;border-radius:14px;background:#2b1650f2;color:#fff3df}
+#board h2{margin:0 0 6px;font:700 34px/1.1 Garden,system-ui,sans-serif;color:#ffd76a;text-wrap:balance}
+#board p{margin:0 0 16px}
+#board label{display:block;font-weight:700;margin-bottom:6px}
+#board input{width:100%;min-height:48px;padding:0 14px;border:2px solid #b9a4e8;border-radius:8px;background:#1b0d36;color:#fff3df;font:700 21px Garden,system-ui,sans-serif}
+#board input:focus{outline:3px solid #ffd76a;outline-offset:1px}
+#board button{min-height:48px;padding:0 20px;border-radius:8px;font:700 19px Garden,system-ui,sans-serif}
+#bsave,#bjoin{background:#ffd76a;color:#2b1650}
+#bskip,#bstay{color:#ffd3e2}
+#board .ask{display:none}#board .ask button{margin-top:14px}#board small{display:block;margin-top:12px;font-size:14px;color:#cdbbf0}
+#board[data-mode=name] .ask{display:block}#board[data-mode=name] :is(#blist,.go),#board[data-mode=ask] #blist{display:none}
+#blist{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:2px}
+#blist li{display:grid;grid-template-columns:28px 1fr auto 64px;gap:10px;align-items:baseline;padding:6px 10px;border-radius:7px;font-variant-numeric:tabular-nums}
+#blist .n{color:#ffd76a;font-weight:800}#blist .who{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#blist .day{color:#cdbbf0}#blist .time{text-align:right;font-weight:700}
+#blist .me{background:#ffd76a33}

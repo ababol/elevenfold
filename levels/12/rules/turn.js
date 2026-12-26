@@ -49,7 +49,7 @@ function stepChange(dt) { // 2: its glass bursts from inside and the world folds
   else { if (k > 0.34) other.dark = Math.min(1, other.dark + dt / 0.5); if (k > 0.34 && !b.ate) { b.ate = true; sfx.swallow(); hit(0.12, 10); burst(b.x, b.y, ['#fff', '#ffcb71', '#ff8a3d', '#b48aff'], 60, 300); if (!calm) shake = 12; } if (k > 0.44 && !other.round && !other.blink) { blink('planet'); say(p.x, p.y - 62, 'It curls up the world!', '#ff9ec4'); } }
   if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; b.shut = 0; }
 }
-const spitAt = (n, fan, v, kind) => { const b = boss, a = Math.atan2(p.y - 20 - b.y, p.x - b.x); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * fan; shots.push({x: b.x + Math.cos(w) * 24, y: b.y + Math.sin(w) * 24, vx: Math.cos(w) * v, vy: Math.sin(w) * v, a: w, sting: true, star: true, strong: true, sun: kind, wall: 0}); } tone(700, 300, 0.14, 'triangle', 0.05); };
+const spitAt = (n, fan, v, kind) => { const b = boss, a = Math.atan2(p.y - 20 - b.y, p.x - b.x); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * fan; shots.push({x: b.x + Math.cos(w) * 24, y: b.y + Math.sin(w) * 24, vx: Math.cos(w) * v, vy: Math.sin(w) * v, a: w, sting: true, star: true, own: true, strong: true, sun: kind, wall: 0}); } tone(700, 300, 0.14, 'triangle', 0.05); };
 const bites = (r = 30) => { const b = boss; if (p.dodge > 0 || Math.hypot(p.x - b.x, p.y - 18 - b.y) > r) return; if (p.catching > 0 && b.mode === 'low') { p.catching = 0; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); p.safe = Math.max(p.safe, 0.5); } else hurtPlayer(b.x); };
 const calls = dt => { const b = boss, T = TUNE.boss; if ((b.call -= dt) > 0) return; b.call = T.calls[b.phase - 1] + 2; if (mobs.filter(m => Math.abs(m.x - p.x) < 900).length < 1) { spawnMob(pick(['pup', 'midge']), p.x + pick([-300, 300]), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#ffcb71'], 14, 110); } };
 /* ---------- form 2: the Sun Lion ---------- */
@@ -116,7 +116,7 @@ function stepEclipse(dt) {
   else if (b.mode === 'stare') { drift(p.x + b.side * 132, 250, 420); b.face = -Math.sign(b.x - p.x) || b.face; if (b.taken >= T.perPass) b.t = Math.min(b.t, 0.5); if (b.t <= 0) { b.turn++; b.taken = 0; b.shut = 0; const k = b.turn % 3; if (k === 1) { b.mode = 'low'; b.lap = 0; b.dirX = b.face; sfx.swish(); } else if (k === 2) { b.mode = 'inhale'; b.t = FORM.breath; b.jaw = FORM.breath; b.long = b.t; b.shut = 0.35; sfx.inhale(); } else { b.mode = 'starWarn'; b.t = 0.8; b.jaw = 1.6; b.thrown = 0; } } }
   else if (b.mode === 'low') { b.vx = toward(b.vx, b.dirX * (FORM.chase + b.hits * 12), 1400 * dt); b.vy = clamp((288 - b.y) * 6, -200, 200); b.x += b.vx * dt; b.y += b.vy * dt; b.v = Math.abs(b.vx); b.lap += Math.abs(b.vx) * dt; if (b.lap > OTHER.girth * 1.7) { b.mode = 'idle'; b.t = 1; } } // almost twice round the world, close behind you
   else if (b.mode === 'inhale') { drift(p.x + b.side * clamp(60 + b.t * 60, 70, 190), 270, 160); b.face = -Math.sign(b.x - p.x) || b.face; const pull = 95; if (p.dodge <= 0) p.x += Math.sign(b.x - p.x) * pull * dt; if (b.taken >= T.perPass || b.t <= 0) { if (b.taken < T.perPass) spitAt(3, 0.34, 260, 2); b.mode = 'idle'; b.t = 1; b.jaw = 0; } }
-  else if (b.mode === 'starWarn') { drift(p.x + b.side * 190, 210, 260); b.face = -Math.sign(b.x - p.x) || b.face; if (b.t <= 0) { for (const v of [250, -250]) shots.push({x: b.x + Math.sign(v) * 24, y: b.thrown % 2 ? 262 : 296, vx: v, vy: 0, a: v > 0 ? 0 : Math.PI, sting: true, star: true, strong: true, sun: 2, wall: 0}); tone(700, 300, 0.14, 'triangle', 0.05); b.t = 0.75; if (++b.thrown >= 3) { b.mode = 'idle'; b.t = 1.3; } } } // black stars that circle the planet both ways
+  else if (b.mode === 'starWarn') { drift(p.x + b.side * 190, 210, 260); b.face = -Math.sign(b.x - p.x) || b.face; if (b.t <= 0) { for (const v of [250, -250]) shots.push({x: b.x + Math.sign(v) * 24, y: b.thrown % 2 ? 262 : 296, vx: v, vy: 0, a: v > 0 ? 0 : Math.PI, sting: true, star: true, own: true, strong: true, sun: 2, wall: 0}); tone(700, 300, 0.14, 'triangle', 0.05); b.t = 0.75; if (++b.thrown >= 3) { b.mode = 'idle'; b.t = 1.3; } } } // black stars that circle the planet both ways
   if (['low', 'inhale'].includes(b.mode)) bites(b.mode === 'low' ? 30 : 22);
 }
 
@@ -127,7 +127,7 @@ Object.assign(LEVEL, {
   // She shoots along the road into the amber ring, at its open heart, and round the world.
   aim: ({angleTo}) => {
     const b = boss, g = b.ring, to = (x, y) => angleTo({x, y}, 0); if (b.shut > 0) return null;
-    if (b.phase === 1) return ['come', 'cross'].includes(b.mode) && g && p.ground && p.y > 300 && g.on.length < RING.most && Math.abs(g.x - p.x) > 40 && Math.abs(g.x - p.x) < 210 ? (g.x > p.x ? 0 : Math.PI) : null;
+    if (b.phase === 1) return ['come', 'cross'].includes(b.mode) && g && p.ground && p.y > 288 && g.on.length < RING.most && Math.abs(g.x - p.x) > 40 && Math.abs(g.x - p.x) < 210 ? (g.x > p.x ? 0 : Math.PI) : null;
     if (b.phase === 2) { const h = heartOf(b); return b.mode === 'cold' && Math.abs(h.x - p.x) < 260 ? to(h.x, h.y) : null; }
     return b.mode === 'stare' && p.y > 270 ? (b.x > p.x ? Math.PI : 0) : b.mode === 'inhale' ? to(b.x, b.y) : null;
   },

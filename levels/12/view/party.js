@@ -1,0 +1,68 @@
+// Paradise: after the last boss a party instead of a score (Arnaud, 2026-12-24), with the board of names, the credits on the TV and their songs. The place itself is in paradise.js; nothing there is a game any more.
+// The rules say so with state 'paradise' (LEVEL.ending in rules/turn.js calls window.paradise). This file opens it, listens to the keys there, and closes it when a new run starts.
+//   const party = makeParty({...what createLevel gets}, lightAt);   party.paint(dt): true if it has drawn the picture   party.hud(pen, tools)
+import {createBoard, nameOf} from '../board.js';
+import {openParadise, clockOf} from './paradise.js';
+import {sing} from '../orbit-sounds.js';
+import {views, rest} from './view.js';
+const el = id => document.getElementById(id), SHEET = `<form id="board" hidden autocomplete="off"><h2 id="btitle"></h2><p id="btext"></p>
+  <div class="ask"><label for="bname">Your name</label><input id="bname" maxlength="16" spellcheck="false"><button id="bsave">Put it on the board</button><button id="bskip" type="button">Skip</button><small>Everyone who can open this game sees the board.</small></div>
+  <ol id="blist"></ol>
+  <div class="go"><button id="bjoin" type="button">Join the party</button><button id="bstay" type="button">Stay</button></div></form>`;
+export function makeParty({scene, camera, renderer, screen, sky3, lights, still}, lightAt) {
+  el('game').insertAdjacentHTML('beforeend', SHEET); const sheet = el('board'), board = createBoard(), run3 = {}; let party = null, world = null, mine = null, lastName = '', opening = false, n = 0;
+  /* ---------- in and out. A run in which the developer menu was used counts as a test run ---------- */
+  let tested = false; { const jump = window.devJump; window.devJump = id => { const done = jump(id); tested = true; return done; }; for (const h of HELPS) { const act = h.act; h.act = () => { tested = true; act(); }; } const fresh = LEVEL.reset; LEVEL.reset = () => { tested = false; fresh(); }; }
+  window.paradise = async () => {
+    if (party || opening) return; opening = true; Object.assign(run3, {day: clock.day, time: stats.time, kills: stats.kills, test: tested}); board.load(); const from = other; try { await rest.catch(() => {});
+      const p3 = await openParadise({scene, camera, renderer, screen, sky: sky3, lamps: lights, still, sound: sing, stats: run3, lit: x => lightAt(x, {sun: 0.80, wide: 0.42}, n++ % 6 === 0)}); if (other !== from) return p3.end(); // a new run began meanwhile
+      party = p3; world = from; Object.assign(party, {held, busy: true, onBoard: () => showBoard(), onExit: () => ask('Leave the party?', 'You start a new game at day 1. Your name stays on the board.', 'Play again', () => window.play())});
+      board.onChange = rows => party?.writeBoard(rows, mine); party.writeBoard(board.rows, mine); document.fonts?.ready.then(() => party?.writeBoard(board.rows, mine)); party.begin(); views.behind = false; held.clear(); state = 'paradise'; startSong(); sing('party-cheer', 0.8); setTimeout(() => state === 'paradise' && askName(), window.KEEP ? 0 : 2600);
+    } finally { opening = false; }
+  };
+  function leave() { if (!party) return; party.end(); party = world = null; stopSong(); closeSheet(); views.snap = views.fresh = true; }
+  /* ---------- the sheet: your name, the board, a question ---------- */
+  const listOf = () => { const real = board.rows.filter(r => !r.test), top = board.rows.slice(0, 10), i = board.rows.findIndex(r => r.id === mine); el('blist').replaceChildren(...(i > 9 ? [...top.slice(0, 9), board.rows[i]] : top).map(r => { const li = document.createElement('li'), put = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; li.append(e); }; put('n', r.test ? '' : real.indexOf(r) + 1); put('who', r.name); put('day', r.test ? `test, day ${r.day}` : `day ${r.day}`); put('time', clockOf(r.time)); if (r.id === mine) li.className = 'me'; return li; })); };
+  function openSheet(mode, title, text) { sheet.dataset.mode = mode; el('btitle').textContent = title; el('btext').textContent = text; sheet.hidden = false; if (party) party.busy = true; held.clear(); }
+  function closeSheet() { sheet.hidden = true; if (party) party.busy = false; if (sheet.contains(document.activeElement)) document.activeElement.blur(); }
+  function askName() { if (!party) return; openSheet('name', 'You reached paradise', `Day ${run3.day}, ${clockOf(run3.time)}, ${run3.kills} monsters beaten.${run3.test ? ' You used the developer menu, so this counts as a test run.' : ''}`); el('bname').value = lastName; el('bname').focus({preventScroll: true}); }
+  function showBoard(text) { listOf(); openSheet('list', 'They made it', text || (board.rows.length ? 'Fewest days first, then the fastest time.' : 'Nobody is on the board yet.')); el('bjoin').textContent = 'Join the party'; el('bjoin').onclick = closeSheet; el('bstay').hidden = true; el('bjoin').focus({preventScroll: true}); }
+  function ask(title, text, yes, act) { openSheet('ask', title, text); el('bjoin').textContent = yes; el('bjoin').onclick = () => { closeSheet(); act(); }; el('bstay').hidden = false; el('bstay').focus({preventScroll: true}); }
+  el('bstay').onclick = closeSheet; el('bskip').onclick = () => showBoard();
+  sheet.addEventListener('submit', async e => {
+    e.preventDefault(); if (sheet.dataset.mode !== 'name') return; const name = nameOf(el('bname').value); if (!name) { el('bname').focus(); return; } lastName = name; el('bsave').disabled = true; const done = board.add({...run3, name}); mine = board.rows.find(r => r.name === name && r.time === Math.round(run3.time))?.id; const {id, saved} = await done;
+    mine = id; el('bsave').disabled = false; party?.writeBoard(board.rows, mine); sing('party-cheer'); party?.fire(party.me.x + 1, 1.5, -1, 1.2); if (party) showBoard(saved ? '' : 'Your name could not be saved. It stands here until you close the page.');
+  });
+  /* ---------- keys. The shared main.js leaves them alone while the state is 'paradise' ---------- */
+  const here = () => party && state === 'paradise' && !window.menu?.mode;
+  addEventListener('keydown', e => {
+    if (!here() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === 'Escape') { if (!sheet.hidden) { if (sheet.dataset.mode === 'name') showBoard(); else closeSheet(); } else if (party.watching) party.press('KeyE'); else { state = 'paused'; held.clear(); window.menu.open('pause'); } return; }
+    if (!sheet.hidden || !/^(Key[WASDE]|Space|Arrow(Left|Right|Up|Down))$/.test(e.code)) return; e.preventDefault(); if (e.repeat) return; party.press(e.code); held.add(e.code); // while the sheet is open it has the keys
+  });
+  addEventListener('wheel', e => { if (here() && party.watching && sheet.hidden) party.credits.roll(e.deltaY * [1, 24, 400][e.deltaMode]); }, {passive: true}); // Arnaud, 2026-12-24: "we should be able to scroll down credits quick"
+  document.addEventListener('visibilitychange', () => { if (document.hidden && here()) { state = 'paused'; held.clear(); window.menu.open('pause'); } });
+  /* ---------- songs. The party's starts when you arrive, so that everyone can dance to it: the beat is counted from the song's own clock. The credits have their own (the menu song made anew, faster) ---------- */
+  const PARTY = {files: ['music/party.ogg', 'music/party.mp3'], first: 0.05, from: () => 0, loop: [36.05, 100.05], volume: 0.36}, CREDITS = {files: ['music/credits.ogg', 'music/credits.mp3'], from: file => file.endsWith('ogg') ? 0 : 0.15, long: 102.857146, volume: 0.34}; let song = null, tvSong = null;
+  const begin = async (S, me, still) => { me.gain.gain.value = 0; me.gain.connect(audio.destination); for (const file of S.files) try { const b = S.buffer ||= await audio.decodeAudioData(await (await fetch(file)).arrayBuffer()); if (!still()) return; const s = me.source = audio.createBufferSource(), from = S.at ??= S.from(file), [a, z] = S.loop || [from, from + S.long]; Object.assign(s, {buffer: b, loop: true, loopStart: a, loopEnd: z}); s.connect(me.gain); me.at = audio.currentTime + 0.05; s.start(me.at, from); return; } catch (e) { console.warn('This browser could not play', file, e); } };
+  const stop = (s, soft) => { if (!s) return; s.gain.gain.setTargetAtTime(0, audio.currentTime, soft); setTimeout(() => { try { s.source?.stop(); } catch {} s.gain.disconnect(); }, 1500); };
+  function startSong() { if (!audio || song) return; const me = song = {gain: audio.createGain()}; begin(PARTY, me, () => song === me); }
+  function credits(on) { if (!on) { stop(tvSong, 0.25); tvSong = null; return; } if (!audio || tvSong) return; const me = tvSong = {gain: audio.createGain()}; begin(CREDITS, me, () => tvSong === me); }
+  function stopSong() { credits(false); stop(song, 0.3); song = null; }
+  // Every picture: tells the dancers where the song is, and makes it a little louder near the stage and softer by the TV.
+  function listen() {
+    const on = soundOn && state === 'paradise'; if (!!party.watching !== !!tvSong) credits(!!party.watching); tvSong?.gain.gain.setTargetAtTime(on ? CREDITS.volume : 0, audio.currentTime, 0.25); if (!song?.source) { party.heard = null; return; }
+    const t = audio.currentTime - song.at - (audio.outputLatency || 0) - PARTY.first; party.heard = t > 0 ? t : null; song.gain.gain.setTargetAtTime(on ? PARTY.volume * (party.watching ? tvSong?.source ? 0 : 0.5 : 1 - 0.3 * Math.min(1, Math.abs(party.me.x - 33) / 26)) : 0, audio.currentTime, 0.3);
+  }
+  return {
+    get now() { return party; }, board,
+    paint(dt) { if (!party) return false; if (other !== world) { leave(); return false; } if (state === 'play') state = 'paradise'; /* back from the pause menu */ listen(); party.draw(state === 'paused' ? 0 : dt); return true; },
+    // The keys while you have not danced yet, then only the key beside a thing you can use.
+    hud({g, W, HIGH}, {round, text, UI, FONT, clamp}) {
+      if (!party) return false; const q = party; if (state !== 'paradise' || q.busy) return true; const t = q.time.value - (q.since ??= q.time.value), show = q.danced > 2 ? 0 : clamp(t - 0.6, 0, 1), y0 = HIGH - 20, near = q.near, cap = (word, x, y) => { round(x, y - 11.5, 15, 15, 3, UI.ivory); text(word, x + 7.5, y, 11, 'center', '#14363a', false); }; g.font = `800 11px ${FONT}`;
+      if (near) { const s = views.project(near.x, near.y, near.z), w = 21 + g.measureText(near.word).width, x = clamp(s[0] * W, w / 2 + 10, W - w / 2 - 10) - w / 2, y = q.me.sits ? HIGH - 22 : clamp(s[1] * HIGH, 40, HIGH - 60); cap(keyName('KeyE'), x, y); text(near.word, x + 21, y, 11); if (near.also) { g.font = `800 11px ${FONT}`; const a = x - g.measureText(near.also).width - 52; cap(keyName('KeyW'), a, y); cap(keyName('KeyS'), a + 17, y); text(near.also, a + 38, y, 11); } }
+      if (show > 0 && !q.me.sits) { g.globalAlpha = show; let x = 18; for (const [keys, word] of [[[keyName('KeyA'), keyName('KeyD')], 'walk'], [[keyName('KeyW')], 'jump'], [['←', '↑', '→', '↓'], 'dance, press again for another'], [[keyName('KeyS')], 'backflip']]) { for (const c of keys) { cap(c, x, y0); x += 17; } g.font = `800 11px ${FONT}`; const w = g.measureText(word).width; text(word, x + 4, y0, 11); x += w + 20; } g.globalAlpha = 1; }
+      return true;
+    },
+  };
+}
