@@ -29,6 +29,7 @@ import {createEye} from './eye.js';
 import {createRedMoon} from './redmoon.js';
 import {createSiege, FILES as SIEGE_FILES, riderFile} from './siege.js';
 import {createWarm} from './warm.js';
+import {createStickers} from './stickers.js';
 import * as OWN from './level.js'; // what only this level has: its boss, its weather, its ending (levels/NN/view/level.js)
 
 const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
@@ -185,9 +186,9 @@ const embers3 = crowd(() => { const g = new T.Group(); g.add(model('seed-bomb'),
 const targets = crowd(() => { const m = new T.Mesh(new T.RingGeometry(0.55, 0.8, 28), new T.MeshBasicMaterial({color: new T.Color(2, 0.15, 0.4), transparent: true, opacity: 0.8, depthWrite: false})); m.rotation.x = -Math.PI / 2; m.position.y = 0.05; return m; }, 8), guard = new T.Mesh(new T.TorusGeometry(1.3, 0.05, 6, 48), new T.MeshBasicMaterial({color: new T.Color(2, 1.5, 0.5)})), shield = new T.Mesh(new T.IcosahedronGeometry(1.35, 2), beamMat('#ffd766', {a: 0.35})); scene.add(guard, shield);
 
 /* ---------- everyone ---------- */
-const actors = new Map(), spare = {};
+const actors = new Map(), spare = {}, cards = PHONE ? createStickers({renderer, scene, camera, sun, lights: [sky, ...lights]}) : null, SMALL = new RegExp(`^(foe|rider-|hare$|deer$|small-|teen-|(${JOBS.join('|')})-)`); // cards: small figures as live stickers
 let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
-function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
+function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; if (cards && !f.key && SMALL.test(key)) { if (f.update) cards.slow(f); f.small = true; f.quick = key.startsWith('foe') ? 2 : 1; } f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
 function retire(o, a) { a.root.visible = false; spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
 // Her finds show on her. The rules call dressHero() at the start and when she picks something up; she is dressed out of sight and changes when all is ready, in the same place and pose.
@@ -218,7 +219,7 @@ function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one 
   guard.visible = p.catching > 0 && state === 'play'; guard.position.set(X(p.x), Y(p.y) + 0.95, z); guard.scale.setScalar((TUNE.catchReach + K.catchReach) / 30 * (0.85 + 0.3 * (1 - clamp01(p.catching / 0.2)))); guard.lookAt(camera.position); shield.visible = !!p.shield && state === 'play'; shield.position.set(X(p.x), Y(p.y) + 0.95, z);
   return z;
 }
-function showPeople(dt) {
+function showPeople(dt) { cards?.plan(dt, state === 'play' && !film3() && eye.close < 0.01 && !intro.on ? LIGHT[quality.level].cards : 0);
   const z = second.on ? second.both(dt) : second.alone(dt);
   shared.uPlayer.value.set(X(p.x), Y(p.y), z);
   carriers.length = 0; const pouch = (a, who) => { if (who.coins > 0) carriers.push([a.root.position, who]); }; // what they carry until they meet you hangs at their belt
@@ -256,7 +257,7 @@ function showPeople(dt) {
     a.f.flash.set(1, 1, 1, b.flash > 0 ? 0.6 : 0); a.f.fade.value = clamp01(Math.max(b.away - 7, b.dead - 3));
   }
   for (const m of mobs) if (m.elite && seen(m.x)) red3.elite(m, dt, {stand, deep, flash, now, lod: (a, x) => a.lod(fine(X(x))), rest: (m, a) => siege3.flames(m, a, dt, now)});
-  for (const m of mobs) if (!m.elite && seen(m.x) && have(foeFile(m.kind))) { const T0 = MOBS[m.kind], a = actor(m, 'foe' + m.kind + !!m.tough, () => foe(m.kind, m.tough)); m.lane ??= (rnd(m.spawnX, m.sway) - 0.5) * 0.9; stand(a, m.x, m.y, deep(m, m.lane), dt); const warn = m.mode === 'warn' || m.mode === 'aim'; m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * S); m.was = m.x; a.lod(fine(X(m.x))); poseFoe(a, m, {run: m.walked, time: now + m.lane * 7, moving: Math.abs(m.vx) > 4 && m.mode !== 'stun', warn, act: m.mode === 'act', stun: m.mode === 'stun'}, dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(m.tough ? 1.1 : 1); siege3.flames(m, a, dt, now); }
+  for (const m of mobs) if (!m.elite && seen(m.x) && have(foeFile(m.kind))) { const T0 = MOBS[m.kind], a = actor(m, 'foe' + m.kind + !!m.tough, () => foe(m.kind, m.tough)); m.lane ??= (rnd(m.spawnX, m.sway) - 0.5) * 0.9; stand(a, m.x, m.y, deep(m, m.lane), dt); const warn = m.mode === 'warn' || m.mode === 'aim'; m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * S); m.was = m.x; a.lod(fine(X(m.x))); if (!cards || !cards.waits(a, dt)) poseFoe(a, m, {run: m.walked, time: now + m.lane * 7, moving: Math.abs(m.vx) > 4 && m.mode !== 'stun', warn, act: m.mode === 'act', stun: m.mode === 'stun'}, cards ? cards.paid(a) : dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(m.tough ? 1.1 : 1); siege3.flames(m, a, dt, now); }
   purses(carriers, (m, [at, who]) => { m.position.set(at.x - (who.face || 1) * 0.2, at.y + 0.42, at.z + 0.3); m.scale.setScalar(0.5 + Math.min(12, who.coins) * 0.025); });
 }
 let fresh3 = true; // the first picture after a jump: nothing glides there
@@ -359,12 +360,12 @@ const nearestTo = x => builders().sort((a, b) => Math.abs(a.x - x) - Math.abs(b.
 // The drawn look of everyone: two clear steps of light, and a thin line round them that fits the distance.
 function drawnLight() {
   camera.updateMatrixWorld(); const one = (a, up, high) => { if (a?.lit && a.root.visible && a.root.parent?.visible !== false) a.lit(camera, renderer, V.copy(a.root.position).setY(a.root.position.y + up), hourNow, high); };
-  elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); if (second.on || second.lone) one(second.hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
+  elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); if (second.on || second.lone) one(second.hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) if (!a.card || a.card.due) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
 }
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
 // Phones and tablets: drawing fewer points hardly made it faster on Arnaud's iPhone (26 December 2026), it only looked coarse. So it saves on the mirror, shadows and grass, and stays sharp. Three steps, 0 to 2.
 export {PHONE};
-const LIGHT = [{sharp: 1.5, grass: 0.667, near: 0.8, coarse: 0, shade: 0.8, water: [800, 450]}, {sharp: 1.5, grass: 0.378, near: 0.6, coarse: 0, shade: 0.8, water: [512, 288]}, {sharp: 1.25, grass: 0.378, near: 0.6, coarse: 1, shade: 0, water: [512, 288]}, {sharp: 1.25, grass: 0.2, near: 0.45, coarse: 1, shade: 0, water: [512, 288], turns: 3}]; // the last one is for a phone that is warm and slows itself down
+const LIGHT = [{sharp: 1.5, grass: 0.667, near: 0.8, coarse: 0, shade: 0.8, water: [800, 450], cards: 8}, {sharp: 1.5, grass: 0.378, near: 0.6, coarse: 0, shade: 0.8, water: [512, 288], cards: 7}, {sharp: 1.25, grass: 0.378, near: 0.6, coarse: 1, shade: 0, water: [512, 288], cards: 7}, {sharp: 1.25, grass: 0.2, near: 0.45, coarse: 1, shade: 0, water: [512, 288], turns: 3, cards: 5}]; // the last one is for a phone that is warm and slows itself down
 function setPhone(n) { const q = LIGHT[n]; resize(); W.thick(q.grass); quality3.coarse = q.coarse; quality3.near = q.near; screen.shade = q.shade; screen.turns = q.turns || 2; screen.fresh = true; if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...q.water); }
 export const quality = {level: 0, most: PHONE ? LIGHT.length - 1 : 3, set(n) { this.level = n; if (PHONE) return setPhone(n); resize(); W.thick([1, 0.667, 0.378, 0.2][n]); quality3.coarse = n > 1 ? 1 : 0; detail.lines = n < 3; quality3.near = [1, 0.8, 0.6, 0.45][n]; screen.shade = n > 2 ? 0 : 0.8; screen.antialias(n > 2 ? 0 : 4); const s = n > 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...[[960, 540], [800, 450], [512, 288], [320, 180]][n]); }};
 export function resize() { const b = canvas.parentElement, w = b.clientWidth || innerWidth, h = b.clientHeight || innerHeight, most = PHONE ? LIGHT[quality.level].sharp : [1.75, 1.25, 1, 0.75][quality.level], r = Math.min(devicePixelRatio || 1, most, Math.sqrt((PHONE ? 1.5e6 : 3.4e6) / (w * h))); renderer.setPixelRatio(1); renderer.setSize(Math.round(w * r), Math.round(h * r), false); screen.size(canvas.width, canvas.height); camera.aspect = w / h; camera.updateProjectionMatrix(); screen.fresh = true; own3?.sharp?.(PHONE ? Math.min(2, quality.level) : quality.level); }
@@ -398,8 +399,8 @@ export function draw3(dt, showTitle) {
   if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
   own3.end?.(dt, now, second.lone || hero);
   light(Math.max(clock.light, skyPath(dt)), dt); own3.late?.(dt, now); W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8); 
-  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } screen.render(scene, camera); own3.unstage?.();
+  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } cards?.shoot(actors.values(), screen.bones); screen.render(scene, camera); cards?.done(); own3.unstage?.();
 }
 export const ending3 = () => own3.ending; // for pictures and tests
-export const debug = {get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
+export const debug = {cards, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
 if (PHONE) quality.set(0); else resize(); addEventListener('resize', resize);

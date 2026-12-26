@@ -47,6 +47,7 @@ export class Screen {
   antialias(n) { if (n !== this.samples) { this.samples = this.main.samples = n; this.main.dispose(); } }
   // Orders the programs of the passes, so that the first picture finds them ready. Answers true once they are.
   ready() { const r = this.r, was = r.getRenderTarget(), all = [[this.bright, this.a], [this.blur, this.a], [this.ao, this.occ], [this.last, null]], has = m => r.properties.get(m).currentProgram; for (const [m, to] of all) if (!has(m)) { this.quad.material = m; r.setRenderTarget(to); r.compile(this.scene, this.cam); } r.setRenderTarget(was); return all.every(([m]) => has(m).isReady()); }
+  bones = scene => sendBones(this.r, scene);
   pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
     const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; skip = true; scene.updateMatrixWorld(); skip = false; scene.matrixWorldAutoUpdate = false; if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; if (due) this.before(camera); // the mirror in the water, with the shadows of the picture before
