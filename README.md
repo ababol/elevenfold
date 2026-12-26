@@ -36,7 +36,7 @@ Optional, each explained where the core asks for it:
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page. Without `aim` she shoots at the lit heart as in level 1.
-- the picture: `barTop`, `leaving` (two lines when a floor is left)
+- the picture: `barTop`, `leaving` (two lines when a floor is left). A wave or a falling stone with `own: true` is drawn by the level itself; `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
 
