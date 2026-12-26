@@ -46,6 +46,7 @@ export async function later() {
 const TONE = {rock: [0.42, 0.50, 0.52], wood: [0.62, 0.46, 0.30]};
 function tone(name, k, keep = 0.25) { const m = M[name]; if (!m || m.toned) return; m.toned = true; m.leaf = []; for (const g of m.solid) { const c = g.attributes.color, q = new Float32Array(c.count * 3); for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)], l = v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11; for (let j = 0; j < 3; j++) q[i * 3 + j] = v[j] * keep + l * TONE[k][j] * (1 - keep) * 1.05; } g.setAttribute('color', new T.BufferAttribute(q, 3)); } }
 
+export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const RIFT_LIGHT = '#ff5aa8'; // the light of the monster portals
 // Outside the town the road is a narrow rim: nobody walks behind it, except at the camp.
 export const depth = (x, z) => x > edge(1) && !(x > 1080 && x < 1400) ? Math.max(-1.3, z) : z;

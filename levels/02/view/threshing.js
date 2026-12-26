@@ -1,6 +1,7 @@
 // The Great Threshing, how it looks: Old Barley's fight once the stone floor has torn itself loose (rules/threshing.js, rules/threshing-fight.js).
 // The stone, the fighters and the camera stay where they are; the whole plain hangs on a turntable, sinks below the stone and turns round it.
 import * as T from 'three';
+import {ownLamp} from './own-lamps.js';
 import {X, Y, S, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, solid} from './mat.js';
 import {still, figure, many, M} from './models.js';
@@ -51,7 +52,7 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
   const build = () => {
     if (disc) return; const part = split('l2-disc', 'cogs'); disc = still('l2-disc', 0, {solid: skin()}); cogs = new T.Mesh(part.geometry, skin()); cogs.position.fromArray(part.at); cogs.castShadow = cogs.receiveShadow = true; disc.add(cogs); disc.traverse(o => o.layers.enable(1)); disc.visible = false; scene.add(disc);
     const body = name => { const f = flat(figure(name), M[name].solid); f.root.visible = false; scene.add(f.root); return f; };
-    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); small = body('small-bull'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = new T.PointLight('#38a8ff', 0, 14, 1.6); eyeLight.layers.enable(1); scene.add(eyeLight);
+    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); small = body('small-bull'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
     change = makeChange(old, roller, giant, straps, eyeLight);
   };
   /* ---------- the storm of straw ---------- */

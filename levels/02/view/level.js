@@ -12,6 +12,7 @@ import {STAIR_FILES, makeStairs} from './stairs.js';
 
 export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower']; // Astra's own for this level, loaded by loadBase
 export const first = loadLand, later = async () => { for (const level of [1, 2, 3]) await loadBase(level); await loadBoss(); await loadThreshing(); return ['bull', 'calf', 'ox', 'barley']; };
+export const LAMPS = 2; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const SOON = STAIR_FILES, IN_FRONT = true, INSIDE = true, PERCH = [-2.1, -1.1];
 export const rock = () => { const g = new T.Group(), sheaf = model('l2-sheaf'); sheaf.position.y = -0.67; g.add(sheaf); g.scale.setScalar(1.6); return g; }; // Old Barley throws sheaves
 const CANAL = {deep: ['#1f5f78', '#4a4658', '#0c1f36'], sky: ['#8fc4dc', '#e0a583', '#2c4a72'], tint: ['#d6ecf4', '#ffd0a0', '#7f9fd0']}; // the water by day, dusk and night

@@ -1,5 +1,6 @@
 // The Pruning Hand, boss of level 9 (model by Astra: aurora/hand.glb and arm.glb). The rules say where it is, which side its cuff lies on, how high it is lifted, how far it is bent over, opened and in bloom.
 import * as T from 'three';
+import {ownLamp} from './own-lamps.js';
 import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {X, S, clamp01, smooth, lerp} from './kit.js';
@@ -10,7 +11,7 @@ const LUNGE = 1.4; // metres the whole machine throws itself forward in the slap
 let CLIPS = null; Promise.all(['boss', 'tide'].map(n => fetch(`moves/${n}-moves.json`).then(r => r.json()))).then(all => { CLIPS = Object.assign({}, ...all); }); // the moves of the hand, animated by Astra
 export function hand() {
   const root = new T.Group(), side = new T.Group(), H = flat(figure('hand'), M.hand.solid), A = flat(figure('arm'), M.arm.solid); root.add(side); side.add(H.root, A.root); const pose = rig(T, H, A);
-  const D = {root, side, H, A, pose, C: rest(), from: rest(), key: '', age: 0, mix: 1, parts: [H, A], flash: {w: 0}, hurt: {value: 0}, behind: {value: new T.Vector2(1, 0)}, seed: halo('#ffb12f', 5), light: new T.PointLight('#ffb040', 0, 12, 1.6)};
+  const D = {root, side, H, A, pose, C: rest(), from: rest(), key: '', age: 0, mix: 1, parts: [H, A], flash: {w: 0}, hurt: {value: 0}, behind: {value: new T.Vector2(1, 0)}, seed: halo('#ffb12f', 5), light: ownLamp('#ffb040', 12)};
   D.light.layers.enable(1); D.seed.position.set(-0.46, 2.35, 2.2); D.light.position.set(-0.4, 2.3, 3.4); H.root.add(D.seed, D.light);
   D.shutter = new T.Mesh(new T.BoxGeometry(3.6, 2.3, 0.16), new T.MeshStandardMaterial({color: '#2c4650', metalness: 0.5, roughness: 0.45})); D.shutter.position.set(0, 1.4, 0.38); D.shutter.castShadow = true; side.add(D.shutter); D.spark = halo('#8ff0ff', 2.6); D.spark.position.set(0, 1.5, 0.6); side.add(D.spark);
   D.lit = (camera, renderer, pos, now) => { for (const f of D.parts) f.lit(camera, renderer, pos, now, 8); };

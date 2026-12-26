@@ -23,6 +23,7 @@ export const first = () => Promise.all([loadLand(), loadTown()]), later = async 
   sortCrane(M.boss);
   for (const n of DRAWN) prepare(M[n]); all = {picture: await loadView()}; return []; // prepared here: the parts of the boss are put together as soon as they are all there
 };
+export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const INSIDE = true, PERCH = [0.32, 0.32], BOSS_DEPTH = [-4.5, 3.4];
 let ropes = null; export const openTitle = o => raftTitle({...o, ropes: () => ropes ||= makeRopeway(o.scene)}); // the cable is there on the title already
 let now3 = {}; export const mood = (m, x) => { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); now3 = m; }; // the wood closes in only beyond the last wall

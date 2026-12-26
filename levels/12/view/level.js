@@ -24,6 +24,7 @@ import {morning} from './areas.js';
 import {views} from './view.js';
 export {makeSky} from './night-sky.js';
 export {openTitle} from './night-title.js';
+export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const SOON = ['boss-rock'], INSIDE = true, BUILT = [...TOWNS, 'ledge'], RIFT_LIGHT = '#ff5aa8', PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
 export const context = canvas => install(canvas.getContext('webgl2', {antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP})); // so that the whole picture can be bent, warp.js
 export const first = () => Promise.all([loadLand(), loadTown(), loadGlb(FILES.things)]);

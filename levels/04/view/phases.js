@@ -1,6 +1,7 @@
 // Parts two and three of the Master of Tongs as they look (rules: rules/phases.js). Models and movements by Astra: mill/boss-crown, -saw, -cut (the road, cut into rafts), -hoist (your raft), -spider; saw-motion.js, spider-motion.js.
 // In part three nothing you play with changes its place: the land sinks. The distant vault (mill/vault-view.jpg) descends behind the treetops.
 import * as T from 'three';
+import {ownLamp} from './own-lamps.js';
 import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {S, X, lerp, clamp01, smooth} from './kit.js';
@@ -138,7 +139,7 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
   const far = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({map: picture, color: picture ? '#ffffff' : '#263a86', fog: false})); far.layers.set(1); far.renderOrder = -5; far.frustumCulled = false; far.visible = false; scene.add(far); far.scale.set(2 * 640 * Math.tan(25 * PI / 180) * 16 / 9, 2 * 640 * Math.tan(25 * PI / 180), 1);
   const curtain = new T.Mesh(new T.PlaneGeometry(130, 90), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, d: {value: 0}, c: {value: new T.Color('#4a50a0')}}, vertexShader: PLAIN, fragmentShader: `uniform float k,d;uniform vec3 c;varying vec2 u;${NOISE}${lakeMist}void main(){if(rise>0.){gl_FragColor=banks(u,k);return;}vec2 p=u*vec2(9.,14.);p.y+=d;float f=n(p*.5)*.55+n(p*1.3+7.)*.3+n(p*3.1)*.15;gl_FragColor=vec4(c*(.45+1.*f),smoothstep(1.02-k*1.25,1.35-k*1.25,f+.35));}`})); curtain.renderOrder = 6; curtain.layers.set(1); curtain.visible = false; scene.add(curtain);
   const wave = new T.Mesh(new T.RingGeometry(0.62, 1, 90, 1).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {k: {value: 0}}, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float k;varying vec3 v;${NOISE}void main(){float r=length(v.xz),a=atan(v.z,v.x);float f=smoothstep(.62,.93,r)*smoothstep(1.,.96,r);float q=.55+.6*n(vec2(a*14.,r*9.-k*6.));gl_FragColor=vec4(vec3(.62,1.15,1.35)*q,f*(1.-k*k)*1.2);}`})); wave.visible = false; wave.layers.set(1); scene.add(wave);
-  const key3 = new T.PointLight('#ff7a30', 0, 16, 1.5); key3.layers.enable(1); scene.add(key3);
+  const key3 = ownLamp('#ff7a30', 16); key3.layers.enable(1); scene.add(key3);
   let sink = 0, top3 = false; // how far the land lies below
   const change = changes(crown,saw,spider,sawRopes,slings,span,key3);
   const J = spider.J, rest = Object.fromEntries(spider.joints.map(j => [j.name, j.at])), world = new T.Quaternion();
