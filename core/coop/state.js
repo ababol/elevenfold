@@ -37,8 +37,8 @@ const world = (() => {
   const buffer = new Float64Array(1), bytes = new Int32Array(buffer.buffer);
   function mark() {
     let h = two.duo.dice; const add = x => { buffer[0] = +x || 0; h = Math.imul(h ^ bytes[0], 0x01000193) ^ Math.imul(bytes[1], 0x5bd1e995); h ^= h >>> 13; };
-    for (const {p: q} of two.kits) for (const k of ['x', 'y', 'vx', 'vy', 'hp', 'arrows', 'help']) add(q[k]);
-    for (const l of [mobs, units, folk, arrows, shots, coins, beasts]) { add(l.length); for (const o of l) add(o.x); } for (const x of [now, run.coins, clock.t, clock.day, boss.x, boss.t, boss.hits, boss.phase, orb.t, town.hall.hp, stats.kills]) add(x); for (const w of town.walls) add(w.hp); return h;
+    for (const {p: q} of two.kits) for (const k of ['x', 'y', 'vx', 'vy', 'hp', 'arrows', 'help']) add(q[k]); for (const b of two.kits) add(b.coins);
+    for (const l of [mobs, units, folk, arrows, shots, coins, beasts]) { add(l.length); for (const o of l) add(o.x); } for (const x of [now, clock.t, clock.day, boss.x, boss.t, boss.hits, boss.phase, orb.t, town.hall.hp, stats.kills]) add(x); for (const w of town.walls) add(w.hp); return h;
   }
 
   /* ---------- to the friend's computer and back ---------- */

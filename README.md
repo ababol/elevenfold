@@ -56,6 +56,8 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 
 `core/coop/` lets two people play any level together. Alone, none of it runs, and the title screen only offers "Play as two" in a build made with `--two`. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` the second Sella.
 
+Each player has their own coins (`run.coins`), gear, and goods at the merchant's (`wares`); the city, the army and the day belong to both. Gear that is found comes once for each (`b.of`), a coin that lies there is for whoever is closest. In a game played alone, the pause menu also offers "Play as two": the friend steps into that game whenever they open the link (`two.join`), and finds their own things again if they leave and come back (`two.part`).
+
 `p` is always the player whose turn it is. The boss (`stepBoss`), what it throws (`stepHazards`, `LEVEL.hazards`) and `LEVEL.step` run twice in every step: with `dt = 0` for one player, then with the real `dt` for the one closest to the boss. `LEVEL.player` runs for each. What a level's rules have to respect:
 
 1. **`dt = 0` must change nothing by itself.** `if (Math.abs(w.x - p.x) < 11) hurtPlayer(w.x)` is right as it is. A counter that goes up at every call (`n++` outside a condition) is not: use `dt`.
@@ -65,7 +67,7 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 5. **Everything that changes lives in a `let`, or in a lower case `const` list or object, at the top of a file in `rules/`.** Not inside a function that remembers it, not on a NAME IN CAPITALS. `tools/build.js` collects these names.
 6. **The rules never look outside**: no `Date`, `performance`, `localStorage`, `setTimeout` or window size that changes what happens, and no key listener that changes the world. A key that skips an ending goes through `LEVEL.skip`.
 
-`node tests/coop.js build/NN` plays every scene of a level on two made up computers with a slow, lossy connection and stops at the first difference.
+`node tests/coop.js build/NN` plays every scene of a level on two made up computers with a slow, lossy connection and stops at the first difference. With `join=6` the first plays alone for six seconds before the second steps in.
 
 ## Tests
 

@@ -6,12 +6,12 @@ const WHY = {network: 'Can\'t reach the service that connects players. Check you
 const FIRST = {KeyT: 'ArrowUp', KeyF: 'ArrowLeft', KeyG: 'ArrowDown', KeyH: 'ArrowRight'}, SECOND = {KeyJ: 'KeyA', KeyL: 'KeyD', KeyI: 'KeyW', KeyK: 'KeyS', KeyO: 'KeyE'}; // two on one keyboard: the first keeps WASD and E and shoots on TFGH, the second has JLIK, O and the arrows
 const SILENT = 2.5, TALK = 1 / 30, LEASH = 620; // seconds without a word until the game waits; how often both speak; how far apart you may be on one screen
 
-/** menu: menu.js. begun(): a game starts. over(): back to the title screen. alone(): the friend is gone and you play on */
-export function createCoop({menu, begun, over, alone}) {
-  let mode = 'off', line = null, sync = null, me = 0, game = null, age = 0, mine = false, theirs = false, left = false, shown = '', spoke = 0, owed = 0, late = []; // late: keys let go while the game waited.
+/** menu: menu.js. begun(): a game starts. over(): back to the title screen. resume(): the paused game goes on. alone(): the friend is gone and you play on */
+export function createCoop({menu, begun, over, alone, resume}) {
+  let mode = 'off', line = null, sync = null, me = 0, game = null, age = 0, soon = null, mine = false, theirs = false, left = false, shown = '', spoke = 0, owed = 0, late = []; // late: keys let go while the game waited.
   // mode: off, opening, waiting, joining, online, shared (one keyboard). game: what this one was started with
   const downs = [new Set(), new Set()], queue = [[], []], fingers = () => document.documentElement.dataset.controls === 'touch';
-  const playing = () => mode === 'online' || mode === 'shared';
+  const playing = () => mode === 'online' || mode === 'shared', alone_ = () => !playing() && /^(play|paused|ending)$/.test(state); // alone_: somebody plays alone here, and a friend can step in
 
   /* ---------- cards ---------- */
   const key = code => `<kbd data-key="${code}">${window.keyName(code)}</kbd>`, keys = l => `<span>${l.map(key).join('')}</span>`;
@@ -22,23 +22,27 @@ export function createCoop({menu, begun, over, alone}) {
   }
   const close = () => { shown = ''; if (menu.mode) menu.close(); };
   const LEAVE = ['Leave the game', () => leave()], BACK = ['Back', () => cancel()];
-  function open() { // from the menu's own entry, or by an invited friend's link
-    if (invited()) return card('invited', 'Your friend invited you', 'You play in their garden, each on your own screen.', [['Join the game', () => connect(invited())], ['Play alone', () => { history.replaceState(null, '', location.pathname + location.search); menu.show('main'); }]], '', () => menu.show('main'));
+  function open() { // from the menu's own entry, on the title screen or in a paused game, or by an invited friend's link
+    if (mode === 'waiting') return invite(); if (invited() && !alone_()) return card('invited', 'Your friend invited you', 'You play in their garden, each on your own screen.', [['Join the game', () => connect(invited())], ['Play alone', () => { history.replaceState(null, '', location.pathname + location.search); menu.show('main'); }]], '', () => menu.show('main'));
     const list = [['Invite a friend', () => connect('')], BACK]; if (!fingers()) list.splice(1, 0, ['Same keyboard', () => oneKeyboard()]);
-    card('start', 'Play as two', `If one of you falls, the other stands beside them and holds ${key('KeyE')}. You lose when both are down, or when the town falls.`, list, '', cancel);
+    card('start', 'Play as two', `If one of you falls, the other stands beside them and holds ${key('KeyE')}. You lose when both are down, or when the town falls.${alone_() ? ' Your friend steps into the game as it is now.' : ''}`, list, '', cancel);
   }
   function oneKeyboard() {
     const row = (l, does) => `<dt>${keys(l)}</dt><dd>${does}</dd>`;
-    card('keys', 'Two on one keyboard', '', [['Start', () => { me = 0; mode = 'shared'; begin({seed: Math.random() * 2 ** 31 | 0, leash: LEASH}); }], BACK], `<div class="both"><div><h3 class="one">Coral</h3><dl>${row(['KeyA', 'KeyD'], 'Move, twice to dodge')}${row(['KeyW'], 'Jump')}${row(['KeyS'], 'Catch or parry')}${row(['KeyT', 'KeyF', 'KeyG', 'KeyH'], 'Shoot')}${row(['KeyE'], 'Buy, or lift your friend')}</dl></div><div><h3 class="two">Blue</h3><dl>${row(['KeyJ', 'KeyL'], 'Move, twice to dodge')}${row(['KeyI'], 'Jump')}${row(['KeyK'], 'Catch or parry')}<dt><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd>Shoot</dd>${row(['KeyO'], 'Buy, or lift your friend')}</dl></div></div>`, cancel);
+    card('keys', 'Two on one keyboard', '', [['Start', () => { const live = alone_(); me = 0; mode = 'shared'; begin({seed: Math.random() * 2 ** 31 | 0, leash: LEASH, fingers: [false, false]}, null, live); }], BACK], `<div class="both"><div><h3 class="one">Coral</h3><dl>${row(['KeyA', 'KeyD'], 'Move, twice to dodge')}${row(['KeyW'], 'Jump')}${row(['KeyS'], 'Catch or parry')}${row(['KeyT', 'KeyF', 'KeyG', 'KeyH'], 'Shoot')}${row(['KeyE'], 'Buy, or lift your friend')}</dl></div><div><h3 class="two">Blue</h3><dl>${row(['KeyJ', 'KeyL'], 'Move, twice to dodge')}${row(['KeyI'], 'Jump')}${row(['KeyK'], 'Catch or parry')}<dt><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd>Shoot</dd>${row(['KeyO'], 'Buy, or lift your friend')}</dl></div></div>`, cancel);
   }
-  function cancel() { hangUp(); mode = 'off'; shown = ''; menu.show('main'); }
+  function cancel() { clearInterval(soon); hangUp(); mode = 'off'; shown = ''; menu.show('main'); }
   async function connect(join) {
     if (mode !== 'off') return; mode = 'opening'; beat(); me = join ? 1 : 0; card('wait', join ? 'Joining your friend' : 'Invite your friend', 'Connecting.', [BACK], '', cancel);
     const mineNow = {}, l = await createLine(join, {key: m => { if (mineNow.line === line) sync?.receive(m); }, tell: m => { if (mineNow.line === line) hear(m); }, open: () => { mineNow.line === line && met(); }, shut: () => {}}); mineNow.line = l;
     if (mode !== 'opening') return l.stop?.(); if (l.failed) { mode = 'off'; return card('failed', 'No connection', WHY[l.failed], [['Try again', () => connect(join)], BACK], '', cancel); }
     line = l; mode = join ? 'joining' : 'waiting'; if (join) { if (l.open) met(); return; }
-    const touch = fingers() && navigator.share, box = card('wait', 'Invite your friend', 'Send them this link. The game starts by itself when they join.', [[touch ? 'Send the link' : 'Copy link', async b => { const u = inviteLink(line.code); if (touch) return void navigator.share({title: 'Elevenfold', url: u}).catch(() => {}); try { await navigator.clipboard.writeText(u); } catch { const i = box.querySelector('input'); i.select(); document.execCommand('copy'); } b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1800); }], BACK], '<input class="link" readonly aria-label="Invite link">', cancel);
-    box.querySelector('input').value = inviteLink(line.code); if (l.open) met();
+    invite(); if (l.open) met();
+  }
+  const playOn = () => { shown = ''; menu.close(); resume(); };
+  function invite() { // the line stays open while you play alone, so the friend can come whenever they like (Arnaud, 2026-12-26)
+    const live = alone_(), touch = fingers() && navigator.share, box = card('wait', 'Invite your friend', live ? 'Send them this link. They can step into your game whenever they like, also while you play on.' : 'Send them this link. The game starts by itself when they join.', [[touch ? 'Send the link' : 'Copy link', async b => { const u = inviteLink(line.code); if (touch) return void navigator.share({title: 'Elevenfold', url: u}).catch(() => {}); try { await navigator.clipboard.writeText(u); } catch { const i = box.querySelector('input'); i.select(); document.execCommand('copy'); } b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1800); }], ...live ? [['Play on', playOn], ['Close the invitation', () => cancel()]] : [BACK]], '<input class="link" readonly aria-label="Invite link">', live ? () => { shown = ''; menu.show('main'); } : cancel);
+    box.querySelector('input').value = inviteLink(line.code);
   }
 
   /* ---------- the friend ---------- */
@@ -46,27 +50,34 @@ export function createCoop({menu, begun, over, alone}) {
   function hear(m) {
     if (m.hello && me === 0) {
       if (m.hello.build !== NAMES.build) { line.tell({no: 'version'}); return card('failed', 'Your friend can\'t join', WHY.version, [playing() ? LEAVE : BACK]); }
-      theirs = left = false; if (mode === 'waiting') { mode = 'online'; return start({fingers: [fingers(), m.hello.fingers]}); }
+      theirs = left = false; if (mode === 'waiting') return welcome(m.hello);
       if (mode === 'online') { two.kits[1].p.touch = m.hello.fingers; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine}); if (shown === 'away') close(); } // they had gone, or their page was opened again: they get the world as it is
     } else if (m.no || m.full) { hangUp(); mode = 'off'; card('failed', 'You can\'t join', WHY[m.no || 'full'], [BACK], '', cancel); }
+    else if (m.soon && me === 1) card('wait', 'Joining your friend', 'Their game has just ended. You are in as soon as the next one starts.', [BACK], '', cancel);
     else if (m.start && me === 1) { mode = 'online'; theirs = left = false; age = m.age; begin(m.start); }
     else if (m.whole && me === 1) { mode = 'online'; age = m.age; left = false; theirs = m.paused; begin(m.game, m.whole); }
     else if (m.again && me === 0 && /dead|won/.test(state)) start(game);
     else if ('pause' in m) theirs = !!m.pause; else if (m.bye) { left = true; line?.stop(); line = null; }
     else if (m.drift && me === 0 && mode === 'online') repair(m.drift);
   }
+  function welcome(hello) {
+    clearInterval(soon); const both = [fingers(), hello.fingers]; if (/dead|won/.test(state)) { line.tell({soon: 1}); soon = setInterval(() => { if (mode !== 'waiting') clearInterval(soon); else if (!/dead|won/.test(state)) welcome(hello); }, 300); return; }
+    if (!alone_()) { mode = 'online'; return start({fingers: both}); }
+    const rests = document.hidden || !!menu.mode && shown !== 'wait'; age++; mode = 'online'; begin({fingers: both, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: ''}, null, true); // in the pause menu, or away from this page: it stays paused until you are back
+    if (rests) { mine = true; menu.open('pause'); } two.stow(); line.tell({whole: {at: 0, world: world.pack()}, game, age, paused: mine}); say(p.x, p.y - 58, 'Your friend is here!', '#9fd8ff');
+  }
   let mended = -9; function repair(t) { // should never happen: both worlds are no longer the same. The host's counts
     if (performance.now() - mended < 3000) return; mended = performance.now(); console.warn('The two worlds differed at', t); window.drifts = (window.drifts || 0) + 1; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine});
   }
   function start(o) { age++; const g = {fingers: o.fingers, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
-  function begin(g, whole) {
-    game = g; mine = false; for (const d of downs) d.clear(); queue[0] = []; queue[1] = []; late = []; owed = 0; two.start({seed: g.seed, me, jump: g.jump, fingers: g.fingers, leash: g.leash || 0}); if (whole) { world.unpack(whole.world); two.show(); }
-    if (mode === 'online') { sync = createSync({me, send: m => line?.key(m), drift: t => me === 0 ? repair(t) : line?.tell({drift: t})}); sync.begin(whole ? whole.at : 0, age); } close(); begun(!!whole);
+  function begin(g, whole, live) { // live: into the game that is being played here
+    game = g; mine = false; for (const d of downs) d.clear(); queue[0] = []; queue[1] = []; late = []; owed = 0; if (live) two.join({seed: g.seed, fingers: g.fingers, leash: g.leash || 0}); else two.start({seed: g.seed, me, jump: g.jump, fingers: g.fingers, leash: g.leash || 0}); if (whole) { world.unpack(whole.world); two.show(); }
+    if (mode === 'online') { sync = createSync({me, send: m => line?.key(m), drift: t => me === 0 ? repair(t) : line?.tell({drift: t})}); sync.begin(whole ? whole.at : 0, age); } close(); begun(!!whole || !!live);
   }
   function hangUp() { line?.stop(); line = sync = null; }
   function leave() { if (line) line.tell({bye: 1}); hangUp(); two.stop(); mode = 'off'; mine = theirs = left = false; shown = ''; over(); }
   function goOn() { // alone, in the world as it is
-    const lies = two.kits[me].p.down; hangUp(); two.show(me); two.stop(); mode = 'off'; mine = theirs = left = false; if (lies) { p.down = false; p.hp = 1; p.safe = 1.6; } for (const a of arrows) delete a.of; held.clear(); window.dressHero?.(two.kits[me].look); close(); alone();
+    hangUp(); two.part(me); mode = 'off'; mine = theirs = left = false; held.clear(); window.dressHero?.(two.kits[me].look); close(); alone();
   }
 
   /* ---------- keys ---------- */

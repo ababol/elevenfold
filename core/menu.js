@@ -74,7 +74,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   function choose(i, quiet) {
     if (busy) return;
-    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : d !== 'two' || mode === 'title' || two.on(); }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
+    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
     items.forEach((b, n) => { b.classList.toggle('on', n === i); b.classList.remove('shot'); }); items[i].focus({preventScroll: true});
   }
   function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); if (two?.first()) two.open(); }
@@ -135,7 +135,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     get mode() { return mode; }, begin, show, choose, fire,
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
     open(next) {
-      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; items[0].querySelector('span').textContent = next === 'pause' ? 'Resume' : 'Play'; if (two) { const b = $('[data-do=two]'); b.hidden = next === 'pause' && !two.on(); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
+      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; items[0].querySelector('span').textContent = next === 'pause' ? 'Resume' : 'Play'; if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
       wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
