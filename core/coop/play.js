@@ -6,7 +6,7 @@ const WHY = {network: 'Can\'t reach the service that connects players. Check you
 const FIRST = {KeyT: 'ArrowUp', KeyF: 'ArrowLeft', KeyG: 'ArrowDown', KeyH: 'ArrowRight'}, SECOND = {KeyJ: 'KeyA', KeyL: 'KeyD', KeyI: 'KeyW', KeyK: 'KeyS', KeyO: 'KeyE'}; // two on one keyboard: the first keeps WASD and E and shoots on TFGH, the second has JLIK, O and the arrows
 const SILENT = 2.5, TALK = 1 / 30, LEASH = 620; // seconds without a word until the game waits; how often both speak; how far apart you may be on one screen
 
-/** menu: menu.js. begun(): a game starts. over(): back to the title screen. resume(): the paused game goes on. alone(): the friend is gone and you play on */
+/** menu: menu.js. begun(again, live): a game starts; live: out of the one that was being played alone. over(): back to the title screen. resume(): the paused game goes on. alone(): the friend is gone and you play on */
 export function createCoop({menu, begun, over, alone, resume}) {
   let mode = 'off', line = null, sync = null, me = 0, game = null, age = 0, soon = null, mine = false, theirs = false, left = false, shown = '', spoke = 0, owed = 0, late = []; // late: keys let go while the game waited.
   // mode: off, opening, waiting, joining, online, shared (one keyboard). game: what this one was started with
@@ -72,7 +72,7 @@ export function createCoop({menu, begun, over, alone, resume}) {
   function start(o) { age++; const g = {came, fingers: o.fingers, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
   function begin(g, whole, live) { // live: into the game that is being played here
     game = g; mine = false; for (const d of downs) d.clear(); queue[0] = []; queue[1] = []; late = []; owed = 0; if (live) two.join({seed: g.seed, fingers: g.fingers, leash: g.leash || 0}); else two.start({came: g.came, seed: g.seed, me, jump: g.jump, fingers: g.fingers, leash: g.leash || 0}); if (whole) { world.unpack(whole.world); two.show(); }
-    if (mode === 'online') { sync = createSync({me, send: m => line?.key(m), drift: t => me === 0 ? repair(t) : line?.tell({drift: t})}); sync.begin(whole ? whole.at : 0, age); } close(); begun(!!whole || !!live);
+    if (mode === 'online') { sync = createSync({me, send: m => line?.key(m), drift: t => me === 0 ? repair(t) : line?.tell({drift: t})}); sync.begin(whole ? whole.at : 0, age); } close(); begun(!!whole || !!live, !!live);
   }
   function hangUp() { line?.stop(); line = sync = null; }
   function leave() { if (line) line.tell({bye: 1}); hangUp(); two.stop(); mode = 'off'; mine = theirs = left = false; shown = ''; over(); }

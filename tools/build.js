@@ -2,14 +2,15 @@
 // Puts one level together: core/ first, then levels/NN/ on top, into build/NN. That folder is the whole game of that level and can be served as it is.
 //   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for. --two: the title screen offers "Play as two"; without it player two's files stay out
 //   "Next level" after a won game leads to the page of the next level ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
+//   --online: for our own site on Vercel, with online/ beside the game: saved games reach other devices by a personal link, and there is one leaderboard for everybody
 //   A build with --two, --site or --alone also has the icon for a phone's home screen (core/home/)
 // A level never replaces a file of the core: if both have the same path, the build stops. "without" in level.json: files of the core this level never loads, such as ["models/hall-*"].
 'use strict';
 const {createHash} = require('crypto'), fs = require('fs'), path = require('path'), names = require('./names.js'), root = path.join(__dirname, '..');
-const args = process.argv.slice(2).filter(a => !['--copy', '--two', '--site', '--alone'].includes(a)), COPY = process.argv.includes('--copy'), TWO = process.argv.includes('--two'), SITE = process.argv.includes('--site'), ALONE = process.argv.includes('--alone'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
+const args = process.argv.slice(2).filter(a => !['--copy', '--two', '--site', '--alone', '--online'].includes(a)), COPY = process.argv.includes('--copy'), TWO = process.argv.includes('--two'), SITE = process.argv.includes('--site'), ONLINE = process.argv.includes('--online'), ALONE = process.argv.includes('--alone'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
 const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile() && f.name !== '.DS_Store').map(f => path.relative(dir, path.join(f.parentPath ?? f.path, f.name)));
 const NOT = new Set(['level.json', 'README.md']), ONLY_TWO = ['people/aviator.glb', 'people/aviator/*'], MOST = 512, // files only a game for two asks for; the most files a private page on claude.ai holds
-  WEB = TWO || SITE || ALONE, ONLY_WEB = ['home/*', 'speedtest.js'], // the speed test (?speed); the icon on a phone's home screen: only where the game has its own address, because a private page has no room for it
+  WEB = TWO || SITE || ALONE || ONLINE, ONLY_WEB = ['home/*', 'speedtest.js'], // the speed test (?speed); the icon on a phone's home screen: only where the game has its own address, because a private page has no room for it
   HOME = WEB ? ['<link rel="icon" type="image/png" sizes="32x32" href="home/icon-32.png">', '<link rel="icon" type="image/png" sizes="192x192" href="home/icon-192.png">', '<link rel="apple-touch-icon" sizes="180x180" href="home/icon-180.png">', '<link rel="manifest" href="home/app.webmanifest">'] : ['<link rel="icon" href="icons/fire.png">'],
   core = path.join(root, 'core'), coreFiles = files(core);
 
@@ -32,7 +33,8 @@ function build(n) {
   for (const f of shared) if (f !== 'index.html') put(core, f); for (const f of ownFiles) put(own, f);
   fs.writeFileSync(path.join(to, 'index.html'), page);
   const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
-  fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO})};\n`);
+  fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE})};\n`);
+  if (ONLINE) { const service = path.join(root, 'online'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
   let all = files(to).length; if (all > MOST) all -= join(to, page, text); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }
 const list = args[0] === 'all' ? fs.readdirSync(path.join(root, 'levels')).filter(d => /^\d\d$/.test(d)).sort() : args;
