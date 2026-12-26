@@ -1,0 +1,39 @@
+// The White Archer, boss of level 11: a huntress on the body of a white greyhound, taller than the tents (model and movements by Astra: hunt/archer.glb, view/hunt-motion.js).
+// The rules say where she stands and what she does (boss.mode, boss.t); her front is +z before she is turned along the ride.
+import * as T from 'three';
+import {figure, M} from './models.js';
+import {flat} from './flat.js';
+import {createMotion} from './hunt-motion.js';
+import {turned, sideOn} from './forms3.js';
+const {PI, min, max, abs, exp} = Math;
+export function archer() { const f = flat(figure('boss'), M.boss.solid); f.motion = createMotion(T, f.J, 'archer'); f.s = {mode: '', t: 0, length: 1, speed: 0, run: 0, ground: true, vy: 0, aim: 0, holds: true, seed: 0.3}; f.yaw = null; return f; }
+// From the rules to the names the movements know. Her first arrow is a full draw; those that follow it at once are later cycles of a volley of three, timed so that each leaves the string when the rules send it.
+const BEAT = 0.42;
+function doing(b, o, walks) {
+  const t = b.long - b.t; o.fixed = null;
+  if (b.mode === 'idle' || b.mode === 'roam') return walks && b.form !== 'bow' ? 'walk' : 'roam';
+  if (b.mode === 'loose' && b.phase > 1) { o.fixed = [(2.84 - b.left) * BEAT + t, 3 * BEAT]; return 'volley'; }
+  return b.mode;
+}
+export function poseArcher(f, b, now, dt, forms) {
+  if (b.form !== 'archer') return poseWild(f, b, dt, forms); if (f.s.garden || f.s.wild) { f.s.garden = f.s.wild = false; f.rig.rotation.y = 0; f.root.scale.x = 1; f.yaw = null; f.s.mode = ''; }
+  const o = f.s, d = min(dt, 0.1), walks = abs(b.speed) > 8, mode = doing(b, o, walks), first = !o.mode;
+  if (mode !== o.mode) { o.mode = mode; o.t = 0; o.length = max(0.1, b.mode === 'fallen' ? 2.4 : b.long || b.t); } else o.t += d;
+  if (o.fixed) [o.t, o.length] = o.fixed;
+  o.speed = abs(b.speed) * 0.05; o.run = b.step * 0.05; o.phase = b.phase; const from = bowAt(); o.aim = Math.atan2(from.y - (p.y - 20), max(30, abs(p.x - from.x))); // how far she aims up (+) or down (-)
+  const u = o.t / o.length, turn = u * 3; if (f.J.arrow) f.J.arrow.visible = mode === 'draw' ? u >= 0.55 : mode === 'volley' ? turn < 2.84 && turn % 1 >= 0.278 && turn % 1 < 0.84 : mode === 'rain' && u >= 0.43 && u < 0.77;
+  if (first) f.motion.reset(o);
+  f.motion.update(d, o);
+  const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - (mode === 'gallop' ? 0.12 : 0.34)); if (f.yaw === null) f.yaw = yaw; f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6)); f.root.rotation.y = f.yaw;
+  const life = b.mode === 'fallen' ? 0 : 1 - bossHurt(); for (const [n, at] of [['plate0', 0.67], ['plate1', 0.34]]) f.J[n]?.scale.setScalar(life > at ? 1 : 0.0001); // armour she loses on the way
+}
+// Parts 2 and 3 (view/forms3.js). In part 3 she is moved as if she always looked left; looking right is the mirror image, with the bow she holds.
+function poseWild(f, b, dt, forms) {
+  const o = f.s, d = min(dt, 0.1); if (b.form === 'stag' && !['ram', 'rise', 'burst'].includes(b.mode)) { o.mode = ''; return; } // inside the stag
+  const garden = sideOn(b), mode = b.mode === 'idle' ? 'roam' : b.mode, first = !o.mode || garden !== !!o.garden; o.wild = true; o.garden = garden; o.face = -1; o.mode = mode; o.phase = b.phase; o.hits = b.hits; o.left = b.left; o.length = mode === 'fallen' ? 4.35 : b.long || 1;
+  if (mode === 'fallen') o.t = o.was === 'fallen' ? o.t + d : 0; else o.t = max(0, b.long - b.t); o.was = mode; o.speed = mode === 'gallop' ? abs(b.speed) * 0.05 : 0; o.run = b.step * 0.05; o.aim = Math.atan2(-Math.sin(b.aim), abs(Math.cos(b.aim))); if (f.J.arrow) f.J.arrow.visible = false;
+  if (first) f.motion.reset(o); else f.motion.update(d, o);
+  if (garden) { f.root.rotation.y = 0; f.rig.rotation.y = -turned; f.root.scale.x = forms.turn(b, dt); f.yaw = b.face * turned; }
+  else { const yaw = b.face * turned; if (f.yaw === null) f.yaw = yaw; f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6)); f.rig.rotation.y = 0; f.root.scale.x = 1; f.root.rotation.y = f.yaw; }
+  for (const n of ['plate0', 'plate1']) f.J[n]?.scale.setScalar(b.mode === 'fallen' || bossHurt() >= (n === 'plate0' ? 0.33 : 0.66) ? 0.0001 : 1);
+}

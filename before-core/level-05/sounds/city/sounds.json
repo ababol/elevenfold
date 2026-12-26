@@ -1,0 +1,162 @@
+{
+ "version": 1,
+ "note": "The Eye and the travel portal, ElevenLabs, 2026-12-25.",
+ "groups": {
+  "eye": "The Eye on the last wall",
+  "gate": "The Glasshouse Door (travel portal)"
+ },
+ "pack": {
+  "eye-wake.mp3": [
+   0,
+   34734
+  ],
+  "eye-charge.mp3": [
+   34734,
+   22195
+  ],
+  "eye-beam.mp3": [
+   56929,
+   53960
+  ],
+  "eye-spent.mp3": [
+   110889,
+   25121
+  ],
+  "eye-refill.mp3": [
+   136010,
+   154688
+  ],
+  "eye-ready.mp3": [
+   290698,
+   29719
+  ],
+  "eye-dark.mp3": [
+   320417,
+   26793
+  ],
+  "gate-open.mp3": [
+   347210,
+   30610
+  ],
+  "gate-enter.mp3": [
+   377820,
+   23400
+  ],
+  "gate-arrive.mp3": [
+   401220,
+   20579
+  ]
+ },
+ "sounds": {
+  "eye-wake": {
+   "group": "eye",
+   "when": "The Eye opens",
+   "files": [
+    "eye-wake.mp3"
+   ],
+   "ms": [
+    2142
+   ],
+   "vary": 0.01
+  },
+  "eye-charge": {
+   "group": "eye",
+   "when": "It charges, 1.2 s",
+   "files": [
+    "eye-charge.mp3"
+   ],
+   "ms": [
+    1358
+   ],
+   "vary": 0.01
+  },
+  "eye-beam": {
+   "group": "eye",
+   "when": "Its beam, up to 3 s: stop it with the beam",
+   "files": [
+    "eye-beam.mp3"
+   ],
+   "ms": [
+    3343
+   ],
+   "vary": 0.01
+  },
+  "eye-spent": {
+   "group": "eye",
+   "when": "The beam ends, the visor shuts",
+   "files": [
+    "eye-spent.mp3"
+   ],
+   "ms": [
+    1541
+   ],
+   "vary": 0.01
+  },
+  "eye-refill": {
+   "group": "eye",
+   "when": "It recharges, about 10 s: stop it when it is ready or goes dark",
+   "files": [
+    "eye-refill.mp3"
+   ],
+   "ms": [
+    9639
+   ],
+   "vary": 0.01
+  },
+  "eye-ready": {
+   "group": "eye",
+   "when": "It can shoot again",
+   "files": [
+    "eye-ready.mp3"
+   ],
+   "ms": [
+    1828
+   ],
+   "vary": 0.01
+  },
+  "eye-dark": {
+   "group": "eye",
+   "when": "Its wall broke or a new one stands further out",
+   "files": [
+    "eye-dark.mp3"
+   ],
+   "ms": [
+    1645
+   ],
+   "vary": 0.01
+  },
+  "gate-open": {
+   "group": "gate",
+   "when": "The coin is paid: play at the start of the clip open",
+   "files": [
+    "gate-open.mp3"
+   ],
+   "ms": [
+    2000
+   ],
+   "vary": 0.02
+  },
+  "gate-enter": {
+   "group": "gate",
+   "when": "Sella goes through: play at the start of the clip travel, the rush is loudest with the white flash",
+   "files": [
+    "gate-enter.mp3"
+   ],
+   "ms": [
+    1400
+   ],
+   "vary": 0.02
+  },
+  "gate-arrive": {
+   "group": "gate",
+   "when": "She comes out on the other side: play at the start of the clip travel of the second door, the doors shut at about .5 s",
+   "files": [
+    "gate-arrive.mp3"
+   ],
+   "ms": [
+    1150
+   ],
+   "vary": 0.02
+  }
+ }
+}

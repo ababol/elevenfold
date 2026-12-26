@@ -1,0 +1,144 @@
+// Arrows, coins and prices, drawn on a flat canvas over the 3D picture. Units: the screen is always 360 high.
+import {X, Y} from './kit.js';
+import {views} from './view.js';
+const canvas = document.getElementById('hud'), g = canvas.getContext('2d'); let HIGH = 360, W = 640, k = 2;
+const UI = {ivory: '#f6efdb', dark: '#13202c'}, FONT = '"Nunito Sans", system-ui, sans-serif';
+export function sizeHud() { const b = canvas.parentElement, w = b.clientWidth || innerWidth, h = b.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2); canvas.width = w * r; canvas.height = h * r; k = Math.min(canvas.height / 360, canvas.width / 380); HIGH = canvas.height / k; W = canvas.width / k; /* never less than 380 wide: a phone held upright */ }
+addEventListener('resize', sizeHud); sizeHud();
+function text(s, x, y, size, align = 'left', color = '#fff8e0', edge = true, weight = 800) { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align; if (edge) { g.lineJoin = 'round'; g.lineWidth = Math.max(2, size * 0.24); g.strokeStyle = 'rgba(12,24,34,.85)'; g.strokeText(s, x, y); } g.fillStyle = color; g.fillText(s, x, y); }
+const round = (x, y, w, h, r, fill, line) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = 1; g.stroke(); } };
+const at = (x, y, z = 0) => { const q = views.project(X(x), Y(y), z); return q[2] && q[0] > -0.1 && q[0] < 1.1 && q[1] > -0.2 && q[1] < 1.2 ? [q[0] * W, q[1] * HIGH] : null; };
+const coin = (x, y, r, on = true) => { g.beginPath(); g.arc(x, y, r + 0.8, 0, 7); g.fillStyle = '#5a3a14'; g.fill(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = on ? '#ffc93c' : '#6d7f7c'; g.fill(); g.beginPath(); g.arc(x - r * 0.2, y - r * 0.2, r * 0.5, 0, 7); g.fillStyle = on ? '#fff0a8' : '#8b9b98'; g.fill(); };
+function arrow(x, y, on) { g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = UI.dark; g.lineWidth = 3.4; g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x, y - 6); g.stroke(); g.strokeStyle = '#fff3d8'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#dff6ff'; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 2.6, y - 4); g.lineTo(x - 2.6, y - 4); g.fill(); g.fillStyle = '#38c4b8'; g.fillRect(x - 2.2, y + 3, 4.4, 4); g.globalAlpha = 1; }
+// Arnaud, 2026-12-23: nothing on the screen but arrows and coins, the hearts at the top right, and a life bar above each enemy. Everything else is told by the world itself.
+// Only while you stand at something you can use: the key and its price. Gear also says what it does, in one line.
+function prompt() {
+  const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act) return; if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? 312) - 58, 0); if (!q) return;
+  const words = s.bag ? LOOT[s.bag.slot][s.bag.i][1] : ''; g.font = `800 11px ${FONT}`; const w = 15 + (words ? g.measureText(words).width + 6 : 0), x = clamp(q[0], w / 2 + 10, W - w / 2 - 10) - w / 2, y = q[1];
+  round(x, y - 11.5, 15, 15, 3, UI.ivory), text(keyName('KeyE'), x + 7.5, y, 11, 'center', '#14363a', false);
+  if (words) text(words, x + 21, y, 11);
+}
+// What is missing, as a small icon with a red cross (Arnaud, 2026-12-23; as in Kingdom Two Crowns): the town hall or a builder's hammer above a wall or tower, the Eye above a portal.
+function badge(x, y, what, cross, size = 1) {
+  g.save(); g.translate(x, y); g.scale(size, size); g.beginPath(); g.arc(0, 0, 11.5, 0, 7); g.fillStyle = 'rgba(16,30,40,.78)'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = '#f3d58a'; g.stroke(); g.fillStyle = g.strokeStyle = UI.ivory; g.lineJoin = g.lineCap = 'round';
+  if (what === 'hall') { // the main house and an arrow up: raise it (Arnaud, 2026-12-23: a house alone was not clear)
+    g.beginPath(); g.moveTo(-9, 0.6); g.lineTo(-3.2, -4.8); g.lineTo(2.6, 0.6); g.closePath(); g.fill(); g.fillRect(-7.2, 1, 8, 5); g.fillStyle = '#22343e'; g.fillRect(-4.3, 2.6, 2.2, 3.4);
+    g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(5.6, -7.6); g.lineTo(9.6, -2.6); g.lineTo(7.1, -2.6); g.lineTo(7.1, 5.6); g.lineTo(4.1, 5.6); g.lineTo(4.1, -2.6); g.lineTo(1.6, -2.6); g.closePath(); g.fill(); g.fillStyle = UI.ivory; }
+  else if (what === 'eye') { g.lineWidth = 1.7; g.beginPath(); g.moveTo(-8.4, 0); g.quadraticCurveTo(0, -8.4, 8.4, 0); g.quadraticCurveTo(0, 8.4, -8.4, 0); g.closePath(); g.stroke(); g.fillStyle = '#ffc24a'; g.beginPath(); g.arc(0, 0, 3.4, 0, 7); g.fill(); g.fillStyle = '#22343e'; g.beginPath(); g.arc(0, 0, 1.4, 0, 7); g.fill(); g.fillStyle = UI.ivory; }
+  else if (what === 'heart') { g.fillStyle = '#ff6b62'; g.beginPath(); g.moveTo(0, 6.4); g.bezierCurveTo(-11, -0.6, -5.4, -8.6, 0, -3.2); g.bezierCurveTo(5.4, -8.6, 11, -0.6, 0, 6.4); g.fill(); }
+  else if (what === 'siege') { // a bow on wheels with a big bolt
+    g.lineWidth = 1.7; g.beginPath(); g.arc(-3.4, -2, 6, -1.25, 1.25); g.stroke(); g.lineWidth = 0.9; g.beginPath(); g.moveTo(-1.5, -7.7); g.lineTo(-5.4, -2); g.lineTo(-1.5, 3.7); g.stroke(); g.lineWidth = 1.7; g.beginPath(); g.moveTo(-7, -2); g.lineTo(6, -2); g.stroke(); g.beginPath(); g.moveTo(9, -2); g.lineTo(5, -4.4); g.lineTo(5, 0.4); g.closePath(); g.fill();
+    g.lineWidth = 1.5; g.beginPath(); g.moveTo(-6, 0.4); g.lineTo(-6, 3.4); g.lineTo(3, 3.4); g.stroke(); for (const w of [-4.6, 2.4]) { g.beginPath(); g.arc(w, 5.4, 2.1, 0, 7); g.stroke(); } }
+  else if (what === 'bow') { g.rotate(-0.6); g.lineWidth = 1.8; g.beginPath(); g.arc(-2.6, 0, 7, -1.2, 1.2); g.stroke(); g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, -6.5); g.lineTo(-3.4, 0); g.lineTo(0, 6.5); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(-5, 0); g.lineTo(6.4, 0); g.stroke(); g.beginPath(); g.moveTo(9, 0); g.lineTo(5.4, -2.3); g.lineTo(5.4, 2.3); g.closePath(); g.fill(); g.rotate(0.6); }
+  else if (what === 'folk') { g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.moveTo(-5.4, 6.6); g.quadraticCurveTo(-5.2, 0.6, 0, 0.6); g.quadraticCurveTo(5.2, 0.6, 5.4, 6.6); g.closePath(); g.fill(); }
+  else if (what === 'wall') { g.fillRect(-6.6, -3.4, 13.2, 9); for (const x of [-6.6, -1.8, 3]) g.fillRect(x, -6.6, 3.6, 4); g.fillStyle = '#22343e'; g.beginPath(); g.arc(0, 2, 2, Math.PI, 0); g.fill(); g.fillRect(-2, 2, 4, 3.6); }
+  else { g.rotate(0.7); g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, -3); g.lineTo(0, 7); g.stroke(); g.fillRect(-5, -6.2, 10, 4.2); g.rotate(-0.7); }
+  if (cross) { g.translate(8, 7.5); g.beginPath(); g.arc(0, 0, 5.6, 0, 7); g.fillStyle = '#d8413f'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(16,30,40,.8)'; g.stroke(); g.lineWidth = 1.9; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(-2.1, -2.1); g.lineTo(2.1, 2.1); g.moveTo(2.1, -2.1); g.lineTo(-2.1, 2.1); g.stroke(); }
+  g.restore();
+}
+const above = (x, up = 12) => { const [high, z] = views.top(x), q = at(x, 312 - high * 20 - up, z) || at(x, 254, 0); return q && [clamp(q[0], 24, W - 24), clamp(q[1], 60, HIGH - 40)]; };
+const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(keyName('KeyE'), x, y + 4, 11, 'center', '#14363a', false); };
+// Never more than one icon at a place (Arnaud, 2026-12-23: "too complex, too much symbol"). The main house with its arrow has no cross. E below it: press to see where to go.
+function missing(s) { const q = above(s.x, 36); if (!q) return; badge(...q, s.lock, s.lock !== 'hall', 1.3); if (atBuilding(s)) holdKey(q[0], q[1] + 31, true); }
+// "Hold E": the ring round the key fills while you hold. Until then it shows by itself, again and again, how it is done.
+function holdKey(x, y, word) {
+  const on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); } x += dx;
+  g.beginPath(); g.arc(x, y, 11.5, 0, 7); g.fillStyle = 'rgba(16,30,40,.72)'; g.fill(); g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke();
+  if (show) { g.beginPath(); g.arc(x, y, 11.5, -Math.PI / 2, -Math.PI / 2 + show * Math.PI * 2); g.lineCap = 'round'; g.strokeStyle = '#ffd24a'; g.globalAlpha = on ? 1 : 0.75; g.stroke(); g.globalAlpha = 1; }
+  g.save(); g.translate(x, y + press * 0.6); g.scale(1 - press * 0.07, 1 - press * 0.07); round(-6.5, -6.5, 13, 13, 3, UI.ivory); text(keyName('KeyE'), 0, 3.8, 10, 'center', '#14363a', false); g.restore();
+}
+// While the eye is at the place you were sent to: the same icon above it, moving softly, and what it costs.
+function guided() {
+  const {t, go, stay, far} = guide, end = go + stay, veil = far ? Math.max(t < go ? t / go : 1 - (t - go) / 0.4, t < end ? 1 - (end - t) / go : 1 - (t - end) / go) : 0;
+  if (guide.cost && t > go * 0.8 && t < end) { const q = above(guide.x, 30); if (q) { const y = q[1] + Math.sin(now * 5) * 3; g.globalAlpha = clamp((t - go * 0.8) * 4, 0, 1); badge(q[0], y - 12, guide.what, false, 2); const s = String(guide.cost); coin(q[0] - 8, y + 24, 6); text(s, q[0] + 3, y + 29, 14, 'left'); g.globalAlpha = 1; } }
+  if (veil > 0) { g.fillStyle = `rgba(10,22,32,${clamp(veil, 0, 1)})`; g.fillRect(0, 0, W, HIGH); }
+}
+// Light over the picture while you step through a travel portal.
+function travel() { const v = tripVeil(); if (v > 0) { g.fillStyle = `rgba(255,246,218,${v})`; g.fillRect(0, 0, W, HIGH); } }
+// A heart above the priest while you are hurt; close to them the price takes its place.
+function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (q) badge(...q, 'heart', false, 1.2); }
+// Above an open portal: the Eye breaks it (Arnaud, 2026-12-25). The cross goes once the Eye is near enough, on a wall that stands. Below the icon, the life of the portal once it is hurt: one part for each beam.
+function portals() {
+  for (const r of rifts) { if (!r.open || Math.abs(r.x - p.x) > 460) continue; const q = at(r.x, 312 - 176, -1); if (!q) continue; const x = q[0], y = clamp(q[1], 62, HIGH - 60); badge(x, y, 'eye', !orbSees(r.x), 1.35); if (r.hp < r.max) lifeBar(x, y + 22, 56, 4.5, r.max, r.hp / r.max, r.hp / r.max); }
+}
+// Each morning: the day in Roman numerals, as in Kingdom Two Crowns (Arnaud, 2026-12-23).
+const roman = n => [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, c]) => { while (n >= v) { s += c; n -= v; } return s; }, ''), TITLE = 'Cinzel, Georgia, "Times New Roman", serif'; let told = null, since = 0, toldAt = 0; document.fonts?.load(`600 40px Cinzel`);
+function newDay() {
+  if (state !== 'play') return; const key = clock.day; if (told?.run !== run || told.day !== key) { told = {run, day: key}; since = 0; toldAt = now; }
+  since += clamp(now - toldAt, 0, 0.1); toldAt = now; const a = Math.min(clamp(since / 0.9, 0, 1), clamp((4.4 - since) / 1.1, 0, 1)); if (a <= 0) return;
+  const x = W / 2, y = 104, big = roman(key), draw = (s, size, dy) => { g.font = `600 ${size}px ${TITLE}`; g.lineJoin = 'round'; g.lineWidth = size * 0.13; g.strokeStyle = 'rgba(12,24,34,.5)'; g.strokeText(s, x, y + dy); g.fillStyle = '#fff6dc'; g.fillText(s, x, y + dy); return g.measureText(s).width; };
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; draw('Day', 17, -30); const w = draw(big, 46, 14) / 2 + 13, far = 54 * clamp(since / 1.4, 0, 1);
+  for (const s of [-1, 1]) { g.strokeStyle = 'rgba(12,24,34,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + s * w, y - 2); g.lineTo(x + s * (w + far), y - 2); g.stroke(); g.strokeStyle = '#f3d58a'; g.lineWidth = 1.3; g.stroke(); g.save(); g.translate(x + s * w, y - 2); g.rotate(Math.PI / 4); g.fillStyle = '#f3d58a'; g.fillRect(-2.2, -2.2, 4.4, 4.4); g.restore(); }
+  g.restore();
+}
+// The price: empty slots above the thing you buy. Every press of the key sends one coin from your hand into the next slot.
+// Not enough coins (Arnaud, 2026-12-23: "it should squeeze and make sound"): the slots and your purse are pressed together and spring back. no: 1 at the press, 0 when it is over.
+const squeeze = no => 1 - 0.34 * no * Math.sin((1 - no) * Math.PI * 3);
+// The price of the next wall is always there, even from far away (Arnaud, 2026-12-25).
+function nextWall() { const x = nextLine(); if (x === null || pay || jobAt('line' + town.walls.length) || Math.abs(x - p.x) < 34 || !at(x, 250, 0)) return; slotsOf({x, cost: TUNE.extend[town.walls.length], far: true}); }
+export const priceSigns = [], pen = {g, get W() { return W; }, get HIGH() { return HIGH; }, get k() { return k; }}; // where a price stands in this picture [left, top, right, bottom]: the elf keeps its words off it
+function slotsOf(s) {
+  const n = s.cost, inside = pay ? pay.coins : [], per = n > 10 ? Math.ceil(n / Math.ceil(n / 10)) : n, rows = Math.ceil(n / per), gap = 14, r = 5.6, [high, z] = s.top ? views.eyeTop() : views.top(s.x), q = at(s.top || s.x, 312 - high * 20 - 12, z) || at(s.x, 254, 0); if (!q) return;
+  const half = per * gap / 2, beside = s.top && q[1] < 48 + rows * gap ? half + 46 : 0 /* no room above the Eye: the price stands beside it, not on it */, cx = clamp(q[0] - beside, half + 34, W - half - 12), cy = clamp(q[1], 48 + rows * gap, HIGH - 40), no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no), dx = 0; priceSigns.push([cx - half - 28, cy - (rows - 1) * gap - 10, cx + half + 2, cy + 10]); g.save(); g.translate(cx, cy); g.scale(tight, 2 - tight); g.translate(-cx, -cy);
+  const place = i => { const row = Math.floor(i / per), wide = row < rows - 1 ? per : n - row * per; return [cx + dx + (i % per - (wide - 1) / 2) * gap, cy - (rows - 1 - row) * gap]; };
+  const first = place((rows - 1) * per); if (!s.far) round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory), text(keyName('KeyE'), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false);
+  for (let i = 0; i < n; i++) { const [x, y] = place(i); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = 'rgba(16,30,40,.62)'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = no > 0 ? '#ff8a7a' : '#f3d58a'; g.stroke(); }
+  const hand = at(p.x, p.y - 24, 0) || [cx, cy + 60];
+  for (let i = 0; i < inside.length; i++) { const [x, y] = place(i), t = Math.min(1, inside[i] / TUNE.coinFly), e = t * t * (3 - 2 * t), pop = t < 1 ? 0 : Math.max(0, 1 - (inside[i] - TUNE.coinFly) / 0.16); coin(hand[0] + (x - hand[0]) * e, hand[1] + (y - hand[1]) * e - Math.sin(t * Math.PI) * 16, r - 0.9 + pop * 2); }
+  g.restore();
+}
+// Life bars (Arnaud, 2026-12-23): a small one above every enemy, one part for each hit it can take, and a wide one above the boss.
+const lives = new Map(); let livesAt = 0; // enemy -> what its bar shows: `was` runs down slowly behind the real life, `up` lifts it off a neighbour's bar
+function lifeBar(x, y, w, h, parts, life, was, fade = 1) {
+  g.globalAlpha = fade; round(x - w / 2 - 1.3, y - 1.3, w + 2.6, h + 2.6, h / 2 + 1.3, 'rgba(16,26,36,.86)');
+  g.save(); g.beginPath(); g.roundRect(x - w / 2, y, w, h, h / 2); g.clip(); g.fillStyle = '#ffe9c2'; g.fillRect(x - w / 2, y, w * was, h); g.fillStyle = '#ef4b4b'; g.fillRect(x - w / 2, y, w * life, h); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x - w / 2, y, w * life, h * 0.35);
+  g.fillStyle = 'rgba(16,26,36,.86)'; for (let i = 1; i < parts; i++) g.fillRect(x - w / 2 + w * i / parts - 0.5, y, 1, h); g.restore(); g.globalAlpha = 1;
+}
+function enemyLives() {
+  const dt = clamp(now - livesAt, 0, 0.1), bars = []; livesAt = now;
+  for (const m of mobs) { const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
+  for (const [m, b] of lives) {
+    if (!mobs.includes(m) && (b.gone += dt || 0.001) > 0.3 || m.hp > 0 && !mobs.includes(m)) { lives.delete(m); continue; } // a beaten enemy's bar empties before it goes
+    const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: 13 + m.max * 2.8});
+  }
+  bars.sort((a, b) => a.x - b.x); // side by side enemies: the next bar moves up instead of covering its neighbour
+  bars.forEach((o, i) => {
+    let row = 0; while (row < 4 && bars.slice(Math.max(0, i - 8), i).some(n => n.x + n.w / 2 + 3 > o.x - o.w / 2 && Math.abs(n.goal - (o.y - row * 7)) < 6)) row++;
+    o.goal = o.y - row * 7; o.b.up += (row * 7 - o.b.up) * (1 - Math.exp(-dt * 12)); lifeBar(o.x, o.y - o.b.up, o.w, 3.4, o.m.max, o.life, o.b.was, 1 - o.b.gone / 0.3);
+  });
+}
+let bossWas = 1;
+function bossLife() {
+  if (boss.mode === 'roam' || boss.mode === 'fallen' && !(boss.crumble > 0) || Math.abs(boss.x - p.x) > 900) return; const life = 1 - bossHurt(), q = views.project(X(boss.x), Y(boss.y - GOLEM.top - 92), 0); bossWas = life === 1 ? 1 : Math.max(life, bossWas - 0.008);
+  if (!q[2] || q[0] < -0.15 || q[0] > 1.15) return; const y = Math.max(16, q[1] * HIGH), side = y < 40 ? 200 : 90; lifeBar(clamp(q[0] * W, side, W - side), y, 150, 6, TUNE.boss.hits.reduce((a, b) => a + b, 0), life, bossWas); // above its face, never over her or the hearts
+}
+// A coin rises above someone who has just earned one.
+function earned() { for (const f of [...folk, ...units]) if (f.earned > 0) { const q = at(f.x, (f.y ?? 312) - 50, f.job === 'farmer' ? -4.9 : f.lift > 0 ? -3.3 : -1); if (!q) continue; g.save(); g.globalAlpha = clamp(f.earned / 0.4, 0, 1); coin(q[0], q[1] - (1.1 - f.earned) * 12, 4.6); g.restore(); } }
+function counts() {
+  const n = Math.max(K.quiver, p.arrows), cx = 26 + n * 8.5; for (let i = 0; i < n; i++) arrow(17 + i * 8.5, 20, i < p.arrows); const no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no); g.save(); g.translate(cx + 8, 20); g.scale(tight, 2 - tight); g.translate(-cx - 8, -20); coin(cx, 19.5, 5); text(`${run.coins}`, cx + 9, 24, 13, 'left', no > 0 ? '#ff8a7a' : undefined); g.restore();
+}
+// Her hearts, at the top right. A lost one stays as an empty shape; it swells for a moment when it goes.
+let hpWas = 0, hpAt = 0;
+function heart(x, y, r, on, grow = 0) {
+  r *= 1 + grow * 0.5; g.beginPath(); g.moveTo(x, y + r * 0.95); g.bezierCurveTo(x - r * 1.75, y - r * 0.2, x - r * 0.85, y - r * 1.35, x, y - r * 0.42); g.bezierCurveTo(x + r * 0.85, y - r * 1.35, x + r * 1.75, y - r * 0.2, x, y + r * 0.95); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = UI.dark; g.stroke(); g.fillStyle = on ? '#ff5d5d' : grow > 0 ? '#fff' : 'rgba(40,58,70,.72)'; g.fill();
+  if (on) { g.beginPath(); g.ellipse(x - r * 0.52, y - r * 0.42, r * 0.26, r * 0.17, -0.7, 0, 7); g.fillStyle = '#ffd0c4'; g.fill(); }
+}
+function hearts() {
+  if (p.hp < hpWas) hpAt = performance.now(); hpWas = p.hp; const grow = Math.max(0, 1 - (performance.now() - hpAt) / 450), gap = 17, low = p.hp === 1 && K.maxHp > 1 ? 0.12 + 0.12 * Math.sin(performance.now() / 160) : 0;
+  for (let i = 0; i < K.maxHp; i++) heart(W - 18 - (K.maxHp - 1 - i) * gap, 19.5, 6.4, i < p.hp, i === p.hp ? grow : i === 0 ? low : 0);
+  if (p.shield) { g.beginPath(); g.arc(W - 18 - K.maxHp * gap, 19.5, 6, 0, 7); g.strokeStyle = UI.dark; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#ffd766'; g.lineWidth = 2; g.stroke(); }
+}
+// When she is hit, the edges of the picture turn red when she is hit, and stay a little red at the last heart.
+function wounds() {
+  const a = Math.max(p.hurt > 0 ? Math.min(1, p.hurt) * 0.55 : 0, p.hp <= 1 && K.maxHp > 1 ? 0.32 : 0); if (!a) return;
+  const v = g.createRadialGradient(W / 2, HIGH / 2, HIGH * 0.42, W / 2, HIGH / 2, W * 0.62); v.addColorStop(0, 'rgba(190,20,40,0)'); v.addColorStop(1, `rgba(190,20,40,${a})`); g.fillStyle = v; g.fillRect(0, 0, W, HIGH);
+}
+// What the elf says, drawn after all the rest.
+export function drawElf(elf) { if (!elf) return; g.setTransform(k, 0, 0, k, 0, 0); elf.draw(pen, (x, y, z) => { const q = views.project(x, y, z); return [q[0] * W, q[1] * HIGH]; }, priceSigns); g.setTransform(1, 0, 0, 1, 0, 0); }
+export function drawHud(show) {
+  priceSigns.length = 0;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); if (!show) return; g.setTransform(k, 0, 0, k, 0, 0);
+  if (state === 'ending') { if (ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text('You climbed to the next floor', 44, 160, 24); text('The tenth floor of the castle is waiting', 44, 184, 15); g.globalAlpha = 1; } return; }
+  if (state === 'won') return; wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); counts(); hearts(); return; } portals(); nextWall(); priest(); enemyLives(); bossLife(); } prompt(); counts(); hearts(); newDay();
+}

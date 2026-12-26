@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Moves of the Pruning Hand</title><style>body{margin:0;background:#223}</style>
+<script type="importmap">{"imports": {"three": "../vendor/three.module.min.js"}}</script>
+<script type="module">
+// Contact sheet of one move, or the move playing. preview.html?clip=slap  sheet: 6 pictures per phase, one row each phase.  &play=1 plays it in a loop.
+import * as T from 'three';
+import {GLTFLoader} from '../vendor/GLTFLoader.js';
+import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
+import {rig, sample, rest} from '../view/hand-rig.js';
+const Q = new URLSearchParams(location.search), clips = await (await fetch('boss-moves.json?' + Date.now())).json(), clip = clips[Q.get('clip') || 'slap'], COLS = +(Q.get('cols') || 6), W = 330, Hh = 260;
+const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), get = async n => { const root = (await L.loadAsync(`../aurora/${n}.glb`)).scene, J = {}; root.traverse(o => { if (o.name) J[o.name] = o; if (o.isMesh) o.material = new T.MeshStandardMaterial({color: o.material.color, vertexColors: true, roughness: 0.6, metalness: 0.1, emissive: /^glow/.test(o.material.name) ? '#ff9a20' : '#000'}); }); return {root, J}; };
+const H = await get('hand'), A = await get('arm'), pose = rig(T, H, A), scene = new T.Scene(), all = new T.Group(); scene.background = new T.Color('#8fa3b5'); scene.add(all, new T.HemisphereLight('#fff', '#667', 2.2)); all.add(H.root, A.root); const sun = new T.DirectionalLight('#fff', 2.4); sun.position.set(-4, 9, 8); scene.add(sun);
+const road = new T.Mesh(new T.BoxGeometry(60, 0.3, 4.6), new T.MeshStandardMaterial({color: '#a98a58'})); road.position.set(0, -0.15, 0); const hero = new T.Mesh(new T.CapsuleGeometry(0.28, 0.8, 4, 12), new T.MeshStandardMaterial({color: '#20b0a0'})); hero.position.set(-3.2, 0.7, 0.4); scene.add(road, hero);
+const cam = new T.PerspectiveCamera(30, W / Hh, 0.1, 200); cam.position.set(1, 4.6, 21); cam.lookAt(1, 4.3, 0); // as in the game: from the front, the boss is about two thirds of the picture high
+const R = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); document.body.append(R.domElement); R.setScissorTest(true);
+// In the game the slam also lifts the whole machine: launch and hang up in the air, drop falls 10 m. Shown here smaller, so that it stays in the picture.
+const lift = (n, t) => ({launch: 3 * t, hang: 3, drop: 3 * (1 - t * t)}[clip[n].phase] || 0);
+const draw = (n, t, x, y, w, h) => { pose(sample(clip, n, t)); all.position.y = lift(n, t); R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); R.render(scene, cam); };
+if (Q.get('play')) { R.setSize(1100, 760); const total = clip.reduce((s, c) => s + c.len, 0); R.setAnimationLoop(ms => { let t = ms / 1000 % (total + 0.6), n = 0; while (n < clip.length - 1 && t > clip[n].len) t -= clip[n++].len; draw(n, Math.min(1, t / clip[n].len), 0, 0, 1100, 760); }); }
+else { R.setSize(COLS * W, clip.length * Hh); clip.forEach((c, n) => { for (let i = 0; i < COLS; i++) draw(n, i / (COLS - 1), i * W, (clip.length - 1 - n) * Hh, W, Hh); }); }
+document.title = 'ready';
+</script>

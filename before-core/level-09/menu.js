@@ -1,0 +1,142 @@
+// The title and pause menu of the garden level, without its old pixel look. Two entries: Play or Resume, and Commands. Each title screen dresses it with its own logo, mark and title.css.
+const COMMANDS = [
+  {keys: ['KeyA', 'KeyD'], does: 'Move left and right'},
+  {keys: ['KeyA', 'KeyA'], or: ['KeyD', 'KeyD'], does: 'Tap twice to dodge'},
+  {keys: ['KeyW'], does: 'Jump, and again in the air'},
+  {keys: ['KeyS'], does: 'Catch or parry'},
+  {arrows: true, does: 'Aim and shoot, two at once for diagonals'},
+  {keys: ['KeyE'], does: 'Build, recruit, pick up gear'},
+  {keys: ['KeyE'], hold: true, does: 'At a building: see your town and what to do next'},
+  {keys: ['KeyC'], does: 'Change the camera'},
+  {keys: ['Escape'], does: 'Pause'},
+];
+const MENU_MUSIC = {file: 'music/menu.mp3', loop: 128, volume: 0.55}; // loop: length in seconds of its 48 bars
+
+export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}}) {
+  const stop = new AbortController(), opt = {signal: stop.signal};
+  const caps = {ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→', Escape: 'Esc'};
+  const cap = code => `<kbd data-key="${code}">${caps[code] || code.slice(3)}</kbd>`;
+  const row = c => `<dt>${c.arrows ? `<span class="arrows">${['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map(cap).join('')}</span>` : (c.hold ? 'Hold ' : '') + c.keys.map(cap).join('') + (c.or ? ' or ' + c.or.map(cap).join('') : '')}</dt><dd>${c.does}</dd>`;
+  const jumpRow = (name, list) => `<div class="jumps"><h3>${name}</h3><div>${list.map(j => `<button data-jump="${j.id}">${j.name}</button>`).join('')}</div></div>`; // only in the pause menu, and apart from the two entries of the player
+  root.tabIndex = -1;
+  root.innerHTML = `<h1 class="logo" aria-label="Elevenfold">${logo}</h1>
+    <div class="view" data-view="start"><button class="start">Press any key</button></div>
+    <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="commands">${mark}<span>Commands</span></button></nav><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
+    <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
+    <div class="view" data-view="dev"><section class="sheet" aria-label="Developer"><h2>Developer</h2>${[...new Set(jumps.map(j => j.group))].map(g => jumpRow(g, jumps.filter(j => j.group === g))).join('')}${jumpRow('Right now', helps)}<button class="back">Back</button></section></div>
+    <button class="dev-open" data-do="dev">Developer</button>
+    <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
+  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.dev-open')], spots = [...root.querySelectorAll('[data-view=dev] button')];
+  let mode = null, view = '', chosen = 0, busy = false, muted = false;
+  try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
+  $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+  /* ---------- music and sounds ---------- */
+  let audio, music, buffer, wanted = false, sleep, since = 0;
+  // Where the song is, in beats: 90 a minute, 4 to a bar, 48 bars. null while it can't be heard. Sella plays along with it on the title screen.
+  window.menuBeat = () => audio && buffer && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % buffer.loopEnd * 1.5 : null;
+  const file = fetch(MENU_MUSIC.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  file.catch(e => console.error('Menu music did not load', e));
+  function setUp() {
+    if (audio) return;
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    music = audio.createGain(); music.gain.value = 0; music.connect(audio.destination);
+    file.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
+      if (!audio || !b) return; // the menu was closed for good meanwhile
+      buffer = audio.createBufferSource(); buffer.buffer = b; buffer.loop = true; buffer.loopEnd = Math.min(MENU_MUSIC.loop, b.duration);
+      buffer.connect(music); buffer.start(); since = audio.currentTime; mix();
+    }).catch(e => console.error('Menu music did not start', e));
+  }
+  // Fades the music in with the menu and out with the game. It picks up where it left off.
+  function mix() {
+    if (!audio) return;
+    clearTimeout(sleep);
+    const on = wanted && !muted && !document.hidden, now = audio.currentTime;
+    music.gain.cancelScheduledValues(now); music.gain.setTargetAtTime(on ? MENU_MUSIC.volume : 0, now, on ? 0.35 : 0.15);
+    if (on) audio.resume().catch(() => {}); else sleep = setTimeout(() => audio.suspend(), 900);
+  }
+  function blip(from, to, time) {
+    if (!audio || muted || audio.state !== 'running') return;
+    const o = audio.createOscillator(), a = audio.createGain(), t = audio.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time);
+    a.gain.setValueAtTime(0.12, t); a.gain.exponentialRampToValueAtTime(0.0001, t + time); o.connect(a).connect(audio.destination); o.start(t); o.stop(t + time);
+  }
+  function mute(next) {
+    muted = next; $('.mute').setAttribute('aria-pressed', muted); try { localStorage.setItem('menu-muted', muted ? '1' : '0'); } catch {}
+    mix(); onMute?.(muted);
+  }
+
+  /* ---------- screens ---------- */
+  function show(next) {
+    view = next; root.dataset.view = next; for (const v of root.querySelectorAll('.view')) v.hidden = v.dataset.view !== next;
+    if (next === 'main') choose(chosen, true); else if (next === 'commands') $('[data-view=commands] .back').focus({preventScroll: true}); else if (next === 'dev') { $('[data-view=dev] .sheet').scrollTop = 0; spots[0].focus({preventScroll: true}); } else root.focus({preventScroll: true});
+  }
+  function choose(i, quiet) {
+    if (busy) return;
+    const n = mode === 'pause' && jumps.length ? items.length : items.length - 1; i = (i + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
+    items.forEach((b, n) => { b.classList.toggle('on', n === i); b.classList.remove('shot'); }); items[i].focus({preventScroll: true});
+  }
+  function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); }
+  // Choosing an entry shoots its arrow, then acts.
+  function fire(i) {
+    if (busy) return;
+    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) { root.dataset.leaving = ''; wanted = false; mix(); } on(plays ? 'play' : /commands|dev/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
+    setTimeout(() => {
+      busy = false; if (!mode) return;
+      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (mode === 'pause') onResume(); else onPlay();
+    }, plays ? leave * 1000 : 210);
+  }
+  function back() { on('back'); blip(700, 480, 0.07); show('main'); }
+
+  items.forEach((b, i) => { b.addEventListener('pointerenter', () => choose(i)); b.addEventListener('focus', () => i !== chosen && choose(i)); b.addEventListener('click', () => fire(i)); });
+  root.addEventListener('pointerdown', () => mode === 'title' && on('key'), opt);
+  $('[data-view=start]').addEventListener('click', begin);
+  for (const b of root.querySelectorAll('.back')) b.addEventListener('click', back);
+  $('[data-view=dev]').addEventListener('click', e => { const id = e.target.dataset?.jump; if (id && mode) { blip(900, 220, 0.12); onJump(id); } });
+  $('.mute').addEventListener('click', () => { if (view === 'start') begin(); mute(!muted); });
+  document.addEventListener('visibilitychange', mix, opt);
+
+  /* ---------- keyboard ---------- */
+  const relabel = (code, key) => { if (/^Key[WASDEC]$/.test(code) && /^\p{L}$/u.test(key)) root.querySelectorAll(`[data-key=${code}]`).forEach(k => k.textContent = key.toUpperCase()); };
+  // Keys go by position, so an AZERTY keyboard shows and plays ZQSD.
+  try { navigator.keyboard?.getLayoutMap?.().then(m => m.forEach((key, code) => relabel(code, key)), () => {}); } catch {}
+  const light = (code, on) => root.querySelectorAll(`[data-key=${code}]`).forEach(k => k.classList.toggle('on', on));
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    relabel(e.code, e.key);
+    if (!mode) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Tab') return;
+    if (/^F\d/.test(e.key)) return;
+    e.preventDefault(); if (e.repeat) return; if (mode === 'title') on('key');
+    if (view === 'start') { if (!/^(Shift|Control|Alt|Meta|Escape|CapsLock)/.test(e.key)) begin(); return; }
+    if (e.key.toLowerCase() === 'm') return mute(!muted);
+    const press = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
+    if (press && document.activeElement === $('.mute')) return mute(!muted);
+    if (view === 'commands') { if (e.code === 'Escape' || press || e.code === 'Backspace') back(); else if (/^(Key|Arrow)/.test(e.code)) light(e.code, true); return; }
+    if (view === 'dev') { // left and right along the row, up and down to the nearest one in the next row
+      if (e.code === 'Escape' || e.code === 'Backspace') return back(); const at = Math.max(0, spots.indexOf(document.activeElement));
+      if (press || e.code === 'KeyE') return spots[at].click();
+      const r = spots.map(b => b.getBoundingClientRect()), mid = q => q.left + q.width / 2, go = {ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1}[e.code], down = {ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1}[e.code]; let to = at;
+      if (go) to = (at + go + spots.length) % spots.length;
+      else if (down) { const rows = r.map((q, i) => [i, (q.top - r[at].top) * down]).filter(q => q[1] > 4), next = Math.min(...rows.map(q => q[1])); if (rows.length) to = rows.filter(q => q[1] < next + 4).sort((a, b) => Math.abs(mid(r[a[0]]) - mid(r[at])) - Math.abs(mid(r[b[0]]) - mid(r[at])))[0][0]; }
+      if (to !== at) { blip(520, 700, 0.06); spots[to].focus(); } return;
+    }
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') choose(chosen - 1);
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') choose(chosen + 1);
+    else if (press || e.code === 'KeyE') fire(chosen);
+    else if (e.code === 'Escape' && mode === 'pause') fire(0);
+  }, {capture: true, ...opt});
+  addEventListener('keyup', e => { if (/^(Key|Arrow)/.test(e.code)) light(e.code, false); }, opt);
+
+  mute(muted);
+  return {
+    get mode() { return mode; }, begin, show, choose, fire,
+    end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
+    open(next) {
+      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; items[0].querySelector('span').textContent = next === 'pause' ? 'Resume' : 'Play'; chosen = 0; busy = false;
+      wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
+    },
+    close() { mode = null; root.hidden = true; wanted = false; mix(); document.activeElement?.blur(); },
+  };
+}

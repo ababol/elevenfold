@@ -1,0 +1,33 @@
+// Loads the garden's models. Each file holds up to three meshes, solid, leaf and glass, in versions 0 (near), 1 and 2 (far).
+import * as T from 'three';
+import {GLTFLoader} from '../vendor/GLTFLoader.js';
+import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
+import {solid, leaves, glass} from './mat.js';
+export const M = {}, PARTS = ['solid', 'leaf', 'glass'];
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+export async function load(names, base = '', onPart = () => {}) {
+  await Promise.all(names.map(async name => {
+    if (M[name]) return onPart(name); const r = await fetch(`${base}models/${name}.glb`); if (!r.ok) throw Error(`${name}: ${r.status}`);
+    const g = await loader.parseAsync(await r.arrayBuffer(), ''), m = {name, solid: [], leaf: [], glass: [], joints: (g.scene.userData.joints || g.scenes[0].userData.joints || []).map(j => ({name: j[0], parent: j[1], at: j.slice(2)}))};
+    for (const j of m.joints) { const p = m.joints.find(q => q.name === j.parent); j.world = p ? p.world.map((v, i) => v + j.at[i]) : [...j.at]; }
+    g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const [, part, n] = o.name.match(/^([a-z]+)(\d)/), q = o.geometry; q.applyMatrix4(o.matrixWorld);
+      if (m.joints.length > 1) { const kj = q.attributes._kj, si = new Uint8Array(kj.count * 4), sw = new Uint8Array(kj.count * 4); for (let i = 0; i < kj.count; i++) { si[i * 4] = Math.round(kj.getY(i)); sw[i * 4] = 255; } q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); }
+      q.computeBoundingSphere(); q.computeBoundingBox(); m[part][+n] = q; });
+    for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; }); /* what the water mirrors, view/world.js */ M[name] = m; onPart(name);
+  })); return M;
+}
+export const MAT = {}; export const mats = () => Object.assign(MAT, MAT.solid ? {} : {solid: solid(), leaf: leaves(), glass: glass(), depthLeaf: null});
+// A thing that stands still: shares geometry and materials with every other one.
+export function still(name, lod = 0, o = {}) { const g = new T.Group(); mats(); for (const p of PARTS) { const q = M[name][p][Math.min(lod, M[name][p].length - 1)]; if (!q) continue; const m = new T.Mesh(q, o[p] || MAT[p]); m.castShadow = p !== 'glass' && o.shadow !== false; m.receiveShadow = p !== 'glass'; m.name = p; g.add(m); } g.userData.model = name; return g; }
+// One that moves by its joints, with its own flash and warning colour.
+export function figure(name, lod = 0) {
+  const src = M[name], J = {}, joints = src.joints, bones = joints.map(j => { const b = new T.Bone(); b.position.set(...j.at); b.name = j.name; J[j.name] = b; return b; }), root = new T.Group(), rig = new T.Group(), flash = {value: new T.Vector4(1, 1, 1, 0)}, hot = {value: 0}, meshes = [], fade = {value: 0}, tough = {value: 0}, edge = {value: 0}, hurt = {value: 0};
+  joints.forEach((j, i) => (j.parent ? J[j.parent] : rig).add(bones[i])); root.add(rig); rig.updateMatrixWorld(true); const skel = new T.Skeleton(bones);
+  for (const p of PARTS) { const q = src[p][Math.min(lod, src[p].length - 1)]; if (!q) continue; const mat = {solid, leaf: leaves, glass}[p](p === 'leaf' ? {still: true} : p === 'solid' ? {fades: true} : {}); mat.uniforms2.uFlash = flash; mat.uniforms2.uHot = hot; mat.uniforms2.uFade = fade; mat.uniforms2.uTough = tough; mat.uniforms2.uEdge = edge; if (mat.uniforms2.uHurt) mat.uniforms2.uHurt = hurt; const m = new T.SkinnedMesh(q, mat); m.bind(skel, new T.Matrix4()); m.castShadow = p !== 'glass'; m.receiveShadow = p !== 'glass'; m.frustumCulled = false; m.name = p; rig.add(m); meshes.push(m); }
+  return {root, rig, mesh: meshes[0], meshes, J, joints, flash: flash.value, hot, fade, tough, edge, hurt, yaw: 0, model: name, lod: n => { for (const m of meshes) m.geometry = src[m.name][Math.min(n, src[m.name].length - 1)]; }};
+}
+// Many of the same, for woods and meadows.
+export function many(name, list, lod = 0, o = {}) { const g = new T.Group(), D = new T.Object3D(); mats(); for (const p of PARTS) { const q = M[name][p][Math.min(lod, M[name][p].length - 1)]; if (!q) continue; const m = new T.InstancedMesh(q, o[p] || MAT[p], Math.max(1, o.max || list.length)); list.forEach((e, i) => { D.position.set(e.x, e.y || 0, e.z); D.rotation.set(e.tilt || 0, e.turn || 0, 0); D.scale.set(e.s ?? 1, (e.s ?? 1) * (e.tall ?? 1), e.s ?? 1); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); m.count = list.length; m.castShadow = p !== 'glass' && !!o.shadow; m.receiveShadow = p !== 'glass'; if (list.length && !o.wide) m.computeBoundingSphere(); else m.frustumCulled = false; g.add(m); } return g; }
+// Changes how fine a still thing is drawn: 0 near, 1 and 2 far.
+export function relod(g, n) { if (g.userData.lod === n) return; g.userData.lod = n; const src = M[g.userData.model]; for (const m of g.children) if (src[m.name]) m.geometry = src[m.name][Math.min(n, src[m.name].length - 1)]; }
+export const have = name => !!M[name];

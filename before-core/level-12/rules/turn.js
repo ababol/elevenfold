@@ -1,0 +1,122 @@
+// Elevenfold, level 12: the three forms of the dragon (Arnaud, 2026-12-24: "final level mechanic should be crazy, same the boss should have multiple phase and transform").
+// The Long Comet: glass (rules/orbit.js), then the Sun Lion, which folds the night over to burning noon, then the Eclipse, for which the road curls up into a tiny round planet.
+// Only the dragon changes the sky. Jumping through a ring did it too at first; Arnaud, 2026-12-24, 17:42 UTC: "i dont understand the portal thing, like the day night thing wtf". So rings only hold arrows.
+// Loaded after orbit.js. It wraps functions of game.js and orbit.js; the view reads `other`.
+const OTHER = {fold: 0.64, slow: 0.2, moon: 720, girth: 810, from: ARENA, far: 24300, curl: 2.4}; // far: the planet lies this far out on the road (30 times round it), so the town and its people stay where they are; slow: how slowly she hangs in the air while the world folds. girth: once round the planet, three star bowls of 270
+const FORM = {change: [0, 0, 3.4, 5.2], cold: 4.6, heart: 31, stare: 2.7, breath: 2.3, chase: 330, jaw: 34, nape: 34};
+const blink = then => { other.blink = {t: 0, then}; }; // the same fold, but it opens on the round road
+let other = null; LEVEL.bossParts = [2, 3, 4]; LEVEL.bossHits = 9; // hits for each form. They were 4, 4 and 6 (Arnaud, 2026-12-24, 23:42 UTC: "every boss should have 1/3 less life its too hard")
+const freshWorld = () => { other = {noon: 0, to: null, t: 0, hold: false, curl: 0, round: false, dark: 0, moved: other?.moved || 0, /* counted on: the camera follows its changes */ told: {}, blink: null, globe: false, far: 0}; }; freshWorld();
+GROUND.w = 1e6; { const max = WORLD.max; Object.defineProperty(WORLD, 'max', {get: () => other.far ? 9e5 : max}); }
+// Stairs of light and what waits on them.
+const STAIRS = [[2250, -1], [3080, 1], [4190, 1]].flatMap(([x, d]) => [[70, 226, 110], [190, 148, 90], [300, 70, 110]].map(([a, y, w], i) => ({x: d > 0 ? x + a : x - a - w, y, w, h: 8, light: i})));
+CHESTS.push({x: 1895, y: 70, q: 1, coins: 6}, {x: 3435, y: 70, q: 1, coins: 8}, {x: 4545, y: 70, q: 2, coins: 11});
+for (const k of ['fold', 'unfold', 'ignite', 'cool', 'swallow', 'inhale', 'crack', 'shell']) sfx[k] ??= () => {}; // the real sounds are in sound.js
+Object.defineProperty(TUNE, 'gravity', {get: () => other.round ? OTHER.moon : 900});
+/* ---------- the fold ---------- */
+const folding = () => other.to !== null ? Math.abs(1 - 2 * other.t / OTHER.fold) : other.blink ? Math.abs(1 - 2 * other.blink.t / OTHER.fold) : 1; // 1: open, 0: flat
+function turnTo(side) { const o = other; if (o.to !== null || o.noon === side) return false; o.to = side; o.t = 0; (side ? sfx.fold : sfx.unfold)(); if (!calm) shake = Math.max(shake, 4); return true; }
+function turned() { const o = other; o.noon = o.to; buildLand(); if (o.noon && !o.told.noon) { o.told.noon = true; say(p.x, p.y - 62, 'It sets the sky on fire!', '#ffd766'); } }
+{ const was = {step, buildLand, reset: LEVEL.reset, tick: LEVEL.step, fly: LEVEL.fly, goalText, calmBoss, stepBoss, hitCore, arrowMeetsBoss, bossFalls, stepLoose};
+  LEVEL.reset = () => { freshWorld(); was.reset(); };
+  step = dt => { const o = other; if (state === 'play' && !guide && !(freeze > 0) && o.to !== null) { o.t += dt; if (o.t >= OTHER.fold / 2 && o.noon !== o.to) turned(); if (o.t >= OTHER.fold) o.to = null; dt *= OTHER.slow; }
+    else if (state === 'play' && o.blink) { const b = o.blink; b.t += dt; if (b.then && b.t >= OTHER.fold / 2) { b.then(); b.then = null; } if (b.t >= OTHER.fold) o.blink = null; } was.step(dt); };
+  buildLand = () => { was.buildLand(); if (!other.round) land.push(...STAIRS); };
+  LEVEL.step = dt => { was.tick(dt); const o = other;
+    if (o.round) for (const g of rings) if (g.boss) { g.home ??= g.x; g.x = nearRound(g.home); }
+    const want = o.round ? 1 : 0; if (o.globe) o.curl = toward(o.curl, want, dt / OTHER.curl); if (o.globe && !want && !o.curl && !o.blink) blink(() => { o.globe = false; comeHome(); }); if (o.far) for (const u of [...units, ...folk, ...mobs]) if (u.x < 1e4) u.x = Math.min(u.x, ARENA); /* who stayed behind waits there */ if (!o.globe) for (const g of rings) if (g.home !== undefined) { g.x = g.home; delete g.home; } };
+  goalText = () => !awake() || boss.phase === 1 ? was.goalText() : boss.phase === 3 ? 'Shoot away from it: your arrow flies round the world' : boss.mode === 'cold' ? 'Shoot its heart now' : 'Dodge until it is out of breath';
+  calmBoss = x => { was.calmBoss(x); if (other.hold || other.round) { const n = other.noon; other.hold = other.round = false; other.dark = 0; if (n) turnTo(0); } };
+  stepBoss = dt => { const b = boss; if (b.phase === 1 || b.mode === 'roam' || b.mode === 'fallen') return was.stepBoss(dt); (b.phase === 2 ? stepWyrm : stepEclipse)(dt); };
+  hitCore = a => { const b = boss, T = TUNE.boss; if (b.phase === 1 && b.hits + 1 < LEVEL.bossParts[0]) return was.hitCore(a);
+    b.hits++; b.taken++; b.flash = 0.4; b.shut = 0.14; b.reel = 0; sfx.kill(); sfx.caught(); hit(0.12, 8); burst(a.x, a.y, ['#ffcb71', '#fff', '#ff8a3d'], 34, 220); if (b.taken >= T.perPass) b.shut = 9;
+    if (b.hits < LEVEL.bossParts[b.phase - 1]) return; b.hits = 0; waves = []; rocks = []; flames = []; shots = shots.filter(s => s.ally); for (const g of rings) g.call = 0; if (b.phase === 3) return bossFalls(); newForm(b.phase + 1); };
+  arrowMeetsBoss = a => boss.phase === 1 || boss.mode === 'roam' ? was.arrowMeetsBoss(a) : boss.mode === 'fallen' ? false : boss.phase === 2 ? arrowMeetsWyrm(a) : arrowMeetsEclipse(a);
+  bossFalls = () => { other.round = other.hold = false; other.dark = 0; was.bossFalls(); };
+  LEVEL.fly = (a, dt) => !other.round ? was.fly(a, dt) : flyRound(a, dt);
+  stepLoose = dt => { was.stepLoose(dt); if (other.round) goRound(); };
+}
+/* ---------- a new form ---------- */
+// It flies to where one sees the sun and bites. The picture says where that is (other.sun, in pixels of the road).
+const upToTheSun = () => { const s = other.sun || {x: p.x - 150, y: 60}, x = inland(clamp(s.x, p.x - 300, p.x + 300)), y = clamp(s.y, 40, 130); return [[x + (boss.x > x ? 90 : -90), y + 46, 420], [x + (boss.x > x ? 34 : -34), y, 240], [x + (boss.x > x ? 14 : -14), y - 4, 30]]; };
+function newForm(n) {
+  const b = boss; b.phase = n; b.hits = b.taken = 0; b.mode = 'change'; b.t = b.long = FORM.change[n]; b.shut = 9; b.turn = 0; b.arm = true; b.way = null; b.jaw = 0; b.ring = null; p.hp = Math.min(K.maxHp, p.hp + 2); p.safe = Math.max(p.safe, 1);
+  for (const g of rings) g.call = 0; for (const m of [...mobs]) if (Math.abs(m.x - p.x) < 900) { m.mode = 'flee'; m.gone = true; } if (n === 3) { mobs = mobs.filter(m => Math.abs(m.x - p.x) > 900); }
+  const d = Math.sign(p.x - b.x) || 1; setWay(n === 2 ? [[inland(b.x + d * 60), 96, 150], [inland(b.x + d * 110), 84, 40]] : upToTheSun()); (sfx.roar || sfx.horn)(); if (!calm) shake = 8;
+}
+function stepChange(dt) { // 2: its glass bursts from inside and the world folds to noon. 3: it climbs up, swallows the sun, and the road curls round
+  const b = boss, k = 1 - b.t / b.long; flyOn(dt); b.change = k;
+  if (b.phase === 2) { if (k > 0.45 && !other.hold) { other.hold = true; sfx.shell(); hit(0.1, 10); for (let i = 0; i < b.track.length; i += 6) { shatter(b.track[i].x, b.track[i].y, 7); burst(b.track[i].x, b.track[i].y, ['#fff', '#7ee7ff', '#ffb03d'], 5, 170); } turnTo(1); } }
+  else { if (k > 0.34) other.dark = Math.min(1, other.dark + dt / 0.5); if (k > 0.34 && !b.ate) { b.ate = true; sfx.swallow(); hit(0.12, 10); burst(b.x, b.y, ['#fff', '#ffcb71', '#ff8a3d', '#b48aff'], 60, 300); if (!calm) shake = 12; } if (k > 0.44 && !other.round && !other.blink) { blink(() => { if (boss !== b || b.mode === 'fallen') return; other.round = other.globe = true; carry(OTHER.far); buildLand(); goRound(); }); say(p.x, p.y - 62, 'It curls up the world!', '#ff9ec4'); } }
+  if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; b.shut = 0; }
+}
+const spitAt = (n, fan, v, kind) => { const b = boss, a = Math.atan2(p.y - 20 - b.y, p.x - b.x); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * fan; shots.push({x: b.x + Math.cos(w) * 24, y: b.y + Math.sin(w) * 24, vx: Math.cos(w) * v, vy: Math.sin(w) * v, a: w, sting: true, star: true, strong: true, sun: kind, wall: 0}); } tone(700, 300, 0.14, 'triangle', 0.05); };
+const bites = (r = 30) => { const b = boss; if (p.dodge > 0 || Math.hypot(p.x - b.x, p.y - 18 - b.y) > r) return; if (p.catching > 0 && b.mode === 'low') { p.catching = 0; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); p.safe = Math.max(p.safe, 0.5); } else hurtPlayer(b.x); };
+const calls = dt => { const b = boss, T = TUNE.boss; if ((b.call -= dt) > 0) return; b.call = T.calls[b.phase - 1] + 2; if (mobs.filter(m => Math.abs(m.x - p.x) < 900).length < 1) { spawnMob(pick(['pup', 'midge']), p.x + pick([-300, 300]), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#ffcb71'], 14, 110); } };
+/* ---------- form 2: the Sun Lion ---------- */
+// Too hot to hurt: arrows burn up and come back. After every two attacks it is out of fire: it drops to the road in front of her, panting, its heart open. Two arrows a time.
+function goCold() { const b = boss, d = Math.sign(b.x - p.x) || 1, x = inland(p.x + d * 135), side = Math.abs(x - p.x) < 100 ? -d : d; b.mode = 'cold'; b.t = FORM.cold; b.taken = 0; b.shut = 0; b.jaw = 0; b.dirX = -side; sfx.cool(); shots = shots.filter(s => s.ally); rocks = []; flames = []; for (const a of arrows) if (['stuck', 'orbit', 'loose'].includes(a.mode)) comeBack(a); /* every arrow is back in time for the opening */ setWay([[inland(p.x + side * 330), 170, 640], [inland(p.x + side * 240), 262, 600], [inland(p.x + side * 145), 270, 480]]); say(b.x, b.y - 60, 'Out of fire! Shoot its heart!', '#ffcb71'); }
+const heartOf = b => b.heart || b; // where the picture shows the open chest, if it says so
+function arrowMeetsWyrm(a) {
+  const b = boss, cold = b.mode === 'cold' && b.shut <= 0, h = heartOf(b); if (a.age < 0.02 || Math.abs(a.x - b.x) > 460) return false;
+  if (cold && Math.hypot(a.x - h.x, a.y - h.y) < FORM.heart) { hitCore(a); a.gone = true; return true; }
+  const t = b.track; let on = Math.hypot(a.x - b.x, a.y - b.y) < 24; for (let i = 6; !on && i < Math.min(80, t.length); i += 5) on = Math.hypot(a.x - t[i].x, a.y - t[i].y) < 11; if (!on || b.mode === 'cold') return false; // cold: the body lets it through to the heart
+  burst(a.x, a.y, ['#ffb03d', '#ff7a3d', '#fff3c0'], 8, 90); sfx.block(); if (a.ghost) a.gone = true; else comeBack(a); return true;
+}
+function stepWyrm(dt) {
+  const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); trail(); if (b.mode === 'change') return stepChange(dt);
+  b.away = Math.abs(p.x - COMET.mid) > 780 ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Long Comet lost sight of you'); return calmBoss(); }
+  if (b.mode !== 'cold') calls(dt); const there = flyOn(dt);
+  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.3; } }
+  else if (b.mode === 'cold') { if (there && b.dirX) b.face = b.dirX; if (b.t <= 0 || b.taken >= T.perPass && b.t < FORM.cold - 1.6) { sfx.ignite(); b.mode = 'roar'; b.t = 1.2; b.shut = 0; b.taken = 0; p.safe = Math.max(p.safe, 0.7); const d = Math.sign(b.x - p.x) || 1; setWay([[inland(b.x + d * 60), 170, 260], [inland(b.x + d * 20), 92, 240]]); } }
+  else if (b.mode === 'idle') {
+    if (there) { const d = Math.sign(p.x - b.x) || 1; setWay([[inland(b.x + d * 110), 96 + Math.random() * 30, 130], [inland(b.x + d * 20), 84, 100]]); }
+    if (b.t <= 0) { b.turn++; if (b.turn % 3 === 2) goCold(); else { const k = Math.random(), d = Math.sign(p.x - b.x) || 1; if (k < 0.36) { b.mode = 'starWarn'; b.t = T.starWarn; b.thrown = 0; b.jaw = T.starWarn + 0.9; setWay([[inland(p.x - d * 190), 150, 320], [inland(p.x - d * 180), 158, 40]]); } else if (k < 0.68) { b.mode = 'fallWarn'; b.t = T.fallWarn; setWay([[inland(p.x), 60, 340], [inland(p.x + b.face * 150), 84, 220]]); } else lowPass(); } } }
+  else if (b.mode === 'starWarn') { if (b.t <= 0 && there) { spitAt(3, 0.24, 215, 1); b.t = 0.55; if (++b.thrown >= 2) { b.mode = 'idle'; b.t = T.gap[1] + 0.4; } } }
+  else if (b.mode === 'fallWarn') { if (b.t <= 0) { for (let i = 0, n = 5; i < n; i++) { const goal = inland(p.x + (i - (n - 1) / 2) * 74), t = 1.2 + i * 0.07, y = 30; rocks.push({fire: true, x: goal - b.face * 40, y, goal, vx: b.face * 40 / t, vy: (300 - y - 0.5 * T.rockGravity * t * t) / t}); } b.mode = 'idle'; b.t = T.gap[1] + 1; } }
+  else if (b.mode === 'lowWarn') { if (b.t <= 0 && there) { b.mode = 'low'; const d = b.dirX, v = T.low[1]; setWay([[inland(b.x + d * 90), 284, v], [inland(b.x + d * 480), 284, v], [inland(b.x + d * 600), 200, v * 0.8], [inland(b.x + d * 590), 100, 240]]); (sfx.rush || sfx.swish)(); } }
+  else if (b.mode === 'low') { if (there) { b.mode = 'idle'; b.t = T.gap[1]; } }
+  if (b.mode === 'low') { bites(); for (const u of targets()) if (Math.hypot(u.x - b.x, u.y - 18 - b.y) < 28) hurtUnit(u); }
+}
+/* ---------- form 3: the Eclipse, on a planet of 810 pixels ---------- */
+// It hangs before you and stares: shoot the other way, the arrow flies round the world and meets the back of its neck. Or shoot into its mouth while it breathes in.
+const nearRound = x => { const G = OTHER.girth; return x - Math.round((x - p.x) / G) * G; };
+// To the planet and back: the whole fight moves along the road, unseen, while the world is folded flat. Everything within sight of her comes along, except who stands up on a wall.
+function carry(by) {
+  const o = other, b = boss, was = p.x, takes = q => Math.abs(q.x - was) < 900 && !(q.lift > 9); o.far += by; o.moved += by; p.x += by; cam += by; b.x += by; for (const t of [...b.track, ...b.way || []]) t.x += by; if (b.home) b.home += by;
+  for (const l of [mobs, units, folk, arrows, shots, rocks, waves, coins, bags, flames, embers, bits]) for (const q of l) if (by > 0 ? takes(q) : q.x > 1e4) { q.x += by; if (q.goal !== undefined && isFinite(q.goal)) q.goal += by; if (q.from !== undefined && isFinite(q.from)) q.from += by; }
+  if (gate) { gate.x += by; gate.foot += by; for (const s of gate.steps) s.x += by; }
+}
+function comeHome() { // back to the same place of the round road, at that turn of it where the way out has room
+  if (!other.far) return; const G = OTHER.girth, at = (gate?.x ?? p.x) - OTHER.far, turns = Math.ceil((5100 - at) / G); carry(-OTHER.far + turns * G); other.far = 0; buildLand();
+}
+function goRound() { // everything stays on the turn nearest to her, and she on the same stretch of road
+  const G = OTHER.girth, b = boss, from = OTHER.from + other.far, lap = p.x < from ? G : p.x >= from + G ? -G : 0;
+  if (lap) { other.moved += lap; p.x += lap; cam += lap; for (const l of [mobs, units, folk, arrows, shots, rocks, waves, coins, bags, flames, embers, bits]) for (const o of l) if (Math.abs(o.x - p.x + lap) < 1300) { o.x += lap; if (o.goal !== undefined && isFinite(o.goal)) o.goal += lap; if (o.from !== undefined && isFinite(o.from)) o.from += lap; } b.x += lap; for (const t of b.track) t.x += lap; for (const t of b.way || []) t.x += lap; }
+  for (const l of [mobs, arrows, shots, rocks, coins, bags, flames, units, folk]) for (const o of l) if (o.mode !== 'orbit' && Math.abs(o.x - p.x) < 1300) { const x = nearRound(o.x); if (x !== o.x) { if (o.goal !== undefined && isFinite(o.goal)) o.goal += x - o.x; o.x = x; } }
+  const s = nearRound(b.x) - b.x; if (s) { b.x += s; for (const t of b.track) t.x += s; for (const t of b.way || []) t.x += s; }
+}
+function flyRound(a, dt) { // the ground falls away under an arrow as fast as the arrow falls: it circles the planet
+  if (a.ghost && a.age > 1.2) { a.gone = true; return true; } a.lap = (a.lap || 0) + Math.abs(a.vx) * dt; if (Math.abs(a.vy) < Math.abs(a.vx) * 0.2) a.vy = toward(a.vy, 0, 500 * dt); else a.vy += (a.age > 0.3 ? 420 : 0) * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.a = Math.atan2(a.vy, a.vx);
+  for (const g of rings) if (g.boss && Math.abs(a.x - g.x) < 6 && Math.abs(a.y - ringY(g)) < ringR(g)) g.flash = 0.7;
+  if (a.age > 0.5 && Math.abs(a.x - p.x) < 14 && Math.abs(a.y - p.y + 20) < 34) { a.gone = true; if (!a.ghost) p.arrows++; sfx.pick(); burst(a.x, a.y, ['#e1faff', '#ffd766'], 6, 70); return true; } // once round the world, back in her hand
+  if (a.age > 4) comeBack(a); return true;
+}
+function arrowMeetsEclipse(a) {
+  const b = boss, d = Math.hypot(a.x - b.x, (a.y - b.y) * (a.y > b.y ? 0.6 : 1)); if (a.age < 0.02 || b.mode === 'change' || d > 60) return false; const behind = a.vx * b.face > 0;
+  if (b.mode === 'stare' && b.shut <= 0 && behind && d < FORM.nape) { hitCore(a); a.gone = true; return true; }
+  if (b.mode === 'inhale' && b.shut <= 0 && !behind && d < FORM.jaw) { hitCore(a); a.gone = true; return true; }
+  if (d > 24) return false; if (['stare', 'inhale'].includes(b.mode) && b.taken > 0) { comeBack(a); return true; } // too soon after the first one: it isn't lost
+  sfx.block(); burst(a.x, a.y, ['#ff9ec4', '#fff'], 6, 90); if (a.ghost) a.gone = true; else comeBack(a); if (b.mode === 'stare' && !behind && !other.told.nape) { other.told.nape = true; say(p.x, p.y - 62, 'Shoot the other way, round the world!', '#ffd766'); } return true;
+}
+function stepEclipse(dt) {
+  const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); trail(); if (b.mode === 'change') return stepChange(dt);
+  calls(dt); const side = Math.sign(b.x - p.x) || 1;
+  const drift = (x, y, v, k = 5) => { const dx = x - b.x, dy = y - b.y; b.vx = toward(b.vx, clamp(dx * k, -v, v), 1500 * dt); b.vy = toward(b.vy, clamp(dy * k, -v, v), 1500 * dt); b.x += b.vx * dt; b.y += b.vy * dt; b.v = Math.hypot(b.vx, b.vy); return Math.hypot(dx, dy); };
+  if (b.mode === 'idle') { if (b.t > 0.9) drift(b.x + b.face * 90, 120, 200); else drift(p.x + side * 330, 170, 420); if (b.t <= 0) { b.mode = 'stare'; b.t = FORM.stare - b.hits * 0.12; b.taken = 0; b.shut = 0; b.side = side; if (!other.told.stare) { other.told.stare = true; b.t += 1.2; say(p.x, p.y - 62, 'Shoot the other way, round the world!', '#ffd766'); } } }
+  else if (b.mode === 'stare') { drift(p.x + b.side * 132, 250, 420); b.face = -Math.sign(b.x - p.x) || b.face; if (b.taken >= T.perPass) b.t = Math.min(b.t, 0.5); if (b.t <= 0) { b.turn++; b.taken = 0; b.shut = 0; const k = b.turn % 3; if (k === 1) { b.mode = 'low'; b.lap = 0; b.dirX = b.face; (sfx.rush || sfx.swish)(); } else if (k === 2) { b.mode = 'inhale'; b.t = FORM.breath; b.jaw = FORM.breath; b.long = b.t; b.shut = 0.35; sfx.inhale(); } else { b.mode = 'starWarn'; b.t = 0.8; b.jaw = 1.6; b.thrown = 0; } } }
+  else if (b.mode === 'low') { b.vx = toward(b.vx, b.dirX * (FORM.chase + b.hits * 12), 1400 * dt); b.vy = clamp((288 - b.y) * 6, -200, 200); b.x += b.vx * dt; b.y += b.vy * dt; b.v = Math.abs(b.vx); b.lap += Math.abs(b.vx) * dt; if (b.lap > OTHER.girth * 1.7) { b.mode = 'idle'; b.t = 1; } } // almost twice round the world, close behind you
+  else if (b.mode === 'inhale') { drift(p.x + b.side * clamp(60 + b.t * 60, 70, 190), 270, 160); b.face = -Math.sign(b.x - p.x) || b.face; const pull = 95; if (p.dodge <= 0) p.x += Math.sign(b.x - p.x) * pull * dt; if (b.taken >= T.perPass || b.t <= 0) { if (b.taken < T.perPass) spitAt(3, 0.34, 260, 2); b.mode = 'idle'; b.t = 1; b.jaw = 0; } }
+  else if (b.mode === 'starWarn') { drift(p.x + b.side * 190, 210, 260); b.face = -Math.sign(b.x - p.x) || b.face; if (b.t <= 0) { for (const v of [250, -250]) shots.push({x: b.x + Math.sign(v) * 24, y: b.thrown % 2 ? 262 : 296, vx: v, vy: 0, a: v > 0 ? 0 : Math.PI, sting: true, star: true, strong: true, sun: 2, wall: 0}); tone(700, 300, 0.14, 'triangle', 0.05); b.t = 0.75; if (++b.thrown >= 3) { b.mode = 'idle'; b.t = 1.3; } } } // black stars that circle the planet both ways
+  if (['low', 'inhale'].includes(b.mode)) bites(b.mode === 'low' ? 30 : 22);
+}
