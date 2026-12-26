@@ -31,19 +31,79 @@ export function partLeaves(model) {
     const rib=joints.find(j=>j.name==='rib'+side+i);
     joints.push({...rib,name:'beech'+side+i});
   }
+  const chest=joints.find(j=>j.name==='chest');
+  const onChest=joints.map(j=>j===chest || j.parent==='chest' && j.name.startsWith('mesh_'));
+  for (const side of sides) joints.push({name:'door'+side,parent:'chest',at:[0,0,0],world:chest.world});
   for(let i=0;i<idx.count;i+=3) {
     const a=idx.getX(i);
-    if(!onBack[skinIndex.getX(a)] || i+5>=idx.count) continue;
+    const j=skinIndex.getX(a);
+    if(!(onBack[j] || onChest[j]) || i+5>=idx.count) continue;
     if(idx.getX(i+1)!==a+1 || idx.getX(i+2)!==a+2 || idx.getX(i+3)!==a ||
        idx.getX(i+4)!==a+2 || idx.getX(i+5)!==a+3) continue;
     if(uses[a]+uses[a+1]+uses[a+2]+uses[a+3]!==6) continue;
     // Leave the planks and the gold edging on the backbone.
     if(v.fromBufferAttribute(position,a).distanceTo(d.fromBufferAttribute(position,a+2))>.55) continue;
     const x=v.x+d.x, z=(v.z+d.z)*.5;
-    const socket=first+(x>0?0:3)+(z< -1.6?0:z<.94?1:2);
+    const socket=first+(onChest[j] ? (x>0?6:7) : (x>0?0:3)+(z< -1.6?0:z<.94?1:2));
     for(let k=a;k<a+4;k++) skinIndex.setX(k,socket);
     i+=3;
   }
+}
+
+// Each corner carries two arrival times, a second turn on the road
+// and the shade of its underside. Change only the lit vertex colour,
+// before the normal daylight, shadow and ink passes. The stage prepares
+// this material along with the rest of the stag before the fight.
+function amber(f) {
+  const {geometry:g,material:m}=f.mesh, {position,skinIndex,color}=g.attributes;
+  const cues=new T.BufferAttribute(new Float32Array(position.count*4),4);
+  const names=f.joints.map(j=>j.name.startsWith('mesh_')?j.parent:j.name);
+  for(let i=0;i<position.count;i++) {
+    const name=names[skinIndex.getX(i)], z=position.getZ(i), y=position.getY(i);
+    const flank=name.startsWith('beech') || name.startsWith('rib');
+    const door=name.startsWith('door');
+    let arrival, shed, road=10;
+    if(name.startsWith('hind')) {
+      arrival=1.27+.092*y;
+      shed=2.40-.048*y;
+    } else if(name.startsWith('fore')) {
+      arrival=2.1+.066*y+.09*(z-3);
+      shed=2.16-.07*y;
+    } else if(name==='neck') {
+      arrival=2.71+.128*(y-8);
+      shed=1.31-.093*(y-8);
+    } else if(door || name==='chest') {
+      arrival=2.56+.147*(z-3)+.102*(y-7);
+      shed=1.38-.086*(y-7)-.055*(z-3);
+      if(door) road=(name==='doorL'?2.62:2.71)+.047*(y-7);
+    } else if(flank || name==='body' || name.startsWith('tail')) {
+      arrival=2.18+.119*z+.024*(y-7);
+      shed=1.73-.1*z-.043*(y-7);
+      // Once grounded, turn the wave back towards the grip (+Z).
+      if(flank) road=2.49+.054*z+.036*(y-7);
+    } else continue;
+    const red=color.getX(i);
+    const variation=.068*Math.sin(z*4+y*2.7)+.035*Math.sin(y*8-z*3);
+    cues.setXYZW(i,arrival+variation,shed-variation,road+variation,min(1,.34+min(.28,red*1.7)+.4*Math.abs(Math.sin(z*5.5-y*3))));
+  }
+  g.setAttribute('leafCue',cues);
+  const before=m.onBeforeCompile, time={value:0};
+  m.customProgramCacheKey=()=> 'hunt-beech';
+  m.onBeforeCompile=(shader,renderer)=>{
+    before.call(m,shader,renderer);
+    shader.uniforms.uLeafTime=time;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+      attribute vec4 leafCue;
+      uniform float uLeafTime;`).replace('#include <color_vertex>',`#include <color_vertex>
+      if (uLeafTime != 0. && leafCue.w > 0.) {
+        float gap = uLeafTime > 0. ? abs(uLeafTime-leafCue.x)
+          : min(abs(uLeafTime+leafCue.y),abs(uLeafTime+leafCue.z));
+        float peel = 1.-smoothstep(.024,.292,gap);
+        vec3 gold = mix(vec3(1.16,.19,.012),vec3(2.18,1.66,.25),leafCue.w);
+        vColor.rgb = mix(vColor.rgb,gold*leafCue.w,peel);
+      }`);
+  };
+  return time;
 }
 
 // Pose banks are built in the first quiet frame. Keep an extra slot for
@@ -132,7 +192,7 @@ function roots(A,S,t,fold) {
   }
 }
 function mantle(A,S,t,fold,release=false) {
-  const bulk=mix(1,.58,fold);
+  const bulk=mix(1,.65,fold);
   const back=S.body, front=S.chest;
   back.p.lerp(A.rump.p,fold); front.p.lerp(A.body.p,fold);
   back.r.slerp(A.rump.r,fold); front.r.slerp(A.body.r,fold);
@@ -222,6 +282,7 @@ function index(a) {
   }
   if (J.chest) {
     J.ribs=sides.flatMap(s=>[1,2,3].map(i=>J['rib'+s+i]));
+    J.doors=[J.doorL,J.doorR];
     J.panels=sides.flatMap(s=>[1,2,3].map(i=>J['beech'+s+i]));
     J.mane=[J.mane1,J.mane2,J.mane3];
     J.steps=sides.map(s=>[1,2,3].map(i=>J['steps'+s+i]));
@@ -244,7 +305,7 @@ function sections(f,a) {
     do i+=3; while(i<idx.count && byJoint[joints.getX(idx.getX(i))]===n);
     const name=n.o.name;
     const rank=/bow|guard|fork|string|arrow|Foot/.test(name)?0:/Shin|Hock|Thigh/.test(name)?1:
-      /body|rump|rib|beech|tail|plate/.test(name)?2:/neck|chest|arm|torso|shoulder|hand|fore|skirt/.test(name)?3:
+      /body|rump|rib|beech|tail|plate/.test(name)?2:/neck|chest|door|arm|torso|shoulder|hand|fore|skirt/.test(name)?3:
       /antler|steps|tine/.test(name)?5:4;
     runs.push({n,from,to:i,rank});
   }
@@ -297,41 +358,73 @@ function copper(f,a) {
     }
   };
 }
-// The bays that were the chest and ribs peel off in two lanes. Lead
-// with the breast, then fold those ribs over the hand, lowest first.
-function petals(A,S,t,face) {
-  const grip=A.handL.p;
-  for (let i=0;i<6;i++) {
-    const n=S.ribs[i], side=i<3?1:-1, rank=2-i%3, k=t-.175*rank-(i>=3?.13:0);
-    const open=ease(k,.67,1.44), travel=ease(k,1.07,2.42), arc=4*travel*(1-travel);
-    n.p.lerp(grip,travel);
-    n.p.x+=side*(open*(1-travel)*2.56+arc*1.33);
-    n.p.y+=open*(1-travel)*1.03+travel*(rank*1.67-.73)+arc*(rank-1.6);
-    n.p.z+=1.32*arc+travel*(.74+.44*rank);
-    n.r.multiply(q.setFromAxisAngle(v.set(0,0,1),side*(1.9*open-.74*travel)));
-    size(n,(1+.11*open)*(1-ease(k,2.19,2.7)));
+// Keep the full breast until its two leafy halves swing wide. The
+// lower edges fold down first, landing either side of the front paws.
+function doors(A,S,t) {
+  const breast=S.chest;
+  for(let i=0;i<2;i++) {
+    const n=S.doors[i], side=i?-1:1, k=t-i*.095;
+    const swing=ease(k,.85,1.76), drop=ease(k,1.56,2.15);
+    n.p.copy(breast.p);
+    n.p.x+=side*1.23*swing;
+    n.p.z+=side*3.13*swing;
+    n.p.y-=1.16*swing;
+    n.r.copy(breast.r).multiply(q.setFromAxisAngle(up,-1.21*swing));
+    n.s.copy(breast.s);
+    n.s.y*=1-.17*swing;
+    n.p.y=mix(n.p.y,1.05,drop);
+    n.s.y*=1-.64*drop;
+    n.r.slerp(identity,drop);
+    const glide=ease(k,2.06,2.71), climb=ease(k,2.45,3.02);
+    n.p.z=mix(n.p.z,5.08,glide);
+    n.p.x=mix(n.p.x,A.handL.p.x,glide);
+    n.p.y+=climb*3.8;
+    size(n,1-ease(k,2.65,3.05));
   }
-  const front=S.chest, slide=ease(t,1.12,2.37);
-  front.p.lerp(grip,slide);
-  front.p.z+=1.23*slide; front.p.y-=.55*slide;
-  front.p.x+=face*1.27*slide*(1-slide);
-  hinge(front,-.37*slide);
-  size(front,1-ease(t,2.23,2.81));
-  const rear=S.body, spread=pulse(t,.82,1.96,2.85);
+  size(breast,1-ease(t,1.01,1.94));
+}
+function petals(A,S,t,face) {
+  for (let i=0;i<6;i++) {
+    const n=S.ribs[i], side=i<3?1:-1, rank=2-i%3, k=t-.106*rank-(i>=3?.073:0);
+    const open=ease(k,.93,1.62), drop=ease(k,1.59,2.09);
+    n.p.x+=side*1.71*open;
+    n.p.y+=.68*open;
+    n.p.z-=(.69+rank*1.24)*open;
+    n.r.multiply(q.setFromAxisAngle(v.set(0,0,1),side*1.39*open));
+    n.p.y=mix(n.p.y,1.41,drop);
+    n.r.slerp(identity,drop);
+    n.s.y*=1-.57*drop;
+    n.s.z*=1+.51*drop;
+    const glide=ease(k,2.04,2.8), climb=ease(k,2.52,2.91);
+    n.p.z=mix(n.p.z,5.13,glide);
+    n.p.x=mix(n.p.x,A.handL.p.x,glide);
+    n.p.y+=climb*(3.28+rank);
+    n.s.y+=.33*climb;
+    size(n,1-ease(k,2.62,2.91));
+  }
+  const rear=S.body, spread=pulse(t,.96,1.93,2.81);
   rear.p.z-=1.87*spread; rear.p.x+=face*1.15*spread;
   hinge(rear,-.76*spread);
-  S.tail1.p.z-=1.87*spread; S.tail2.p.z-=1.87*spread;
+  // Keep the brush tucked into the last pair of ribs on the way down.
+  const tuck=ease(t,1.74,2.29);
+  v.lerpVectors(S.ribs[0].p,S.ribs[3].p,.5);
+  d.subVectors(S.tail2.p,S.tail1.p);
+  S.tail1.p.z-=1.87*spread;
+  S.tail1.p.lerp(v,tuck);
+  S.tail2.p.copy(S.tail1.p).addScaledVector(d,1-tuck);
+  size(S.tail1,1-tuck); size(S.tail2,1-tuck);
 }
 // Bring whole panels around the flanks. Contract the leaf clusters
 // towards the ribs as they leave the spine so each stays a dense shape.
 function foliage(S,t,release) {
   for (let i=0;i<6;i++) {
     const n=S.panels[i], rib=S.ribs[i], back=S.body;
-    const k=release ? t-.175*(2-i%3)-(i>=3?.13:0) : t-.178*(i%3)-.105*(i>=3);
-    const open=release ? ease(k,.67,1.58) : 1-ease(k,1.41,2.38);
+    const k=release ? t-.106*(2-i%3)-(i>=3?.073:0) : t-.178*(i%3)-.105*(i>=3);
+    const open=release ? ease(k,.93,1.64) : 1-ease(k,1.41,2.38);
     n.p.copy(n.o.position).multiply(back.s).applyQuaternion(back.r).add(back.p).lerp(rib.p,open);
+    if (!release) n.p.y+=1.17*pulse(k,1.24,1.9,2.49);
     n.r.copy(back.r).slerp(rib.r,open);
-    n.s.copy(back.s).lerp(v.copy(rib.s).multiplyScalar(release?.62:.73),open);
+    n.s.copy(back.s).lerp(v.copy(rib.s).multiplyScalar(release?.85:.73),open);
   }
 }
 function mirror(a) {
@@ -345,24 +438,25 @@ const bays=Array.from({length:8},(_,i)=>'limb'+(i+1));
 function bowPose(bow,b) {
   // Seat every new bay on the previous tip, then let its curvature
   // take the load. The lower return continues beneath the road.
-  const t=b.long-b.t, o=bow.motion.reset(bowRest);
+  // Let the first leaves reach the grip before the bow takes root.
+  const t=b.long-b.t-.28, o=bow.motion.reset(bowRest);
   for(let i=0;i<2;i++) {
     const J=bow.limbs[i].J;
     let parent=1;
     for(let j=0;j<8;j++) {
-      const n=J[bays[j]], k=t-(i?.09:.18)*j;
+      const n=J[bays[j]], k=t-(i?.08:.15)*j;
       const grown=max(.0001,ease(k,0,.63));
       n.scale.setScalar(grown/parent);
       n.rotation.z+=(i?-.16:.25)*pulse(k,0,.27,.79);
       parent=grown;
     }
   }
-  o.wine=ease(t,1.75,2.71);
+  o.wine=ease(b.long-b.t,1.75,2.71);
   return o;
 }
 
 export function makeChange(forms) {
-  let clipHer,clipStag,dye,stagHit,bowed,spring,proud,wear;
+  let clipHer,clipStag,dye,band,stagHit,bowed,spring,proud,wear;
   let her,stag,a,s,A,S,hit,low,idle,open,active=0;
   const base=M(), unit=M();
   function prepare(f) {
@@ -371,10 +465,10 @@ export function makeChange(forms) {
     wear=.55*(LEVEL.hits[0]+LEVEL.hits[1])/LEVEL.hits.reduce((a,b)=>a+b,0);
     a=read(her,bank(her)); s=read(stag,bank(stag));
     A=index(a); S=index(s);
-    clipHer=sections(her,a); clipStag=sections(stag,s); dye=copper(her,a);
+    clipHer=sections(her,a); clipStag=sections(stag,s); dye=copper(her,a); band=amber(stag);
     hit=bank(her);
     open=sample(her,'open',1);
-    low=sample(her,'kneel',1.22);
+    low=sample(her,'kneel',.81);
     spring=sample(her,'grow',0,true);
     proud=sample(her,'roam',0,true);
     stagHit=bank(stag);
@@ -384,7 +478,7 @@ export function makeChange(forms) {
   }
   function clear(b) {
     if (!active) return;
-    clipHer(true); clipStag(true); dye(0);
+    clipHer(true); clipStag(true); dye(0); band.value=0;
     for (const n of a.list) n.o.matrixAutoUpdate=true;
     for (const n of s.list) n.o.matrixAutoUpdate=true;
     blend(her,open,open,0); blend(stag,idle,idle,0);
@@ -418,7 +512,7 @@ export function makeChange(forms) {
     stag.shine=stag.shines.value=stagHit.shine*(1-ease(t,0,.36));
     stag.glow.visible=t<.36; stag.glow.scale.setScalar(5*stag.shine);
     blend(stag,stagHit,bowed,ease(t,.03,.77));
-    blend(her,spring,proud,ease(t,2.13,3.98));
+    blend(her,spring,proud,.79*ease(t,1.19,2.32)+.21*ease(t,2.32,3.98));
     her.J.body.position.y+=.16*pulse(t,3.12,3.77,4.36);
     her.J.head.rotation.x-=.21*pulse(t,2.47,3.65,4.58);
     her.J.arrow.visible=her.J.bow.visible=her.J.plate0.visible=her.J.plate1.visible=false;
@@ -430,12 +524,13 @@ export function makeChange(forms) {
     const tilt=PI/2-YAW;
     resolve(a,base.makeRotationY(tilt)); resolve(s,unit);
     if (b.face>0) mirror(a);
-    const fold=ease(t,.25,2.05);
+    const fold=.39*ease(t,.29,1.77)+.61*ease(t,1.49,2.45);
     const horns=4.8-3.17*ease(t,.02,2.56);
-    const trunk=3.12-2.27*ease(t,.8,3.22);
-    const paws=2.84-2.53*ease(t,.65,3.18);
+    const trunk=3.12-2.27*ease(t,1.07,3.23);
+    const paws=2.84-2.53*ease(t,.89,3.18);
     roots(A,S,paws,fold);
     mantle(A,S,trunk,fold,true);
+    doors(A,S,t);
     petals(A,S,t,b.face);
     foliage(S,t,true);
     crown(A,S,horns,fold,true);
@@ -450,7 +545,7 @@ export function makeChange(forms) {
     if (b.face>0) mirror(a);
     q.setFromAxisAngle(up,-tilt);
     for(const n of a.list) { n.p.applyQuaternion(q); n.r.premultiply(q); }
-    write(a); write(s); dye(paws); clipHer(); clipStag();
+    write(a); write(s); dye(paws); band.value=-t; clipHer(); clipStag();
   }
   function pose(b) {
     if (active && active!==b.phase) clear(b);
@@ -463,7 +558,7 @@ export function makeChange(forms) {
       active=2;
     }
     const turn=b.face*PI/2, yaw=mix(hit.yaw,turn,ease(t,.06,1.64));
-    const stretch=ease(t,1.66,4.04)+.042*pulse(t,3.54,4.05,4.67);
+    const stretch=.29*ease(t,1.07,2.29)+.71*ease(t,1.88,4.04)+.042*pulse(t,3.54,4.05,4.67);
     const depth=-1.2*ease(t,1.4,3.85);
     stag.root.position.copy(her.root.position); stag.root.position.z=her.root.position.z=depth;
     stag.root.rotation.y=turn; her.root.rotation.y=yaw; her.rig.rotation.y=0; her.root.scale.x=1;
@@ -487,11 +582,12 @@ export function makeChange(forms) {
     resolve(a,base.makeRotationY(yaw-turn)); resolve(s,unit);
     roots(A,S,t,1-stretch);
     mantle(A,S,t,1-stretch);
+    doors(A,S,0);
     foliage(S,t,false);
     crown(A,S,t,1-stretch);
     q.setFromAxisAngle(up,turn-yaw);
     for(const n of a.list) { n.p.applyQuaternion(q); n.r.premultiply(q); }
-    write(a); write(s); dye(t); clipHer(); clipStag();
+    write(a); write(s); dye(t); band.value=t; clipHer(); clipStag();
   }
   return {prepare,clear,pose,bowPose};
 }
