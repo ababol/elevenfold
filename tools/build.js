@@ -3,7 +3,7 @@
 //   node tools/build.js 01 [02 ...] | all  [--out DIR]
 // A level never replaces a file of the core: if both have the same path, the build stops.
 'use strict';
-const fs = require('fs'), path = require('path'), names = require('./names.js'), root = path.join(__dirname, '..');
+const {createHash} = require('crypto'), fs = require('fs'), path = require('path'), names = require('./names.js'), root = path.join(__dirname, '..');
 const args = process.argv.slice(2), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
 const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile() && f.name !== '.DS_Store').map(f => path.relative(dir, path.join(f.parentPath ?? f.path, f.name)));
 const NOT = new Set(['level.json', 'README.md']), core = path.join(root, 'core'), coreFiles = files(core);
@@ -19,7 +19,8 @@ function build(n) {
   const put = (from, f) => { const p = path.join(to, f); fs.mkdirSync(path.dirname(p), {recursive: true}); try { fs.linkSync(path.join(from, f), p); } catch { fs.copyFileSync(path.join(from, f), p); } }; // a link where the disk allows it: 100 MB of models are not copied for every level
   for (const f of coreFiles) if (f !== 'index.html') put(core, f); for (const f of ownFiles) put(own, f);
   fs.writeFileSync(path.join(to, 'index.html'), page);
-  fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify(names([...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => fs.readFileSync(path.join(to, m[1]), 'utf8'))))};\n`);
+  const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
+  fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version})};\n`);
   console.log(`level ${n}: ${coreFiles.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}`);
 }
 const list = args[0] === 'all' ? fs.readdirSync(path.join(root, 'levels')).filter(d => /^\d\d$/.test(d)).sort() : args;

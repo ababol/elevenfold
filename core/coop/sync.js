@@ -33,7 +33,7 @@ const createSync = ({me, send, drift = () => {}}) => {
     for (const l of late.filter(l => l.tick <= got)) l.run(); late = late.filter(l => l.tick > got);
     if (theirs && theirs[0] <= got && marks.has(theirs[0])) { const [t, h] = theirs; theirs = null; if (marks.get(t) !== h) drift(t); }
     const keep = saves.filter(s => s.tick <= got + 1).at(-1)?.tick ?? 0; saves = saves.filter(s => s.tick >= keep); known = known.filter(k => k.tick > got - 24); for (const [i, until] of [[you, keep], [me, Math.min(keep, acked)]]) for (const t of keys[i].keys()) if (t < until) keys[i].delete(t);
-    if (stop) { owed = 0; return 0; }
+    if (stop) { owed = ahead = 0; heard = null; return 0; }
     if (heard) { const there = heard.t + (clock() - heard.at + trip_ / 2) / 1000 / STEP; ahead += (tick - there - ahead) * 0.08; } const pace = 1 - clamp(ahead / 90, -0.35, 0.35); owed = Math.min(owed + dt * pace, 0.25);
     let n = 0; while (owed >= STEP) { if (tick - got > MOST) { owed = 0; waits++; break; } owed -= STEP; one(true); n++; }
     return n;

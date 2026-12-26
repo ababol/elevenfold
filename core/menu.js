@@ -12,7 +12,7 @@ const COMMANDS = [
 ];
 const MENU_MUSIC = {file: 'music/menu.mp3', loop: 128, volume: 0.55}; // loop: length in seconds of its 48 bars
 
-export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}}) {
+export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}, two = null}) {
   const stop = new AbortController(), opt = {signal: stop.signal};
   const caps = {ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→', Escape: 'Esc'};
   const cap = code => `<kbd data-key="${code}">${caps[code] || code.slice(3)}</kbd>`;
@@ -21,13 +21,14 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   root.tabIndex = -1;
   root.innerHTML = `<h1 class="logo" aria-label="Elevenfold">${logo}</h1>
     <div class="view" data-view="start"><button class="start">Press any key</button></div>
-    <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="commands">${mark}<span>Commands</span></button></nav><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
+    <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
     <div class="view" data-view="dev"><section class="sheet" aria-label="Developer"><h2>Developer</h2>${[...new Set(jumps.map(j => j.group))].map(g => jumpRow(g, jumps.filter(j => j.group === g))).join('')}${jumpRow('Right now', helps)}<button class="back">Back</button></section></div>
+    <div class="view" data-view="card"><section class="sheet" aria-live="polite"></section></div>
     <button class="dev-open" data-do="dev">Developer</button>
     <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
-  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.dev-open')], spots = [...root.querySelectorAll('[data-view=dev] button')];
-  let mode = null, view = '', chosen = 0, busy = false, muted = false;
+  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.dev-open')], devSpots = [...root.querySelectorAll('[data-view=dev] button')];
+  let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false;
   try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
 
@@ -69,21 +70,21 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   /* ---------- screens ---------- */
   function show(next) {
     view = next; root.dataset.view = next; for (const v of root.querySelectorAll('.view')) v.hidden = v.dataset.view !== next;
-    if (next === 'main') choose(chosen, true); else if (next === 'commands') $('[data-view=commands] .back').focus({preventScroll: true}); else if (next === 'dev') { $('[data-view=dev] .sheet').scrollTop = 0; spots[0].focus({preventScroll: true}); } else root.focus({preventScroll: true});
+    if (next === 'main') choose(chosen, true); else if (next === 'commands') $('[data-view=commands] .back').focus({preventScroll: true}); else if (next === 'dev') { $('[data-view=dev] .sheet').scrollTop = 0; devSpots[0].focus({preventScroll: true}); } else if (next === 'card') ($('.link') ? $('.view[data-view=card] .go') : spots2[0])?.focus({preventScroll: true}); else root.focus({preventScroll: true});
   }
   function choose(i, quiet) {
     if (busy) return;
-    const n = mode === 'pause' && jumps.length ? items.length : items.length - 1; i = (i + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
+    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : d !== 'two' || mode === 'title' || two.on(); }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
     items.forEach((b, n) => { b.classList.toggle('on', n === i); b.classList.remove('shot'); }); items[i].focus({preventScroll: true});
   }
-  function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); }
+  function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); if (two?.first()) two.open(); }
   // Choosing an entry shoots its arrow, then acts.
   function fire(i) {
     if (busy) return;
-    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) { root.dataset.leaving = ''; wanted = false; mix(); } on(plays ? 'play' : /commands|dev/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
+    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) { root.dataset.leaving = ''; wanted = false; mix(); } on(plays ? 'play' : /commands|dev|two/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
     setTimeout(() => {
       busy = false; if (!mode) return;
-      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (mode === 'pause') onResume(); else onPlay();
+      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') two.open(); else if (mode === 'pause') onResume(); else onPlay();
     }, plays ? leave * 1000 : 210);
   }
   function back() { on('back'); blip(700, 480, 0.07); show('main'); }
@@ -114,8 +115,8 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     const press = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
     if (press && document.activeElement === $('.mute')) return mute(!muted);
     if (view === 'commands') { if (e.code === 'Escape' || press || e.code === 'Backspace') back(); else if (/^(Key|Arrow)/.test(e.code)) light(e.code, true); return; }
-    if (view === 'dev') { // left and right along the row, up and down to the nearest one in the next row
-      if (e.code === 'Escape' || e.code === 'Backspace') return back(); const at = Math.max(0, spots.indexOf(document.activeElement));
+    if (view === 'dev' || view === 'card') { const spots = view === 'dev' ? devSpots : spots2; // left and right along the row, up and down to the nearest one in the next row
+      if (e.code === 'Escape' || e.code === 'Backspace') return view === 'card' ? leaveCard?.() : back(); const at = Math.max(0, spots.indexOf(document.activeElement));
       if (press || e.code === 'KeyE') return spots[at].click();
       const r = spots.map(b => b.getBoundingClientRect()), mid = q => q.left + q.width / 2, go = {ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1}[e.code], down = {ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1}[e.code]; let to = at;
       if (go) to = (at + go + spots.length) % spots.length;
@@ -134,9 +135,11 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     get mode() { return mode; }, begin, show, choose, fire,
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
     open(next) {
-      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; items[0].querySelector('span').textContent = next === 'pause' ? 'Resume' : 'Play'; chosen = 0; busy = false;
+      mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; items[0].querySelector('span').textContent = next === 'pause' ? 'Resume' : 'Play'; if (two) { const b = $('[data-do=two]'); b.hidden = next === 'pause' && !two.on(); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
       wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
+    /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
+    card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
     close() { mode = null; root.hidden = true; wanted = false; mix(); document.activeElement?.blur(); },
   };
 }

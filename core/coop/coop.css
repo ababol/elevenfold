@@ -1,0 +1,21 @@
+/* The cards for playing as two (play.js), one page of the menu. Colours and letters come from the menu: --paper and --gold in title.css. */
+#menu .view[data-view=card]{background:linear-gradient(90deg,#021332f5,#05183be0 46%,#05183b66 80%);padding:16px clamp(24px,6vw,110px);overflow:auto}
+#menu[data-view=card] .logo{display:none}
+#menu .view[data-view=card] .sheet{font-size:clamp(17px,1.48vw,25px);max-width:32em;margin-block:auto}
+#menu .view[data-view=card] h2{font-size:1.9em;margin-bottom:.45em;text-wrap:balance}
+#menu .view[data-view=card] p{margin:0 0 1.1em;color:#fff4df}
+#menu .view[data-view=card] p kbd{height:1.7em;min-width:1.7em}
+#menu .view[data-view=card] .row{display:flex;flex-wrap:wrap;gap:12px}
+#menu .view[data-view=card] .row button{min-height:48px;padding:0 1.1em;border-radius:6px;background:#173463;color:#fff4df;text-shadow:none}
+#menu .view[data-view=card] .row button:hover{background:#234a87}
+#menu .view[data-view=card] .row .go{background:var(--gold,#ffca73);color:#122446}
+#menu .view[data-view=card] .row .go:hover{background:#ffdb97}
+#menu .view[data-view=card] .row button:focus{outline:3px solid var(--gold,#ffca73);outline-offset:3px}
+#menu .link{display:block;width:100%;height:48px;margin:0 0 14px;padding:0 14px;border-radius:6px;border:1px solid #849bbe;background:#0c2147;color:#fff4df;font:700 16px "Nunito Sans",system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+#menu .both{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px;margin-bottom:1.1em}
+#menu .both h3{margin:0 0 .5em;font-size:1em}#menu .both .one{color:#ff9a80}#menu .both .two{color:#7cc8ff}
+#menu .both dl{gap:.5em .9em}#menu .both dt span{display:inline-flex;gap:4px}
+#menu .view[data-view=card] .sheet:has(.both){max-width:44em}
+#menu[data-two] .dev-open{display:none}
+@media(max-height:520px){#menu .view[data-view=card] .sheet{font-size:15px}}
+@media(max-width:640px){#menu .both{grid-template-columns:minmax(0,1fr)}}

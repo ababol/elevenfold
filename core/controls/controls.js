@@ -24,13 +24,15 @@ function down(code, who) { const s = downs.get(code) || new Set(), first = !s.si
 function up(code, who) { const s = downs.get(code); if (!s?.delete(who) || s.size) return; downs.delete(code); send('keyup', code); }
 function drop(who) { for (const code of [...downs.keys()]) up(code, who); }
 function dropAll() { for (const code of [...downs.keys()]) { downs.delete(code); send('keyup', code); } }
-const walk = (dir, who) => { for (const [code, d] of [['KeyA', -1], ['KeyD', 1]]) if (dir === d) { if (!downs.get(code)?.has(who)) { down(code, who); const q = her(); if (q && 'tapKey' in q) q.tapKey = ''; } } else up(code, who); }; // a thumb that trembles is no double tap: dodging has its own button
+// Two players (coop/): what a finger or a stick does to her besides keys travels to the friend as well, so it goes through coopKey.
+const both = () => typeof two === 'object' && two.on, calm = () => { if (both()) return window.coopKey('t'); const q = her(); if (q && 'tapKey' in q) q.tapKey = ''; }; // the last key no longer counts as the first of a double tap
+const walk = (dir, who) => { for (const [code, d] of [['KeyA', -1], ['KeyD', 1]]) if (dir === d) { if (!downs.get(code)?.has(who)) { down(code, who); calm(); } } else up(code, who); }; // a thumb that trembles is no double tap: dodging has its own button
 // Aiming and shooting are one thing in this game: the arrow keys. Eight directions, 0 = right, 2 = down, 4 = left, 6 = up.
 const octant = (x, y) => (Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8;
 const ARROWS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['ArrowDown', 'ArrowLeft'], ['ArrowLeft'], ['ArrowLeft', 'ArrowUp'], ['ArrowUp'], ['ArrowUp', 'ArrowRight']];
 const shoot = (oct, who) => { drop(who); for (const code of ARROWS[oct]) down(code, who); };
 const facing = () => { try { if (rule() === 'paradise') return 0; } catch {} return (her()?.face ?? 1) < 0 ? 4 : 0; };
-function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; q.drop = 0.18; return true; } // down through a ledge
+function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; if (both()) window.coopKey('d'); else q.drop = 0.18; return true; } // down through a ledge
 const usable = () => { if (rule() !== 'play') return true; try { return !!spot(); } catch { return true; } };
 
 /* ---------- a phone is always played sideways (Arnaud, 25 and 26 December 2026) ---------- */
@@ -196,7 +198,7 @@ function poll(t) {
 }
 // The game dodges where you walk. To dodge the other way while walking on, it sees that direction for a moment, in the same instant.
 function dodgeTo(dir) {
-  const to = dir < 0 ? 'KeyA' : 'KeyD', other = dir < 0 ? 'KeyD' : 'KeyA', walks = downs.has(to), back = downs.has(other), calm = () => { const q = her(); if (q && 'tapKey' in q) q.tapKey = ''; };
+  const to = dir < 0 ? 'KeyA' : 'KeyD', other = dir < 0 ? 'KeyD' : 'KeyA', walks = downs.has(to), back = downs.has(other);
   calm(); if (back) send('keyup', other); if (!walks) { send('keydown', to); calm(); } tap('Space'); if (!walks) send('keyup', to); if (back) { send('keydown', other); calm(); }
 }
 function inPlay(b, a, hit, left, t) {
@@ -297,7 +299,7 @@ let big = null, wipe = null, does = 'jump', changed = -999, saidBefore = 'jump';
 const WIDE = 30, KEPT = 55, LATE = 300, SPENT = 600; let leaving = 0, coinAt = -9999, spentAt = -9999, paid = 0, stands = false; // milliseconds: LATE after leaving, SPENT after buying
 try {
   const own = spots; spots = () => {
-    const list = own(); if (device !== 'touch') return list; const x = her().x, now = pay ? pay.x : chosen;
+    const list = own(); if (both() && two.playing ? !her().touch : device !== 'touch') return list; const x = her().x, now = pay ? pay.x : chosen;
     for (const s of list) if (s.act && s.cost) { const was = s.reach || 28; s.reach = was + (s.label === 'Travel portal' || s.tree ? 0 : s.x === now ? KEPT : WIDE); if (Math.abs(s.x - x) > was && s.x !== now) s.last = (s.last || 0) + 30; } // what she really stands at goes first
     return list;
   };
@@ -307,7 +309,7 @@ try {
 const CLOSE = [80, 80], AWAY = [115, 100], FREE = 500; let foe = false, foeAt = -9999;
 const danger = (q, [w, h]) => mobs.some(m => !m.dead && m.mode !== 'flee' && Math.abs(m.x - q.x) < w && Math.abs(m.y - q.y) < (MOBS[m.kind]?.flies ? h + 45 : h) && /* one in the air dives at her */ !town.walls.some(w => w.hp > 0 && (w.x - q.x) * (w.x - m.x) < 0));
 const fighting = () => { try { const t = performance.now(); if (danger(her(), foe ? AWAY : CLOSE)) { foe = true; foeAt = t; } else if (t - foeAt > FREE) foe = false; } catch { foe = false; } return foe; };
-try { const own = spot; spot = () => device === 'touch' && simple && fighting() ? null : own(); } catch {}
+try { const own = spot; spot = () => device === 'touch' && simple && !(both() && two.playing) && fighting() ? null : own(); } catch {}
 function offer() {
   const q = her(); if (rule() !== 'play' || !q?.ground) return 'jump';
   try {
@@ -389,7 +391,7 @@ addEventListener('contextmenu', e => { if (device === 'touch' && place() === 'pl
 let looked = 0, there = 0;
 function touchLook(t) {
   if (device === 'touch' && !pad && el('game')) build(); if (!pad) return; if (root.dataset.touch !== (simple ? 'simple' : 'buttons')) root.dataset.touch = simple ? 'simple' : 'buttons'; const on = device === 'touch' && place() === 'play'; if (pad.hidden === on) { pad.hidden = !on; if (!on) lift(); }
-  fillLook(); assist.ease(on); if (!on) return; if (simple) { offers(t); payOn(t); standStill(t); try { if (rule() === 'play') assist.shoot(); } catch (e) { if (!touchLook.told) console.warn('She can\'t shoot by herself here', touchLook.told = e); } return; } if (t - looked < 100) return; looked = t; if (usable()) there = t; pad.querySelector('[data-code=KeyE]').hidden = t - there > 500; // it stays a moment, so that it doesn't blink between two coins
+  fillLook(); if (!both()) assist.ease(on); if (!on) return; if (simple) { offers(t); payOn(t); standStill(t); try { if (rule() === 'play') assist.shoot(); } catch (e) { if (!touchLook.told) console.warn('She can\'t shoot by herself here', touchLook.told = e); } return; } if (t - looked < 100) return; looked = t; if (usable()) there = t; pad.querySelector('[data-code=KeyE]').hidden = t - there > 500; // it stays a moment, so that it doesn't blink between two coins
   pad.querySelector('[data-code=Arrow]').classList.toggle('empty', rule() === 'play' && her()?.arrows === 0);
 }
 
@@ -447,8 +449,9 @@ const assist = (() => {
     if (now < last) last = -9; if (!p.arrows || p.cooldown > 0 || p.catching > 0 || p.dodge > 0 || p.thrown > 0 || p.aim || now - last < CORE || calm()) return false; let a = null;
     const big = typeof awake === 'function' && awake() && boss.mode !== 'turn' && typeof GOLEM === 'object' && typeof fistAt === 'function'; if (big) a = atCore();
     if (a === null) { if (now - last < PACE) return false; a = atEnemies(big ? 130 : FAR); if (a === null && big) a = atStone() ?? atEnemies(FAR); if (a === null && !big) a = atAnimals(); }
-    if (a === null) return false; last = now; const x = Math.cos(a), y = Math.sin(a), look = Math.abs(x) > 0.05 ? Math.sign(x) : p.face; globalThis.shoot({x, y}); p.face = look; return true;
+    if (a === null) return false; last = now; const x = Math.cos(a), y = Math.sin(a), look = Math.abs(x) > 0.05 ? Math.sign(x) : p.face; if (typeof two === 'object' && two.on) globalThis.coopKey(`s ${x} ${y} ${look}`); else { globalThis.shoot({x, y}); p.face = look; } return true;
   }
+  globalThis.easeFoes = ease; // for two players the rules call it themselves, when one of them plays with fingers (coop/two.js)
   return {shoot, ease};
 })();
 /* assist: end */

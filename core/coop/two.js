@@ -114,6 +114,7 @@ const two = (() => {
       duo.tick++; for (const i of [0, 1]) if (keys[i]?.length) as(i, () => keys[i].forEach(act)); stow();
       if (state === 'play' && !(freeze > 0)) for (const i of [0, 1]) as(i, () => { if (trip) stepTrip(dt); else if (guide) stepGuide(dt); else if (hold) stepHold(dt); if (duo.tick % 8 === i * 4 && state === 'play' && !trip && !p.down) spot(); });
       if (duo.easy) globalThis.easeFoes?.(true); be(lead()); base(dt); if (state === 'play' && !(freeze > 0)) help(dt);
+      for (const u of units) u.seed ??= Math.abs(u.x * 0.6180339887) % 1; // where the picture puts them: the same after a moment is played twice
     } finally { extra = bits; bits = shown; stow(); world = false; playing = false; load(local); }
     for (const b of extra) told.push({k: 'say ' + b.text, x: b.x, run: () => { bits.push(b); }}); return told;
   }
