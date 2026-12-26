@@ -6,7 +6,7 @@ import {M, figure} from './models.js';
 import {loadGlb} from './glb.js';
 import {flat, prepare} from './flat.js';
 import {groundAt, CANAL} from './world.js';
-import {ascent} from './change.js';
+import {ascent, makeEnding} from './change.js';
 import {MOVES, REST} from './isle-moves.js';
 const {PI, sin, cos, min, max, abs, exp} = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), soft = t => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const loadIsle = async () => { await loadGlb({'boss-3': {url: 'deep/boss-3.glb', kinds: {'polished shell': 'shell', 'violet shell': 'shell', pearl: 'shell'}}, 'torn-island': {url: 'deep/torn-island.glb', joints: false}}); for (const n of ['boss-3', 'torn-island']) prepare(M[n]); };
@@ -27,24 +27,30 @@ export function makeIsle(D) {
       vec2 q=p-vec2(18.,74.);float a=atan(q.x,-q.y);float ray=pow(vn(vec2(a*9.,uTime*.12)),2.)*.8+pow(vn(vec2(a*23.+3.,uTime*.2)),3.)*.7;c+=vec3(.16,.50,.62)*ray*smoothstep(.12,.95,y)*exp(-length(q)*.012);
       vec2 s=vec2(p.x*.9,p.y*.05+uTime*1.1);float line=smoothstep(.985,1.,h(vec2(floor(s.x),floor(s.y))))*smoothstep(.5,.1,abs(fract(s.x)-.5))*(1.-abs(fract(s.y)*2.-1.));c+=vec3(.25,.55,.7)*line*.55;gl_FragColor=vec4(mix(c,c*.35,deep),1.-deep);}`})); back.renderOrder = -5; back.layers.set(0);
   const rush = []; // the walls of the trench fall away on both sides
-  const film = (() => { const m = new T.Mesh(new T.SphereGeometry(1, 96, 64), new T.ShaderMaterial({...OVER, uniforms: {uTime}, vertexShader: 'uniform float uTime;varying vec3 n,v,o;void main(){o=position;vec3 p=position*(1.+.012*sin(uTime*1.3+position.y*5.)+.009*sin(uTime*1.9+position.x*7.));n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(p,1.);v=-q.xyz;gl_Position=projectionMatrix*q;}',
-    fragmentShader: `uniform float uTime;varying vec3 n,v,o;${NOISE}void main(){vec3 N=normalize(n);float f=clamp(abs(dot(N,normalize(v))),0.,1.);float rim=pow(1.-f,2.6),w=vn(o.xy*3.+uTime*.12)*2.4;vec3 hue=.6+.5*cos(vec3(0.,2.1,4.2)+f*9.+o.y*3.+w+uTime*.3);float band=smoothstep(.72,.2,f)*(.4+.6*vn(o.xy*vec2(2.,5.)+uTime*.1));vec2 p=o.xy;float a=atan(p.y,p.x),r=length(p);float hot=smoothstep(.035,.0,abs(r-.90))*smoothstep(.42,.15,abs(a-2.25))+.7*smoothstep(.02,.0,abs(r-.84))*smoothstep(.16,.05,abs(a-1.75))+.6*smoothstep(.02,.0,abs(r-.92))*smoothstep(.35,.1,abs(a+.75));gl_FragColor=vec4(hue*1.25*band+vec3(.5,1.15,1.6)*rim+hot*2.4,clamp(rim*.95+band*.20+hot,0.,1.)*smoothstep(0.,.25,rim+band*.6+hot));}`})); m.renderOrder = 9; m.frustumCulled = false; return m; })();
+  const film = (() => { const m = new T.Mesh(new T.SphereGeometry(1, 96, 64), new T.ShaderMaterial({...OVER, uniforms: {uTime, part: {value: 0}}, vertexShader: 'uniform float uTime;varying vec3 n,v,o;void main(){o=position;vec3 p=position*(1.+.012*sin(uTime*1.3+position.y*5.)+.009*sin(uTime*1.9+position.x*7.));n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(p,1.);v=-q.xyz;gl_Position=projectionMatrix*q;}',
+    fragmentShader: `uniform float uTime,part;varying vec3 n,v,o;${NOISE}void main(){vec3 N=normalize(n);float f=clamp(abs(dot(N,normalize(v))),0.,1.);float rim=pow(1.-f,2.6),w=vn(o.xy*3.+uTime*.12)*2.4;vec3 hue=.6+.5*cos(vec3(0.,2.1,4.2)+f*9.+o.y*3.+w+uTime*.3);float band=smoothstep(.72,.2,f)*(.4+.6*vn(o.xy*vec2(2.,5.)+uTime*.1));vec2 p=o.xy;float a=atan(p.y,p.x),r=length(p);float hot=smoothstep(.035,.0,abs(r-.90))*smoothstep(.42,.15,abs(a-2.25))+.7*smoothstep(.02,.0,abs(r-.84))*smoothstep(.16,.05,abs(a-1.75))+.6*smoothstep(.02,.0,abs(r-.92))*smoothstep(.35,.1,abs(a+.75));gl_FragColor=vec4(hue*1.25*band+vec3(.5,1.15,1.6)*rim+hot*2.4,clamp(rim*.95+band*.20+hot,0.,1.)*smoothstep(0.,.25,rim+band*.6+hot));
+      float hem=length(vec2(o.x,.52*(1.-o.y)))-1.52*part;
+      hem+=.015*sin(11.*o.y+part*11.)*part;
+      float lip=(1.-smoothstep(.0,.018,abs(hem)))*smoothstep(.16,.55,abs(o.x));
+      gl_FragColor.rgb+=lip*(hue+vec3(.35,.8,.9));
+      gl_FragColor.a=max(lip*.41,gl_FragColor.a*smoothstep(-.04,.0,hem))*(1.-smoothstep(.44,1.,part));}`})); m.renderOrder = 9; m.frustumCulled = false; return m; })();
   const fall = new T.Mesh(new T.PlaneGeometry(39, 7, 80, 12), new T.ShaderMaterial({...OVER, uniforms: {uTime}, side: T.DoubleSide, vertexShader: 'varying vec2 u;uniform float uTime;void main(){u=uv;vec3 p=position;float d=1.-uv.y;p.z+=1.1*sqrt(d)+.12*sin(p.x*3.+uTime*2.)*d;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}', fragmentShader: `uniform float uTime;varying vec2 u;${NOISE}void main(){float d=1.-u.y,a=vn(vec2(u.x*70.,d*3.-uTime*2.2)),b=vn(vec2(u.x*170.,d*8.-uTime*3.5)),gap=vn(vec2(u.x*16.,2.));float k=smoothstep(.40,.72,a*.6+b*.25+gap*.35-d*.35);gl_FragColor=vec4(mix(vec3(.10,.30,.75),vec3(.75,1.05,1.25),b*a*1.5),k*(1.-d)*.6);}`})); fall.renderOrder = 5;
   const glow = D.halo('#ffb04a', 5); glow.renderOrder = 8;
-  const V = new T.Vector3(), pose = {}, life = {name: '', t: 0, yaw: -0.5}; let rising, bare = null, land3 = null; const put = [];
+  const V = new T.Vector3(), pose = {}, life = {name: '', t: 0, yaw: -0.5}; let rising, ending, bare = null, land3 = null; const put = [];
   const cx = X(isle.x), near = 5.4;
   function build() {
     root.clear(); rush.length = 0; bare = flat(figure('boss-3')); land3 = flat(figure('torn-island')); land3.root.position.set(cx, -0.12, 0); const sand = patch(19.6, -6.8); root.add(back, glow, sand, film, fall, land3.root, bare.root);
     for (let i = 0; i < 16; i++) { const f = flat(figure(i % 2 ? 'reef-a' : 'reef-b')), e = i % 2 ? 1 : -1; f.root.position.set(cx + e * (34 + rnd(i, 3) * 24), -40 + i * 7, -24 - rnd(i, 4) * 26); f.root.rotation.set(0, rnd(i, 5) * 6, e * (0.5 + rnd(i, 6) * 0.5)); f.root.scale.setScalar(1.1 + rnd(i, 7)); f.fade.value = 0; root.add(f.root); rush.push(f); }
+    ending = makeEnding(D,bare,life);
     rising = ascent(D,{root,bare,life,film,fall,back,rush,land3,glow,sand});
     root.position.x = 0; root.visible = false; n = 1;
   }
   // The bare creature: which of Astra's moves plays follows from the rules; only its turn towards the archer is worked out here.
   function poseBare(b, now, dt) {
-    if (b.mode === 'rise' || !isle.on && !(b.phase === 3 && b.mode === 'fallen')) return;
+    if (b.mode === 'rise' || !isle.on) return;
     if (life.boss !== b) { life.boss = b; life.cam = null; life.yaw = b.face * .5; life.name = ''; }
     const o = life, d = min(dt, 0.1); if (b.mode !== o.name) { o.was = o.name; o.name = b.mode; o.t = 0; } else o.t += d; const tail = MOVES.slam.len - TUNE.boss.slamWarn;
-    const m = o.name === 'slamWarn' ? read(MOVES.slam, TUNE.boss.slamWarn - b.t) : o.name === 'stuck' ? o.t < tail ? read(MOVES.slam, TUNE.boss.slamWarn + o.t) : read(MOVES.stuck, o.t - tail) : o.name === 'free' ? read(MOVES.free, o.t) : o.name === 'fallen' ? read(MOVES.fall, o.t) : read(MOVES.idle, now, true);
+    const m = o.name === 'slamWarn' ? read(MOVES.slam, TUNE.boss.slamWarn - b.t) : o.name === 'stuck' ? o.t < tail ? read(MOVES.slam, TUNE.boss.slamWarn + o.t) : read(MOVES.stuck, o.t - tail) : o.name === 'free' ? read(MOVES.free, o.t) : read(MOVES.idle, now, true);
     const k = o.was === 'rise' && !o.t || o.name === 'stuck' || o.name === 'slamWarn' && o.t > 0.3 ? 1 : 1 - exp(-d * 16);
     for (const q in bare.J) { const j = bare.J[q], arm = /^wallarm\d$/.test(q), r = REST[q]; if (!r && !arm) continue; const p = pose[q] ||= {turn: [0, 0, 0], move: [0, 0, 0], size: arm ? [0.001, 0.001, 0.001] : [1, 1, 1]};
       for (const w of ['turn', 'move', 'size']) { const to = m[w + ' ' + q] || (w === 'size' ? arm ? [0.001, 0.001, 0.001] : [1, 1, 1] : [0, 0, 0]); for (let i = 0; i < 3; i++) p[w][i] += (to[i] - p[w][i]) * k; }
@@ -53,13 +59,11 @@ export function makeIsle(D) {
   }
   // Called just before the picture is taken. land: what belongs to the trench.
   function stage(dt, land, actors, b, now) {
-    white = b.mode === 'fallen' ? .72 * (isle.on ? soft((.35-b.crumble)/.35) : 1-soft(isle.t/.45)) : 0;
-    if (b.mode === 'rise') return rising.stage(b,now);
-    const on = isle.on;
-    const lies = n && !on && b.mode === 'fallen' && b.phase === 3; if (!n || !on && !lies) { root.visible = false; return; } root.visible = true; const inside = o => { for (const c of root.children) if (c !== o) c.visible = on; };
+    if (b.mode === 'rise' || b.mode === 'fallen' && b.crumble > 0) return rising.stage(b,now);
+    if (!n || !isle.on) { root.visible = false; return; }
+    root.visible = true; for (const c of root.children) c.visible = true;
     const hide = o => { if (o.visible) { o.visible = false; put.push(() => { o.visible = true; }); } };
-    if (lies) { inside(bare.root); bare.root.visible = true; if (D.golem) { hide(D.golem.root); hide(D.golem.glow); } bare.root.position.set(X(b.x), 0, -1.2); D.behindRoad(bare.behind.value); bare.root.updateMatrixWorld(true); bare.lit(camera, D.renderer, V.copy(bare.root.position).setY(3), D.hour(), 3); return; } // set down again in the trench
-    inside(film); film.visible = true; film.position.set(cx,4.6,-3); film.scale.set(23.4,15.2,21);
+    film.position.set(cx,4.6,-3); film.scale.set(23.4,15.2,21);
     const keep = (v, ...to) => { const was = v.clone(); v.set(...to); put.push(() => v.copy(was)); }, m = W.canal.mesh, u = W.canal.uniforms, far = CANAL.from - 0.35, half = 19.4;
     for (const o of land) if (o !== m && o !== D.sun && o !== D.sky && o !== D.sun.target) hide(o); if (D.golem) { hide(D.golem.root); hide(D.golem.glow); } for (const a of actors) if (a.root && abs(a.root.position.x - cx) > 19) hide(a.root);
     keep(m.position, cx, CANAL.water, (near + far) / 2); keep(m.scale, half * 2 / 420, 1, (near - far) / 12.95); keep(u.bounds.value, far, near, cx - half, cx + half); { const f = scene.fog, a = f.near, c = f.far; f.near = 60; f.far = 400; put.push(() => { f.near = a; f.far = c; }); }
@@ -74,5 +78,5 @@ export function makeIsle(D) {
     bare.lit(camera, D.renderer, V.clone(), D.hour(), 3); land3.lit(camera, D.renderer, land3.root.position, D.hour(), 1); for (const f of rush) f.lit(camera, D.renderer, f.root.position, D.hour(), 5);
   }
   function unstage() { rising?.undo(); for (const f of put) f(); put.length = 0; }
-  let white = 0; const api = {build, poseBare, stage, unstage, get ready() { return !!n; }, get white() { return white; }, get bare() { return bare; }, root}; return api;
+  const api = {build, get ending() { return ending; }, poseBare, stage, unstage, get ready() { return !!n; }, get bare() { return bare; }, root}; return api;
 }

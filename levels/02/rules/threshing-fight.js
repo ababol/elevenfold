@@ -27,9 +27,9 @@ const solidNow = () => boss.phase === 2 && !['ride', 'break', 'storm', 'burst'].
 // The last hit of a part: he does not just get angry, he becomes something else.
 function transform() {
   const b = boss; b.hits = 0; rocks = []; waves = [];
-  if (b.phase < 3) { b.pinL = b.reins[0]?.x; b.pinR = b.reins[1]?.x; b.from = b.x; }
+  b.pinL = b.reins[0]?.x; b.pinR = b.reins[1]?.x; b.from = b.x;
   freeReins();
-  if (b.phase === 3) { b.mode = 'burst'; b.t = 4; b.turnFrom = stage.turn; b.turnTo = Math.ceil(stage.turn / (Math.PI * 2) + 0.35) * Math.PI * 2; b.kneel = 0; for (let i = 0; i < 6; i++) burst(stage.x + (Math.random() - 0.5) * 400, 80 + Math.random() * 180, ['#ffd766', '#fff3c0', '#e4b575'], 34, 260); return true; }
+  if (b.phase === 3) { b.mode = 'burst'; b.t = 4; b.turnFrom = stage.turn; b.turnTo = Math.ceil(stage.turn / (Math.PI * 2) + 0.35) * Math.PI * 2; b.kneel = 0; b.exitFoot = barleyFoot(); return true; }
   each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.kneel = 0; b.plan = null; b.round = 0; SCREAM.roar();
   if (b.phase === 1) { b.phase = 2; stage.on = true; stage.x = clamp((p.x + b.x) / 2, LINES[LAST] + RIM + 60, WORLD.max - RIM - 8); b.mode = 'break'; b.t = 4.4; say(b.x, b.y - 200, 'The floor breaks!', '#ffb0a0'); }
   else { b.phase = 3; b.mode = 'storm'; b.t = 4.6; b.from = b.x; say(b.x, b.y - 150, 'He calls the harvest!', '#ffb0a0'); }
@@ -48,10 +48,10 @@ function slamAt(x, wide) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm)
 function rest() { boss.mode = 'idle'; boss.t = TUNE.boss.rests[boss.phase - 1]; }
 function stepThreshing(dt) {
   const T = TUNE.boss, b = boss, S = stage;
-  const changing = b.mode === 'break' || b.mode === 'storm';
+  const changing = b.mode === 'break' || b.mode === 'storm' || b.mode === 'burst';
   if (changing && !dt) return;
   if (!S.on) { S.on = true; S.x = clamp((p.x + b.x) / 2, LINES[LAST] + RIM + 60, WORLD.max - RIM - 8); S.lift = 1; S.storm = b.phase === 3 ? 1 : 0; b.x = b.phase === 3 ? S.x : onDisc(b.x); b.reins = [null, null]; mobs = mobs.filter(m => Math.abs(m.x - S.x) > 1000); } // the developer menu starts here
-  b.t -= dt; b.clock = (b.clock || 0) + dt; if (b.mode === 'burst') p.safe = Math.max(p.safe, 0.15);
+  b.t -= dt; b.clock = (b.clock || 0) + dt;
   // The stone and the plain that turns round it.
   S.spin = toward(S.spin, b.mode === 'break' ? (b.t < 2 ? 0.1 : 0) : b.phase === 3 ? 0.26 : 0.12, 0.12 * dt); S.storm = toward(S.storm, b.phase === 3 && b.mode !== 'burst' ? 1 : 0, dt / 2.6);
   if (b.mode === 'burst') { S.turn = b.turnFrom + (b.turnTo - b.turnFrom) * smooth01((4 - b.t) / 3.2); S.lift = 1 - smooth01((2.9 - b.t) / 2.6); } else { S.turn += S.spin * dt; if (b.mode === 'break' && b.t < 3) S.lift = smooth01((3 - b.t) / 2.6); else if (b.mode !== 'break') S.lift = 1; }
@@ -65,7 +65,7 @@ function stepThreshing(dt) {
   else if (held2 === 2 && ['dizzy', 'bowed'].includes(b.mode)) { if (b.phase === 2) b.face = Math.sign(p.x - b.x) || b.face; b.mode = 'kneel'; b.t = T.kneels; b.kneel = 0; b.shut = 0.35; if (!calm) shake = 11; hit(0.1, 11); tone(80, 26, 0.7, 'sawtooth', 0.16); burst(b.x, 308, ['#fff7cc', '#e4b575', '#fff'], 40, 240); }
   if (b.mode === 'break') { if (b.t <= 3 && !b.broke) { b.broke = true; if (!calm) shake = 16; hit(0.12, 14); for (let i = -3; i < 4; i++) burst(S.x + i * 80, 310, ['#a98a5c', '#e4b575', '#fff7cc'], 18, 240); } b.x = b.from + (clamp(b.from, S.x - 210, S.x + 210) - b.from) * smooth01((4.4 - b.t) / 2.2); if (b.t <= 0) rest(); }
   else if (b.mode === 'storm') { b.x = b.from + (S.x - b.from) * smooth01((4.6 - b.t) / 1.6); if (b.t < 1.6 && !b.rose) { b.rose = true; if (!calm) shake = 16; } if (b.t <= 0) { b.x = S.x; rest(); } }
-  else if (b.mode === 'burst') { if (Math.random() < dt * 22) burst(S.x + (Math.random() - 0.5) * 560, Math.random() * 200, ['#ffd766', '#fff3c0', '#e4b575'], 5, 60); if (b.t <= 0) { stage = {on: false, x: S.x, lift: 0, turn: 0, spin: 0, storm: 0, after: true}; b.phase = 3; bossFalls(); } }
+  else if (b.mode === 'burst') { if (b.t <= 0) { stage = {on: false, x: S.x, lift: 0, turn: 0, spin: 0, storm: 0, after: true}; b.phase = 3; bossFalls(); } }
   else if (b.mode === 'idle') { if (b.t <= 0) nextMove(); }
   else if (b.mode === 'kneel') { b.kneel += dt; if (b.t <= 0) { freeReins(); b.kneel = 0; b.plan = null; rest(); } }
   else if (b.mode === 'dizzy' || b.mode === 'bowed') { if (b.mode === 'dizzy') b.x = onDisc(b.x + Math.cos(b.clock * 2.1) * 26 * dt); if (b.t <= 0) { if (held2) { freeReins(); say(b.x, b.y - 130, 'He tore free!', '#ffb0a0'); sfx.wall(); } rest(); } }
@@ -131,3 +131,16 @@ Object.assign(LEVEL, {
   },
 });
 sleepUntilEye(); // asleep on his floor until the Eye has shone on him, and he never comes to the city
+
+// The sixth tread sits under the eye. The steps join land only after the
+// disc settles, so players below can still run out or jump through them.
+const barleyFoot = () => clamp(boss.x - 266, LEFT, WORLD.max - 286);
+bossFalls = function () {
+  const struck = boss.mode === 'burst', x0 = boss.exitFoot ?? barleyFoot();
+  window.feel?.('fall'); flames = []; for (const m of mobs) m.mode = 'flee';
+  boss.mode = 'fallen'; boss.crumble = struck ? 0.65 : 0; tone(140, 30, 1.4, 'sawtooth', 0.12);
+  for (const a of arrows) if (a.mode === 'planted') { a.mode = 'loose'; a.vx = a.vy = 0; }
+  const steps = Array.from({length: 6}, (_, i) => ({x: x0 + i * 48, y: 276 - i * 34, w: 46, h: 12, stair: true, solid: true}));
+  gate = {x: x0 + 266, y: steps[5].y, steps, up: true, foot: x0, lift: false, open: !struck};
+  buildLand(); chestLoot({x: x0 - 50, y: 200, q: BEST}); dropCoins(x0 - 20, 220, 12);
+};

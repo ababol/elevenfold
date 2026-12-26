@@ -2,7 +2,7 @@
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
 import {S, X, clamp01, lerp, smooth} from './kit.js';
-import {M, have, figure, still as model} from './models.js';
+import {M, figure, still as model} from './models.js';
 import {prepare} from './flat.js';
 import {PHONE} from './mat.js';
 import {loadLand, LAND, KILNS} from './world.js';
@@ -40,19 +40,12 @@ const PLANK = new T.BoxGeometry(0.34, 0.09, 0.62);
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, still, crowd, halo, seen, behindRoad, mixed} = o, wide = () => W.sees ? Math.min(46, W.sees(-6) + 9) : 46;
   const portals = crowd(() => portal(o), 2);
-  let golem = null, phases = null, hoist = null, vane = null, big = 0;
+  let golem = null, phases = null, vane = null, big = 0;
   const sink = () => phases?.sink || 0, high = () => !!phases?.high, up3 = () => smooth(0, 0.3, boss.aloft || 0);
   // The blow of the log runs along the planks: boards jump up.
   const planks = crowd(() => { const g = new T.Group(), mats = ['#d8b084', '#b98764', '#e6c79a'].map(c => new T.MeshStandardMaterial({color: c, roughness: 0.8})); g.userData.f = []; for (let i = 0; i < 12; i++) { const m = new T.Mesh(PLANK, mats[i % 3]); m.castShadow = true; g.add(m); g.userData.f.push(m); } g.add(g.userData.h = halo('#ffd9a0', 2.6)); return g; }, 10);
   // Who hangs on a log, or is about to, stands in front of the road, where the wood is.
   const onLog = q => q.on?.log || !q.ground && (lifted() ? hangLog.some(l => Math.abs(q.x - hangX(l)) < 44) : boss.mode !== 'fallen' && Math.abs(q.x - logX()) < 60 || logs.some(l => l.front && Math.abs(l.x - q.x) < 50));
-  // The way on: a hoist that comes up when the boss falls; its bars sink when it is still.
-  function showHoist(dt) {
-    if (gate && !hoist && have('way-out')) { hoist = figure('way-out'); hoist.open = 0; hoist.halo = halo('#ffd08a', 7); hoist.halo.position.set(-1.6, 2.2, 0); hoist.root.add(hoist.halo); scene.add(hoist.root); } if (!hoist) return;
-    hoist.root.visible = !!gate && seen(gate.x, 60) && !high(); if (!gate) { hoist.open = 0; return; }
-    hoist.open += ((gate.open ? 1 : 0) - hoist.open) * (1 - Math.exp(-dt * 2.2)); const up = clamp01((1.6 - boss.crumble) / 1.5); hoist.root.position.set(X(gate.x) + 2.3 + (up < 1 ? Math.sin(now * 55) * 0.05 : 0), -9 * (1 - up) ** 2 - sink(), 0);
-    for (let i = 0; i < 6; i++) { const J = hoist.J['gate' + i], down = smooth(0, 1, hoist.open * 1.25 - i * 0.04); J.position.y = -3.42 * down; J.visible = down < 0.98; } hoist.halo.visible = hoist.open > 0.05; hoist.halo.scale.setScalar(7 * hoist.open);
-  }
   return {
     set() {
       if (all && !phases) { phases = makePhases({...all, scene, renderer, halo, land: W.place, W, screen, behindRoad, still}); renderer.compileAsync(scene, camera).catch(() => {}); }
@@ -61,15 +54,17 @@ export function createLevel(o) {
     boss(dt) {
       const b = boss, near = !!all && seen(b.x, 60); if (near) golem ||= crane(scene, halo);
       if (golem) {
-        golem.show(near); trim(golem,b);
-        if (near) { poseCrane(golem, phases ? phases.truck(b,golem) : b, now, dt); for (const f of [golem, golem.big, golem.free]) behindRoad(f.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0; golem.hurt.value = b.phase === 1 && !b.hits ? 0 : o.fresh ? bossHurt() : golem.hurt.value + (bossHurt() - golem.hurt.value) * (1 - Math.exp(-dt * 5)); } // what the fight did to it
+        const retired=b.mode==='fallen';
+        golem.show(near && !retired); trim(golem,b);
+        if (retired) { golem.flash.w = b.flash > 0 ? 0.5 : 0; golem.hurt.value = 1; }
+        else if (near) { poseCrane(golem, phases ? phases.truck(b,golem) : b, now, dt); for (const f of [golem, golem.big, golem.free]) behindRoad(f.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0; golem.hurt.value = b.phase === 1 && !b.hits ? 0 : o.fresh ? bossHurt() : golem.hurt.value + (bossHurt() - golem.hurt.value) * (1 - Math.exp(-dt * 5)); } // what the fight did to it
         phases?.update(golem, b, now, dt);
       }
-      showHoist(dt);
+      phases?.exit.show(b, gate, gate && seen(gate.x, 60));
     },
     rifts(list) { portals(list, (m, r) => { const {f, h} = m.userData, now = performance.now() / 1000; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(f.axis, still ? 0 : now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + (still ? 0 : Math.sin(now * 3) * 0.5)); }); return true; },
-    floor: (x, y) => high() && x !== p.x && Math.abs(x - boss.x) > HOIST.half + 30 ? -300 : phases && y > 311.5 ? phases.floor(x) : 0, // the rafts bob; and while yours hangs under the vault, whoever stayed behind is far below, out of the picture
-    depth: (q, z) => q.mode === 'planted' ? 1.5 : q === p ? onLog(q) ? 1.6 : lifted() ? 0 : Math.min(z, 0.95) : q.ride || q.hopTo ? 1.5 : z,
+    floor: (x, y) => boss.mode==='fallen' && x!==p.x ? -sink() : high() && x !== p.x && Math.abs(x - boss.x) > HOIST.half + 30 ? -300 : phases && y > 311.5 ? phases.floor(x) : 0, // the rafts bob; and while yours hangs under the vault, whoever stayed behind is far below, out of the picture
+    depth: (q, z) => q.mode === 'planted' ? 1.5 : q === p ? gate && q.x>gate.x-13 && q.x<gate.x+101 ? 2.64*smooth(1.82,3.54,TUNE.boss.fall-boss.crumble) : onLog(q) ? 1.6 : lifted() ? 0 : Math.min(z, 0.95) : q.ride || q.hopTo ? 1.5 : z,
     things(dt) {
       ropes ||= makeRopeway(scene); ropes.update(focus.x, wide(), dt); ropes.group.position.y = lerp(-sink(), W.place.position.y, .44); ropes.group.visible = !high(); if (vane) vane.rotation.z = still ? 0 : -now * 0.7;
       planks(waves.filter(w => seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); const out = clamp01(1.4 - Math.abs(w.x - w.from) / TUNE.boss.waveReach); m.scale.set(w.d, 0.55 + 0.45 * out, 1); m.userData.f.forEach((q, i) => { const row = Math.floor(i / 4), up = row ? 0.18 : 0.62; q.position.set(-row * 0.42 + 0.12, up * (0.7 + 0.3 * Math.sin(now * 40 + i)), -1.5 + (i % 4) * 1.05); q.rotation.set(0.2 * Math.sin(now * 31 + i * 2), 0.1 * (i % 3 - 1), row ? 0.25 : 0.95 + 0.2 * Math.sin(now * 37 + i)); }); m.userData.h.position.set(0.1, 0.5, 0.6); });
@@ -98,6 +93,6 @@ export function createLevel(o) {
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.wet(dt, focus.x); },
     sharp(level) { W.canal.setQuality(level > (PHONE ? 1 : 2) ? 'low' : 'medium'); },
-    get golem() { return golem; }, get phases() { return phases; }, get hoist() { return hoist; },
+    get golem() { return golem; }, get phases() { return phases; }, get hoist() { return phases?.exit.house; },
   };
 }

@@ -1,6 +1,6 @@
 // The White Archer.
 // A huntress as high as the hedge on the body of a white greyhound. Her antler bow covers her mask and every arrow glances off or stays in her harness (you can climb on those).
-// She draws, a red arrow glows; strike it down in the air and the bow sinks for one breath: now the mask can be hit. Three parts of the fight; each ends with her on her knees.
+// She draws, a red arrow glows; strike it down in the air and the bow sinks for one breath: now the mask can be hit. Three parts of the fight, ending at the royal gate.
 // Ten hits in all (LEVEL.hits). In part 1 she is the Archer; parts 2 and 3 are in forms.js, which this file asks for: boss.form is 'archer', 'stag' or 'bow'.
 const GOLEM = {coreX: 0, get top() { return stagOn() ? 262 : 172; }, get half() { return stagOn() ? STAG.half : 62; }}; // its measures change with its shape
 const HUNTRESS = {mask: [50, 146], sunk: [70, 130], kneel: [76, 98], bow: [90, 134], wide: 26, back: 104}; // forward of her middle, above the ground; px
@@ -43,13 +43,13 @@ hitCore = () => {
   const T = TUNE.boss, b = boss, m = maskAt(); b.hits++; b.taken++; b.flash = 0.35; b.shut = 0.08; /* two arrows shot one right after the other both count (Arnaud, 2026-12-24), two of one shot do not */ sfx.kill(); sfx.caught(); hit(0.12, 8); burst(m.x, m.y, ['#ffd766', '#fff', '#ff9a3d'], 34, 220);
   window.feel?.('core');
   if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= (WILDS[b.form]?.perOpen || T.perOpen)) { offHer(); turnTo('hurt', 0.75); } return; }
-  b.hits = 0; rolls = []; rocks = []; shots = shots.filter(s => !s.big); hounds.forEach(endHound); shed(); if (b.phase === 3) { offHer(); return bossFalls(); }
+  b.hits = 0; rolls = []; rocks = []; shots = shots.filter(s => !s.big); hounds.forEach(endHound); shed(); if (b.phase === 3) { each(() => { if (p.on?.boss) { p.on = null; p.ground = false; } }); return bossFalls(); }
   b.phase++; b.turn = 0; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); }); if (b.form === 'stag') { turnTo('burst', WILDS.change.burst); return; } turnTo('kneel', WILDS.change.kneel);
 };
 const offHer = () => each(() => { if (p.on?.boss) throwOff(); });
-bossFalls = () => { // she kneels and opens the royal gate, on the ride just past her
-  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = boss.long = 2.4; shed(); shots = [];
-  const x = Math.min(Math.max(boss.x + 190, ...heroes().map(q => q.x + 130)), WORLD.max - 110);
+bossFalls = () => { // the gate threshold stays on the ride at her feet
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = boss.long = 4.65; shed(); shots = [];
+  const x = clamp(boss.x, HOME[0], WORLD.max - 110);
   gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 210, y: 190, q: BEST}); dropCoins(x - 190, 130, 12);
 };
 function loose() { // her big red arrow
@@ -66,7 +66,7 @@ LEVEL.hazards = dt => {
   rolls = rolls.filter(w => !w.gone);
 };
 stepBoss = dt => {
-  if (!dt && changingHunt()) return;
+  if (!dt && (changingHunt() || boss.mode === 'fallen')) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
   if (b.mode === 'roam') { b.speed = 0; b.dir = 0; b.face = -1; return; } // asleep: only the Eye on the last wall wakes her
   if (b.mode === 'fallen') {

@@ -5,7 +5,7 @@ import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
 import {KINDS, PHONE, shared} from './mat.js';
 import {M, have, still as model, figure} from './models.js';
-import {MIST, OPEN, KEYS, morning, storm, weigh} from './areas.js';
+import {MIST, OPEN, KEYS, storm, weigh} from './areas.js';
 import {loadLand} from './world.js';
 import {loadGlb} from './glb.js';
 import {FILES, pair} from './art.js';
@@ -13,6 +13,7 @@ import {split} from './parts.js';
 import {hand, poseHand} from './hand.js';
 import {makeMagnets} from './magnets.js';
 import {makeStorm} from './storm.js';
+import {makeExit} from './change.js';
 import {makeWild} from './tide.js';
 import {makeDangers} from './danger.js';
 import './aurora-doors.js';
@@ -84,22 +85,16 @@ export function createLevel(o) {
     const g = new T.Group(), f = figure('portal'), wall = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 15, 14, 1, true), beam('#ff4f9a', {a: 0.34})), sheet = new T.Mesh(new T.PlaneGeometry(14, 9), beam('#ff4a8a', {a: 0.26, bands: 22, sheet: true})), h = halo(RIFT_LIGHT, 6);
     f.root.position.z = -1.7; wall.position.set(0, 7.5, 0); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5); h.position.set(-0.3, 1.9, -1); g.add(f.root, wall, sheet, h); g.userData = {f, h}; return g;
   }, 2);
-  let golem = null, door3 = null, vane = null, charged = null;
-  // The last gate: rises when the hand has fallen, light fills it when all is still
-  function wayOut(b, now, dt) {
-    if (gate && !door3 && have('way-out')) {
-      split('way-out', 'wheel', 'way-out-wheel', 'way-out'); const light = new T.Mesh(new T.PlaneGeometry(2.6, 5.4), beam('#ffd9a0', {sheet: true, bands: 9}));
-      door3 = {root: model('way-out'), wheel: model('way-out-wheel'), open: 0, halo: halo('#ffd59a', 11), light}; door3.wheel.position.set(...M['way-out-wheel'].pivot); door3.halo.position.set(0, 3.1, 0.3); light.position.set(0, 3.05, -0.35); door3.root.add(door3.wheel, door3.halo, light); scene.add(door3.root);
-    }
-    if (door3) { door3.wheel.rotation.z = now * 0.15; door3.root.visible = !!gate && seen(gate.x, 60); if (!gate) door3.open = 0; else { door3.open += ((gate.open ? 1 : 0) - door3.open) * (1 - Math.exp(-dt * 1.6)); door3.root.position.set(X(gate.x), -9 * (1 - smooth(0, 1, clamp01((b.fell - b.crumble) / 2.2))) + 0.2, -13.4); door3.halo.visible = door3.light.visible = door3.open > 0.03; door3.light.material.uniforms.a.value = 1.1 * door3.open; door3.halo.scale.setScalar(11 * door3.open + 0.01); } }
-    morning.k += ((gate?.open ? 1 : 0) - morning.k) * (gate ? 1 - Math.exp(-dt * 0.55) : 1); if (morning.k < 0.001) morning.k = 0;
-  }
+  let golem = null, vane = null, charged = null;
+  const wayOut = makeExit(scene, beam, halo), field = [0, 0, 0];
   return {
     boss(dt) {
-      const b = boss, near = Math.abs(X(b.x) - focus.x) < 70; if (near && !golem && have('hand') && have('arm')) { golem = hand(); scene.add(golem.root); } if (golem) golem.root.visible = near;
-      if (near && golem) { golem.flash.w = b.flash > 0 ? 0.55 : 0; golem.hurt.value += (bossHurt() * 0.85 - golem.hurt.value) * (1 - Math.exp(-dt * 5)); if (b.mode === 'fallen') golem.behind.value.set(1, 0); else behindRoad(golem.behind.value); poseHand(golem, b, now, dt); }
-      behindRoad(HIDE); if (b.mode === 'fallen') HIDE.set(1, 0); storm.eye = camera.position.x; wild3.update(near ? dt : 0, now, golem, HIDE); storm3.update(dt, now, [X(b.x), Math.max(4.6, (b.hover + b.lift) * S), 0]);
-      wayOut(b, now, dt);
+      const b = boss, near = Math.abs(X(b.x) - focus.x) < 70; if (near && !golem && have('hand') && have('arm')) { golem = hand(); scene.add(golem.root); } if (golem) golem.root.visible = near && !gate?.open;
+      if (near && golem && b.mode !== 'fallen') { golem.flash.w = b.flash > 0 ? 0.55 : 0; golem.hurt.value += (bossHurt() * 0.85 - golem.hurt.value) * (1 - Math.exp(-dt * 5)); behindRoad(golem.behind.value); poseHand(golem, b, now, dt); }
+      behindRoad(HIDE); storm.eye = camera.position.x; wild3.update(near ? dt : 0, now, golem, HIDE);
+      field[0] = X(b.x); field[1] = Math.max(4.6, (b.hover + b.lift) * S);
+      storm3.update(dt, now, field);
+      wayOut(b, now, golem);
     },
     dressed(slot, level) { if (slot.kind !== 'hall') return; vane = null; const name = `vane-${level}`; if (!have(name)) return; vane = model(name); vane.position.set(...M[name].pivot); slot.model.add(vane); },
     things(dt, now) {
