@@ -1,25 +1,38 @@
-// Phones: everything that is first seen during play (glasshouses, merchant, broken walls, portal, catapult, fire ...) needs its drawing program and its points on the graphics chip, and the first picture with it stands still until both are there: 1 s when the first new wall was finished (Arnaud's recording, 26 December 2026).
-// So one thing at a time is prepared as soon as everything is loaded: first the program is ordered, which goes on beside the game, and a second and a half later it is drawn once where nobody sees it: by a camera of its own, on a layer of its own (7), into a picture that is then painted over.
-//   const warm3 = createWarm({renderer, scene, target, lights, extra});   extra: functions that each make something that is not in the scene yet    warm3.step() before each picture
+// Phones: everything that is first seen during play (glasshouses, merchant, broken walls, portal, catapult, fire ...) needs its drawing program, its points and its pictures on the graphics chip, and the first picture with it stands
+// still until they are there: up to 1 s (recordings of Arnaud's iPhone, 26 December 2026). So all of it is prepared behind the loading bar, in pieces short enough that the page still turns with the phone.
+//   const warm3 = createWarm({renderer, scene, target, lights, extra});   extra: functions that each make something that is not in the scene yet
+//   await warm3.run(pause, tell)   everything, as fast as it goes: pause() lets the page breathe, tell(0 to 1) how far it is
+//   warm3.step()                   before each picture, for what came too late for that: one thing at a time
 import * as T from 'three';
-const LAYER = 7, EVERY = 150, WAIT = 1500; // EVERY: ms from one to the next
+const LAYER = 7, EVERY = 150, WAIT = 1500, PIECE = 12; // EVERY: ms from one to the next while playing; WAIT: ms a program gets to be finished; PIECE: ms of work between two pauses behind the loading bar
 export function createWarm({renderer, scene, target, lights, extra}) {
   const cam = new T.PerspectiveCamera(30, 2, 0.5, 900), queue = [], ordered = [], done = new Set(), seen = new Set(); cam.layers.set(LAYER); for (const l of lights) l.layers.enable(LAYER);
   const program = m => renderer.properties.get(m).currentProgram, box = new T.Group(); box.name = 'warm'; scene.add(box);
   // One stand-in for each surface: the same points and the same material, nothing else.
   const standIn = o => { const q = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, o.material, 1) : o.isSkinnedMesh ? new T.SkinnedMesh(o.geometry, o.material) : o.isSprite ? new T.Sprite(o.material) : o.isPoints ? new T.Points(o.geometry, o.material) : new T.Mesh(o.geometry, o.material);
-    if (o.isSkinnedMesh) q.bind(o.skeleton, o.bindMatrix); if (o.isInstancedMesh && o.instanceColor) q.setColorAt(0, new T.Color()); q.receiveShadow = o.receiveShadow; q.castShadow = false; q.frustumCulled = false; q.layers.set(LAYER); q.position.set(0, 0, -20); return q; };
-  // The same material needs another program on a person, on a crowd, in the shade or with other points, so each of these counts for itself.
+    if (o.isSkinnedMesh) q.bind(o.skeleton, o.bindMatrix); if (o.isInstancedMesh && o.instanceColor) q.setColorAt(0, new T.Color()); q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.customDepthMaterial = o.customDepthMaterial; q.frustumCulled = false; q.layers.set(LAYER); q.position.set(0, 0, -20); return q; };
+  // The same material needs another program on a person, on a crowd, in the shade or with other points, so each of these counts for itself. Points that were not drawn yet count too.
   const kind = o => [o.material.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, o.receiveShadow, Object.entries(o.geometry.attributes).map(([n, a]) => n + a.itemSize).sort()].join();
-  const collect = root => root.traverse(o => { if (!(o.isMesh || o.isSprite || o.isPoints) || Array.isArray(o.material) || !o.material || o.layers.mask === 0) return; const k = kind(o); if (!seen.has(k)) { seen.add(k); queue.push(o); } });
-  collect(scene); const making = [...extra || []];
+  const collect = root => root.traverse(o => { if (!(o.isMesh || o.isSprite || o.isPoints) || Array.isArray(o.material) || !o.material || o.layers.mask === 0) return; const k = kind(o), fresh = !seen.has(o.geometry); if (seen.has(k) && !fresh) return; seen.add(k); seen.add(o.geometry); queue.push(o); });
+  const making = [...extra || []];
   const inside = work => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target()); try { work(); } catch (e) { console.warn('Not prepared', e); } renderer.setRenderTarget(was); }; // the program depends on the picture it draws into
-  const draw = q => { box.add(q); q.updateMatrixWorld(true); const S = renderer.shadowMap, need = S.needsUpdate, clear = renderer.autoClear; S.needsUpdate = false; renderer.autoClear = true; scene.matrixWorldAutoUpdate = false; inside(() => renderer.render(scene, cam)); scene.matrixWorldAutoUpdate = true; renderer.autoClear = clear; S.needsUpdate = need; box.remove(q); };
-  let last = 0;
-  return {left: () => making.length + queue.length + ordered.length, step() {
-    const now = performance.now(); if (now - last < EVERY) return; last = now;
-    if (!queue.length && making.length) { try { const o = making.shift()(); if (o) collect(o); } catch (e) { console.warn('Not prepared', e); } return; }
-    while (queue.length && performance.now() - now < 3) { const q = standIn(queue.shift()); inside(() => renderer.compile(q, cam, scene)); const p = program(q.material); if (!p || done.has(p)) continue; done.add(p); ordered.push({q, at: now}); break; }
-    if (ordered.length && now - ordered[0].at >= WAIT) draw(ordered.shift().q);
-  }};
+  const draw = (list, shade) => { box.add(...list); box.updateMatrixWorld(true); const S = renderer.shadowMap, need = S.needsUpdate, clear = renderer.autoClear; S.needsUpdate = shade; /* only this layer is drawn into the shadows too */ renderer.autoClear = true; scene.matrixWorldAutoUpdate = false; inside(() => renderer.render(scene, cam)); scene.matrixWorldAutoUpdate = true; renderer.autoClear = clear; S.needsUpdate = need; box.remove(...list); for (const q of list) if (q.isInstancedMesh) q.dispose(); };
+  const make = () => { try { const o = making.shift()(); if (o) collect(o); } catch (e) { console.warn('Not prepared', e); } };
+  const order = q => { inside(() => renderer.compile(q, cam, scene)); return program(q.material); };
+  let last = 0, looked = false;
+  return {left: () => +!looked + making.length + queue.length + ordered.length,
+    async run(pause, tell = () => {}) { // may run again: only what is new since then
+      collect(scene); let t = performance.now(); const breathe = async () => { if (performance.now() - t > PIECE) { await pause(); t = performance.now(); } };
+      while (making.length) { make(); await breathe(); } const plain = [], own = [];
+      for (const o of queue.splice(0)) { const q = standIn(o), p = order(q); if (p && !done.has(p)) { done.add(p); own.push([q, p]); } else plain.push(q); await breathe(); } // all programs are ordered first: the browser may work on several at once
+      const all = own.length * 3 + plain.length; let n = 0, begun = performance.now(); if (!all) return;
+      for (const [q, p] of own) { while (!p.isReady() && performance.now() - begun < WAIT * 4) await pause(); draw([q], true); tell((n += 3) / all); await pause(); t = begun = performance.now(); }
+      while (plain.length) { const some = plain.splice(0, 6); draw(some, true); tell((n += some.length) / all); await breathe(); }
+    },
+    step() {
+      const now = performance.now(); if (now - last < EVERY) return; last = now;
+      if (!looked) { looked = true; collect(scene); return; } if (!queue.length && making.length) return make();
+      while (queue.length && performance.now() - now < 3) { const q = standIn(queue.shift()), p = order(q); if (!p || done.has(p)) continue; done.add(p); ordered.push({q, at: now}); break; }
+      if (ordered.length && now - ordered[0].at >= WAIT) draw([ordered.shift().q], false);
+    }};
 }

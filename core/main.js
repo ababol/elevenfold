@@ -1,5 +1,5 @@
 // Starts everything: panels, keyboard, music, the menu, and the clock that ties the rules (rules/) to the 3D picture (view/).
-import {draw3, views, quality, resize, titleReady, titleOn, rest, elf, intro, PHONE} from './view/view.js';
+import {draw3, views, quality, resize, titleReady, titleOn, prepare3, rest, elf, intro, PHONE} from './view/view.js';
 import {createMenu} from './menu.js';
 import {logo, mark, leave as flight} from './title/title.js'; // the picture behind the menu
 import {drawHud, drawElf, pen} from './view/hud.js';
@@ -117,6 +117,6 @@ function frame(t) {
   if (++ticks % 15 === 0) mixMusic();
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
-reset(); state = 'ready'; draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
+reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
 await titleReady(); draw3(0.016, true); menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });

@@ -43,13 +43,24 @@ const CHEST_FILES = ['chest-common', 'chest-rare', 'chest-epic', 'chest-legendar
 const FIRST = [...NATURE, ...stageFiles(0), ...PROPS, ...LEDGES].filter(n => !OWN.BUILT?.includes(n)), REST = ['hare', 'deer', ...FOE_FILES, ...stageFiles(1), ...(OWN.SOON || []), ...stageFiles(2), ...stageFiles(3)];
 const DARK = OWN.DARK || (L => clamp01(L * 0.6 - 0.2)), FIRE = OWN.FIRE_LIGHT || '#ff7a30'; // how strongly lamps and fires light the road at each hour (L: 0 day, 1 dusk, 2 night), and the light round thrown fire
 const PERCH = OWN.PERCH || [-2.2, 0.25]; // how far back an archer stands on a palisade and on a real wall. A third number: how much further back each next one stands
-const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length)), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
+const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length * (PHONE ? 0.4 : 1))), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
 // The pieces of the far areas (flooded glasshouses, night garden, winter garden, and the passages between them) come after the first picture. How strongly each land colours the light where you are: mood.
 let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* lands the shared code asks for; a level names its own in KEYS */, moodAt = x => { for (const k of KEYS) mood[k] = weigh(k, x); OWN.mood?.(mood, x); mood.forest *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); return mood; };
-let warm3 = null; if (PHONE) setTimeout(() => rest.catch(() => {}).then(() => setTimeout(() => { // things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
+// Phones: everything is prepared behind the loading bar, so that nothing stops the game when it is first seen. New models that are neither in the scene nor in a crowd: add their names to WARM.
+let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
   const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
-  warm3 = createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights], extra: [worn, () => ways3.prepare(WAY.home), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts]});
-}, 1200))); // new models that are first drawn during play: add their names to WARM
+  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights], extra: [worn, () => ways3.prepare(WAY.home), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts]});
+};
+const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
+export async function prepare3() {
+  if (!PHONE) return; const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
+  const files = [...REST, ...AREA_MODELS], look = setInterval(() => tell(0.3 * files.filter(have).length / files.length), 250);
+  const here = await Promise.race([rest.then(() => elfReady).then(() => true, () => true), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); clearInterval(look); window.prepared = here; if (!here) return late(); // a slow line: play with what is there, the rest is prepared while playing
+  const all = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
+  const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x); // then the whole road is really drawn, piece by piece, and the city also at night
+  for (const [i, x] of places.entries()) { const was = {x: p.x, cam, state, light: clock.light}; p.x = x; cam = x - VIEW.w / 2; state = 'play'; if (!i) clock.light = 2; views.snap = true; try { draw3(0, false); } finally { p.x = was.x; cam = was.cam; state = was.state; clock.light = was.light; } tell(0.8 + 0.15 * (i + 1) / places.length); await breath(); }
+  await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
+}
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
   const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
@@ -57,12 +68,14 @@ export const rest = (async () => {
   const areas = async () => {
     await Promise.all(AREA_MODELS.map(n => load([n]).catch(() => {}))); // a piece that is not there is left out
     const own = {}, fresh = fades => ({solid: solid({tag: 'own', side: T.DoubleSide, fades}), leaf: leaves({tag: 'own'}), glass: glass({tag: 'own'})});
-    areas3 = plantAreas(scene, {still: model, relod, have, groundAt, water: LAND.water, shared, mats: alone => alone ? fresh(true) : Object.assign(own, own.solid ? {} : fresh())}); renderer.compileAsync(scene, camera).catch(() => {});
+    areas3 = plantAreas(scene, {still: model, relod, have, groundAt, water: LAND.water, shared, mats: alone => alone ? fresh(true) : Object.assign(own, own.solid ? {} : fresh())}); if (!PHONE) renderer.compile(scene, camera);
   };
   await Promise.all([people(), things()]); await areas();
 })();
-rest.catch(() => {}).then(() => createElf({T, scene, figure, flat, prepare, M, load})).then(e => { elf3 = e; }).catch(e => console.warn('No elf', e));
+const PATIENCE = window.KEEP ? 300 : 25, elfReady = rest.catch(() => {}).then(() => createElf({T, scene, figure, flat, prepare, M, load})).then(e => { elf3 = e; }).catch(e => console.warn('No elf', e));
 const W = makeWorld(scene, sky3); screen.sun = sun; screen.before = c => W.mirror(renderer, c);
+// Orders the programs of a thing and waits until they are there. (three's own compileAsync stops with an error, and never answers, when a material was thrown away meanwhile.)
+async function compiled(o) { const all = [...renderer.compile(o, camera, scene)]; while (all.some(m => renderer.properties.get(m).currentProgram?.isReady() === false)) await new Promise(ok => setTimeout(ok, 15)); }
 const land = new Set(scene.children); // land: what the title screen borrows; everything added later is the level's own
 // How coarse far things may be: grows when the computer is slow.
 const quality3 = {coarse: 0, near: 1}, reach = x => more3() ? Math.abs(x - focus.x) * 0.9 + 12 : Math.hypot(x - camera.position.x, camera.position.z + 3), /* in the ending's flight the detail stays as it is while the camera climbs */ fine = x => { const d = reach(x); return Math.min(2, (d < 33 ? 0 : d < 62 ? 1 : 2) + quality3.coarse); };
@@ -184,7 +197,7 @@ const wardrobe = (plain, put) => { // for one Sella: the second one, when two pl
   };
   return async wear => {
     const key = wears = wear.join(); if (wear.every(i => i < 0)) return change(plain, null);
-    try { const file = await dressed(wear); if (key !== wears) return file.free(); const next = newPerson(file, plain.friend); await renderer.compileAsync(next.root, camera, scene); if (key === wears) change(next, file); else file.free(); } catch (e) { console.warn('Gear not shown', e); }
+    try { const file = await dressed(wear); if (key !== wears) return file.free(); const next = newPerson(file, plain.friend); await compiled(next.root); if (key === wears) change(next, file); else file.free(); } catch (e) { console.warn('Gear not shown', e); }
   };
 };
 window.dressHero = wardrobe(hero, h => { hero = h; });

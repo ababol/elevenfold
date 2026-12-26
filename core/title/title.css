@@ -1,4 +1,4 @@
-@font-face{font-family:Garden;src:url(figtree-latin-700-normal.woff2) format("woff2");font-weight:700}
+@font-face{font-family:Garden;src:url(figtree-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
 html[data-title=a1] #menu{
   --paper:#ffedcc;--gold:#ffca73;--axis:31.5%;--top:18.75vh;--width:52vw;
   font:700 clamp(21px,2.1vw,40px)/1.16 Garden,sans-serif;
