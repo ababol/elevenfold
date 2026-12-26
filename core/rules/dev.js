@@ -61,6 +61,7 @@ function devJump(id) {
   posts(); town.out = false; stepArmy(); roamers(); mobs = mobs.filter(m => Math.abs(m.x - p.x) > 260);
   // Everyone stands at their place already. With `army` the troops that follow you are right behind you.
   posts(); units.forEach((u, i) => { u.x = u.follow && j.army ? p.x - 40 - i * 9 : u.follow ? Math.min(p.x - 40, edge(1)) - i * 6 : u.post; u.mode = 'stand'; });
-  j.more?.(); if (j.id === 'night1') units.forEach(u => { u.x = u.post; });
+  j.more?.(); const nth = hard() - 2; if (nth >= 0) clock.wave = Math.round(nightPlan(nth) * NIGHT.freed ** (rifts.filter(r => !r.open).length - (clock.red ? 1 : 0))); // what the night before brought: the next one brings more, as in a real game
+  if (j.id === 'night1') units.forEach(u => { u.x = u.post; });
   LEVEL.jumped?.(); p.y = standAt(p.x, p); bits = []; window.hush = true; cam = p.x - VIEW.w / 2; shake = 0; freeze = 0; return true;
 }

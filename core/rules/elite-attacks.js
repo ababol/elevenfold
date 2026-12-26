@@ -15,11 +15,11 @@ const {PI, min, max, abs, floor} = Math, sin = v => Math.sin(v), /* asked for ea
 const none = () => [], calm = () => 0, same = () => 1, stay = () => ({z: 0, y: 0});
 const rule = o => ({warn: none, danger: none, push: calm, slow: same, move: stay, lock: [.7], reach: [2.5, 12], hearts: 1, ...o});
 return {
-  // 1 Moonrose Maw: spits three seeds; each bites as a rose where it lands. Stand between them.
-  '01': rule({name: 'Biting seeds', time: 1.9, until: 3.6, throw: 1, gap: 2.8, reach: [4, 11],
-    land: i => 1.6 + i * .18, bite: i => 2.1 + i * .18, spot: (s, i) => s.at[0] + (i - 1) * 2.8,
-    warn(t, s) { return [0, 1, 2].filter(i => is(t, .8, this.bite(i))).map(i => ({z: this.spot(s, i), r: .85})); },
-    danger(t, s) { return [0, 1, 2].filter(i => is(t, this.bite(i), this.bite(i) + .16)).map(i => ({z: this.spot(s, i), r: .85, y0: 0, y1: 1.8, n: i})); }}),
+  // 1 Orchid Mantis: she stabs both sickles into the road; a wild garden runs under it and bursts out in three places. Stand between them.
+  '01': rule({name: 'The mad garden', time: 2.3, until: 4.2, stab: .85, gap: 2.8, reach: [4, 11],
+    land: i => 1.55 + i * .2, bite: i => 2.15 + i * .2, spot: (s, i) => s.at[0] + (i - 1) * 2.8, // land: the plant breaks out of the road. bite: it snaps shut
+    warn(t, s) { return [0, 1, 2].filter(i => is(t, .85, this.bite(i))).map(i => ({z: this.spot(s, i), r: .9})); },
+    danger(t, s) { return [0, 1, 2].filter(i => is(t, this.bite(i), this.bite(i) + .18)).map(i => ({z: this.spot(s, i), r: .9, y0: 0, y1: 2.6, n: i})); }}),
   // 2 Moon Reaper: the scythe flies low along the road, turns and comes back to his hand. Jump twice.
   '02': rule({name: 'Harvest', time: 3.5, until: 3.05, reach: [2.5, 10], go: 1, back: 3, far: 11,
     blade(t) { return 1 + (this.far - 1) * sin(PI * k01((t - 1) / 2)); },

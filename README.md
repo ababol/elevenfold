@@ -48,7 +48,7 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ### The red moon
 
-`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now), `ELITE` the numbers of the elite.
+`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now, `army`: and more for a big army), `ELITE` the numbers of the elite. Its life grows with your army, and its `hide` stops most of a soldier's blow until it is dazed; the player's own arrows count in full. A level changes any of them in `LEVEL.red` and `LEVEL.elite`.
 
 The elite's own big attack is the entry with the level's number in `core/rules/elite-attacks.js`: plain functions of time and distance, in metres, that say where the road is marked red (`warn`), where it hurts (`danger`), and how it pushes (`push`) or holds time back (`slow`). A standing wall stops it unless it says `over`. The view and the effects read the same functions, so what one sees is what hurts. Its two sounds are `elite-own-wind` and `elite-own-hit` in the level's own bank.
 
@@ -65,10 +65,29 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 `core/rules/march.js`. When the boss has fallen, up to 2 mounted knights and 18 others go to the gate by themselves and through it; in level 1 they board the zeppelin and stay on its decks for the flight (`levels/01/rules/port.js`, `view/ending/crew.js`). The next level begins the morning after, with them. Coins and gear stay behind. Whoever loses starts the level again on day 1, without the army that came along.
 
 - `clock.day` counts the whole journey and is what the player sees. `dayHere()` is the day of this level (loot), `hard()` the day the monsters go by: `MARCH.weighs` says how much the days before count. New rules about "later days" ask `hard()`.
-- `came` holds who comes along, set before the first `reset()`. Every level is a page of its own, so `main.js` reads it from the address, `#came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<a name for this journey>`, and "Next level" on the panel writes it. The address of the next level is `page` in its `level.json`; `--site` leads to `../NN/` instead, for all levels side by side on one site, `--alone` leaves the button out.
+- `came` holds who comes along, set before the first `reset()`. Every level is a page of its own, so `main.js` reads it from the address, `#came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<the trail, see "The saved game">`, and "Next level" on the panel writes it. The address of the next level is `page` in its `level.json`; `--site` leads to `../NN/` instead, for all levels side by side on one site, `--alone` leaves the button out.
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the level before".
 
+## The saved game
+
+`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
+
+- It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
+- Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.
+- A save from an older version is opened by name: what has come since stays as `reset()` left it, and two seconds are played unseen. If that breaks, the level begins again, with the army that came along.
+- The trail (`save.trail`: deaths, days, seconds, and the level it began in) goes along from level to level and survives dying. `save.finish()` ends the journey and gives the trail to the leaderboard: fewest deaths, then fewest days, then the fastest time. Days and time count lost lives too.
+- The name of the game that was won goes into the next level's address. Once that level is lost, the address gives no army any more.
+
+## Online: the personal link and one leaderboard
+
+Only on our own site, in builds with `--online` (`NAMES.online`); everywhere else nothing changes. `core/cloud.js` talks to `online/api/online.js`, a small service on Vercel with a Neon database. `online/api/_game.js` holds what it does and makes its tables by itself.
+
+- No accounts: the browser makes up a key, and the personal link (`#resume-KEY`) holds it. The database keeps only its hash. The link leads to the newest saved game, never to an older one, and a lost game stays lost on every device.
+- The browser saves every 5 s as always, the service once a minute and whenever play stops. When the service is down, the browser goes on alone.
+- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels, not those the page sends. So it fills only once all levels are on one address (`--site`).
+- Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
+- Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
 ## Phones and tablets: 60 pictures a second, never under 30
 
 A drawing order costs a phone more than the points it covers, so everything here saves orders. In the last part of level 1's boss fight there were about 725 a picture; now there are about 270. All of it runs only where `PHONE` is true; a computer draws as before.
@@ -110,6 +129,9 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
+| `node tests/save.js build/NN` | every scene of a level, saved and opened again, goes on exactly where it was, and a save of an older version opens |
+| `node tests/save-page.js build/NN` | the same in the real page: closing, continuing, dying, a new game, the next level, claude.ai's database |
+| `node tests/online.js`, `node tests/online-page.js FOLDER/01` | the service, and two devices with one personal link in the real page. Both need `@electric-sql/pglite` from npm (`LITE=`), the second a build with `--online` |
 | `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
