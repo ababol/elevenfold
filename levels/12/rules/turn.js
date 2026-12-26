@@ -23,14 +23,28 @@ function turned() { const o = other; o.noon = o.to; buildLand(); if (o.noon && !
   LEVEL.step = dt => { was.tick(dt); const o = other;
     if (o.far ? p.x < 1e4 : p.x > 1e4) { const by = o.far ? BOWLS[1] + o.far - p.x : (gate?.x ?? BOWLS[1]) - 160 - p.x; p.x += by; cam += by; } // a friend who was down when the world moved
     if (o.round) for (const g of rings) if (g.boss) { g.home ??= g.x; g.x = nearRound(g.home); }
-    const want = o.round ? 1 : 0; if (o.globe && boss.mode !== 'change') o.curl = toward(o.curl, want, dt / OTHER.curl); if (o.globe && !want && !o.curl && !o.blink) blink('home'); if (o.far) for (const u of [...units, ...folk, ...mobs]) if (u.x < 1e4) u.x = Math.min(u.x, ARENA); /* who stayed behind waits there */ if (!o.globe) for (const g of rings) if (g.home !== undefined) { g.x = g.home; delete g.home; } };
+    const want = o.round ? 1 : 0; if (o.globe && boss.mode !== 'change' && boss.mode !== 'fallen') o.curl = toward(o.curl, want, dt / OTHER.curl); if (o.globe && !want && !o.curl && !o.blink && boss.mode !== 'fallen') blink('home'); if (o.far) for (const u of [...units, ...folk, ...mobs]) if (u.x < 1e4) u.x = Math.min(u.x, ARENA); /* who stayed behind waits there */ if (!o.globe) for (const g of rings) if (g.home !== undefined) { g.x = g.home; delete g.home; } };
   calmBoss = x => { was.calmBoss(x); if (other.hold || other.round) { const n = other.noon; other.hold = other.round = false; other.dark = 0; if (n) turnTo(0); } };
-  stepBoss = dt => { const b = boss; if (!dt && b.mode === 'change') return; if (b.phase === 1 || b.mode === 'roam' || b.mode === 'fallen') return was.stepBoss(dt); (b.phase === 2 ? stepWyrm : stepEclipse)(dt); };
+  stepBoss = dt => {
+    const b = boss;
+    if (!dt && (b.mode === 'change' || b.mode === 'fallen')) return;
+    if (b.mode === 'fallen') {
+      was.stepBoss(dt);
+      // Both bridge copies have the same origin modulo one lap. Carry
+      // everyone together when the road has completely unrolled.
+      const o = other;
+      if (o.globe) {
+        o.curl = clamp((b.crumble / b.fell - .49) / .45, 0, 1);
+        if (!o.curl) { o.globe = false; o.dark = 0; comeHome(); gate.y = floorAt(gate.foot) - CLIMB.high; }
+      }
+      return;
+    }
+    if (b.phase === 1 || b.mode === 'roam') return was.stepBoss(dt); (b.phase === 2 ? stepWyrm : stepEclipse)(dt); };
   hitCore = a => { const b = boss, T = TUNE.boss; if (b.phase === 1) return was.hitCore(a); a ||= b;
     window.feel?.('core'); b.hits++; b.taken++; b.flash = 0.4; b.shut = 0.14; b.reel = 0; sfx.kill(); sfx.caught(); hit(0.12, 8); burst(a.x, a.y, ['#ffcb71', '#fff', '#ff8a3d'], 34, 220); if (b.taken >= T.perPass) b.shut = 9;
     if (b.hits < LEVEL.hits[b.phase - 1]) return; b.hits = 0; waves = []; rocks = []; flames = []; shots = shots.filter(s => s.ally); for (const g of rings) g.call = 0; if (b.phase === 3) return bossFalls(); newForm(b.phase + 1); };
   arrowMeetsBoss = a => boss.phase === 1 || boss.mode === 'roam' ? was.arrowMeetsBoss(a) : boss.mode === 'fallen' ? false : boss.phase === 2 ? arrowMeetsWyrm(a) : arrowMeetsEclipse(a);
-  bossFalls = () => { other.round = other.hold = false; other.dark = 0; was.bossFalls(); };
+  bossFalls = () => { other.round = other.hold = false; was.bossFalls(); };
   devBoss = phase => { calmBoss(); boss.lit = 1; boss.mode = 'idle'; boss.t = 1.5; if (phase > 1) { boss.vx = -90; newForm(phase,true); } }; // the developer menu: it starts with the change into that form
   LEVEL.fly = (a, dt) => !other.round ? was.fly(a, dt) : flyRound(a, dt);
   stepLoose = dt => { was.stepLoose(dt); if (other.round) goRound(); };
