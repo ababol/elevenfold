@@ -3,7 +3,7 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {shared, solid, PHONE} from './mat.js';
 import {still as plainStill, many as plainMany, figure, M} from './models.js';
 import {loadGlb, split} from './glb.js';
 import {setDoor} from './gates.js';
@@ -49,7 +49,7 @@ export function makeWorld(scene, sky) {
   const PATCH = 78, COUNT = 90000, blade = new T.InstancedBufferGeometry(), V = [[-0.012, 0], [0.012, 0], [-0.01, 0.62], [0.01, 0.62], [-0.045, 0.72], [0.045, 0.72], [-0.035, 0.88], [0.035, 0.88], [0, 1.08]];
   blade.setAttribute('position', new T.Float32BufferAttribute(V.flatMap(([x, y]) => [x, y, 0]), 3)); blade.setAttribute('normal', new T.Float32BufferAttribute(V.flatMap(() => [0, 0.8, 0.6]), 3)); blade.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6, 6, 5, 7, 6, 7, 8]);
   // The stalks lie in cells, near and far ones apart, so that only cells inside the picture are drawn. They travel with the camera: see W.graze.
-  const CELLS = 16, WIDE = PATCH / CELLS, sorted = Array.from({length: CELLS * 2}, () => []); for (let i = 0; i < COUNT; i++) { const r = rnd(i, 5), front = r < 0.13, bank = r > 0.93, x = rnd(i, 1) * PATCH, z = front ? 2.15 + rnd(i, 6) * 2.1 : bank ? CH[1] + 0.25 + rnd(i, 6) * 5 : -2.4 - rnd(i, 2) ** 1.35 * 27; sorted[Math.min(CELLS - 1, Math.floor(x / WIDE)) + (z < -7 ? CELLS : 0)].push(x, z, 0.72 + rnd(i, 3) * 0.4, rnd(i, 4) * 6.28); }
+  const CELLS = PHONE ? 6 : 16 /* phones: fewer orders count more than fewer stalks */, WIDE = PATCH / CELLS, sorted = Array.from({length: CELLS * 2}, () => []); for (let i = 0; i < COUNT; i++) { const r = rnd(i, 5), front = r < 0.13, bank = r > 0.93, x = rnd(i, 1) * PATCH, z = front ? 2.15 + rnd(i, 6) * 2.1 : bank ? CH[1] + 0.25 + rnd(i, 6) * 5 : -2.4 - rnd(i, 2) ** 1.35 * 27; sorted[Math.min(CELLS - 1, Math.floor(x / WIDE)) + (z < -7 ? CELLS : 0)].push(x, z, 0.72 + rnd(i, 3) * 0.4, rnd(i, 4) * 6.28); }
   const stalks = (tag, change = v => v) => inject(new T.MeshStandardMaterial({side: T.DoubleSide, roughness: 0.75, envMapIntensity: 0.55}), tag, s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT,vS,vP;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${NOISE}${GUST}${POOL}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       float gx=mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam;vec2 gq=vec2(gx,spot.y);float gi=inTown(gx),plot=vn(floor(vec2(gx/9.,spot.y/6.))*3.7+1.);
