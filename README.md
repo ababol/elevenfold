@@ -29,14 +29,14 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ## Two players
 
-`core/coop/` lets two people play any level together. Alone, none of it runs. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same.
+`core/coop/` lets two people play any level together. Alone, none of it runs. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` the second Sella.
 
 `p` is always the player whose turn it is. The boss (`stepBoss`), what it throws (`stepHazards`, `LEVEL.hazards`) and `LEVEL.step` run twice in every step: with `dt = 0` for one player, then with the real `dt` for the one closest to the boss. `LEVEL.player` runs for each. What a level's rules have to respect:
 
 1. **`dt = 0` must change nothing by itself.** `if (Math.abs(w.x - p.x) < 11) hurtPlayer(w.x)` is right as it is. A counter that goes up at every call (`n++` outside a condition) is not: use `dt`.
 2. **What both should get**, such as a heart after a part of the fight, goes in `each(() => { p.hp++; })`. To ask about anybody, use `heroes().some(q => ...)`. Alone, both mean just you.
 3. **A number the boss counts for one player** (how long she stands on it) is named in `LEVEL.each`. Without it: `['onTop']`.
-4. **Arrows belong to somebody** (`a.of`). A loop of the level that gives an arrow back or reads `p` or `K` for it calls `own(a)` first, and `own()` after the loop.
+4. **Arrows belong to somebody** (`a.of`). A loop of the level that gives an arrow back or reads `p` or `K` for it calls `own(a)` first, and `own()` after the loop. `LEVEL.arrow` and `LEVEL.keeps` are already called with the right `p`.
 5. **Everything that changes lives in a `let`, or in a lower case `const` list or object, at the top of a file in `rules/`.** Not inside a function that remembers it, not on a NAME IN CAPITALS. `tools/build.js` collects these names.
 6. **The rules never look outside**: no `Date`, `performance`, `localStorage`, `setTimeout` or window size that changes what happens, and no key listener that changes the world. A key that skips an ending goes through `LEVEL.skip`.
 
@@ -50,4 +50,6 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world |
+| `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
+| `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |

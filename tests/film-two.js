@@ -2,7 +2,7 @@
 //   PEER=node_modules/peer node tests/film-two.js build/01 lift [out=films] [fps=20] [only=stills]      moments: tests/film-moments.js
 // Makes NAME-wide.mp4 (side by side) and NAME-tall.mp4 (one above the other, for a phone held upright).
 'use strict';
-const fs = require('fs'), path = require('path'), {spawn} = require('child_process'), {duo, sleep} = require('./duo.js'), MOMENTS = require('./film-moments.js');
+const fs = require('fs'), path = require('path'), {tape, both: pair} = require('./film-tape.js'), {duo, sleep} = require('./duo.js'), MOMENTS = require('./film-moments.js');
 const [dir, name, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map(a => a.split('='))), out = path.resolve(opt.out || 'films'), FPS = +(opt.fps || 20), M = MOMENTS[name], [W, H] = [800, 450]; fs.mkdirSync(out, {recursive: true});
 // In the page: keys, waiting, and one picture with the words of the moment in it. An actor is a generator: it yields seconds to wait, or a question to wait for.
 const ACTOR = `window.film = (() => { const key = (type, code) => dispatchEvent(new KeyboardEvent(type, {code, key: {Escape: 'Escape'}[code] || '', bubbles: true, cancelable: true}));
@@ -21,16 +21,14 @@ const ACTOR = `window.film = (() => { const key = (type, code) => dispatchEvent(
   for (let i = 0; i < 6; i++) { await step(); await Promise.all(both.map(q => q.evaluate(() => { views.snap = true; draw3(0.3, false); }))); } await sleep(1.5); await Promise.all(both.map(q => q.evaluate(() => { for (let i = 0; i < 3; i++) draw3(0.3, false); }))); // people, gear and light have come
   if (M.roll) for (let i = 0; i < 3000 && !await A.evaluate(c => !!(0, eval)(c), M.roll); i++) await step();
   await Promise.all(both.map((q, i) => q.evaluate(f => film.start((0, eval)(`(${f})`)), String([M.a, M.b][i] || function* () {}).replace(/^\*?\w*\s*\(/, 'function* (').replace(/^function\*\s*\w*\s*\(/, 'function* ('))));
-  const tags = [['Player 1', '#ff8a6c'], ['Player 2', '#5cbcff']], pipe = f => { const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', FPS, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', f], {stdio: ['pipe', 'inherit', 'inherit']}); p.end = new Promise(d => p.on('close', d)); return p; };
-  const raw = [0, 1].map(i => path.join(out, `.${name}-${i}.mp4`)), pipes = opt.only ? null : raw.map(pipe); let n = 0, tail = 0; const most = (M.most || 30) * FPS;
+  const tags = [['Player 1', '#ff8a6c'], ['Player 2', '#5cbcff']];
+  const raw = [0, 1].map(i => path.join(out, `.${name}-${i}.mp4`)), tapes = opt.only ? null : raw.map(f => tape(f, FPS)); let n = 0, tail = 0; const most = (M.most || 30) * FPS;
   for (; n < most; n++) {
     await step(); const still = opt.only && n % (FPS * +(opt.every || 2)) !== 0; const pics = still ? null : await Promise.all(both.map((q, i) => q.evaluate(([d, W, H, t, c]) => film.shot(d, W, H, t, c), [1 / FPS, W, H, ...tags[i]])));
-    if (pics) pics.forEach((s, i) => { const b = Buffer.from(s, 'base64'); if (pipes) pipes[i].stdin.write(b); else fs.writeFileSync(path.join(out, `${name}-${String(n / FPS).padStart(4, '0')}-${i}.jpg`), b); });
+    if (pics) pics.forEach((s, i) => { const b = Buffer.from(s, 'base64'); if (tapes) tapes[i].put(b); else fs.writeFileSync(path.join(out, `${name}-${String(n / FPS).padStart(4, '0')}-${i}.jpg`), b); });
     if (!tail && await A.evaluate(() => film.done) && await B.evaluate(() => film.done)) tail = n; if (tail && n - tail > FPS * (M.tail ?? 1.5)) break;
   }
   const facts = await Promise.all(both.map(q => q.evaluate(ask => ({mark: JSON.stringify([state, two.kits.map(b => [Math.round(b.p.x), b.p.hp])]), drifts: window.drifts || 0, ask: ask ? (0, eval)(ask) : ''}), M.ask || ''))); console.log(name, (n / FPS).toFixed(1) + ' s of film in', Math.round((Date.now() - t0) / 1000) + ' s', JSON.stringify(facts), bad.length ? 'ERRORS ' + bad.length : '');
-  if (pipes) {
-    for (const p of pipes) p.stdin.end(); await Promise.all(pipes.map(p => p.end)); const join2 = (how, w, to) => new Promise(d => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw[0], '-i', raw[1], '-filter_complex', `[0:v]pad=${how === 'hstack' ? 'iw+4:ih' : 'iw:ih+4'}:0:0:color=0x0a1f4a[a];[a][1:v]${how}=inputs=2,scale=${w}:-2:flags=lanczos`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, `${name}-${to}.mp4`)], {stdio: 'inherit'}).on('close', d)); await Promise.all([join2('hstack', 1600, 'wide'), join2('vstack', 720, 'tall')]); raw.forEach(f => fs.unlinkSync(f));
-  }
+  if (tapes) { await Promise.all(tapes.map(t => t.end())); await pair(raw, out, name); }
   await close(); process.exit(facts.some(f => f.drifts) || bad.length ? 1 : 0);
 })().catch(e => { console.log('FAILED', name, e.message.slice(0, 900)); process.exit(1); });
