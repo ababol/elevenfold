@@ -210,9 +210,9 @@ export function makeWorld(scene, sky) {
   // W.sees(z): how far to each side the camera looks at the depth z, set by view.js; null = not known, then everything near enough is drawn.
   W.sees = null;
   if (PHONE) {
-    const pools = new Map(); let dirty = true;
+    const pools = new Map(), own = g => { const q = new T.BufferGeometry(); q.index = g.index; Object.assign(q.attributes, g.attributes); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; q.groups = g.groups; q.drawRange = g.drawRange; q.userData = {...g.userData}; if (g.userData.coarse) q.userData.coarse = own(g.userData.coarse); return q; }; /* the same points under another name: two orders that share their points would undo each other's settings in every picture */ let dirty = true;
     for (const c of chunks) { scene.remove(c.g); for (const m of c.g.children) { const key = [m.geometry.uuid, m.material.uuid, m.layers.mask, m.castShadow].join(); if (!pools.has(key)) pools.set(key, {from: m, list: [], room: 0, last: '-'}); const q = pools.get(key); q.list.push({c, m}); q.room += m.count; } }
-    for (const q of pools.values()) { const m = q.one = new T.InstancedMesh(q.from.geometry, q.from.material, q.room); m.name = q.from.name; m.castShadow = q.from.castShadow; m.receiveShadow = q.from.receiveShadow; m.layers.mask = q.from.layers.mask; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0; m.visible = false; scene.add(m); }
+    for (const q of pools.values()) { const m = q.one = new T.InstancedMesh(own(q.from.geometry), q.from.material, q.room); m.name = q.from.name; m.castShadow = q.from.castShadow; m.receiveShadow = q.from.receiveShadow; m.layers.mask = q.from.layers.mask; m.frustumCulled = false; m.matrixAutoUpdate = false; m.count = 0; m.visible = false; scene.add(m); }
     const gather = x => {
       for (const q of pools.values()) {
         const more = q.from.castShadow ? 15 : 7, on = q.list.filter(({c, m}) => { if (!c.g.visible) return false; const s = m.boundingSphere; return !W.sees || !s || Math.abs(s.center.x - x) < s.radius + W.sees(s.center.z - s.radius) + more; }), sig = on.map(e => q.list.indexOf(e)).join(); // more: the picture moves on before the next look, and shadows fall into it from outside

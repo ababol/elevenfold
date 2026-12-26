@@ -1,12 +1,21 @@
 // The picture on its way to the screen: soft contact shadows, bloom around lights, and the final colours.
 import * as T from 'three';
+import {PHONE} from './mat.js';
 // Bones go to the graphics chip before the picture, all at once. three.js sends each person's bones when it comes to draw them, and again for the mirror and the picture: each time Apple's graphics chips have to put the half-made picture aside
 // (45 MB on an iPhone) and fetch it back, up to 25 times in one pass. That kept the phone so busy that it slowed itself down (recordings of 26 December 2026).
 let picture = 0; const sent = new WeakMap(), updateBones = T.Skeleton.prototype.update; T.Skeleton.prototype.update = function () { if (picture && sent.get(this) === picture) return; updateBones.call(this); };
 let pictures = 0; function sendBones(r, scene) { picture = 0; const now = ++pictures; scene.traverseVisible(o => { const s = o.isSkinnedMesh && o.skeleton; if (!s || sent.get(s) === now) return; sent.set(s, now); s.update(); if (!s.boneTexture) s.computeBoneTexture(); r.initTexture(s.boneTexture); }); picture = now; }
+// Phones: what is hidden isn't worked out (two thirds of all things, mostly bones). It is marked instead, and catches up when it shows again.
+let skip = false; if (PHONE) T.Object3D.prototype.updateMatrixWorld = function (force) {
+  if (this.matrixAutoUpdate) this.updateMatrix(); if (this.matrixWorldNeedsUpdate || force) { if (this.matrixWorldAutoUpdate) { if (this.parent === null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); } this.matrixWorldNeedsUpdate = false; force = true; }
+  for (const c of this.children) if (c.visible || !skip) c.updateMatrixWorld(force); else if (force) c.matrixWorldNeedsUpdate = true;
+};
+// Phones: a surface used on single things, on crowds and on people in turn made three.js look up its drawing program again each time, about 30 times a picture. So each of these uses has its own copy, which reads everything from the surface itself.
+let ids = 1e8; const uses = new WeakMap(), useOf = o => (o.isInstancedMesh ? o.instanceColor ? 2 : 1 : 0) + (o.isSkinnedMesh ? 3 : 0);
+function apart(r) { const draw = r.renderBufferDirect; r.renderBufferDirect = (camera, scene, geometry, m, o, group) => { let l = uses.get(m), k = useOf(o); if (!l) uses.set(m, l = {[k]: m}); draw.call(r, camera, scene, geometry, l[k] ||= Object.create(m, {id: {value: ids++}}), o, group); }; }
 export class Screen {
   constructor(renderer) {
-    this.r = renderer; this.samples = 4; const half = {type: T.HalfFloatType, depthBuffer: false};
+    this.r = renderer; this.samples = 4; if (PHONE) apart(renderer); const half = {type: T.HalfFloatType, depthBuffer: false};
     this.main = new T.WebGLRenderTarget(4, 4, {type: T.HalfFloatType, samples: this.samples}); this.main.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
     this.a = new T.WebGLRenderTarget(4, 4, half); this.b = new T.WebGLRenderTarget(4, 4, half); this.c = new T.WebGLRenderTarget(4, 4, half); this.d = new T.WebGLRenderTarget(4, 4, half);
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new T.Mesh(new T.BufferGeometry()); this.quad.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad.geometry.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); this.quad.frustumCulled = false; this.scene = new T.Scene(); this.scene.add(this.quad);
@@ -30,7 +39,7 @@ export class Screen {
         c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
         c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}`,
       {t: {value: null}, depth: {value: null}, b1: {value: null}, b2: {value: null}, ao: {value: null}, px: {value: new T.Vector2()}, apx: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}, white: {value: 0}, sat: {value: 1.06}, exposure: {value: 1}, shade: {value: 1}, tint: {value: new T.Color(1, 1, 1)}, air: {value: new T.Color(1, 1, 1)}, apart_: {value: new T.Vector2()}});
-    this.occ = new T.WebGLRenderTarget(4, 4, {depthBuffer: false}); this.exposure = 1; this.shade = 0.8; this.turns = 1; this.turn = 0; this.fresh = true; // turns: 1 = mirror and shadows in every picture, 2 = in turns (phones). fresh: both in the next one
+    this.occ = new T.WebGLRenderTarget(4, 4, {depthBuffer: false}); this.exposure = 1; this.shade = 0.8; this.turns = 1; this.turn = 0; this.fresh = true; // turns: 1 = mirror and shadows in every picture, 2 = in turns (phones), 3 = in turns, and every third picture neither. fresh: both in the next one
   }
   // Seen from the side, everything behind the road steps back a little, so that people and enemies stand out. from = distance of the road, 0 = off
   apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much : 0); L.air.value.copy(now.fog).multiplyScalar(0.62); }
@@ -40,7 +49,7 @@ export class Screen {
   ready() { const r = this.r, was = r.getRenderTarget(), all = [[this.bright, this.a], [this.blur, this.a], [this.ao, this.occ], [this.last, null]], has = m => r.properties.get(m).currentProgram; for (const [m, to] of all) if (!has(m)) { this.quad.material = m; r.setRenderTarget(to); r.compile(this.scene, this.cam); } r.setRenderTarget(was); return all.every(([m]) => has(m).isReady()); }
   pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
-    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; if (due) this.before(camera); // the mirror in the water, with the shadows of the picture before
+    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; skip = true; scene.updateMatrixWorld(); skip = false; scene.matrixWorldAutoUpdate = false; if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; if (due) this.before(camera); // the mirror in the water, with the shadows of the picture before
     // The render clears by itself, after the shadows: cleared before, a graphics card like Apple's puts the empty picture aside and fetches it back.
     S.needsUpdate = shadows && !this.keepShadows; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, camera); r.autoClear = false; scene.matrixWorldAutoUpdate = true; picture = 0;
     this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.a);

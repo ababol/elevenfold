@@ -1,6 +1,7 @@
 // Cloth banners that say who you hire at each place: one tool painted on worn linen, on a tall wooden pole.
 //   const b = banner('archer');  b.position.set(x, 0, z);  scene.add(b);  every frame: swayBanners(time, night)
 import * as T from 'three';
+import {PHONE} from './mat.js';
 const INK = '#1f3d45', LINEN = '#eadfc3'; export const DYE = {farmer: '#4b83a6', builder: '#c4702e', archer: '#6d5594', knight: '#a63f3c', siege: '#4a5a78', catapult: '#4a5a78', mender: '#3f7f6c', wall: '#b9822e'};
 const WIDE = 1.05, HIGH = 1.8, TOP = 4.65, PX = 512, PY = Math.round(PX * HIGH / WIDE);
 
@@ -72,6 +73,7 @@ export function banner(job, dyed = false) {
   }; g.userData.paid(0); return g;
 }
 function move(b, t) { // hangs from the bar: still at the top, a slow lift at the foot
-  const p = b.q.attributes.position; for (let i = 0; i < p.count; i++) { const x = b.rest[i * 3], y = b.rest[i * 3 + 1], d = (TOP - y) / HIGH; p.setZ(i, b.rest[i * 3 + 2] + Math.sin(x * 7 + b.seed) * 0.022 * (0.5 + d) + d * d * 0.09 * Math.sin(t * 0.8 + b.seed + x * 0.6)); } p.needsUpdate = true; b.q.computeVertexNormals();
+  const p = b.q.attributes.position; for (let i = 0; i < p.count; i++) { const x = b.rest[i * 3], y = b.rest[i * 3 + 1], d = (TOP - y) / HIGH; p.setZ(i, b.rest[i * 3 + 2] + Math.sin(x * 7 + b.seed) * 0.022 * (0.5 + d) + d * d * 0.09 * Math.sin(t * 0.8 + b.seed + x * 0.6)); } p.needsUpdate = true; if (!PHONE || (b.turn = (b.turn || 0) + 1) % 3 === 1) b.q.computeVertexNormals();
 }
-export function swayBanners(t, night = 0) { for (const b of all) { if (!b.m.parent?.visible) continue; move(b, t); b.ribbons.forEach((r, i) => { r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); }); b.m.material.emissiveIntensity = 0.34 * night; } }
+let turn = 0; // phones: the cloth moves in every second picture, half of the banners in each
+export function swayBanners(t, night = 0) { turn++; for (const b of all) { if (!b.m.parent?.visible) continue; if (!PHONE || (turn + all.indexOf(b)) % 2 === 0) move(b, t); b.ribbons.forEach((r, i) => { r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); }); b.m.material.emissiveIntensity = 0.34 * night; } }
