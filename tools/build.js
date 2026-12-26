@@ -2,12 +2,15 @@
 // Puts one level together: core/ first, then levels/NN/ on top, into build/NN. That folder is the whole game of that level and can be served as it is.
 //   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for. --two: the title screen offers "Play as two"; without it player two's files stay out
 //   "Next level" after a won game leads to the page of the next level ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
+//   A build with --two, --site or --alone also has the icon for a phone's home screen (core/home/)
 // A level never replaces a file of the core: if both have the same path, the build stops. "without" in level.json: files of the core this level never loads, such as ["models/hall-*"].
 'use strict';
 const {createHash} = require('crypto'), fs = require('fs'), path = require('path'), names = require('./names.js'), root = path.join(__dirname, '..');
 const args = process.argv.slice(2).filter(a => !['--copy', '--two', '--site', '--alone'].includes(a)), COPY = process.argv.includes('--copy'), TWO = process.argv.includes('--two'), SITE = process.argv.includes('--site'), ALONE = process.argv.includes('--alone'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
 const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile() && f.name !== '.DS_Store').map(f => path.relative(dir, path.join(f.parentPath ?? f.path, f.name)));
 const NOT = new Set(['level.json', 'README.md']), ONLY_TWO = ['people/aviator.glb', 'people/aviator/*'], MOST = 512, // files only a game for two asks for; the most files a private page on claude.ai holds
+  WEB = TWO || SITE || ALONE, ONLY_WEB = ['home/*'], // the icon on a phone's home screen: only where the game has its own address, because a private page has no room for it
+  HOME = WEB ? ['<link rel="icon" type="image/png" sizes="32x32" href="home/icon-32.png">', '<link rel="icon" type="image/png" sizes="192x192" href="home/icon-192.png">', '<link rel="apple-touch-icon" sizes="180x180" href="home/icon-180.png">', '<link rel="manifest" href="home/app.webmanifest">'] : ['<link rel="icon" href="icons/fire.png">'],
   core = path.join(root, 'core'), coreFiles = files(core);
 
 function build(n) {
@@ -15,11 +18,11 @@ function build(n) {
   const both = ownFiles.filter(f => coreFiles.includes(f)); if (both.length) throw Error(`level ${n} has files that belong to the core: ${both.join(', ')}`);
   for (const f of [...info.styles, ...info.rules, ...info.late]) if (!ownFiles.includes(f)) throw Error(`level ${n}: level.json names ${f}, which is not there`);
   const lines = (list, tag) => list.map(f => tag(f) + '\n').join(''), script = f => `<script src="${f}"></script>`;
-  const fill = {title: info.title, search: info.search, loading: info.loading, next, styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
+  const fill = {title: info.title, search: info.search, loading: info.loading, next, home: HOME.join('\n') + '\n', styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
   const page = fs.readFileSync(path.join(core, 'index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (all, k) => { if (fill[k] === undefined) throw Error(`level ${n}: level.json has no "${k}"`); return fill[k]; });
   fs.rmSync(to, {recursive: true, force: true});
   const put = (from, f) => { const p = path.join(to, f); fs.mkdirSync(path.dirname(p), {recursive: true}); try { if (COPY) throw 0; fs.linkSync(path.join(from, f), p); } catch { fs.copyFileSync(path.join(from, f), p); } }; // a link where the disk allows it: 100 MB of models are not copied for every level
-  const left = new Set([...info.without || [], ...TWO ? [] : ONLY_TWO].flatMap(w => { const hit = coreFiles.filter(f => w.endsWith('*') ? f.startsWith(w.slice(0, -1)) : f === w); if (!hit.length) throw Error(`level ${n}: "without" names ${w}, which is not in the core`); return hit; })), shared = coreFiles.filter(f => !left.has(f));
+  const left = new Set([...info.without || [], ...TWO ? [] : ONLY_TWO, ...WEB ? [] : ONLY_WEB].flatMap(w => { const hit = coreFiles.filter(f => w.endsWith('*') ? f.startsWith(w.slice(0, -1)) : f === w); if (!hit.length) throw Error(`level ${n}: "without" names ${w}, which is not in the core`); return hit; })), shared = coreFiles.filter(f => !left.has(f));
   for (const f of shared) if (f !== 'index.html') put(core, f); for (const f of ownFiles) put(own, f);
   fs.writeFileSync(path.join(to, 'index.html'), page);
   const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
