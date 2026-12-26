@@ -1,0 +1,1609 @@
+{
+ "version": 1,
+ "note": "Level 10, by ElevenLabs, 24 Dec 2026",
+ "groups": {
+  "silk": "Level 10: silk and hall",
+  "foes": "Level 10: the monsters",
+  "griffin": "Level 10: the Griffin"
+ },
+ "pack": {
+  "silk-rip-1.mp3": [
+   0,
+   2552
+  ],
+  "silk-rip-2.mp3": [
+   2552,
+   3388
+  ],
+  "silk-rip-3.mp3": [
+   5940,
+   2970
+  ],
+  "page-turn-1.mp3": [
+   8910,
+   10911
+  ],
+  "page-turn-2.mp3": [
+   19821,
+   8822
+  ],
+  "page-turn-3.mp3": [
+   28643,
+   6732
+  ],
+  "moth-sew-1.mp3": [
+   35375,
+   20942
+  ],
+  "moth-sew-2.mp3": [
+   56317,
+   19689
+  ],
+  "moth-sew-3.mp3": [
+   76006,
+   18853
+  ],
+  "quill-shot-1.mp3": [
+   94859,
+   3806
+  ],
+  "quill-shot-2.mp3": [
+   98665,
+   3806
+  ],
+  "quill-shot-3.mp3": [
+   102471,
+   4224
+  ],
+  "quill-land-1.mp3": [
+   106695,
+   5478
+  ],
+  "quill-land-2.mp3": [
+   112173,
+   5478
+  ],
+  "step-silk-1.mp3": [
+   117651,
+   3806
+  ],
+  "step-silk-2.mp3": [
+   121457,
+   3388
+  ],
+  "step-silk-3.mp3": [
+   124845,
+   4224
+  ],
+  "step-silk-4.mp3": [
+   129069,
+   3388
+  ],
+  "louse-warn-1.mp3": [
+   132457,
+   8404
+  ],
+  "louse-warn-2.mp3": [
+   140861,
+   7150
+  ],
+  "louse-warn-3.mp3": [
+   148011,
+   8404
+  ],
+  "louse-down-1.mp3": [
+   156415,
+   6314
+  ],
+  "louse-down-2.mp3": [
+   162729,
+   9240
+  ],
+  "louse-down-3.mp3": [
+   171969,
+   8404
+  ],
+  "knight-warn-1.mp3": [
+   180373,
+   8822
+  ],
+  "knight-warn-2.mp3": [
+   189195,
+   7568
+  ],
+  "knight-warn-3.mp3": [
+   196763,
+   9240
+  ],
+  "knight-down-1.mp3": [
+   206003,
+   10076
+  ],
+  "knight-down-2.mp3": [
+   216079,
+   4642
+  ],
+  "knight-down-3.mp3": [
+   220721,
+   5478
+  ],
+  "owl-cry-1.mp3": [
+   226199,
+   14673
+  ],
+  "owl-dive-1.mp3": [
+   240872,
+   7150
+  ],
+  "owl-dive-2.mp3": [
+   248022,
+   4642
+  ],
+  "owl-dive-3.mp3": [
+   252664,
+   4224
+  ],
+  "owl-down-1.mp3": [
+   256888,
+   8404
+  ],
+  "owl-down-2.mp3": [
+   265292,
+   7986
+  ],
+  "owl-down-3.mp3": [
+   273278,
+   8404
+  ],
+  "press-warn-1.mp3": [
+   281682,
+   10494
+  ],
+  "press-warn-2.mp3": [
+   292176,
+   12583
+  ],
+  "press-warn-3.mp3": [
+   304759,
+   8404
+  ],
+  "press-slam-1.mp3": [
+   313163,
+   5478
+  ],
+  "press-slam-2.mp3": [
+   318641,
+   4642
+  ],
+  "press-slam-3.mp3": [
+   323283,
+   3806
+  ],
+  "press-clang-1.mp3": [
+   327089,
+   3806
+  ],
+  "press-clang-2.mp3": [
+   330895,
+   3388
+  ],
+  "press-down-1.mp3": [
+   334283,
+   12583
+  ],
+  "press-down-2.mp3": [
+   346866,
+   17599
+  ],
+  "press-down-3.mp3": [
+   364465,
+   13001
+  ],
+  "press-screw-1.mp3": [
+   377466,
+   6732
+  ],
+  "press-screw-2.mp3": [
+   384198,
+   6732
+  ],
+  "press-screw-3.mp3": [
+   390930,
+   7986
+  ],
+  "moth-down-1.mp3": [
+   398916,
+   7986
+  ],
+  "moth-down-2.mp3": [
+   406902,
+   5478
+  ],
+  "moth-down-3.mp3": [
+   412380,
+   6732
+  ],
+  "griffin-roar-1.mp3": [
+   419112,
+   20107
+  ],
+  "griffin-roar-2.mp3": [
+   439219,
+   20942
+  ],
+  "griffin-roar-3.mp3": [
+   460161,
+   20107
+  ],
+  "griffin-growl-1.mp3": [
+   480268,
+   9240
+  ],
+  "griffin-growl-2.mp3": [
+   489508,
+   10076
+  ],
+  "griffin-claw-1.mp3": [
+   499584,
+   7150
+  ],
+  "griffin-claw-2.mp3": [
+   506734,
+   7986
+  ],
+  "griffin-claw-3.mp3": [
+   514720,
+   9240
+  ],
+  "griffin-rattle-1.mp3": [
+   523960,
+   6314
+  ],
+  "griffin-rattle-2.mp3": [
+   530274,
+   8822
+  ],
+  "griffin-rattle-3.mp3": [
+   539096,
+   11329
+  ],
+  "griffin-quills-1.mp3": [
+   550425,
+   7150
+  ],
+  "griffin-quills-2.mp3": [
+   557575,
+   6732
+  ],
+  "griffin-quills-3.mp3": [
+   564307,
+   7150
+  ],
+  "griffin-leap-1.mp3": [
+   571457,
+   8822
+  ],
+  "griffin-leap-2.mp3": [
+   580279,
+   6732
+  ],
+  "griffin-leap-3.mp3": [
+   587011,
+   8822
+  ],
+  "griffin-land-1.mp3": [
+   595833,
+   9240
+  ],
+  "griffin-land-2.mp3": [
+   605073,
+   9658
+  ],
+  "griffin-land-3.mp3": [
+   614731,
+   10911
+  ],
+  "griffin-hurt-1.mp3": [
+   625642,
+   4642
+  ],
+  "griffin-hurt-2.mp3": [
+   630284,
+   5060
+  ],
+  "griffin-hurt-3.mp3": [
+   635344,
+   5478
+  ],
+  "griffin-fall-1.mp3": [
+   640822,
+   32645
+  ],
+  "beak-loop-1.mp3": [
+   673467,
+   67754
+  ],
+  "wings-loop-1.mp3": [
+   741221,
+   51871
+  ],
+  "hall-day-loop-1.mp3": [
+   793092,
+   196067
+  ],
+  "hall-night-loop-1.mp3": [
+   989159,
+   196067
+  ],
+  "ink-loop-1.mp3": [
+   1185226,
+   131702
+  ],
+  "g1-claw.mp3": [
+   1316928,
+   11747
+  ],
+  "g1-quills.mp3": [
+   1328675,
+   7150
+  ],
+  "g1-land.mp3": [
+   1335825,
+   14255
+  ],
+  "g1-turn.mp3": [
+   1350080,
+   17181
+  ],
+  "g2-claw.mp3": [
+   1367261,
+   8404
+  ],
+  "g2-quills.mp3": [
+   1375665,
+   10076
+  ],
+  "g2-leap.mp3": [
+   1385741,
+   7986
+  ],
+  "g2-land.mp3": [
+   1393727,
+   16763
+  ],
+  "g2-turn.mp3": [
+   1410490,
+   9658
+  ],
+  "g3-claw.mp3": [
+   1420148,
+   13837
+  ],
+  "g3-quills.mp3": [
+   1433985,
+   20525
+  ],
+  "g3-leap.mp3": [
+   1454510,
+   11747
+  ],
+  "g3-land.mp3": [
+   1466257,
+   18853
+  ],
+  "g3-turn.mp3": [
+   1485110,
+   25122
+  ],
+  "g3-roar.mp3": [
+   1510232,
+   26794
+  ],
+  "phase-2.mp3": [
+   1537026,
+   23450
+  ],
+  "phase-3.mp3": [
+   1560476,
+   38497
+  ],
+  "griffin-end.mp3": [
+   1598973,
+   31391
+  ],
+  "beak-crack.mp3": [
+   1630364,
+   4224
+  ],
+  "g2-stamp-warn-1.mp3": [
+   1634588,
+   17599
+  ],
+  "g2-stamp-warn-2.mp3": [
+   1652187,
+   18017
+  ],
+  "g2-fold-warn-1.mp3": [
+   1670204,
+   23032
+  ],
+  "g2-fold-warn-2.mp3": [
+   1693236,
+   18853
+  ],
+  "g2-blade-1.mp3": [
+   1712089,
+   21360
+  ],
+  "g2-blade-2.mp3": [
+   1733449,
+   16763
+  ],
+  "g2-unfold-1.mp3": [
+   1750212,
+   9658
+  ],
+  "g2-unfold-2.mp3": [
+   1759870,
+   8404
+  ],
+  "g2-flock-warn-1.mp3": [
+   1768274,
+   18853
+  ],
+  "g2-flock-warn-2.mp3": [
+   1787127,
+   17599
+  ],
+  "crane-dive-1.mp3": [
+   1804726,
+   6314
+  ],
+  "crane-dive-2.mp3": [
+   1811040,
+   7986
+  ],
+  "crane-dive-3.mp3": [
+   1819026,
+   7150
+  ],
+  "crane-dive-4.mp3": [
+   1826176,
+   7568
+  ],
+  "crane-down-1.mp3": [
+   1833744,
+   6314
+  ],
+  "crane-down-2.mp3": [
+   1840058,
+   5478
+  ],
+  "crane-down-3.mp3": [
+   1845536,
+   2970
+  ],
+  "g3-claw-warn-1.mp3": [
+   1848506,
+   20525
+  ],
+  "g3-claw-warn-2.mp3": [
+   1869031,
+   20525
+  ],
+  "g3-stab-warn-1.mp3": [
+   1889556,
+   22196
+  ],
+  "g3-stab-warn-2.mp3": [
+   1911752,
+   21778
+  ],
+  "step-wood-1.mp3": [
+   1933530,
+   8197
+  ],
+  "step-wood-2.mp3": [
+   1941727,
+   8458
+  ],
+  "step-wood-3.mp3": [
+   1950185,
+   8197
+  ]
+ },
+ "sounds": {
+  "silk-rip": {
+   "group": "silk",
+   "when": "An arrow opens a hole in a silk page",
+   "files": [
+    "silk-rip-1.mp3",
+    "silk-rip-2.mp3",
+    "silk-rip-3.mp3"
+   ],
+   "ms": [
+    121,
+    178,
+    146
+   ],
+   "replaces": "arrow-hit",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "page-turn": {
+   "group": "silk",
+   "when": "A page turns",
+   "files": [
+    "page-turn-1.mp3",
+    "page-turn-2.mp3",
+    "page-turn-3.mp3"
+   ],
+   "ms": [
+    640,
+    502,
+    376
+   ],
+   "replaces": "boss-wave",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "moth-sew": {
+   "group": "foes",
+   "when": "The moth sews a hole shut",
+   "files": [
+    "moth-sew-1.mp3",
+    "moth-sew-2.mp3",
+    "moth-sew-3.mp3"
+   ],
+   "ms": [
+    1256,
+    1198,
+    1129
+   ],
+   "replaces": "enemy-warn",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "quill-shot": {
+   "group": "foes",
+   "when": "The bird archer shoots",
+   "files": [
+    "quill-shot-1.mp3",
+    "quill-shot-2.mp3",
+    "quill-shot-3.mp3"
+   ],
+   "ms": [
+    192,
+    205,
+    230
+   ],
+   "replaces": "enemy-dart",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "quill-land": {
+   "group": "griffin",
+   "when": "A quill sticks in the floor",
+   "files": [
+    "quill-land-1.mp3",
+    "quill-land-2.mp3"
+   ],
+   "ms": [
+    312,
+    294
+   ],
+   "replaces": "arrow-ground",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "louse-warn": {
+   "group": "foes",
+   "when": "Book louse before it leaps",
+   "files": [
+    "louse-warn-1.mp3",
+    "louse-warn-2.mp3",
+    "louse-warn-3.mp3"
+   ],
+   "ms": [
+    480,
+    409,
+    480
+   ],
+   "replaces": "enemy-warn",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "louse-down": {
+   "group": "foes",
+   "when": "Book louse breaks",
+   "files": [
+    "louse-down-1.mp3",
+    "louse-down-2.mp3",
+    "louse-down-3.mp3"
+   ],
+   "ms": [
+    350,
+    532,
+    470
+   ],
+   "replaces": "enemy-death",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "knight-warn": {
+   "group": "foes",
+   "when": "Bird archer draws",
+   "files": [
+    "knight-warn-1.mp3",
+    "knight-warn-2.mp3",
+    "knight-warn-3.mp3"
+   ],
+   "ms": [
+    507,
+    422,
+    539
+   ],
+   "replaces": "enemy-warn",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "knight-down": {
+   "group": "foes",
+   "when": "Bird archer falls",
+   "files": [
+    "knight-down-1.mp3",
+    "knight-down-2.mp3",
+    "knight-down-3.mp3"
+   ],
+   "ms": [
+    593,
+    238,
+    309
+   ],
+   "replaces": "enemy-death",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "owl-cry": {
+   "group": "foes",
+   "when": "Owl before it dives",
+   "files": [
+    "owl-cry-1.mp3"
+   ],
+   "ms": [
+    869
+   ],
+   "replaces": "enemy-warn",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "owl-dive": {
+   "group": "foes",
+   "when": "Owl dives",
+   "files": [
+    "owl-dive-1.mp3",
+    "owl-dive-2.mp3",
+    "owl-dive-3.mp3"
+   ],
+   "ms": [
+    398,
+    240,
+    212
+   ],
+   "replaces": "enemy-dart",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "owl-down": {
+   "group": "foes",
+   "when": "Owl breaks",
+   "files": [
+    "owl-down-1.mp3",
+    "owl-down-2.mp3",
+    "owl-down-3.mp3"
+   ],
+   "ms": [
+    477,
+    461,
+    496
+   ],
+   "replaces": "enemy-death",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "press-warn": {
+   "group": "foes",
+   "when": "Press winds up",
+   "files": [
+    "press-warn-1.mp3",
+    "press-warn-2.mp3",
+    "press-warn-3.mp3"
+   ],
+   "ms": [
+    605,
+    750,
+    471
+   ],
+   "replaces": "enemy-warn",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "press-slam": {
+   "group": "foes",
+   "when": "Press slams",
+   "files": [
+    "press-slam-1.mp3",
+    "press-slam-2.mp3",
+    "press-slam-3.mp3"
+   ],
+   "ms": [
+    301,
+    260,
+    195
+   ],
+   "replaces": "enemy-slam",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "press-clang": {
+   "group": "foes",
+   "when": "Arrow bounces off the press",
+   "files": [
+    "press-clang-1.mp3",
+    "press-clang-2.mp3"
+   ],
+   "ms": [
+    204,
+    171
+   ],
+   "replaces": "arrow-blocked",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "press-down": {
+   "group": "foes",
+   "when": "Press breaks",
+   "files": [
+    "press-down-1.mp3",
+    "press-down-2.mp3",
+    "press-down-3.mp3"
+   ],
+   "ms": [
+    749,
+    1053,
+    775
+   ],
+   "replaces": "enemy-death-big",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "press-screw": {
+   "group": "foes",
+   "when": "Press opens or shuts",
+   "files": [
+    "press-screw-1.mp3",
+    "press-screw-2.mp3",
+    "press-screw-3.mp3"
+   ],
+   "ms": [
+    373,
+    387,
+    453
+   ],
+   "replaces": "enemy-step",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "moth-down": {
+   "group": "foes",
+   "when": "Moth falls",
+   "files": [
+    "moth-down-1.mp3",
+    "moth-down-2.mp3",
+    "moth-down-3.mp3"
+   ],
+   "ms": [
+    450,
+    311,
+    379
+   ],
+   "replaces": "enemy-death",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-roar": {
+   "group": "griffin",
+   "when": "The Griffin roars",
+   "files": [
+    "griffin-roar-1.mp3",
+    "griffin-roar-2.mp3",
+    "griffin-roar-3.mp3"
+   ],
+   "ms": [
+    1208,
+    1257,
+    1227
+   ],
+   "replaces": "boss-roar",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-growl": {
+   "group": "griffin",
+   "when": "Before a claw strike",
+   "files": [
+    "griffin-growl-1.mp3",
+    "griffin-growl-2.mp3"
+   ],
+   "ms": [
+    535,
+    588
+   ],
+   "replaces": "boss-windup",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-claw": {
+   "group": "griffin",
+   "when": "Claw strike",
+   "files": [
+    "griffin-claw-1.mp3",
+    "griffin-claw-2.mp3",
+    "griffin-claw-3.mp3"
+   ],
+   "ms": [
+    400,
+    458,
+    544
+   ],
+   "replaces": "boss-slam",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-rattle": {
+   "group": "griffin",
+   "when": "Before the quills",
+   "files": [
+    "griffin-rattle-1.mp3",
+    "griffin-rattle-2.mp3",
+    "griffin-rattle-3.mp3"
+   ],
+   "ms": [
+    347,
+    504,
+    675
+   ],
+   "replaces": "boss-windup",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-quills": {
+   "group": "griffin",
+   "when": "Quills fly",
+   "files": [
+    "griffin-quills-1.mp3",
+    "griffin-quills-2.mp3",
+    "griffin-quills-3.mp3"
+   ],
+   "ms": [
+    413,
+    385,
+    396
+   ],
+   "replaces": "boss-throw",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-leap": {
+   "group": "griffin",
+   "when": "It leaps",
+   "files": [
+    "griffin-leap-1.mp3",
+    "griffin-leap-2.mp3",
+    "griffin-leap-3.mp3"
+   ],
+   "ms": [
+    500,
+    382,
+    513
+   ],
+   "replaces": "boss-wave",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-land": {
+   "group": "griffin",
+   "when": "It lands",
+   "files": [
+    "griffin-land-1.mp3",
+    "griffin-land-2.mp3",
+    "griffin-land-3.mp3"
+   ],
+   "ms": [
+    537,
+    571,
+    650
+   ],
+   "replaces": "boss-slam",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-hurt": {
+   "group": "griffin",
+   "when": "Its beak is hit",
+   "files": [
+    "griffin-hurt-1.mp3",
+    "griffin-hurt-2.mp3",
+    "griffin-hurt-3.mp3"
+   ],
+   "ms": [
+    238,
+    264,
+    302
+   ],
+   "replaces": "boss-heart-hit",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-fall": {
+   "group": "griffin",
+   "when": "It falls",
+   "files": [
+    "griffin-fall-1.mp3"
+   ],
+   "ms": [
+    2003
+   ],
+   "replaces": "boss-fall",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "beak-loop": {
+   "group": "griffin",
+   "when": "While its beak can be hurt",
+   "files": [
+    "beak-loop-1.mp3"
+   ],
+   "ms": [
+    4200
+   ],
+   "replaces": "boss-heart-loop",
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 4.1
+  },
+  "hall-day-loop": {
+   "group": "silk",
+   "when": "The hall by day",
+   "files": [
+    "hall-day-loop-1.mp3"
+   ],
+   "ms": [
+    12200
+   ],
+   "replaces": "day-loop",
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 12.1
+  },
+  "hall-night-loop": {
+   "group": "silk",
+   "when": "The hall at night",
+   "files": [
+    "hall-night-loop-1.mp3"
+   ],
+   "ms": [
+    12200
+   ],
+   "replaces": "night-loop",
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 12.1
+  },
+  "ink-loop": {
+   "group": "silk",
+   "when": "The ink canal",
+   "files": [
+    "ink-loop-1.mp3"
+   ],
+   "ms": [
+    8200
+   ],
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 8.1
+  },
+  "louse-leap": {
+   "group": "foes",
+   "when": "Owl dives",
+   "files": [
+    "owl-dive-1.mp3",
+    "owl-dive-2.mp3",
+    "owl-dive-3.mp3"
+   ],
+   "ms": [
+    398,
+    240,
+    212
+   ],
+   "replaces": "enemy-leap",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "knight-hit": {
+   "group": "griffin",
+   "when": "A quill sticks in the floor",
+   "files": [
+    "quill-land-1.mp3",
+    "quill-land-2.mp3"
+   ],
+   "ms": [
+    312,
+    294
+   ],
+   "replaces": "enemy-swing",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "moth-warn": {
+   "group": "foes",
+   "when": "The moth sews a hole shut",
+   "files": [
+    "moth-sew-1.mp3",
+    "moth-sew-2.mp3",
+    "moth-sew-3.mp3"
+   ],
+   "ms": [
+    1256,
+    1198,
+    1129
+   ],
+   "replaces": "enemy-warn",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "moth-sting": {
+   "group": "griffin",
+   "when": "A quill sticks in the floor",
+   "files": [
+    "quill-land-1.mp3",
+    "quill-land-2.mp3"
+   ],
+   "ms": [
+    312,
+    294
+   ],
+   "replaces": "enemy-dart",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "foe-hurt": {
+   "group": "foes",
+   "when": "Book louse breaks",
+   "files": [
+    "louse-down-1.mp3",
+    "louse-down-2.mp3",
+    "louse-down-3.mp3"
+   ],
+   "ms": [
+    350,
+    532,
+    470
+   ],
+   "replaces": "enemy-hurt",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "foe-step": {
+   "group": "silk",
+   "when": "Steps in the town",
+   "files": [
+    "step-silk-1.mp3",
+    "step-silk-2.mp3",
+    "step-silk-3.mp3",
+    "step-silk-4.mp3"
+   ],
+   "ms": [
+    199,
+    179,
+    221,
+    179
+   ],
+   "replaces": "enemy-step",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "wing-stick": {
+   "group": "griffin",
+   "when": "A quill sticks in the floor",
+   "files": [
+    "quill-land-1.mp3",
+    "quill-land-2.mp3"
+   ],
+   "ms": [
+    312,
+    294
+   ],
+   "replaces": "arrow-blocked",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-wake": {
+   "group": "griffin",
+   "when": "The Griffin roars",
+   "files": [
+    "griffin-roar-1.mp3",
+    "griffin-roar-2.mp3",
+    "griffin-roar-3.mp3"
+   ],
+   "ms": [
+    1208,
+    1257,
+    1227
+   ],
+   "replaces": "boss-wake",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-wing": {
+   "group": "griffin",
+   "when": "It leaps",
+   "files": [
+    "griffin-leap-1.mp3",
+    "griffin-leap-2.mp3",
+    "griffin-leap-3.mp3"
+   ],
+   "ms": [
+    500,
+    382,
+    513
+   ],
+   "replaces": "boss-wave",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "griffin-crouch": {
+   "group": "griffin",
+   "when": "Before a claw strike",
+   "files": [
+    "griffin-growl-1.mp3",
+    "griffin-growl-2.mp3"
+   ],
+   "ms": [
+    535,
+    588
+   ],
+   "replaces": "boss-windup",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "g1-claw": {
+   "group": "griffin",
+   "when": "Phase 1: the claws come down",
+   "files": [
+    "g1-claw.mp3"
+   ],
+   "ms": [
+    682
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g1-quills": {
+   "group": "griffin",
+   "when": "Phase 1: steel feathers",
+   "files": [
+    "g1-quills.mp3"
+   ],
+   "ms": [
+    410
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g1-land": {
+   "group": "griffin",
+   "when": "Phase 1: it lands",
+   "files": [
+    "g1-land.mp3"
+   ],
+   "ms": [
+    842
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g1-turn": {
+   "group": "griffin",
+   "when": "Phase 1: the pages turn",
+   "files": [
+    "g1-turn.mp3"
+   ],
+   "ms": [
+    1031
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-claw": {
+   "group": "griffin",
+   "when": "Phase 2: a cut like a sheet of paper",
+   "files": [
+    "g2-claw.mp3"
+   ],
+   "ms": [
+    479
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-quills": {
+   "group": "griffin",
+   "when": "Phase 2: a flock of paper",
+   "files": [
+    "g2-quills.mp3"
+   ],
+   "ms": [
+    592
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-leap": {
+   "group": "griffin",
+   "when": "Phase 2: it folds itself and leaps",
+   "files": [
+    "g2-leap.mp3"
+   ],
+   "ms": [
+    458
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-land": {
+   "group": "griffin",
+   "when": "Phase 2: paper towers spring up",
+   "files": [
+    "g2-land.mp3"
+   ],
+   "ms": [
+    993
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-turn": {
+   "group": "griffin",
+   "when": "Phase 2: the pages fold over",
+   "files": [
+    "g2-turn.mp3"
+   ],
+   "ms": [
+    551
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-claw": {
+   "group": "griffin",
+   "when": "Phase 3: claws tear through silk",
+   "files": [
+    "g3-claw.mp3"
+   ],
+   "ms": [
+    819
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-quills": {
+   "group": "griffin",
+   "when": "Phase 3: a storm of ink",
+   "files": [
+    "g3-quills.mp3"
+   ],
+   "ms": [
+    1240
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-leap": {
+   "group": "griffin",
+   "when": "Phase 3: the shadow leaps",
+   "files": [
+    "g3-leap.mp3"
+   ],
+   "ms": [
+    699
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-land": {
+   "group": "griffin",
+   "when": "Phase 3: it strikes like a spear",
+   "files": [
+    "g3-land.mp3"
+   ],
+   "ms": [
+    1138
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-turn": {
+   "group": "griffin",
+   "when": "Phase 3: the pages turn back out of the dark",
+   "files": [
+    "g3-turn.mp3"
+   ],
+   "ms": [
+    1515
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-roar": {
+   "group": "griffin",
+   "when": "Phase 3: the shadow screams",
+   "files": [
+    "g3-roar.mp3"
+   ],
+   "ms": [
+    1638
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "phase-2": {
+   "group": "griffin",
+   "when": "The hall turns: phase 2 begins",
+   "files": [
+    "phase-2.mp3"
+   ],
+   "ms": [
+    1423
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "phase-3": {
+   "group": "griffin",
+   "when": "The lamps go out: phase 3 begins",
+   "files": [
+    "phase-3.mp3"
+   ],
+   "ms": [
+    2367
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "griffin-end": {
+   "group": "griffin",
+   "when": "It is beaten: the great book falls shut",
+   "files": [
+    "griffin-end.mp3"
+   ],
+   "ms": [
+    1915
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "beak-crack": {
+   "group": "griffin",
+   "when": "Your arrow cracks its beak",
+   "files": [
+    "beak-crack.mp3"
+   ],
+   "ms": [
+    233
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-stamp-warn": {
+   "group": "griffin",
+   "when": "Phase 2: the pop-up beast rears up",
+   "files": [
+    "g2-stamp-warn-1.mp3",
+    "g2-stamp-warn-2.mp3"
+   ],
+   "ms": [
+    1050,
+    1081
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-fold-warn": {
+   "group": "griffin",
+   "when": "Phase 2: it creases itself flat, fold by fold",
+   "files": [
+    "g2-fold-warn-1.mp3",
+    "g2-fold-warn-2.mp3"
+   ],
+   "ms": [
+    1394,
+    1145
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-blade": {
+   "group": "griffin",
+   "when": "Phase 2: the flat sheet slides by like a blade",
+   "files": [
+    "g2-blade-1.mp3",
+    "g2-blade-2.mp3"
+   ],
+   "ms": [
+    1298,
+    1013
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-unfold": {
+   "group": "griffin",
+   "when": "Phase 2: it pops open again",
+   "files": [
+    "g2-unfold-1.mp3",
+    "g2-unfold-2.mp3"
+   ],
+   "ms": [
+    573,
+    496
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g2-flock-warn": {
+   "group": "griffin",
+   "when": "Phase 2: its wings close round the cranes",
+   "files": [
+    "g2-flock-warn-1.mp3",
+    "g2-flock-warn-2.mp3"
+   ],
+   "ms": [
+    1139,
+    1045
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "crane-dive": {
+   "group": "griffin",
+   "when": "A paper crane swoops down",
+   "files": [
+    "crane-dive-1.mp3",
+    "crane-dive-2.mp3",
+    "crane-dive-3.mp3",
+    "crane-dive-4.mp3"
+   ],
+   "ms": [
+    364,
+    455,
+    412,
+    433
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "crane-down": {
+   "group": "griffin",
+   "when": "Your arrow crumples a paper crane",
+   "files": [
+    "crane-down-1.mp3",
+    "crane-down-2.mp3",
+    "crane-down-3.mp3"
+   ],
+   "ms": [
+    354,
+    295,
+    146
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-claw-warn": {
+   "group": "griffin",
+   "when": "Phase 3: the shadow lifts its claw",
+   "files": [
+    "g3-claw-warn-1.mp3",
+    "g3-claw-warn-2.mp3"
+   ],
+   "ms": [
+    1252,
+    1244
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "g3-stab-warn": {
+   "group": "griffin",
+   "when": "Phase 3: the beak shuts and the neck draws back",
+   "files": [
+    "g3-stab-warn-1.mp3",
+    "g3-stab-warn-2.mp3"
+   ],
+   "ms": [
+    1343,
+    1324
+   ],
+   "vary": 0.04,
+   "gap": 60
+  },
+  "step-stone": {
+   "group": "silk",
+   "when": "Footstep on the silk runner of the town",
+   "files": [
+    "step-silk-1.mp3",
+    "step-silk-2.mp3",
+    "step-silk-3.mp3",
+    "step-silk-4.mp3"
+   ],
+   "ms": [
+    199,
+    179,
+    221,
+    179
+   ],
+   "replaces": "step-stone",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "step-wood": {
+   "group": "silk",
+   "when": "Footstep on the silk runner of the town",
+   "files": [
+    "step-silk-1.mp3",
+    "step-silk-2.mp3",
+    "step-silk-3.mp3",
+    "step-silk-4.mp3"
+   ],
+   "ms": [
+    199,
+    179,
+    221,
+    179
+   ],
+   "replaces": "step-wood",
+   "vary": 0.05,
+   "gap": 40
+  },
+  "step-grass": {
+   "group": "silk",
+   "when": "Footstep on the lacquered boards of the road",
+   "files": [
+    "step-wood-1.mp3",
+    "step-wood-2.mp3",
+    "step-wood-3.mp3"
+   ],
+   "ms": [
+    174,
+    200,
+    175
+   ],
+   "vary": 0.05,
+   "replaces": "step-grass"
+  },
+  "enemy-wings-loop": {
+   "group": "foes",
+   "when": "Owls and moths near",
+   "files": [
+    "wings-loop-1.mp3"
+   ],
+   "ms": [
+    3200
+   ],
+   "replaces": "enemy-wings-loop",
+   "loop": true,
+   "loopStart": 0.1,
+   "loopEnd": 3.1
+  }
+ }
+}
