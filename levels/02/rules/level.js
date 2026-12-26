@@ -29,7 +29,7 @@ const MOBS = {
 };
 const LETTER = {r: 'redmane', y: 'yearling', o: 'drumox'}, WILD = ['y', 'yyr', 'yyyr', 'yyryyo', 'yyorryy']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 4, more: 1.2, grow: 0.05, most: 36, freed: 0.58, army: {from: 10, each: 0.2}, group: 5, heavy: 0.01, calm: 12}; // as in level 1, but fewer: a bull is worth two or three of its monsters. With these numbers the computer player (tests/games.js) wins about as often as in level 1
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary). A little more blue than in level 1.
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary). A little more blue than in level 1.
 const BEST = 1, LUCK = [[0.1, 0, 0], [0.15, 0, 0], [0.2, 0, 0]];
 const DROP = {redmane: 0.012, yearling: 0.004, drumox: 0.03, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16, crowd: 18, crowdAll: 30, huntMost: 8,
@@ -42,7 +42,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 2, id: 'plain', name: 'The Threshing Plain', boss: 'Old Barley',
-  elite: {special: 'leap', like: 'drumox'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Moon Reaper', model: true, like: 'drumox', hw: 20, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   way: 'Climb the stairs to the next floor', wake: 'Wake Old Barley with the Eye', done: 'The stairs to the next floor are open.', leaving: ['The way up is open', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Nail both reins when he bows, then shoot the eye' : boss.phase === 2 ? 'Nail both reins when he is dizzy, then shoot the eye' : 'Nail both red reins to the planks, then shoot the blue eye',

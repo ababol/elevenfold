@@ -4,6 +4,7 @@
 import {firstBreath, changing} from './change.js';
 import {branch, wood} from './bough.js';
 import * as T from 'three';
+import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {M, figure} from './models.js';
 import {flat, prepare} from './flat.js';
 import {loadGlb} from './glb.js';
@@ -242,7 +243,7 @@ export function createPhases({scene, shared, halo, wood}) {
   const gustMat = new T.ShaderMaterial({...ADD, uniforms: {uTime: shared.uTime}, vertexShader: 'attribute float id;varying vec2 v;varying float k;void main(){v=uv;k=id;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime;varying vec2 v;varying float k;void main(){float q=abs(k),run=fract(v.x*.8-uTime*(.9+q)-q*7.),a=k<0.?.16:.62*smoothstep(0.,.4,run)*smoothstep(1.,.5,run);gl_FragColor=vec4(.8,.94,1.,a*(1.-v.y*v.y)*smoothstep(0.,.08,v.x)*smoothstep(1.02,.75,v.x));}'});
   function slab3(s) {
     const f = flat(figure(s.w > 74 ? 'slab-c' : s.w > 56 ? 'slab-b' : 'slab-a'), M[s.w > 74 ? 'slab-c' : s.w > 56 ? 'slab-b' : 'slab-a'].solid), hole = new T.Group(), w = s.w * S; hole.add(new T.Mesh(new T.PlaneGeometry(w, 2.4).rotateX(-PI / 2), dark)); hole.children[0].position.y = 0.012;
-    for (let i = 0; i < 9; i++) { const o = new T.Mesh(new T.BoxGeometry(0.1, 0.06, 2.4), iron); o.position.set((i / 8 - 0.5) * (w - 0.1), 0.035, 0); hole.add(o); } for (const z of [-1.2, 1.2]) { const o = new T.Mesh(new T.BoxGeometry(w + 0.1, 0.07, 0.1), iron); o.position.set(0, 0.035, z); hole.add(o); } hole.traverse(o => o.layers.set(1)); f.root.rotation.y = s.n % 2 ? PI : 0; const air = new T.Mesh(gust, gustMat); air.frustumCulled = false; air.renderOrder = 4; air.layers.set(1); hole.add(air); scene.add(f.root, hole); return {f, hole, air, w, planted:false, impact:1, up:0, sink:false};
+    const bars = []; for (let i = 0; i < 9; i++) bars.push(new T.BoxGeometry(0.1, 0.06, 2.4).translate((i / 8 - 0.5) * (w - 0.1), 0.035, 0)); for (const z of [-1.2, 1.2]) bars.push(new T.BoxGeometry(w + 0.1, 0.07, 0.1).translate(0, 0.035, z)); hole.add(new T.Mesh(mergeGeometries(bars), iron)); /* one mesh: drawn at once */ hole.traverse(o => o.layers.set(1)); f.root.rotation.y = s.n % 2 ? PI : 0; const air = new T.Mesh(gust, gustMat); air.frustumCulled = false; air.renderOrder = 4; air.layers.set(1); hole.add(air); scene.add(f.root, hole); return {f, hole, air, w, planted:false, impact:1, up:0, sink:false};
   }
   // These models are each a single piece of paving. Rock the whole
   // piece about its centre, keeping the plane under the planted foot.

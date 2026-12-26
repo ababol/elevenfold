@@ -36,7 +36,7 @@ export class Look {
         mvPosition.xyz += n * inkW; mvPosition.xyz *= 1. + (uBack + inkW * 3.) / max(.1, -mvPosition.z); /* from far the line is thick for her size: it must stay behind her face */ gl_Position = projectionMatrix * mvPosition; gl_Position.z = gl_Position.z * uBehind.x + uBehind.y * gl_Position.w; }\n#include <logdepthbuf_vertex>`); };
       if (mesh.isSkinnedMesh) { ink = new T.SkinnedMesh(mesh.geometry, mat); ink.bindMode = mesh.bindMode; ink.bind(mesh.skeleton, mesh.bindMatrix); ink.bindMatrixInverse.copy(mesh.bindMatrixInverse); } else ink = new T.Mesh(mesh.geometry, mat); ink.position.copy(mesh.position); ink.quaternion.copy(mesh.quaternion); ink.scale.copy(mesh.scale);
     }
-    ink.frustumCulled = false; ink.userData.noInk = true; mesh.parent.add(ink); this.hulls.push([ink, mesh, copies]);
+    ink.frustumCulled = false; ink.userData.noInk = ink.userData.hull = true; mesh.parent.add(ink); this.hulls.push([ink, mesh, copies]);
   }
   /** cleaner light: two soft steps of light and shade, and a bright edge on the side of the sun */
   light(mat, amount) {

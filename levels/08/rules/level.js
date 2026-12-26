@@ -33,7 +33,7 @@ const MOBS = { // light: a bubble lifts it. high: how far over the road it flies
 };
 const LETTER = {d: 'flea', t: 'shrimp', s: 'skate', b: 'slug', p: 'crab', k: 'angler'}, WILD = ['dt', 'dttds', 'dtbtdp', 'tstbpdsk', 'tsbpktbs']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 8, more: 4.5, grow: 0.28, most: 60, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12}; // as in level 1, a little fewer: these monsters have more life
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
 const BEST = 2, LUCK = [[0.2, 0, 0], [0.25, 0.03, 0], [0.3, 0.06, 0]];
 const DROP = {flea: 0.002, shrimp: 0.006, skate: 0.006, slug: 0.02, crab: 0.025, angler: 0.012, tough: 0.03, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 1], startCoins: 20});
@@ -48,7 +48,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 8, id: 'trench', name: 'Bubble Trench', boss: 'The Old Nautilus',
-  elite: {special: 'charge', like: 'crab'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Crescent Hammerhead', model: true, like: 'crab', hw: 38, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [6, 6, 6], // a plain arrow takes 1, one out of a bubble 2 (it was 9: a third less life, Arnaud, 2026-12-24)
   dry: true, // nobody fishes
   way: () => gate.open ? 'Step into the diving bell' : 'A diving bell is coming for you', how: 'Shoot a bubble, then burst it: your arrow flies to the glowing hole', wake: 'Wake the Old Nautilus with the Eye',

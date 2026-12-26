@@ -13,6 +13,12 @@ const NOT = new Set(['level.json', 'README.md']), ONLY_TWO = ['people/aviator.gl
   HOME = WEB ? ['<link rel="icon" type="image/png" sizes="32x32" href="home/icon-32.png">', '<link rel="icon" type="image/png" sizes="192x192" href="home/icon-192.png">', '<link rel="apple-touch-icon" sizes="180x180" href="home/icon-180.png">', '<link rel="manifest" href="home/app.webmanifest">'] : ['<link rel="icon" href="icons/fire.png">'],
   core = path.join(root, 'core'), coreFiles = files(core);
 
+// Too many files for a private page: the scripts of the rules that follow each other in index.html become one file. They share their names anyway, so nothing changes for them.
+function join(to, page, text) {
+  let saved = 0, n = 0; const joined = page.replace(/(?:<script src="rules\/[\w-]+\.js"><\/script>\n){2,}/g, run => {
+    const list = [...run.matchAll(/src="([^"]+)"/g)].map(m => m[1]), one = `rules/all-${++n}.js`; fs.writeFileSync(path.join(to, one), list.map(f => `// ${f}\n${text(f)}`).join('\n')); for (const f of list) fs.rmSync(path.join(to, f)); saved += list.length - 1; return `<script src="${one}"></script>\n`; });
+  fs.writeFileSync(path.join(to, 'index.html'), joined); return saved;
+}
 function build(n) {
   const after = String(+n + 1).padStart(2, '0'), last = !fs.existsSync(path.join(root, 'levels', after)), next = last || ALONE ? '' : SITE ? `../${after}/` : JSON.parse(fs.readFileSync(path.join(root, 'levels', after, 'level.json'), 'utf8')).page || '', own = path.join(root, 'levels', n), ownFiles = files(own).filter(f => !NOT.has(f)), info = JSON.parse(fs.readFileSync(path.join(own, 'level.json'), 'utf8')), to = path.join(out, n);
   const both = ownFiles.filter(f => coreFiles.includes(f)); if (both.length) throw Error(`level ${n} has files that belong to the core: ${both.join(', ')}`);
@@ -27,7 +33,7 @@ function build(n) {
   fs.writeFileSync(path.join(to, 'index.html'), page);
   const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
   fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO})};\n`);
-  const all = files(to).length; console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
+  let all = files(to).length; if (all > MOST) all -= join(to, page, text); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }
 const list = args[0] === 'all' ? fs.readdirSync(path.join(root, 'levels')).filter(d => /^\d\d$/.test(d)).sort() : args;
 if (!list.length) { console.error('which level? node tools/build.js 01, or all'); process.exit(1); }

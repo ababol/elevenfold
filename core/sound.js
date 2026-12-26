@@ -33,12 +33,16 @@ function siege() {
 }
 const LANDS = {jab: 0.2, stomp: 0.15};
 const burning = new WeakSet();
-// The red moon's elite (rules/redmoon.js)
-const SPECIAL = {quake: 'elite-slam', charge: 'elite-rush', volley: 'elite-throw', leap: 'elite-leap'};
+// The red moon's elite (rules/redmoon.js). elite-own-wind and elite-own-hit are the two sounds of its own attack, in each level's bank: the first ends as the attack begins to hurt (or begins `from` seconds into the attack, sounds.json), the second is heard for each blow of it.
 function elite(m, k) {
-  if (m.mode !== k.mode) { const name = {arrive: 'elite-roar', wind: 'elite-wind', warn: 'elite-wind', act: 'enemy-slam', special: SPECIAL[MOBS.elite.special]}[m.mode]; if (name) at(name, m.x, m.mode === 'warn' ? 0.45 : 0.9); }
-  if (k.leapTo !== undefined && m.leapTo === undefined || m.mode === 'stun' && k.mode === 'special' && MOBS.elite.special === 'charge') at('elite-slam', m.x, 0.9); // lands, or runs into a wall
+  if (m.mode !== k.mode) { const name = {arrive: 'elite-roar', warn: 'elite-wind', act: 'enemy-slam'}[m.mode]; if (name) at(name, m.x, m.mode === 'warn' ? 0.45 : 0.9); }
   if (m.hp < k.hp) at('enemy-hurt', m.x, 0.7);
+  const on = m.at !== undefined, blows = on && k.on && m.at >= k.at ? k.blows : new Set(); if (k.on && (!on || m.at < k.at)) k.wind?.stop?.(0.12);
+  let wind = blows === k.blows ? k.wind : null; const W = box?.list['elite-own-wind'];
+  if (on && !wind && m.at < BIG_HITS && m.at >= (W?.from ?? Math.max(0, BIG_HITS - W?.ms[0] / 1000 || 0))) wind = at(W ? 'elite-own-wind' : 'elite-wind', m.x, 0.9) || true;
+  if (on) for (const d of BIG.danger(m.at, m.spots)) if (!blows.has(d.n)) { blows.add(d.n); at(box?.list['elite-own-hit'] ? 'elite-own-hit' : 'elite-slam', xOf(m, d.z), 0.9); }
+  if (m.mode === 'stun' && k.mode === 'special' && !on && k.at < Math.min(BIG.until, BIG.time) - 0.1) at('elite-slam', m.x, 0.9); // it ran into a wall
+  known.set(m, {mode: m.mode, hp: m.hp, on, at: m.at, blows, wind});
 }
 export function hear(dt) {
   if (!box || window.hush) { asked = {}; was = null; window.hush = false; return; } const a = asked, now = see(), o = was; asked = {}; was = now; if (!o || state === 'ready' || state === 'paused') { for (const k in loops) loop(k, 0); eyeVoice?.stop(0.2); eyeVoice = null; return; }
@@ -60,7 +64,7 @@ export function hear(dt) {
   if (now.trip !== o.trip && now.trip) at({go: 'gate-open', in: 'gate-enter', back: 'gate-arrive'}[now.trip], p.x, 1);
   if (now.part !== o.part) { if (now.part === 'night') at(clock.bloody ? 'red-moon' : 'night-falls'); if (now.part === 'day') at('dawn'); } else if (a.horn && !a.kill) at('raid-horn');
   // enemies. OWN.VOICES: a level's own sounds for a kind of monster: warn, act (cut: it stops with the movement), hurt, down, holds (takes an arrow), step and stride
-  let wings = 0; for (const m of mobs) { if (m.elite) { elite(m, known.get(m) || {}); known.set(m, {mode: m.mode, hp: m.hp, leapTo: m.leapTo}); continue; } const k = known.get(m) || {}, T = MOBS[m.kind], B = OWN.VOICES?.[m.kind] || {}, mem = {mode: m.mode, hp: m.hp, run: m.walked || 0, hop: m.hop, holds: m.holds, voice: k.voice}; known.set(m, mem); if (k.voice && m.mode !== k.mode) { k.voice.stop(0.12); mem.voice = null; } if (!o.mobs.has(m)) at('enemy-spawn', m.x, 0.5); if (m.mode !== k.mode && k.mode) { if (m.mode === 'warn' || m.mode === 'aim') at(B.warn || 'enemy-warn', m.x, 0.8); if (m.mode === 'act') { const v = at(B.act || {leap: 'enemy-leap', swing: 'enemy-swing', sting: 'enemy-dart', charge: 'enemy-charge', slam: 'enemy-slam', lob: 'enemy-lob'}[T.does], m.x, 0.8); if (B.cut) mem.voice = v; } }
+  let wings = 0; for (const m of mobs) { if (m.elite) { elite(m, known.get(m) || {}); continue; } const k = known.get(m) || {}, T = MOBS[m.kind], B = OWN.VOICES?.[m.kind] || {}, mem = {mode: m.mode, hp: m.hp, run: m.walked || 0, hop: m.hop, holds: m.holds, voice: k.voice}; known.set(m, mem); if (k.voice && m.mode !== k.mode) { k.voice.stop(0.12); mem.voice = null; } if (!o.mobs.has(m)) at('enemy-spawn', m.x, 0.5); if (m.mode !== k.mode && k.mode) { if (m.mode === 'warn' || m.mode === 'aim') at(B.warn || 'enemy-warn', m.x, 0.8); if (m.mode === 'act') { const v = at(B.act || {leap: 'enemy-leap', swing: 'enemy-swing', sting: 'enemy-dart', charge: 'enemy-charge', slam: 'enemy-slam', lob: 'enemy-lob'}[T.does], m.x, 0.8); if (B.cut) mem.voice = v; } }
     if (m.hp < k.hp) at(B.hurt || 'enemy-hurt', m.x, 0.7); if (m.hop !== k.hop) at('dodge', m.x, 0.6); if (m.holds && !k.holds) at(B.holds || 'arrow-catch', m.x, 0.8); if (T.flies) wings = Math.max(wings, 1 - Math.abs(m.x - p.x) / 300); else if (Math.floor((m.walked || 0) / (B.stride || 0.6)) !== Math.floor((k.run || 0) / (B.stride || 0.6)) && Math.abs(m.x - p.x) < 200 && !(B.cut && m.mode === 'act')) at(B.step || 'enemy-step', m.x, B.step ? 0.3 : 0.22); }
   for (const m of o.mobs) if (!mobs.includes(m)) { known.get(m)?.voice?.stop(0.12); if (!m.dead) continue; at('arrow-hit', m.x, 0.6); at(m.elite ? 'elite-fall' : OWN.VOICES?.[m.kind]?.down || (MOBS[m.kind].hp > 3 ? 'enemy-death-big' : 'enemy-death'), m.x, 0.8); } loop('enemy-wings-loop', state === 'play' ? wings * 0.35 : 0); if (now.foeShots > o.foeShots) at('enemy-dart', shots.filter(s => !s.ally).at(-1)?.x, 0.6); if (now.embers < o.embers) at('seed-burst', p.x, 0.5);
   // the Eye: made of sounds the level already has, played at another speed

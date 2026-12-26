@@ -413,6 +413,7 @@ function liftUp(dt) {
   if (p.y <= s.y) gate.lift = false; else { p.y = Math.max(s.y, p.y - 200 * dt); p.ground = true; }
 }
 function stepPlayer(dt) {
+  dt *= eliteTime(p.x);
   for (const k of ['coyote', 'buffer', 'dodge', 'safe', 'dodgeWait', 'drop', 'missed', 'hurt', 'pose', 'flip', 'thrown', 'cooldown']) p[k] = Math.max(0, p[k] - dt);
   if (p.catching > 0 && (p.catching -= dt) <= 0) p.missed = TUNE.catchMiss;
   const dir = held.has('KeyD') - held.has('KeyA');
@@ -434,7 +435,7 @@ function stepPlayer(dt) {
   }
   if (!held.has('KeyW') && p.vy < -TUNE.jumpCut && !p.bounce) p.vy = -TUNE.jumpCut;
   if (p.vy >= 0) p.bounce = false;
-  if (gate?.lift) liftUp(dt); else fall(p, dt, 5);
+  if (gate?.lift) liftUp(dt); else { const wind = eliteWind(p.x); p.vx += wind; fall(p, dt, 5); p.vx -= wind; }
   LEVEL.player?.(dt);
   // An open rift is a wall for everyone on your side.
   for (const r of rifts) if (r.open && Math.abs(p.x) > Math.abs(r.x) - 34 && p.x * r.x > 0) { p.x = r.x - Math.sign(r.x) * 34; p.vx = 0; if (now - (r.told || -9) > 4) { r.told = now; say(r.x, 206, 'Close the rift to pass', '#cf9bff'); } }
@@ -448,7 +449,7 @@ function stepPlayer(dt) {
 /* ---------- arrows and shots ---------- */
 const kindOf = m => MOBS[m.kind] || BEASTS[m.kind];
 const middle = m => m.y - kindOf(m).h / 2;
-const touches = (m, x, y, r = 0) => !LEVEL.hidden?.(m) && Math.abs(x - m.x) < kindOf(m).hw + r && y > m.y - kindOf(m).h - r && y < m.y + r;
+const touches = (m, x, y, r = 0) => !m.under && !LEVEL.hidden?.(m) && Math.abs(x - m.x) < kindOf(m).hw + r && y > m.y - kindOf(m).h - r && y < m.y + r;
 const inside = (x, y) => LEVEL.floor && y > floorAt(x) ? {y: floorAt(x)} : land.find(l => !(LEVEL.floor && l === GROUND) && !l.wall && x > l.x && x < l.x + l.w && y > l.y && (l.stair || y < l.y + l.h));
 const shielded = (m, vx, vy) => LEVEL.shielded ? LEVEL.shielded(m, vx, vy) : MOBS[m.kind].shield && !['warn', 'act', 'stun'].includes(m.mode) && vx * m.face < 0 && Math.abs(vy) < Math.abs(vx) * 0.9;
 function comeBack(a) { if (a.ghost) a.gone = true; else { a.mode = 'home'; a.age = 0; } }
@@ -476,10 +477,10 @@ function arrowsBack(dt) {
   }
   own();
 }
-function stepArrows(dt) {
-  arrowsBack(dt);
+function stepArrows(all) {
+  arrowsBack(all);
   for (const a of arrows) {
-    own(a); a.age += dt; if (LEVEL.arrow?.(a, dt)) continue;
+    const dt = all * eliteTime(a.x); own(a); a.age += dt; if (LEVEL.arrow?.(a, dt)) continue;
     if (a.mode === 'held') { const m = a.by; if (mobs.includes(m)) { a.x = m.x + m.face * 13; a.y = m.y - 44; a.a = -Math.PI / 2 + m.face * 0.5; } else { a.mode = 'loose'; a.vx = 0; a.vy = -140; a.age = 0; } continue; } // it drops your arrow when you beat it
     if (a.mode === 'fly') {
       if (!a.ghost) for (const m of mobs) trick(a, m);
@@ -533,7 +534,7 @@ function stepArrows(dt) {
   own(); arrows = arrows.filter(a => !a.gone);
   const reach = TUNE.catchReach + K.catchReach;
   for (const s of shots) {
-    s.age = (s.age || 0) + dt; if (!LEVEL.shot?.(s, dt)) { s.vy += (s.g || 0) * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.g) s.a = Math.atan2(s.vy, s.vx); } if (s.gone) continue;
+    const dt = all * eliteTime(s.x); s.age = (s.age || 0) + dt; if (!LEVEL.shot?.(s, dt)) { s.vy += (s.g || 0) * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.g) s.a = Math.atan2(s.vy, s.vx); } if (s.gone) continue;
     if (s.ally) {
       const m = mobs.find(m => touches(m, s.x, s.y, s.pierce ? (s.g ? 16 : 9) : s.g ? 6 : 4) && !s.pierce?.includes(m));
       if (s.hunts && !s.hunts.dead && touches(s.hunts, s.x, s.y, 7)) { s.gone = true; hurtBeast(s.hunts, s.dmg, s.by); }
@@ -552,7 +553,7 @@ function stepArrows(dt) {
   }
   shots = shots.filter(s => !s.gone);
   for (const e of embers) {
-    e.vy += 420 * dt; e.x += e.vx * dt; e.y += e.vy * dt;
+    const dt = all * eliteTime(e.x); e.vy += 420 * dt; e.x += e.vx * dt; e.y += e.vy * dt;
     if (p.catching > 0 && Math.hypot(e.x - p.x, e.y - (p.y - 19)) < reach + 6) { e.gone = true; caught(e); continue; }
     if (Math.hypot(e.x - p.x, e.y - (p.y - 19)) < 17 && hurtPlayer(e.x - e.vx)) e.gone = true;
     const w = town.walls.find(w => w.hp > 0 && Math.abs(e.x - w.x) < 24 && e.y > GROUND_Y - wallTop(w) && Math.sign(e.vx) !== w.side);
@@ -587,7 +588,7 @@ function damage(m, n, from, mine, by) { // by: the soldier who did it, who then 
   m.hp -= n; m.flash = 0.12; m.awake = true; burst(m.x, middle(m), ['#fff', '#ffd766'], 6, 90);
   if (m.hp > 0) { if (near(m.x)) sfx.knock(); if (!m.elite && !['act', 'stun', 'pinned'].includes(m.mode) && !MOBS[m.kind].shield) m.vx += Math.sign(m.x - from) * 60; if (mine) hit(0.03, 1); return; }
   m.dead = true; stats.kills++; if (near(m.x)) { sfx.kill(); hit(0.05, 3); }
-  shatter(m.x, middle(m), m.tough ? 44 : 30);
+  shatter(m.x, middle(m), m.elite && MOBS.elite.model ? 10 : m.tough ? 44 : 30);
   const worth = MOBS[m.kind].coins * (m.tough ? TOUGH.coins : 1), gold = Math.floor(worth + Math.random()) + m.bag; if (!m.elite) dropCoins(m.x, middle(m), units.includes(by) ? earn(by, gold) : gold);
   mobs = mobs.filter(o => o !== m); if (m.elite) return eliteFalls(m);
   const last = m.wave && !clock.queue.length && !mobs.some(o => o.wave) && clock.part === 'night';
@@ -865,8 +866,8 @@ function startNight() {
   // Every night brings more than the one before, and later ones have more life too, however rich the town is (Arnaud, 2026-12-25). Every garden brings its own kinds.
   const nth = hard() - 1, plan = NIGHT.first + NIGHT.more * nth + (NIGHT.grow || 0) * nth ** 2; // nth: how many nights came before, those of earlier levels count for less
   clock.wave = Math.max((clock.wave || 0) + 1, Math.round(plan * NIGHT.freed ** rifts.filter(r => !r.open).length));
-  const size = Math.min(NIGHT.most, (clock.bloody ? redSize(plan) : clock.wave) + drawn), kinds = wild(), group = NIGHT.group * (clock.bloody ? RED.group : 1), groups = Math.ceil(size / group), over = Math.min(TUNE.spawnOver, groups * 8);
-  for (let i = 0; i < size; i++) { const n = Math.floor(i / group); clock.queue.push({at: n / groups * over + i % group * (clock.bloody ? RED.gap : 0.6), kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance}); }
+  const usual = clock.wave + drawn, size = Math.min(NIGHT.most, clock.bloody ? redSize(usual) : usual), kinds = wild(), group = NIGHT.group * (clock.bloody ? RED.group : 1), groups = Math.ceil(size / group), over = Math.min(TUNE.spawnOver, groups * 8), few = clock.bloody ? RED.strong : 1;
+  for (let i = 0; i < size; i++) { const n = Math.floor(i / group); clock.queue.push({at: n / groups * over + i % group * (clock.bloody ? RED.gap : 0.6), kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) * few ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance * few}); }
   if (clock.bloody) queueElites(over);
   clock.queue.sort((a, b) => a.at - b.at);
 }
@@ -941,7 +942,7 @@ function step(dt) {
   stats.time += dt; stepClock(dt); LEVEL.step?.(dt); stepPlayer(dt); stepArmy(); stepDuty(dt); stepBeasts(dt);
   for (const m of [...mobs]) if (state === 'play' && !m.dead) stepMob(m, dt);
   if (gate && !march) chooseMarch();
-  for (const u of [...units]) stepUnit(u, dt);
+  for (const u of [...units]) stepUnit(u, dt * eliteTime(u.x));
   stepFolk(dt); stepCarried(dt);
   if (state === 'play') stepArrows(dt);
   if (state === 'play') stepBoss(dt);

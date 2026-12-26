@@ -33,7 +33,7 @@ const MOBS = {
 };
 const LETTER = {d: 'fantail', t: 'imp', s: 'lantern', b: 'mink', p: 'toad'}, WILD = ['dt', 'dttdb', 'dtbtds', 'tsdbtd', 'tsbdpts']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 7, more: 2.2, grow: 0.16, most: 70, freed: 0.58, army: {from: 10, each: 0.5}, group: 5, heavy: 0.025, calm: 12}; // what each number means: level 1. Tried with the computer player (tests/games.js)
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
 const BEST = 2, LUCK = [[0.14, 0.02, 0], [0.2, 0.05, 0], [0.26, 0.08, 0]];
 const DROP = {fantail: 0.004, imp: 0.008, lantern: 0.008, mink: 0.02, toad: 0.03, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2]});
@@ -50,7 +50,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 6, id: 'canal', name: 'Cormorant Night', boss: 'The Long Whisker',
-  elite: {special: 'leap', like: 'toad', own: true}, // the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Crescent Tengu', model: true, like: 'toad', hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2], // it was 12 in all: "every boss should have 1/3 less life its too hard" (Arnaud, 2026-12-24)
   way: 'Cross the bridge to the next floor', wake: 'Wake the Long Whisker with the Eye', done: 'The sixth floor of the castle comes next.', leaving: ['The bridge is down', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Shoot the pearl when it drinks, or let a wet bird pass its nose' : boss.phase === 2 ? 'Shoot the pearl when it lies on the boats or breathes in' : 'Shoot the pearl when its mouth is open. A bird before its nose opens it',

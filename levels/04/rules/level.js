@@ -31,7 +31,7 @@ const MOBS = {
 };
 const LETTER = {d: 'pup', t: 'jaw', s: 'moth', b: 'hound', p: 'stump'}, WILD = ['dt', 'dttsd', 'dtbtds', 'tstbdsp', 'tsbptds']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 6, more: 2.2, grow: 0.18, most: 80, freed: 0.58, army: {from: 10, each: 0.6}, group: 5, heavy: 0.03, calm: 12}; // as in level 1
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary). Purple comes from the two last chests and always from the boss, and very rarely from a monster.
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary). Purple comes from the two last chests and always from the boss, and very rarely from a monster.
 const BEST = 2, LUCK = [[0.15, 0, 0], [0.2, 0.01, 0], [0.25, 0.03, 0]];
 const DROP = {pup: 0.002, jaw: 0.006, moth: 0.006, hound: 0.015, stump: 0.02, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16}); EYE.mast = true; // the Eye stands on poles behind the wall, above the archers
@@ -44,7 +44,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 4, id: 'mill', name: 'The Hanging Sawmill', boss: 'The Master of Tongs',
-  elite: {special: 'charge', like: 'hound', own: true, z: 1.7}, // z: in front of the logs on the ropeway, which would hide how it winds up. the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Sawhorn', model: true, like: 'hound', z: 1.7, hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. z: in front of the logs on the ropeway, which would hide it. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 3, 3],
   way: 'Take the hoist to the next floor', wake: 'Wake the Master of Tongs with the Eye', done: 'The fourth floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The fourth floor of the castle is waiting'],
   how: () => ['Climb its log on your arrows and shoot into the open furnace', 'Jump over the saw. When it sticks, shoot into the open furnace', 'Dodge the claws and the log. Then shoot into the open furnace'][boss.phase - 1],

@@ -32,7 +32,7 @@ const MOBS = {
 };
 const LETTER = {d: 'chick', t: 'needle', s: 'kite', b: 'hen', p: 'hammer'}, WILD = ['ddt', 'dtdts', 'dtsdtb', 'tdbtsdp', 'tsdbtpds']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 4, more: 1.5, grow: 0.08, most: 50, freed: 0.58, army: {from: 10, each: 0.25}, group: 5, heavy: 0.02, calm: 12}; // as in level 1, explained there. With these numbers the computer player (tests/games.js) wins 6 of 10 games, half of them within 15 minutes
-// Loot (Claude's proposal, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
 const BEST = 1, LUCK = [[0.15, 0, 0], [0.2, 0, 0], [0.25, 0, 0]];
 const DROP = {chick: 0, needle: 0.006, kite: 0.006, hen: 0.02, hammer: 0.02, tough: 0.02, night: 0.3};
 TUNE.riftHp = [2, 2];
@@ -44,7 +44,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Gate Rook',
-  elite: {special: 'quake', like: 'hen', own: true}, // the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Bellows Bear', model: true, like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2],
   way: 'Step into the open nest', wake: 'Wake the Gate Rook with the Eye', how: 'When it bends down to breathe in, shoot low, under its wings', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it

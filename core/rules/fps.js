@@ -19,11 +19,11 @@ fps.tick = t => {
 fps.read = () => { // now, lowest: pictures a second over half a second. longest: ms
   const L = fps.list, over = from => { let ms = 0, i = from; while (i >= 0 && ms < 500) ms += L[i--][1]; return ms < 500 ? null : 1000 * (from - i) / ms; };
   const now = over(L.length - 1); let lowest = now, longest = 0; for (let i = L.length - 1; i >= 0; i--) { longest = Math.max(longest, L[i][1]); const v = over(i); if (v !== null && v < lowest) lowest = v; }
-  return {now, lowest, longest, level: window.quality?.level};
+  return {now, lowest, longest, level: window.quality?.level, steady: window.quality?.steady};
 };
 fps.draw = r => {
-  const [, big, text, c] = fps.box.children, n = v => v === null ? '…' : Math.round(v), tint = v => v === null || v >= (window.cap || 60) * 0.83 ? '#8df0a8' : v >= (window.cap || 60) / 2 ? '#ffd766' : '#ff8a70';
-  big.textContent = `${n(r.now)} fps`; big.style.color = tint(r.now); text.textContent = `low ${n(r.lowest)}${window.cap && window.work ? `, work ${Math.round(window.work)} ms` : ''}${r.level === undefined ? '' : `, ${['finest', 'fine', 'simple', 'simplest'][r.level]}`}`;
+  const [, big, text, c] = fps.box.children, n = v => v === null ? '…' : Math.round(v), tint = v => v === null || v >= 50 ? '#8df0a8' : v >= 28 ? '#ffd766' : '#ff8a70'; // Arnaud, 26 December 2026: "target 60fps mini 30"
+  big.textContent = `${n(r.now)} fps`; big.style.color = tint(r.now); text.textContent = `low ${n(r.lowest)}${window.cap && window.work ? `, work ${Math.round(window.work)} ms` : ''}${r.level === undefined ? '' : `, ${r.steady ? 'steady 30' : ['finest', 'fine', 'simple', 'simplest'][r.level]}`}`;
   const g = c.getContext('2d'); g.clearRect(0, 0, 120, 36); fps.list.slice(-60).forEach(([, d], i) => { const h = Math.min(36, d * 0.54); g.fillStyle = tint(1000 / d); g.fillRect(i * 2, 36 - h, 1.5, h); });
 };
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { fps.last = 0; }); // time in another tab is no drop

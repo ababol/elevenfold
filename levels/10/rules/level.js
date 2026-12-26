@@ -32,7 +32,7 @@ const MOBS = {
 };
 const LETTER = {l: 'louse', k: 'knight', o: 'owl', m: 'moth', p: 'press'}, WILD = ['llk', 'lklmo', 'lkoklp', 'lkolmkl', 'koklpmlo']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 6, more: 2.2, grow: 0.18, most: 80, freed: 0.58, army: {from: 10, each: 0.5}, group: 5, heavy: 0.03, calm: 12};
-// Loot (Claude's proposal, 2026-12-26: levels 9 to 12 legendary).
+// Loot (approved by Arnaud, 2026-12-26: levels 9 to 12 legendary).
 const BEST = 3, LUCK = [[0.4, 0.1, 0.01], [0.45, 0.14, 0.02], [0.45, 0.2, 0.04]];
 const DROP = {louse: 0.002, knight: 0.008, owl: 0.008, moth: 0.004, press: 0.025, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16});
@@ -43,7 +43,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 10, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
-  elite: {special: 'quake', like: 'press', own: true}, // the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
+  elite: {name: 'The Bookend Lion', model: true, like: 'press', hw: 33, h: 66}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [4, 3, 3],
   way: 'Step into the open book', wake: 'Wake the griffin with the Eye', done: 'The tenth floor of the castle comes next.', leaving: ['The book is open', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Shoot the beak of its shadow twice: the first arrow tears the silk' : boss.phase === 2 ? 'One arrow opens its folded page, the next one hits its beak' : 'Cut a hole in both pages at the height of its lit beak, then shoot through',

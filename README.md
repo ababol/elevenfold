@@ -48,9 +48,11 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ### The red moon
 
-`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave, `ELITE` the numbers of the elite.
+`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now), `ELITE` the numbers of the elite.
 
-A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `special` (its big attack: `quake`, `charge`, `volley` or `leap`), `like` (the monster of the level that stands in for it while it has no model of its own), `own: true` if the level draws the waves along the ground itself. A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
+The elite's own big attack is the entry with the level's number in `core/rules/elite-attacks.js`: plain functions of time and distance, in metres, that say where the road is marked red (`warn`), where it hurts (`danger`), and how it pushes (`push`) or holds time back (`slow`). A standing wall stops it unless it says `over`. The view and the effects read the same functions, so what one sees is what hurts. Its two sounds are `elite-own-wind` and `elite-own-hit` in the level's own bank.
+
+A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `hw` and `h` (its size in rules px), `name`, `model: true` once it has a model of its own (`models/elite.glb` and `view/elite-moves.js`, by Astra, played by `core/view/elite.js`), `like` (the monster of the level that stands in for it until then). A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
 
 ### The picture
 
@@ -67,13 +69,23 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the level before".
 
+## Phones and tablets: 60 pictures a second, never under 30
+
+A drawing order costs a phone more than the points it covers, so everything here saves orders. In the last part of level 1's boss fight there were about 725 a picture; now there are about 270. All of it runs only where `PHONE` is true; a computer draws as before.
+
+- `core/view/stickers.js`: small people, monsters and animals are drawn now and then into an album and stand in the world as pictures. A new kind of small figure joins through `SMALL` in `view.js`; one with an `update()` of its own needs nothing else, one that is posed from outside asks `cards.waits` and `cards.paid` as the monsters do.
+- `core/view/backdrop.js`: what lies more than `BEHIND` metres behind the road is drawn every 8th picture and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
+- Mirror and shadows: every 4th picture each, never in the same one.
+- The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30, which lets a warm phone cool down. It tries 60 again after 15 s, and later each time it fails.
+- Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
+
 ## The icon on a phone's home screen
 
 `core/home/` holds it for every level: `icon-180.png` for iPhone and iPad, the rest for Android and the browser's tab, named in `app.webmanifest`. `icon-mask.png` is the same picture a little smaller, because Android cuts icons into circles and other shapes. Only builds with `--alone`, `--two` or `--site` have it: a private page has no room for more files, and nobody adds one to a home screen. A phone keeps the icon it had when the game was added; to see a new one, remove the game from the home screen and add it again.
 
 ## Two players
 
-`core/coop/` lets two people play any level together. Alone, none of it runs, and the title screen only offers "Play as two" in a build made with `--two`. Any other build has none of player two's files, because a private page holds 512 files at most. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` player two, the aviator.
+`core/coop/` lets two people play any level together. Alone, none of it runs, and the title screen only offers "Play as two" in a build made with `--two`. Any other build has none of player two's files, because a private page holds 512 files at most. A level with more than that gets the scripts of its rules in one file, `rules/all-1.js`. Both computers run all the rules of the level with the same random numbers, and only the key presses travel. So a level needs no network code, and its boss needs no list of what to send. `two.js` says how the rules work for two, `state.js` saves and restores the whole world, `sync.js` keeps both computers the same. `line.js` is the connection (WebRTC; PeerJS's free server only introduces the two), `play.js` the cards and the clock, `view/friend.js` player two, the aviator.
 
 Each player has their own coins (`run.coins`), gear, and goods at the merchant's (`wares`); the city, the army and the day belong to both. Gear that is found comes once for each (`b.of`), a coin that lies there is for whoever is closest. In a game played alone, the pause menu also offers "Play as two": the friend steps into that game whenever they open the link (`two.join`), and finds their own things again if they leave and come back (`two.part`).
 
@@ -104,6 +116,6 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |
-| `node tests/cost.js build/01 name slow` | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |
+| `node tests/cost.js build/01 name slow` (then `fights`: all three parts of the boss fight; `boss`: its last part, thing by thing) | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. 60 pictures a second need 16.7 ms, 30 need 33.3. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |
 | `node tests/controls.js URL keys` (`pad`, `touch`, `sideways`, `simple`, `ipad`, `samsung`, `feel`) | keyboard, controller, phone and tablet work in this level; `TABLET=1` plays `simple` on a tablet |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |
