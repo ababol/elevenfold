@@ -18,6 +18,7 @@ export async function createMerchant(T, scene, halo) {
   for (let i = 0; i < 4; i++) { const s = make.stand.clone(true), o = new T.Group(), light = halo('#ffe2a0', 1.5); s.position.set((i - 1.5) * 1.2, 0.01, STAND[1]); o.position.copy(s.position); light.position.z = -0.15; o.add(light); root.add(s, o); goods.push({o, light, up: 0, shown: null}); }
   const gear = new T.Sprite(new T.SpriteMaterial({transparent: true, alphaTest: 0.05, fog: false})); gear.scale.setScalar(0.85); gear.renderOrder = 5;
   return {
+    first: () => ({traverse: f => Object.values(make).forEach(o => o.traverse(f))}), // the wares, for view/warm.js
     root, who, lampAt: [0.88, 1.8, -2],
     // near: is it in the picture; at: the ware she stands at (0 to 3, -1 = none); dark: 0 by day, 1 at night
     show(near, x, wares, at, now, dt, dark, state) {

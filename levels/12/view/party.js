@@ -4,7 +4,8 @@
 import {createBoard, nameOf} from '../board.js';
 import {openParadise, clockOf} from './paradise.js';
 import {sing} from '../orbit-sounds.js';
-import {views, rest} from './view.js';
+import {views, rest, calmly} from './view.js';
+import {createWarm} from './warm.js';
 const el = id => document.getElementById(id), SHEET = `<form id="board" hidden autocomplete="off"><h2 id="btitle"></h2><p id="btext"></p>
   <div class="ask"><label for="bname">Your name</label><input id="bname" maxlength="16" spellcheck="false"><button id="bsave">Put it on the board</button><button id="bskip" type="button">Skip</button><small>Everyone who can open this game sees the board.</small></div>
   <ol id="blist"></ol>
@@ -13,9 +14,13 @@ export function makeParty({scene, camera, renderer, screen, sky3, lights, still}
   el('game').insertAdjacentHTML('beforeend', SHEET); const sheet = el('board'), board = createBoard(), run3 = {}; let party = null, world = null, mine = null, lastName = '', opening = false, n = 0;
   /* ---------- in and out. A run in which the developer menu was used counts as a test run ---------- */
   let tested = false; { const jump = window.devJump; window.devJump = id => { const done = jump(id); tested = run3.test = true; return done; }; for (const h of HELPS) { const act = h.act; h.act = () => { tested = true; act(); }; } const fresh = LEVEL.reset; LEVEL.reset = () => { tested = false; fresh(); }; }
+  // Building the party takes a few seconds. It begins with the last film, out of sight and in pieces, so that nothing stands still when the party opens. next: {from: the run it belongs to, made: the party}
+  let next = null; const build = () => { const calm = calmly(); let since = 0; const pause = async () => { if (!opening) return calm(); if (performance.now() - since > 12) { await new Promise(ok => requestAnimationFrame(() => setTimeout(ok))); since = performance.now(); } } /* the film is over and somebody waits: as much as goes into a picture */, from = other, made = (async () => { await rest.catch(() => {}); return openParadise({scene, camera, renderer, screen, sky: sky3, lamps: lights, still, sound: sing, pause, lit: x => lightAt(x, {sun: 0.80, wide: 0.42}, n++ % 6 === 0),
+    warm: root => createWarm({renderer, scene, root, target: () => screen.main, lights: scene.children.filter(o => o.isPointLight || o.isLight && o.visible), drawn: () => { screen.fresh = true; }}).run(pause, undefined, true)}); })(); made.catch(() => {}); return next = {from, made}; };
+  const drop = () => { if (next && next.from !== other) { next.made.then(p3 => p3.end(), () => {}); next = null; } };
   window.paradise = async () => {
-    if (party || opening) return; opening = true; { const t = window.save.finish(); Object.assign(run3, {journey: t.id, deaths: t.deaths, day: Math.max(1, t.days), time: t.time, kills: stats.kills, test: tested, from: t.from}); } board.load(); const from = other; try { await rest.catch(() => {});
-      const p3 = await openParadise({scene, camera, renderer, screen, sky: sky3, lamps: lights, still, sound: sing, stats: run3, lit: x => lightAt(x, {sun: 0.80, wide: 0.42}, n++ % 6 === 0)}); if (other !== from) return p3.end(); // a new run began meanwhile
+    if (party || opening) return; opening = true; { const t = window.save.finish(); Object.assign(run3, {journey: t.id, deaths: t.deaths, day: Math.max(1, t.days), time: t.time, kills: stats.kills, test: tested, from: t.from}); } board.load(); const from = other; try { drop();
+      const {made} = next || build(); next = null; const p3 = await made; if (other !== from) return p3.end(); // a new run began meanwhile
       party = p3; world = from; Object.assign(party, {held, busy: true, onBoard: () => showBoard(), onExit: () => ask('Leave the party?', 'You start a new game at day 1. Your name stays on the board.', 'Play again', () => window.play())});
       board.onChange = rows => party?.writeBoard(rows, mine); party.writeBoard(board.rows, mine); document.fonts?.ready.then(() => party?.writeBoard(board.rows, mine)); party.begin(); views.behind = false; held.clear(); state = 'paradise'; startSong(); sing('party-cheer', 0.8); setTimeout(() => state === 'paradise' && askName(), window.KEEP ? 0 : 2600);
     } finally { opening = false; }
@@ -56,7 +61,7 @@ export function makeParty({scene, camera, renderer, screen, sky3, lights, still}
   }
   return {
     get now() { return party; }, board,
-    paint(dt) { if (!party) return false; if (other !== world) { leave(); return false; } if (state === 'play') state = 'paradise'; /* back from the pause menu */ listen(); party.draw(state === 'paused' ? 0 : dt); return true; },
+    paint(dt) { if (!party) { drop(); if (state === 'ending' && !next && !opening && !team) build(); return false; } if (other !== world) { leave(); return false; } if (state === 'play') state = 'paradise'; /* back from the pause menu */ listen(); party.draw(state === 'paused' ? 0 : dt); return true; },
     // The keys while you have not danced yet, then only the key beside a thing you can use.
     hud({g, W, HIGH}, {round, text, UI, FONT, clamp}) {
       if (!party) return false; const q = party; if (state !== 'paradise' || q.busy) return true; const t = q.time.value - (q.since ??= q.time.value), show = q.danced > 2 ? 0 : clamp(t - 0.6, 0, 1), y0 = HIGH - 20, near = q.near, cap = (word, x, y) => { round(x, y - 11.5, 15, 15, 3, UI.ivory); text(word, x + 7.5, y, 11, 'center', '#14363a', false); }; g.font = `800 11px ${FONT}`;

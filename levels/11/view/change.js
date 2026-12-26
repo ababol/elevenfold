@@ -1,5 +1,6 @@
 // The same four feet, poll and mask in two skeletons. Work in metres in
 // the stag's frame (+Z forward). The camera, ink and shadow see one pose.
+import {tooFar} from './nearest.js';
 import * as T from 'three';
 import {YAW} from './hunt-bow.js';
 
@@ -1002,6 +1003,7 @@ function stitch(f,A,top) {
       let nearest=Infinity;
       const end=V(), tone=V();
       for(const face of top.surfaces[type]) {
+        if(tooFar(face.tri,guide,nearest)) continue;
         face.tri.closestPointToPoint(guide,sample);
         const dist=sample.distanceToSquared(guide);
         if(dist>=nearest || !face.tri.getBarycoord(sample,bary)) continue;

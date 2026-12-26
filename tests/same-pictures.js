@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), {open} = require('./browser.js'), [, , OLD, NEW, ...rest] = process.argv, a = Object.fromEntries(rest.map(x => x.split('='))), part = +(a.part || 0), of = +(a.of || 1), out = a.out || '/tmp/same-pictures';
 (async () => {
   fs.mkdirSync(out, {recursive: true}); const two = await Promise.all([OLD, NEW].map(f => open(path.resolve(f), {size: a.size || '640x360'})));
-  await Promise.all(two.map(t => t.page.evaluate(() => V.quality.set(3)))); const ids = await two[0].page.evaluate(() => JUMPS.map(j => j.id)), jobs = [...ids.flatMap(id => [[id, 0.5], [id, 5]]), ...ids.filter(id => /boss|end|port/.test(id)).flatMap(id => [[id, 11], [id, 18]]), ['', 0]].filter((_, i) => i % of === part); let differ = 0;
+  await Promise.all(two.map(t => t.page.evaluate(phone => { V.quality.set(3); if (!phone && V.debug.screen) V.debug.screen.turns = 1; /* mirror and shadows new in every picture, otherwise the mirror shows an earlier moment */ }, process.env.PHONE === '1'))); const ids = await two[0].page.evaluate(() => JUMPS.map(j => j.id)), jobs = [...ids.flatMap(id => [[id, 0.5], [id, 5]]), ...ids.filter(id => /boss|end|port/.test(id)).flatMap(id => [[id, 11], [id, 18]]), ['', 0]].filter((_, i) => i % of === part); let differ = 0;
   for (const [id, seconds] of jobs) {
     const shots = await Promise.all(two.map(({page}) => page.evaluate(([id, seconds]) => {
       const dice = Math.random, draw = (...a) => { Math.random = () => 0.5; try { draw3(...a); } finally { Math.random = dice; } }; // no chance in the picture itself: when somebody blinks depends on when files arrived, and it must not change what the rules draw next

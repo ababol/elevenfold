@@ -1,5 +1,6 @@
 // The same skull, tongue, crest and bell ride all three trains.
 // Distances here, like the water rig, are in metres from the nape.
+import {tooFar} from './nearest.js';
 import {createSerpent} from './serpent-motion.js';
 const {min,max,sin,cos,PI}=Math;
 const mix=(a,b,k)=>a+(b-a)*k;
@@ -753,6 +754,7 @@ function pairCrown(T,head,count,gate,cap) {
     query.set(9.9+u,v,-1.23+.085*z);
     let nearest, distance=Infinity;
     for(const tri of triangles) {
+      if(tooFar(tri.face,query,distance)) continue;
       tri.face.closestPointToPoint(query,hit);
       const d=query.distanceToSquared(hit);
       if(d<distance) { nearest=tri; best.copy(hit); distance=d; }
