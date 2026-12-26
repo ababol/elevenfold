@@ -35,11 +35,11 @@ export function poseWild(w, b, now, dt, behind) {
   if (w.was !== b.phase || dt > 0.5) { w.was = b.phase; w.side = b.side; w.lens = w.coil = w.dashK = 0; w.fold = 0; w.jumped = true; }
   for (const f of w.parts) f.root.visible = false; for (const m of [w.wall.mesh, w.curl.mesh, w.roof.mesh, w.rain]) m.visible = false;
   if (b.phase < 2 || b.mode === 'roam') return 0; const hurt = b.flash > 0 ? 1 : 0; for (const f of w.parts) f.flash.w = hurt ? 0.28 : 0;
-  if (two) { hunter(w, b, now, dt, k, turn, mid, ease); net(w, b, k, turn); }
-  if (three && turn && k < 0.7) hunter(w, b, now, dt, k, false, mid, ease, 26 * smooth(0.02, 0.65, k)); // it leaps up with the wave
+  if (two) { hunter(w, b, now, dt, k, turn, mid, ease); }
+  if (three && turn) hunter(w, b.molt, now, dt, k, false, mid, ease);
   if (three) { wave(w, b, now, k, turn, mid); flower(w, b, now, dt, k, turn, gone, mid, ease); }
   for (const f of w.wet) f.wet.value.set(1, SEA_Z); for (const f of [...w.strike, w.flower, w.post, ...w.pillars, w.hook]) behind(f.behind.value); for (const f of [w.hunter, ...w.arms]) f.behind.value.set(1, 0);
-  if (two && (b.mode === 'dash' || b.mode === 'dashWarn' || turn)) behind(w.arms[0].behind.value);
+  if (two && (b.mode === 'dash' || b.mode === 'dashWarn')) behind(w.arms[0].behind.value);
   return two && turn ? k : 1;
 }
 // The mirror overhead and the canal take turns: one mirror image in each picture. True if it drew.
@@ -47,28 +47,28 @@ export function mirrorWild(w, renderer, scene, camera) { if (!w?.root.visible ||
 
 /* ---------- part 2 ---------- */
 const low = () => Y(SEA), away = (s, j) => s.t > 0 ? 0 : 1 - soft((-s.t - TUNE.boss.slamLie) / 0.45);
-function hunter(w, b, now, dt, k, turn, mid, ease, leap = 0) {
+function hunter(w, b, now, dt, k, turn, mid, ease) {
   const u = w.wall.uniforms, H = w.hunter, J = H.J, L = low(), press = b.mode === 'press' ? b.rise : 0, ink = b.mode === 'inkWarn' ? b.cast?.k || 0 : 0;
-  w.wall.mesh.visible = true; u.clock.value = now; u.mid.value = X(cam + 320); w.up = turn ? 30 * smooth(0.3, 0.92, k) : 30; u.rise.value = w.up; u.thin.value = 1;
+  w.wall.mesh.visible = true; u.clock.value = now; u.mid.value = X(cam + 320); w.up = turn ? 30 * smooth(0.28, 0.92, k) : 30; u.rise.value = w.up; u.thin.value = 1;
   for (let i = 0; i < 2; i++) { const x = mid + (i ? 9.5 : -8), e = turn ? 5 * pulse(k, 0.28, 0.5, 0.85) : 0; u.pulls.value[i].set(x, L + w.up + e, e, 3.2); }
   // the lens: its eye pushes the water out
   w.lens = lerp(w.lens, max(press, 0.55 * soft(ink)), ease(9)); const ex = X(b.hx), ey = Y(SEA - b.hy); u.lens.value.set(ex, ey, 4.5, 2.74 * w.lens);
   // the body: tail behind it, turning as it changes sides
   w.side = lerp(w.side, b.side, ease(7)); const s = abs(w.side) < 0.2 ? 0.2 * (sign(w.side) || 1) : w.side, dash = b.mode === 'dash' ? 1 : 0, warn = b.mode === 'dashWarn' ? b.cast?.k || 0 : 0; w.dashK = lerp(w.dashK, dash, ease(10)); w.coil = lerp(w.coil, soft(warn), ease(12));
-  const slam = b.slams.length && b.slams[0].t > 0 ? soft(1 - b.slams[0].t / TUNE.boss.slamWarn) : 0, size = HUNTER * (1 + 0.14 * w.lens), rise = turn ? (1 - smooth(0.42, 0.95, k)) * -13 : leap, shake = b.flash > 0 ? sin(now * 55) * 0.12 : 0;
-  H.root.visible = !turn || k > 0.4; H.root.scale.set(size * s * (1 + 0.12 * w.dashK - 0.1 * w.coil), size * (1 + 0.16 * soft(ink) - 0.1 * w.dashK), size);
-  const roll = (-0.3 + 0.08 * sin(now * 0.8) + 0.24 * w.dashK + 0.3 * w.lens - 0.35 * slam + 0.3 * w.coil) * s; H.root.rotation.set(0.05 * sin(now * 1.1), 0.18 * s * (1 - w.lens), roll + shake - 0.9 * s * smooth(0, 6, leap));
-  E.set(0, 0, 1.52).multiply(H.root.scale).applyQuaternion(H.root.quaternion); H.root.position.set(ex - E.x, ey - E.y + rise, -5.35 - 1.1 * (1 - w.lens) - E.z + 1.6);
+  const slam = b.slams.length && b.slams[0].t > 0 ? soft(1 - b.slams[0].t / TUNE.boss.slamWarn) : 0, size = HUNTER * (1 + 0.14 * w.lens), shake = b.flash > 0 ? sin(now * 55) * 0.12 : 0;
+  H.root.visible = true; H.root.scale.set(size * s * (1 + 0.12 * w.dashK - 0.1 * w.coil), size * (1 + 0.16 * soft(ink) - 0.1 * w.dashK), size);
+  const roll = (-0.3 + 0.08 * sin(now * 0.8) + 0.24 * w.dashK + 0.3 * w.lens - 0.35 * slam + 0.3 * w.coil) * s; H.root.rotation.set(0.05 * sin(now * 1.1), 0.18 * s * (1 - w.lens), roll + shake);
+  E.set(0, 0, 1.52).multiply(H.root.scale).applyQuaternion(H.root.quaternion); H.root.position.set(ex - E.x, ey - E.y, -5.35 - 1.1 * (1 - w.lens) - E.z + 1.6);
   const v = now * (2.1 + 5 * w.dashK), swing = 0.24 + 0.1 * w.dashK; for (let i = 1; i <= 3; i++) J['body' + i].rotation.set(0, 0.14, [-0.24, 0.5, 0.2][i - 1] * (1 - w.dashK) + sin(v - i * 0.95) * swing + w.coil * [0.35, 0.6, 0.7][i - 1]);
   J.flukeTop.rotation.z = 0.3 * sin(v - 3.9); J.flukeBottom.rotation.z = 0.3 * sin(v - 4.1); J.finTop.rotation.z = 0.25 * sin(now * 1.6) + 0.7 * w.lens - 0.38 * w.dashK + 0.4 * slam; J.finBottom.rotation.z = -0.2 * sin(now * 1.5) - 0.45 * w.lens + 1.1 * max(w.dashK, w.coil);
-  look(w, b, J, ex, ey, s, ease); w.lid = lerp(w.lid, b.shut > 0.05 ? 1 : clamp01(1 - max(b.open, 0.45) + 0.4 * soft(ink)), ease(14)); J.lidTop.rotation.x = 1.04 * w.lid; J.lidBottom.rotation.x = -1.04 * w.lid; const brow = b.open > 0.5 ? -0.3 : 0.2; J.browL.rotation.z = brow; J.browR.rotation.z = -brow;
+  look(w, b, J, ex, ey, s, ease); w.lid = lerp(w.lid, b.shut > 0.05 ? 1 : clamp01(1 - max(b.open, 0.45) + 0.4 * soft(ink)), ease(14)); J.lidTop.rotation.x = 1.04 * w.lid; J.lidBottom.rotation.x = -1.04 * w.lid; const brow = lerp(0.2, -0.3, smooth(0.18, 0.8, b.open)); J.browL.rotation.z = brow; J.browR.rotation.z = -brow;
   // four arms: two reach ahead, two stream behind; the first is the blade of the rush
-  for (let i = 0; i < 4; i++) { const f = w.arms[i], up = i % 2 ? 1 : -1, ahead = i < 2 ? -1 : 0.55, d = s * ahead, y = ey + rise, wob = sin(now * (1.1 + i * 0.17) + i * 2), z = -6.4 - i * 0.35; f.root.visible = H.root.visible;
+  for (let i = 0; i < 4; i++) { const f = w.arms[i], up = i % 2 ? 1 : -1, ahead = i < 2 ? -1 : 0.55, d = s * ahead, y = ey, wob = sin(now * (1.1 + i * 0.17) + i * 2), z = -6.4 - i * 0.35; f.root.visible = H.root.visible;
     A.set(ex + 0.9 * s, y + up * 1.1, z); B.set(ex + d * 4.2, y + up * (2.9 + wob * 0.4), z - 0.5); C.set(ex + d * 8.4, y + up * (4.6 + wob * 0.7), z - 0.6); D.set(ex + d * 10.2, y + up * (2.4 + wob), z - 0.2);
     if (i < 2) { const p = w.lens; B.lerp(OFF.set(ex + d * 4.5 * up, y + up * 4.2, z), p); C.lerp(OFF.set(ex + up * 7.5, y + up * 5.4, z), p); D.lerp(OFF.set(ex + up * 9.5, y + up * 2.8 + wob * 0.4, z), p); }
     if (i === 1 && slam) { C.y += 4 * slam; D.y += 5 * slam; }
     if (i === 0) { const c = w.coil, q = w.dashK, h = L + 1.35; B.lerp(OFF.set(ex + s * 2.5, h + 2.2, -5), c); C.lerp(OFF.set(ex - s * 1.5, h + 1.6, -3.2), c); D.lerp(OFF.set(ex - s * 4.2, h + 0.2 + 0.08 * sin(now * 40), -0.9), c); B.lerp(OFF.set(ex + s * 3.2, h + 1.2, -4.8), q); C.lerp(OFF.set(ex - s * 1.2, h + 0.5, -0.9), q); D.lerp(OFF.set(ex - s * 4.4, h - 0.5, 0.2), q);
-      if (turn) { const q2 = smooth(0.1, 0.35, k) * (1 - smooth(0.75, 0.98, k)); C.lerp(OFF.set(mid - 9, L + min(w.up, 14) + 2.4, -4.6), q2); D.lerp(OFF.set(mid - 8, L + min(w.up, 14) + 1.6, -2.6), q2); } }
+    }
     for (let j = 0; j < LINKS; j++) { const t = j / (LINKS - 1); bez(A, B, C, D, t, pts[j]); thick[j] = i === 0 ? 1.4 + 0.5 * w.dashK : 1.4; } lay(f, OUT.set(0, -0.3, 1), thick); }
   // arms that strike burst out of the wall and fall across the road
   const jets = u.jets.value; for (const j of jets) j.set(0, 0, 0, 0);
@@ -79,12 +79,6 @@ function hunter(w, b, now, dt, k, turn, mid, ease, leap = 0) {
 }
 function look(w, b, J, ex, ey, s, ease) { const dx = clamp1((X(p.x) - ex) * 0.045) * 0.3 * sign(s), dy = clamp1((ey - Y(p.y - 20)) * 0.07) * 0.14; J.pupil.rotation.y = lerp(J.pupil.rotation.y, dx, ease(6)); J.pupil.rotation.x = lerp(J.pupil.rotation.x, dy, ease(6)); }
 const clamp1 = v => max(-1, min(1, v));
-// the net it has worn since it was caught flies off in four rags, the shackle breaks
-function net(w, b, k, turn) {
-  if (!turn || k < 0.12 || k > 0.85) return; const f = w.net, t = (k - 0.12) * DEEP.turn, x = X(b.x) - 2.4, y = low() + 9; f.root.visible = true; f.root.position.set(x, y, 0.2);
-  [['rag1', -9, 5, -1.3], ['rag2', 8, 6, 1.1], ['rag3', -5, 11, 0.8], ['rag4', 5, 12, -0.9], ['shackle1', -11, 9, 5], ['shackle2', 10, 8, -6]].forEach(([n, vx, vy, spin], i) => { const j = f.J[n]; j.position.set([-1.5, 1.5, -1.5, 1.5, -0.4, 0.4][i] + vx * t * 0.8, [-1.2, -1.2, 1.6, 1.6, 0, 0][i] + vy * t - 7 * t * t, -1 + t); j.rotation.set(0.5 * t * spin, 0.7 * t, spin * t); j.scale.setScalar(i < 4 ? 0.8 : 1); });
-}
-
 /* ---------- part 3 ---------- */
 function wave(w, b, now, k, turn, mid) {
   w.wall.mesh.visible = false; if (!turn) return; const c = w.curl.uniforms, u = w.wall.uniforms, on = smooth(0.02, 0.16, k);
@@ -93,9 +87,9 @@ function wave(w, b, now, k, turn, mid) {
 }
 const FALLS = [[-22, -15, 1, 18], [-18, -9, 0.13, 18], [-3, -21, 0.82, 18], [21, -12, 0.72, 18]], EYE = V();
 function flower(w, b, now, dt, k, turn, gone, mid, ease) {
-  const u = w.roof.u, L = low(), fallen = gone > 0 || b.mode === 'fallen', come = turn ? smooth(0.55, 1, k) : 1, nx = X(b.x) + DEEP.pearlX * 0.05, NZ = -3.93;
+  const u = w.roof.u, L = low(), fallen = gone > 0 || b.mode === 'fallen', come = turn ? smooth(0.402, 0.707, k) : 1, nx = X(b.x) + DEEP.pearlX * 0.05, NZ = -3.93;
   // the sea overhead: comes down out of the wave, breaks when the pearl does
-  const roof = !turn || k > 0.5; w.roof.mesh.visible = roof && gone < 0.62; u.t.value = now; u.mid.value = X(cam + 320); u.level.value = lerp(27, ROOF, come); u.heart.value.set(nx, NZ); u.weight.value = 2.28 * come * (1 - soft(gone * 3)); u.moon.value.set(mid + 23.5, 6.2, -36); u.breaking.value = soft(gone / 0.6);
+  const roof = !turn || k > 0.4; w.roof.mesh.visible = roof && gone < 0.62; u.t.value = now; u.mid.value = X(cam + 320); u.level.value = lerp(27, ROOF, come); u.heart.value.set(nx, NZ); u.weight.value = 2.28 * come * (1 - soft(gone * 3)); u.moon.value.set(mid + 23.5, 6.2, -36); u.breaking.value = soft(gone / 0.6);
   const m = u.mouths.value; m[0].set(nx, NZ, 1.8, 0.26); for (let i = 1; i < 6; i++) m[i].set(0, 0, 1.39, 0);
   w.falls.t.value = now; w.falls.mid.value = X(cam + 320); w.rain.visible = fallen && gone < 0.999; w.falls.drop.value = lerp(-1.1, 1.5, gone); w.falls.thin.value = 1 - smooth(0.8, 1, gone);
   // the flower
@@ -105,9 +99,9 @@ function flower(w, b, now, dt, k, turn, gone, mid, ease) {
   J.neck.rotation.z = 0.05 * sin(now * 0.7) + 0.13 * w.tilt; J.neck2.rotation.z = 0.04 * sin(now * 0.7 - 1) + 0.1 * w.tilt; J.head.rotation.set(0.03 * sin(now * 0.9), 0.05 * sin(now * 0.6) - 0.1 * b.open, 0.1 * w.tilt + hurt * 0.1 * sin(now * 55));
   look(w, b, J, X(eyeOf().x), Y(eyeOf().y), 1, ease); J.lidTop.rotation.x = 1.18 * w.lid; J.lidBottom.rotation.x = -1.18 * w.lid; J.browL.rotation.z = lerp(0.16, -0.28, hurt); J.browR.rotation.z = -J.browL.rotation.z;
   for (let i = 0; i < 8; i++) { const a = i * PI / 4; J['jaw' + i].quaternion.setFromAxisAngle(AX.set(-sin(a), cos(a), 0), 0.12 - 0.58 * clamp01(w.fold) + 0.03 * sin(now * 2 + i)); }
-  for (let i = 0; i < 10; i++) { const h = [22, 43, -17, -32, -69][i >> 1] * PI / 180, a = i % 2 ? PI - h : h, rear = i < 2 || i === 6 || i === 7, right = cos(a) > 0 ? 1 : -1, pinch = w.tilt * right > 0 ? abs(w.tilt) * 0.5 : 0, s = max(-0.2, w.fold) + pinch * (rear ? 0.2 : 0.55), br = 0.07 * sin(now * 1.1 + i * 1.7), droop = turn ? 1 - come : 0; AX.set(-sin(a), cos(a), 0);
-    J[`ray${i}A`].quaternion.setFromAxisAngle(AX, -(rear ? 1.39 : 0.61) * max(s, droop) + br); J[`ray${i}B`].quaternion.setFromAxisAngle(AX, -0.41 * s + br * 1.3); J[`ray${i}C`].quaternion.setFromAxisAngle(AX, -0.29 * s + 0.12 * sin(now * 1.1 + i * 1.7 - 1)); }
-  f.root.position.set(nx, 13.55, NZ); f.root.updateMatrixWorld(true); EYE.setFromMatrixPosition(J.eye.matrixWorld); const e = eyeOf(); f.root.position.x += (X(e.x) - EYE.x) * 0.9; f.root.position.y += Y(e.y) - EYE.y; f.root.position.y += 13 * (1 - come) - 17 * gone * gone; if (gone) f.root.position.z = NZ - 5 * soft(gone * 2);
+  for (let i = 0; i < 10; i++) { const h = [22, 43, -17, -32, -69][i >> 1] * PI / 180, a = i % 2 ? PI - h : h, rear = i < 2 || i === 6 || i === 7, right = cos(a) > 0 ? 1 : -1, pinch = w.tilt * right > 0 ? abs(w.tilt) * 0.5 : 0, s = max(-0.2, w.fold) + pinch * (rear ? 0.2 : 0.55), br = 0.07 * sin(now * 1.1 + i * 1.7); AX.set(-sin(a), cos(a), 0);
+    J[`ray${i}A`].quaternion.setFromAxisAngle(AX, -(rear ? 1.39 : 0.61) * max(s, 0) + br); J[`ray${i}B`].quaternion.setFromAxisAngle(AX, -0.41 * s + br * 1.3); J[`ray${i}C`].quaternion.setFromAxisAngle(AX, -0.29 * s + 0.12 * sin(now * 1.1 + i * 1.7 - 1)); }
+  f.root.position.set(nx, 13.55, NZ); f.root.updateMatrixWorld(true); EYE.setFromMatrixPosition(J.eye.matrixWorld); const e = eyeOf(); f.root.position.x += (X(e.x) - EYE.x) * 0.9; f.root.position.y += Y(e.y) - EYE.y; f.root.position.y -= 17 * gone * gone; if (gone) f.root.position.z = NZ - 5 * soft(gone * 2);
   // a pillar hangs from the sea above, trembles over its place and drops
   const column = (o, x, tipY, i, sway) => { o.root.visible = true; const top = u.level.value + 1.7; for (let j = 0; j < LINKS; j++) { const t = j / (LINKS - 1), y = lerp(max(top, tipY + 17.28), tipY, t); pts[j].set(x(y) + 0.12 * sin(t * 5 + now * 1.3 + i) * (sway ? 1 : 0), y, -0.45); } lay(o, OUT.set(0.35, 0, 1), 1, 16); };
   for (let i = 0; i < 3; i++) { const s = b.slams[i]; if (!s || turn) continue; const T0 = TUNE.boss.slamWarn, lowT = L - 1.3, hang = L + 9.4, ty = s.t > 0 ? s.t < 0.13 ? lerp(lowT, hang + 0.8, soft(s.t / 0.13)) : lerp(u.level.value + 1, hang, soft((T0 - s.t) / 0.5)) + 0.8 * smooth(0.4, 0.14, s.t) : lerp(L + 18, lowT, away(s)); const x = X(s.x) + (s.t > 0 ? 0.07 * sin(now * 38) : 0); column(w.pillars[i], () => x, ty, i, s.t > 0.13); m[2 + i].set(x, -0.45, 1.39, 0.42); }

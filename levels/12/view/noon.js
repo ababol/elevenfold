@@ -1,3 +1,4 @@
+import {skyline} from './change.js';
 // The other side of the world: what stands on this floor only while it is noon (rules/turn.js). Models by Astra: noon/*.glb
 //   const noon = createNoon(scene, W)   noon.load() late, after the level is playable   noon.update(on, x, now, dt)   noon.step(length) gives a stair of light or null
 import * as T from 'three';
@@ -8,7 +9,7 @@ import {S, rnd} from './kit.js';
 import {CANAL, LAND} from './world.js';
 const {PI, sin, abs, round} = Math;
 export function createNoon(scene, W) {
-  let dial = null, hung = [], lotus = null, was = null; const DIAL = new T.Vector3(0, 0.737931, 0.674876);
+  let dial = null, hung = [], lotus = null; const DIAL = new T.Vector3(0, 0.737931, 0.674876);
   const N = {load: async () => {
     await loadGlb(FILES.noon);
     dial = figure('noon-sundial'); dial.root.visible = false; scene.add(dial.root); for (const m of dial.meshes) m.frustumCulled = false;
@@ -21,7 +22,7 @@ export function createNoon(scene, W) {
     if (lotus) { lotus.visible = on; if (on) for (const g of lotus.children) g.visible = abs(g.userData.x - x) < 45; }
     if (dial) { dial.root.visible = on; if (on) { const at = round((x - 12) / 110) * 110 + 12; dial.root.position.set(at + (calm ? 30 : 9), (calm ? -6 : 1.5) + sin(now * 0.3) * 0.5, -98); dial.J.gnomon?.quaternion.setFromAxisAngle(DIAL, now * 0.12); } }
     hung.forEach((f, i) => { f.root.visible = on && !calm; if (!f.root.visible) return; const k = round((x / 62 - i) / 2) * 2 + i; f.root.position.set(k * 62 + 14, 29 + rnd(k, 91) * 2 + sin(now * 0.4 + i) * 0.25, -44); f.J.dome.rotation.y = 0.5 * sin(now * 0.17 + i * 2); f.J.scope.rotation.z = -0.2 + 0.3 * sin(now * 0.23 + i); });
-    const key = on ? calm ? 2 : 1 : 0; if (was !== key) { was = key; for (const m of W.marks) if (m.far === 110) { m.turn3 ??= m.y; m.g.rotation.z = on ? PI : 0; m.y = on ? (calm ? 21 : 13.5) - m.turn3 * 0.4 : m.turn3; m.g.position.y = m.y; } } // the floating towers hang from the sky, upside down
+    skyline(W,dial,lotus);
   }};
   return N;
 }

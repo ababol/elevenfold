@@ -12,7 +12,7 @@ const TAIL = `
 uniform highp vec4 uWarpA,uWarpB;
 void main(){ unbent(); if(uWarpA.x>0.){ float w=gl_Position.w; vec2 q=gl_Position.xy*uWarpA.yz;
 #ifndef STRAIGHT
- float R=1./uWarpA.x,a=clamp((q.x-uWarpB.x)*uWarpA.x,-3.14159265,3.14159265),h=max(0.,R+q.y-uWarpA.w-max(0.,uWarpB.y-w-${EDGE.toFixed(2)})*${SLOPE.toFixed(2)});
+ float R=1./uWarpA.x,a=clamp((q.x-uWarpB.x)*uWarpA.x,-3.14159265,3.14159265),h=max(0.,R+q.y-uWarpA.w-max(0.,uWarpB.y-w-${EDGE.toFixed(2)})*${SLOPE.toFixed(2)}*smoothstep(0.,.042,uWarpA.x));
  q=vec2(uWarpB.x+sin(a)*h,uWarpA.w-R+cos(a)*h);
 #endif
  gl_Position.xy=q*uWarpB.zw; } }`;

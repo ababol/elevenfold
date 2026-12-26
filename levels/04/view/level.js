@@ -10,6 +10,7 @@ import {OPEN, KEYS, MIST} from './areas.js';
 import {loadTown, vaneOn, FIRE} from './town.js';
 import {loadMill} from './standins.js';
 import {file} from './foes.js';
+import {frame, sortCrane, trim} from './change.js';
 import {crane, poseCrane} from './boss.js';
 import {makePhases, loadView} from './phases.js';
 import {makeRopeway} from './ropeway.js';
@@ -19,8 +20,10 @@ export {BUILT} from './town.js'; // Astra's own for this floor
 const DRAWN = [...Object.keys(MOBS).map(file), 'boss', 'boss-tongs', 'boss-crown', 'boss-saw', 'boss-spider'], SHAPE = {boss: 'master', 'boss-tongs': 'tongs'}; let all = null; // all: the boss and everything of its three parts is there
 export const first = () => Promise.all([loadLand(), loadTown()]), later = async () => {
   await loadMill(Object.fromEntries([...DRAWN, 'boss-timber', 'boss-cut', 'boss-hoist'].map(n => [n, {url: `mill/${n}.glb`, stand: SHAPE[n] || n.replace('foe-', ''), tint: FIRE, joints: !/timber|cut/.test(n)}])));
+  sortCrane(M.boss);
   for (const n of DRAWN) prepare(M[n]); all = {picture: await loadView()}; return []; // prepared here: the parts of the boss are put together as soon as they are all there
 };
+export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const INSIDE = true, PERCH = [0.32, 0.32], BOSS_DEPTH = [-4.5, 3.4];
 let ropes = null; export const openTitle = o => raftTitle({...o, ropes: () => ropes ||= makeRopeway(o.scene)}); // the cable is there on the title already
 let now3 = {}; export const mood = (m, x) => { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); now3 = m; }; // the wood closes in only beyond the last wall
@@ -58,8 +61,8 @@ export function createLevel(o) {
     boss(dt) {
       const b = boss, near = !!all && seen(b.x, 60); if (near) golem ||= crane(scene, halo);
       if (golem) {
-        golem.show(near);
-        if (near) { poseCrane(golem, phases ? phases.truck(b) : b, now, dt); for (const f of [golem, golem.big, golem.free]) behindRoad(f.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0; golem.hurt.value = b.phase === 1 && !b.hits ? 0 : o.fresh ? bossHurt() : golem.hurt.value + (bossHurt() - golem.hurt.value) * (1 - Math.exp(-dt * 5)); } // what the fight did to it
+        golem.show(near); trim(golem,b);
+        if (near) { poseCrane(golem, phases ? phases.truck(b,golem) : b, now, dt); for (const f of [golem, golem.big, golem.free]) behindRoad(f.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0; golem.hurt.value = b.phase === 1 && !b.hits ? 0 : o.fresh ? bossHurt() : golem.hurt.value + (bossHurt() - golem.hurt.value) * (1 - Math.exp(-dt * 5)); } // what the fight did to it
         phases?.update(golem, b, now, dt);
       }
       showHoist(dt);
@@ -68,7 +71,7 @@ export function createLevel(o) {
     floor: (x, y) => high() && x !== p.x && Math.abs(x - boss.x) > HOIST.half + 30 ? -300 : phases && y > 311.5 ? phases.floor(x) : 0, // the rafts bob; and while yours hangs under the vault, whoever stayed behind is far below, out of the picture
     depth: (q, z) => q.mode === 'planted' ? 1.5 : q === p ? onLog(q) ? 1.6 : lifted() ? 0 : Math.min(z, 0.95) : q.ride || q.hopTo ? 1.5 : z,
     things(dt) {
-      ropes ||= makeRopeway(scene); ropes.update(focus.x, wide(), dt); ropes.group.position.y = -sink(); ropes.group.visible = !high(); if (vane) vane.rotation.z = still ? 0 : -now * 0.7;
+      ropes ||= makeRopeway(scene); ropes.update(focus.x, wide(), dt); ropes.group.position.y = lerp(-sink(), W.place.position.y, .44); ropes.group.visible = !high(); if (vane) vane.rotation.z = still ? 0 : -now * 0.7;
       planks(waves.filter(w => seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); const out = clamp01(1.4 - Math.abs(w.x - w.from) / TUNE.boss.waveReach); m.scale.set(w.d, 0.55 + 0.45 * out, 1); m.userData.f.forEach((q, i) => { const row = Math.floor(i / 4), up = row ? 0.18 : 0.62; q.position.set(-row * 0.42 + 0.12, up * (0.7 + 0.3 * Math.sin(now * 40 + i)), -1.5 + (i % 4) * 1.05); q.rotation.set(0.2 * Math.sin(now * 31 + i * 2), 0.1 * (i % 3 - 1), row ? 0.25 : 0.95 + 0.2 * Math.sin(now * 37 + i)); }); m.userData.h.position.set(0.1, 0.5, 0.6); });
     },
     dressed(slot, level) { if (slot.kind === 'hall') vane = vaneOn(slot, level); },
@@ -82,7 +85,7 @@ export function createLevel(o) {
     view(at, eye, dt, snap) {
       if (state === 'ending') screen.last.uniforms.white.value = Math.min(1, ending / 1.2); // up into the light, before the last look
       const k = up3(), want = boss.phase > 1 && awake() && Math.abs(boss.x - p.x) < 460 || k ? 1 : 0; big = snap ? want : big + (want - big) * (1 - Math.exp(-dt * 1.2)); const mid = X(boss.x);
-      return {cx: lerp(at.cx, mid + (eye.px - mid) * 0.3, k), cy: lerp(at.cy, 5.6 + eye.py * 0.08, k), high: lerp(at.high, 5, k), dist: lerp(at.dist + 3.5 * big, 37.5, k)};
+      return frame({cx: lerp(at.cx, mid + (eye.px - mid) * 0.3, k), cy: lerp(at.cy, 5.6 + eye.py * 0.08, k), high: lerp(at.high, 5, k), dist: lerp(at.dist + 3.5 * big, 37.5, k)},boss,eye);
     },
     // Up the stairs: a last look over the wood from above.
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },

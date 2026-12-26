@@ -40,7 +40,7 @@ TUNE.boss = {
   // part two, the great saw
   rise: 3.4, cutWarn: 1.3, cutLock: 0.68, cut: 0.62, rollWarn: 1.15, stuck: 3.6, stuckCaught: 4.6, free: 0.85, sawGap: 0.8, sawChase: 60, sawGuards: 1,
   // part three, the hoist
-  hoist: 4.6, punchWarn: 1.05, punchLock: 0.32, punch: 0.75, sweepWarn: 1.2, sweep: 0.85, swingWarn: 1.25, swing: 1.9, breath: 3.9, clawGap: 0.55, fall: 5.4};
+  unbolt: 1.85, hoist: 3, punchWarn: 1.05, punchLock: 0.32, punch: 0.75, sweepWarn: 1.2, sweep: 0.85, swingWarn: 1.25, swing: 1.9, breath: 3.9, clawGap: 0.55, fall: 5.4};
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 4, id: 'mill', name: 'The Hanging Sawmill', boss: 'The Master of Tongs',

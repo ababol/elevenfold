@@ -4,17 +4,17 @@
 const SLABS = {low: 46, step: 26, bob: 13, rise: 2.2, sink: 1.6};
 const LUNG = {time: 5.2, pull: 84}; // one breath in and out, seconds; how hard it pulls, px a second
 let slabs = [], quills = [], lung = 0; // lung: -1 blowing out ... 1 drawing in
-function breakRoad() { // around the rook's own grates, never over one: arrows go up there
-  const wide = [64, 84, 64, 84, 64], at = [NESTS[0] - 240, NESTS[0] - 122, ...NESTS.slice(1).map((x, i) => (x + NESTS[i]) / 2), NESTS.at(-1) + 118]; slabs = at.filter(x => x < WORLD.max - 50).map((x, n) => ({x: x - wide[n] / 2, w: wide[n], n, up: 0, y: GROUND_Y, slab: true}));
+function roadLayout() { // around the rook's own grates, never over one: arrows go up there
+  const wide = [64, 84, 64, 84, 64], at = [NESTS[0] - 240, NESTS[0] - 122, ...NESTS.slice(1).map((x, i) => (x + NESTS[i]) / 2), NESTS.at(-1) + 118]; return at.filter(x => x < WORLD.max - 50).map((x, n) => ({x: x - wide[n] / 2, w: wide[n], n, up: 0, y: GROUND_Y, slab: true}));
 }
 const slabTop = s => { const h = SLABS.low + (s.n * 2 % 3) * SLABS.step + Math.sin(now * 1.35 + s.n * 1.9) * SLABS.bob * (boss.breathing ? 1.5 : 1); return GROUND_Y - s.up * h; };
 const trunkX = () => boss.x - boss.face * (boss.back || 0); // the middle of its body: with the great chest it stands further back while it breathes in
 function stepBreath(dt) {
   boss.back = toward(boss.back || 0, boss.phase > 1 && (boss.mode === 'stoop' || boss.breathing) ? 35 : 0, 90 * dt);
-  const on = awake() && boss.phase > 1; if (on && !slabs.length) breakRoad();
+  const on = awake() && boss.phase > 1; if (dt && on && !slabs.length) slabs = roadLayout();
   for (const s of slabs) { const e = s.up; s.up = toward(s.up, on ? 1 : 0, dt / (on ? SLABS.rise : SLABS.sink)); s.y = slabTop(s); if (p.on === s) p.y = s.y; if (!e && s.up && near(s.x)) burst(s.x + s.w / 2, GROUND_Y - 4, ['#8c93a3', '#5d6472', '#d9e6ea'], 12, 120); }
   if (!on) { slabs = slabs.filter(s => s.up > 0); if (boss.mode === 'roam' || boss.mode === 'fallen') quills = []; }
-  lung = toward(lung, on && boss.phase === 3 ? Math.sin(now * Math.PI * 2 / LUNG.time) : 0, dt * 2);
+  lung = toward(lung, on && boss.phase === 3 && boss.mode !== 'roar' ? Math.sin(now * Math.PI * 2 / LUNG.time) : 0, dt * 2);
   if (on) {
   // steel feathers: they stop on a slab, and in the last phase those in the road are pulled up again
   for (const r of rocks) { if (r.up || !r.feather) continue; const s = slabs.find(s => s.up > 0.6 && r.x > s.x && r.x < s.x + s.w && r.y >= s.y && r.y < s.y + 24); if (s) { r.gone = true; continue; } if (r.y > 296 && boss.phase === 3 && !r.lies) { r.lies = true; quills.push({x: r.x, t: TUNE.boss.stay}); } }

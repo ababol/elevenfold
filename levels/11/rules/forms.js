@@ -11,7 +11,7 @@ const SUNK = [[34, 145], [87, 105]];
 const WILDS = { // the numbers of both parts, by the names of TUNE.boss where there is one. How long she warns is in TUNE.boss
   stag: {gap: [0.6, 0.45], again: 0.55, tine: 0.6, shot: 300, open: 5.4, perOpen: 3, rake: 1.05, rakeFrom: 110, rakeTo: 335, rakeHigh: 38, bell: 0.6, hounds: 2, houndsEvery: 11, leap: 1.05, leapHigh: 150, land: 0.5, walk: 62, near: 300, far: 430},
   bow: {gap: 0.6, bigLoose: 0.8, shot: 300, room: 230, open: 2.8, perOpen: 2, pluck: 1.15, wine: 250, wineHigh: 32, shake: 0.9, thorns: 6, grow: 0.9, calls: 17, guards: 1},
-  change: {ram: 1.1, rise: 2.8, burst: 1.7, grow: 2.4},
+  change: {kneel: 1, ram: 1.25, rise: 2.55, burst: 2, grow: 2.8},
 };
 let hounds = [], halves = []; // leaf hounds, and the two halves of a cypress that was struck
 const stagOn = () => boss?.form === 'stag' && boss.mode !== 'ram';
@@ -19,11 +19,12 @@ const ahead = (f, up) => ({x: boss.x + boss.face * f, y: boss.y - up}), gapTo = 
 function lookAt(near = 40) { if (Math.abs(gapTo()) > near) boss.face = Math.sign(gapTo()); }
 
 /* ---------- the change from one part to the next ---------- */
+const changingHunt = () => boss.mode === 'kneel' || boss.mode === 'ram' || boss.mode === 'rise' || boss.mode === 'burst' || boss.mode === 'grow' && boss.long === WILDS.change.grow;
 function nextForm() { // white-archer.js calls this when she gets up from her knees
   const b = boss, C = WILDS.change;
   shots = shots.filter(s => s.ally); rolls = []; rocks = []; b.turn = 0; b.call = 8;
-  if (b.phase === 2 && b.form !== 'stag') { b.form = 'stag'; b.x = clamp(b.x, HOME[0] + 90, HOME[1] - 40); lookAt(0); turnTo('ram', C.ram); say(b.x, b.y - 200, 'The hedges answer her', '#ffb0a0'); return true; }
-  if (b.phase === 3 && b.form !== 'bow') { b.form = 'bow'; b.grown = 0; lookAt(0); turnTo('grow', C.grow); say(b.x, b.y - 210, 'The garden is her bow', '#ffb0a0'); return true; }
+  if (b.phase === 2 && b.form !== 'stag') { b.form = 'stag'; turnTo('ram', C.ram); say(b.x, b.y - 200, 'The hedges answer her', '#ffb0a0'); return true; }
+  if (b.phase === 3 && b.form !== 'bow') { b.form = 'bow'; b.grown = 0; turnTo('grow', C.grow); say(b.x, b.y - 210, 'The garden is her bow', '#ffb0a0'); return true; }
   return false;
 }
 function formMask() { // where the golden mask is
@@ -68,8 +69,8 @@ function arrowMeetsHound(a) { const h = hounds.find(h => h.mode !== 'out' && Mat
 function throwTine() { const b = boss, T = WILDS.stag, o = ahead(...(b.thrown ? STAG.tineR : STAG.tineL)), a = Math.atan2(p.y - 20 - o.y, p.x - o.x); shots.push({x: o.x, y: o.y, vx: Math.cos(a) * T.shot, vy: Math.sin(a) * T.shot, a, big: true, own: true, tine: true, wall: 0}); if (!calm) shake = Math.max(shake, 3); (sfx.bigshot || sfx.shoot)(); b.thrown = (b.thrown || 0) + 1; }
 function stepStag(dt) {
   const T = WILDS.stag, W = TUNE.boss, b = boss, far = Math.abs(gapTo()), rest = (more = 0) => turnTo('idle', T.gap[b.hits > 1 ? 1 : 0] + more), done = b.long - b.t;
-  if (b.mode === 'ram') { if (b.t <= 0) { turnTo('rise', WILDS.change.rise); if (!calm) shake = 8; } }
-  else if (b.mode === 'rise') { if (Math.abs(gapTo()) < 60 && p.ground) p.vx += Math.sign(gapTo() || 1) * 900 * dt; if (b.t <= 0) { lookAt(); rest(0.3); } }
+  if (b.mode === 'ram') { if (b.t <= 0) { turnTo('rise', WILDS.change.rise); } }
+  else if (b.mode === 'rise') { if (b.t <= 0) rest(0.3); }
   else if (b.mode === 'idle') {
     lookAt(); const want = far < T.near ? -1 : far > T.far ? 1 : 0; b.x = clamp(b.x + b.face * want * T.walk * dt, HOME[0], HOME[1]);
     if (b.t <= 0) { b.turn++; const n = b.turn % 3; b.thrown = 0;
@@ -101,7 +102,7 @@ function gallopOff() { boss.goal = boss.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] - 
 function stepBow(dt) {
   const T = WILDS.bow, W = TUNE.boss, b = boss, far = Math.abs(gapTo()), rest = (more = 0) => turnTo('idle', T.gap + more), done = b.long - b.t;
   const up = ['gallopWarn', 'gallop'].includes(b.mode) ? 0 : b.mode === 'grow' ? Math.min(1, done / (b.long * 0.8)) : 1; b.grown = toward(b.grown ?? 0, up, dt * (up ? 9 : 1 / W.sinkWarn)); // how far the hedges stand up as her bow
-  if (b.mode === 'grow') { if (b.t <= 0) { lookAt(); rest(0.2); } }
+  if (b.mode === 'grow') { if (b.t <= 0) { if (!changingHunt()) lookAt(); rest(0.2); } }
   else if (b.mode === 'roar') { if (b.t <= 0) { callPack(); rest(); } }
   else if (b.mode === 'idle') { lookAt(20);
     if (b.t <= 0) { b.turn++; const n = b.turn % 3;

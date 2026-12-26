@@ -42,7 +42,7 @@ TUNE.boss = {
   // 1, the catfish (rules/whisker.js)
   perOpen: 2, perGulp: 2, second: [0.8, 0.65, 0.6], gap: [0.85, 0.65, 0.7], lashWarn: 1, lash: 0.42, spitWarn: 1, washWarn: 0.6, diveTime: 0.7, under: [1.25, 1.05, 0.9], rise: 0.45, suckWarn: 1, suck: [2.3, 2, 2.2], gulp: 1.55, gulpWait: [4.5, 5, 6], pull: [80, 100, 96],
   // 2, the Lantern Moon (rules/shapes.js)
-  swallow: 3.4, pour: 3, float: 128, floatGap: 0.6, near: 135, follow: 150, // how high and how far from you it swims, and how fast it comes after you
+  swallow: 4.7, pour: 4.5, float: 128, floatGap: 0.6, near: 135, follow: 150, // how high and how far from you it swims, and how fast it comes after you
   rakeWarn: 1.1, rake: 0.72, rakes: 2, rakeReach: 172, lampWarn: 1, lamps: 4, dropWarn: 1.15, dropAim: 0.4, drop: 0.24, lying: 2.2, inhaleWarn: 1, inhale: 2.2, lift: 620, inhaleHigh: 34,
   // 3, the Living Ink (rules/shapes.js)
   paintWarn: 1, paint: 1.55, paintEach: 0.85, paints: 2, inkSpeed: 225, boltWarn: 1, bolt: 1.25, boltEach: 0.52, boltSpeed: 255,

@@ -3,7 +3,7 @@
 //   The two black eyes over its gears and its seed are pulled aside by the magnet it lies on: then it is hit as before.
 // Part 3, The Iron Bloom: it pulls the northern lights down, comes apart and floats over the road as a flower of shears. Its gear is up in its heart now: an arrow over the magnet below is flung UP into it, the cage springs open, and the seed can be shot.
 const TIDE = {
-  drink: 2.8, rise: 3.4, // how long the two changes take; nobody can be hurt meanwhile
+  drink: 4.5, rise: 4.65, // how long the two changes take; nobody can be hurt meanwhile
   hover: 120, low: 96, // height of the heart over the road, and while a magnet drags it down
   free: 46, // no spike closer to a magnet than this
   rowWind: 0.95, row: 0.11, gap: 46, rowN: [0, 8, 0], spikeWarn: 0.5, spikeUp: 0.6, tall: {low: 16, mid: 32, tall: 52},
@@ -17,6 +17,13 @@ let spikes = []; // {x, wait, t, kind}: t < 0 it swells, then it stands for spik
 const heartY = () => GROUND_Y - boss.hover - boss.lift, inBloom = () => boss.phase === 3 && boss.mode !== 'rise' && boss.mode !== 'fallen';
 const over = (name, make) => { const old = globalThis[name]; globalThis[name] = make(old); };
 over('calmBoss', old => x => { old(x); spikes = []; Object.assign(boss, {coat: 0, tide: 0, flower: 0, storm: 0, hover: 0, lids: 0, eyes: 0, fold: 0, snap: [0, 0, 0, 0, 0], needle: 1.2, reach: 0, decks: 0}); });
+// Developer jumps start with the destination rig already at rest.
+over('devBoss', old => phase => {
+  old(phase);
+  if (phase > 1) boss.tide = 1;
+  if (phase === 2) boss.coat = 1;
+  if (phase === 3) { boss.flower = boss.decks = boss.storm = 1; boss.hover = TIDE.hover; }
+});
 over('footholds', () => () => boss.decks >= 1 && boss.mode !== 'fallen' ? DECKS : []);
 over('seedAt', old => () => boss.phase === 3 ? {x: boss.x, y: heartY()} : old());
 over('arrowMeetsBoss', old => a => {
@@ -25,7 +32,13 @@ over('arrowMeetsBoss', old => a => {
   if (b.jam && b.shut <= 0) { if (!a.ghost && K.back) comeBack(a); else a.gone = true; hitCore(a); return true; }
   if (a.ghost) a.gone = true; sfx.block(); burst(a.x, a.y, ['#ffd766', '#fff'], 6, 90); a.mode = 'loose'; a.vx *= -0.2; a.vy = -60; a.free = true; return true;
 });
-over('hitCore', old => a => { const was = boss.phase; old(a); if (boss.phase === was) return; spikes = []; boss.mode = boss.phase === 2 ? 'drink' : 'rise'; boss.t = TIDE[boss.mode]; boss.turn = 0; boss.last = ''; if (!calm) shake = 9; });
+over('hitCore', old => a => {
+  const was = boss.phase, strain = TUNE.boss.jam[was - 1] - boss.t;
+  old(a);
+  if (boss.phase === was) return;
+  boss.strain = strain; boss.aperture = boss.bloom; boss.iris = boss.eyes; boss.gear = boss.lids;
+  spikes = []; boss.mode = boss.phase === 2 ? 'drink' : 'rise'; boss.t = TIDE[boss.mode]; boss.turn = 0; boss.last = ''; if (!calm) shake = 9;
+});
 over('bossFalls', old => () => { spikes = []; old(); });
 over('bend', old => (a, g, d, to, speed) => { // to.up: the arrow is flung upwards
   old(a, g, d, to, speed); if (!to.up) return; const P = a.bent.p; P[2] = [to.x, Math.max(a.y, to.y + 40) + 26]; let far = 0, q = P[0]; for (let i = 1; i <= 12; i++) { const r = bow(P, i / 12); far += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; } a.bent.speed = (speed || MAG.speed) / far;
@@ -61,10 +74,15 @@ function settleBloom() { // it floats down beside the magnet nearest to you, on 
 const fromHeart = () => Math.atan2(p.y - 14 - heartY(), p.x - boss.x);
 const turnTo = (a, to, v) => { const d = Math.atan2(Math.sin(to - a), Math.cos(to - a)); return Math.abs(d) <= v ? to : a + Math.sign(d) * v; };
 over('stepBoss', old => dt => {
+  if (!dt && (boss.mode === 'drink' || boss.mode === 'rise')) return;
   const b = boss, T = TUNE.boss, W = TIDE, i = b.phase - 1, live = b.mode !== 'roam' && b.mode !== 'fallen';
   // the shape it is in, and what that does to the place
-  b.coat = toward(b.coat, live && i === 1 && (b.mode !== 'drink' || b.t < W.drink * 0.62) ? 1 : 0, dt * (i === 1 ? 0.95 : 1.5)); b.tide = toward(b.tide, live && i > 0 ? 1 : 0, dt * 0.55); b.storm = toward(b.storm, live && i === 2 ? 1 : 0, dt * 0.45);
-  b.flower = toward(b.flower, i === 2 && (b.mode !== 'rise' || b.t < W.rise * 0.6) ? 1 : 0, dt * 0.8); b.decks = toward(b.decks, live && i === 2 ? 1 : 0, dt * 0.5);
+  const drinking = b.mode === 'drink', rising = b.mode === 'rise';
+  b.coat = drinking ? clamp((W.drink - b.t - .6) / 3.5, 0, 1) : rising ? clamp(1 - (W.rise - b.t) / 2.3, 0, 1) : toward(b.coat, live && i === 1 ? 1 : 0, dt * 1.5);
+  b.tide = toward(b.tide, live && i > 0 ? 1 : 0, dt * 0.55); b.storm = toward(b.storm, live && i === 2 ? 1 : 0, dt * 0.45);
+  b.flower = toward(b.flower, i === 2 && (b.mode !== 'rise' || b.t < W.rise * 0.6) ? 1 : 0, dt * 0.8);
+  // The platforms clear the rising lamp before they become footholds.
+  b.decks = rising ? clamp((W.rise - b.t + dt - 2.26) / 2, 0, 1) : toward(b.decks, live && i === 2 ? 1 : 0, dt * .5);
   b.hover = toward(b.hover, i === 2 && b.mode !== 'fallen' ? b.mode === 'open' || b.mode === 'jam' ? W.low : ['budFall', 'budLow'].includes(b.mode) ? b.hover : W.hover : 0, dt * (b.mode === 'fallen' ? 190 : 80));
   b.lids = toward(b.lids, b.mode === 'open' || b.mode === 'jam' ? 1 : 0, dt * 3.4); b.eyes = toward(b.eyes, b.jam ? 1 : 0, dt * 7);
   b.fold = toward(b.fold, ['bud', 'budUp', 'budFall', 'budLow'].includes(b.mode) || b.mode === 'rise' && b.t > 0.7 ? 1 : 0, dt * (b.mode === 'rise' ? 2 : 1.5)); for (let n = 0; n < 5; n++) b.snap[n] = toward(b.snap[n], 0, dt * 2.6);

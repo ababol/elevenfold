@@ -484,13 +484,13 @@ function gamePose(J,mode,t,b,x,track,standing){
   }
   return {eye,events,loose,light}
 }
-export function poseGiant(f,b,stage,dt,time){
+export function poseGiant(f,b,stage,dt,time,player){
   const J=f.J,mode=b.mode
   let m=memory.get(f)
   if(m?.hurt!=null&&f.hurt)f.hurt.value=m.hurt
   if(!m||time<m.time){m={};memory.set(f,m)}
   reset(J)
-  const elapsed=clip(dt,1)
+  const elapsed=!m.last && mode==='idle' && b.round===0 ? 0 : clip(dt,1)
   if(mode!==m.mode||b.t>m.left+1e-6){
     const paired=m.mode===mode+'Warn'&&m.left<=elapsed+.02
     m.standing=mode==='burst'&&m.eyeHeight>6
@@ -508,7 +508,7 @@ export function poseGiant(f,b,stage,dt,time){
   m.left=b.t
   const length=gameLength[mode], t=length?clip(length-b.t,length):m.age
   const x=clip(((b.aim??b.x)-b.x)/20+14.6,29.2)-14.6
-  const track=stage.player?.x==null?null:(stage.player.x-b.x)/20
+  const track=player?.x==null?null:(player.x-b.x)/20
   const data=gamePose(J,mode,t,b,x,track,m.standing)
   m.eyeHeight=pos(J,J.eye).y
   const u=m.length ? max(ease(m.age,0,m.length),mode==='fist'?ease(t,0,.1):0) : 1
@@ -619,3 +619,5 @@ function shatter(J,t,standing){
   J.eye.scale.setScalar((1+.26*light)*max(.002,open))
   return {events,loose,light,eye:open}
 }
+
+export function resetGiant(f){ memory.delete(f); reset(f.J) }

@@ -63,7 +63,7 @@ function hitCore() {
   window.feel?.('core'); each(() => { if (p.y < boss.y - GOLEM.top + 40 && Math.abs(p.x - boss.x) < 90) throwOff(); });
   if (boss.hits < LEVEL.hits[boss.phase - 1]) { if (boss.taken >= T.perBreath) boss.t = Math.min(boss.t, 0.35); return; } boss.hits = 0; waves = []; rocks = [];
   if (boss.phase === 3) return bossFalls();
-  boss.phase++; boss.breathing = false; boss.arm = boss.phase < 3; boss.lostAt = boss.x + 60; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.mode = 'roar'; boss.t = 1.4; boss.turn = 0; shed(); stopBreath(); say(boss.x, boss.y - 190, boss.phase === 2 ? 'It is angry!' : 'One of its wings is broken!', '#ffb0a0');
+  boss.lastDraw = boss.t; boss.phase++; boss.breathing = false; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.mode = 'roar'; boss.t = T.change[boss.phase]; boss.turn = 0; shed(); stopBreath(); say(boss.x, boss.y - 190, boss.phase === 2 ? 'It is angry!' : 'One of its wings is broken!', '#ffb0a0');
 }
 function stopBreath() { boss.breathing = false; for (const g of drafts) if (g.boss && g.mode !== 'still') { g.mode = 'still'; g.t = 9; } }
 function bossFalls() {
@@ -105,6 +105,7 @@ function breatheIn() {
   const b = boss, T = TUNE.boss; b.mode = 'stoop'; b.t = T.stoop; each(() => { if (p.on?.boss && p.y > b.y - GOLEM.top + 4) throwOff(); }); b.long = b.phase === 1 && !b.hits ? T.breath[0] + 1.2 : T.breath[b.phase - 1]; callDraft(nestOf(b.x), T.stoop + 0.15, b.long); // longer until the first hit, so there is time to understand it
 }
 function stepBoss(dt) {
+  if (!dt && boss.mode === 'roar' && boss.phase > 1) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = b.breathing ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.stabbed = Math.max(0, (b.stabbed || 0) - dt); b.t -= dt;
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode === 'roam' && b.t <= 0) { b.t = 4 + Math.random() * 3; b.face *= -1; } return; }
   stepSweep(dt); if (b.mode === 'fallen') {
@@ -114,7 +115,12 @@ function stepBoss(dt) {
   b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); stopBreath(); say(p.x, p.y - 60, 'The Gate Rook lost sight of you'); return calmBoss(b.x); }
   if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['chick'], ['chick', 'kite'], ['chick', 'kite', 'needle']][b.phase - 1]), clamp(b.x + (Math.sign(b.x - p.x) || 1) * (190 + i * 90), LINES[LAST] + 60, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#d9e6ea'], 14, 110); } }
   const gap = p.x - b.x, look = () => { if (Math.abs(gap) > 24) b.face = Math.sign(gap); };
-  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; } }
+  if (b.mode === 'roar') {
+    if (b.phase === 3 && b.arm && b.t <= T.change[3] - T.breakAt) {
+      b.arm = false; b.lostAt = b.x + b.face * 172; b.lostFace = b.face;
+    }
+    if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; }
+  }
   else if (b.mode === 'idle') {
     look(); if ((b.flinch = Math.max(0, (b.flinch || 0) - dt)) > 0 && (b.stall = (b.stall || 0) + dt) < 0.5) b.t = Math.max(b.t, 0.2); // the soldiers' arrows make it flinch, but may not keep it from its next move
     if (b.t <= 0) { b.stall = 0; b.turn++; const n = (b.turn - 1) % 5; // attack, breath, flight and breath, attack, breath: never more than one attack between two chances to hurt it
@@ -136,7 +142,7 @@ function stepBoss(dt) {
   else if (b.mode === 'rainWarn') { if (b.t <= 0) { featherRain(); b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.5; } }
   else if (b.mode === 'beatWarn') { if (b.t <= 0) { gustAlong(b.full || b.phase === 3); b.full = false; b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
   if (state !== 'play') return; const moved = b.x - was; if (moved) b.step += Math.abs(moved);
-  b.onTop = p.on?.boss && p.y < b.y - GOLEM.top + 4 ? b.onTop + dt : 0; if (b.onTop > T.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; }
+  b.onTop = b.mode !== 'roar' && p.on?.boss && p.y < b.y - GOLEM.top + 4 ? b.onTop + dt : 0; if (b.onTop > T.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; }
   if (b.breathing && p.vy > 60 && p.dodge <= 0 && Math.abs(p.x - trunkX()) < 19 && p.y > b.y - GOLEM.top - 14 && p.y < b.y - GOLEM.top + 6 && b.shut <= 0) hitCore();
 }
 function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; boss.dir = -1; if (phase === 3) { boss.arm = false; boss.lostAt = boss.x + 60; } } // the developer menu starts a part of the fight

@@ -2,7 +2,7 @@
 // It fills the end of the map and stays there. At low tide its arms strike. Then it sets one arm down in front of you and the tide rises: shoot arrows into that arm, climb on them, and its eye comes up to look at you over the arm. Shoot the eye.
 // THE SEA OBEYS THE KRAKEN (asked by Arnaud, 2026-12-24: "boss mechanic/visual could be a bit more crazy"). Part 1, low sea: as above. Part 2, standing sea: it hauls the whole sea up into a wall behind the road and swims in it (boss.hx, boss.hy: where its eye is). It rushes along the wall from side to side, so jump over it, and then presses its eye out through the water: shoot it from anywhere. Part 3, sea overhead: the wall rolls over and hangs above as a mirror, the Kraken hangs out of it as a black flower. Its arms fall like pillars. One stays: climb it on your arrows, up to the pearl.
 // Part 3 was made a bit easier (Arnaud, 2026-12-24: "last phase should be a bit easier"): two attacks before the pillar stays, two pillars, more time to climb.
-const DEEP = {hy: 150, press: 128, far: 420, speed: 640, fin: 44, pearl: 202, top: 330, pearlX: -80, turn: 2.8, keep: 24};
+const DEEP = {hy: 150, press: 128, far: 420, speed: 640, fin: 44, pearl: 202, top: 330, pearlX: -80, turn: 4.6, keep: 24};
 // It sleeps at BOSS_HOME, near enough for the Eye on the last wall. Woken, it slides back into its bay: the fight is at KRAKEN.x, clear of the quay.
 const KRAKEN = {x: 5640, arm: 185, armHalf: 15, slide: 2.4, eyeX: -48, eyeLow: 44, eyeHigh: 212, eyeR: 27, look: 92, keep: 96};
 const GOLEM = {top: 250, half: 80, coreX: KRAKEN.eyeX, stone: []}; // what the shared rules ask of a boss
@@ -19,7 +19,7 @@ function footholds() {
   return arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a})).concat(boss.phase === 3 ? [] : {x: armX(KRAKEN.arm) - 13, y: SEA - KRAKEN.arm, w: 26, boss: true});
 }
 function arrowMeetsBoss(a) {
-  if (boss.mode === 'fallen') return false; const up = SEA - a.y, off = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx = -70; a.vy = -90; sfx.block(); };
+  if (boss.mode === 'fallen' || boss.molt && boss.mode === 'roar') return false; const up = SEA - a.y, off = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx = -70; a.vy = -90; sfx.block(); };
   if (boss.post.up > 0.95 && a.age > 0.02 && up < armTop() - 4 && Math.abs(a.x - armX(up)) < KRAKEN.armHalf) {
     sfx.block(); a.mode = 'planted'; a.fist = false; a.age = 0; a.hold = TUNE.boss.arrowHold[boss.phase - 1]; a.up = up; a.side = (a.vx < 0 ? 1 : -1) * (KRAKEN.armHalf - 3); a.x = armX(up) + a.side; /* always as deep: an arrow that sank too far in could not be stood on */ if (a.ghost) a.hold = Math.min(a.hold, 5); burst(a.x, a.y, ['#ff8a6a', '#a8324a'], 5, 50); return true; }
   const e = eyeOf(); if (boss.rise > 0.6 && Math.hypot(a.x - e.x, a.y - e.y) < KRAKEN.eyeR + (boss.phase > 1 ? 6 : 0)) { const open = boss.open > 0.5 && boss.shut <= 0; if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx = -120; a.vy = -120; if (open) hitCore(); else sfx.block(); return true; }
@@ -33,6 +33,9 @@ function hitCore() {
   if (boss.hits < LEVEL.hits[boss.phase - 1]) { if (boss.taken >= T.perClimb) boss.t = Math.min(boss.t, 0.5); else { boss.t = Math.max(boss.t, T.second); boss.seen = Math.max(boss.seen || 0, T.second); } return; } // after the first hit the eye only blinks and stays up long enough for a second one, if you are quick (Arnaud, 2026-12-24)
   boss.hits = 0; sweeps = []; rocks = []; boss.slams = [];
   if (boss.phase === 3) return bossFalls();
+  // Enough of the strike to reconstruct the outgoing pose on a late join.
+  boss.molt = {time: now, x: boss.x, eye: e, mode: boss.mode, phase: boss.phase, hits: 1, open: boss.open, rise: boss.rise,
+    post: {...boss.post}, side: boss.side, hx: boss.hx, hy: boss.hy, slams: []};
   boss.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.mode = 'roar'; boss.t = DEEP.turn; boss.rise = 0; boss.turn = 0; if (boss.phase === 2) { boss.hx = boss.x - 60; boss.hy = DEEP.hy; boss.side = 1; } boss.done = 0; shed(); sea.goal = 0; say(boss.x - 150, SEA - 190, boss.phase === 2 ? 'It lifts the sea!' : 'The sea turns over!', '#ffb0a0');
 }
 function bossFalls() {
@@ -77,6 +80,7 @@ function swim(dt) {
 }
 const lerpTo = (a, b, k) => a + (b - a) * k;
 function stepBoss(dt) {
+  if (!dt && boss.molt) return;
   const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt; stepSlams(dt);
   const climbs = b.mode === 'climb', high = climbs && heroes().some(q => q.y < SEA - KRAKEN.look || q.on?.boss); b.seen = high ? Math.max(0.9, (b.seen || 0) - dt) : Math.max(0, (b.seen || 0) - dt);
   const press = b.mode === 'press'; b.rise = toward(b.rise, press ? 1 : b.phase === 2 ? 0 : b.phase === 3 && b.mode !== 'fallen' ? 1 : b.mode === 'fallen' ? 0.15 : climbs ? 1 : b.mode === 'roam' ? 0.22 : 0.34, dt * (press ? 1.5 : climbs ? 0.4 : 0.7)); b.open = toward(b.open, (climbs && b.seen > 0 || press) && b.rise > 0.7 && b.shut <= 0 ? 1 : b.mode === 'roar' ? 0.8 : b.mode === 'fallen' ? 0 : 0.18, dt * 4.5);
@@ -93,7 +97,7 @@ function stepBoss(dt) {
   if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['crab'], ['crab', 'kite'], ['crab', 'kite', 'hound']][b.phase - 1]), clamp(p.x + (i ? 300 : -330), WORLD.min, b.x - 110), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#bff5ee'], 14, 110); } }
   if (b.mode !== 'climb') sea.goal = 0;
   if (b.phase === 2) swim(dt);
-  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; } }
+  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; b.molt = null; } }
   else if (b.mode === 'idle') {
     if ((b.flinch = Math.max(0, (b.flinch || 0) - dt)) > 0 && (b.stall = (b.stall || 0) + dt) < 0.5) b.t = Math.max(b.t, 0.2);
     if (b.t <= 0) { b.stall = 0;
@@ -119,7 +123,7 @@ const STEPS = [92, 178]; // px above the sea floor for the arrows she climbs on:
 LEVEL.warns = ['slamWarn', 'sweepWarn', 'inkWarn', 'dashWarn', 'plant'];
 LEVEL.aim = ({fly, angleTo}) => {
   const b = boss, e = eyeOf(), eye = {x: e.x, y: e.y, vx: 0}, to = angleTo(eye, 0);
-  if (b.rise > 0.7 && b.open > 0.5 && b.shut <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < 330 && fly(to, (x, y) => Math.hypot(x - e.x, y - e.y) < KRAKEN.eyeR - 4 ? 'eye' : b.post.up > 0.95 && SEA - y < armTop() - 4 && Math.abs(x - armX(SEA - y)) < KRAKEN.armHalf ? 'arm' : null) === 'eye') return to;
+  if (!b.molt && b.rise > 0.7 && b.open > 0.5 && b.shut <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < 330 && fly(to, (x, y) => Math.hypot(x - e.x, y - e.y) < KRAKEN.eyeR - 4 ? 'eye' : b.post.up > 0.95 && SEA - y < armTop() - 4 && Math.abs(x - armX(SEA - y)) < KRAKEN.armHalf ? 'arm' : null) === 'eye') return to;
   if (b.mode !== 'climb' || b.post.up < 0.95 || p.on?.boss && !p.on.arrow || p.arrows < 2 || Math.abs(p.x - b.post.x) > 330) return null;
   const here = SEA - p.y, side = p.x < b.post.x ? 1 : -1, at = arrows.filter(a => a.mode === 'planted' && a.hold - a.age > 1.2);
   for (const up of STEPS) {

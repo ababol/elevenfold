@@ -14,12 +14,14 @@ wakeBoss = function () {
   if (boss.mode !== 'roam' || nextRift()) return; const b = boss; b.from = b.to = b.x; b.face = Math.sign(p.x - b.x) || -1; say(b.x, GROUND_Y - 130, 'You woke it!', '#ffb0a0'); b.mode = 'roar'; b.t = b.length = 1.4; if (!calm) shake = 7; splash(b.x, 3);
 };
 footholds = function () {
+  if (changingFish()) return [];
   if (boss.shape === 2) return moonHolds();
   if (!bossUp() || Math.abs(p.x - boss.x) > 200) return [];
   return [{x: boss.x - 36, y: boss.y - GOLEM.top, w: 72, boss: true}, ...arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a}))];
 };
 let lastClang = -9; const clang = a => { if (!a.ghost || now - lastClang > 0.45 || now < lastClang) { lastClang = now; sfx.block(); } }; // the troops' volleys would ring without a pause
 arrowMeetsBoss = function (a) {
+  if (changingFish()) return false;
   if (boss.shape === 2) return arrowMeetsMoon(a);
   if (!bossUp() || a.age < 0.03) return false; const b = boss, x = a.x - b.x, ahead = x * b.face, up = b.y - a.y; if (Math.abs(x) > GOLEM.half - Math.max(0, up - 66) * 0.8 || up < 0 || up > GOLEM.top) return false;
   const loose = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx = (x < 0 ? -1 : 1) * 70; a.vy = -90; };
@@ -58,6 +60,7 @@ function tempted(dt) {
 // Its head is solid: jump over it, climb it or roll through.
 function solidHead() { const b = boss; if (b.deep < 0.5 && p.ground && !p.on?.boss && p.y > b.y - 60 && Math.abs(p.x - b.x) < GOLEM.half - 2 && p.dodge <= 0) p.x = b.x + (Math.sign(p.x - b.x) || -b.face) * (GOLEM.half - 2); }
 stepBoss = function (dt) {
+  if (!dt && changingFish()) return;
   const T = TUNE.boss, b = boss, set = (mode, t) => { b.mode = mode; b.t = b.length = t; }, idle = (more = 0) => set('idle', T.gap[b.phase - 1] + more); b.flash = Math.max(0, b.flash - dt); b.shut = mouthOpen() ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.snap = Math.max(0, (b.snap || 0) - dt); b.t -= dt; b.age = (b.age || 0) + dt;
   b.open = toward(b.open, mouthOpen() ? 1 : b.mode === 'suckWarn' || b.mode === 'spit' ? 0.8 : b.mode === 'roar' ? 0.7 : 0, dt * (b.mode === 'suckWarn' ? 1.1 : b.mode === 'spit' ? 12 : 6)); // a slow drop warns that it is about to draw in water
   if (b.mode === 'roam') { b.deep = 0.22; b.face = -1; if (Math.random() < dt * 0.6) splashes.push({x: b.x + (Math.random() - 0.5) * 80, t: 0, big: 0.4}); solidHead(); return; } // it sleeps with its head on the boats
@@ -70,6 +73,7 @@ stepBoss = function (dt) {
   if (b.shape === 2 && b.mode !== 'pour' || b.mode === 'swallow') return stepLantern(dt);
   const gap = p.x - b.x, look = () => { if (Math.abs(gap) > 26) b.face = Math.sign(gap); }, others = far => HOLES.filter(x => Math.abs(x - b.x) > 40).sort((x, y) => Math.abs(x - p.x) - Math.abs(y - p.x)); b.flinch = Math.max(0, (b.flinch || 0) - dt);
   tempted(dt);
+  if (b.mode === 'pour') return stepInk(dt, set, idle, look);
   if (b.phase === 3 && stepInk(dt, set, idle, look)) {}
   else if (b.mode === 'roar') { if (b.t <= 0) idle(-0.3); }
   else if (b.mode === 'idle') {

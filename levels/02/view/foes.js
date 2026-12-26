@@ -1,5 +1,6 @@
 // The bulls of the plain and Old Barley, with their red reins. Bodies, joints and the poses they are blended from are Astra's (pitches/l2-beasts/shots.js).
 import * as T from 'three';
+import {ownLamp} from './own-lamps.js';
 import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {GAITS} from './gaits.js';
@@ -49,7 +50,7 @@ export function poseFoe(f, m, s, dt) {
     drape(f.strap, neck, m.face, back, s.time, m.held && [(m.held.x - m.x) * S, m.held.long * S], d => up * Math.max(0, 1 - d / (back * 0.55)) ** 1.6); }
 }
 /* ---------- Old Barley ---------- */
-export function barley() { const f = flat(figure('barley'), M.barley.solid); f.straps = [rein(0.62), rein(0.62)]; f.straps.forEach(r => f.root.add(r)); f.shown = {turn: -1, phase: 0, was: null, gone: [0, 0, 0, 0]}; f.P = [...POSES.stand]; f.lod = () => {}; f.eye = new T.PointLight('#38a8ff', 0, 12, 1.6); f.root.add(f.eye); return f; }
+export function barley() { const f = flat(figure('barley'), M.barley.solid); f.straps = [rein(0.62), rein(0.62)]; f.straps.forEach(r => f.root.add(r)); f.shown = {turn: -1, phase: 0, was: null, gone: [0, 0, 0, 0]}; f.P = [...POSES.stand]; f.lod = () => {}; f.eye = ownLamp('#38a8ff', 12); f.root.add(f.eye); return f; }
 const spot = new T.Vector3();
 export function poseBarley(f, b, time, dt) {
   const v = f.shown, near = r => 1 - Math.exp(-dt * r), kneel = b.mode === 'kneel', run = b.mode === 'charge' || b.mode === 'brake' && b.v > 60, k = 0.8, unit = 3.6 * k, P = f.P, J = f.J; v.turn += (b.face - v.turn) * near(4.5); const went = v.was === null ? 0 : Math.max(0, b.step - v.was) * S; v.was = b.step; v.phase += went / (unit * (run ? GAITS.bull.long : LONG)); const w = v.phase * 6.283;

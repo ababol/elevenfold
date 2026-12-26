@@ -11,6 +11,7 @@ import {loadGlb} from './glb.js';
 import {split} from './parts.js';
 import {OPEN, MIST, KEYS, weigh} from './areas.js';
 import {loadLand, LAND} from './world.js';
+import {cutShell, prepareChange, changing, inFrame} from './change.js';
 import {nautilus, poseNautilus} from './boss.js';
 import {loadIsle, makeIsle, redZone} from './isle.js';
 import {makeBubbles} from './bubbles.js';
@@ -39,7 +40,7 @@ async function loadTown() {
 export const first = () => Promise.all([loadLand(), loadTown()]);
 export async function later() {
   const beasts = [...Object.keys(MOBS).map(foeFile), 'boss']; for (const n of beasts) await loadGlb({[n]: {url: `deep/${n}.glb`, kinds: {'polished shell': 'shell', 'violet shell': 'shell', pearl: 'shell'}}});
-  for (const n of beasts) prepare(M[n]); await loadIsle(); return [];
+  for (const n of beasts) prepare(M[n]); cutShell(M.boss); await loadIsle(); return [];
 }
 // Things kept from the garden (wells, benches, rubble) take the colours of the sea floor; its ivy stays behind.
 const TONE = {rock: [0.58, 0.52, 0.76], wood: [0.50, 0.34, 0.36]}, TONED = {rubble: ['rock', 0.12], well: ['wood', 0.25], bench: ['wood', 0.25], fence: ['wood', 0.25], 'planter-a': ['wood', 0.25], 'planter-b': ['wood', 0.25], signpost: ['wood', 0.25]};
@@ -72,13 +73,19 @@ export function createLevel(o) {
     for (const [n, e] of [['L', 1], ['R', -1]]) if (lift.J['door' + n]) lift.J['door' + n].rotation.y = e * 1.58 * smooth(0, 1, lift.open); lift.halo.visible = lift.open > 0.05; lift.halo.scale.setScalar(6 * lift.open);
   }
   return {
+    view: inFrame,
     boss(dt) {
-      const b = boss, near = seen(b.x, 60); zone3(b.zone, dt, isle.on); showLift(dt);
-      if (near && !isle3 && have('boss-3') && have('torn-island')) { isle3 = makeIsle({scene, W, camera, renderer, shared, halo, still: o.still, lights: o.lights, sun, sky, behindRoad, hour: () => hour, get golem() { return golem; }}); isle3.build(); renderer.compileAsync(isle3.root, camera, scene).catch(() => {}); }
-      if (near && !golem && have('boss')) { golem = nautilus(); golem.glow = halo('#ffb04a', 3.4); golem.glow.renderOrder = 8; scene.add(golem.root, golem.glow); } if (!golem) return; golem.root.visible = near;
+      const b = boss, near = seen(b.x, 60) || b.mode === 'rise' || b.mode === 'roar' && b.phase === 2; zone3(b.zone, dt, isle.on); showLift(dt);
+      if (near && !isle3 && have('boss-3') && have('torn-island')) { isle3 = makeIsle({scene, W, land, vents:bubbles3.sets, actors:o.actors, camera, renderer, shared, halo, still: o.still, lights: o.lights, sun, sky, behindRoad, hour: () => hour, get golem() { return golem; }}); isle3.build(); renderer.compileAsync(isle3.root, camera, scene).catch(() => {}); }
+      if (near && !golem && have('boss')) { golem = nautilus(); prepareChange(golem); golem.glow = halo('#ffb04a', 3.4); golem.glow.renderOrder = 8; scene.add(golem.root, golem.glow); } if (!golem) return; golem.root.visible = near;
+      const morph = (near || golem.changing) && changing(golem, b, now, isle3?.bare);
+      isle3?.poseBare(b, now, dt);
       if (near) {
-        golem.lod(Math.min(1, quality3.coarse)); poseNautilus(golem, b, now, dt); const shakes = b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; golem.root.position.set(X(b.x) + golem.ahead + shakes, Y(b.y), b.mode === 'fallen' ? -1.2 : 0); behindRoad(golem.behind.value); golem.flash.w = b.flash > 0.12 ? 0.45 : 0;
-        golem.hurt.value += (bossHurt() * 0.75 - golem.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5)); golem.glow.position.set(X(holeX()), Y(holeY()), 1.6); golem.glow.scale.setScalar(4.4 + Math.sin(now * 6) * 0.5); }
+        golem.lod(Math.min(1, quality3.coarse));
+        if (!morph) poseNautilus(golem, b, now, dt);
+        const shakes = b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; golem.root.position.set(X(b.x) + golem.ahead + shakes, Y(b.y), b.mode === 'fallen' ? -1.2 : 0); behindRoad(golem.behind.value); golem.flash.w = b.flash > 0.12 ? 0.45 : 0;
+        if (!morph) golem.hurt.value += (bossHurt() * 0.75 - golem.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
+        golem.glow.position.set(X(holeX()), Y(holeY()), 1.6); golem.glow.scale.setScalar((4.4 + Math.sin(now * 6) * 0.5) * golem.light); }
       golem.glow.visible = near && golem.open; // it shines only while it can be hurt
     },
     // The giant bubble: for one picture the trench is put aside and the arena drawn instead.

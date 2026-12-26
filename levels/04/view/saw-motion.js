@@ -1,5 +1,6 @@
 // The Great Saw. Distances in metres, angles in radians. All horizontal
 // choreography is written facing right, then reflected into the road.
+import {bakeRise} from './change.js';
 export const S = .05;
 const {sin, cos, abs, min, max} = Math;
 const step = 1 / 240;
@@ -164,6 +165,7 @@ function score(p, mode, t, now, hit, distance) {
 const rates = {lean: 24, y: 29, jib: 25, reach: 21, log: 22, arm: 16,
   spread: 17, teeth: 14, plates: 32, track: 32, dx: 30, dy: 30, speed: 22};
 const keys = Object.keys(rates);
+const rise = bakeRise(score,rates,keys,step);
 function elapsed(b, life) {
   const T = TUNE.boss;
   if (b.mode === 'idle') return (life.mode === 'rise' ? .5 : T.sawGap) - b.t;
@@ -195,7 +197,8 @@ export function sawMotion(b, now, dt, life) {
   const p = life.pose, v = life.v, goal = life.goal;
   // Sample the countdown inside each fixed step, including the tail of
   // the previous gesture when a rule tick crosses a mode boundary.
-  if (!fresh) life.rest += dt;
+  if (mode==='rise') rise(life,t,dir);
+  else if (!fresh) life.rest += dt;
   if (hit > (life.flash || 0)) life.kick = clamp(.35 - hit, 0, .1) - dt;
   life.kick ??= 1;
   while (life.rest >= step - 1e-9) {

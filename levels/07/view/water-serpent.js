@@ -1,3 +1,4 @@
+import {makeChange} from './change.js'
 // The drowned Fossil Eater. All distances on the train run from nape to cuff.
 const {sin,cos,abs,min,max,sqrt,PI,floor}=Math
 const S=sin(.59), C=cos(.59), N=82, M=24, H=1.18
@@ -168,12 +169,15 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    return phase===3?min(p.y,19-p.y):(10.4-abs(p.x-cx))*S+(p.z+1.8)*C
  }
  function radius(x){
+   if(api.molting)return morph.radius(x)
    return 1.15*(1-.59*ramp(x,phase===3?57:26,phase===3?73:34))+
      api.throat*.43*pulse(x,swallow-3.1,swallow,swallow+3.1)
  }
  // Path is ordered head first. Offset counts links travelling inside the portals.
  function draw(sign,offset,through=false){
    if(total<.001)return
+   if(api.record)api.record(segments)
+   else if(!api.changing && phase===2 && mode==='open')morph.capture(segments,offset,prev)
    const n=Math.ceil(total*3),step=total/n
    // During the bridge the nape is on the receiving plane. Continue
    // along its tangent so the far half of the section is closed too.
@@ -181,7 +185,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    for(let i=-extra;i<=n;i++){
      let x=step*i
      frame(x,sign)
-     let r=radius(offset+x)
+     let r=radius(offset+x)*api.sheath
      // Join disjoint strips with zero area faces, discarded behind the pools.
      for(let j=0;j<=M;j++){
        const k=slots*(M+1)+j,l=k*3
@@ -197,10 +201,11 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    for(let x=.5+((spin-offset)%1+1)%1-1-(through?2:0);x<total;x++){
      if(x<(through?-2:0))continue
      frame(x,sign)
-     let l=x+offset,r=radius(l),size=r/1.15
+     let l=x+offset,r=radius(l)*api.sheath,size=r/1.15
      // Keep the lit rib on the near side whichever way the serpent turns.
      mat.makeBasis(c,b,d).scale(v.set(size,size,1)).setPosition(out)
      bones.setMatrixAt(links++,mat)
+     if(api.molting){morph.rib(l,links-1,c,b,d,out,r);continue}
      if((phase===2||Math.round(l-spin-.5)%2===0)&&l>1&&plane(out)>-.9){
        const h=phase===3?(.88+.17*sin((l-spin)*.57))*ramp(l,0,4)*ramp(l,72,61):1
        mat.makeBasis(c,b,d).scale(v.set(size,size*h,size)).setPosition(out.addScaledVector(b,r-.04))
@@ -814,7 +819,9 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    if(rimsX[0]>rimsX[1]){let tmp=rimsX[0];rimsX[0]=rimsX[1];rimsX[1]=tmp}
  }
  function reset(s){
-   pole=1;scroll=0;mode='';clock=0;spin=0;lastHurt=0;hit=5;age=0
+   api.sheath=1
+   if(api.molting)morph.clear()
+   head.scale=H;tail.scale=1;pole=1;scroll=0;mode='';clock=0;spin=0;lastHurt=0;hit=5;age=0
    return update(0,s)
  }
  function update(dt,s){
@@ -875,12 +882,27 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    }
    if(phase===3)build3();else build2(t)
    uniforms.fire.value=fire;uniforms.time.value=clock
-   bones.count=links;fins.count=spikes
+   return finish()
+ }
+ function finish(){
+   bones.count=links;if(!api.molting)fins.count=spikes
    bones.instanceMatrix.needsUpdate=fins.instanceMatrix.needsUpdate=true
    tube.setDrawRange(0,max(0,slots-1)*M*6)
    caps()
    tube.attributes.trainAxis.needsUpdate=tube.attributes.position.needsUpdate=tube.attributes.normal.needsUpdate=tube.attributes.uv.needsUpdate=true
    return api
+ }
+ const morph=makeChange(T,api,path,uniforms,(n,sign,offset)=>{
+   segments=n;lengths();draw(sign,offset)
+ },seam,bones,fins,sail,film)
+ api.change=(f,boss)=>{
+   phase=boss.act;cx=boss.cx*.05;side=boss.side
+   slots=links=spikes=points.count=spin=api.throat=uniforms.fire.value=0
+   fins.geometry=spine
+   api.changing=true;api.sheath=1
+   morph.play(f,boss)
+   api.changing=false
+   return finish()
  }
  return api
 }

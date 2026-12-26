@@ -43,7 +43,7 @@ hitCore = function (power = 1) {
   const T = TUNE.boss; boss.hits += power; boss.taken++; boss.flash = 0.35; boss.shut = boss.taken < T.perOpen ? 0.12 : 0.45; /* a quick second arrow counts too (Arnaud, 2026-12-24: time to hit twice) */ window.feel?.('core'); sfx.kill(); sfx.caught(); hit(0.12, 8); const e = eyeAt(); burst(e.x, e.y, ['#ffb52e', '#fff3c0', '#ff7a1e'], 34, 210); burst(e.x - 40, e.y - 30, ['#e8cfa0', '#b7793f', '#2a2540'], 16, 170);
   if (boss.hits < LEVEL.hits[boss.phase - 1]) { if (boss.taken >= T.perOpen) boss.t = Math.min(boss.t, 0.4); return; } boss.hits = 0; waves = []; rocks = [];
   if (boss.phase === 3) return bossFalls();
-  boss.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); allOff(); shed(); bossDoes('roar', 1.3); boss.turn = 0; say(e.x, 60, boss.phase === 2 ? 'It is angry!' : 'It bites its own tail!', '#ffb0a0'); // rules/phases.js goes on from here
+  boss.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.morph = {x: boss.x, side: boss.side, age: boss.len - boss.t}; startAct(boss.phase); say(e.x, 60, boss.phase === 2 ? 'It is angry!' : 'It bites its own tail!', '#ffb0a0'); // rules/phases.js goes on from here
 };
 // Its body lies down as a gentle ramp to the cave door in the cliff, close to her, so that the door is in the picture. The hoops that stood there go down with it.
 bossFalls = function () {
@@ -67,7 +67,7 @@ const nextRing = () => RINGS.filter(x => x !== boss.x).sort((a, b) => Math.abs(a
 function opens() { const T = TUNE.boss, b = boss; bossDoes('open', T.open[b.phase - 1] + (b.phase === 1 && !b.hits ? 1.2 : 0)); b.shut = T.drops; b.taken = 0; b.parried = false; } // longer until the first hit, so there is time to see it
 function leaves() { const b = boss; allOff(); shed(); b.to = nextRing(); b.from = b.x; bossDoes('dive', TUNE.boss.dive); }
 stepBoss = function (dt) {
-  const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = b.mode === 'open' ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
+  const T = TUNE.boss, b = boss; if (b.morph && !dt) return; b.flash = Math.max(0, b.flash - dt); b.shut = b.mode === 'open' ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); return; }
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; if (b.crumble > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.4) * 240, 312 - Math.random() * 180 * b.crumble / 1.6, ['#e8cfa0', '#b7793f', '#ffb52e', '#fff'], 4, 80);

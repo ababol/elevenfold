@@ -147,7 +147,7 @@ export function make(){
 }
 const channels=['star','fall','cat','flat','dart','cold','roar','dead','birth'];
 function blend(D,key,target,k){return D[key]+=k*(target-D[key])}
-function motion(D,b,dt){
+export function motion(D,b,dt){
   const m=b.mode,fresh=D.of!==b;
   if(fresh){
     D.of=b;D.time=0; D.shot=D.beat=9;D.jaw=D.lid=0;D.thrown=0;
@@ -239,7 +239,7 @@ function mount(D,o,s,x,y){
   o.position.lerpVectors(a.position,b.position,z-i).add(v.set(x,y,0).applyAxisAngle(yAxis,D.yaw));
   o.rotation.set(0,D.yaw,0,'YXZ');
 }
-function line(D,b,dt,shake){
+export function line(D,b,dt,shake){
   const {star,fall,cat,flat,dart,cold,roar,snap,blow,dead,yaw,time:t}=D;
   const wave=sin(3.2*t),fly=1-clamp(star+fall+cat+flat+cold+roar+dead);
   const track=b.track;
@@ -308,7 +308,7 @@ function line(D,b,dt,shake){
   }
 
 }
-function face(D,b,dt){
+export function face(D,b,dt){
   const {J,time:t,star,snap,fall,roar,dart,flat,cold,dead}=D;
   const open=.11+.06*sin(t*3)+.21*star+.46*snap+.52*roar-.19*dart-.22*flat-.10*D.cat+.035*cold+.22*dead+.12*D.impact+.065*(b.jaw>0);
   J.jaw.rotation.x=blend(D,'jaw',open+.13*abs(D.lead)*cos(D.yaw),1-exp(-dt*20));
@@ -326,7 +326,7 @@ function face(D,b,dt){
   }
 }
 // Wing fan and both halves of the hinged breast share the same shoulder frame.
-function wings(D,b){
+export function wings(D,b){
   const {time:t,star,fall,cat,dart,cold,roar,snap,blow,dead,live}=D;
   const fold=D.fold,chill=clamp(cold+dead);
   const loose=1-clamp(fold+star+fall+chill+roar+blow+cat);
@@ -382,7 +382,7 @@ function wings(D,b){
   }
 }
 // Flex the elbow back on itself to bring the wrists under the ribs.
-function paws(D,dt){
+export function paws(D,dt){
   const {time:t,star,fall,cat,cold,roar,dead,live}=D;
   const fast=D.gather,hang=cold+dead;
   for(const h of D.hips){
@@ -404,7 +404,7 @@ function paws(D,dt){
     leg.scale.setScalar(k);
   }
 }
-function lash(D,dt){
+export function lash(D,dt){
   const {time:t,cat,dart,flat,live,star,cold}=D;
   const tail=D.links[0];
   const end=D.line[N-1];

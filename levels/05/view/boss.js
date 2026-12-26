@@ -35,7 +35,7 @@ export function kraken() {
   const eye = head.joints.find(j => j.name === 'eye')?.world || [0, 2.9, 2]; return {root, head, move: motion(), legs, strike, post, eye, look: V(), yaw: -0.95, lid: 0, parts: [head, ...legs, ...strike, post], hits: 0, sink: 0};
 }
 export function poseKraken(k, b, now, dt) {
-  const ease = r => 1 - exp(-dt * r), fallen = b.mode === 'fallen', sink = fallen ? soft((2.0 - b.crumble) / 2.0) : 0, e = eyeOf(), low = Y(SEA), hurt = b.flash > 0 ? 1 : 0, angry = b.mode === 'roar' ? 1 : 0;
+  const ease = r => 1 - exp(-dt * r), fallen = b.mode === 'fallen', sink = fallen ? soft((2.0 - b.crumble) / 2.0) : 0, e = b.eye || eyeOf(), low = Y(SEA), hurt = b.flash > 0 ? 1 : 0, angry = b.mode === 'roar' ? 1 : 0;
   const m = k.move;
   animate(m, b, now, dt);
   const {slam, drop, sweep, follow, breath, fill, snap, recoil, spit, kick, reach, roar, tremble} = m;
