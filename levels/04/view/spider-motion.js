@@ -13,7 +13,6 @@ function ramp(t, a, b) {
 const beat = (t, a, b, c) => ramp(t, a, b) * ramp(t, c, b);
 const CLOSED = -Math.atan2(.23566128, 2.30639982) / .46;
 const GRIP = [-6.6, 6.6, -10.6, 10.6];
-const slip = [.22, .45, .04, .135];
 const hand = () => ({x: 0, y: 0, z: 0, turn: 0, open: 0});
 const rig = () => ({
   body: {x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0},
@@ -168,17 +167,16 @@ function opening(target, o, t) {
 
 export function spiderMotion(b, now, dt, life) {
   const T = TUNE.boss, m = b.mode;
-  const fresh = !life.pose || (life.mode === 'fallen' && m !== 'fallen');
+  const fresh = !life.pose;
   if (fresh) life.speed = rig();
   const pose = life.pose ||= {...rig(), grips: GRIP.map(x => ({x, y: 15.05})), fold: Array(8).fill(0)};
   const d = life.goal ||= rig(), v = life.speed, p = life.mass ||= rig();
   const x = ((b.claw?.x ?? b.x) - b.x) * S;
-  const t = m === 'fallen' ? T.fall - (b.crumble ?? T.fall) : (T[m] || 0) - (b.t || 0)
+  const t = (T[m] || 0) - (b.t || 0)
     - (m.endsWith('Warn') ? T[m] || 0 : 0);
   // Start a free motion from the last displayed contacts. Preserve the
   // spring history across each warning/strike pair.
   const changed = !fresh && life.mode !== m && life.mode !== m + 'Warn';
-  if (changed && m === 'fallen') life.release = {...pose.body};
   if (changed && life.mode === 'hoist' && life.aloft < .62) {
     life.unfold = {age: 0, fold: pose.fold.slice(), grips: pose.grips.map(g => ({...g}))};
   }
@@ -204,7 +202,7 @@ export function spiderMotion(b, now, dt, life) {
   life.mode = m; life.left = b.t;
   const elapsed = m.endsWith('Warn') ? t + T[m] : t;
   const delta = changed && T[m] ? min(dt, max(0, elapsed)) : dt;
-  const direct = fresh || m === 'hoist';
+  const direct = fresh || life.direct || m === 'hoist';
   const steps = direct ? 1 : max(1, ceil(delta * 240)), h = direct ? 0 : delta / steps;
   for (let n = 1; n <= steps; n++) {
     const ago = (steps - n + .5) * h;
@@ -270,20 +268,6 @@ export function spiderMotion(b, now, dt, life) {
       for (let i = 0; i < 8; i++) pose.fold[i] = u.fold[i] * weight;
       for (let i = 0; i < 4; i++) blend(pose.grips[i], pose.grips[i], u.grips[i], weight);
       if (!weight) life.unfold = null;
-    }
-  }
-  if (m === 'fallen') {
-    const f = clamp((t - .45) / 1.25);
-    pose.limp = ramp(t, 0, .5); pose.gone = t >= 1.7;
-    o.x = (1 - f) * (1.6 * sin(t * 5) * ramp(t, .08, .55) - 8 * f);
-    o.y = 10.6 - 1.9 * ramp(t, .05, .45) - 120.7 * f * f;
-    o.z = -3.5 - 296.5 * f ** 2.35;
-    o.rz = .58 * ramp(t, 0, .45) - 5.2 * f * f;
-    o.rx = -.75 * ramp(t, 0, .57) + 4.5 * f; o.ry = 2.4 * f;
-    if (life.release && t < .23) blend(o, life.release, o, ramp(t, 0, .23));
-    for (let i = 0; i < 8; i++) {
-      const start = i < 4 ? slip[i] : .07 * (i - 4);
-      pose.fold[i] = ramp(t, start, start + .18);
     }
   }
   return pose;
