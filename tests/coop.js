@@ -34,7 +34,7 @@ if (require.main === module) {
     let line = ''; try {
       const P = exports.pair(dir, {seed, jump, late: +O.late, loss: +O.loss, join: +O.join}), rnd = lucky(seed * 7 + jump.length), down = [new Set(), new Set()], t0 = Date.now(); let ticks = 0;
       for (let n = 0; n < O.seconds * 60; n++) { for (const i of [0, 1]) if (rnd() < 0.12) { const k = KEYS[Math.floor(rnd() * 10)]; if (down[i].has(k)) { down[i].delete(k); P.key(i, '-' + k); } else { down[i].add(k); P.key(i, '+' + k); } } P.frame(16.7, [1, 1.002]); if (P.talk.length) break; }
-      const f = P.facts(), g = P.g[0]; line = `ticks ${f.map(x => x.tick)} played again ${f.map(x => x.again)} waits ${f.map(x => x.waits)} | ${g.do('state')} ${Date.now() - t0} ms ${g.ended} ${P.talk[0] || ''}`; if (P.talk.length) { bad++; line += '\n   ' + exports.where(P); }
+      const f = P.facts(), g = P.g[0]; line = `ticks ${f.map(x => x.tick)} played again ${f.map(x => x.again)} waits ${f.map(x => x.waits)} | ${g.do('state')} ${Date.now() - t0} ms ${g.ended} ${P.talk[0] || ''}`; if (P.talk.length) { bad++; line += '\n   ' + exports.where(P); } if (g.do('state') === 'loading' || !g.heard.length) { bad++; line += ' NOTHING HAPPENS'; }
       const h = P.g.map(q => q.heard.length); line += ` sounds ${h}`;
     } catch (e) { bad++; line = 'FAILED ' + e.stack.slice(0, 500); }
     console.log((jump || 'new game').padEnd(9), seed, line);
