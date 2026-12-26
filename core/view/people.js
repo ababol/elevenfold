@@ -12,7 +12,7 @@ export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', '
 export const detail = {lines: true}; // the drawn lines go when the computer is slow
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => {
-  if (files.has(name)) return; const g = await loader.loadAsync(`people/${name}.glb`), more = await blinkOf(g); oneCloth(g.scene); files.set(name, {scene: g.scene, ...more});
+  if (files.has(name)) return; const g = await loader.loadAsync(`people/${name}.glb`), more = await blinkOf(g); oneCloth(g.scene); const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); files.set(name, {scene: g.scene, ...more});
 }));
 // How a figure wants to be drawn, and its picture with closed eyes.
 export async function blinkOf(g) {
@@ -28,6 +28,12 @@ export function oneCloth(scene) {
 function copyOf(scene) {
   const twin = scene.clone(true), was = [], now = []; scene.traverse(o => was.push(o)); twin.traverse(o => now.push(o)); const of = new Map(was.map((o, i) => [o, now[i]]));
   was.forEach((o, i) => { if (!o.isMesh) return; const m = now[i], old = o.material; m.material = old.clone(); m.material.name = old.name; if (o.isSkinnedMesh) m.bind(new T.Skeleton(o.skeleton.bones.map(b => of.get(b)), o.skeleton.boneInverses), o.bindMatrix); }); return twin;
+}
+// A job's purple in the colour of the level, where it would vanish before the land: DYES.archer = {h: 0.105, s: 0.86} (hue and strength), set by levels/NN/view/level.js.
+export const DYES = {}; const C = new T.Color(), HSL = {};
+function dye(scene, {h, s}) {
+  scene.traverse(o => { const c = o.isMesh && /^(cloth|leather|metal)$/.test(o.material.name) && o.geometry.attributes.color; if (!c) return;
+    for (let i = 0; i < c.count; i++) { C.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(HSL, T.SRGBColorSpace); if (HSL.h > 0.66 && HSL.h < 0.9 && HSL.s > 0.1) { C.setHSL(h, s, Math.min(0.72, HSL.l * 1.35 + 0.1), T.SRGBColorSpace); c.setXYZ(i, C.r, C.g, C.b); } } });
 }
 export function newPerson(name, friend = false) { // friend: the second Sella, with dark hair, and blue where the first one is coral. name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
