@@ -627,7 +627,7 @@ function hurtUnit(u, n = 1) {
 }
 function stepMob(m, dt) {
   const T = MOBS[m.kind]; let speed = T.speed * (m.tough ? TOUGH.speed : 1) * (m.hunts ? TUNE.huntSpeed : 1);
-  m.t -= dt; m.wait -= dt; m.flash = Math.max(0, m.flash - dt); m.drop = Math.max(0, (m.drop || 0) - dt); m.sway += dt; if (LEVEL.mob?.(m, dt)) return;
+  m.t -= dt; m.wait -= dt; m.flash = Math.max(0, m.flash - dt); m.drop = Math.max(0, (m.drop || 0) - dt); m.sway += dt; if (LEVEL.mob?.(m, dt) || comesDown(m, T, dt)) return;
   const side = Math.sign(m.x) || 1, wall = wallBefore(m.x), line = wall ? LINES[wall.line] : 0, walled = !!wall, atWall = walled && Math.abs(m.x) - line < TUNE.wallSight;
   const dx = p.x - m.x, dy = p.y - m.y, far = Math.hypot(dx, dy);
   // Who to go for: you when you are close and in the open, then troops, then the wall, then the hall. Every enemy near a wall attacks it, the ones that live out there too.
@@ -702,6 +702,21 @@ function stepMob(m, dt) {
     if (K.stomp) { burst(m.x, m.y, ['#7cc4ff', '#fff'], 24, 220); for (const o of mobs) if (o !== m && Math.abs(o.x - m.x) < K.stomp) { o.mode = 'stun'; o.t = 1.6; o.vy = -150; } }
     damage(m, 2, p.x, true);
   }
+}
+// A flyer that stings (stinger, lantern, angler, moth) spits at a wall from far off and high up, where nobody may reach it, while a good wall heals faster than that hurts. So that it never hangs there for good, it comes down after a few seconds and gnaws at the wall from close by, in reach of level shots and of the knights. true: it moved, the rest of stepMob is not for it.
+const HANGS = {waits: 6, sees: 240, low: 20, speed: 110, sinks: 70, warn: 0.6, act: 0.3, rest: 1.1};
+function comesDown(m, T, dt) {
+  if (!T.flies || T.does !== 'sting' || !(m.wave || m.raid)) return false;
+  const wall = wallBefore(m.x), side = Math.sign(m.x), line = wall ? LINES[wall.line] : 0;
+  if (!wall || Math.abs(m.x) - line > HANGS.sees) { m.hang = 0; return false; }
+  if (m.mode === 'stun' || heroes().some(q => q.x * side > line - 10 && Math.abs(q.x - m.x) < HANGS.sees)) return false; // somebody stands before the wall: it is after them
+  m.hang = (m.hang || 0) + dt; if (m.hang < HANGS.waits) return false;
+  const x = side * (line + 14 + T.hw), there = Math.abs(m.x - x) < 8;
+  m.vx = toward(m.vx, clamp((x - m.x) * 3, -HANGS.speed, HANGS.speed), 300 * dt); m.vy = toward(m.vy, clamp((standAt(m.x) - HANGS.low + Math.sin(m.sway * 2) * 4 - m.y) * 2, -HANGS.sinks, HANGS.sinks), 300 * dt);
+  m.x += m.vx * dt; m.y = Math.min(standAt(m.x) - 6, m.y + m.vy * dt); m.ground = false; m.face = -side; m.run += dt * 14;
+  if (m.t > 0) return true;
+  if (m.mode === 'warn') { m.mode = 'act'; m.t = HANGS.act; if (there) hurtWall(wall, T.wall + 1); } else if (m.mode === 'act') { m.mode = 'rest'; m.t = HANGS.rest; } else if (there) { m.mode = 'warn'; m.t = HANGS.warn; } else m.mode = 'walk';
+  return true;
 }
 // The warning is over: what the mob then does.
 function act(m, T, prey) {
