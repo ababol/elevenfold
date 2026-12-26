@@ -1,6 +1,7 @@
 // Paradise, the top floor (Arnaud, 2026-12-24): after the last boss everyone dances, a band plays, the credits run on a TV, and the names of all who came here stand on a board.
 // Not a level: nothing can hurt you. It has its own scene, its own walking, and no rules in rules/. The world of the level is put away while it is open.
-//   const party = await openParadise({...});   // like openTitle() in title.js
+//   const party = await openParadise({...});   // like openTitle() in title.js. It is built and prepared out of sight, piece by piece (pause: waits for the next picture; warm(group): view/warm.js), while the level is still shown
+//   party.begin();   // now it is shown instead of the level
 //   party.press('KeyW'), party.held = Set of keys;  party.draw(dt);  party.end();
 // Metres everywhere: X from 0 to 64 from left to right, +Z towards the camera, the floor at 0. Sella walks along Z 0; behind her the party, in front of her a canal of pink lemonade.
 // To move a thing: PLACES. To add a dancer: CROWD. The dances are in dances.js, Astra's models in the folder paradise/ (names: MODELS). Everything works without a model: it is then simply not there.
@@ -65,11 +66,10 @@ const dots = beat => { const m = new T.Mesh(quad(27, 13.6).rotateX(-PI / 2), new
 const beam = colour => { const g = new T.ConeGeometry(1.5, 9.5, 26, 1, true).translate(0, -4.75, 0), m = new T.Mesh(g, new T.ShaderMaterial({...LIGHTEN, side: T.DoubleSide, uniforms: {c: {value: new T.Color(colour)}, a: {value: 0}}, vertexShader: 'varying vec2 u;varying float e;void main(){u=uv;vec4 m=modelViewMatrix*vec4(position,1.);e=abs(dot(normalize(normalMatrix*normal),normalize(m.xyz)));gl_Position=projectionMatrix*m;}', fragmentShader: 'uniform vec3 c;uniform float a;varying vec2 u;varying float e;void main(){gl_FragColor=vec4(c*a*pow(max(0.,u.y),1.5)*smoothstep(0.,.9,e),1.);}'})); return m; };
 
 /* ---------- the place ---------- */
-export async function openParadise({scene, camera, renderer, screen, sky, lamps, lit, still, stats, sound = () => {}}) {
+export async function openParadise({scene, camera, renderer, screen, sky, lamps, lit, still, pause = async () => {}, warm = async () => {}, sound = () => {}}) {
   await loadParadise(); await loadPeople([...new Set([...CROWD.map(c => c[0]), ...LINE.filter(n => n.includes('-')), 'sella'])]);
-  const group = new T.Group(), time = {value: 0}, beat = {value: 0}, V = new T.Vector3(), Q = new T.Vector3(), people = [], beasts = [], drawn = [], props = {}, spin = [], hidden = scene.children.filter(o => o.visible && o !== sky.mesh && !o.isLight && o !== scene.sunTarget); for (const o of hidden) o.visible = false;
-  const before = screen.before; scene.add(group);
-  const water = createLiquid(T, {preset: 'lemonade', x: LONG / 2, length: LONG + 60, farZ: CANAL.from, nearZ: CANAL.to, y: CANAL.y, own: false, most: [960, 640]}); water.mesh.renderOrder = 5; water.mesh.layers.set(1); group.add(water.mesh); screen.before = c => water.mirror(renderer, scene, c);
+  const group = new T.Group(), time = {value: 0}, beat = {value: 0}, V = new T.Vector3(), Q = new T.Vector3(), people = [], beasts = [], drawn = [], props = {}, spin = []; let hidden = [], before = null, begun = false; group.visible = false; scene.add(group);
+  const water = createLiquid(T, {preset: 'lemonade', x: LONG / 2, length: LONG + 60, farZ: CANAL.from, nearZ: CANAL.to, y: CANAL.y, own: false, most: [960, 640]}); water.mesh.renderOrder = 5; water.mesh.layers.set(1); group.add(water.mesh);
   // A thing by Astra. Those with joints or a drawn look are figures; f.J holds the joints.
   const prop = (name, x, y, z, o = {}) => { const n = 'party-' + name; if (!have(n)) return null; const f = flat(figure(n), M[n].solid); f.root.position.set(x, y, z); f.root.rotation.y = o.turn || 0; f.root.scale.setScalar(o.s || 1); f.far = o.far || 0; if (o.shadow === false) for (const m of f.meshes) m.castShadow = false; (o.on || group).add(f.root); f.x = x; f.wide = o.wide ?? 5; if (!o.on) drawn.push(f); else f.worn = true; (props[name] ||= []).push(f); return f; };
   const at = (name, o) => prop(name, PLACES[o?.at || name][0], o?.y || 0, PLACES[o?.at || name][1], o);
@@ -85,26 +85,30 @@ export async function openParadise({scene, camera, renderer, screen, sky, lamps,
   const floats = ['flamingo-float', 'duck-float', 'duck-float', 'flamingo-float'].map((n, i) => prop(n, [18, 30, 44, 57][i], CANAL.y, [5.4, 6.2, 5.6, 6.4][i], {turn: [.5, -.6, .4, -.9][i], s: .9})), ball = prop('beach-ball', 20, 0, -.9), whale = prop('disco-whale', 20, -9, -30, {far: 1, s: 1.8, shadow: false, turn: .5}), mirror = prop('mirrorball', F, 8.3, -5.6), crab = prop('conga-crab', 12, 0, -1.0);
   // light: beams from the stage, dots of the mirror ball, bubbles and confetti
   const spots = dots(beat), beams = [['#ff5d9e', -4.6], ['#3ddbd9', -2.9], ['#ffd23f', 2.9], ['#a07bff', 4.6]].map(([c, x]) => { const m = beam(c); m.position.set(F + x, 6.6, -7.8); group.add(m); return m; }), bangs = [0, 1, 2, 3].map(() => bang(time)); group.add(spots, confetti(time), bubbles(time), ...bangs); let nextBang = 0; const fire = (...a) => bangs[nextBang++ % 4].fire(...a);
+  await pause();
   // what is written on the TV and on the board
   const tvPicture = credits(), pane = (w, h, map) => { const m = new T.Mesh(quad(w, h), new T.MeshBasicMaterial({map, fog: false, toneMapped: false})); m.material.color.setScalar(1.08); return m; }, tvPane = pane(3.2, 2, tvPicture.texture), boardCanvas = Object.assign(document.createElement('canvas'), {width: 1120, height: 880}), boardMap = new T.CanvasTexture(boardCanvas); boardMap.colorSpace = T.SRGBColorSpace; boardMap.anisotropy = 8; const boardPane = pane(2.8, 2.2, boardMap);
   const onto = (p, f, w, h, [x, y, z]) => { // over the mesh called "screen", or in a simple frame while there is no model
     if (f?.J.screen) { const b = screenBox(f); p.position.set(f.root.position.x + b.x, f.root.position.y + b.y, f.root.position.z + b.z + .012); p.scale.set(b.w / w, b.h / h, 1); } else { p.position.set(x, y, z); const m = new T.Mesh(new T.BoxGeometry(w + .35, h + .35, .2), new T.MeshStandardMaterial({color: '#5a3f7a', roughness: .7})); m.position.set(x, y, z - .12); m.castShadow = true; group.add(m); } group.add(p); };
   onto(tvPane, tv, 3.2, 2, [PLACES.tv[0], 1.75, PLACES.tv[1]]); onto(boardPane, board, 2.8, 2.2, [PLACES.board[0], 2.1, PLACES.board[1]]);
 
+  await pause();
   /* people */
   const add = (name, o) => { const a = newPerson(name); if (!a) return null; group.add(a.root); a.root.scale.setScalar(o.s || 1); a.rest(); a.yaw = o.yaw || 0; Object.assign(a, {o, name, seed: rnd(o.x, o.z), at: new T.Vector3(o.x, o.y || 0, o.z), dance: 'groove', kid: name.includes('small-'), teen: name.includes('teen-')}); people.push(a); return a; };
   const wear = (a, name) => { if (a.hat) { a.hat.root.removeFromParent(); a.hat = null; } const n = 'party-wear-' + name; if (!name || !have(n)) return; const f = flat(figure(n), M[n].solid); f.root.scale.setScalar(a.kid ? .76 : a.teen ? .92 : 1); (a.J.head).add(f.root); a.hat = f; };
-  CROWD.forEach(([name, x, z, own, yaw, place], i) => { if (place === 'cloud' && !cloud || place === 'slide' && !chute || /^float/.test(place) && !floats[place[5]] || /^whale/.test(place) && !whale) return; const a = add(name, {x, z, y: place === 'cloud' ? .78 : place === 'sofa' ? 0 : abs(x - F) < 6 && z > -5.4 ? FLOOR : 0, yaw: yaw ?? (rnd(i, 4) - .5) * .9, own, place}); const ride = /^(float|whale)(\d)$/.exec(place || ''); if (a && ride) { a.host = ride[1] === 'whale' ? whale : floats[+ride[2]]; a.seat = ride[1] === 'whale' ? new T.Vector3([.62, -.27][+ride[2]], .89, 0) : new T.Vector3(-.09, -.28, 0); a.host.root.add(a.root); }
-    if (a && i % 2 === 0 && place !== 'sofa') wear(a, WEAR[(i / 2) % WEAR.length]); });
+  for (const [i, [name, x, z, own, yaw, place]] of CROWD.entries()) { if (i % 4 === 3) await pause(); if (place === 'cloud' && !cloud || place === 'slide' && !chute || /^float/.test(place) && !floats[place[5]] || /^whale/.test(place) && !whale) continue; const a = add(name, {x, z, y: place === 'cloud' ? .78 : place === 'sofa' ? 0 : abs(x - F) < 6 && z > -5.4 ? FLOOR : 0, yaw: yaw ?? (rnd(i, 4) - .5) * .9, own, place}); const ride = /^(float|whale)(\d)$/.exec(place || ''); if (a && ride) { a.host = ride[1] === 'whale' ? whale : floats[+ride[2]]; a.seat = ride[1] === 'whale' ? new T.Vector3([.62, -.27][+ride[2]], .89, 0) : new T.Vector3(-.09, -.28, 0); a.host.root.add(a.root); }
+    if (a && i % 2 === 0 && place !== 'sofa') wear(a, WEAR[(i / 2) % WEAR.length]); }
+  await pause();
   const hasBand = r => havePerson(`../paradise/${BAND[r]}`), stand3 = PLACES.stage[1], member = (role, spare, x, z, o = {}) => { const a = add(hasBand(role) ? `../paradise/${BAND[role]}` : spare, {x: F + x, z: stand3 + z, y: DECK + (o.y || 0), yaw: o.yaw || 0, role, own: ['groove'], ...o}); if (a) a.role = role; return a; };
   const band = {singer: member('singer', 'wanderer-noor', 0, 1.35), bass: member('bass', 'villager-marta', -1.45, .8, {yaw: .2}), guitar: member('guitar', 'teen-ren', 1.5, .9, {yaw: -.2}), drummer: member('drummer', 'builder-idris', .1, -1.32), keys: member('keys', 'small-wren', -3.5 + 1.035 * cos(.4), .1 - 1.035 * sin(.4), {yaw: .4 - PI / 2}), trumpet: member('trumpet', 'farmer-idris', 3.0, .3, {yaw: -.5})};
   const drums = prop('drums', F + .1, DECK, stand3 - .755), piano = prop('piano', F - 3.5, DECK, stand3 + .1, {turn: .4}), seat = band.keys && prop('stool', band.keys.at.x, DECK, band.keys.at.z, {turn: PI}), held = (n, a, p, r) => { const f = a && prop(n, 0, 0, 0, {on: a.J.chest}); if (f) { f.root.position.set(...p); f.root.rotation.set(...r); } return f; };
   const axe = held('guitar', band.guitar, [-.04, -.10, .20], [.05, -.18, .42]), low4 = held('bass', band.bass, [-.04, -.13, .21], [.05, -.18, .38]), horn = band.trumpet && prop('trumpet', 0, 0, 0, {on: band.trumpet.J.head}), mic = band.singer && prop('mic', F - .13, DECK, stand3 + 1.74, {s: .87});
   const sticks = [0, 1].map(() => { const m = new T.Mesh(new T.CylinderGeometry(.012, .017, .40, 7).rotateX(PI / 2).translate(0, 0, .20), new T.MeshStandardMaterial({color: '#e8b878', roughness: .6})); m.castShadow = true; group.add(m); return m; });
+  await pause();
   // the monsters are friends now
   const beast = (kind, x, z, y = 0, o = {}) => { const f = foe(kind); group.add(f.root); f.root.scale.setScalar(o.s || (kind === 'pup' ? 1 : .8)); f.yaw = 0; f.at = new T.Vector3(x, y, z); f.seed = rnd(x, z); f.m = {vx: 0, vy: 0, face: rnd(x) > .5 ? 1 : -1, ground: true, kind, hp: 9}; f.kind = kind; beasts.push(f); return f; };
   for (const b of BEASTS) beast(...b); const line = LINE.map((n, i) => { const o = n.includes('-') ? add(n, {x: 12 - i, z: -1.0, own: ['conga']}) : beast(n, 12 - i, -1.0, 0, {s: .72}); if (o) { o.conga = i; if (o.J.head && n.includes('-')) wear(o, WEAR[(i + 2) % 5]); } return o; });
-  const D = have('dragon-body') ? dragon() : null, fly = {x: 0, y: 0, vx: 0, vy: 0, v: 300, track: [], mode: 'cross', jaw: 0, flash: 0, shut: 0, arm: true, phase: 1, t: 0}; if (D) { group.add(D.root); D.root.position.z = -17; }
+  await pause(); const D = have('dragon-body') ? dragon() : null, fly = {x: 0, y: 0, vx: 0, vy: 0, v: 300, track: [], mode: 'cross', jaw: 0, flash: 0, shut: 0, arm: true, phase: 1, t: 0}; if (D) { group.add(D.root); D.root.position.z = -17; }
 
   /* Sella */
   const she = add('sella', {x: PLACES.arch[0], z: 0, own: ['groove']}), me = {x: PLACES.arch[0], y: 0, z: 0, vx: 0, vy: 0, face: 1, run: 0, jumps: 0, flip: 0, dance: null, since: 0, order: {}, mode: 'walk', stage: 0, float: 0, hat: -1, back: 0, sits: 0, t: 0}; people.pop();
@@ -223,10 +227,10 @@ export async function openParadise({scene, camera, renderer, screen, sky, lamps,
     white = max(0, white - dt / 1.6); screen.last.uniforms.white.value = soft(white); screen.apart(camera, 0, now); screen.render(scene, camera);
   }
   const frac0 = (b, w) => { const r = (b - w) % 4; return w + (r > 2 ? r - 4 : r < -2 ? r + 4 : r); }; // the song and the dancers may be whole bars apart, never a part of one
-  function end() { if (!open) return; open = false; morning.heaven = 0; screen.before = before; group.removeFromParent(); water.dispose(); for (const o of hidden) o.visible = true; tvPicture.free(); boardMap.dispose(); }
+  function end() { if (!open) return; open = false; if (begun) { morning.heaven = 0; screen.before = before; for (const o of hidden) o.visible = true; } group.removeFromParent(); water.dispose(); tvPicture.free(); boardMap.dispose(); }
   party.again = (fade = 1) => { white = fade; eye.snap = true; };
-  await renderer.compileAsync(scene, camera).catch(() => {}); for (const o of hidden) o.visible = true; group.visible = false; // the level is shown until the party begins
-  party.begin = () => { for (const o of hidden) o.visible = false; group.visible = true; white = 1; eye.snap = true; }; return party;
+  await pause(); await warm(group);
+  party.begin = () => { begun = true; hidden = scene.children.filter(o => o.visible && o !== group && o !== sky.mesh && !o.isLight && o !== scene.sunTarget); for (const o of hidden) o.visible = false; before = screen.before; screen.before = c => water.mirror(renderer, scene, c); group.visible = true; white = 1; eye.snap = true; }; return party;
 }
 // Where the mesh "screen" of a model lies: its middle and size, seen from the foot of the model.
 function screenBox(f) { const i = f.joints.findIndex(j => j.name === 'screen'), b = new T.Box3(), P = new T.Vector3(); for (const g of [...M[f.model].solid, ...M[f.model].glass]) { const p = g.attributes.position, k = g.attributes._kj; for (let v = 0; v < p.count; v++) if (k.getY(v) === i) b.expandByPoint(P.fromBufferAttribute(p, v)); } const c = b.getCenter(new T.Vector3()), s = b.getSize(new T.Vector3()); return {x: c.x, y: c.y, z: b.max.z, w: s.x, h: s.y}; }

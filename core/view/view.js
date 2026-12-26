@@ -53,7 +53,7 @@ let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* la
 // Everything is prepared before it is first seen, so that nothing stops the game then: on phones behind the loading bar, on computers during the title screen. New models that are neither in the scene nor in a crowd: add their names to WARM.
 let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
   const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
-  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights, ...moreLights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), () => pastimes?.first(), () => shop?.first(), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts], drawn: () => { if (!PHONE) screen.fresh = true; }});
+  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights, ...moreLights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), () => gold.first(), () => pastimes?.first(), () => shop?.first(), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts], drawn: () => { if (!PHONE) screen.fresh = true; }});
 };
 const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
 let all3 = null; export const prepareTitle = () => all3?.run(breath); // the title screen has things of its own
@@ -63,10 +63,10 @@ const aside = []; function atBoss(work) {
   focus.x = X(boss.x); renderer.setRenderTarget(screen.main); try { out = work(); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } renderer.setRenderTarget(target); focus.x = x;
   for (const o of scene.children) if (!was.has(o) && o.visible && opening) { o.visible = false; aside.push(o); } for (const [o, seen] of was) o.visible = seen; return out; // the title screen has the scene for itself until it ends
 }
-// Waits for the next picture. When the graphics chip needed longer for the last ones, it waits twice as long as that too, so that the title screen still moves well meanwhile.
-function calmly() {
+// Waits for the next picture. When the graphics chip needed longer for the last ones, it waits twice as long as that too, so that the title screen still moves well meanwhile. Only the first three pictures after a piece of work count: on a computer that is slow anyway it would wait for ever.
+export function calmly() {
   let last = 0, usual = 100; const picture = () => new Promise(ok => requestAnimationFrame(t => setTimeout(ok, 0, t)));
-  return async () => { let until = 0; do { const t = await picture(), gap = t - last; last = t; if (gap > 1) usual = Math.min(usual, gap); if (gap > Math.max(20, usual * 1.6) && gap < 500) until = Math.max(until, t) + 2 * (gap - usual); } while (last < until); };
+  return async () => { let until = 0, n = 0; do { const t = await picture(), gap = t - last; last = t; if (gap > 1) usual = Math.min(usual, gap); if (n++ < 3 && gap > Math.max(20, usual * 1.6) && gap < 500) until = Math.max(until, t) + 2 * (gap - usual); } while (last < until); };
 }
 // Computers: while the title screen is open. Nothing has to wait for it.
 async function warmComputer() {

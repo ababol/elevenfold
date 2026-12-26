@@ -1,12 +1,12 @@
 // Everything that is first seen during play (glasshouses, merchant, broken walls, portal, catapult, fire ...) needs its drawing program, its points and its pictures on the graphics chip, and the first picture with it stands
 // still until they are there: up to 1 s (recordings of Arnaud's iPhone, 26 December 2026). So all of it is prepared behind the loading bar, in pieces short enough that the page still turns with the phone.
-//   const warm3 = createWarm({renderer, scene, target, lights, extra});   extra: functions that each make something that is not in the scene yet
+//   const warm3 = createWarm({renderer, scene, target, lights, extra});   extra: functions that each make something that is not in the scene yet. root: only what is in this group (a place of its own that opens later), else the whole scene
 // Phones do that behind the loading bar. Computers do it while the title screen is open, one small thing in a picture, and go on during play if somebody is quicker (up to 0.5 s of standstill on a Mac before that, timed on 26 December 2026).
 //   await warm3.run(pause, tell, gentle)   everything, as fast as it goes: pause() lets the page breathe, tell(0 to 1) how far it is; gentle: one thing, then a pause (view.js makes it longer when the graphics chip needed longer)
 //   warm3.step()                   before each picture, for what came too late for that: one thing at a time
 import * as T from 'three';
 const LAYER = 7, EVERY = 150, WAIT = 1500, PIECE = 12, AHEAD = window.AHEAD || 4; // EVERY: ms from one to the next while playing; WAIT: ms a program gets to be finished; PIECE: ms of work between two pauses behind the loading bar; AHEAD: programs ordered at once (all of them at once kept Safari's engine still for 4 s)
-export function createWarm({renderer, scene, target, lights, extra, drawn = () => {}}) { // drawn: called after something was drawn (the shadows have to be drawn anew then)
+export function createWarm({renderer, scene, target, lights, extra, root = scene, drawn = () => {}}) { // drawn: called after something was drawn (the shadows have to be drawn anew then)
   const cam = new T.PerspectiveCamera(30, 2, 0.5, 900), queue = [], ordered = [], done = new Set(), seen = new Set(), sent = new Set(); cam.layers.set(LAYER); for (const l of lights) l.layers.enable(LAYER);
   const program = m => renderer.properties.get(m).currentProgram, box = new T.Group(); box.name = 'warm'; scene.add(box);
   // One stand-in for each surface: the same points and the same material, nothing else.
@@ -24,7 +24,7 @@ export function createWarm({renderer, scene, target, lights, extra, drawn = () =
   let last = 0, looked = false;
   return {left: () => +!looked + making.length + queue.length + ordered.length,
     async run(pause, tell = () => {}, gentle = false) { // may run again: only what is new since then
-      collect(scene); let t = performance.now(); const breathe = async () => { if (performance.now() - t > (gentle ? 3 : PIECE)) { await pause(); t = performance.now(); } };
+      collect(root); let t = performance.now(); const breathe = async () => { if (performance.now() - t > (gentle ? 3 : PIECE)) { await pause(); t = performance.now(); } };
       while (making.length) { make(); await breathe(); } const plain = [], own = [], all = queue.length; let n = 0; if (!all) return;
       const finish = async () => { const [q, p] = own.shift(), begun = performance.now(); while (!p.isReady() && performance.now() - begun < WAIT * 4) await pause(); await pictures(q); draw([q], true); tell(++n / all); await pause(); t = performance.now(); };
       const pictures = async q => { if (gentle) for (const t of [...Object.values(q.material), ...Object.values(q.material.uniforms || {}).map(u => u?.value)]) if (t?.isTexture && !t.isRenderTargetTexture && t.image && !sent.has(t)) { sent.add(t); if (renderer.properties.get(t).__version === t.version) continue; renderer.initTexture(t); await pause(); } }; // large pictures go to the graphics chip one by one
@@ -34,7 +34,7 @@ export function createWarm({renderer, scene, target, lights, extra, drawn = () =
     },
     step() {
       const now = performance.now(); if (now - last < EVERY) return; last = now;
-      if (!looked) { looked = true; collect(scene); return; } if (!queue.length && making.length) return make();
+      if (!looked) { looked = true; collect(root); return; } if (!queue.length && making.length) return make();
       while (queue.length && performance.now() - now < 3) { const q = standIn(queue.shift()), p = order(q); if (!p || done.has(p)) continue; done.add(p); ordered.push({q, at: now}); break; }
       if (ordered.length && now - ordered[0].at >= WAIT) draw([ordered.shift().q], false);
     }};
