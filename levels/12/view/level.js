@@ -5,7 +5,7 @@ import {S, X, Y, lerp, smooth} from './kit.js';
 import {M, still as model} from './models.js';
 import {loadGlb} from './glb.js';
 import {loadLand} from './world.js';
-import {BUILT, loadTown, furnish} from './town.js';
+import {BUILT as TOWNS, loadTown, furnish} from './town.js';
 import {plates} from './shutter.js';
 import {FILES} from './art.js';
 import {install} from './warp.js';
@@ -22,8 +22,7 @@ import {morning} from './areas.js';
 import {views} from './view.js';
 export {makeSky} from './night-sky.js';
 export {openTitle} from './night-title.js';
-export {BUILT};
-export const SOON = ['boss-rock'], INSIDE = true, PORTALS = true, PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
+export const SOON = ['boss-rock'], INSIDE = true, BUILT = [...TOWNS, 'ledge'], RIFT_LIGHT = '#ff5aa8', PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
 export const context = canvas => install(canvas.getContext('webgl2', {antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP})); // so that the whole picture can be bent, warp.js
 export const first = () => Promise.all([loadLand(), loadTown(), loadGlb(FILES.things)]);
 export async function later() {
@@ -35,14 +34,14 @@ const WATER = {deep: ['#0d5c92', '#3a3a8c', '#0a2a66'], sky: ['#4a86d8', '#a27ad
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, seen, sun, sky, sky3, mixed, still} = o; furnish(); camera.far = 700;
-  for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { const l = RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01), name = 'ledge-' + 'abc'[l.art]; g.clear(); g.add(...model(name).children); g.userData.model = name; g.position.y = Y(l.y); ledges.push(g); } // brass platforms that float beside the bridge
+  for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { g.position.y = Y(RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01).y); ledges.push(g); } // brass platforms that float beside the bridge
   const apart = screen.apart.bind(screen); screen.apart = (c, from, light) => apart(c, from, light, 0.55); // the night behind the bridge is calm already
   const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W, LEVEL.rings.map(g => g.x)), things = makeThings(o, noon), planet = makePlanet(o), duel = makeDuel(o), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
     set(dt) { morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
-    project: planet.project, paint: party3.paint,
+    rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
     // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
     eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {}; },
     view(at, e) { eye = e; const k = (1 - e.far) * (1 - smooth(0, 1, e.close)); if (state === 'ending') screen.last.uniforms.white.value = ending / 1.2; return camera.aspect < 1.6 ? at : {...at, cy: at.cy - 0.5 * k}; },
@@ -56,7 +55,7 @@ export function createLevel(o) {
     boss: duel.show, lit: duel.lit, end(dt, now, hero) { hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
     water(dt) { W.wet(dt, focus.x); W.sway(shared.uTime.value); },
     glow(add) { for (const g of rings) add(g.x, 1.6, 0.9, g.call > 0 ? '#ffb040' : '#58d8ff', g.glow * (0.32 + 0.25 * g.lit), 8); },
-    lamps(all) { for (const l of all) if (l[3] === '#b469ff') l[3] = '#ff5aa8'; W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); }, // portals shine pink here
+    lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     sky(n, L) { for (const k in WATER) { const to = W.canal.uniforms[k].value; mixed(to, WATER[k], L); if (morning.noon) to.lerp(GOLD[k], 0.92); } },
     late() { scene.environmentIntensity = 0.8; },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); },
