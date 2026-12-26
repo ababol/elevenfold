@@ -27,6 +27,7 @@ A level never replaces a file of the core: the build stops if both have the same
   - `view/areas.js` may export `DISC`: its own sun or moon in the shared sky (GLSL, see `core/view/sky.js`).
   - `view/areas.js` may export `SURFACES`: materials only this level has (`core/view/mat.js` says how).
   - In the rules: a monster with `hang` (asleep) shows no life bar, `GOLEM.aim` is the height soldiers aim at.
+  - Only level 12 so far: `context` the canvas's own drawing context, `hud` (true: the usual lines on the screen stay away); from `createLevel`: `project(x, y, z)` where a place stands in the picture when the level bends it, `paint(dt)` (true: it drew the whole picture itself). A monsters' shot with `own: true` is drawn by the level.
 
 - `level.json`: `title`, `search`, `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
 

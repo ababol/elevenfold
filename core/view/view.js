@@ -30,7 +30,7 @@ import {createSiege, FILES as SIEGE_FILES, riderFile} from './siege.js';
 import {createWarm} from './warm.js';
 import * as OWN from './level.js'; // what only this level has: its boss, its weather, its ending (levels/NN/view/level.js)
 
-const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
+const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
 const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
@@ -308,7 +308,7 @@ function light(L) { // 0 day, 1 dusk, 2 night
 
 /* ---------- the camera: from the side like the 2D game, or behind Sella ---------- */
 const focus = new T.Vector3(), eye = {x: 0, y: 4.6, turn: 0, close: 0, far: 0, dir: 1, back: 0, px: 0, py: 0}; let behind = false;
-export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top() : 6, -2.7], get behind() { return behind; }, set behind(v) { behind = v; }, camera, project(x, y, z = 0) { V.set(x, y, z).project(camera); return [(V.x + 1) / 2, (1 - V.y) / 2, V.z < 1]; }, snap: true};
+export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top() : 6, -2.7], get behind() { return behind; }, set behind(v) { behind = v; }, camera, project(x, y, z = 0) { const own = own3.project?.(x, y, z); if (own) return own; V.set(x, y, z).project(camera); return [(V.x + 1) / 2, (1 - V.y) / 2, V.z < 1]; }, snap: true};
 own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, LIGHTEN, seen, behindRoad, quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
 const none = () => {};
 export const intro = OWN.createOpening?.({camera, W, focus, still, loaded: rest}) || {on: false, calm: 0, first: () => false, start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot, only before the first game, where the level has one
@@ -327,7 +327,7 @@ function moveCamera(dt) {
   // Led to another place (rules: guide): the eye glides there and steps back a little, or is simply there if it is far
   const G = guide, led = !G ? 0 : G.far ? +(G.t > G.go && G.t < G.go + G.stay) : smooth(0, G.go, G.t) * (1 - smooth(G.go + G.stay, G.go * 2 + G.stay, G.t));
   // The Eye shoots: far enough back to see the whole beam and Sella (rules: beamView)
-  const B = beamView(), portWide = eye.port = (eye.port ?? 0) + (((gate && Math.abs(gate.x - p.x) < 640) ? 1 : 0) - (eye.port ?? 0)) * (views.snap ? 1 : 1 - Math.exp(-dt * 0.9)), plain = lerp(lerp(21.5, 34, eye.far), 41, portWide) * (1 + eye.high * 0.24 + eye.globe * 0.62); if (B) eye.span = Math.min(46, (B.to - B.from) * S / 2 / (Math.tan(17 * Math.PI / 180) * Math.max(1.6, camera.aspect))); eye.beam = views.snap ? +!!B : clamp01((eye.beam ?? 0) + (B ? dt / 0.9 : -dt / 1.3)); eye.span ??= plain;
+  const B = beamView(), portWide = eye.port = (eye.port ?? 0) + (((gate && !gate.small && Math.abs(gate.x - p.x) < 640) ? 1 : 0) - (eye.port ?? 0)) * (views.snap ? 1 : 1 - Math.exp(-dt * 0.9)), plain = lerp(lerp(21.5, 34, eye.far), 41, portWide) * (1 + eye.high * 0.24 + eye.globe * 0.62); if (B) eye.span = Math.min(46, (B.to - B.from) * S / 2 / (Math.tan(17 * Math.PI / 180) * Math.max(1.6, camera.aspect))); eye.beam = views.snap ? +!!B : clamp01((eye.beam ?? 0) + (B ? dt / 0.9 : -dt / 1.3)); eye.span ??= plain;
   const k = smooth(0, 1, eye.close) * (1 - led), yaw = eye.turn * 1.12 * k, sideDist = Math.max(plain, lerp(plain, eye.span, smooth(0, 1, eye.beam))); let dist = lerp(sideDist, 8.2 + eye.far * 11, k) * (1 + led * 0.12); const wide = camera.aspect < 1.6 ? 1.6 / camera.aspect : 1, lens = Math.min(wide, 1.7), back = wide / lens; // a narrow window gets a wider lens, so that the camera stays over the water
   const wideHalf = sideDist * wide * Math.tan(17 * Math.PI / 180) * camera.aspect; eye.room = (eye.room ?? 0) + ((gate ? 9 : 0) - (eye.room ?? 0)) * ease(1.6); // room to the right of the map's end, more once the stairs stand there
   const side = Math.max(Math.min(eye.x, X(WORLD.max) + 0.6 + eye.room + eye.globe * 17 - wideHalf), X(LEFT) - 0.6 + wideHalf) * (1 - portWide * 0.8) + (gate ? X(gate.x) - 1.5 : 0) * portWide * 0.8; // the invisible wall stays at the left edge, on any screen; the port in the middle
@@ -371,7 +371,7 @@ function lookThrough(dt) {
 }
 export function draw3(dt, showTitle) {
   dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; titleReady(); night?.draw(dt); return; }
-  if (opening && !night) return; endTitle(); frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
+  if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
   shared.uTownL.value = X(-edge(-1)); shared.uTownR.value = X(edge(1)); shared.uStage.value = town.stage; shared.uFrom.value = town.from; shared.uSpread.value = X(spreadOf(town));
   const key = trees.map(t => t.cut ? 1 : 0).join('') + edge(-1) + '/' + edge(1); W.falls(dt); if (key !== lastTrees) { if (lastTrees.length === key.length) trees.forEach((t, i) => { if (t.cut && lastTrees[i] === '0' && !inside(t.x, 40) && seen(t.x)) W.fell(t, i, (nearestTo(t.x)?.x ?? p.x) > t.x ? -1 : 1, trees); }); lastTrees = key; W.trees(trees, x => inside(x, 40)); }
