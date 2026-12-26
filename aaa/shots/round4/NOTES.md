@@ -1,4 +1,4 @@
-# Elevenfold 01 • third rendering review
+# Elevenfold 01 • fourth rendering review
 Paths are relative to repo/core/view unless marked levels/ or aaa/. Only level 1 was targeted.
 Costs marked ~ are estimated ms per frame on desktop / phone at full speed. The helper measures whole frames. Shared passes prevent reliable per-effect attribution.
 1. Both • sky.js, mat.js, title.js • four RGBE panoramas sampled in solar coordinates and blended for time, biome and sky tint before PMREM. ~0.1 / 0.1 amortized. Regeneration can spike.
@@ -25,14 +25,14 @@ Review 2 • core/title/props.js uses rest-space bark, end grain, drum skin and 
 Review 3 • Corrected the bowl material slot and bank coordinates. Lit damp ground and trunk, softened the lantern halo and reprojected the cached phone mirror during camera travel.
 Play resets history. The title restores borrowed materials, geometry, lamps and mirror callback on exit. The menu, control rotation, poses and models are unchanged.
 Portrait preview at out/phone-upright/b_title.png used a temporary 390 × 844 canvas. The controls normally rotate an upright phone to landscape. No size override remains.
+Round 4 • core/title/title.js decouples lunar cloud falloff from the type mask, skips reflected stars and retains hair detail. mat.js shades tufts and small pads, cools tower glass, reduces paving glare and softens spring pinks.
 ## Verification
-Desktop “all” at 3.4 MP in ms, original → new. day4 14.5 → 11.6, forest 15 → 11.3, night4 15.2 → 12.4, rift1 19.6 → 16.5, boss2 19.2 → 16.2. All faster, all over 11 ms.
-Both nine-scene sets reported no shader or page errors. See out/pairs-phone/sheet.jpg and out/pairs-computer/sheet.jpg. Checked all six out/motion-rift1_2.jpg frames at 4×. Node syntax checks passed.
-Rules matched across 384 comparisons and four complete games. The helper skipped the name check because ESLint was unavailable. Play was checked in code, not as a recorded transition.
-Phone simulation • Three runs, paired within each run only. Times below are original → new ms in finest / fine / simple order. No averaging across different baselines.
-Slowed portal with similar baselines in runs 1 and 3 measured 18.5/18.5/18 → 17/17/16.5 and 18/17.5/18.5 → 18/19/17.5. Full city finest was 5.5 → 5.5 all three times.
-All slowed portal and full city settings stayed within +15%. Exceptions elsewhere were run 1 full portal simple 6.5 → 7.5 (+15.4%) and run 2 slowed city simple 16 → 19.5 (+21.9%). The latter baseline was 20 in both other runs.
-Run 3 stayed within time limits but full portal fine drew 188 → 190 orders and simple 186 → 194. The other 34 paired draw counts fell. Physical iPhone performance remains unverified.
+Desktop “all” at 3.4 MP in ms, original → new. day4 14.5 → 11.8, forest 15.1 → 11.4, night4 15.4 → 12.6, rift1 19.9 → 16.5, boss2 19.3 → 16.2. All faster, all over 11 ms.
+Two rounds on both paths, five targeted scenes and then all nine, no shader or page errors. See out/pairs-phone/sheet.jpg and out/pairs-computer/sheet.jpg. Node syntax checks passed.
+Rules matched across 384 comparisons and four complete games. The helper skipped the name check because ESLint was unavailable. Play was checked in code. The six-frame Rift check was in round 3.
+Phone simulation • One paired run after the shader changes. Finest / fine / simple in ms and draw counts. All 12 used fewer draws, largest slowdown 7.5%. Physical iPhone untested.
+Full portal 7.5/7.5/7 → 7/6.5/7.5, draws 198/184/182 → 177/182/177. Full city 5.5/5.5/6 → 5/5/5.5, draws 221/221/219 → 191/188/177.
+Slowed portal 20/22/20 → 17.5/17/18, draws 159/180/176 → 135/131/125. Slowed city 19.5/20/18.5 → 20/21.5/18, draws 209/207/205 → 179/179/168.
 ## Remaining limits
 Desktop redraws the cropped planar mirror every frame. Full-quality phone normally refreshes it every sixth frame, so moving objects can step. Both stagger shadow updates. The title uses a broad wave slope to fit the high moon into the reflection.
 Glass and brass reflect the environment probe. It lacks nearby objects. The directional caster is elevated above the visible disc to clear hills.

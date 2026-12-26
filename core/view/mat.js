@@ -162,7 +162,15 @@ export function solid(o = {}) {
         outgoingLight+=uEmber*vec3(1.,.345,.088)*(.68*edgeLight+warmSpill(vWP)*.67)*(.14+diffuseColor.rgb);
         if(diffuseColor.b>diffuseColor.r*1.25 && ki!=15)
           outgoingLight+=vec3(.034,.17,.36)*uEmber*max(.3,vUp);
-        if(ki==11||ki==12||ki==10)outgoingLight*=mix(vec3(1.),vec3(1.76,.85,.39),uEmber);
+        // The high tower panes reflect blue sky, unlike the lit windows below.
+        if(ki==10 && vP.y>5.5)
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.32,.68,.94)+vec3(.012,.049,.112),uEmber);
+        else if(ki==11||ki==12||ki==10)outgoingLight*=mix(vec3(1.),vec3(1.76,.85,.39),uEmber);
+        // Keep the grazing reflection on the paving below the lamp glow.
+        if((ki==20||ki==19) && vWP.y<.10 && vWP.z<-1.5){
+          outgoingLight-=totalSpecular*vec3(.61,.60,.77)*uEmber;
+          outgoingLight/=1.+uEmber*max(0.,outgoingLight.b-.11)*4.;
+        }
       }
       if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
       if(ki==21||gSnow>.1){
@@ -192,7 +200,7 @@ export function leaves(o = {}) {
       #include <alphatest_fragment>
       if(uArea>.5){float aw=arW(vWP.x),an=arN(vWP.x),l=dot(diffuseColor.rgb,vec3(.3,.6,.1)),gr=smoothstep(-.02,.05,diffuseColor.g-max(diffuseColor.b,diffuseColor.r*.92));
        if(an>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.62,.66)*l*1.15+vec3(.006,.012,.03),an*(.25+.6*gr));
-       {float as_=arS(vWP.x),aa=arA(vWP.x);if(as_+aa>.01){float hv=fract(sin(dot(floor(vWP*vec3(.55,.8,.55)),vec3(12.9,78.2,37.7)))*4375.5);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.96,.44,.69),vec3(1.,.76,.88),hv)*(.35+l*1.6),as_*.85);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.72,.16,.05),vec3(1.,.56,.12),hv)*(.25+l*1.7),aa*.92);}}
+       {float as_=arS(vWP.x),aa=arA(vWP.x);if(as_+aa>.01){float hv=fract(sin(dot(floor(vWP*vec3(.55,.8,.55)),vec3(12.9,78.2,37.7)))*4375.5);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.96,.50,.65),vec3(1.,.80,.855),hv)*(.35+l*1.6),as_*.85);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.72,.16,.05),vec3(1.,.56,.12),hv)*(.25+l*1.7),aa*.92);}}
        if(aw>.01)diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.42,.50),vec3(.90,.95,1.),smoothstep(.03,.42,l)),aw*.9);}`)
       .replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'))
       // sunlight that comes through the leaf from behind
@@ -210,14 +218,26 @@ export function leaves(o = {}) {
       if(uHouse>0.){
         float silver=smoothstep(.27,.96,leafUp-.38*normal.x);
         outgoingLight+=vec3(.064,.173,.35)*silver*silver*crown*(.16+1.-abs(normal.z))*(.2+diffuseColor.g);
-        if(vWP.y<1.5 && vWP.z>-6.)outgoingLight*=vec3(.57,.74,.84);
+        if(vWP.y<1.5 && vWP.z>-6.){
+          // Low foreground tufts have shaded roots and translucent tips.
+          float tip=vWP.z>1.?smoothstep(.18,.37,vWP.y):smoothstep(.49,.81,vWP.y);
+          outgoingLight*=mix(vec3(.12,.36,.33),vec3(.47,.67,.77),tip);
+        }
         vec2 spill=vWP.xz-vec2(uHouse,-6.);
         outgoingLight+=vec3(.33,.145,.041)*exp2(-.115*dot(spill,spill)-.4*vWP.y*vWP.y)*(.23+crown)*(.09+diffuseColor.g*1.45);
       }
       outgoingLight+=scatter*crown*crown*vec3(.29,.215,.08);
       if(vWP.z>3.){
         float low=1.-smoothstep(-.71,-.47,vWP.y);
-        outgoingLight*=mix(vec3(.46,.59,.56),vec3(1.25,1.4,1.13),low);outgoingLight+=diffuseColor.rgb*vec3(.32,.43,.22)*low;
+        // Thin canal pads lie flat. Keep transmission at their cut edges.
+        if(vWP.z>5. && vWP.y<-.47 && arN(vWP.x)<.01){
+          float rim=1.-smoothstep(.43,.88,diffuseColor.a);
+          outgoingLight*=vec3(.22,.39,.45)+.19*rim;
+          outgoingLight+=diffuseColor.rgb*vec3(.053,.102,.127);
+        }else{
+          outgoingLight*=mix(vec3(.46,.59,.56),vec3(1.25,1.4,1.13),low);
+          outgoingLight+=diffuseColor.rgb*vec3(.32,.43,.22)*low;
+        }
       }
       // Hold colour in the fine sun-facing sprays of foliage.
       outgoingLight*=1.-.24*smoothstep(.4,1.2,outgoingLight.g);
@@ -225,9 +245,11 @@ export function leaves(o = {}) {
         float rim=smoothstep(.45,.95,1.-abs(dot(normal,normalize(vViewPosition))));
         outgoingLight*=mix(vec3(1.),vec3(.62,1.08,.96),uEmber);
         outgoingLight+=uEmber*(diffuseColor.rgb*vec3(.065,.195,.095)+vec3(.61,.235,.047)*rim*crown);
+        if(vWP.z>5. && vWP.y<-.47)
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.29,.48,.57)+diffuseColor.rgb*vec3(.018,.056,.08),uEmber);
       }
       float spring=arS(vWP.x);
-      outgoingLight*=mix(vec3(1.),vec3(1.02,.85,1.23),spring);
+      outgoingLight*=mix(vec3(1.),vec3(.948,.988,1.175),spring);
       outgoingLight*=1./(1.+.26*max(0.,max(outgoingLight.g,outgoingLight.r)-.39));}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'leaf' + tag + still; return m;

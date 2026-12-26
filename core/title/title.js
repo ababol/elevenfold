@@ -306,10 +306,12 @@ export async function setup(c){
       float silk=exp(-125.*pow(abs(st.x-.45+.46*(st.y-.31)),2.));
       float dust=fb(st*22.+veil*2.);
       c+=clear*silk*vec3(.195,.146,.323)*smoothstep(.28,.78,dust+.2*veil);
-      c+=clear*vec3(.72,.86,1.)*(starsAt(st,57.,.914)+.62*starsAt(st,110.,.949-.17*silk));
+      // The low-resolution mirror cannot resolve star points.
+      if(cameraPosition.y>0.)c+=clear*vec3(.72,.86,1.)*(starsAt(st,57.,.914)+.62*starsAt(st,110.,.949-.17*silk));
       vec3 vapour=mix(vec3(.035,.08,.23),vec3(.29,.49,.9),halo);
       float edge=smoothstep(.41,.6,veil)*(1.-smoothstep(.53,.79,shelf));
-      c=mix(c,vapour*(.41+edge*.94),cloud*(.17+.72*clear));
+      // The type mask belongs to the stars only. Light clouds radially.
+      c=mix(c,vapour*(.41+edge*.94),cloud*(.17+.72*(1.-smoothstep(.10,.36,radius))));
       c+=vec3(.22,.44,.89)*(.46*halo+.64*exp(-65.*abs(radius-.068)));
       // High peaks, then a lower wooded ridge behind the real trees.
       if(st.y<.29){
@@ -352,11 +354,11 @@ export async function setup(c){
       vT=position.y;`)
     shader.vertexShader='varying vec2 lawnXZ;\n'+shader.vertexShader.replace('vT=position.y;', 'vT=position.y;lawnXZ=gq;')
     shader.fragmentShader='varying vec2 lawnXZ;uniform float uHouse;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float tip=pow(clamp(vT,0.,1.),3.);
+      float tip=pow(clamp(vT,0.,1.),4.);
       vec2 d=lawnXZ-vec2(uHouse,-5.2);
       float gold=exp2(-.14*dot(d,d));
       float rush=smoothstep(2.86,3.12,lawnXZ.y);
-      outgoingLight+=rush*tip*(vec3(.115,.219,.31)+vec3(.72,.31,.047)*exp(-.51*(d.x+3.6)*(d.x+3.6)));
+      outgoingLight+=rush*tip*(vec3(.067,.181,.235)+vec3(.72,.31,.047)*exp(-.51*(d.x+3.6)*(d.x+3.6)));
       outgoingLight+=tip*(vec3(.04,.18,.38)*(.15+vG.g)+vec3(.94,.39,.066)*gold);
       #include <opaque_fragment>`)
   }
@@ -553,8 +555,8 @@ export async function setup(c){
         // attached to the original pattern as she turns and sits.
         ${m.name==='hair'?`
         float lock=sin(183.*dress.x+69.*dress.z+sin(28.*dress.y));
-        outgoingLight*=.95+.062*lock;
-        outgoingLight+=vec3(.17,.28,.53)*exp(-23.*pow(abs(normal.y-.47),2.))*(.67+.33*lock);
+        outgoingLight*=vec3(.72,.76,.87)*(.94+.132*lock);
+        outgoingLight+=vec3(.114,.205,.41)*exp(-23.*pow(abs(normal.y-.47),2.))*(.67+.33*lock);
         `:m.name==='cloth'?`
         outgoingLight*=1.+.69*(fibre.b-.5);
         float polish=pow(max(0.,dot(normal,normalize(vec3(-.58,.65,1.)))),18.);
@@ -562,7 +564,7 @@ export async function setup(c){
         `:''}
         float cool=smoothstep(-.19,.88,-normal.x+.48*normal.y);
         float grazing=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),1.48);
-        outgoingLight+=vec3(.28,.66,1.4)*cool*(.05+grazing)*${m.name==='hair'?'1.51':'1.08'};
+        outgoingLight+=vec3(.28,.66,1.4)*cool*(.05+grazing)*${m.name==='hair'?'.92':'1.08'};
         `}
         outgoingLight+=edgeLight*${m.name==='cloth'?'mix(.06,1.,atHome)*':''}smoothstep(.15,.83,normal.x+.34*normal.y)*vec3(.79,.34,.084);
         #include <opaque_fragment>
