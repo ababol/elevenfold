@@ -30,6 +30,7 @@ const lostTo = q => q.gone || q.mode === 'home'; // an arrow it no longer has
 const nearBird = b => { const h = heroes(); return b.arrow ? p : h[b.id % h.length]; }; // whom a bird stays with: the owner of the arrow it carries; two players share the one bird, which goes with the first
 function stepBirds(dt) {
   if (dt <= 0) return; // for two players the level's step runs twice, once without time
+  for (const b of flock) b.more ||= []; for (const b of flock.splice(BIRD.count)) if (b.arrow && !lostTo(b.arrow)) { b.arrow.bird = null; comeBack(b.arrow); } // a game saved while there were two birds
   for (const s of splashes) s.t += dt; splashes = splashes.filter(s => s.t < 1.6);
   const waiting = arrows.filter(a => a.mode === 'float' && !a.bird);
   for (const a of waiting) { // the nearest bird that is free goes for it
