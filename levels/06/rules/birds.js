@@ -55,11 +55,28 @@ function stepBirds(dt) {
   own();
 }
 
+/* ---------- lanterns ---------- */
+// A lantern spits at a wall from far off and high up, where nobody may reach it, and the wall heals faster than that hurts. So that it never hangs there for good, it sinks down to the wall after a few seconds and burns it from close by, in reach of level shots and of the knights.
+const LANTERN = {waits: 6, sees: 240, low: 20, speed: 110, sinks: 70, warn: 0.6, act: 0.3, rest: 1.1, hurts: 2};
+function comesOn(m, dt) { // true: this moves it, and not the shared rules
+  if (m.kind !== 'lantern' || !(m.wave || m.raid)) return false;
+  const wall = wallBefore(m.x), side = Math.sign(m.x), line = wall ? LINES[wall.line] : 0, gap = Math.abs(m.x) - line;
+  if (!wall || gap > LANTERN.sees) { m.hang = 0; return false; }
+  if (m.mode === 'stun' || p.x * side > line - 10 && Math.abs(p.x - m.x) < LANTERN.sees) return false; // you stand before the wall: it is after you
+  m.hang = (m.hang || 0) + dt; if (m.hang < LANTERN.waits) return false;
+  const x = side * (line + 14 + MOBS.lantern.hw), there = Math.abs(m.x - x) < 8;
+  m.vx = toward(m.vx, clamp((x - m.x) * 3, -LANTERN.speed, LANTERN.speed), 300 * dt); m.vy = toward(m.vy, clamp((standAt(m.x) - LANTERN.low + Math.sin(m.sway * 2) * 4 - m.y) * 2, -LANTERN.sinks, LANTERN.sinks), 300 * dt);
+  m.x += m.vx * dt; m.y = Math.min(standAt(m.x) - 6, m.y + m.vy * dt); m.ground = false; m.face = -side; m.run += dt * 14;
+  if (m.t > 0) return true;
+  if (m.mode === 'warn') { m.mode = 'act'; m.t = LANTERN.act; if (there) hurtWall(wall, LANTERN.hurts); } else if (m.mode === 'act') { m.mode = 'rest'; m.t = LANTERN.rest; } else if (there) { m.mode = 'warn'; m.t = LANTERN.warn; } else m.mode = 'walk';
+  return true;
+}
+
 /* ---------- what the shared rules ask ---------- */
 const steep = (vx, vy) => vy > Math.abs(vx) * 0.45, caughtOut = m => ['warn', 'act', 'stun'].includes(m.mode) || m.open > 0;
 Object.assign(LEVEL, {
   reset: () => resetBirds(), step: dt => stepBirds(dt), fly: a => splashArrow(a),
   keeps: a => a.out < TUNE.arrowStays + 8 && flock.some(b => b.arrow === a), // an arrow that a bird is bringing gets 8 s more before it flies back by itself
   shielded: (m, vx, vy) => m.kind === 'imp' ? !caughtOut(m) && steep(vx, vy) : m.kind === 'mink' ? !(m.open > 0 || m.mode === 'stun' || m.mode === 'rest') && vx * m.face < 0 && !steep(vx, vy) : false,
-  mob: (m, dt) => { m.open = Math.max(0, (m.open || 0) - dt); if (m.tossed && m.ground && m.mode !== 'stun') m.tossed = 0; return false; },
+  mob: (m, dt) => { m.open = Math.max(0, (m.open || 0) - dt); if (m.tossed && m.ground && m.mode !== 'stun') m.tossed = 0; return comesOn(m, dt); },
 });
