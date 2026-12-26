@@ -11,10 +11,13 @@ import {KINDS} from './mat.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), KIND = Object.fromEntries(KINDS.map((k, i) => [k[0], i]));
 const WORDS = [[/^glow\b/i, 'ember'], [/brass|gold/i, 'brass'], [/iron|steel|bronze|metal|copper/i, 'iron'], [/oak|wood|larch|plank|timber|board|^ash$|^heart/i, 'wood'], [/bark|trunk/i, 'bark'], [/roof|tile/i, 'tile'], [/plaster|flour|chalk|lime\b/i, 'plaster'], [/stone|granite|marble|flint/i, 'stone'], [/cloth|flax|canvas|web|linen|strap|harness|felt|mane|coat|fur/i, 'cloth'], [/glass/i, 'pane'], [/leaf|leaves|straw|wheat|awn|foliage/i, 'leafy']];
 const fits = (rule, name) => rule.endsWith('*') ? name.startsWith(rule.slice(0, -1)) : rule === name, pick = (map, name) => map && Object.entries(map).find(([k]) => fits(k, name))?.[1];
+// One file may hold several models, written one after the other: {url: 'orbit/glass-shards.glb', nth: 3} is the fourth. A page may hold 512 files, so small models share one.
+const packs = new Map(), whole = async url => { const r = await fetch(url); if (!r.ok) throw Error(`${url}: ${r.status}`); return r.arrayBuffer(); };
+async function one(url, nth) { if (nth === undefined) return whole(url); if (!packs.has(url)) packs.set(url, whole(url).then(b => { const v = new DataView(b), out = []; for (let at = 0, n; at < b.byteLength; at += n) { n = v.getUint32(at + 8, true); out.push(b.slice(at, at + n)); } return out; })); return (await packs.get(url))[nth]; }
 export async function loadGlb(files, base = '', onPart = () => {}) {
   await Promise.all(Object.entries(files).map(async ([name, o]) => {
     if (typeof o === 'string') o = {url: o}; if (M[name]) return onPart(name);
-    const r = await fetch(base + o.url); if (!r.ok) throw Error(`${name}: ${r.status}`); const g = await loader.parseAsync(await r.arrayBuffer(), ''); M[name] = convert(name, g.scene, o); onPart(name);
+    const g = await loader.parseAsync(await one(base + o.url, o.nth), ''); M[name] = convert(name, g.scene, o); onPart(name);
   })); return M;
 }
 export function convert(name, scene, {size = 1, turn = 0, tint, kinds, hot = [], joints: keep = true, pivots = {}} = {}) {

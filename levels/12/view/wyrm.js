@@ -30,7 +30,7 @@ const mounts=[
 ];
 export const files={};
 for(const name of names)files['wyrm-'+name]={url:'orbit/wyrm-'+name+'.glb',kinds:{kiln:'warn'}};
-for(let i=0;i<14;i++)files['wyrm-glass'+i]={url:'orbit/glass-shard-'+String(i+1).padStart(2,'0')+'.glb',joints:false};
+for(let i=0;i<14;i++)files['wyrm-glass'+i]={url:'orbit/glass-shards.glb',nth:i,joints:false};
 
 export function prepare(){
   const m=M['wyrm-body'];

@@ -22,11 +22,11 @@ export const LONG = 64, FROM = 1.2, TO = LONG - 1.2, CANAL = {from: 2.42, to: 9.
 export const PLACES = {arch: [3, -1.9], board: [9.2, -3.6], bar: [15.5, -4.0], cloud: [20.0, -2.9], slide: [21.7, -6.4], floor: [33, -2.45], stage: [33, -8.4], cake: [42.6, -4.4], cannon: [47, -2.0], sofa: [54.5, -3.3], tv: [54.5, -7.0], swing: [60.6, -4.2]}, DECK = .7;
 export const MODELS = ['stage', 'tv', 'sofa', 'drums', 'piano', 'guitar', 'bass', 'trumpet', 'keytar', 'mic', 'speaker', 'mirrorball', 'scoreboard', 'stool', 'ground-8', 'dancefloor', 'cloud-bounce', 'slide', 'swing', 'palm-lamp', 'island-a', 'island-b', 'arch', 'bar', 'cake', 'balloon-bunch', 'bubble-cannon', 'conga-crab', 'flamingo-float', 'duck-float', 'disco-whale', 'beach-ball', 'gift', 'rug', 'party-hat', 'star-glasses', 'flower-crown', 'headphones', 'bunny-ears'];
 const WEAR = ['party-hat', 'star-glasses', 'flower-crown', 'headphones', 'bunny-ears'], BAND = {singer: 'singer', drummer: 'drummer', bass: 'bassist', guitar: 'teen-punk', keys: 'small-keys', trumpet: 'trumpeter'};
-/** Fetches Astra's models while the player is still busy below. FOUND lists what is in the folder paradise/. */
+/** Fetches Astra's models while the player is still busy below. FOUND: paradise/list.json, the props in the order they have in paradise/props.glb (one file, see glb.js) and the band. */
 export const FOUND = {props: [], band: []};
 let fetched = null; export const loadParadise = () => fetched ||= (async () => {
   try { Object.assign(FOUND, await (await fetch('paradise/list.json')).json()); } catch { return; }
-  const o = Object.fromEntries(FOUND.props.map(n => ['party-' + n, {url: `paradise/${n}.glb`, kinds: {'*': 'plain'}}])), names = Object.keys(o); for (let i = 0; i < names.length; i += 4) { const some = Object.fromEntries(names.slice(i, i + 4).map(n => [n, o[n]])); await loadGlb(some).catch(e => console.warn('Party model missing', e)); }
+  const o = Object.fromEntries(FOUND.props.map((n, i) => ['party-' + n, {url: 'paradise/props.glb', nth: i, kinds: {'*': 'plain'}}])), names = Object.keys(o); for (let i = 0; i < names.length; i += 4) { const some = Object.fromEntries(names.slice(i, i + 4).map(n => [n, o[n]])); await loadGlb(some).catch(e => console.warn('Party model missing', e)); }
   await loadPeople(FOUND.band.map(n => `../paradise/${n}`)).catch(e => console.warn('Band missing', e)); for (const n of names) if (M[n]) { prepare(M[n]); await null; }
 })();
 
