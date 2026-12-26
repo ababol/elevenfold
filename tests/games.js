@@ -1,5 +1,5 @@
 // The computer player plays whole games of a level, several at the same time, and says how many it won.   node tests/games.js build/NN [games=12] [at once=4] [option=value ...]
-// army=0: it hires no soldiers. eye=0: it never uses the Eye at night. tune="NIGHT.more=2": tries other numbers. V=1: a line for each day. What it does is in brain.js; it counts a hit on the boss every six seconds, so the boss's own fight needs its own test.
+// army=0: it hires no soldiers. eye=0: it never uses the Eye at night. riders=2: it keeps two mounted knights. tune="NIGHT.more=2": tries other numbers. V=1: a line for each day. What it does is in brain.js; it counts a hit on the boss every six seconds, so the boss's own fight needs its own test.
 'use strict';
 const fs = require('fs'), vm = require('vm'), path = require('path'), {fork} = require('child_process'), [, , DIR, ...rest] = process.argv, O = {games: 12, 'at once': 4, from: 1, army: 1, eye: 1, V: 0, skill: 0.5, minutes: 30, tune: ''};
 for (const a of rest) { const e = a.indexOf('='), v = a.slice(e + 1); O[a.slice(0, e)] = v === '' || isNaN(v) ? v : +v; }

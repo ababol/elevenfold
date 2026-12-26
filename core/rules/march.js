@@ -20,7 +20,7 @@ function arrive() {
 function chooseMarch() {
   const by = (a, b) => Math.abs(a.x - gate.foot) - Math.abs(b.x - gate.foot), is = f => units.filter(u => f(TROOPS[u.kind])).sort(by), riders = is(T => T.rides).slice(0, MARCH.riders), knights = is(T => !T.rides && T.melee), bows = is(T => !T.melee), all = knights.length + bows.length, n = Math.min(MARCH.others, all), k = all ? Math.round(n * knights.length / all) : 0;
   const list = [...riders, ...knights.slice(0, k), ...bows.slice(0, n - k)], from = Math.min(...heroes().map(q => q.x)) - MARCH.far; march = {day: clock.day + 1, rider: riders.length, knight: k, kip: n - k, through: 0};
-  let back = 0; list.forEach((u, i) => { Object.assign(u, {march: i, back, lined: false, follow: false, duty: null, crew: null, tower: null, guard: false, light: 0, hop: 0}); back += TROOPS[u.kind].rides ? MARCH.horse : MARCH.rank; if (u.x < from) { u.x = from - u.back; u.lift = 0; } }); posts();
+  let back = 0; list.forEach((u, i) => { Object.assign(u, {march: i, back, lined: false, follow: false, duty: null, crew: null, tower: null, guard: false, ready: false, light: 0, hop: 0}); back += TROOPS[u.kind].rides ? MARCH.horse : MARCH.rank; if (u.x < from) { u.x = from - u.back; u.lift = 0; } }); posts();
 }
 // How high the way to the gate is at x. LEVEL.climb: for a level whose stairs are neither its ground nor steps.
 const wayUp = (x, u) => { let y = LEVEL.climb?.(x) ?? standAt(x, u); for (const s of gate.steps || []) if (s.stair && s.y < y && x > s.x - 2 && x < s.x + s.w + 2) y = s.y; return y; };
@@ -33,7 +33,7 @@ function stepMarcher(u, dt) {
 }
 function walkMarch(u, x, dt, speed, face) {
   const gap = x - u.x, next = u.lined && (gate.steps || []).find(s => s.stair && s.x > u.x && s.x - u.x < Math.min(MARCH.hop, s.w) && s.y < wayUp(u.x, u) - 1); let y = u.lined ? wayUp(u.x, u) : standAt(u.x, u);
-  if (Math.abs(gap) > 3) { const v = Math.min(Math.abs(gap), (next || y < standAt(u.x, u) - 4 ? Math.min(speed, MARCH.climbs) : speed) * dt); u.mode = 'go'; u.x += Math.sign(gap) * v; u.face = Math.sign(gap); u.run += v; } else { u.mode = 'stand'; u.face = face; }
+  if (Math.abs(gap) > 3) { const v = Math.min(Math.abs(gap), (next || y < standAt(u.x, u) - 4 ? Math.min(speed, MARCH.climbs) : speed) * dt); u.mode = 'go'; u.trot = speed <= MARCH.pace; u.x += Math.sign(gap) * v; u.face = Math.sign(gap); u.run += v; } else { u.mode = 'stand'; u.face = face; }
   if (next && gap > 0) { const k = clamp(1 - (next.x - u.x) / Math.min(MARCH.hop, next.w), 0, 1), up = y - next.y; if (up > 18) u.hop = k < 0.5 ? -1 : 1; y -= up * k + (up > 18 ? 34 * k * (1 - k) : 0); } // low steps are walked, high ones jumped
   u.y = y - u.lift;
 }

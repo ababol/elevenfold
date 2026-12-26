@@ -24,9 +24,14 @@ function siege() {
   }
   for (const h of hits) if (!known.has(h)) { known.set(h, 1); at('siege-stone-hit', h.x, 0.8); } for (const f of fires) if (!known.has(f)) { known.set(f, 1); at('siege-burst', f.x, 0.9); } loop('siege-burn-loop', state === 'play' ? nearby(fires.filter(f => f.age > 0.4 && f.age < SIEGE.fire - 0.6)) * 0.8 : 0);
   let caught = 0; for (const m of mobs) { const on = m.fire > 0; if (on && !burning.has(m) && caught++ < 2) at('siege-catch', m.x, 0.6); on ? burning.add(m) : burning.delete(m); }
-  const riders = units.filter(u => u.kind === 'rider'); for (const u of riders) { const k = known.get(u) || {}; known.set(u, {strike: u.strike}); if (u.strike > 0 && !(k.strike >= u.strike)) setTimeout(() => at('rider-strike', u.x, 0.8), 118); }
-  const charge = nearby(riders.filter(u => u.mode === 'charge')), ride = nearby(riders.filter(u => u.mode === 'go')); loop('rider-gallop-loop', state === 'play' ? Math.max(charge, ride * 0.7) * 0.7 : 0); loops['rider-gallop-loop']?.rate?.(charge ? 1 : 0.913);
+  // The mounted knights: the call before the charge, the gallop, the lance and the hooves. jab, stomp: seconds in the sound file until it lands (sounds.json)
+  const riders = units.filter(u => u.kind === 'rider'); for (const u of riders) {
+    const k = known.get(u) || {}, blow = u.mode === 'blow' ? u.count : 0; known.set(u, {strike: u.strike, mode: u.mode, blow}); if (u.strike > 0 && !(k.strike >= u.strike)) setTimeout(() => at('rider-strike', u.x, 0.8), 98);
+    if (u.mode === 'rear' && k.mode !== 'rear') at('rider-rear', u.x, 0.9); if (blow && blow !== k.blow) setTimeout(() => at('rider-' + u.blow, u.x, u.blow === 'jab' ? 0.6 : 0.8), Math.max(0, RIDER.blows[u.blow].hit - LANDS[u.blow]) * 1000);
+  }
+  const charge = nearby(riders.filter(u => u.mode === 'charge')), ride = nearby(riders.filter(u => u.mode === 'go')); loop('rider-charge-loop', state === 'play' ? charge * 0.9 : 0); loop('rider-gallop-loop', state === 'play' ? ride * 0.5 : 0); loops['rider-gallop-loop']?.rate?.(riders.some(u => u.mode === 'go' && !u.trot) ? 0.913 : 0.7);
 }
+const LANDS = {jab: 0.2, stomp: 0.15};
 const burning = new WeakSet();
 export function hear(dt) {
   if (!box || window.hush) { asked = {}; was = null; window.hush = false; return; } const a = asked, now = see(), o = was; asked = {}; was = now; if (!o || state === 'ready' || state === 'paused') { for (const k in loops) loop(k, 0); eyeVoice?.stop(0.2); eyeVoice = null; return; }
