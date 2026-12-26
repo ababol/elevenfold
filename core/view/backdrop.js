@@ -29,7 +29,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     back = []; front = []; const go = o => { if (!o.visible || o === sheet) return; if (stays.includes(o)) { front.push(o); return; }
       if (o.isInstancedMesh) { if (o.count) { const [lo, hi] = reach(o); if (hi < z) back.push(o); else if (lo > z) front.push(o); } } else if (o.isSkinnedMesh) { V.setFromMatrixPosition(o.skeleton.bones[0].matrixWorld); if (V.z > z) front.push(o); }
       else if (o.isMesh && o.frustumCulled && !o.geometry.isInstancedBufferGeometry) { const g = o.geometry; g.boundingSphere || g.computeBoundingSphere(); const B = g.boundingSphere; if (V.copy(B.center).applyMatrix4(o.matrixWorld).z + B.radius * o.matrixWorld.getMaxScaleOnAxis() < z) back.push(o); }
-      else if (o.isMesh && o.material.depthWrite === false && o.material.side === T.BackSide && !o.frustumCulled) back.push(o); // the sky
+      else if (o === api.sky) back.push(o);
       for (const c of o.children) go(c); }; for (const o of scene.children) go(o);
   }
   const fits = c => { for (const d of [line, 400]) for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { V.set((x + c.projectionMatrix.elements[8]) / c.projectionMatrix.elements[0], (y + c.projectionMatrix.elements[9]) / c.projectionMatrix.elements[5], -1).multiplyScalar(d).applyMatrix4(c.matrixWorld); if (d > 300) V.sub(S.setFromMatrixPosition(c.matrixWorld)).add(U.from.value); V.applyMatrix4(U.to.value); if (Math.abs(V.x) > 1.004 || Math.abs(V.y) > 1.004) return false; } return true; };
@@ -43,7 +43,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
   const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate || !hidden.length) return cast.apply(this, a); const l = [...hidden]; show(); cast.apply(this, a); hide(l); };
-  const api = {sharp: 1, drawn: 0, target, get on() { return on; }, stays,
+  const api = {sky: null, sharp: 1, drawn: 0, target, get on() { return on; }, stays,
     look(camera, metres) { if (cam && cam.far !== full) { cam.far = full; cam.updateProjectionMatrix(); } cam = camera; full = camera.far; on = metres > 0; if (!on) { age = 1e9; return; } camera.far = camera.position.z + metres; camera.updateProjectionMatrix(); },
     begin(camera) {
       if (!on) return; line = camera.far; age++; // the parting line stands still in the world; where a level moves it, there is a new backdrop
