@@ -3,7 +3,7 @@ import * as T from 'three';
 import {Reflector} from '../vendor/Reflector.js';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, solid, leaves, glass, PHONE} from './mat.js';
-import {M, PARTS, still, many, relod} from './models.js';
+import {nearFirst, M, PARTS, still, many, relod} from './models.js';
 import {AREAS, AREA_GLSL, weigh, clears, inPassage, hill, moved, site} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -217,7 +217,7 @@ export function makeWorld(scene, sky) {
       for (const q of pools.values()) {
         const more = q.from.castShadow ? 15 : 7, on = q.list.filter(({c, m}) => { if (!c.g.visible) return false; const s = m.boundingSphere; return !W.sees || !s || Math.abs(s.center.x - x) < s.radius + W.sees(s.center.z - s.radius) + more; }), sig = on.map(e => q.list.indexOf(e)).join(); // more: the picture moves on before the next look, and shadows fall into it from outside
         if (sig === q.last && !dirty) continue; q.last = sig; let n = 0; const to = q.one.instanceMatrix; for (const {m} of on) { to.array.set(m.instanceMatrix.array.subarray(0, m.count * 16), n * 16); n += m.count; }
-        q.one.count = n; q.one.visible = n > 0; to.clearUpdateRanges(); if (n) { to.addUpdateRange(0, n * 16); to.needsUpdate = true; }
+        if (n && q.from.name === 'leaf') nearFirst(to.array, n); q.one.count = n; q.one.visible = n > 0; to.clearUpdateRanges(); if (n) { to.addUpdateRange(0, n * 16); to.needsUpdate = true; }
       } dirty = false; };
     const update = W.update, trees = W.trees; let at = 0; W.update = (x, ...o) => { update(x, ...o); gather(at = x); }; W.trees = (...o) => { trees(...o); dirty = true; gather(at); }; // cut trees take the thin ones beside them along
   }

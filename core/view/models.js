@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
-import {solid, leaves, glass} from './mat.js';
+import {solid, leaves, glass, PHONE} from './mat.js';
 export const M = {}, PARTS = ['solid', 'leaf', 'glass'];
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export async function load(names, base = '', onPart = () => {}) {
@@ -12,7 +12,7 @@ export async function load(names, base = '', onPart = () => {}) {
     const own = make(name, info.joints), shot = info.shot && make(name + '-shot', info.shot); // a file can hold a second model, whose meshes are called shot-solid0 ...: what this one throws
     g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const [, of, part, n] = o.name.match(/^(shot-)?([a-z]+)(\d)/), m = of ? shot : own, q = o.geometry; q.applyMatrix4(o.matrixWorld);
       if (m.joints.length > 1) { const kj = q.attributes._kj, si = new Uint8Array(kj.count * 4), sw = new Uint8Array(kj.count * 4); for (let i = 0; i < kj.count; i++) { si[i * 4] = Math.round(kj.getY(i)); sw[i * 4] = 255; } q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); }
-      q.computeBoundingSphere(); q.computeBoundingBox(); m[part][+n] = q; });
+      q.computeBoundingSphere(); q.computeBoundingBox(); m[part][+n] = q; if (PHONE && part === 'leaf' && m.joints.length < 2) outerFirst(q); });
     for (const m of [own, shot]) if (m) { for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; }); /* what the water mirrors, view/world.js */ M[m.name] = m; } onPart(name);
   })); return M;
 }
@@ -28,8 +28,11 @@ export function figure(name, lod = 0) {
   for (const p of PARTS) { const q = src[p][Math.min(lod, src[p].length - 1)]; if (!q) continue; const mat = {solid, leaf: leaves, glass}[p](p === 'leaf' ? {still: true} : p === 'solid' ? {fades: true} : {}); mat.uniforms2.uFlash = flash; mat.uniforms2.uHot = hot; mat.uniforms2.uFade = fade; mat.uniforms2.uTough = tough; mat.uniforms2.uEdge = edge; if (mat.uniforms2.uHurt) mat.uniforms2.uHurt = hurt; const m = new T.SkinnedMesh(q, mat); m.bind(skel, new T.Matrix4()); m.castShadow = p !== 'glass'; m.receiveShadow = p !== 'glass'; m.frustumCulled = false; m.name = p; rig.add(m); meshes.push(m); }
   return {root, rig, mesh: meshes[0], meshes, J, joints, flash: flash.value, hot, fade, tough, edge, hurt, yaw: 0, model: name, lod: n => { for (const m of meshes) m.geometry = src[m.name][Math.min(n, src[m.name].length - 1)]; }};
 }
+// Phones: near plants first, and of each plant its outer leaves first. What a leaf covers is then left out, else up to ten layers of leaves are worked out for one point. The camera always looks from the front.
+export function nearFirst(array, n) { const z = Float32Array.from({length: n}, (_, i) => array[i * 16 + 14]), was = array.slice(0, n * 16); Array.from({length: n}, (_, i) => i).sort((a, b) => z[b] - z[a]).forEach((from, to) => array.set(was.subarray(from * 16, from * 16 + 16), to * 16)); }
+function outerFirst(g) { const a = g.index?.array, p = g.attributes.position, n = a ? a.length / 3 : 0; if (!n) return; g.computeBoundingBox(); const c = g.boundingBox.getCenter(new T.Vector3()), far = new Float32Array(n); for (let i = 0; i < n; i++) far[i] = Math.max(...[0, 1, 2].map(k => { const v = a[i * 3 + k]; return Math.hypot(p.getX(v) - c.x, p.getZ(v) - c.z, (p.getY(v) - c.y) * .5); })); const was = a.slice(); Array.from({length: n}, (_, i) => i).sort((x, y) => far[y] - far[x]).forEach((from, to) => { for (let k = 0; k < 3; k++) a[to * 3 + k] = was[from * 3 + k]; }); }
 // Many of the same, for woods and meadows.
-export function many(name, list, lod = 0, o = {}) { const g = new T.Group(), D = new T.Object3D(); mats(); for (const p of PARTS) { const q = M[name][p][Math.min(lod, M[name][p].length - 1)]; if (!q) continue; const m = new T.InstancedMesh(q, o[p] || MAT[p], Math.max(1, o.max || list.length)); list.forEach((e, i) => { D.position.set(e.x, e.y || 0, e.z); D.rotation.set(e.tilt || 0, e.turn || 0, 0); D.scale.set(e.s ?? 1, (e.s ?? 1) * (e.tall ?? 1), e.s ?? 1); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); m.count = list.length; m.castShadow = p !== 'glass' && !!o.shadow; m.receiveShadow = p !== 'glass'; if (list.length && !o.wide) m.computeBoundingSphere(); else m.frustumCulled = false; g.add(m); } return g; }
+export function many(name, list, lod = 0, o = {}) { const g = new T.Group(), D = new T.Object3D(); mats(); if (PHONE) list.sort((a, b) => b.z - a.z); for (const p of PARTS) { const q = M[name][p][Math.min(lod, M[name][p].length - 1)]; if (!q) continue; const m = new T.InstancedMesh(q, o[p] || MAT[p], Math.max(1, o.max || list.length)); list.forEach((e, i) => { D.position.set(e.x, e.y || 0, e.z); D.rotation.set(e.tilt || 0, e.turn || 0, 0); D.scale.set(e.s ?? 1, (e.s ?? 1) * (e.tall ?? 1), e.s ?? 1); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); m.count = list.length; m.castShadow = p !== 'glass' && !!o.shadow; m.receiveShadow = p !== 'glass'; if (list.length && !o.wide) m.computeBoundingSphere(); else m.frustumCulled = false; g.add(m); } return g; }
 // Changes how fine a still thing is drawn: 0 near, 1 and 2 far.
 export function relod(g, n) { if (g.userData.lod === n) return; g.userData.lod = n; const src = M[g.userData.model]; for (const m of g.children) if (src[m.name]) m.geometry = src[m.name][Math.min(n, src[m.name].length - 1)]; }
 export const have = name => !!M[name];
