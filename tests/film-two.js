@@ -26,7 +26,7 @@ const ACTOR = `window.film = (() => { const key = (type, code) => dispatchEvent(
   for (; n < most; n++) {
     await step(); const still = opt.only && n % (FPS * +(opt.every || 2)) !== 0; const pics = still ? null : await Promise.all(both.map((q, i) => q.evaluate(([d, W, H, t, c]) => film.shot(d, W, H, t, c), [1 / FPS, W, H, ...tags[i]])));
     if (pics) pics.forEach((s, i) => { const b = Buffer.from(s, 'base64'); if (tapes) tapes[i].put(b); else fs.writeFileSync(path.join(out, `${name}-${String(n / FPS).padStart(4, '0')}-${i}.jpg`), b); });
-    if (!tail && await A.evaluate(() => film.done) && await B.evaluate(() => film.done)) tail = n; if (tail && n - tail > FPS * (M.tail ?? 1.5)) break;
+    if (await A.evaluate(() => state === 'dead')) break; if (!tail && await A.evaluate(() => film.done) && await B.evaluate(() => film.done)) tail = n; if (tail && n - tail > FPS * (M.tail ?? 1.5)) break;
   }
   const facts = await Promise.all(both.map(q => q.evaluate(ask => ({mark: JSON.stringify([state, two.kits.map(b => [Math.round(b.p.x), b.p.hp])]), drifts: window.drifts || 0, ask: ask ? (0, eval)(ask) : ''}), M.ask || ''))); console.log(name, (n / FPS).toFixed(1) + ' s of film in', Math.round((Date.now() - t0) / 1000) + ' s', JSON.stringify(facts), bad.length ? 'ERRORS ' + bad.length : '');
   if (tapes) { await Promise.all(tapes.map(t => t.end())); await pair(raw, out, name); }
