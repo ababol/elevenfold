@@ -7,9 +7,9 @@ import {shared, solid} from './mat.js';
 import {still, figure, many, M} from './models.js';
 import {loadGlb, split} from './glb.js';
 import {flat, prepare} from './flat.js';
-import {makeChange} from './change.js';
+import {makeChange, makeEnding, settlePlain} from './change.js';
 import {rein} from './foes.js';
-import {poseRoller, poseGiant, calm as grazes, look as looksUp} from './crazy/crazy-moves.js'; // by Astra
+import {poseRoller, poseGiant} from './crazy/crazy-moves.js'; // by Astra
 const MIDDLE = -16, DROP = 6, CLEAR = 27, UP = new T.Vector3(0, 1, 0), v = new T.Vector3(), m4 = new T.Matrix4(), c1 = new T.Color();
 const hidden = o => { o.visible = false; };
 // How the storm of part 3 colours the hour (from Astra's pictures).
@@ -17,12 +17,12 @@ const STORM = {top: '#21172c', mid: '#281932', low: '#8f4038', cloud: '#603344',
 
 export async function loadThreshing() {
   const look = {kinds: {'glow*': 'ember', '*': 'enamel'}};
-  await loadGlb({'l2-disc': {url: 'plain/threshing-disc.glb', kinds: {'metal*': 'iron', '*': 'stone'}}, roller: {url: 'plain/barley-roller.glb', ...look}, giant: {url: 'plain/barley-giant.glb', ...look}, 'small-bull': {url: 'plain/barley-small.glb', ...look}});
-  prepare(M.roller); prepare(M.giant); prepare(M['small-bull']);
+  await loadGlb({'l2-disc': {url: 'plain/threshing-disc.glb', kinds: {'metal*': 'iron', '*': 'stone'}}, roller: {url: 'plain/barley-roller.glb', ...look}, giant: {url: 'plain/barley-giant.glb', ...look}});
+  prepare(M.roller); prepare(M.giant);
 }
 
 // fixed: things of the world that do not turn (the sky, the castle's wall, dust in the air).
-export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, camera, lights}) {
+export function makeThreshing({scene, halo, W, land, fixed, sun, sky, sky3, screen, camera, lights}) {
   /* ---------- the plain on its turntable ---------- */
   const table = new T.Group(); table.name = 'plain'; scene.add(table); for (const o of land) if (!o.isLight && !fixed.has(o) && o.parent === scene) table.add(o);
   const brook = new T.Mesh(new T.PlaneGeometry(1100, 4).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({color: '#2f8f92', roughness: 0.18, metalness: 0.35})); brook.position.set(175, -0.7, 6.5); brook.visible = false; brook.layers.set(1); table.add(brook);
@@ -38,7 +38,7 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
     // Where each thing of the plain stands, in metres from the middle of the level's own ground. Flat things may lie anywhere, high ones never in front of the stone.
     for (const o of table.children) { if ([W.ground, W.grass, W.water, W.canal.mesh, brook, field, front].includes(o)) continue; const one = o.children[0]; let at = null;
       if (o.position.lengthSq() > 0) at = o.position.clone(); else if (one?.isInstancedMesh && one.count === 1) { one.getMatrixAt(0, m4); at = new T.Vector3().setFromMatrixPosition(m4); } if (!at) continue;
-      const low = ['l2-road-plank', 'l2-road-stone', 'l2-road-mix', 'l2-channel', 'l2-channel-bridge'].includes(o.userData.model); things.push({o, at, low}); }
+      const low = ['l2-road-plank', 'l2-road-stone', 'l2-road-mix', 'l2-channel', 'l2-channel-bridge'].includes(o.userData.model); things.push({o, at, low, tree: o.userData.model?.startsWith('l2-tree'), y: o.position.y}); }
     for (const o of front.children) things.push({o, at: o.position, low: false, mine: true});
   }
   // Seen from the stone: is this place free for something high? Called with places on the turned plain.
@@ -48,11 +48,12 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
     for (const t of things) { const ax = t.mine ? t.at.x : t.at.x - fx, az = t.at.z - MIDDLE, x = ax * co + az * si, z = -ax * si + az * co + MIDDLE; t.o.visible = away ? Math.hypot(ax, az) < 210 && stands(x, z, t.low) : !t.mine && Math.abs(ax) < 120; }
   }
   /* ---------- the stone ---------- */
-  let change, disc = null, cogs = null, roller = null, old = null, giant = null, small = null, straps = null, eyeLight = null; // old: the bull he is while he has burst out of the wheel
+  const ending = makeEnding(scene, halo);
+  let change, disc = null, cogs = null, roller = null, old = null, giant = null, straps = null, eyeLight = null; // old: the bull he is while he has burst out of the wheel
   const build = () => {
     if (disc) return; const part = split('l2-disc', 'cogs'); disc = still('l2-disc', 0, {solid: skin()}); cogs = new T.Mesh(part.geometry, skin()); cogs.position.fromArray(part.at); cogs.castShadow = cogs.receiveShadow = true; disc.add(cogs); disc.traverse(o => o.layers.enable(1)); disc.visible = false; scene.add(disc);
     const body = name => { const f = flat(figure(name), M[name].solid); f.root.visible = false; scene.add(f.root); return f; };
-    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); small = body('small-bull'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
+    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
     change = makeChange(old, roller, giant, straps, eyeLight);
   };
   /* ---------- the storm of straw ---------- */
@@ -83,14 +84,14 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
 
   let mists = null, was = false; const shadow = {...pick(sun.shadow.camera)}; function pick(c) { return {left: c.left, right: c.right, top: c.top, bottom: c.bottom, far: c.far}; }
   const T3 = {
-    field: turn => field.userData.turn(turn), get figures() { return [roller, old, giant, small].filter(Boolean); },
+    field: turn => field.userData.turn(turn), get figures() { return [roller, old, giant].filter(Boolean); },
     keeps: (x, z) => { if (!stage.on || stage.lift <= 0.02) return true; const ax = x - X(stage.x), az = z - MIDDLE, co = Math.cos(stage.turn), si = Math.sin(stage.turn); return stands(ax * co + az * si, -ax * si + az * co + MIDDLE, false); }, // for the trees one can cut
     // Before anything else is drawn. Returns true while the stone is loose.
     set(dt) {
-      if (!stage.on) { if (was) { was = false; table.position.set(0, 0, 0); table.rotation.y = 0; brook.visible = field.visible = front.visible = straw.visible = glow.visible = funnel.visible = false; if (disc) { for (const o of [disc, roller.root, old.root, giant.root, ...straps]) hidden(o); eyeLight.intensity = 0; } W.grass.visible = true; Object.assign(sun.shadow.camera, shadow); sun.shadow.camera.updateProjectionMatrix(); for (const o of mists || []) o.visible = true; return 'over'; } return false; }
+      if (!stage.on) { if (was) { was = false; settlePlain(W,field,things,0); table.position.set(0, 0, 0); table.rotation.y = 0; brook.visible = field.visible = front.visible = straw.visible = glow.visible = funnel.visible = false; if (disc) { for (const o of [disc, roller.root, old.root, giant.root, ...straps]) hidden(o); eyeLight.intensity = 0; } W.grass.visible = true; Object.assign(sun.shadow.camera, shadow); sun.shadow.camera.updateProjectionMatrix(); for (const o of mists || []) o.visible = true; return 'over'; } return false; }
       if (!M.giant) return false; plant(); build(); was = true; const fx = X(stage.x), loose = stage.lift > 0.02; shared.uStageX.value = fx;
       table.rotation.y = stage.turn; table.position.set(fx, 0, MIDDLE).sub(v.set(fx, 0, MIDDLE).applyAxisAngle(UP, stage.turn)); table.position.y = -DROP * stage.lift;
-      front.position.x = fx; field.position.x = 0; front.visible = loose; field.visible = loose; W.grass.visible = !loose; disc.visible = loose; disc.position.set(fx, loose ? 0.03 : 0, 0); cogs.rotation.y -= stage.spin * 3 * dt; sort(fx);
+      front.position.x = fx; field.position.x = 0; front.visible = loose; field.visible = loose; W.grass.visible = !loose; disc.visible = loose; disc.position.set(fx, boss.mode === 'burst' ? 0.03 - 0.58 * smooth(2.9, 3.56, 4 - boss.t) : loose ? 0.03 : 0, 0); cogs.rotation.y -= stage.spin * 3 * dt; sort(fx); settlePlain(W,field,things,fx);
       Object.assign(sun.shadow.camera, loose ? {left: -40, right: 40, top: 34, bottom: -32, far: 170} : shadow); sun.shadow.camera.updateProjectionMatrix();
       return true;
     },
@@ -98,7 +99,7 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
     late(dt, time) {
       if (!was) return; const fx = X(stage.x), k = stage.storm, end = boss.mode === 'burst' ? smooth(0, 0.8, 4 - boss.t) : 0, loose = stage.lift > 0.02; if (loose) { W.canal.mesh.visible = W.water.visible = false; brook.visible = true; } else brook.visible = false;
       mists ||= (() => { const l = []; scene.traverse(o => { if (o.isMesh && o.material.uniforms?.c && o.geometry.parameters?.width > 20) l.push(o); }); return l; })(); for (const o of mists) o.visible = !loose;
-      straw.visible = k > 0.01 || end > 0; straw.position.x = glow.position.x = funnel.position.x = fx; straw.material.uniforms.k.value = Math.max(k, end * smooth(0, 0.7, boss.t)); straw.material.uniforms.burst.value = end;
+      straw.visible = k > 0.01; straw.position.x = glow.position.x = funnel.position.x = fx; straw.material.uniforms.k.value = k; straw.material.uniforms.burst.value = end;
       glow.visible = funnel.visible = k > 0.01; glow.position.set(fx, 5.4, -58); glow.material.color.setScalar(k); funnel.position.y = 13; funnel.position.z = -57; funnel.material.opacity = 0.32 * k;
       if (k > 0.001) { const u = sky3.u, n = sky3.now, mix = (a, b) => a.lerp(c1.set(b), k); for (const [w, h] of [[u.top, STORM.top], [u.mid, STORM.mid], [u.low, STORM.low], [u.cloud, STORM.cloud], [u.sunC, STORM.sunC]]) mix(w.value, h);
         mix(sun.color, STORM.sunC); sun.intensity = lerp(sun.intensity, STORM.sun, k); shared.uSunCol.value.lerp(c1.set(STORM.sunC).multiplyScalar(STORM.sun * 0.3), k); mix(sky.color, STORM.above); mix(sky.groundColor, STORM.below); sky.intensity = lerp(sky.intensity, STORM.power, k); mix(scene.fog.color, STORM.fog); mix(n.fog, STORM.fog); scene.fog.near = lerp(scene.fog.near, STORM.near, k); scene.fog.far = lerp(scene.fog.far, STORM.far, k);
@@ -109,8 +110,9 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
     // He himself, as roller or giant.
     boss(dt, time, behind, bull) {
       if (bull && M.giant && !disc) build();
-      if (change && change(boss, bull, behind, was, time)) { x0 = boss.x; travel = 0; return true; }
-      const b = boss; if (small) { const t = b.mode === 'burst' ? 1.1 - b.t : stage.after ? 9 : 0; small.root.visible = t > 0; if (t > 0) { small.root.position.set(X(stage.x) - 4, 0, -1.75); small.root.scale.setScalar(smooth(0, 0.7, t) * 1.05 + 0.01); if (small.born !== (small.born = true)) puff(at(X(stage.x) - 4, 0.6, -0.6), 40, 200); const close = Math.abs(X(p.x) - small.root.position.x) < 4 && b.mode === 'fallen'; small.up = Math.max(0, Math.min(1.6, (small.up || 0) + (close ? dt : -dt))); if (small.up > 0) looksUp(small.J, small.up); else grazes(small.J, time); } else small.born = false; }
+      const b = boss, exit = ending(b, giant, straps, eyeLight);
+      if (change && change(b, bull, behind, was, time)) { x0 = boss.x; travel = 0; return true; }
+      if (exit) { if (roller) roller.root.visible = old.root.visible = false; return true; }
       if (!was) return !!stage.after; if (b.mode === 'fallen') return true;
       const wheel = b.phase === 2, big = b.phase === 3; let facts = null; giant.root.visible = big; if (!wheel) roller.root.visible = old.root.visible = false;
       const went = b.x - x0; x0 = b.x; if (Math.abs(went) > 0.01) travel = Math.sign(went); else if (b.mode === 'idle') travel = 0;

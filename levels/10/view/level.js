@@ -8,7 +8,7 @@ import {loadGlb} from './glb.js';
 import {loadLand} from './world.js';
 import {loadBuildings, toneShared, vaneOf, BUILT} from './buildings.js';
 import {griffin, poseGriffin, beakOf} from './boss.js';
-import {changes, closeIn} from './change.js';
+import {changes, closeIn, frameBook, passBook} from './change.js';
 import {makeStage} from './stage.js';
 import {makePages} from './pages.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
@@ -55,6 +55,8 @@ export function createLevel(o) {
     living ||= born('boss'); paper ||= born('griffin-paper');
     living.root.visible = paper.root.visible = living.glow.visible = paper.glow.visible = false;
     change = changes(living, paper, behindRoad);
+    book = stage3.book(); book.halo = halo('#ffd59a', 7); book.halo.position.set(0, 2.4, 0.6);
+    book.root.add(book.halo); book.root.visible = false; scene.add(book.root);
   };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
@@ -72,18 +74,11 @@ export function createLevel(o) {
     const f = stage3.blade, e = T0.blade - b.t, out = smooth(0, 0.16, e) * smooth(0, 0.16, b.t), yaw = (b.to > b.from ? 1 : -1) * 1.36, back = 1.2 * (1 - out);
     f.root.visible = true; f.root.position.set(X(b.x) - Math.sin(yaw) * back, 0.1 * out, lerp(paper.deep, 0.1, out) - Math.cos(yaw) * back); f.root.scale.setScalar(1.5); f.root.rotation.set(0, yaw, 0.1 * out * Math.sin(now * 40)); f.lod(0); behindRoad(f.behind.value);
   }
-  // The way to the next floor: the great book comes up where it fell, and opens when it stands still.
-  function showBook(dt, now) {
-    if (gate && !book && stage3.ready) { book = stage3.book(); book.halo = halo('#ffd59a', 7); book.halo.position.set(0, 2.4, 0.6); book.root.add(book.halo); scene.add(book.root); } if (!book) return;
-    book.root.visible = !!gate && seen(gate.x, 160); if (!gate) { book.open = 0; book.born = undefined; return; }
-    book.open += ((gate.open ? 1 : 0) - book.open) * (1 - Math.exp(-dt * 2.2)); const up = clamp01((0.65 - boss.crumble) / 0.6); if (up < 1) book.born = now;
-    book.root.rotation.y = -0.12; book.root.position.set(X(gate.x) + 0.3 + (up < 1 ? Math.sin(now * 55) * 0.05 : 0), -9 * (1 - up) ** 2, -2.9); book.turn(book.open); book.halo.visible = book.open > 0.05; book.halo.scale.setScalar(6 * book.open);
-  }
 
   return {
-    boss(dt) { showGriffin(dt, now); showBook(dt, now); },
+    boss(dt) { showGriffin(dt, now); },
     // She goes past a silk page, a paper tower and the griffin on the near side, so that they never hide her.
-    depth: (o, z) => o !== p || z > 0.9 ? z : z + (pages.some(g => g.up < 0.7 && Math.abs(g.x - p.x) < 34) ? 0.8 : p.on?.pop ? -0.35 : pops.some(q => q.up > 0.3 && Math.abs(q.x - p.x) < 36) ? 0.55 : 0),
+    depth: (o, z) => o !== p ? z : gate ? passBook(z, gate) : z > 0.9 ? z : z + (pages.some(g => g.up < 0.7 && Math.abs(g.x - p.x) < 34) ? 0.8 : p.on?.pop ? -0.35 : pops.some(q => q.up > 0.3 && Math.abs(q.x - p.x) < 36) ? 0.55 : 0),
     dressed(slot, level) { if (slot.kind === 'hall') vane = vaneOf(slot, level); },
     things(dt, now) {
       const here = list => list.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; W.turn(dt, still ? 0 : now);
@@ -117,7 +112,7 @@ export function createLevel(o) {
     view(at, eye, dt, snap) {
       closeIn(at, boss);
       const far = gate ? Math.abs(gate.x - p.x) : 1e9, ease = r => snap ? 1 : 1 - Math.exp(-dt * r); eye.book = (eye.book ?? 0) + ((far > 120 && far < 700 ? 1 : 0) - (eye.book ?? 0)) * ease(1.6); eye.pull = (eye.pull ?? 0) + ((far < 520 ? T.MathUtils.clamp(X(gate.x - p.x) * 0.55, -8, 8) : 0) - (eye.pull ?? 0)) * ease(2.2);
-      return {cx: at.cx + eye.pull, cy: lerp(at.cy, 6.9 + eye.py * 0.25, eye.book), high: at.high, dist: Math.max(at.dist, lerp(at.dist, 34, eye.book))};
+      return frameBook({cx: at.cx + eye.pull, cy: lerp(at.cy, 6.9 + eye.py * 0.25, eye.book), high: at.high, dist: Math.max(at.dist, lerp(at.dist, 34, eye.book))}, gate);
     },
     water(dt) { W.wet(dt, focus.x); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); },

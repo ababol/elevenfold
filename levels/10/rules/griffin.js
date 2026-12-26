@@ -57,8 +57,8 @@ hitCore = function () {
   b.second = 0; b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); if (p.on?.boss) throwOff(); }); b.mode = b.phase === 2 ? 'turnHall' : 'lampsOut'; b.t = T[b.mode]; b.turn = 0; b.y = GROUND_Y; shed(); b.leaf = T.leaf[b.phase - 1]; b.call = T.calls[b.phase - 1]; for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); shots = shots.filter(s => !s.crane && !s.bossQuill);
 };
 bossFalls = function () {
-  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = 1.6; shed(); for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); for (const h of tears) h.shut = true; shots = shots.filter(s => !s.crane);
-  const x = Math.min(Math.max(boss.x + 190, p.x + 140), WORLD.max - 130), foot = x - 60; // the great book opens. foot: where the army stops
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = TUNE.boss.binding; shed(); for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); for (const h of tears) h.shut = true; shots = shots.filter(s => !s.crane && !s.bossQuill);
+  const x = clamp(boss.x, ARENA + 200, WORLD.max - 130), foot = x - 60; // the great book opens. foot: where the army stops
   gate = {x, y: GROUND_Y, foot, small: true, open: false}; buildLand(); chestLoot({x: x - 200, y: 120, q: BEST}); dropCoins(x - 180, 130, 12);
 };
 function slam() { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; for (const d of [-1, 1]) waves.push({x: boss.x + d * 46, from: boss.x, d, own: true}); burst(boss.x, 300, ['#fff2dd', '#a02b48', '#d9b25a'], 18, 170); }
@@ -122,7 +122,7 @@ stepBoss = function (dt) {
   if (!dt) { if (b.mode === 'blade') cutBy(); return; } // the other one of two players: only what touches them
   b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); if (b.second > 0 && (b.second -= dt) <= 0) { b.second = 0; b.shut = 0.8 - T.second; } b.slammed = Math.max(0, b.slammed - dt); b.swept = Math.max(0, b.swept - dt); b.quilled = Math.max(0, b.quilled - dt); b.t -= dt;
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; else if (Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 160, 312 - Math.random() * 110 * b.crumble / 1.6, ['#fff2dd', '#6b2140', '#d9b25a'], 4, 80); return;
+    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; return;
   }
   b.away = Math.abs(p.x - b.x) > 760 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Griffin lost sight of you'); return calmBoss(); }
   if (!['turnHall', 'lampsOut'].includes(b.mode) && (b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['louse'], ['louse', 'knight'], ['knight', 'knight', 'owl']][b.phase - 1]), clamp(b.x - b.face * (i ? 90 : 40), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff2dd', '#a02b48'], 14, 110); } }

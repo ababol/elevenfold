@@ -1,6 +1,7 @@
 // The same sockets carry both hides. Keep one local transform per joint
 // from the blow, never integrate a second simulation in the picture.
 import * as T from 'three';
+import {figure,M} from './models.js';
 import {X,Y,lerp as mix,smooth as e} from './kit.js';
 import * as lion from './wyrm.js';
 import * as coil from './eclipse.js';
@@ -148,8 +149,8 @@ function dawn(G,L,b,k,d) {
   G.root.visible=k<.755;
 }
 
-export function changes(scene,forms,behind,rings,camera,sky) {
-  let G,L,E,owner,old,d;
+export function changes(scene,forms,behind,rings,camera,sky,halo,seen) {
+  let G,L,E,owner,old,d,exit;
   function prepare(){
     if(G)return G;
     G=rig(dragon()); L=forms[2]=rig(lion.make()); E=forms[3]=rig(coil.make());
@@ -169,6 +170,7 @@ export function changes(scene,forms,behind,rings,camera,sky) {
     G.previewSpine=createSpine(T,34); G.previewTells=createTells();
     G.stations=Array.from({length:34},(_,i)=>G.body.J['b'+i]);
     scene.add(G.root,L.root,E.root);
+    exit=moonStair(E,scene,halo,behind,seen);
     return G;
   }
   function show(b){
@@ -180,6 +182,10 @@ export function changes(scene,forms,behind,rings,camera,sky) {
       E.J.arc0.scale.setScalar(1); E.J.arc1.scale.setScalar(1);
       G.light.color.copy(ice); skin3.value.setScalar(0);
       owner=null;
+    }
+    if(exit && exit(b)){
+      G.root.visible=L.root.visible=false;
+      return true;
     }
     if(!active)return false;
     prepare();
@@ -249,7 +255,14 @@ function flyRings(sets,L,camera,sky,b,k,d){
     r.visible=u.wind.value<1; s.root.visible=r.visible;
   }
 }
+const falling=()=>boss?.mode==='fallen' && gate && !gate.open;
+const fallTime=()=>1-boss.crumble/boss.fell;
 export function heavens(){
+  if(falling()){
+    morning.eclipse=1-e(.155,.744,fallTime());
+    morning.noon=0;
+    return true;
+  }
   if(boss?.mode!=='change')return false;
   const k=boss.change;
   morning.eclipse=boss.phase===3?e(.185,.55,k):0;
@@ -261,7 +274,7 @@ export function heavens(){
 // clear the skyline before the road is carried to the round map.
 export function skyline(W,dial,lotus) {
   const active=boss?.mode==='change', day=boss?.phase===2,k=boss?.change;
-  const sink=active&&!day?e(.125,.539,k):0;
+  const sink=falling()?1-e(.52,.92,fallTime()):active&&!day?e(.125,.539,k):0;
   const down=active&&day?1-e(.55,.885,k):sink;
   if(lotus)lotus.position.y=-1.9*down;
   if(dial?.root.visible)dial.root.position.y-=58*down;
@@ -270,7 +283,7 @@ export function skyline(W,dial,lotus) {
     if(m.far===110) {
       const t=active&&day?e(.204+.066*m.seed,.795+.074*m.seed,k):+!!other.noon;
       m.g.rotation.z=PI*t;
-      m.y=mix(m.turn3,(other.hold?21:13.5)-m.turn3*.4,t)+sink*43;
+      m.y=mix(m.turn3,(other.hold?21:13.5)-m.turn3*.4,t)+sink*(falling()?-36:43);
     } else m.y=m.turn3-55*sink;
   }
 }
@@ -307,6 +320,12 @@ export function installSky(mat) {
 }
 export function skyPath(u,light){
   skyCue.value.setScalar(0);
+  if(falling()){
+    const t=1-e(.11,.602,fallTime());
+    u.sunD.value.lerp(sunDir.set(0,-.21,-1).normalize(),t).normalize();
+    light.lerp(sunDir.set(.45,.62,.65).normalize(),t).normalize();
+    return true;
+  }
   if(boss?.mode!=='change')return false;
   const k=boss.change;
   if(boss.phase===2)skyCue.value.set(k,ray.x,ray.y,0);
@@ -468,9 +487,17 @@ function eclipse(L,E,b,k,d) {
 // reserved for the bent road. Leave the actual planet camera alone.
 export function lens(camera,actors){
   skyLens.value.set(0,0);
-  if(boss?.mode!=='change'||boss.phase!==3||other.globe)return;
-  const k=boss.change, t=e(.185,.55,k), P=camera.projectionMatrix.elements;
+  if((boss?.mode!=='change'&&!falling())||boss.phase!==3||other.globe)return;
+  const k=boss.change, t=falling()?1-e(.51,.875,fallTime()):e(.185,.55,k);
+  const P=camera.projectionMatrix.elements;
   skyLens.value.set(1/mix(1,1.6*max(1,camera.aspect)*P[0],t),1/mix(1,1.6*P[5],t));
+  if(falling()){
+    for(const animal of beasts){
+      const a=actors.get(animal);
+      if(a?.used)a.root.position.x+=t*(animal.x<gate.foot?-29:29);
+    }
+    return;
+  }
   for(const u of units){
     const a=actors.get(u);
     if(!a?.used)continue;
@@ -482,6 +509,14 @@ export function lens(camera,actors){
   }
 }
 export function frameChange(at) {
+  if(falling()){
+    const k=fallTime(), hold=1-e(.77,1,k);
+    at.high*=e(.51,.845,k);
+    at.cx=mix(at.cx,X(gate.x)-1.9,hold);
+    at.cy=mix(at.cy,4.54,hold);
+    at.dist=mix(at.dist,25,hold);
+    return at;
+  }
   if(boss?.mode!=='change')return at;
   const k=boss.change;
   if(boss.phase===3) {
@@ -497,7 +532,7 @@ export function frameChange(at) {
 }
 
 export function raiseGlobe(W,shine){
-  const k=boss?.mode==='change'?e(.55,.728,boss.change):1;
+  const k=falling()?1-e(.314,.51,fallTime()):boss?.mode==='change'?e(.55,.728,boss.change):1;
   W.spokes.position.y=-9*(1-k);
   W.canal.uniforms.style.value.x=shine*(1-.94*k);
 }
@@ -518,4 +553,222 @@ function preview(G,b){
   G.spine=G.previewSpine;G.tells=G.previewTells;
   poseDragon(G,ghost,0,0);
   G.spine=spine;G.tells=tells;
+}
+
+// The last moon. Bind the existing gate to the same 51 stations as the
+// serpent. Two weights per vertex keep the chased lines on the rim intact.
+// The seventeen treads are separate rigid islands in the GLB.
+function bindMoon(){
+  const m=M['way-out'];
+  if(m.moon)return m.moon;
+  const ring=[],steps=[];
+  function joint(name,x,y,z){
+    const world=[x,y,z], index=m.joints.length;
+    m.joints.push({name,world,at:world,parent:null});
+    return {name,index,at:new T.Vector3(x,y,z)};
+  }
+  for(let i=0;i<=50;i++){
+    const a=3.11-4.22*i/50, r=3.22+.6*Math.pow(abs(i/25-1),2);
+    ring.push(joint('rim'+i,-.34+r*sin(a),4.2-r*cos(a),-1.94));
+  }
+  for(let i=0;i<17;i++) steps.push(joint('rise'+i,-4.03+i*.36,.14+i*.273,.62-.0103*i*i));
+  const pier=joint('quay',-2.59,.16,-1.52);
+  for(const g of m.solid){
+    const {position:p,skinIndex:s,skinWeight:w}=g.attributes;
+    for(let i=0;i<p.count;i++){
+      const tag=m.joints[s.getX(i)].name;
+      if(tag.startsWith('stair')) s.setX(i,steps[Math.round((p.getY(i)-.14)/.273)].index);
+      else if(tag.startsWith('crescent')){
+        const u=max(0,min(49.9999,(3.11-Math.atan2(p.getX(i)+.34,4.2-p.getY(i)))*50/4.22));
+        const j=Math.floor(u),weight=Math.round(255*(u-j));
+        s.setXY(i,ring[j].index,ring[j+1].index);
+        w.array[i*4]=255-weight;w.array[i*4+1]=weight;
+      } else s.setX(i,pier.index);
+    }
+    s.needsUpdate=w.needsUpdate=true;
+  }
+  return m.moon={ring,steps,pier};
+}
+
+function moonStair(E,scene,halo,behind,seen){
+  const {ring,steps,pier}=bindMoon(), F=figure('way-out'), root=F.root;
+  for(const a of [...ring,...steps,pier]) a.bone=F.J[a.name];
+  for(const m of F.meshes)m.material.defines={...m.material.defines,STRAIGHT:1};
+  const light=halo('#ffe2b0',9), sun=new T.Vector3(), origin=root.position;
+  light.position.set(1.7,6,-2.4);root.add(light);scene.add(root);root.visible=false;
+  const silver={value:0}, H=E.head.root, J=E.J;
+  for(const f of E.parts){
+    if(f===E.shed)continue;
+    const m=f.mesh.material,before=m.onBeforeCompile;
+    const u=f===E.head?'0.':f===E.tail?'1.':'clamp(-vP.z/54.05,0.,1.)';
+    m.onBeforeCompile=(s,r)=>{
+      before(s,r);s.uniforms.uSilver=silver;
+      s.fragmentShader='uniform float uSilver;\n'+s.fragmentShader.replace('if (crack > 0.)',`
+        float frost=smoothstep(.285,.418,uSilver-.406*(1.-${u}));
+        if(frost>0. && ki!=13){
+          float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+          vec3 enamel=vec3(.19,.42,.68)*(.64+.55*normal.y)+vec3(.68,.95,1.)*edge;
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,enamel,frost);
+          gl_FragColor.rgb+=vec3(1.,.55,.14)*frost*(1.-frost)*2.;
+        }
+        if (crack > 0.)`);
+    };
+    m.customProgramCacheKey=()=> 'eclipseMoon'+u;
+  }
+  let owner,anchor,side,complete=false;
+  const line=E.line;
+  function capture(b){
+    if(E.owner!==b){
+      orbit.x=b.x;orbit.y=b.y;orbit.wind=b.wind||-b.face;
+      E.owner=null;coil.pose(E,orbit,0,0);
+    }
+    // Preserve the struck silhouette in the planet camera's frame, even
+    // across a lap or a change of player, then settle on the fixed site.
+    save(E);owner=b;side=E.d;
+    anchor=origin.x+(other.globe?E.cx-X(p.x):0);
+    for(const f of E.parts)f.initialReveal=f.reveal.value;
+    sun.copy(J.sun.position).multiply(H.scale).applyQuaternion(H.quaternion).add(H.position);
+    sun.x-=anchor;
+  }
+  // Bring the whole coil into view. The tail sweeps under the muzzle,
+  // then the neck settles to the upper horn as the earth flattens.
+  function bow(k){
+    const dx=origin.x-anchor, nod=hump(.015,.142,.332,k);
+    const meet=e(.242,.503,k),width=1+.64*(1-meet);
+    const lift=hump(.065,.25,.455,k),reach=hump(.045,.246,.452,k);
+    for(let i=0;i<=50;i++){
+      const a=line[i],o=a.bone,t=o.userData.struck,u=i/50;
+      const bend=e(.07+.053*u,.51-.13*u,k),at=ring[i].at;
+      a.p.copy(t.p);a.p.x+=dx;
+      a.p.y-=nod*(1-e(0,.27,u))*.84;
+      v.set(at.x*width,4.2+(at.y-4.2)*width+.84*(1-meet),at.z).add(origin);
+      a.p.lerp(v,bend);
+      a.p.y+=lift*4.7*sin(PI*u);
+      a.p.x+=side*reach*1.62*sin(PI*u);
+      // A left-hand coil turns through depth to face the fixed stair.
+      if(side<0)a.p.z-=6.4*sin(PI*u)*reach;
+      o.position.copy(a.p);
+    }
+    for(let i=0;i<=50;i++){
+      const a=line[i],o=a.bone,u=i/50,lock=e(.05,.313,k);
+      v.subVectors(line[max(0,i-1)].p,line[min(i+1,50)].p).normalize();
+      vertical.set(side*v.y,-side*v.x,0).normalize();lateral.crossVectors(vertical,v);
+      q.setFromRotationMatrix(frame.makeBasis(lateral,vertical,v));
+      if(side<0)q.multiply(yaw.setFromAxisAngle(pivot.set(0,0,1),PI*e(.11,.454,k)));
+      a.q.copy(o.quaternion).slerp(q,lock);o.quaternion.copy(a.q);
+      const front=k-.406*(1-u), close=e(.374,.518,front);
+      o.scale.lerp(v.set(.81,.81,.29),e(.15,.43,k));
+      size(o,1-.997*close);
+    }
+    H.position.copy(line[0].p);
+    H.rotateX(.43*nod);
+    yaw.setFromAxisAngle(axis,-PI/2);H.quaternion.slerp(yaw,e(.123,.489,k));
+    size(H,(1-.34*e(.13,.5,k))*(1-.996*e(.668,.866,k)));
+    J.jaw.rotation.x=mix(J.jaw.rotation.x,-.16,e(.015,.193,k));
+    J.eyeL.scale.y=J.eyeR.scale.y=max(.014,J.eyeL.scale.y*(1-e(.065,.21,k)));
+    size(J.arc0,1-e(.58,.8,k));size(J.arc1,1-e(.62,.834,k));
+    size(J.wound,1-e(.04,.23,k));size(J.gullet,1-e(.04,.194,k));
+  }
+  // Carry sockets with the spine, preserving the struck hinge offsets at
+  // the start. Only the ray leaves the socket, travelling with its tread.
+  function socket(o,s,k){
+    const u=min(49.9999,s*50/54.05),i=Math.floor(u),a=line[i],b=line[i+1];
+    const t=e(.025,.24,k);
+    v.lerpVectors(a.bone.userData.struck.p,b.bone.userData.struck.p,u-i);
+    o.position.sub(v).multiplyScalar(1-t);
+    o.position.add(v.lerpVectors(a.p,b.p,u-i));
+    o.quaternion.slerp(q.slerpQuaternions(a.q,b.q,u-i),t);
+  }
+  // Pull the smallest apical fins down behind the jaw so the dark disc
+  // remains legible between the last two moving steps.
+  function tread(j,o,k){
+    const a=steps[j],r=a.bone,age=k-.353-.0248*j;
+    const turn=e(0,.169,age), bloom=e(.023,.132,age);
+    r.position.copy(o.position).sub(origin).lerp(a.at,turn);
+    r.position.y+=(.38+.48*sin(PI*j/16))*sin(PI*turn)-.047*hump(.117,.168,.218,age);
+    r.position.z+=1.43*sin(PI*turn);
+    r.rotation.z=(1-turn)*1.34;
+    r.scale.set(max(.0001,bloom),max(.0001,turn),max(.0001,bloom));
+    if(j>0&&j<16){
+      o.position.copy(r.position).add(origin);
+      o.rotateX(2.26*turn);
+      o.scale.x*=1+.64*turn;
+      size(o,1-e(.029,.133,age));
+    }
+  }
+  function stairs(k){
+    const end=E.tail.root;
+    socket(end,54.05,k);size(end,1-e(.27,.477,k));end.visible=k<.477;
+    for(const f of E.feet){
+      socket(f.leg,f.s,k);const tuck=e(.12,.38,k-f.s*.002);
+      f.leg.rotateX(tuck*1.6);size(f.leg,1-tuck);
+    }
+    E.legs.root.visible=k<.47;
+    const base= pier.bone, plant=e(.341,.506,k);
+    base.position.copy(end.position).sub(origin).lerp(pier.at,plant);
+    base.scale.setScalar(max(.0001,plant));
+    tread(0,end,k);
+    for(let i=0;i<15;i++){
+      const a=E.bands[i],age=k-.0248*(15-i);
+      socket(a.eye,a.s,k);socket(a.door,a.s,k);socket(a.ray,a.s,k);
+      size(a.eye,1-e(.06,.262,age));size(a.door,1-e(.278,.438,age));
+      const crown=1-e(0,6,i);
+      a.ray.rotateX((1.06-.7*crown)*e(.218,.395,age));
+      size(a.ray,(1-(.24+.44*e(5,14,i))*e(.115,.36,k))*(1-.64*crown*e(.41,.669,k)));
+      tread(15-i,a.ray,k);
+    }
+    E.crown.root.visible=k<.862;
+    tread(16,H,k);
+    // Fold all of the still unmade arc inside the advancing silver edge.
+    const tip=50*(1-e(.358,.828,k));
+    const j=min(49,Math.floor(tip));
+    pivot.lerpVectors(ring[j].at,ring[j+1].at,tip-j);
+    for(let i=0;i<=50;i++){
+      const a=ring[i],grow=e(-1,5,i-tip+5*e(.815,.87,k));
+      a.bone.position.copy(pivot).lerp(a.at,grow);
+      a.bone.scale.setScalar(max(.0001,grow));
+    }
+    E.body.root.visible=k<.924;
+  }
+  function roll(k){
+    const path=e(.399,.888,k), a=path*1.29;
+    v.set(2.34*sin(a)-1.11,4.89+1.89*cos(a),.9-1.36*path).add(origin);
+    v.lerp(pivot.copy(light.position).add(origin),e(.742,.941,k));
+    pivot.copy(sun);pivot.x+=origin.x;
+    v.lerp(pivot,1-e(.059,.409,k));
+    v.y+=.57*hump(.072,.203,.389,k);
+    J.sun.position.copy(v).sub(H.position).applyQuaternion(q.copy(H.quaternion).invert()).divide(H.scale);
+    J.sun.scale.setScalar(max(.0001,mix(J.sun.userData.struck.s.x,1.16,e(.11,.506,k))*(1-e(.865,.983,k))/H.scale.x));
+    E.head.hot.value=-e(.768,.917,k);
+  }
+  return b=>{
+    const on=b.mode==='fallen'&&gate;
+    if(owner&&(!on||b!==owner||gate.open)){
+      restore(E);E.root.visible=E.shed.root.visible=false;E.owner=null;owner=null;silver.value=0;
+      E.head.hot.value=0;
+    }
+    if(!on){root.visible=false;morning.k=0;return false;}
+    const k=gate.open?1:fallTime();
+    morning.k=e(.682,1,k);
+    origin.set(X(gate.foot)+4.33,Y(floorAt(gate.foot)),0);
+    root.visible=gate.open?seen(gate.x,120):k>.341;
+    light.visible=k>.803;
+    light.scale.setScalar(.01+9*e(.803,.977,k)+1.2*hump(.843,.928,1,k));
+    if(gate.open){
+      E.root.visible=false;window.BODY=null;
+      if(complete)return true;
+      complete=true;
+      for(const a of ring){a.bone.position.copy(a.at);a.bone.scale.setScalar(1);}
+      for(const a of steps){a.bone.position.copy(a.at);a.bone.scale.setScalar(1);a.bone.rotation.z=0;}
+      pier.bone.position.copy(pier.at);pier.bone.scale.setScalar(1);
+      return true;
+    }
+    complete=false;
+    if(!owner)capture(b);
+    restore(E);surface(E,b,behind,E.damage*(1-e(.02,.3,k)));
+    for(const f of E.parts)f.reveal.value=f.initialReveal*(1-e(.03,.257,k));
+    E.shed.root.visible=false;window.BODY=E;silver.value=k;
+    bow(k);stairs(k);roll(k);
+    return true;
+  };
 }

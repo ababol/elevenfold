@@ -6,7 +6,7 @@ import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {S, X, lerp, clamp01, smooth} from './kit.js';
 import {shared} from './mat.js';
-import {changes, ascent, lakeMist} from './change.js';
+import {changes, ascent, lakeMist, castings, makeExit} from './change.js';
 import {sawMotion} from './saw-motion.js';
 import {spiderMotion} from './spider-motion.js';
 const {PI, sin, cos, min, max, abs, exp, hypot, atan2, acos, sqrt} = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), V = (...a) => new T.Vector3(...a), UP = V(0, 1, 0), Z = V(0, 0, 1), Y1 = V(0, 1, 0), Q = new T.Quaternion(), Q2 = new T.Quaternion(), A = V(), B = V();
@@ -133,12 +133,12 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
   const mid = b => clamp(Math.round((X(b.x) - FROM) / PITCH), 1, COUNT - 1), round3 = mid;
 
   /* ---------- part three: your raft, the rails under the vault, the spider ---------- */
+  castings(M['boss-spider'],false); castings(M['way-out'],true);
   const deck = figure('boss-hoist'), spider = inked('boss-spider'), high = new T.Group(), cables = [0, 1, 2, 3].map(() => rod(0.062)), rails = [-10.6, -6.6, 6.6, 10.6].map(x => { const g = new T.Group(); for (const y of [0, 0.62]) { const m = new T.Mesh(new T.BoxGeometry(0.7, 0.16, 90), rail3); m.position.set(0, y, -28); g.add(m); } const w = new T.Mesh(new T.BoxGeometry(0.26, 0.62, 90), rail3); w.position.set(0, 0.31, -28); g.add(w); g.userData.x = x; high.add(g); return g; });
   const logs3 = [-1, 1].map(side => { const g = still('boss-timber'), c = twin(0.06); return {g, c, side}; }), ram = {g: still('boss-timber'), c: twin(0.06)}; for (const l of [...logs3, ram]) { l.g.visible = false; scene.add(l.g); } deck.root.visible = high.visible = false; scene.add(deck.root, high, ...cables); show(false, ...cables); const slings = twin(0.08);
   const shade = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}}, vertexShader: PLAIN, fragmentShader: 'uniform float k;varying vec2 u;void main(){float d=length(u-.5)*2.;gl_FragColor=vec4(.03,.01,.05,k*smoothstep(1.,.35,d));}'})); shade.position.y = 0.04; shade.visible = false; scene.add(shade); // the shadow of the claw on the planks
   const far = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({map: picture, color: picture ? '#ffffff' : '#263a86', fog: false})); far.layers.set(1); far.renderOrder = -5; far.frustumCulled = false; far.visible = false; scene.add(far); far.scale.set(2 * 640 * Math.tan(25 * PI / 180) * 16 / 9, 2 * 640 * Math.tan(25 * PI / 180), 1);
   const curtain = new T.Mesh(new T.PlaneGeometry(130, 90), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, d: {value: 0}, c: {value: new T.Color('#4a50a0')}}, vertexShader: PLAIN, fragmentShader: `uniform float k,d;uniform vec3 c;varying vec2 u;${NOISE}${lakeMist}void main(){if(rise>0.){gl_FragColor=banks(u,k);return;}vec2 p=u*vec2(9.,14.);p.y+=d;float f=n(p*.5)*.55+n(p*1.3+7.)*.3+n(p*3.1)*.15;gl_FragColor=vec4(c*(.45+1.*f),smoothstep(1.02-k*1.25,1.35-k*1.25,f+.35));}`})); curtain.renderOrder = 6; curtain.layers.set(1); curtain.visible = false; scene.add(curtain);
-  const wave = new T.Mesh(new T.RingGeometry(0.62, 1, 90, 1).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {k: {value: 0}}, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float k;varying vec3 v;${NOISE}void main(){float r=length(v.xz),a=atan(v.z,v.x);float f=smoothstep(.62,.93,r)*smoothstep(1.,.96,r);float q=.55+.6*n(vec2(a*14.,r*9.-k*6.));gl_FragColor=vec4(vec3(.62,1.15,1.35)*q,f*(1.-k*k)*1.2);}`})); wave.visible = false; wave.layers.set(1); scene.add(wave);
   const key3 = ownLamp('#ff7a30', 16); key3.layers.enable(1); scene.add(key3);
   let sink = 0, top3 = false; // how far the land lies below
   const change = changes(crown,saw,spider,sawRopes,slings,span,key3);
@@ -206,8 +206,17 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
     const up = i < 4 ? -.66 : -1.24, lo = i < 4 ? .33 : -.72;
     pose(i, s * up, s * lo, tip, falling ? fold : 0, size, s * flail);
   }
+  const exit=makeExit(scene,figure('way-out'),halo,spider,key3,aim,rest);
+  const breath={mode:'breath',flash:0,x:0,t:0}, freshPose={direct:true};
+  spiderMotion(breath,0,0,freshPose);
   function showSpider(golem, b, now, dt) {
-    const m = spiderMotion(b, now, dt, life3), o = m.body, bx = X(b.x), up = b.aloft, root = spider.root, R = Math.random; root.visible = !m.gone && !(b.mode === 'fallen' && up <= 0); 
+    const fallen=b.mode==='fallen', t=gate?.open ? TUNE.boss.fall : TUNE.boss.fall-b.crumble;
+    // Keep the last displayed contacts even for a parry and kill in
+    // one step. A fresh view reconstructs the breath at the hit.
+    if (!fallen) life3.owner=b;
+    else breath.t=b.t+t;
+    const start=fallen && (life3.owner===b ? life3.pose : spiderMotion(breath,0,0,freshPose));
+    const m = fallen ? exit.lower(b,start) : spiderMotion(b, now, dt, life3), o = m.body, bx = X(b.x), up = b.aloft, root = spider.root, R = Math.random; root.visible = !m.gone;
     root.position.set(bx + o.x, o.y, o.z); root.rotation.set(o.rx, o.ry, o.rz, 'YXZ'); root.updateMatrixWorld(true); world.copy(root.quaternion);
     if (root.visible) {
       for (let i = 0; i < 8; i++) {
@@ -215,23 +224,25 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
         const turn = g.turn || 0, flail = m.limp * (1.14 + 1.28 * sin(13 * now + i * 2.4));
         // Blade ends are (+/-.2357,-2.3064) in the wrist frame.
         const L = i < 6 ? 0 : 2.30639982 * cos(.46 * g.open) - .23566128 * sin(.46 * g.open);
-        const z = i < 4 ? -5.2 - (i < 2 ? 1 : 0) : i < 6 ? -3.1 : g.z;
+        const z = fallen && i<4 ? g.z : i < 4 ? -5.2 - (i < 2 ? 1 : 0) : i < 6 ? -3.1 : g.z;
         reach(i, bx + g.x - L * sin(turn), g.y + L * cos(turn), z, turn, m.fold[i], m.limp > 0, flail);
+        if (fallen) exit.fold(i,upper,lower,knee,link);
         if (i >= 6) {
           J['bladeA' + i].rotation.z = -.46 * g.open;
           J['bladeB' + i].rotation.z = .46 * g.open;
         }
       }
       if (b.mode==='hoist') change.unfold(TUNE.boss.hoist-b.t);
-      const doors = max(b.doors, m.doors || 0, m.limp); J.doorL.rotation.y = 2.19 * doors + 0.12; J.doorR.rotation.y = -J.doorL.rotation.y; J.fire.scale.set(1, (0.25 + 0.95 * doors + 0.06 * sin(now * 21) + 1.6 * m.limp) * m.fire, 1); J.fire.rotation.z = 0.12 * sin(now * 7) - o.rz * 0.5; J.fire.getWorldPosition(A); key3.position.set(A.x, A.y - 0.4, A.z + 3.4); key3.intensity = 18 + 46 * doors; if (b.mode!=='hoist' && R() < 0.35 + doors * 0.6) dust.add({x: A.x + (R() - 0.5) * 1.6, y: A.y + 1, z: A.z, vx: (R() - 0.5) * 2, vy: 3 + R() * 3, g: -2, life: 0.5 + R() * 0.7, w: 0.025, l: 2.6, c: '#ff7a20', hot: 3.4});
+      const doors = max(b.doors, m.doors || 0, m.limp); J.doorL.rotation.y = 2.19 * doors + 0.12; J.doorR.rotation.y = -J.doorL.rotation.y; J.fire.scale.set(1, (0.25 + 0.95 * doors + 0.06 * sin(now * 21) + 1.6 * m.limp) * m.fire, 1); J.fire.rotation.z = 0.12 * sin(now * 7) - o.rz * 0.5; J.fire.getWorldPosition(A); key3.position.set(A.x, A.y - 0.4, A.z + 3.4); key3.intensity = 18 + 46 * doors; if (!fallen && b.mode!=='hoist' && R() < 0.35 + doors * 0.6) dust.add({x: A.x + (R() - 0.5) * 1.6, y: A.y + 1, z: A.z, vx: (R() - 0.5) * 2, vy: 3 + R() * 3, g: -2, life: 0.5 + R() * 0.7, w: 0.025, l: 2.6, c: '#ff7a20', hot: 3.4});
+      if (fallen) exit.boiler();
       golem.fireAt?.copy(A);
     } else key3.intensity = 0;
     // your raft hangs on four cables
     deck.root.visible = true;
     const j = !calmly && up > 0 ? m.deck * smooth(0, .3, up) : 0;
-    const hung = up > 0 && !(b.mode === 'fallen' && b.crumble < .2);
+    const hung = up > 0;
     deck.root.position.set(bx, 0, 0); deck.root.rotation.z = j;
-    const pull = b.mode === 'hoist' ? smooth(.1,.8,TUNE.boss.hoist-b.t) : 1;
+    const pull = fallen ? 1-smooth(2.62,3.69,t) : b.mode === 'hoist' ? smooth(.1,.8,TUNE.boss.hoist-b.t) : 1;
     if (b.mode==='hoist') deck.root.position.y = -1.35*(1-smooth(0,.41,TUNE.boss.hoist-b.t));
     for (let i = 0; i < 4; i++) {
       const hook = deck.J['hook' + i], s = i % 2 ? 1 : -1;
@@ -242,8 +253,8 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
       if (hung) span(cables[i], link.set(e.x + s * (i < 2 ? -1 : 2), 30, e.z), e);
     }
     const beams = smooth(0.32, 0.62, up); high.visible = up > 0.3 && beams > 0; high.position.x = bx; for (const g of rails) g.position.set(g.userData.x, 15.35 + (1 - beams) * 16, 0);
-    change.suspend(up,beams);
-    const come = b.mode === 'fallen' ? smooth(0.5, 1, up) : smooth(0.35, 0.9, up); for (const l of logs3) { const x = X(hangX(l)), y = (CRANE.low + CRANE.log) * S + (1 - come) * 17, sway = calmly ? 0 : 0.012 * sin(now * 1.3 + l.side); l.g.visible = come > 0.02; show(come > 0.02, ...l.c); l.g.position.set(x, y, 0.6); l.g.rotation.set(0, 0.6, sway * come); for (let q=-1;q<=1;q+=2) span(l.c[(q + 1) / 2], B.set(x + q * 0.22, y - 0.1, 0.6), link.set(x + q * 0.5, 32, -0.6)); }
+    change.suspend(fallen?0:up,beams);
+    const come = fallen ? 1-smooth(.39,1.58,t) : smooth(0.35, 0.9, up); for (const l of logs3) { const x = X(hangX(l)), y = (CRANE.low + CRANE.log) * S + (1 - come) * 17, sway = calmly ? 0 : 0.012 * sin(now * 1.3 + l.side); l.g.visible = come > 0.02; show(come > 0.02, ...l.c); l.g.position.set(x, y, 0.6); l.g.rotation.set(0, 0.6, sway * come); for (let q=-1;q<=1;q+=2) span(l.c[(q + 1) / 2], B.set(x + q * 0.22, y - 0.1, 0.6), link.set(x + q * 0.5, 32, -0.6)); }
     // Haul against the two lines until release. From there ramAt owns
     // the entire arc, including the passage through the player's lane.
     const r = b.ram;
@@ -253,7 +264,7 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
       ram.at.y = b.mode === 'swingWarn' ? m.ramY : r.y * S;
       ram.at.side = r.side;
       ram.out = 0;
-    } else ram.out = (ram.out || 0) + dt;
+    } else ram.out = fallen ? TUNE.boss.breath-b.t : (ram.out || 0) + dt;
     ram.g.visible = !!ram.at && ram.out < 1.1;
     show(ram.g.visible, ...ram.c);
     if (ram.g.visible) {
@@ -268,7 +279,6 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
     // the claw's shadow grows under it as it is raised, and stands still when the blow is certain
     const c = b.claw, warn = b.mode === 'punchWarn' ? clamp01((1 - b.t / TUNE.boss.punchWarn) * 1.5) : 0; shade.material.uniforms.k.value = 0.62 * warn; shade.visible = warn > 0.02; shade.position.x = X(c.x); shade.scale.set(3.4 - 0.9 * warn, 1, 3);
     if (b.mode !== lastMode) { if (b.mode === 'punch') { dust.burst(46, X(c.x), 0.3, 1, 8, ['#e8c49a', '#ffb060'], 1.3); } if (b.mode === 'idle' && lastMode === 'sweep') dust.burst(40, bx, 1, 1.5, 8); }
-    if (b.mode === 'fallen') { const k = TUNE.boss.fall - b.crumble, w = clamp01((k - 1.7) / 1.3); wave.visible = k > 1.7 && w < 1; wave.material.uniforms.k.value = w; const e = 6 + 60 * (1 - (1 - w) ** 2); wave.position.set(bx, -112, -300); wave.scale.set(e, 1, e); } else wave.visible = false;
   }
 
   /* ---------- the way up and down ---------- */
@@ -282,9 +292,9 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
     return up;
   }
   const NIGHT = {sun: new T.Color('#8fd2ff'), top: new T.Color('#7fa6f2'), low: new T.Color('#8a72c8'), fog: new T.Color('#414790'), dir: V(-0.5, 0.72, 0.48).normalize()};
-  return {dust, figures: [[crown, 9, 9], [saw, 0, 11], [spider, 0, 15]], get sink() { return sink; }, get high() { return top3; }, rig: {crown, saw, spider, deck, rafts, logs3, ram, reach, pose},
+  return {dust, exit, figures: [[crown, 9, 9], [saw, 0, 11], [spider, 0, 15]], get sink() { return sink; }, get high() { return top3; }, rig: {crown, saw, spider, deck, rafts, logs3, ram, reach, pose},
     // before everything else of the picture
-    begin(camera, b) { return lift(camera, b); },
+    begin(camera, b) { exit.reset(); return lift(camera, b); },
     light(n, b) { const k = b.phase === 3 ? smooth(0.2, 0.6, b.aloft || 0) : 0; if (!k) return; n.sun.lerp(NIGHT.sun, k); n.light.lerp(NIGHT.dir, k).normalize(); n.strength = lerp(n.strength, 3.4, k); n.hemi[0].lerp(NIGHT.top, k); n.hemi[1].lerp(NIGHT.low, k); n.power = lerp(n.power, 1.7, k); n.fog.lerp(NIGHT.fog, k); n.exposure = lerp(n.exposure, 1.05, k); },
     // floor under someone at x (px): the rafts bob
     floor(x) { if (!road.on || sink > 0 || boss.phase !== 2) return 0; const r = rafts.find(r => abs(X(x) - r.x) < PITCH / 2); return r ? r.up + Math.tan(r.tilt) * (X(x) - r.x) : 0; },
@@ -305,7 +315,7 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
       return truckPose; },
     update(golem, b, now, dt) {
       now3 = now; dt = min(dt, 0.1); const two = b.phase === 2 && !!b.saw, three = b.phase === 3 && !!b.claw;
-      if (deck.root.visible && !three) { life3 = {}; key3.intensity = 0; show(false, deck.root, spider.root, high, shade, wave, ram.g, ...cables, ...slings, ...ram.c, ...logs3.flatMap(l => [l.g, ...l.c])); ram.at = null; }
+      if (deck.root.visible && !three) { life3 = {}; key3.intensity = 0; show(false, deck.root, spider.root, high, shade, ram.g, ...cables, ...slings, ...ram.c, ...logs3.flatMap(l => [l.g, ...l.c])); ram.at = null; }
       change.wind(golem,b);
       const release = b.phase===3 && b.mode==='roar' && b.saw;
       if (release) {
@@ -318,7 +328,8 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
         life2 = {};
       }
       showRoad(b, dt, now);
-      if (three) { showSpider(golem, b, now, dt); golem.J.house.scale.setScalar(0.0001); show(false, golem.big.root, golem.free.root, golem.timber, ...golem.ropes, golem.glow); golem.root.position.y -= sink; golem.coal.position.y -= sink; golem.root.visible = golem.coal.visible = !top3; for (const f of [spider]) behindRoad(f.behind.value); }
+      if (three) { showSpider(golem, b, now, dt); behindRoad(spider.behind.value); }
+      if (three && b.mode!=='fallen') { golem.J.house.scale.setScalar(0.0001); show(false, golem.big.root, golem.free.root, golem.timber, ...golem.ropes, golem.glow); golem.root.position.y -= sink; golem.coal.position.y -= sink; golem.root.visible = golem.coal.visible = !top3; }
       if (two || release) for (const f of [saw, crown]) behindRoad(f.behind.value); for (const f of [crown, saw, spider]) { f.flash.w = golem.flash.w; f.hurt.value = golem.hurt.value; } dust.step(dt); lastMode = b.mode;
     }};
 }

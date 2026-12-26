@@ -27,7 +27,7 @@ export function makePlanet({scene, camera, renderer, screen, W, focus}) {
   let shine = null; // the round canal hardly mirrors: it shows its own light
   return {
     set() {
-      const k = window.CURLK ?? (other.globe ? Math.max(boss?.mode==='change'?.0005:.03, soft(other.curl)) : 0), turned = !!W.round !== k > 0; if (turned) { W.globe(k > 0); const s = W.canal.uniforms.style.value; shine ??= s.x; s.x = k > 0 ? shine * 0.06 : shine; }
+      const k = window.CURLK ?? (other.globe ? Math.max((boss?.mode==='change'||boss?.mode==='fallen') ? .0005 : .03, soft(other.curl)) : 0), turned = !!W.round !== k > 0; if (turned) { W.globe(k > 0); const s = W.canal.uniforms.style.value; shine ??= s.x; s.x = k > 0 ? shine * 0.06 : shine; }
       if (k) { W.wetAt(X(p.x)); const R = RADIUS / k, tan = Math.tan(17 * Math.PI / 180), high = 7, far = Math.max(high, (RADIUS + 5.8) / camera.aspect) / tan, px = X(p.x), from = camera.position, z = lerp(from.z, far, k), y = lerp(from.y, 6.5 - far * tan, k), x = lerp(from.x, px, k);
         camera.fov = 34; camera.position.set(x, y, z); camera.rotation.set(0, 0, 0); camera.updateProjectionMatrix(); const see = [tan * camera.aspect, tan], P = camera.projectionMatrix.elements; // what one sees; the camera itself looks wider, so that nothing is left out that bends into the picture
         P[0] = 1 / 1.6 / Math.max(1, camera.aspect); P[5] = 1 / 1.6; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld(); warp.k = 1 / R; warp.set(camera, px, 0, see); focus.set(px, 0, 0); warp.at = {x: px, see}; } else warp.k = 0;

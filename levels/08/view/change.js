@@ -2,6 +2,7 @@
 // edges, once, before figure() binds the bones. Each lip gets a return of
 // luminous nacre. All three passes (colour, line, shadow) share the cuts.
 import * as T from 'three';
+import {figure} from './models.js';
 import {X} from './kit.js';
 import {MOVES} from './isle-moves.js';
 const {sin, cos, PI, max, min, abs} = Math;
@@ -402,37 +403,48 @@ export function ascent(D,{root,bare,life,film,fall,back,rush,land3,glow,sand}) {
   }
   function stage(b,now) {
     active=true;
-    const k=1-b.t/TUNE.boss.rise, travel=ease(k,.12,.95), sky=ease(k,.24,.89);
-    drop=ease(k,.504,.905);
-    const bubble=ease(k,.015,.49);
-    root.visible=true; film.visible=bubble>0; glow.visible=k>.785;
+    const down=b.mode==='fallen', t=down ? 1-b.crumble/TUNE.boss.descent : 0;
+    const k=down ? 1-ease(t,0,.56) : 1-b.t/TUNE.boss.rise;
+    const travel=down ? 1-ease(t,0,.57) : ease(k,.12,.95);
+    const sky=down ? 1-ease(t,.06,.425) : ease(k,.24,.89);
+    drop=down ? (1-ease(t,0,.436))**2 : ease(k,.504,.905);
+    const part=down ? ease(t,.126,.55) : 0;
+    film.material.uniforms.part.value=part;
+    const bubble=down ? 1-.39*ease(t,.01,.3) : ease(k,.015,.49);
+    root.visible=true; film.visible=bubble>0 && part<1; glow.visible=k>.785;
     film.scale.set(23.4*bubble,15.2*bubble,21*bubble);
-    film.position.set(mix(X(b.x),cx,ease(k,.39,.78)),1+3.6*bubble,-3);
+    film.position.set(mix(X(b.x),cx,down ? 1-ease(t,0,.33) : ease(k,.39,.78)),1+3.6*bubble,-3);
     const tan=Math.tan(17*PI/180), dist=max(34,min(41,18.5/tan/camera.aspect));
     const room=max(0,20-tan*camera.aspect*dist);
-    life.cam=(X(p.x)+X(b.x))*.5;
+    if (!down || life.cam==null) life.cam=(X(p.x)+X(b.x))*.5;
     const at=cx-.5+max(-room,min(room,life.cam-cx));
     aim.copy(camera.quaternion);
     const frame=mix(life.cam,at,ease(k,.49,.935));
-    camera.position.x=mix(camera.position.x,frame,ease(k,.045,.36));
+    camera.position.x=mix(camera.position.x,down ? at : frame,down ? travel : ease(k,.045,.36));
     camera.position.y=mix(camera.position.y,9.6,travel);
-    camera.position.z=mix(camera.position.z,dist,travel)-3.4*pulse(k,.145,.49,.873);
+    camera.position.z=mix(camera.position.z,dist,travel)-(down ? 0 : 3.4*pulse(k,.145,.49,.873));
     camera.fov=mix(camera.fov,34,travel);
     camera.quaternion.setFromAxisAngle(axis,-Math.atan(4/dist));
     camera.quaternion.slerp(aim,1-travel);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     D.behindRoad(bare.behind.value); D.behindRoad(D.golem.behind.value);
+    // The battle compresses depth behind the road. Release it smoothly
+    // as the arms meet the uncompressed ironwork and the eye meets glass.
+    if (down) {
+      const depth=bare.behind.value, unpin=ease(t,.32,.607);
+      depth.set(mix(depth.x,1,unpin),depth.y*(1-unpin));
+    }
     for (let i=0;i<floor.length;i++) {
       const q=floor[i], o=q.o;
       lower(q,o,o===W.hall.group || o.renderOrder===10 ? sky : drop);
     }
     D.actors.forEach(carry);
     for (const s of D.vents) if (s.of && !s.of.boss) sink(s.g);
-    const surf=ease(k,.334,.519);
+    const surf=down ? 1-ease(t,.415,.51) : ease(k,.334,.519);
     sand.visible=land3.root.visible=surf>0;
     sand.position.y=-1.3*(1-surf);
     land3.root.position.y=-.12-2*(1-surf);
-    const edge=ease(k,.405,.755);
+    const edge=down ? 1-ease(t,.32,.49) : ease(k,.405,.755);
     savedBounds.copy(bounds); waterSize.copy(water.scale); waterPos.copy(water.position);
     // Bring both banks in from just outside the picture.
     const left=mix(max(savedBounds.z,cx-68),cx-19.4,edge);
@@ -466,7 +478,7 @@ export function ascent(D,{root,bare,life,film,fall,back,rush,land3,glow,sand}) {
     glow.scale.setScalar((4.4+.5*sin(now*6))*ease(k,.785,.94));
     if (bare.root.visible) bare.lit(camera,D.renderer,point,D.hour(),3);
     if (land3.root.visible) land3.lit(camera,D.renderer,land3.root.position,D.hour(),1);
-    life.boss=b; life.name='rise'; life.yaw=bare.root.rotation.y;
+    if (!down) { life.boss=b; life.name='rise'; life.yaw=bare.root.rotation.y; }
   }
   function undo() {
     if (!active) return;
@@ -484,6 +496,7 @@ export function ascent(D,{root,bare,life,film,fall,back,rush,land3,glow,sand}) {
       const l=q.l;
       l.position.copy(q.pos); l.color.copy(q.c); l.intensity=q.i; l.distance=q.d; l.decay=q.decay;
     }
+    film.material.uniforms.part.value=0;
     sand.position.y=0; land3.root.position.y=-.12; back.material.uniforms.deep.value=0;
   }
   return {stage,undo};
@@ -492,6 +505,15 @@ const axis=new T.Vector3(1,0,0);
 
 // Keep both feet in frame when the archer runs back during the long recoil.
 export function inFrame(view) {
+  if (boss.mode==='fallen') {
+    const w=boss.crumble>0 ? 1 : 1-ease(isle.t,0,1.8);
+    const gap=X(p.x-boss.x), side=ease(abs(gap),5,16)*.46;
+    view.cx=mix(view.cx,X(boss.x)+.62+gap*side,w);
+    view.dist=mix(view.dist,max(18,abs(gap)*1.12+9),w);
+    view.cy=mix(view.cy,3.8,w);
+    view.high=mix(view.high,1.55,w);
+    return view;
+  }
   if (boss.phase!==2 || boss.mode!=='roar') return view;
   const k=1-boss.t/TUNE.boss.crack;
   const weight=ease(k,0,.22)*(1-ease(k,.67,1));
@@ -501,4 +523,503 @@ export function inFrame(view) {
   view.dist=mix(view.dist,max(32-3.5*pulse(k,0,.46,1),width+14),weight);
   view.cy=mix(view.cy,5.75,weight);
   return view;
+}
+
+// Last dive. Work in bind space, so colour, outline and shadow follow
+// the same two tentacles. Parameterise each along its five knuckles once.
+function windArms(f,pieces) {
+  const pos=f.mesh.geometry.attributes.position, skin=f.mesh.geometry.attributes.skinIndex;
+  const paths=[
+    [[2.72,.24,-.31],[2.82,1.52,-.32],[2.74,3.54,-.34],[2.51,5.08,-.35],
+     [1.95,6,-.38],[1.12,6.37,-.36],[.74,6.1,-.3],[1.16,6.05,-.2]],
+    [[.43,2.94,0],[.43,4.08,0],[.43,5.55,0],[.43,6.12,0],[.69,6.69,0],[1.16,6.87,0],
+     [1.68,6.67,0],[1.89,6.12,0],[1.89,5,0],[1.89,4,0],[1.89,3.11,0]]
+  ].map(p=>new T.CatmullRomCurve3(p.map(v=>new T.Vector3(...v))));
+  const colour=f.mesh.geometry.attributes.color, original=colour.array.slice();
+  const arms=[], u=new T.Vector3(), v=new T.Vector3(), w=new T.Vector3();
+  for (const sign of [1,-1]) {
+    const prefix=sign===1 ? 'longL' : 'longR';
+    const spine=f.joints.filter(j=>j.name.startsWith(prefix)&&j.name.length===6).map(j=>new T.Vector3(...j.world));
+    // The tip turns back on itself. Keep it on its own side of the
+    // loop even where the curl nearly touches the previous segment.
+    spine.push(new T.Vector3(3.96*sign,1.96,-4.53),new T.Vector3(3.32*sign,2.19,-4.26),
+      new T.Vector3(2.81*sign,1.87,-3.73),new T.Vector3(3.09*sign,1.31,-3.43),
+      new T.Vector3(3.46*sign,1.52,-3.82));
+    for (let i=0;i<pos.count;i++) {
+      const name=f.joints[skin.getX(i)].name;
+      if (!name.startsWith(prefix)) continue;
+      const link=Number(name[5])-1;
+      u.fromBufferAttribute(pos,i);
+      let best=Infinity, s=0;
+      for (let j=link===4 ? 4 : 0;j<(link===4 ? 9 : 5);j++) {
+        v.subVectors(spine[j+1],spine[j]);
+        const t=max(0,min(1,w.subVectors(u,spine[j]).dot(v)/v.lengthSq()));
+        const d=w.copy(spine[j]).addScaledVector(v,t).distanceToSquared(u);
+        if (d<best) { best=d; s=j+t; }
+      }
+      const j=min(8,Math.floor(s)), a=spine[j], b=spine[j+1];
+      w.copy(a).lerp(b,s-j);
+      v.subVectors(b,a).normalize();
+      const dx=u.x-w.x, dy=u.y-w.y, dz=u.z-w.z;
+      const r=Math.hypot(v.x,v.z), along=(dx*v.x+dz*v.z)/r;
+      s=(s<=4 ? s : 4+(s-4)*.6)/7;
+      arms.push({i,sign,x:u.x,y:u.y,z:u.z,s,
+        across:dy*r-along*v.y, depth:(dx*v.z-dz*v.x)/r,
+        last:-1,post:paths[0].getPoint(s), rope:paths[1].getPointAt(s),
+        postDir:paths[0].getTangent(s), ropeDir:paths[1].getTangentAt(s)});
+    }
+  }
+  // Project the flared arm onto the real shoe, ribs and axle.
+  // The two rows of pale suckers follow the collars and their studs.
+  const foot=[120,149], shaft=[119,121,145,147,150], axle=[144,148], bands=[122,123,124,151,152,153];
+  for (const q of arms) {
+    const t=q.post, d=q.postDir, shoe=t.y<.51;
+    q.cup=colour.getZ(q.i)>.26;
+    const target=shoe ? foot : q.s>.8 ? axle : q.cup && t.y<4.64 ? bands : shaft;
+    const width=shoe ? 1.18 : .58;
+    u.set(t.x+width*q.across*d.y,t.y-width*q.across*d.x,t.z+q.depth*width);
+    let best=Infinity;
+    for (const n of target) for (const tri of pieces[n].faces) {
+      tri.closestPointToPoint(u,v);
+      const distance=u.distanceToSquared(v);
+      if (distance<best) { best=distance; w.copy(v); }
+    }
+    q.fit=w.clone().lerp(t,.13);
+  }
+  let last=0, side=0;
+  return function wind(k,mirror) {
+    if ((k===last && side===mirror) || (k<=.14 && last<=.14)) return;
+    let dirty=false;
+
+    for (let i=0;i<arms.length;i++) {
+      const q=arms[i], post=q.sign===mirror, s=q.s;
+      const t=post ? ease(k,.14+.115*s,.385+.103*s) : ease(k,.225+.057*s,.453+.038*s);
+      const thin=post ? ease(k,.39+.152*s,.463+.125*s) : ease(k,.557+.019*(6.9-q.rope.y),.614+.019*(6.9-q.rope.y));
+      const phase=t===0 ? 0 : thin===1 && (!post||k>=.49) ? 1 : !post && t===1 && !thin ? -.5 : k;
+      if (q.last===phase && side===mirror) continue;
+      dirty=true; q.last=phase;
+      const tube=post ? q.post : q.rope, axis=post ? q.postDir : q.ropeDir;
+      const flare=1-ease(s,0,.169);
+      const width=post ? 1+.51*flare : mix(.95,.018,thin);
+      const stain=post ? ease(k,.37+.145*s,.448+.128*s) : .24*t+.76*thin;
+      const j=q.i*3;
+      colour.setXYZ(q.i,mix(original[j],q.cup ? .84 : post ? .29-.26*flare : .51,stain),
+        mix(original[j+1],q.cup ? .34 : post ? .082 : .192,stain),mix(original[j+2],post ? .026+.11*flare : .024,stain));
+      const arch=4*t*(1-t)*sin(s*2.39);
+      const plant=post ? .69*pulse(k,.364,.416,.489)*(1-ease(s,0,.43)) : 0;
+      const seat=post ? thin : 0;
+      pos.setXYZ(q.i,mix(q.x,mirror*(plant+mix(tube.x+width*q.across*axis.y,q.fit.x,seat)),t)+q.sign*arch*(post ? 3.06 : 2.66),
+        mix(q.y,mix(tube.y-width*q.across*axis.x,q.fit.y,seat),t)+arch*(post ? 1.94 : 3.66),
+        mix(q.z,mix(tube.z+width*q.depth,q.fit.z,seat),t)+arch*2.7);
+    }
+    last=k; side=mirror;
+    if (dirty) pos.needsUpdate=colour.needsUpdate=true;
+  };
+}
+
+// Partition the lift at its welded seams. In particular every other
+// link is a separate, perpendicular ring. No extra meshes or passes.
+function fittings(f) {
+  const g=f.mesh.geometry, p=g.attributes.position, skin=g.attributes.skinIndex, index=g.index.array;
+  const keys=new Map(), sets=new Map(), parent=[];
+  const find=i=>parent[i]===i ? i : parent[i]=find(parent[i]);
+  for (let i=0;i<p.count;i++) {
+    const key=[p.getX(i),p.getY(i),p.getZ(i),skin.getX(i)].map(x=>x.toFixed(4)).join();
+    if (!keys.has(key)) keys.set(key,i);
+    parent[i]=keys.get(key);
+  }
+  for (let i=0;i<index.length;i+=3) {
+    const a=find(index[i]);
+    parent[find(index[i+1])]=a; parent[find(index[i+2])]=a;
+  }
+  for (let i=0;i<p.count;i++) {
+    const a=find(i);
+    if (!sets.has(a)) sets.set(a,[]);
+    sets.get(a).push(i);
+  }
+  const pieces=[], box=new T.Box3(), centre=new T.Vector3(), group=[];
+  for (const ids of sets.values()) {
+    box.makeEmpty();
+    for (const i of ids) box.expandByPoint(point.fromBufferAttribute(p,i));
+    box.getCenter(centre);
+    for (const i of ids) group[i]=pieces.length;
+    pieces.push({ids,x:centre.x,y:centre.y,z:centre.z,faces:[],last:-1});
+  }
+  for (let i=0;i<index.length;i+=3) {
+    const tri=new T.Triangle();
+    tri.a.fromBufferAttribute(p,index[i]);
+    tri.b.fromBufferAttribute(p,index[i+1]);
+    tri.c.fromBufferAttribute(p,index[i+2]);
+    pieces[group[index[i]]].faces.push(tri);
+  }
+  return pieces;
+}
+
+// The mantle is still full of water when its walls straighten. Its
+// bronze shoulders descend as the last links take the weight.
+const breadth=1.34, height=1.44;
+function shellSize(k) { return 1-ease(k,.596,.733); }
+
+// Pair points at load, in the bowed pose. The last few millimetres
+// of travel tuck each stave beneath the very triangle it landed on.
+function layStaves(f,pieces,pose) {
+  const g=f.mesh.geometry, a=g.attributes, p=a.position, c=a.color;
+  const src=p.array, dye=c.array, nodes=[], dest=new T.Vector3();
+  // Keep the fight buffers pristine. An interruption restores two
+  // pointers even if every stave is bent on that frame.
+  const moving=src.slice(), enamel=dye.slice();
+  const test=new T.Vector3(), hit=new T.Vector3(), inv=new T.Matrix4(), local=new T.Matrix4();
+  const pool=new Map(), types=new Map();
+  // lift.glb, in welded component order. Door leaves complete the missing
+  // sector at the back of the cylinder.
+  const sides=[4,71,82], dome=[2,3], sill=[0,1], hoop=[7], pane=[93];
+  function land(list,x,y,z) {
+    dest.set(x,y,z);
+    let best=Infinity;
+    for (const id of list) for (const face of pieces[id].faces) {
+      face.closestPointToPoint(dest,test);
+      const d=test.distanceToSquared(dest);
+      if (d<best) { best=d; hit.copy(test); }
+    }
+    return hit;
+  }
+  const pos=new T.Vector3(), gold=[.56,.171,.022], sea=[.006,.189,.39], amber=[1,.31,.025];
+  pose();
+  f.root.updateMatrixWorld(true);
+  for (let j=0;j<f.joints.length;j++) {
+    const q=f.joints[j], name=q.name;
+    if (!/^(body|crown|horn[LR]|hole|head)_mesh$/.test(name)) continue;
+    const type=name.split('_')[0], left=type==='hornL', horn=left||type==='hornR';
+    local.copy(f.J[name].matrixWorld).multiply(f.mesh.skeleton.boneInverses[j]);
+    inv.copy(local).invert();
+    const list=[];
+    pool.set(type,list); types.set(j,type);
+    for (let i=0;i<p.count;i++) {
+      if (a.skinIndex.getX(i)!==j) continue;
+      pos.fromBufferAttribute(p,i).applyMatrix4(local);
+      const {x,y,z}=pos, u=p.getX(i), v=p.getY(i), w=p.getZ(i);
+      let start,end,colour=gold, angle=Math.atan2(x,z);
+      if (type==='body') {
+        const h=min(1,max(0,v/7.82)), roof=h>.765;
+        // The long pleats stay side by side. The fold moves from the
+        // bottom of each pleat towards its tip, right side first.
+        const Y=.17+2.99*h, r=roof ? 1.12*Math.sqrt(max(0,1-((Y-2.45)/.72)**2)) : 1.12;
+        land(roof ? dome : sides,r*sin(angle),Y,r*cos(angle));
+        start=.39+.115*h-.012*sin(angle); end=start+.064;
+        colour=roof || Y<.4 ? gold : sea;
+      } else if (type==='crown') {
+        const h=min(1,max(0,(v-4)/5.42));
+        const r=1.16*(1-h*h);
+        land(dome,r*sin(angle),2.36+.79*h,r*cos(angle));
+        start=.535+.032*h+.009*cos(3*angle); end=start+.097;
+      } else if (horn) {
+        const t=min(1,max(0,(abs(u)+3.95-w)/9.6));
+        angle=(left ? 1 : -1)*(.04+3.1*t);
+        const Y=left ? .2+.18*min(1,v/5) : 2.32+.14*min(1,v/5);
+        land(left ? sides : dome,1.14*sin(angle),Y,1.14*cos(angle));
+        start=(left ? .375 : .413)+.035*t; end=start+.076;
+      } else if (type==='head') {
+        // The brow and cheeks wrap the lower half of the glass.
+        const theta=PI-u*1.1, r=.449+.061*Math.sin(w*2);
+        land(hoop,r*sin(theta),1.43+r*cos(theta),1.16);
+        start=.482+.008*(1+u/2.6); end=start+.096;
+      } else {
+        const dx=(u-.05)/1.21, dy=(v-6.47)/.95, r=Math.hypot(dx,dy);
+        const rim=r>.76 && c.getX(i)<.96;
+        const rad=rim ? .46 : .38*min(1,r*1.35);
+        const f=rad/max(.001,r);
+        land(rim ? hoop : pane,dx*f,1.43+dy*f,rim ? 1.157 : 1.225);
+        start=.505-.004*dy; end=start+.094;
+        colour=rim ? gold : amber;
+      }
+      // Move through a slight outward bow before seating, so the tips
+      // fold over the outside and never tunnel through the casing.
+      const round=type==='hole'||type==='head';
+      const arc=type==='hole' ? .48 : round ? .11 : horn ? .47 : .22;
+      const offset=new T.Vector3(round ? 0 : arc*sin(angle),0,round ? arc : arc*cos(angle));
+      const target=hit.clone().multiply(new T.Vector3(breadth,height,breadth)).applyMatrix4(inv);
+      const seat=hit.clone().applyMatrix4(inv).sub(target);
+      const bend=hit.clone().multiply(new T.Vector3(breadth,height,breadth)).add(offset).applyMatrix4(inv).sub(target);
+      const shade=.56+.44*min(1,c.getX(i)*2.1+.36*a.normal.getY(i)+.25);
+      list.push({i,start,end,colour,target,bend,seat,shade,last:0});
+    }
+  }
+  // Release triangles only when their material is under its matching
+  // fitting. This second index shares the original vertex attributes.
+  const ends={body:.592,crown:.684,hornL:.537,hornR:.558,head:.616,hole:.641};
+  const sorted=new Map(), original=g.index;
+  for (let i=0;i<original.count;i+=3) {
+    const j=a.skinIndex.getX(original.getX(i)), name=f.joints[j].name;
+    if (name.startsWith('wallarm')) continue;
+    const t=ends[types.get(j)] ?? (name.startsWith('long') ? .703 : .652);
+    if (!sorted.has(t)) sorted.set(t,[]);
+    sorted.get(t).push(original.getX(i),original.getX(i+1),original.getX(i+2));
+  }
+  const order=[...sorted.keys()].sort((a,b)=>a-b);
+  const cut=new T.BufferAttribute(new original.array.constructor(order.flatMap(t=>sorted.get(t))),1);
+  for (const [type,list] of pool) nodes.push({end:ends[type],list});
+  return function dress(k) {
+    const active=k>.14 && k<.703;
+    if (active !== (p.array===moving)) {
+      p.array=active ? moving : src;
+      c.array=active ? enamel : dye;
+      p.needsUpdate=c.needsUpdate=true;
+    }
+    if (!active || k<.375) {
+      if (g.index===cut) g.setIndex(original);
+    } else {
+      if (g.index!==cut) g.setIndex(cut);
+      let start=0;
+      for (let i=0;i<order.length && k>=order[i];i++) start+=sorted.get(order[i]).length;
+      g.setDrawRange(start,cut.count-start);
+    }
+    if (!active) return;
+    const settle=1-shellSize(k);
+    let dirty=false;
+    for (let h=0;h<nodes.length;h++) {
+      const group=nodes[h];
+      if (k>=group.end) continue;
+      const list=group.list;
+      for (let n=0;n<list.length;n++) {
+        const q=list[n], t=ease(k,q.start,q.end);
+        if (t+settle===q.last) continue;
+        q.last=t+settle; dirty=true;
+        const i=q.i,j=3*i,bow=4*t*(1-t)-.24*ease(t,.92,1);
+        p.setXYZ(i,mix(src[j],q.target.x+settle*q.seat.x,t)+q.bend.x*bow,
+          mix(src[j+1],q.target.y+settle*q.seat.y,t)+q.bend.y*bow,mix(src[j+2],q.target.z+settle*q.seat.z,t)+q.bend.z*bow);
+        const tint=ease(t,.15,.93), shade=q.shade;
+        c.setXYZ(i,mix(dye[j],q.colour[0]*shade,tint),mix(dye[j+1],q.colour[1]*shade,tint),mix(dye[j+2],q.colour[2]*shade,tint));
+      }
+    }
+    if (dirty) p.needsUpdate=c.needsUpdate=true;
+  };
+}
+
+function forge(lift,pieces) {
+  const {position:p,color:c}=lift.mesh.geometry.attributes, xyz=p.array.slice(), rgb=c.array.slice();
+  let angle=0;
+  // Time each fitting to the moving edge of its partner.
+  for (let n=0;n<pieces.length;n++) {
+    const q=pieces[n], {x,y}=q;
+    q.link=n>=99&&n<=116 || n>=126&&n<=142;
+    q.rod=n===119||n===121||n===145||n===147||n===150;
+    q.pane=n>=93&&n<99;
+    if (q.link) {
+      q.front=x<.52 && y<=6.16;
+      q.start=.563+.019*(6.9-y)+.006*(x-.43); q.end=q.start+.048;
+    } else if (q.rod) { q.start=.384; q.end=.564; }
+    else if (n>=154 || n===144 || n===148) {q.start=.495;q.end=.591;}
+    else if (n===117||n===118||n===143) {q.start=.535;q.end=.606;}
+    else if (n>=99) { q.start=.39+.025*y; q.end=q.start+.066; }
+    else if (q.pane) {q.start=.551;q.end=.617;}
+    else if (n===7) {q.start=.534;q.end=.616;}
+    else if (n===4 || n===5 || n===6 || n===34) {q.wall=true;q.start=.43;q.end=.545;}
+    else if (n<=1 || n>=57 && n<=68) {q.start=.409+.009*x;q.end=.503+.009*x;}
+    else if (n===2||n===3||n>=35&&n<=44) {q.cap=true;q.start=.585;q.end=.667;}
+    else {q.start=.582+.014*y+.028*x;q.end=q.start+.064;}
+  }
+  return function plate(k,swing,lit) {
+    const co=cos(swing), si=sin(swing);
+    let dirty=false;
+    for (let n=0;n<min(154,pieces.length);n++) {
+      if (n>=71 && n<=92) continue;
+      const q=pieces[n], t=ease(k,q.start,q.end), light=q.pane ? .42-.28*ease(k,.65,.733)+.86*lit : 0;
+      const plant=n>=99 && !q.link && (q.rod || q.y<3.55) ? .69*pulse(k,.364,.416,.489) : 0;
+      if (q.last===t+light && !plant && !q.plant && (!q.front || angle===swing)) continue;
+      q.plant=plant; q.last=t+light; dirty=true;
+      for (let a=0;a<q.ids.length;a++) {
+        const i=q.ids[a], u=i*3;
+        let x=xyz[u], y=xyz[u+1], z=xyz[u+2];
+        if (q.rod && t<1) {
+          const top=7*t, width=ease(top,y-.62,y+.2);
+          x=mix(2.72-.04*top-.57*max(0,top-4.6),x,width);
+          y=min(y,top); z=mix(-.31,z,width);
+        } else if (q.wall && t<1) {
+          const radius=ease(k,.43,.478);
+          y=min(y,.132+3.18*t); x*=radius; z*=radius;
+        } else if (q.cap && t<1) {
+          y=mix(2.29,y,t); x*=t; z*=t;
+        } else if (t<1) {
+          x=mix(q.x,x,t); y=mix(q.y,y,t); z=mix(q.z,z,t);
+        }
+        if (plant) x+=plant*(1-ease(y,.1,3.55));
+        if (q.wall) {
+          const red=1-ease(t,.06+.15*y,min(1,.6+.16*y));
+          c.setXYZ(i,mix(rgb[u],.35,red),mix(rgb[u+1],.01,red),mix(rgb[u+2],.067,red));
+          c.needsUpdate=true;
+        }
+        if (q.front && swing) {
+          const dx=x-.43, dy=y-6.14;
+          x=.43+dx*co-dy*si; y=6.14+dx*si+dy*co;
+        }
+        if (q.pane) {
+          const brightness=light;
+          c.setXYZ(i,rgb[u]*brightness,rgb[u+1]*brightness,rgb[u+2]*brightness);
+          c.needsUpdate=true;
+        }
+        if (p.array[u]!==Math.fround(x) || p.array[u+1]!==Math.fround(y) || p.array[u+2]!==Math.fround(z)) p.setXYZ(i,x,y,z);
+      }
+    }
+    angle=swing;
+    if (dirty) p.needsUpdate=true;
+  };
+}
+
+// Seconds after hit stop -> original pose. Match the speed at each join so
+// the two skins, the arm paths and the ironwork always meet on the same beat.
+function beat(t,a,b,x,y,v,w) {
+  const u=(t-a)/(b-a);
+  return mix(x,y,u*u*(3-2*u))+(b-a)*u*(1-u)*((1-u)*v-u*w);
+}
+function bellPose(t) {
+  const end=TUNE.boss.descent;
+  if (t<=1.6) return t/end;
+  if (t<1.96) return beat(t,1.6,1.96,1.6/end,.416,1/end,.16); // plant before the film clears
+  if (t<2.51) return beat(t,1.96,2.51,.416,.489,.16,.12); // wrap the shaft
+  if (t<3.13) return beat(t,2.51,3.13,.489,.562,.12,.12); // wall and brow
+  if (t<3.98) return beat(t,3.13,3.98,.562,.686,.12,.21); // pane and petals
+  return beat(t,3.98,end,.686,1,.21,.46);
+}
+
+// Put the loose film in the current behind the ironwork. Keep the road
+// coordinates of interactive bubbles and anything they carry unchanged.
+export function bubbleDepth(b) {
+  if (boss?.mode!=='fallen' || b.arrow || b.foe) return 0;
+  const near=1-ease(abs(X(b.x-boss.x)),5,7);
+  const back=boss.crumble>0 ? ease(TUNE.boss.descent-boss.crumble,1.6,1.94) : 1-ease(isle.t,0,1.2);
+  return -5*near*back;
+}
+
+export function makeEnding(D,bare,life) {
+  const lift=figure('way-out'), L=lift.J, halo=D.halo('#ffd08a',7);
+  lift.mesh.geometry=lift.mesh.geometry.clone();
+  lift.root.add(halo); halo.position.set(0,2.2,.6);
+  D.scene.add(lift.root);
+  D.renderer.compileAsync(lift.root,D.camera,D.scene).catch(()=>{});
+  lift.root.visible=false;
+  const pieces=fittings(lift), wind=windArms(bare,pieces), plate=forge(lift,pieces), H=bare.J;
+  const bones=bare.joints.map(q=>({j:H[q.name],at:q.at,wall:q.name.startsWith('wallarm')&&q.name.length===8,
+    slam:q.name.startsWith('wallarm2'),p:new T.Vector3(),s:new T.Vector3(),r:new T.Quaternion()}));
+  const short=[H.armA1,H.armB1,H.armC1,H.armD1,H.armE1,H.armF1];
+  let who=null, yaw=0, mirror=1, done=false;
+  function fold(j,x,y,z,size,t) {
+    j.position.lerp(point.set(x,y,z),t);
+    j.scale.setScalar(mix(1,size,t));
+  }
+  function bow(b,k) {
+    const progress=k; k=min(.39,k);
+    const yieldTo=ease(k,0,.19), nod=pulse(k,0,.15,.415);
+    const close=ease(k,.265,.723), gather=ease(k,.24,.68);
+    bare.root.position.set(X(b.x),0,-.5*ease(k,0,.39));
+    bare.root.scale.set(mirror,1,1);
+    bare.root.rotation.y=yaw*(1-ease(k,.025,.365));
+    bare.flash.w=b.flash>.12 ? .45 : 0;
+
+    if (yieldTo===1 && progress<.375) trim(bare.mesh.geometry,1,true);
+    else bare.mesh.geometry.setDrawRange(0,Infinity);
+    for (let i=0;i<bones.length;i++) {
+      const q=bones[i], j=q.j;
+      j.position.fromArray(q.at); j.quaternion.identity(); j.scale.setScalar(q.wall ? .001 : 1);
+    }
+    H.body.rotation.x=.39*nod;
+    H.body.position.y-=.44*nod;
+    H.body_mesh.scale.set(1-.7*close,1-.75*close,1-.73*close);
+    H.body_mesh.position.y=-.67*close;
+    H.body_mesh.rotation.z=-.13*mirror*pulse(k,.12,.32,.59);
+    fold(H.crown,0,1.08,-.09,.025,ease(k,.31,.697));
+    H.crown.rotation.x=.63*pulse(k,.08,.28,.66);
+    // Keep the coal on the outside as the mantle contracts around it.
+    fold(H.hole,0,-.10,1.18,.32,ease(k,.304,.708));
+    H.hole.position.z+=.47*pulse(k,.38,.596,.732);
+
+    fold(H.head,0,-.1,0,.29,gather);
+    H.head.rotation.x=.29*nod;
+    fold(H.hornL,-1,0,.78,.045,ease(k,.324,.694));
+    fold(H.hornR,-1,0,-.78,.045,ease(k,.39,.744));
+    fold(H.eyeL,0,0,3.54,.5,ease(k,.34,.67));
+    fold(H.eyeR,0,0,3.54,.5,ease(k,.34,.67));
+    for (let i=0;i<short.length;i++) {
+      const j=short[i], t=ease(progress,.18+.025*i,.52+.024*i);
+      fold(j,j.position.x*.22,-1.23,j.position.z*.26,.036,t);
+      j.rotation.y=1.3*t;
+    }
+    if (yieldTo<1) for (let i=0;i<bones.length;i++) {
+      const q=bones[i], j=q.j;
+      // The slam arm is stored far behind the arena. Reel it into
+      // its shoulder while still curled, never back to its storage pose.
+      if (q.slam) {
+        j.quaternion.copy(q.r);
+        if (q.wall) j.position.set(-.86,1.54,-.54);
+        else j.position.copy(q.p);
+      }
+      j.position.lerp(q.p,1-yieldTo); j.scale.lerp(q.s,1-yieldTo); j.quaternion.slerp(q.r,1-yieldTo);
+    }
+    if (progress>.39) {
+      const t=ease(progress,.453,.581);
+      // The turquoise eyes become the two studs on the brow.
+
+      H.eyeL.position.lerp(point.set(.762,.28,1.023),t);
+      H.eyeR.position.lerp(point.set(-.762,.28,1.023),t);
+      H.eyeL.scale.setScalar(mix(H.eyeL.scale.x,.093,t)); H.eyeR.scale.copy(H.eyeL.scale);
+      fold(H.jaw,0,-.38,1.03,.22,t);
+    }
+  }
+  const dress=layStaves(bare,pieces,()=>{
+    bow({x:0,flash:0},.39);
+    bare.root.position.set(0,0,0);
+  });
+
+  for (const piece of pieces) piece.faces=null;
+  rest(bare,0);
+  function hang(k,t) {
+    // Take the weight as the dome seats. Cross vertical at speed on the return.
+    const swing=-.184*pulse(t,3.89,4.14,4.49)+.05*pulse(t,4.14,4.49,4.64);
+    const light=ease(t,4.15,4.52), open=ease(t,4.29,4.60);
+    plate(k,swing,light);
+    L.wheel.scale.setScalar(max(.001,ease(k,.488,.582)));
+    L.wheel.rotation.z=-1.98*(1-ease(k,.505,.812));
+    L.bell.position.set(.43*(1-cos(swing))+6.14*sin(swing),6.14*(1-cos(swing))-.43*sin(swing)+.95*abs(swing),0);
+    L.bell.rotation.z=swing;
+    const full=shellSize(k), radius=1+(breadth-1)*full;
+    L.bell.scale.set(radius,1+(height-1)*full,radius);
+    const door=ease(k,.429,.536);
+    L.doorL.scale.set(1,door,1); L.doorR.scale.set(1,door,1);
+    L.doorL.rotation.y=1.58*open; L.doorR.rotation.y=-1.58*open;
+
+    halo.visible=light>0; halo.scale.setScalar(6*light);
+  }
+  return function ending(b,now,near) {
+    if (b.mode!=='fallen') {
+      if (who) {
+        dress(0); rest(bare,now); bare.quiet.value.set(0,99,99);
+        bare.mesh.geometry.setDrawRange(0,Infinity);
+        bare.root.visible=true; bare.root.scale.setScalar(1); bare.root.rotation.y=0;
+        bare.flash.w=0; life.boss=null; who=null; done=false;
+      }
+      lift.root.visible=false;
+      return false;
+    }
+    const t=TUNE.boss.descent-(gate?.open ? 0 : b.crumble || 0);
+    const k=bellPose(t);
+    if (who!==b) {
+      who=b; done=false;
+      const live=life.boss===b;
+      yaw=live ? life.yaw : b.face*.5; mirror=yaw>0 ? -1 : 1;
+      if (!live) rest(bare,0);
+      for (let i=0;i<bones.length;i++) {
+        const q=bones[i];
+        q.p.copy(q.j.position); q.s.copy(q.j.scale); q.r.copy(q.j.quaternion);
+      }
+    }
+    lift.root.visible=near && k>.32;
+    lift.root.position.set(X(gate?.x ?? b.x),0,-.5);
+    bare.root.visible=k<.703;
+    if (done && k===1) return true;
+    if (bare.root.visible) bow(b,k);
+    dress(k);
+    if (bare.root.visible && k>.14) wind(k,mirror);
+    if (lift.root.visible) hang(k,t);
+    done=k===1 && lift.root.visible;
+    return true;
+  };
 }

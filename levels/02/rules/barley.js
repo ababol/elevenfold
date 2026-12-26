@@ -60,7 +60,6 @@ stepBoss = function (dt) {
   }
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
-    if (b.crumble > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 200, 312 - Math.random() * 90, ['#c43a28', '#fff7cc', '#e4b575'], 4, 90);
     climbOut(); return;
   }
   b.away = b.phase < 3 && Math.abs(p.x - b.x) > 900 ? b.away + dt : 0; if (b.away > T.losesYou) { freeReins(); say(p.x, p.y - 60, 'Old Barley lost sight of you'); return calmBoss(b.x); }

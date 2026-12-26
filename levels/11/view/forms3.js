@@ -50,9 +50,9 @@ export function makeForms({scene, halo, trail}) {
   F.bow = (her, b, now, dt, ctx) => {
     if (!bow) return;
     bow.root.visible = b.form === 'bow' && !!her?.root.visible; if (!bow.root.visible) { bow.first = true; return; }
-    const s = her.s, k = F.side, o = ctx.change ? ctx.morph.bowPose(bow, b) : bow.first ? bow.motion.reset(s) : bow.motion.update(min(dt, 0.1), s), m = b.mode, t = s.t; bow.first = ctx.change; bow.out = o;
-    bow.root.position.set(X(b.x), Y(b.y), 0); bow.root.scale.x = abs(k) < 0.08 ? 0.08 * (Math.sign(k) || 1) : k; bow.root.updateMatrixWorld(true); const there = m !== 'gallop'; for (const f of bow.limbs) { f.root.visible = there; ctx.behind(f.behind.value, -9, 3.8); if (there) lit.push(f.light); }
-    bow.string.visible = there && o.wine > 0.01; if (bow.string.visible) { cursor = 1; line[0].copy(POOL); strand(POOL, o.ties[1], 0, 8); strand(o.ties[1], o.string, o.sag * 0.57, 10); strand(o.string, o.ties[0], o.sag, 14); lay(bow.string, line, ctx.change ? b.long-b.t : m === 'idle' && !b.turn ? WILDS.change.grow + t : now, 0.17, o.wine); }
+    const s = her.s, k = F.side, o = ctx.fall ? ctx.morph.finishBow(bow) : ctx.change ? ctx.morph.bowPose(bow, b) : bow.first ? bow.motion.reset(s) : bow.motion.update(min(dt, 0.1), s), m = b.mode, t = s.t; bow.first = ctx.change || ctx.fall; bow.out = o;
+    bow.root.position.set(X(b.x), Y(b.y), 0); bow.root.scale.x = abs(k) < 0.08 ? 0.08 * (Math.sign(k) || 1) : k; bow.root.updateMatrixWorld(true); const there = m !== 'gallop' && (!ctx.fall || b.long-b.crumble < 3.58); for (const f of bow.limbs) { f.root.visible = there; ctx.behind(f.behind.value, -9, 3.8); if (there) lit.push(f.light); }
+    bow.string.visible = there && o.wine > 0.01; if (bow.string.visible) { cursor = 1; line[0].copy(POOL); strand(POOL, o.ties[1], 0, 8); strand(o.ties[1], o.string, o.sag * 0.57, 10); strand(o.string, o.ties[0], o.sag, 14); lay(bow.string, line, ctx.fall ? b.long-b.crumble : ctx.change ? b.long-b.t : m === 'idle' && !b.turn ? WILDS.change.grow + t : now, 0.17, o.wine); }
     bow.tree.root.visible = m === 'bigDraw'; if (m === 'bigDraw') { hang(bow.tree, o.string, s.aim, -1, 0, nock(t, step)); bow.tree.tip.scale.setScalar(3); ctx.behind(bow.tree.behind.value, -9, 3.8); lit.push([bow.tree, 0, 3]); }
   };
   // The cypress with its foot at a point (on the string, or behind its flying tip), pointing up by lift, to the side d.
