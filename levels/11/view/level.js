@@ -13,6 +13,7 @@ import {split} from './parts.js';
 import {loadLand, SURFACES} from './world.js';
 import {MIST, OPEN, KEYS} from './areas.js';
 import {file as foeFile, teeth, fallen} from './foes.js';
+import {makeChange} from './change.js';
 import {archer, poseArcher} from './boss.js';
 import {makeForms, loadForms} from './forms3.js';
 export {openTitle} from './wine-title.js';
@@ -36,9 +37,10 @@ export const first = async () => {
   for (const [art, k] of Object.entries(STANDS)) alone('ledge-' + art, M[k].solid.map(g => g.clone().translate(0, Y(RUINS.find(l => l.art === +art).y), 0))); // the file has its platform at 0
   await loadStage(0);
 };
+let prepareHunt;
 export const later = async () => {
   const look = {kinds: {'glow | mask': 'window', 'glow*': 'ember', '*': 'enamel'}, tint: {'glow | mask': '#f2b024'}}, get = (name, file) => loadGlb({[name]: {url: `hunt/${file}.glb`, ...look}}).then(() => prepare(M[name]));
-  for (const k in MOBS) await get(foeFile(k), k); for (const i of [1, 2, 3]) await loadStage(i); await get('boss', 'archer'); await loadForms();
+  for (const k in MOBS) await get(foeFile(k), k); for (const i of [1, 2, 3]) await loadStage(i); await get('boss', 'archer'); await loadForms(); prepareHunt?.();
 };
 
 /* ---------- arrows and light: hers are cyan, theirs are red ---------- */
@@ -68,16 +70,28 @@ export function createLevel(o) {
   W.mirror = (renderer, c) => W.canal.mesh.visible && W.canal.mirror(renderer, scene, c);
   // Whatever is on the ride stays visible in front of her: for "who covers whom" her depth is pressed into the space behind the ride, as behindRoad in view.js does it. The stag and the bow are deeper.
   const behind = (out, BACK = -5.5, FRONT = 2.5) => { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BACK), k = (at(-0.3) - back) / (at(FRONT) - back); out.set(k, back * (1 - k)); };
-  const forms = makeForms({scene, halo, trail}); let golem = null, gate3 = null, vane = null, fell = 0;
+  const forms = makeForms({scene, halo, trail}), morph = makeChange(forms), ctx = {behind, morph, change: false}; let golem = null, gate3 = null, vane = null, fell = 0;
+  prepareHunt = () => {
+    if (golem) return;
+    golem = archer(); golem.glow = halo('#ffc24a', 3.4); golem.J.mask.add(golem.glow); golem.glow.position.z = 0.5; golem.root.visible = false; scene.add(golem.root);
+    forms.prepare(golem); morph.prepare(golem);
+  };
   function showHer(dt) {
-    const b = boss, near = seen(b.x, 60); forms.show(b, now, dt, {behind}); if (near && !golem && have('boss')) { golem = archer(); golem.glow = halo('#ffc24a', 3.4); golem.J.mask.add(golem.glow); golem.glow.position.z = 0.5; scene.add(golem.root); }
+    const b = boss, near = seen(b.x, 60);
+    if (!golem && have('boss') && have('stag') && have('bowlimb') && have('cypress')) prepareHunt();
+    ctx.change = near && !!golem && changingHunt();
+    if (!ctx.change) morph.clear(b);
+    forms.show(b, now, dt, ctx);
     if (golem) golem.root.visible = near && !forms.hides(b);
-    if (near && golem) { // beaten, she stays where she knelt: the gate opens beside her
+    if (ctx.change) {
+      golem.root.position.set(X(b.x), Y(b.y), 0);
+      behind(golem.behind.value); morph.pose(b);
+    } else if (near && golem) { // beaten, she stays where she knelt: the gate opens beside her
       golem.lod(Math.min(1, quality3.coarse)); golem.root.position.set(X(b.x) + (b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), 0); poseArcher(golem, b, now, dt, forms); behind(golem.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0;
       const bare = b.mode === 'open' && b.shut <= 0, ease = r => o.fresh ? 1 : 1 - Math.exp(-dt * r); golem.shine = (golem.shine || 0) + ((bare ? 1 : 0) - (golem.shine || 0)) * ease(12); golem.glow.visible = golem.shine > 0.02; golem.shines.value = golem.shine; golem.glow.scale.setScalar((5 + Math.sin(now * 11) * 0.6) * golem.shine); // the mask shines only while it can be hurt. What she does next is told by her body alone (Arnaud, 2026-12-24)
       golem.hurt.value += ((b.mode === 'fallen' ? 0.25 : bossHurt() * 0.55) - golem.hurt.value) * ease(5);
     }
-    forms.bow(golem?.root.visible ? golem : null, b, now, dt, {behind}); fell = b.mode === 'fallen' ? fell + dt : 0;
+    forms.bow(golem, b, now, dt, ctx); fell = b.mode === 'fallen' ? fell + dt : 0;
   }
   // The royal gate, the way to the next floor: rises when she kneels, its two doors open when she is still.
   function showGate(dt) {

@@ -11,6 +11,7 @@ import {loadHouses, tonePlain} from './houses.js';
 import {MIST, OPEN, KEYS, weigh} from './areas.js';
 import {file} from './foes.js';
 import {catfish, poseCatfish, brokenWhisker, dropWhisker} from './boss.js';
+import {fishChange} from './change.js';
 import {shape} from './shapes.js';
 import {poseLantern, poseInk} from './shape-motion.js';
 import {makeBirds, wetZ} from './bird.js';
@@ -38,14 +39,15 @@ export function createLevel(o) {
   const sparks = W.sparks, birds = birds3 = makeBirds(scene, {sparks, canal: W.canal}), print = woodblock(screen), list = all => all.filter(q => seen(q.x)); let count = 0, dark = 0, vane = null;
   /* ---------- the Long Whisker ---------- */
   let whisker = null, arm = null, lantern = null, ink = null, ready = false, red = 0, out = null; const MID = {2: 2.45, 3: 2.75}; // the height of the boats below it is b.y (the rules), its middle is MID metres higher
+  const change = fishChange(o);
   const danger = new T.Mesh(new T.PlaneGeometry(13, 3.4), new T.MeshBasicMaterial({map: soft, color: new T.Color(3, 0.1, 0.08), transparent: true, depthWrite: false, ...LIGHTEN, fog: false})); danger.rotation.x = -Math.PI / 2; danger.position.y = 0.07; danger.visible = false; scene.add(danger); // where the lantern is about to crash down
   const drawn = n => have(n) ? flat(figure(n), M[n].solid) : {root: new T.Group()}, both = () => have('lantern-moon') && have('living-ink');
   function shapes(dt, near) {
     const b = boss, is = near && both() ? b.shape : 1; if (is !== 2) { red = 0; danger.visible = false; }
-    if (near && !ready && both()) { ready = true; lantern = shape('lantern-moon'); ink = shape('living-ink'); for (const f of [lantern, ink]) { scene.add(f.root); f.root.visible = false; o.renderer.compileAsync(f.root, camera, scene).catch(() => {}); } } // made while the first phase runs, so that the change doesn't stutter
+    if (near && whisker && !ready && both()) { ready = true; lantern = shape('lantern-moon'); ink = shape('living-ink'); change.prepare(whisker, lantern, ink); for (const f of [lantern, ink]) { scene.add(f.root); f.root.visible = false; o.renderer.compileAsync(f.root, camera, scene).catch(() => {}); } } // made while the first phase runs, so that the change doesn't stutter
+    if (change.draw(near, now)) { danger.visible = false; red = 0; return; }
     if (is === 2) {
       const f = lantern, r = b.mode === 'rake' ? rakeAt() : null; f.paper.value = 1.35 * turned.moon * (/^inhale/.test(b.mode) ? 1.25 : 1) * (0.97 + 0.03 * Math.sin(now * 13));
-      if (!f.halo) { f.halo = halo('#ff9a3a', 12); f.halo.position.set(0, 0, -1); f.root.add(f.halo); f.bead = halo('#fff0c0', 3.6); f.J.pearl.add(f.bead); }
       red += (crashing() - red) * (1 - Math.exp(-(crashing() > red ? 14 : 5) * dt)); const beat = 0.82 + 0.18 * Math.sin(now * 14);
       f.halo.scale.setScalar(12 + Math.sin(now * 3) * 0.6); f.halo.material.color.setRGB(1, lerp(0.32, 0.03, red), lerp(0.04, 0.02, red)); f.halo.material.opacity = 0.3 + 0.6 * red * beat; danger.visible = red > 0.02; danger.position.x = X(b.x); danger.material.opacity = red * beat;
       f.bead.visible = mouthOpen() && b.shut <= 0; f.bead.scale.setScalar(3.6 + Math.sin(now * 9) * 0.4); poseLantern(f, b, now, dt, r && {z: Math.abs(r.x - b.x) * S, low: (GROUND_Y - b.y) * S + MID[2] - 0.1});
@@ -57,7 +59,7 @@ export function createLevel(o) {
   function catfishAt(dt, near) {
     const b = boss; if (near && !whisker && have('whisker')) { whisker = catfish(); whisker.glow = halo('#ffdf8a', 2.1); (whisker.J.bead || whisker.rig).add(whisker.glow); scene.add(whisker.root); } if (!whisker) return;
     const f = whisker; f.root.visible = near && b.deep < 0.99 && b.shape === 1; f.hurt.value += (bossHurt() - f.hurt.value) * (1 - Math.exp(-dt * 5)); if (b.arm) f.hurt.value = Math.min(f.hurt.value, bossHurt());
-    if (near && b.shape === 1) {
+    if (near && b.shape === 1 && !changingFish()) {
       f.lod(Math.min(1, quality3.coarse)); poseCatfish(f, b, now, dt); const shakes = b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0, sink = b.mode === 'fallen' ? clamp01(0.75 - b.crumble) / 0.75 : 0;
       f.root.position.set(X(b.x) + f.shift + shakes, f.lift - sink * sink * 6.5, -0.4); behindRoad(f.behind.value); f.flash.w = b.flash > 0 ? 0.5 : 0; f.glow.visible = b.open > 0.4 && mouthOpen() && b.shut <= 0; f.glow.scale.setScalar(4.4 + Math.sin(now * 9) * 0.4); // the pearl shines only while it can be hurt
       if (b.mode === 'suck' && count % 4 === 0) W.canal.ripple(X(b.x) + b.face * (1.5 + Math.random() * 7), 2.6 + Math.random() * 1.5, 0.5);
@@ -98,7 +100,7 @@ export function createLevel(o) {
   const portals = crowd(() => portal(o), 2);
   const platforms = crowd(() => model('scaffold'), 6); // behind a palisade the archers stand on a scaffold
   return {
-    boss(dt) { const near = seen(boss.x, 60) && !(boss.mode === 'fallen' && !boss.crumble); count++; catfishAt(dt, near); shapes(dt, near); wayOut(dt); },
+    boss(dt) { const near = seen(boss.x, 60) && !(boss.mode === 'fallen' && !boss.crumble); count++; change.restore(); catfishAt(dt, near); shapes(dt, near); wayOut(dt); },
     things(dt, now) {
       platforms(town.walls.filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1 && seen(w.x)), (m, w) => m.position.set(X(w.x - 24), 0, -2.2)); if (vane) vane.rotation.z = -now * 0.7; if (!dt) return; // no time passes: only what a travel portal shows
       for (const b of birds.birds) b.eye = focus.x; birds.update(flock, dt, now); W.rafts(boss, dt); fireworks(dt); sparks.update(dt, camera.aspect); thrown();
@@ -111,7 +113,7 @@ export function createLevel(o) {
     dressed(slot, level) { if (slot.kind !== 'hall') return; vane = null; const name = `vane-${level}`; if (!have(name)) return; vane = model(name); vane.position.set(...M[name].pivot); slot.model.add(vane); }, // the weather vane on the great hall
     glow(add) {
       if (dark < 0.03) for (const x of TOWN.lamps) if (inTown(x)) add(x, 2.5, -1, '#ff9a4e', 0.25); for (const l of W.lamps) add(l[0] / S, l[1], l[2], l[3], l[4] * (0.3 + dark * 1.1), 10);
-      if (boss.shape === 2) { const k = Math.min(1, turned.moon * 1.2), b = boss; add(b.x, Y(b.y) + 1.2, 1.6, red > 0.4 ? '#ff2a1c' : '#ffb45c', 3.4 * k * (1 + red), 26); if (red > 0.05) add(b.x, 1.4, 1.2, '#ff2418', 5 * red, 16); add(b.x + b.face * 70, Y(b.y) + 2, 2.6, '#ffd08a', 1.6 * k, 18); }
+      if (boss.shape === 2) { const k = change.light(Math.min(1, turned.moon * 1.2)), b = boss; add(b.x, Y(b.y) + 1.2, 1.6, red > 0.4 ? '#ff2a1c' : '#ffb45c', 3.4 * k * (1 + red), 26); if (red > 0.05) add(b.x, 1.4, 1.2, '#ff2418', 5 * red, 16); add(b.x + b.face * 70, Y(b.y) + 2, 2.6, '#ffd08a', 1.6 * k, 18); }
       for (const r of rocks) if (r.lamp) add(r.x, Y(r.y), 0.6, '#ff9a48', 0.8, 9); if (awake() && boss.open > 0.3 && boss.shape === 1) add(boss.x + boss.face * 60, 2.2, 1.4, '#ffd27a', 1.5 * boss.open);
     },
     lamps(all, L) {
@@ -120,12 +122,12 @@ export function createLevel(o) {
       for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); W.canal.glow(all.slice(0, 12).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9})));
     },
     lit(one) { one(lantern, 1, 5); one(ink, 1, 5); one(whisker, 5, 9); one(arm, 2, 9); for (const f of birds.birds) one(f, 0.6, 2); },
-    view(at, eye) { const k = smooth(0, 1, eye.close); return {...at, cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * (1 - k)}; }, // a little lower than elsewhere: more of the water
+    view(at, eye) { const k = smooth(0, 1, eye.close); return change.frame({...at, cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * (1 - k)}); }, // a little lower than elsewhere: more of the water
     sky(n, L) {
       dark = clamp01(L * 0.6 - 0.2); const fog = scene.fog, on = Object.fromEntries(KEYS.map(k => [k, weigh(k, focus.x)])); on.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, focus.x); [fog.near, fog.far] = [0, 1].map(i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], on[k]), OPEN[i]));
       const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from))); W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog);
       const eaten = smooth(0, 1, turned.moon), P = print.spread; if (eaten > 0) { sun.intensity *= 1 - 0.85 * eaten; sky.intensity *= 1 - 0.5 * eaten; scene.environmentIntensity *= 1 - 0.45 * eaten; sky3.u.sunC.value.multiplyScalar(1 - eaten); shared.uSunCol.value.multiplyScalar(1 - 0.8 * eaten); for (const k of ['top', 'mid', 'low', 'cloud']) sky3.u[k].value.multiplyScalar(1 - 0.72 * eaten); for (const c of [fog.color, H.haze.value, H.top.value]) c.multiplyScalar(1 - 0.66 * eaten); } // it ate the moon
-      P.x = turned.print; if (P.x) { V.set(X(turned.x), 3, 0).project(camera); P.y = (V.x + 1) / 2; P.z = (V.y + 1) / 2; P.w = 1 / camera.aspect; }
+      P.x = turned.print; if (P.x) { V.set(X(turned.x), 3, 0).project(camera); P.y = (V.x + 1) / 2; P.z = (V.y + 1) / 2; P.w = 1 / camera.aspect; } change.sky(P);
     },
     water(dt) { W.wet(dt, focus.x); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : level || PHONE ? 'medium' : 'high'); },

@@ -3,9 +3,10 @@
 import * as T from 'three';
 import {still, M} from './models.js';
 import {prepare} from './flat.js';
+import {partLeaves} from './change.js';
 import {drawn} from './figure.js';
 import {loadGlb} from './glb.js';
-import {createMotion as stagMotion, hedges as closeIn} from './hunt-stag.js';
+import {createMotion as stagMotion} from './hunt-stag.js';
 import {createBowMotion, LIMBS, PLACEMENT, YAW, nock, fly, trail as fray, split} from './hunt-bow.js';
 const {PI, min, max, sin, cos, abs, exp, atan2} = Math, S = 0.05, c01 = v => min(1, max(0, v)), V = new T.Vector3(), V2 = new T.Vector3(), Q = new T.Quaternion();
 const look = {kinds: {'glow | mask': 'window', 'glow*': 'ember', '*': 'enamel'}, tint: {'glow | mask': '#f2b024'}};
@@ -20,35 +21,38 @@ export const turned = YAW, sideOn = b => b.form === 'bow' || b.mode === 'burst';
 export function makeForms({scene, halo, trail}) {
   const F = {side: null}, X = x => x * S, Y = y => (312 - y) * S, made = {}, fig = (n, tint) => rest(tint ? bright(drawn(n), ...tint) : drawn(n)), step = {};
   const wine = new T.MeshPhysicalMaterial({color: '#a3062c', emissive: '#4a0214', roughness: 0.14, metalness: 0.15, clearcoat: 1, side: T.DoubleSide}), lit = [];
-  let stag = null, bow = null, pack = [], hedges = null, flying = [], split3 = [], tines = [], waves = [], yaw = null, lastX = 0;
+  let stag = null, bow = null, pack = [], flying = [], split3 = [], tines = [], waves = [], yaw = null, lastX = 0;
+  F.prepare = her => {
+    partLeaves(M.stag);
+    stag = made.stag = fig('stag'); stag.light = [stag, 8, 17]; scene.add(stag.root); stag.motion = stagMotion(T, stag.J, 'stag'); stag.s = {mode: '', t: 0, length: 1, seed: 3, hits: 0, left: 0, speed: 0, run: 0}; stag.glow = halo('#ffc24a', 3.4); stag.J.mask.add(stag.glow); stag.glow.position.z = 0.5; stag.fire = ['tineL', 'tineR'].map(n => { const h = halo('#ff5a24', 1.8); stag.J[n].add(h); h.position.set(0, 1.15, 0); return h; });
+    const root = new T.Group(); root.name = 'garden bow'; scene.add(root); const limbs = LIMBS.map(w => { const f = fig('bowlimb', [[1.7, 1.45, 1.3], '#2a0c0a']), g = new T.Group(); g.position.fromArray(PLACEMENT[-1].position); f.light = [f, 0, 18]; g.add(f.root); root.add(g); f.root.position.fromArray(w.position); f.root.rotation.set(...w.rotationXYZ); f.root.scale.fromArray(w.scale); return f; }), string = cord(), tree = fig('cypress', [COPPER, '#4a1a08']); root.add(string, tree.root); tree.tip = halo('#ff3a24', 3); tree.J.tip.add(tree.tip); tree.tip.position.z = 0.4; bow = {root, limbs, string, tree, first: true, motion: createBowMotion(T, limbs.map(f => f.J), her.J)}; F.garden = bow;
+    stag.root.visible = bow.root.visible = false;
+  };
   /* ---------- the stag ---------- */
   function showStag(b, now, dt, ctx) {
-    const on = b.form === 'stag' && b.mode !== 'ram'; if (stag) stag.root.visible = on; if (!on) { yaw = null; if (stag) stag.s.mode = ''; lastX = b.x; return; }
-    if (!stag) { stag = made.stag = fig('stag'); scene.add(stag.root); stag.motion = stagMotion(T, stag.J, 'stag'); stag.s = {mode: '', t: 0, length: 1, seed: 3, hits: 0, left: 0, speed: 0, run: 0}; stag.glow = halo('#ffc24a', 3.4); stag.J.mask.add(stag.glow); stag.glow.position.z = 0.5; stag.fire = ['tineL', 'tineR'].map(n => { const h = halo('#ff5a24', 1.8); stag.J[n].add(h); h.position.set(0, 1.15, 0); return h; }); }
+    if (!stag) return;
+    if (ctx.change) { yaw = null; stag.s.run = 0; ctx.behind(stag.behind.value, -9, 3.8); lit.push(stag.light); return; }
+    stag.root.visible = b.form === 'stag'; if (!stag.root.visible) { yaw = null; stag.s.mode = ''; lastX = b.x; return; }
     const s = stag.s, first = !s.mode, went = (b.x - lastX) * S * b.face, walks = b.mode === 'idle' && abs(b.speed) > 1; lastX = b.x; if (walks && abs(went) < 2) s.run += went;
     s.mode = b.mode === 'roam' ? 'idle' : b.mode; s.t = max(0, b.long - b.t); s.length = b.long; s.left = b.left || 0; s.hits = b.hits; s.speed = walks ? b.speed * b.face * S : 0; if (first) stag.motion.reset(s); else stag.motion.update(min(dt, 0.1), s);
-    const want = b.face * PI / 2; if (yaw === null) yaw = want; yaw += (want - yaw) * (1 - exp(-dt * (b.mode === 'open' ? 16 : 7))); if (abs(want - yaw) < 0.004) yaw = want; stag.root.rotation.y = yaw; stag.root.position.set(X(b.x), Y(b.y), -1.2); ctx.behind(stag.behind.value, -9, 3.8); stag.flash.w = b.flash > 0 ? 0.4 : 0; stag.hurt.value = b.hits / TUNE.boss.hitsPerPhase * 0.3; stag.lod(0);
-    const bare = b.mode === 'open' && b.shut <= 0; stag.shine = (stag.shine || 0) + ((bare ? 1 : 0) - (stag.shine || 0)) * (1 - exp(-dt * 12)); stag.glow.visible = stag.shine > 0.02; stag.shines.value = stag.shine; stag.glow.scale.setScalar((5 + sin(now * 11) * 0.6) * max(0.01, stag.shine)); lit.push([stag, 8, 17]);
-  }
-  // The hedges at the ride tear loose and close around her.
-  function showHedges(b) {
-    const on = b.form === 'stag' && (b.mode === 'ram' || b.mode === 'rise'); if (!on && !hedges) return; hedges ||= [0, 1, 2, 3].map(i => { const h = still(i % 2 ? 'hedge-b' : 'hedge-a', 1); scene.add(h); return h; });
-    const t = b.long - b.t + (b.mode === 'rise' ? 1.1 : 0); hedges.forEach((h, i) => { h.visible = on; if (!on) return; closeIn(c01(t / 3.9), i, h); h.position.x += X(b.x); h.visible = h.scale.x > 0.001; });
+    const want = b.face * PI / 2; if (yaw === null) yaw = want; yaw += (want - yaw) * (1 - exp(-dt * (b.mode === 'open' ? 16 : 7))); if (abs(want - yaw) < 0.004) yaw = want; stag.root.rotation.y = yaw; stag.root.position.set(X(b.x), Y(b.y), -1.2); ctx.behind(stag.behind.value, -9, 3.8); stag.flash.w = b.flash > 0 ? 0.4 : 0; stag.hurt.value = b.hits / LEVEL.hits[1] * 0.3; stag.lod(0);
+    const bare = b.mode === 'open' && b.shut <= 0; stag.shine = (stag.shine || 0) + ((bare ? 1 : 0) - (stag.shine || 0)) * (1 - exp(-dt * 12)); stag.glow.visible = stag.shine > 0.02; stag.shines.value = stag.shine; stag.glow.scale.setScalar((5 + sin(now * 11) * 0.6) * max(0.01, stag.shine)); lit.push(stag.light);
   }
   /* ---------- the garden bow ---------- */
-  const N = 90, R = 9; function cord() { const g = new T.BufferGeometry(), idx = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * R * 3), 3)); for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b = i * R + (j + 1) % R; idx.push(a, a + R, b, b, a + R, b + R); } g.setIndex(idx); const m = new T.Mesh(g, wine); m.frustumCulled = false; return m; }
-  function lay(m, pts, now, thick, part = 1) { const a = m.geometry.attributes.position, d = new T.Vector3(), up = new T.Vector3(), front = new T.Vector3(); const curve = (t, out) => { const s = t * (pts.length - 1), i = min(pts.length - 2, Math.floor(s)); return out.lerpVectors(pts[i], pts[i + 1], s - i); }; for (let i = 0; i < N; i++) { const u = i / (N - 1), t = u * part; curve(t, V); curve(min(1, t + 0.01), V2); if (t > 0.995) curve(0.98, d).sub(V).negate(); else d.copy(V2).sub(V); d.normalize(); front.set(0, 0, 1).addScaledVector(d, -d.z).normalize(); up.crossVectors(d, front); const r = thick * (0.8 + 0.25 * sin(t * 31 - now * 9) + 0.18 * sin(t * 13 + now * 5)); for (let j = 0; j < R; j++) { const w = j / R * PI * 2; a.setXYZ(i * R + j, V.x + (up.x * sin(w) + front.x * cos(w)) * r, V.y + (up.y * sin(w) + front.y * cos(w)) * r, V.z + (up.z * sin(w) + front.z * cos(w)) * r); } } a.needsUpdate = true; m.geometry.computeVertexNormals(); }
-  const POOL = new T.Vector3(-7.17, -0.32, 3.9), line = []; // the wine: out of the canal, up to the lower limb, to her hand, to the upper limb
-  function strand(a, b, sag, n) { for (let j = 1; j <= n; j++) { const u = j / n, q = 4 * u * (1 - u) * sag, v = new T.Vector3().lerpVectors(a, b, u); v.x += q; v.y -= q * 0.76; v.z += q * 0.45; line.push(v); } }
+  const N = 90, R = 9, d = new T.Vector3(), up = new T.Vector3(), front = new T.Vector3(); function cord() { const g = new T.BufferGeometry(), idx = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(N * R * 3), 3)); for (let i = 0; i < N - 1; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b = i * R + (j + 1) % R; idx.push(a, a + R, b, b, a + R, b + R); } g.setIndex(idx); g.computeVertexNormals(); const m = new T.Mesh(g, wine); m.frustumCulled = false; return m; }
+  function curve(pts, t, out) { const s = t * (pts.length - 1), i = min(pts.length - 2, Math.floor(s)); return out.lerpVectors(pts[i], pts[i + 1], s - i); }
+  function lay(m, pts, now, thick, part = 1) { const a = m.geometry.attributes.position; for (let i = 0; i < N; i++) { const u = i / (N - 1), t = u * part; curve(pts, t, V); curve(pts, min(1, t + 0.01), V2); if (t > 0.995) curve(pts, 0.98, d).sub(V).negate(); else d.copy(V2).sub(V); d.normalize(); front.set(0, 0, 1).addScaledVector(d, -d.z).normalize(); up.crossVectors(d, front); const r = thick * (0.8 + 0.25 * sin(t * 31 - now * 9) + 0.18 * sin(t * 13 + now * 5)); for (let j = 0; j < R; j++) { const w = j / R * PI * 2; a.setXYZ(i * R + j, V.x + (up.x * sin(w) + front.x * cos(w)) * r, V.y + (up.y * sin(w) + front.y * cos(w)) * r, V.z + (up.z * sin(w) + front.z * cos(w)) * r); } } a.needsUpdate = true; m.geometry.computeVertexNormals(); }
+  const POOL = new T.Vector3(-7.17, -0.32, 3.9), line = Array.from({length:33}, () => new T.Vector3()); let cursor; // the wine: out of the canal, up to the lower limb, to her hand, to the upper limb
+  function strand(a, b, sag, n) { for (let j = 1; j <= n; j++) { const u = j / n, q = 4 * u * (1 - u) * sag, v = line[cursor++].lerpVectors(a, b, u); v.x += q; v.y -= q * 0.76; v.z += q * 0.45;  } }
   F.turn = (b, dt) => { const want = -b.face; if (F.side === null || !sideOn(b)) F.side = want; F.side += clampTo(want - F.side, dt * 7); return abs(F.side) < 0.08 ? 0.08 * (Math.sign(F.side) || 1) : F.side; }; // she turns with all of it: 1 looking left, -1 looking right
   const clampTo = (v, m) => max(-m, min(m, v));
   // After she herself has been posed (view/boss.js): her hands hold it.
   F.bow = (her, b, now, dt, ctx) => {
-    if (!M.bowlimb || !M.cypress) return; const on = b.form === 'bow' && !!her; if (bow) bow.root.visible = on; if (!on) { if (bow) bow.first = true; return; }
-    if (!bow) { const root = new T.Group(); root.name = 'garden bow'; scene.add(root); const limbs = LIMBS.map(w => { const f = fig('bowlimb', [[1.7, 1.45, 1.3], '#2a0c0a']), g = new T.Group(); g.position.fromArray(PLACEMENT[-1].position); g.add(f.root); root.add(g); f.root.position.fromArray(w.position); f.root.rotation.set(...w.rotationXYZ); f.root.scale.fromArray(w.scale); return f; }), string = cord(), tree = fig('cypress', [COPPER, '#4a1a08']); root.add(string, tree.root); tree.tip = halo('#ff3a24', 3); tree.J.tip.add(tree.tip); tree.tip.position.z = 0.4; bow = {root, limbs, string, tree, first: true, motion: createBowMotion(T, limbs.map(f => f.J), her.J)}; F.garden = bow; }
-    const s = her.s, k = F.side, o = bow.first ? bow.motion.reset(s) : bow.motion.update(min(dt, 0.1), s), m = b.mode, t = s.t; bow.first = false; bow.out = o;
-    bow.root.position.set(X(b.x), Y(b.y), 0); bow.root.scale.x = abs(k) < 0.08 ? 0.08 * (Math.sign(k) || 1) : k; bow.root.updateMatrixWorld(true); const there = m !== 'gallop'; for (const f of bow.limbs) { f.root.visible = there; ctx.behind(f.behind.value, -9, 3.8); if (there) lit.push([f, 0, 18]); }
-    bow.string.visible = there && o.wine > 0.01; if (bow.string.visible) { line.length = 0; line.push(POOL); strand(POOL, o.ties[1], 0, 8); strand(o.ties[1], o.string, o.sag * 0.57, 10); strand(o.string, o.ties[0], o.sag, 14); lay(bow.string, line, now, 0.17, o.wine); }
+    if (!bow) return;
+    bow.root.visible = b.form === 'bow' && !!her?.root.visible; if (!bow.root.visible) { bow.first = true; return; }
+    const s = her.s, k = F.side, o = ctx.change ? ctx.morph.bowPose(bow, b) : bow.first ? bow.motion.reset(s) : bow.motion.update(min(dt, 0.1), s), m = b.mode, t = s.t; bow.first = ctx.change; bow.out = o;
+    bow.root.position.set(X(b.x), Y(b.y), 0); bow.root.scale.x = abs(k) < 0.08 ? 0.08 * (Math.sign(k) || 1) : k; bow.root.updateMatrixWorld(true); const there = m !== 'gallop'; for (const f of bow.limbs) { f.root.visible = there; ctx.behind(f.behind.value, -9, 3.8); if (there) lit.push(f.light); }
+    bow.string.visible = there && o.wine > 0.01; if (bow.string.visible) { cursor = 1; line[0].copy(POOL); strand(POOL, o.ties[1], 0, 8); strand(o.ties[1], o.string, o.sag * 0.57, 10); strand(o.string, o.ties[0], o.sag, 14); lay(bow.string, line, ctx.change ? b.long-b.t : m === 'idle' && !b.turn ? WILDS.change.grow + t : now, 0.17, o.wine); }
     bow.tree.root.visible = m === 'bigDraw'; if (m === 'bigDraw') { hang(bow.tree, o.string, s.aim, -1, 0, nock(t, step)); bow.tree.tip.scale.setScalar(3); ctx.behind(bow.tree.behind.value, -9, 3.8); lit.push([bow.tree, 0, 3]); }
   };
   // The cypress with its foot at a point (on the string, or behind its flying tip), pointing up by lift, to the side d.
@@ -68,7 +72,7 @@ export function makeForms({scene, halo, trail}) {
     for (const f of pack) { const h = f.of; f.root.visible = L.includes(h); if (!f.root.visible) continue; const LONG = {out: 0.6, crouch: 0.28, turn: 0.25, leap: 0.65, run: 1}, first = !f.s, s = f.s ||= {seed: h.x % 7, scale: 0.72}; s.mode = h.mode; s.t = h.since || 0; s.length = LONG[h.mode] || 1; s.run = h.run * S; s.speed = h.mode === 'run' ? 205 * S : 0; s.vy = -(h.vy || 0) * S; if (first) f.motion.reset(s); else f.motion.update(min(dt, 0.1), s);
       const u = h.mode === 'turn' ? c01(s.t / 0.25) : 0; f.root.position.set(X(h.x), Y(h.y), h.z); f.root.rotation.y = h.d * PI / 2 * (1 - 2 * u * u * (3 - 2 * u)); lit.push([f, 1, 3]); }
   }
-  F.show = (b, now, dt, ctx) => { lit.length = 0; if (!M.stag || !M.bowlimb || !M.cypress || !M.leafhound) { loadForms().catch(e => console.warn('The new boss could not be loaded', e)); return; } showStag(b, now, dt, ctx); showHedges(b); showRest(b, now, dt, ctx); };
-  F.hides = b => b.form === 'stag' && !(b.mode === 'ram' || b.mode === 'rise' && b.long - b.t < 0.9 || b.mode === 'burst' && b.long - b.t >= 1); F.lit = lit; F.made = made;
+  F.show = (b, now, dt, ctx) => { lit.length = 0; if (!M.stag || !M.bowlimb || !M.cypress || !M.leafhound) { loadForms().catch(e => console.warn('The new boss could not be loaded', e)); return; } showStag(b, now, dt, ctx); showRest(b, now, dt, ctx); };
+  F.hides = b => b.form === 'stag' && !changingHunt(); F.lit = lit; F.made = made;
   return F;
 }

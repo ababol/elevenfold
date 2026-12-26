@@ -37,7 +37,7 @@ const DROP = {hopper: 0.002, lizard: 0.006, hook: 0.006, coil: 0.018, crab: 0.01
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 18});
 TUNE.boss = {
   perOpen: 2, open: [3.2, 2.7, 2.35], drops: 0.4, gap: [1.05, 0.7, 0.55], // hits per opening; how long its eye stays open; until its tail has dropped; pause between attacks. Lists: one number for each part
-  strikeWarn: 1.1, strike: 0.35, back: [0.6, 0.6, 0.7], sweepWarn: 1.15, sweep: 0.4, spitWarn: 1.15, spit: 0.3, dive: 0.9, travel: 1.3, rise: 1, enter: [0, 2.6, 3.2], leapWarn: 1, leap: 1.5, slam: 0.55, swap: 1.4, rollWarn: 1.2, roll: 2.4,
+  strikeWarn: 1.1, strike: 0.35, back: [0.6, 0.6, 0.7], sweepWarn: 1.15, sweep: 0.4, spitWarn: 1.15, spit: 0.3, dive: 0.9, travel: 1.3, rise: 1, enter: [0, 2.6, 3.2], morph: [0, 4.8, 4.6], leapWarn: 1, leap: 1.5, slam: 0.55, swap: 1.4, rollWarn: 1.2, roll: 2.4,
   waveSpeed: 285, waveReach: 520, rockGravity: 500, fireLife: 2.6, arrowHold: 12, call: 14, guards: 1, sight: 400, topTime: 4, flinch: 0.3, losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */

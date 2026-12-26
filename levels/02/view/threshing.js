@@ -1,11 +1,13 @@
 // The Great Threshing, how it looks: Old Barley's fight once the stone floor has torn itself loose (rules/threshing.js, rules/threshing-fight.js).
 // The stone, the fighters and the camera stay where they are; the whole plain hangs on a turntable, sinks below the stone and turns round it.
 import * as T from 'three';
+import {ownLamp} from './own-lamps.js';
 import {X, Y, S, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, solid} from './mat.js';
 import {still, figure, many, M} from './models.js';
 import {loadGlb, split} from './glb.js';
 import {flat, prepare} from './flat.js';
+import {makeChange} from './change.js';
 import {rein} from './foes.js';
 import {poseRoller, poseGiant, calm as grazes, look as looksUp} from './crazy/crazy-moves.js'; // by Astra
 const MIDDLE = -16, DROP = 6, CLEAR = 27, UP = new T.Vector3(0, 1, 0), v = new T.Vector3(), m4 = new T.Matrix4(), c1 = new T.Color();
@@ -46,11 +48,12 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
     for (const t of things) { const ax = t.mine ? t.at.x : t.at.x - fx, az = t.at.z - MIDDLE, x = ax * co + az * si, z = -ax * si + az * co + MIDDLE; t.o.visible = away ? Math.hypot(ax, az) < 210 && stands(x, z, t.low) : !t.mine && Math.abs(ax) < 120; }
   }
   /* ---------- the stone ---------- */
-  let disc = null, cogs = null, roller = null, old = null, giant = null, small = null, straps = null, eyeLight = null; // old: the bull he is while he has burst out of the wheel
+  let change, disc = null, cogs = null, roller = null, old = null, giant = null, small = null, straps = null, eyeLight = null; // old: the bull he is while he has burst out of the wheel
   const build = () => {
     if (disc) return; const part = split('l2-disc', 'cogs'); disc = still('l2-disc', 0, {solid: skin()}); cogs = new T.Mesh(part.geometry, skin()); cogs.position.fromArray(part.at); cogs.castShadow = cogs.receiveShadow = true; disc.add(cogs); disc.traverse(o => o.layers.enable(1)); disc.visible = false; scene.add(disc);
     const body = name => { const f = flat(figure(name), M[name].solid); f.root.visible = false; scene.add(f.root); return f; };
-    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); small = body('small-bull'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = new T.PointLight('#38a8ff', 0, 14, 1.6); eyeLight.layers.enable(1); scene.add(eyeLight);
+    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); small = body('small-bull'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
+    change = makeChange(old, roller, giant, straps, eyeLight);
   };
   /* ---------- the storm of straw ---------- */
   const COUNT = 1300, straw = (() => { const g = new T.InstancedBufferGeometry(), o = new T.OctahedronGeometry(); g.setAttribute('position', o.attributes.position); g.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(COUNT * 4).map((_, i) => rnd(i, 91)), 4)); g.instanceCount = COUNT;
@@ -70,13 +73,13 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
     straps.forEach((r, i) => { r.visible = !gone; if (gone) return; const side = i ? 1 : -1, near = [facts.reinL, facts.reinR].sort((a, c) => a.x - c.x)[i], a = at(near.x, near.y, near.z), held = b.reins?.[i]; // 0 hangs on the left of the picture, 1 on the right
       r.material.emissive.set('#ff2a12'); r.material.emissiveIntensity = low && !held ? 0.6 + 0.25 * Math.sin(time * 6) : 0.25;
       if (held) { const x = X(held.x); r.bend(t => [lerp(a.x, x, t), lerp(a.y, 0.07, t) - Math.sin(t * Math.PI) * 0.2, lerp(a.z, 0.15, t), 0.2]); return; }
-      const x = X(b.x), way = big || !b.went ? side : -b.went; line.points = low ? big ? [a, at(lerp(a.x, X(stage.x) + side * 6.4, 0.45), a.y * 0.45, lerp(a.z, 0, 0.6)), at(X(stage.x) + side * 5, 0.12, 0.3), at(X(stage.x) + side * 6.9, 0.07, 0.2), at(X(stage.x) + side * 9.3, 0.07, 0)] : [a, at(lerp(a.x, x + side * 3, 0.5), a.y * 0.35, a.z * 0.6 + 0.3), at(x + side * 3.4, 0.09, 0.7), at(x + side * 5.6, 0.06, 0.5), at(x + side * 8, 0.06, 0.4)]
+      const x = X(b.x), way = big || !travel ? side : -travel; line.points = low ? big ? [a, at(lerp(a.x, X(stage.x) + side * 6.4, 0.45), a.y * 0.45, lerp(a.z, 0, 0.6)), at(X(stage.x) + side * 5, 0.12, 0.3), at(X(stage.x) + side * 6.9, 0.07, 0.2), at(X(stage.x) + side * 9.3, 0.07, 0)] : [a, at(lerp(a.x, x + side * 3, 0.5), a.y * 0.35, a.z * 0.6 + 0.3), at(x + side * 3.4, 0.09, 0.7), at(x + side * 5.6, 0.06, 0.5), at(x + side * 8, 0.06, 0.4)]
         : big ? [a, at(a.x + side * 0.3, a.y - 2.7, a.z + 0.9), at(a.x + side * 0.93, a.y - 5.2, a.z + 1.2), at(a.x + side * 2.1, a.y - 6.6, a.z + 1), at(a.x + side * 4.6, a.y - 7.2, a.z - 0.8)] : [a, at(a.x + way * 1.4, a.y + 0.2, a.z + 0.2), at(a.x + way * 3.4, a.y * 0.8 + side * 0.3, a.z), at(a.x + way * 5.4, Math.max(0.5, a.y * 0.7) + side * 0.3, a.z - 0.3), at(a.x + way * 7.2, Math.max(0.4, a.y * 0.5) + side * 0.2, a.z - 0.7)];
       for (const q of line.points) q.y = Math.max(0.06, q.y); line.updateArcLengths(); r.bend(t => { const q = line.getPoint(t); return [q.x, Math.max(0.05, q.y + Math.sin(t * 9 - time * 7) * (low ? 0.02 : 0.09) * t), q.z + Math.sin(t * 7 - time * 5) * 0.12 * t, Math.sin(t * 6 - time * 4) * 0.35 * t]; }); });
   }
   // Straw and dust that his body throws up. where: metres
   const puff = (q, n, speed, colours = ['#ffd766', '#fff3c0', '#e4b575']) => { const from = bits.length; burst(q.x / S, 312 - q.y / S, colours, n, speed); for (const o of bits.slice(from)) o.z = q.z + (Math.random() - 0.5) * 2; };
-  let dusty = 0, x0 = 0;
+  let dusty = 0, x0 = 0, travel = 0;
 
   let mists = null, was = false; const shadow = {...pick(sun.shadow.camera)}; function pick(c) { return {left: c.left, right: c.right, top: c.top, bottom: c.bottom, far: c.far}; }
   const T3 = {
@@ -104,16 +107,18 @@ export function makeThreshing({scene, W, land, fixed, sun, sky, sky3, screen, ca
       lights()[3].position.set(X(p.x) + 1, 2.2, 1.4); lights()[3].color.set('#ffdaae'); lights()[3].intensity = lerp(lights()[3].intensity, 8, k); lights()[3].distance = 5;
     },
     // He himself, as roller or giant.
-    boss(dt, time, behind) {
+    boss(dt, time, behind, bull) {
+      if (bull && M.giant && !disc) build();
+      if (change && change(boss, bull, behind, was, time)) { x0 = boss.x; travel = 0; return true; }
       const b = boss; if (small) { const t = b.mode === 'burst' ? 1.1 - b.t : stage.after ? 9 : 0; small.root.visible = t > 0; if (t > 0) { small.root.position.set(X(stage.x) - 4, 0, -1.75); small.root.scale.setScalar(smooth(0, 0.7, t) * 1.05 + 0.01); if (small.born !== (small.born = true)) puff(at(X(stage.x) - 4, 0.6, -0.6), 40, 200); const close = Math.abs(X(p.x) - small.root.position.x) < 4 && b.mode === 'fallen'; small.up = Math.max(0, Math.min(1.6, (small.up || 0) + (close ? dt : -dt))); if (small.up > 0) looksUp(small.J, small.up); else grazes(small.J, time); } else small.born = false; }
       if (!was) return !!stage.after; if (b.mode === 'fallen') return true;
-      const breaks = b.mode === 'break', wheel = b.phase === 2 || b.mode === 'storm' && b.t > 2.2, big = b.phase === 3; let facts = null; giant.root.visible = big; if (!wheel) roller.root.visible = old.root.visible = false;
-      const went = b.x - x0; x0 = b.x; if (Math.abs(went) > 0.01) b.went = Math.sign(went); else if (b.mode === 'idle') b.went = 0;
-      if (wheel) { const rise = big ? smooth(4.4, 2.4, b.t) : 0; roller.root.position.y = (b.up || 0) * S; poseRoller(roller, b, stage, dt, time, old); facts = roller.facts; for (const g of [roller, old]) { if (b.mode !== 'ride' && !big) behind(g.behind.value); else g.behind.value.set(1, 0); if (big) { g.root.position.y += rise * 9; g.root.position.z = MIDDLE * rise; g.root.rotation.y += rise * rise * 14; } g.flash.w = b.flash > 0 ? 0.5 : 0; g.hurt.value = bossHurt(); } for (const n of ['plate0', 'plate1']) old.J[n].scale.setScalar(0.0001);
+      const wheel = b.phase === 2, big = b.phase === 3; let facts = null; giant.root.visible = big; if (!wheel) roller.root.visible = old.root.visible = false;
+      const went = b.x - x0; x0 = b.x; if (Math.abs(went) > 0.01) travel = Math.sign(went); else if (b.mode === 'idle') travel = 0;
+      if (wheel) { roller.root.position.y = (b.up || 0) * S; poseRoller(roller, b, stage, dt, time, old); facts = roller.facts; for (const g of [roller, old]) { if (b.mode !== 'ride') behind(g.behind.value); else g.behind.value.set(1, 0); g.flash.w = b.flash > 0 ? 0.5 : 0; g.hurt.value = bossHurt(); } for (const n of ['plate0', 'plate1']) old.J[n].scale.setScalar(0.0001);
         if (facts.dust > 0.5 && dusty <= 0.5) puff(facts.dustAt, 26, 190, ['#fff7cc', '#e4b575', '#a98a5c']); dusty = facts.dust; }
-      if (big) { giant.root.position.set(X(stage.x), 0, MIDDLE); stage.player = p; giant.hurt.value = bossHurt(); poseGiant(giant, b, stage, dt, time); giant.flash.w = b.flash > 0 ? 0.5 : 0; if (!wheel) facts = giant.facts; for (const q of giant.facts.bursts) if (Math.random() < dt * 24 * q.k) puff(q, Math.round(5 + q.size * 1.6), 90 + q.size * 26);
+      if (big) { giant.root.position.set(X(stage.x), 0, MIDDLE); giant.hurt.value = bossHurt(); poseGiant(giant, b, stage, dt, time, p); giant.flash.w = b.flash > 0 ? 0.5 : 0; if (!wheel) facts = giant.facts; for (const q of giant.facts.bursts) if (Math.random() < dt * 24 * q.k) puff(q, Math.round(5 + q.size * 1.6), 90 + q.size * 26);
         if (b.mode === 'breath' && Math.random() < dt * 45) { const from = bits.length; puff(giant.facts.mouth, 5, 60); for (const o of bits.slice(from)) { o.vx = b.blow * (260 + Math.random() * 260); o.vy = 40 + Math.random() * 120; o.vz = 4 + Math.random() * 5; } } } // the wind he blows is full of straw
-      bridle(facts, b, time, !wheel); for (const r of straps) if (b.mode === 'storm') r.visible = wheel; const open = b.mode === 'kneel'; eyeLight.position.set(facts.eye.x, facts.eye.y, facts.eye.z + 1.3); eyeLight.intensity = 10 * (1 - (facts.loose || 0)); T3.facts = facts;
+      bridle(facts, b, time, !wheel); eyeLight.position.set(facts.eye.x, facts.eye.y, facts.eye.z + 1.3); eyeLight.intensity = 10 * (1 - (facts.loose || 0)); T3.facts = facts;
       return true;
     },
   };

@@ -3,7 +3,7 @@
 // 1: it comes close and slaps the ground.  2: it rolls over the road, then sits dizzy.  3: the shell is gone, a giant bubble lifts the arena (isle), and the bare creature slams one long arm down and is stuck.
 const NAUT = {hole: 78, up: 140, r: 24, half: 96, top: 182, keep: 215, arm: 150, low: 58}, BARE = {hole: 32, up: 131, r: 30, slam: 222}; // BARE: without its shell
 const GOLEM = {top: NAUT.top, half: NAUT.half, coreX: 0, stone: []};
-// The arena the giant bubble carries: a piece of the sea floor, 38 m wide, with the five springs on it. on: she stands on it now. flash: seconds since the picture changed.
+// The arena the giant bubble carries: a piece of the sea floor, 38 m wide, with the five springs on it. on: she stands on it now. t: seconds on the island.
 const isle = {x: 5470, half: 372, on: false, t: 99};
 const LAIR0 = [LINES[LAST] + 260, WORLD.max - 130] /* from there its arms reach almost to the last wall */, lair = () => isle.on ? [isle.x - 125, isle.x + 125] /* at the very edge its arm just doesn't reach her: she is never cornered */ : LAIR0, bare = () => boss.phase === 3 && isle.on, holeX = () => boss.x + boss.face * (bare() ? BARE.hole : NAUT.hole), holeY = () => boss.y - (bare() ? BARE.up : NAUT.up), bossOpen = () => awake() && (boss.shut <= 0 || boss.again > 0) && boss.hood < 0.35 && !['roll', 'tuckWarn', 'roar', 'rise'].includes(boss.mode);
 function calmBoss(x = BOSS_HOME) {
@@ -37,7 +37,8 @@ function hitCore(n = 1) { // an arrow out of a bubble counts twice
   if (p.on?.boss) { if (second || boss.hits >= most) throwOff(); else boss.toss = true; } // she stays on the shell long enough for the second shot
   if (boss.hits < most) return; boss.hits = 0; boss.again = 0; waves = [];
   if (boss.phase === 3) return bossFalls();
-  boss.phase++; boss.arm = boss.phase < 3; boss.lostAt = boss.x; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.zone = null; boss.mode = boss.phase === 3 ? 'rise' : 'roar'; boss.t = boss.phase === 3 ? T.rise : 1.5; boss.turn = 0; boss.dizzy = 0; shed(); say(boss.x, boss.y - 200, boss.phase === 2 ? 'Its shell cracks!' : 'Its shell is gone!', '#ffb0a0');
+  if (boss.phase === 2) each(() => { p.shore = Math.max(isle.half, Math.abs(p.x-isle.x)); });
+  boss.phase++; boss.arm = boss.phase < 3; boss.lostAt = boss.x; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); boss.zone = null; boss.mode = boss.phase === 3 ? 'rise' : 'roar'; boss.t = boss.phase === 3 ? T.rise : T.crack; boss.turn = 0; boss.dizzy = 0; shed(); if (boss.phase === 2) say(boss.x, boss.y - 200, 'Its shell cracks!', '#ffb0a0');
 }
 function bossFalls() {
   window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.zone = null; boss.crumble = isle.on ? 3 : 2; shed(); for (const s of shots) s.gone = true; if (!isle.on) wayOut();
@@ -46,9 +47,11 @@ function wayOut() { // the giant bubble has set the arena down again: its arms l
   const x = Math.min(Math.max(boss.x + 190, p.x + 140), WORLD.max - 120);
   gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 190, y: 120, q: BEST}); dropCoins(x - 170, 130, 12);
 }
-function setIsle(on) { // the change of place itself, behind a flash of light
+function setIsle(on) { // the edge of the sand is clear of the trench
   isle.on = on; isle.t = 0; waves = []; mobs = mobs.filter(m => !on || Math.abs(m.x - isle.x) > 900); bubbles = []; for (const g of springs) if (g.boss) { g.mode = 'still'; g.t = 0.4 + (g.x / 150 % 5) * 0.55; }
-  if (!on) return; shed(); boss.x = clamp(boss.x, ...lair()); each(() => { const to = clamp(p.x, isle.x - isle.half, isle.x + isle.half); p.x = Math.abs(to - boss.x) < 150 ? boss.x + (boss.x > isle.x ? -1 : 1) * 215 : to; }); boss.face = Math.sign(p.x - boss.x) || -1;
+  if (!on) return; shed();
+  if (boss.mode === 'rise') return; // the current already carried them here
+  boss.x = clamp(boss.x, ...lair()); each(() => { const to = clamp(p.x, isle.x - isle.half, isle.x + isle.half); p.x = Math.abs(to - boss.x) < 150 ? boss.x + (boss.x > isle.x ? -1 : 1) * 215 : to; }); boss.face = Math.sign(p.x - boss.x) || -1;
   for (const a of arrows) if (Math.abs(a.x - isle.x) > isle.half) a.x = p.x;
 }
 const ahead = () => (p.x - boss.x) * boss.face;
@@ -80,6 +83,7 @@ function rollOver() { // the shell rolls past her: dodge through it, or be out o
 }
 function onShell(dt) { const b = boss; b.onTop = p.on?.boss && p.y < b.y - NAUT.top + 4 ? b.onTop + dt : 0; if (b.onTop > TUNE.boss.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; } }
 function stepBoss(dt) {
+  if (!dt && (boss.mode === 'rise' || boss.mode === 'roar')) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.again = Math.max(0, (b.again || 0) - dt); if (b.toss && !b.again) { b.toss = false; if (p.on?.boss) throwOff(); } b.slammed = Math.max(0, b.slammed - dt); b.slapped = Math.max(0, b.slapped - dt); b.t -= dt;
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode === 'roam' && b.t <= 0) { b.t = 4 + Math.random() * 3; } return; }
   if (b.mode === 'fallen') {
@@ -94,7 +98,17 @@ function stepBoss(dt) {
   if (b.mode === 'roll') rollOver(); if (!dt && team) { onShell(0); return; } // two play: this was the other one's turn, who can only be touched by it
   const gap = p.x - b.x, look = () => { if (Math.abs(gap) > 40 && Math.sign(gap) !== b.face) { b.face = Math.sign(gap); b.turned = 0.5; b.guard = 0; shed(); } }; b.turned = Math.max(0, b.turned - dt);
   if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.8; } }
-  else if (b.mode === 'rise') { const t = T.rise - b.t; if (t > T.swap && !isle.on) setIsle(true); if (isle.on) look(); if (b.t <= 0) { b.mode = 'idle'; b.t = 0.7; } } // the giant bubble grows round them, then they are on their way up
+  else if (b.mode === 'rise') {
+    // The shore closes in continuously. Both players can run on the moving sand.
+    const t = T.rise - b.t, u = clamp((t - .22) / 2.46, 0, 1), k = u*u*(3-2*u);
+    b.x = b.lostAt + (clamp(b.lostAt, isle.x-125, isle.x+125) - b.lostAt) * k;
+    each(() => {
+      const edge = isle.half + ((p.shore ?? isle.half)-isle.half)*(1-k);
+      p.x = clamp(p.x, isle.x-edge, isle.x+edge);
+    });
+    if (t >= T.swap && !isle.on) { setIsle(true); say(b.x, b.y-200, 'Its shell is gone!', '#ffb0a0'); }
+    if (b.t <= 0) { b.mode = 'idle'; b.t = 0.7; }
+  }
   else if (b.mode === 'idle') {
     look(); const far = Math.abs(gap), close = T.near[b.phase - 1], crawl = v => { const goal = clamp(p.x - b.face * v[0], ...lair()), d = goal - b.x; if (Math.abs(d) > 6) b.x += clamp(d, -v[1] * dt, v[1] * dt); };
     // Between attacks it keeps its distance: far enough that a spring lies between it and her, so there is always a bubble to use. Then it comes close and strikes.
@@ -112,7 +126,7 @@ function stepBoss(dt) {
     const k = clamp(1 - b.t / T.roll, 0, 1), s = k * k * (3 - 2 * k); b.x = b.from + (b.to - b.from) * s; b.spin += (b.x - was) / 82;
     for (const q of bubbles) if (Math.abs(q.x - b.x) < 80) popBubble(q, 'foe'); if (b.t <= 0) { b.x = b.to; b.zone = null; b.mode = 'dizzy'; b.t = b.dizzy = T.dizzy; b.face = Math.sign(p.x - b.x) || b.face; rowOfBubbles(); } }
   else if (b.mode === 'dizzy') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[1]; } } // it sways: the best moment
-  if (state !== 'play') return; const moved = b.x - was; if (moved) { b.step += Math.abs(moved); if (b.mode !== 'roll') { for (const a of arrows) if (a.mode === 'planted') a.x += moved; if (p.on?.boss) p.x += moved; } }
+  if (state !== 'play') return; const moved = b.x - was; if (moved && b.mode !== 'rise') { b.step += Math.abs(moved); if (b.mode !== 'roll') { for (const a of arrows) if (a.mode === 'planted') a.x += moved; if (p.on?.boss) p.x += moved; } }
   onShell(dt);
 }
 function devBoss(phase) { calmBoss(); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; }

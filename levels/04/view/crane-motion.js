@@ -16,7 +16,7 @@ const pulse = (t, a, b, c) => ramp(t, a, b) * ramp(t, c, b);
 
 function pose(b, life, t, now, call) {
   const {action: mode, short, parry} = life;
-  const p = {...REST};
+  const p = Object.assign(life.goal ||= {}, REST);
   if (mode === 'fallen') return p;
   const breath = sin(now * 2.4);
   p.houseY = .026 * breath;
@@ -70,7 +70,7 @@ function pose(b, life, t, now, call) {
     p.jibR = .29 * inwards - .19 * kick;
     p.funnelPitch = -.25 * inwards + .29 * kick;
     p.funnelStretch += -.59 * inwards + .86 * kick - .18 * recoil;
-  } else if (mode === 'roar') {
+  } else if (mode === 'roar' && b.phase === 1) {
     // Swing the furnace from cheek to cheek with the stack trailing.
     const up = ramp(t, 1.22, .97) * ramp(t, 0, .28);
     const turn = up * sin(t * 14);

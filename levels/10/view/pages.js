@@ -4,6 +4,7 @@ import * as T from 'three';
 import {X, Y, rnd, clamp01} from './kit.js';
 import {solid, shared} from './mat.js';
 import {M} from './models.js';
+import {pageLift} from './change.js';
 const TURN = -0.72, HOLE = 0.8, HIGH = 6.6, SHOWN = 9;
 // One torn rim: tongues of silk that curl away from the hole to both sides, and loose threads. Used until the level has its own models rent-a, rent-b, rent-c.
 function torn(seed) {
@@ -32,7 +33,7 @@ export function makePages(scene) {
     for (const s of sets) if (s.of && !list.includes(s.of)) s.of = null;
     for (const g of list) if (!sets.some(s => s.of === g)) { const s = sets.find(s => !s.of) || (sets.push(make()), sets.at(-1)); s.of = g; }
     for (const s of sets) {
-      const g = s.of; s.root.visible = !!g; if (!g) continue; s.root.position.set(X(g.x), 0, 0); const lift = HIGH * g.up * g.up * (3 - 2 * g.up); s.sway.position.y = lift; s.u.uFlap.value += (g.flap - s.u.uFlap.value) * (1 - Math.exp(-dt * 9)); s.u.uSeed.value = g.seed;
+      const g = s.of; s.root.visible = !!g; if (!g) continue; s.root.position.set(X(g.x), 0, 0); const lift = pageLift(g) + HIGH * g.up * g.up * (3 - 2 * g.up); s.sway.position.y = lift; s.u.uFlap.value += (g.flap - s.u.uFlap.value) * (1 - Math.exp(-dt * 9)); s.u.uSeed.value = g.seed;
       s.root.updateMatrixWorld(true); const me = s.root.worldToLocal(at.copy(shared.uPlayer.value)); s.u.uFold.value = g.fold ? Y(g.fold) + 0 : 0; s.u.uMe.value.set(me.x, me.y - lift, me.z, clamp01((2.1 - Math.abs(me.z)) / 0.7) * clamp01((2.4 - Math.abs(me.x)) / 0.8));
       for (let i = 0; i < 6; i++) { const h = g.holes[i], v = s.u.uHole.value[i], r = s.rim[i]; r.visible = !!h; if (!h) { v.set(0, 0, 0, 0); continue; } const y = Y(h.y), k = Math.max(0.01, h.open); v.set(0, y, k, h.kind * 100 + h.turn); const low = 1 - clamp01(y / HIGH), M4 = s.u.uMe.value, by = Math.exp(-(((0 - M4.x) / 1.35) ** 2)) * (1 - clamp01((y - M4.y - 1.5) / 1.9)) * M4.w, z = low * low * s.u.uFlap.value * 1.1; r.geometry = rims[h.kind]; r.position.set(0, y, z + (Math.min(z, M4.z - 0.55) - z) * by); r.scale.set(h.turn > 3.14 ? -k : k, k, k); }
     }

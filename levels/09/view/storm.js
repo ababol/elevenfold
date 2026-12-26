@@ -27,7 +27,7 @@ export function makeStorm(scene, W, sky) {
     for (let i = 0; i < 22; i++) { const n = kinds[i % kinds.length], q = still(n, 1), box = M[n].solid[0].boundingBox, big = box.getSize(new T.Vector3()).length(), g = new T.Group(); q.position.copy(box.getCenter(new T.Vector3())).negate(); g.add(q); const want = 0.7 + rnd(i, 21) * 1.5; g.scale.setScalar(want / big); g.userData = {r: 6.5 + rnd(i, 22) * 9, a: rnd(i, 23) * 6.28, y: 1.2 + rnd(i, 24) * 8, v: 0.10 + rnd(i, 25) * 0.16, s: rnd(i, 26) * 6}; bits.add(g); }
   }
   // at: where its heart is [x, y, z]
-  return {group: G, get lines() { return lines; }, bed(o) { bed = o; o.visible = false; scene.add(o); }, update(dt, now, at) {
+  return {group: G, get lines() { return lines; }, bed(o) { if (!lines) build(); bed = o; o.visible = false; scene.add(o); }, update(dt, now, at) {
     const {tide, bloom} = storm, on = tide > 0.001 || bloom > 0.001; W.canal.mesh.visible = tide < 0.985; W.canal.mesh.position.y = waterY - 3.4 * tide ** 1.4; if (bed) { bed.visible = tide > 0.02; bed.userData.turn?.(now); } G.visible = bloom > 0.001; sky.u.pull.value.set(Math.atan2(at[0] - storm.eye, 26), smooth(0.05, 0.9, bloom)); if (!on || !G.visible) return; if (!lines) build();
     G.position.set(...at); lines.material.uniforms.k.value = bloom; for (const g of bits.children) { const u = g.userData, a = u.a + now * u.v, up = smooth(u.s / 9, u.s / 9 + 0.35, bloom); g.visible = up > 0.01; g.position.set(Math.cos(a) * u.r, lerp(-at[1] - 1.5, u.y - at[1] + Math.sin(now * 0.7 + u.s) * 0.35, up), Math.sin(a) * u.r * 0.55 - 4.6); g.rotation.set(now * 0.3 + u.s, now * 0.4, u.a); }
   }};

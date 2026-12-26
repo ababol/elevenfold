@@ -94,6 +94,8 @@ A drawing order costs a phone more than the points it covers, so everything here
 
 - `core/view/stickers.js`: small people, monsters and animals are drawn now and then into an album and stand in the world as pictures. A new kind of small figure joins through `SMALL` in `view.js`; one with an `update()` of its own needs nothing else, one that is posed from outside asks `cards.waits` and `cards.paid` as the monsters do.
 - `core/view/backdrop.js`: what lies more than `BEHIND` metres behind the road is drawn every 8th picture and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
+- `core/view/own-lamps.js`: a level never adds a `PointLight`. With one lamp more every drawing program is made anew, and the picture stands still. It says `ownLamp(colour, metres)` and gets one of the lamps that always shine.
+- While the boss goes into its next part, the far land is drawn every 2nd picture, because the sky changes with it.
 - Mirror and shadows: every 4th picture each, never in the same one.
 - The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30, which lets a warm phone cool down. It tries 60 again after 15 s, and later each time it fails.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
@@ -134,6 +136,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
+| `node tests/change.js build/NN out only=2` | how the boss changes into its next part: a strip of pictures, and every moment when the picture jumps |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |

@@ -1,3 +1,4 @@
+import {arrange, showRings} from './change.js';
 // The Fossil Eater (models and movement by Astra). One serpent of 46 bones, put together here from four files into a single moving model, so that the whole beast is one draw:
 //   boss-head (skull, jaw, lids, crest), boss-bone and boss-bone-b (one ring of the body each), boss-rattle (the tail it holds before its eye).
 // Where every part is comes from serpent-motion.js, in metres of the world; nothing here decides about movement.
@@ -20,6 +21,7 @@ function compose(parts) {
   const out = {position: new Float32Array(nv * 3), normal: new Float32Array(nv * 3), color: new Float32Array(nv * 3), _kj: new Float32Array(nv * 2)}, si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), idx = new Uint32Array(ni); let v = 0, e = 0;
   for (const [g, map] of bags) { const a = g.attributes, n = a.position.count; for (const k of ['position', 'normal', 'color']) out[k].set(a[k].array, v * 3); for (let i = 0; i < n; i++) { const j = map[a.skinIndex.getX(i)]; out._kj[(v + i) * 2] = a._kj.getX(i); out._kj[(v + i) * 2 + 1] = j; si[(v + i) * 4] = j; sw[(v + i) * 4] = 255; } for (let i = 0; i < g.index.count; i++) idx[e++] = v + g.index.getX(i); v += n; }
   const q = new T.BufferGeometry(); for (const k in out) q.setAttribute(k, new T.BufferAttribute(out[k], k === '_kj' ? 2 : 3)); q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); q.setIndex(new T.BufferAttribute(idx, 1)); q.computeBoundingBox(); q.computeBoundingSphere();
+  arrange(q,bags);
   return {name: 'boss', solid: [q], leaf: [], glass: [], joints};
 }
 export async function loadEater() {
@@ -34,6 +36,7 @@ export function eater() { const f = flat(figure('boss'), M.boss.solid); f.eye = 
 const place = (joint, o) => { joint.position.copy(o.position); joint.quaternion.copy(o.quaternion); if (o.scale?.isVector3) joint.scale.copy(o.scale); };
 const NAMES = {idle: 'guard', back: 'guard'}, AIMS = ['strikeWarn', 'strike'], ENDLESS = ['guard', 'open', 'roam'];
 export function poseEater(f, b, now, dt) {
+  showRings(f,BONES);
   // The movement wants a clock that never jumps. The game cuts a wait or an opening short, so those get a clock of their own; the others end on the beat of the rules.
   const mode = NAMES[b.mode] || b.mode; dt = Math.min(dt, 0.1); f.age = mode === f.mode ? (f.age || 0) + dt : 0; f.mode = mode; const own = ENDLESS.includes(mode), length = own ? 99 : mode === 'fallen' ? 1.6 : b.len;
   const s = {mode, t: own ? 99 - f.age : mode === 'fallen' ? b.crumble : Math.max(0, b.t), length, phase: b.phase, ringX: X(b.x), ringY: (312 - RING_Y) * S, playerX: X(['strikeWarn', 'strike'].includes(b.mode) ? b.aim : p.x), toX: X(AIMS.includes(b.mode) ? b.aim : b.to), hurt: b.flash};
@@ -47,9 +50,11 @@ export function poseEater(f, b, now, dt) {
 }
 // The second and third phase: Astra's serpent of water (view/water-serpent.js) moves; here it gets the same skull and rattle.
 export function poseWater(f, b, w, dt) {
-  const J = f.J, sunk = b.mode === 'fallen' ? -5 * Math.max(0, 1 - b.crumble / 0.4) ** 2 : 0; f.root.position.y = w.group.position.y = sunk; for (let i = 0; i < BONES; i++) J['bone' + i].scale.setScalar(1e-4); place(J.skull, w.head); J.skull.scale.setScalar(w.head.scale); place(J.rattle, w.tail); J.rattle.scale.setScalar(w.tail.scale);
-  J.jaw.rotation.x = w.jaw; J.tongue.rotation.x = -0.19 * Math.min(1, Math.max(0, w.jaw) * 2); const open = b.mode === 'open' || b.mode === 'fallen' ? 0 : 0.42; f.scowl = (f.scowl ?? open) + (open - (f.scowl ?? open)) * (1 - Math.exp(-dt * 14)); const lid = Math.max(w.lid, f.scowl);
-  J.lidL.rotation.z = -SHUT * lid; J.lidR.rotation.z = SHUT * lid; J.brow.rotation.x = 0.085 * w.crest - 0.04 * lid; CREST.forEach(([a, z], i) => { J['crest' + i].rotation.x = a + (z - a) * w.crest; });
+  showRings(f,b.morph && b.act===2 ? w.rings : 0);
+  const J = f.J, sunk = b.mode === 'fallen' ? -5 * Math.max(0, 1 - b.crumble / 0.4) ** 2 : 0; f.root.position.y = w.group.position.y = sunk; place(J.skull, w.head); J.skull.scale.setScalar(w.head.scale); place(J.rattle, w.tail); J.rattle.scale.setScalar(w.tail.scale);
+  J.jaw.rotation.x = w.jaw; J.tongue.rotation.x = -0.19 * Math.min(1, Math.max(0, w.jaw) * 2); const open = b.mode === 'open' || b.mode === 'fallen' ? 0 : 0.42; if (!b.morph) f.scowl = (f.scowl ?? open) + (open - (f.scowl ?? open)) * (1 - Math.exp(-dt * 14)); const lid = Math.max(w.lid, f.scowl);
+  J.lidL.rotation.z = -SHUT * lid; J.lidR.rotation.z = SHUT * lid; J.brow.rotation.x = 0.085 * w.crest - 0.04 * lid;
+  for (let i=0; i<4; i++) J['crest'+i].rotation.x = CREST[i][0]+(CREST[i][1]-CREST[i][0])*w.crest;
 }
 // The cave door at the end of its body: two halves slide into the rock.
 export function openWay(gate, k) { const {doorL: l, doorR: r} = gate.J, at = gate.doors ||= [l.position.x, r.position.x]; l.position.x = at[0] - 1.3 * k; r.position.x = at[1] + 1.3 * k; }

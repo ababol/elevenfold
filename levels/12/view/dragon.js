@@ -1,6 +1,7 @@
 // The Long Comet, boss of level 12: a glass dragon without wings (models by Astra: orbit/dragon-*.glb).
 // The rules move only its head and keep the line it flew (boss.track). Here the body, one straight piece in the file, is bent along that line; legs and tail hang on it.
 import * as T from 'three';
+import {ownLamp} from './own-lamps.js';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
 import {X, Y, S} from './kit.js';
@@ -28,7 +29,7 @@ export function dragon() {
   prepareBody(); const root = new T.Group(), part = n => { const f = glassy(flat(figure('dragon-' + n), M['dragon-' + n].solid)); root.add(f.root); return f; }, head = part('head'), body = part('body'), legs = M['dragon-legs'] ? part('legs') : null, tail = M['dragon-tail'] ? part('tail') : null, parts = [head, body, legs, tail].filter(Boolean);
   // legs: one figure whose four roots are moved each to its place on the body
   const D = {root, head, body, legs, tail, parts, J: head.J, z: -1.2, jaw: 0, lids: 0, hurt: {value: 0}, flash: {w: 0}, behind: {value: new T.Vector2(1, 0)}, time: 0, whisk: 0, fresh: true, prev: null, roll: 0};
-  const at = new T.PointLight('#5fd0ff', 0, 11, 1.6); at.layers.enable(1); root.add(at); D.light = at;
+  const at = ownLamp('#5fd0ff', 11); at.layers.enable(1); root.add(at); D.light = at;
   D.rests = legs ? legs.joints.filter(j => j.parent === 'base' || j.parent === null).filter(j => j.name !== 'base').map(j => ({name: j.name, at: [...j.world]})) : [];
   D.tells = createTells(); // TELLS
   D.spine = createSpine(T, N); /*TELLS*/

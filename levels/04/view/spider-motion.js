@@ -1,6 +1,7 @@
 // The Hoist. Targets in metres from the deck centre, rotations in radians.
 // Keep the springs separate from the constraints. A planted hand should not
 // trail its hit box, but the shoulders above it should still carry momentum.
+import {climb} from './change.js';
 export const S = .05;
 const {sin, cos, sign, PI, min, max, ceil} = Math;
 const clamp = (x, a = 0, b = 1) => max(a, min(x, b));
@@ -165,14 +166,6 @@ function opening(target, o, t) {
   target.y = 9.42 + .15 * pant - .48 * cos(o.rz) * cos(o.rx) + 2.8 * sin(o.rx);
 }
 
-// A long haul at nearly constant line speed with a short take-up
-// and brake. Leave enough time for the hooks to bite during the roll.
-function travel(t, end, ease) {
-  t = clamp(t, 0, end);
-  return (t < ease ? t*t / (2*ease) : t > end-ease
-    ? end-ease - (end-t)**2 / (2*ease) : t - ease*.5) / (end-ease);
-}
-
 export function spiderMotion(b, now, dt, life) {
   const T = TUNE.boss, m = b.mode;
   const fresh = !life.pose || (life.mode === 'fallen' && m !== 'fallen');
@@ -211,11 +204,12 @@ export function spiderMotion(b, now, dt, life) {
   life.mode = m; life.left = b.t;
   const elapsed = m.endsWith('Warn') ? t + T[m] : t;
   const delta = changed && T[m] ? min(dt, max(0, elapsed)) : dt;
-  const steps = fresh ? 1 : max(1, ceil(delta * 240)), h = fresh ? 0 : delta / steps;
+  const direct = fresh || m === 'hoist';
+  const steps = direct ? 1 : max(1, ceil(delta * 240)), h = direct ? 0 : delta / steps;
   for (let n = 1; n <= steps; n++) {
     const ago = (steps - n + .5) * h;
     drive(d, b, now - ago, t - ago, h ? mix(life.x ?? x, x, (n - .5) / steps) : x, ago);
-    if (fresh) {
+    if (direct) {
       Object.assign(p.body, d.body);
       for (let i = 0; i < 2; i++) {
         Object.assign(p.claws[i], d.claws[i]);
@@ -265,40 +259,7 @@ export function spiderMotion(b, now, dt, life) {
     pose.fire = 1.24 + .32 * sin(5.48 * t - 2.61);
   }
   if (m === 'hoist') {
-    const was = ((b.wasX ?? b.x) - b.x) * S, q = sign(was) || 1;
-    // On a long crossing, trade some vertical travel for time to get
-    // under the rails. Start reaching for them while still in the slings.
-    const far = ramp(Math.abs(was), 20, 31);
-    const dock = max(3.08, Math.abs(was) / (6.4 + .93 * far) + .22);
-    const cross = travel(t, dock, .22), flip = ramp(t, .26, 1.95 + .48 * far);
-    const settle = ramp(t, min(dock, 3.98), 4.55), load = beat(t, 1.06, 1.91, 2.78);
-    // Skip the overshoot if the idle springs have to finish the crossing.
-    const recoil = -q * .61 * beat(t, dock - .04, dock + .33, dock + 1.17);
-    o.x = was * (1 - cross) + mix(recoil, o.x, settle) * ramp(dock, 4.28, 4.02);
-    o.y = mix(8.9 - .32 * beat(t, 0, .13, .43) + (2.72 - .83 * far) * ramp(t, .23, 1.17 + .13 * far)
-      - (2.08 - .85 * far) * load - (.75 - .83 * far) * ramp(t, 2.71, 3.41), o.y, settle);
-    o.z = mix(-.3, o.z, travel(t, min(dock, 4.55), .22));
-    o.rz = mix(q * (-PI * (1 - flip) + .4 * beat(t, 1.54, 2.09, 2.69) + .12 * sin(5 * t) * flip), o.rz, settle);
-    o.ry = mix(-q * .59, o.ry, flip);
-    o.rx = mix(.36 * sin(PI * flip) - .33 * load, o.rx, settle);
-    pose.deck += q * .016 * load;
-    for (let i = 0; i < 8; i++) {
-      const start = i < 4 ? mix(.88 + i * .12, .03 + i * .017, far * far) : .39 + (i - 4) * .115;
-      pose.fold[i] = 1 - ramp(t, start, start + 1.35);
-    }
-    for (let i = 0; i < 4; i++) {
-      const catchRail = ramp(b.aloft ?? 0, .34 + i * .023, .56 + i * .02);
-      const g = pose.grips[i];
-      g.y = mix(12 + .8 * sin(6 * t + i), 15.05, catchRail);
-      const start = .34 + i * .023 - .32 * far;
-      const reach = travel((b.aloft ?? 0) - start, mix(.56 + i * .02, .62, far) - start, .1 - .05 * far);
-      g.x = mix(o.x + sign(GRIP[i]) * (i < 2 ? 5 : 10.6), GRIP[i], mix(catchRail, reach, far));
-    }
-    const sway = 1 - ramp(t, 2.88, 3.84 + .65 * far);
-    for (let i = 0; i < 2; i++) {
-      pose.claws[i].x += o.x * sway;
-      pose.brace[i].x += o.x * sway;
-    }
+    climb(pose,b,t);
   } else {
     for (let i = 0; i < 4; i++) { pose.grips[i].x = GRIP[i]; pose.grips[i].y = 15.05; }
     // A roar may interrupt the lift before the feet have unfolded.

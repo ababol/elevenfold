@@ -540,7 +540,7 @@ function braceBull(B,t){
     y:-.94*fall-.83*stagger-.37*stamp+breath,neck:-.26*stamp+.23*fall,
     head:.17*stagger+breath,bend:.23*stagger,twist:-.19*stagger,mane:.25*fall,tail:.38*stamp},feet);
 }
-function idleWheel(J,a,t){
+export function idleWheel(J,a,t){
   const pulse=.014*(1+sin(4*t));
   wheel(J,a,pulse);
   J.head.position.y+=.072*sin(4*t-.4);
@@ -689,7 +689,7 @@ export function poseRoller(f,b,stage,dt,time,old){
     const p=fold(B,J,.98+.25*clamp(age/.36)+.97*clamp((age-.36)/.39));
     show=p.who==='barley';yaw=p.turn;ox=p.x;dust=dustPulse(age,.36,.25);
   }else{
-    idleWheel(J,s.refold?.38*(age-.75):s.phase+.38*age,time);
+    idleWheel(J,s.refold?.38*(age-.75):s.phase+.38*age,b.round===0 ? age : time);
   }
   // The hidden rig waits in the matching compact pose. This is also the
   // transfer pose for a hit that cuts straight from wheel to live bull.
@@ -753,3 +753,5 @@ export function poseRoller(f,b,stage,dt,time,old){
   const low=s.land||mode==='hop'||mode==='kneel'||mode==='dizzy'&&t<.36;
   out.dustAt={x:target.x,y:target.y+(low?.16:2.1),z:target.z};
 }
+
+export function resetRoller(f){ playback.delete(f); reset(f.J); }

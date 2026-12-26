@@ -16,6 +16,8 @@ export async function load(names, base = '', onPart = () => {}) {
     for (const m of [own, shot]) if (m) { for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; }); /* what the water mirrors, view/world.js */ M[m.name] = m; } onPart(name);
   })); return M;
 }
+// three.js wants a ball around everything it draws and works it out, for a body with joints, point by point through all its bones when it is first seen: 7 to 23 ms on a Mac for a boss, in the very picture in which it changes. The ball of its points at rest does as well: nothing with joints is left out by it.
+T.SkinnedMesh.prototype.computeBoundingSphere = function () { const g = this.geometry; g.boundingSphere || g.computeBoundingSphere(); (this.boundingSphere ||= new T.Sphere()).copy(g.boundingSphere); };
 export const MAT = {}; export const mats = () => Object.assign(MAT, MAT.solid ? {} : {solid: solid(), leaf: leaves(), glass: glass(), depthLeaf: null});
 // A thing that stands still: shares geometry and materials with every other one.
 export function still(name, lod = 0, o = {}) { const g = new T.Group(); mats(); for (const p of PARTS) { const q = M[name][p][Math.min(lod, M[name][p].length - 1)]; if (!q) continue; const m = new T.Mesh(q, o[p] || MAT[p]); m.castShadow = p !== 'glass' && o.shadow !== false; m.receiveShadow = p !== 'glass'; m.name = p; g.add(m); } g.userData.model = name; return g; }

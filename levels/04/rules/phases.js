@@ -6,7 +6,7 @@ const SAW = {r: 100, bite: 75, from: 96, run: 380, speed: 238, deep: -150, up: -
 const HOIST = {half: 246, log: 104, punch: 25, sweepFrom: 232, sweepTo: 34, sweepHigh: 34, rope: 434, swing: 0.86, swingLow: 21, logHalf: 62};
 const lifted = () => boss.aloft > 0, hangLog = [-1, 1].map(side => ({boss: true, side})), hangX = l => boss.x + l.side * HOIST.log;
 const sagging = () => /^(stagger|stuck|breath)$/.test(boss.mode);
-function sawBegins() { const b = boss; b.mode = 'rise'; b.t = TUNE.boss.rise; b.turn = 0; b.open = false; b.arm = false; b.sawOn = true; b.saw = {x: b.x + b.face * 210, y: SAW.deep, vx: 0, stuck: 0, wet: 1}; b.spot = b.saw.x; }
+function sawBegins() { const b = boss; b.mode = 'rise'; b.t = TUNE.boss.rise; b.turn = 0; b.open = false; b.arm = false; b.sawOn = true; b.saw = {x: b.x + b.face * 200, y: SAW.deep, vx: 0, stuck: 0, wet: 1}; b.spot = b.saw.x; }
 function hoistBegins() {
   const b = boss; b.mode = 'hoist'; b.t = TUNE.boss.hoist; b.turn = 0; b.open = false; b.arm = false; b.saw = null; b.sawOn = false; b.lift = 0; b.aloft = 0.001; b.wasX = b.x; b.x = clamp(p.x, ARENA + 200, WORLD.max - 300); b.claw = {side: 1, x: b.x, mode: ''}; b.ram = null;
   for (const a of arrows) if (a.mode !== 'home') { a.log = null; comeBack(a); } waves = []; rocks = []; flames = []; embers = []; for (const m of mobs) if (Math.abs(m.x - b.x) < 760) { burst(m.x, middle(m), ['#ff9a4d', '#ffd766'], 8, 90); m.lost = true; } mobs = mobs.filter(m => !m.lost); for (const u of units) if (Math.abs(u.x - b.x) < 760) u.x = b.x - 760;
@@ -19,7 +19,7 @@ const inSaw = (x, up, s = boss.saw, r = SAW.bite) => s && Math.hypot(x - s.x, up
 function stepSaw(dt) {
   const T = TUNE.boss, b = boss, s = b.saw, gap = p.x - b.x; b.lift = toward(b.lift, sagging() ? 0 : 16, 110 * dt);
   if ((b.call -= dt) <= 0) { b.call = T.calls[1] + 3; if (mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.sawGuards) { spawnMob(pick(['pup', 'jaw']), clamp(b.x + b.face * 420, WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#ff9a4d', '#ffd766'], 14, 110); } }
-  if (b.mode === 'rise') { const k = 1 - b.t / T.rise; s.x = b.x + b.face * 200; s.y = SAW.deep + (40 - SAW.deep) * ease01((k - 0.28) / 0.34); if (b.t <= 0) { b.mode = 'idle'; b.t = 0.5; } }
+  if (b.mode === 'rise') { const k = 1 - b.t / T.rise, seat = ease01((k-.76)/.24); s.x = b.x + b.face * (200-25*seat); s.y = SAW.deep + (40 - SAW.deep) * ease01((k - 0.28) / 0.34) + 4*seat; if (b.t <= 0) { b.mode = 'idle'; b.t = 0.5; } }
   else if (b.mode === 'idle') {
     if (Math.abs(gap) > 40 && !p.on?.boss) b.face = Math.sign(gap); b.flinch = Math.max(0, (b.flinch || 0) - dt);
     if (b.aim === b.face && !p.on?.boss) { const d = p.x - b.face * 235 - b.x, v = b.flinch > 0 ? T.sawChase * 0.4 : T.sawChase; if (Math.abs(d) > 40) b.x = clamp(b.x + clamp(d, -v * dt, v * dt), CRANE.min, CRANE.max); }
@@ -46,7 +46,7 @@ function bite(s, high) { // the teeth reach you, or your parry stops them
 function stepHoist(dt) {
   const T = TUNE.boss, b = boss, c = b.claw; const min = b.x - HOIST.half, max = b.x + HOIST.half; if (p.x < min) { p.x = min; p.vx = Math.max(0, p.vx); } if (p.x > max) { p.x = max; p.vx = Math.min(0, p.vx); }
   for (const a of arrows) if (a.mode !== 'home' && a.mode !== 'planted' && Math.abs(a.x - b.x) > HOIST.half + (a.mode === 'fly' ? 160 : 20)) { a.log = null; comeBack(a); } for (const m of mobs) if (Math.abs(m.x - b.x) < 640) m.x = b.x + Math.sign(m.x - b.x || -1) * 640; for (const u of units) if (Math.abs(u.x - b.x) < 640) u.x = b.x - 640;
-  if (b.mode === 'hoist') { b.aloft = clamp(1 - (b.t - 0.4) / (T.hoist - 1.5), 0.001, 1); if (b.t <= 0) { b.aloft = 1; b.mode = 'idle'; b.t = 0.8; } return; }
+  if (b.mode === 'hoist') { b.aloft = clamp((T.hoist - b.t - .78) / (T.hoist - 1.04), 0.001, 1); if (b.t <= 0) { b.aloft = 1; b.mode = 'idle'; b.t = 0.8; } return; }
   if (b.mode === 'idle') { if (b.t <= 0) { const n = b.turn++ % 3; if (n === 0) { b.mode = 'punchWarn'; b.t = T.punchWarn; c.side = Math.sign(p.x - b.x) || 1; c.x = p.x; } else if (n === 1) { b.mode = 'sweepWarn'; b.t = T.sweepWarn; } else { b.mode = 'swingWarn'; b.t = T.swingWarn; b.ram = {side: p.x > b.x ? -1 : 1, x: 0, y: 0, a: 0}; } } }
   else if (b.mode === 'punchWarn') { if (b.t > T.punchLock) c.x = toward(c.x, p.x, 230 * dt); if (b.t <= 0) { b.mode = 'punch'; b.t = T.punch; b.grabbed = 0.35; window.feel?.('slam'); if (!calm) shake = 6; (sfx.claw || sfx.block)(); burst(c.x, 306, ['#d9b483', '#8fa0ad', '#fff'], 16, 160); each(() => { if (b.mode === 'breath' || Math.abs(p.x - c.x) >= HOIST.punch) return; if (p.catching > 0) caughtIt(c.x, 'breath', T.breath); else hurtPlayer(c.x); }); } }
   else if (b.mode === 'punch') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.clawGap; } }
@@ -89,7 +89,13 @@ function hoistFalls(dt) {
     const x = Math.min(b.x + 145, WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1})); gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand();
   };
   stepBoss = function (dt) {
-    const b = boss; if (b.phase < 2 || b.mode === 'roar') { if (b.phase > 1 && b.t - dt <= 0) { tick(dt); return b.phase === 2 ? sawBegins() : hoistBegins(); } return first.stepBoss(dt); }
+    const b = boss;
+    if (b.phase > 1 && (b.mode === 'roar' || b.mode === 'rise' || b.mode === 'hoist')) {
+      if (!dt) return;
+      each(() => { p.safe = Math.max(p.safe, .2); });
+      if (b.phase === 3 && b.mode === 'roar') { tick(dt); if (b.t <= 0) hoistBegins(); return; }
+    }
+    if (b.phase < 2 || b.mode === 'roar') { if (b.phase > 1 && b.t - dt <= 0) { tick(dt); return b.phase === 2 ? sawBegins() : hoistBegins(); } return first.stepBoss(dt); }
     if (b.mode === 'fallen') { if (!b.splash || b.aloft > 0 || !b.paid) { tick(dt); hoistFalls(dt); return; } return first.stepBoss(dt); }
     const wasX = logX(), wasLift = b.lift, bx = b.x; tick(dt);
     if (b.phase === 3) { b.aim = toward(b.aim, b.face, dt * 1.7); return stepHoist(dt); }

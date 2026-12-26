@@ -54,7 +54,7 @@ hitCore = function () {
   window.feel?.('core'); sfx.kill(); sfx.caught(); hit(0.12, 8); burst(beakX(b), beakY(b), ['#ffd08a', '#fff', '#ff9a3c'], 34, 210); burst(b.x, b.y - 80, ['#fff2dd', '#6b2140', '#2e1c42'], 18, 170);
   if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= T.perLeaf) b.leaf = 0; return; } b.hits = 0; waves = []; rocks = [];
   if (b.phase === 3) return bossFalls();
-  b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); if (p.on?.boss) throwOff(); }); b.mode = b.phase === 2 ? 'turnHall' : 'lampsOut'; b.t = T[b.mode]; b.turn = 0; b.y = GROUND_Y; shed(); b.leaf = T.leaf[b.phase - 1]; b.call = T.calls[b.phase - 1]; for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); shots = shots.filter(s => !s.crane);
+  b.second = 0; b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); if (p.on?.boss) throwOff(); }); b.mode = b.phase === 2 ? 'turnHall' : 'lampsOut'; b.t = T[b.mode]; b.turn = 0; b.y = GROUND_Y; shed(); b.leaf = T.leaf[b.phase - 1]; b.call = T.calls[b.phase - 1]; for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); shots = shots.filter(s => !s.crane && !s.bossQuill);
 };
 bossFalls = function () {
   window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = 1.6; shed(); for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); for (const h of tears) h.shut = true; shots = shots.filter(s => !s.crane);
@@ -64,12 +64,12 @@ bossFalls = function () {
 function slam() { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; for (const d of [-1, 1]) waves.push({x: boss.x + d * 46, from: boss.x, d, own: true}); burst(boss.x, 300, ['#fff2dd', '#a02b48', '#d9b25a'], 18, 170); }
 // Its wing goes over like the hand of a reader: both pages are whole again, on the side where you are.
 function turnPages() {
-  const b = boss; if (b.phase === 3) for (const h of tears) h.shut = true; if (b.phase === 2) { const [g, other] = bossPages(); g.off = FOLDED; g.fold = GROUND_Y - (STANCES[1][0] + STANCES[1][1]) / 2; other.want = 1; } b.leaf = TUNE.boss.leaf[b.phase - 1]; b.taken = 0; b.face = Math.sign(p.x - b.x) || b.face; b.stance = b.phase === 1 ? (b.stance ? 0 : 1) : Math.random() < 0.5 ? 0 : 1; for (const g of bossPages()) { freshPage(g); g.flap = b.face * 1.2; } sfx.page();
+  const b = boss; if (b.phase === 3) for (const h of tears) h.shut = true; if (b.phase === 2) { const [g, other] = bossPages(); g.off = FOLDED; g.fold = GROUND_Y - (STANCES[1][0] + STANCES[1][1]) / 2; other.want = 1; } b.leaf = TUNE.boss.leaf[b.phase - 1]; b.taken = 0; if (b.mode !== 'turnHall' && b.mode !== 'lampsOut') b.face = Math.sign(p.x - b.x) || b.face; b.stance = b.phase === 1 ? (b.stance ? 0 : 1) : Math.random() < 0.5 ? 0 : 1; for (const g of bossPages()) { freshPage(g); g.flap = b.face * 1.2; } sfx.page();
 }
 // Quills: straight through every pair of holes that line up; where the silk is whole they rise over it and come down around you.
 function quills2() {
   const b = boss, [near1, far1] = bossPages().sort((x, y) => x.off - y.off), lines = b.phase > 1 ? [] : near1.holes.filter(h => h.age > 0 && holeAt(far1, h.y)); b.quilled = 0.3;
-  for (const h of lines.slice(0, 2)) shots.push({x: b.x + b.face * 60, y: h.y, vx: b.face * 290, vy: 0, a: b.face > 0 ? 0 : Math.PI, quill: true});
+  for (const h of lines.slice(0, 2)) shots.push({x: b.x + b.face * 60, y: h.y, vx: b.face * 290, vy: 0, a: b.face > 0 ? 0 : Math.PI, quill: true, bossQuill: true});
   const n = lines.length ? 2 + b.phase : 3 + b.phase, ahead = p.vx * 0.5; for (let i = 0; i < n; i++) { const goal = clamp(p.x + ahead + (i - (n - 1) / 2) * 46, LEFT, WORLD.max - 10), t = 1.1 + i * 0.09, x = b.x + b.face * 20, y = b.y - 120; rocks.push({own: true, x, y, goal, vx: (goal - x) / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); }
 }
 // Phase 2. Paper towers fold up out of the road, from its page outwards: a wave runs along the road and the towers are the way over it.

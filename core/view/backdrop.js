@@ -43,11 +43,11 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
   const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate || !hidden.length) return cast.apply(this, a); const l = [...hidden]; show(); cast.apply(this, a); hide(l); };
-  const api = {every: 8 /* pictures from one backdrop to the next */, sky: null, sharp: 1, drawn: 0, target, get on() { return on; }, stays,
+  const api = {every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: every 2nd picture */, sky: null, sharp: 1, drawn: 0, target, get on() { return on; }, stays,
     look(camera, metres) { if (cam && cam.far !== full) { cam.far = full; cam.updateProjectionMatrix(); } cam = camera; full = camera.far; on = metres > 0; if (!on) { age = 1e9; return; } camera.far = camera.position.z + metres; camera.updateProjectionMatrix(); },
     begin(camera) {
       if (!on) return; line = camera.far; age++; // the parting line stands still in the world; where a level moves it, there is a new backdrop
-      if (age >= api.every && !(screen.turn & 1) /* not together with the mirror or the shadows */ || screen.fresh || Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - plane) > OVER || !fits(camera)) draw(); hide(back); sheet.visible = true;
+      if (age >= (api.swift ? Math.min(2, api.every) : api.every) && !(screen.turn & 1) /* not together with the mirror or the shadows */ || screen.fresh || Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - plane) > OVER || !fits(camera)) draw(); hide(back); sheet.visible = true;
     },
     end() { if (!on) return; sheet.visible = false; show(); cam.far = full; cam.updateProjectionMatrix(); on = false; }};
   return api;
