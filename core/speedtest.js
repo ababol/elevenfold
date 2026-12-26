@@ -5,20 +5,22 @@
 // The clock of Safari has steps of 1 ms: a job of less than about 3 ms can't be timed, and its best time is never taken for less than 2 (the first version called a cold phone slow for this reason).
 import {debug as Q, draw3, views, quality} from './view/view.js';
 import {drawHud} from './view/hud.js';
-import {joints} from './view/models.js';
 
 const S = Q.screen, CITY = -100, RUINS = 1830, PLAY = 90, PIECE = 6; let many = 3;
 const next = () => new Promise(requestAnimationFrame), num = v => v.toFixed(1).padStart(5);
 function phone() { let x = 1.1; const l = new Float64Array(256), t = performance.now(); for (let i = 0; i < 400000; i++) { x = Math.sin(x + i) * 1.3 + l[i & 255] * 0.1; l[(i * 7) & 255] = x; } window.probed = x; return Math.max(2, performance.now() - t); }
 
 /* ---------- the parts of a picture ---------- */
-const hide = test => { const l = []; Q.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite) && test(o)) { l.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => { for (const [o, m] of l) o.layers.mask = m; }; }, onlyLast = () => { const pass = S.pass; S.pass = function (m, to) { if (m === this.last) pass.call(this, m, to); }; return () => { delete S.pass; }; };
+const hide = test => { const l = []; Q.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite) && test(o)) { l.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => { for (const [o, m] of l) o.layers.mask = m; }; };
 const smaller = k => () => { const w = S.w, h = S.h; S.size(w * k | 0, h * k | 0); return () => S.size(w, h); }, noMirror = () => { const was = S.before; S.before = () => false; return () => { S.before = was; }; }, noShadows = () => { S.keepShadows = true; return () => { S.keepShadows = false; }; };
 const both = (...l) => () => { const back = l.map(f => f()); return () => { for (const f of back.reverse()) f?.(); }; }, noFar = () => { const B = Q.backdrop; if (!B) return; const was = B.every; B.every = 1e9; return () => { B.every = was; }; };
-const whole = () => { const B = Q.backdrop, was = Object.getOwnPropertyDescriptor(joints, 'on'); if (B) B.parts = false; Object.defineProperty(joints, 'on', {configurable: true, get: () => false, set() {}}); return () => { if (B) B.parts = true; Object.defineProperty(joints, 'on', {...was, value: false}); }; };
-let picture3 = true; const PARTS = [
-  ['also what is outside', whole], ['finest picture', () => { quality.set(0); return () => quality.set(1); }], ['no shadows, no mirror', both(noShadows, noMirror)], ['no far land', noFar], ['no glow', onlyLast], ['1/4 of the points', smaller(0.5)],
-  ['no plants', () => hide(o => o.isInstancedMesh)], ['no buildings', () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry && o !== Q.sky3?.mesh)], ['no people', () => hide(o => o.isSkinnedMesh || o.geometry?.isInstancedBufferGeometry)], ['our code only', () => { const R = Q.renderer, was = R.render; R.render = () => {}; return () => { R.render = was; }; }]
+const isGrass = o => !!o.geometry?.attributes.spot, isCard = o => o.geometry?.isInstancedBufferGeometry && !isGrass(o), grassOf = () => { const l = []; Q.scene.traverse(o => { if (o.isMesh && isGrass(o)) l.push(o); }); return l; };
+const flat = new Map(), plainGrass = () => { const l = grassOf().map(o => [o, o.material]); for (const [o, m] of l) { let q = flat.get(m); if (!q) { flat.set(m, q = m.clone()); q.customProgramCacheKey = () => m.customProgramCacheKey() + 'flat'; q.onBeforeCompile = (a, r) => { m.onBeforeCompile(a, r); a.fragmentShader = 'varying vec3 vG;varying float vT;void main(){gl_FragColor=vec4(vG*mix(.42,1.38,vT),1.);}'; }; } o.material = q; } return () => { for (const [o, m] of l) o.material = m; }; };
+const halfGrass = () => { const l = grassOf().map(o => [o.geometry, o.geometry.instanceCount]); for (const [g, n] of l) g.instanceCount = n >> 1; return () => { for (const [g, n] of l) g.instanceCount = n; }; };
+const PARTS = [
+  ['no grass', () => hide(isGrass)], ['half of the grass', halfGrass], ['grass without light', plainGrass], ['no bodies', () => hide(o => o.isSkinnedMesh)], ['no small cards, sparks', () => hide(isCard)], ['edges not smoothed', () => { const n = S.samples; S.antialias(0); return () => S.antialias(n); }],
+  ['no shadows, no mirror', both(noShadows, noMirror)], ['no far land', noFar], ['1/4 of the points', smaller(0.5)], ['no plants', () => hide(o => o.isInstancedMesh)], ['no buildings', () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry && o !== Q.sky3?.mesh)],
+  ['our code only', () => { const R = Q.renderer, was = R.render; R.render = () => {}; return () => { R.render = was; }; }]
 ];
 const alive = () => { p.hp = K.maxHp; state = 'play'; };
 async function measure(seconds) { // ms for one picture
