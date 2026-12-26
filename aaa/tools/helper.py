@@ -24,7 +24,7 @@ def work(a):
         x=(rest or ['rift1@2'])[0]; f=f'{H}/out/motion-{x.replace("@","_")}.jpg'; o=f'{H}/out/motion-{x.replace("@","_")}-before.jpg'
         if not os.path.exists(o): run(['node',T+'/motion.js',H+'/before/01',o,x],200)
         return run(['node',T+'/motion.js',b,f,x],200)+f'\nout/{os.path.basename(f)} (today: out/{os.path.basename(o)})'
-    if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+run(['node','tests/names.js',b],100)
+    if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
     t=time.time()
     while busy() and time.time()-t<900: time.sleep(5)
     open(MARK,'w').write('aaa-astra')
