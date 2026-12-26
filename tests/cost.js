@@ -1,8 +1,8 @@
 // What one picture costs on a phone, and which part of it costs what: Safari's engine as an iPhone, first at full speed, then slowed down as iOS does to a warm phone (macOS keeps the browser on its slow cores).
-//   node tests/cost.js build/01 name [slow]      slow: with the slowed-down half (macOS only; it only touches the browser this test has started)
+//   node tests/cost.js build/01 name [slow] [fights]      fights: each part of the boss fight, at its finest and simplest picture, instead of the parts of a picture. slow: with the slowed-down half (macOS only; it only touches the browser this test has started)
 // ours: ms of our own code; all: ms until the graphics chip has finished, one picture at a time. Medians of 20 pairs of pictures. 1000 / all is the worst case of the frame rate: a phone works on our code and the picture at the same time.
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path'), {execSync} = require('child_process'), engines = require(process.env.PW || 'playwright'); const dir = path.resolve(process.argv[2]), name = process.argv[3] || 'level', slow = process.argv[4] === 'slow', kind = process.env.ENGINE || 'webkit';
+const http = require('http'), fs = require('fs'), path = require('path'), {execSync} = require('child_process'), engines = require(process.env.PW || 'playwright'); const dir = path.resolve(process.argv[2]), name = process.argv[3] || 'level', slow = process.argv.includes('slow'), fights = process.argv.includes('fights'), kind = process.env.ENGINE || 'webkit';
 const TYPE = {js: 'text/javascript', html: 'text/html', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', json: 'application/json', woff2: 'font/woff2', mp3: 'audio/mpeg'};
 const running = () => execSync('ps -axo pid=,command=').toString().split('\n').filter(l => /webkit/i.test(l) && /ms-playwright|pw_run|Playwright/.test(l) && !/cost\.js/.test(l)).map(l => +l.trim().split(/\s+/)[0]);
 (async () => {
@@ -27,9 +27,15 @@ const running = () => execSync('ps -axo pid=,command=').toString().split('\n').f
       'one pixel in a hundred': () => { const w = S.w, h = S.h; S.size(w / 10 | 0, h / 10 | 0); return () => S.size(w, h); },
       'without plants': () => hide(o => o.isInstancedMesh), 'without people and monsters': () => hide(o => o.isSkinnedMesh || o.geometry?.isInstancedBufferGeometry),
       'without everything else': () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry), 'nothing drawn, only our code': () => { const was = R.render; R.render = () => {}; return () => { R.render = was; }; }};
+    // One part of a boss fight, at five moments, 5 seconds apart: [ours, all, orders, thousand triangles] of the middle one and of the heaviest one
+    window.fight = async (n, level, pairs) => {
+      (0, eval)(`devJump('boss2'); devBoss(${n})`); window.views.snap = true; window.quality.set(level); const l = []; for (let k = 0; k < 5; k++) { for (let i = 0; i < 150; i++) { G.p.hp = 5; (0, eval)('if (state !== "play") state = "play"; step(STEP); step(STEP)'); } for (let i = 0; i < 12; i++) picture(); l.push((await measure(pairs)).match(/[\d.]+/g).map(Number)); }
+      window.quality.set(0); l.sort((a, b) => a[1] - b[1]); return [l[2], l[4]];
+    };
     window.cost = async (x, n) => { G.p.x = x === 'portal' ? G.rifts.find(r => r.x > 0).x - 300 : x; window.views.snap = true; window.quality.set(0); for (let i = 0; i < 25; i++) picture(); const out = []; for (const [k, f] of Object.entries(ways)) { const back = f(); out.push('  ' + k.padEnd(34) + await measure(n)); back?.(); } return out; };
   });
-  const N = +(process.env.N || 40), round = async how => { for (const x of ['portal', 0]) console.log(`${name} ${how}, at ${x || 'the city'}\n` + (await p.evaluate(([x, n]) => window.cost(x, n), [x, N])).join('\n')); };
+  const N = +(process.env.N || 40), show = a => `ours ${a[0].toFixed(1).padStart(5)}  all ${a[1].toFixed(1).padStart(5)} ms  ${String(a[2]).padStart(4)} orders ${String(a[3]).padStart(5)} thousand triangles`, round = async how => {
+    if (fights) { for (const part of [1, 2, 3]) for (const [level, word] of [[0, 'finest'], [3, 'simplest']]) { const [mid, worst] = await p.evaluate(([a, b, c]) => window.fight(a, b, c), [part, level, N]); console.log(`${name} ${how}, boss part ${part}, ${word.padEnd(8)}  ${show(mid)}   | worst of 5: ${show(worst)}`); } return; } for (const x of ['portal', 0]) console.log(`${name} ${how}, at ${x || 'the city'}\n` + (await p.evaluate(([x, n]) => window.cost(x, n), [x, N])).join('\n')); };
   await round('full speed'); if (slow) { for (const x of mine) try { execSync(`taskpolicy -b -p ${x}`); } catch (e) { console.log('could not slow', x, e.message.split('\n')[0]); } await p.waitForTimeout(1500); await round('slowed down'); }
   await b.close(); web.close(); process.exit(0);
 })().catch(e => { console.log(name, 'FAILED', e.message); process.exit(1); });
