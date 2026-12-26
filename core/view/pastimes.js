@@ -5,7 +5,7 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {newFishing} from '../title/fishing.js';
 export const FILES = ['rod', 'float', 'fish', 'bucket', 'pot', 'ladle', 'bowl', 'stick', 'marshmallow'], POT = 1.3; // POT: the fire of the camp burns in a raised bowl, so the pot hangs higher
-export async function createPastimes(T, scene, water, cast = 4.9, dress = o => o) { // cast: how far from the road the float lands, in the water
+export async function createPastimes(T, scene, water, cast = 4.9, dress = o => o) { // water: how high it stands, or a function that says it. cast: how far from the road the float lands, in the water
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), mesh = (g, c, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, new T.MeshStandardMaterial({color: c, roughness: 0.8})); o.position.set(x, y, z); return o; }, all = (...l) => { const g = new T.Group(); g.add(...l); return g; };
   const leg = a => { const m = mesh(new T.CylinderGeometry(0.018, 0.022, 1.2, 6), '#6b4a30'); m.position.set(Math.sin(a) * 0.24, 0.54, Math.cos(a) * 0.24); m.rotation.set(-Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42); return m; };
   const plain = {
@@ -39,7 +39,7 @@ export async function createPastimes(T, scene, water, cast = 4.9, dress = o => o
       if (t < 0.8) s.step = 0; const out = () => s.rod.cast(hand.x + Math.sin(yaw) * 3.1, Math.max(cast, hand.z + Math.cos(yaw) * 3.1));
       if (s.step === 0 && t >= 0.8) { out(); s.step = 1; } if (s.step === 1 && t > bite) { if (t < bite + 2) s.rod.bite(); s.step = 2; } if (s.step === 2 && t > bite + 1.2) { s.rod.lift(f.fish.lucky); s.step = 3; }
       const want = s.step === 0 ? 1.3 : s.step === 3 ? 1.02 : 0.5; s.pitch += (want - s.pitch) * (1 - Math.exp(-dt * (want < s.pitch ? 9 : 5)));
-      s.rod.update(dt, hand, yaw, s.pitch, water, clock + f.seed * 9);
+      s.rod.update(dt, hand, yaw, s.pitch, typeof water === 'function' ? water() : water, clock + f.seed * 9);
     },
     // Food and spoons: what = 'roast' (a marshmallow on a stick) | 'ladle' | 'bowl', held in the right hand; to = a place it points at
     hold(a, what, yaw = 0, pitch = 0, to = null) { const l = items; let o = l.find(o => !o.used && o.what === what); if (!o) { const g = make[what].clone(true); scene.add(g); l.push(o = {g, what}); } o.used = true; o.g.visible = true; a.J.tool.getWorldPosition(o.g.position); if (what === 'bowl') { o.g.quaternion.identity(); o.g.position.y += 0.01; o.g.position.z += 0.05; } else if (to) { const [x, y, z] = to, P = o.g.position, dx = x - P.x, dz = z - P.z; aim(o.g, Math.atan2(dx, dz), Math.atan2(y - P.y, Math.hypot(dx, dz))); } else aim(o.g, yaw, pitch); },
