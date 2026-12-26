@@ -8,7 +8,7 @@
   // the sounds are worked out as always, but nobody hears them
   for (const k of ['AudioContext', 'webkitAudioContext']) { const A = window[k]; if (A) window[k] = class extends A { get destination() { if (!this.quiet) { this.quiet = super.createGain(); this.quiet.gain.value = 0; this.quiet.connect(super.destination); } return this.quiet; } }; }
   let best = 9; try { if (location.hostname === 'localhost') { best = +localStorage.getItem('fps-best') || 9; localStorage.clear(); if (best < 9) localStorage.setItem('fps-best', best); } } catch {} // every time as on the first visit, opening shot included
-  let playing = false; addEventListener('blur', e => { if (playing) e.stopImmediatePropagation(); }, true); // the game goes on when the window isn't in front (hidden is another thing: then nothing counts)
+  let playing = false, away = 0; addEventListener('blur', e => { if (playing) e.stopImmediatePropagation(); }, true); document.addEventListener('visibilitychange', e => { away++; if (playing) e.stopImmediatePropagation(); }, true); // the game goes on when the window isn't in front. While the tab is hidden nothing is drawn: that time doesn't count
   const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key: code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true}));
   // what the player does: runs to and fro, jumps, shoots
   const HELD = new Set(), hold = (code, on) => { if (HELD.has(code) !== on) { on ? HELD.add(code) : HELD.delete(code); key(code, on); } }, free = () => { for (const c of [...HELD]) hold(c, false); };
@@ -19,10 +19,10 @@
   const where = () => G('({state, day: clock.day, part: clock.part, x: Math.round(p.x), mobs: mobs.length, boss: boss.phase + " " + boss.mode, mode: menu.mode || ""})');
   // records until `until` seconds are over or done() is true. skip: seconds at the start that count apart (the jump itself builds the whole town)
   FPS.record = (name, until, {skip = 0, way = 0, still = false, done} = {}) => new Promise(ok => {
-    const L = [], bad = [], P = []; let last = 0, from = 0, hidden = 0, programs = Q?.renderer.info.programs.length || 0, first = 0; FPS.now = name;
+    const L = [], bad = [], P = []; let last = 0, from = 0, hidden = 0, was = away, lost = 0, gone = 0, programs = Q?.renderer.info.programs.length || 0, first = 0; FPS.now = name;
     const tick = t => {
-      if (document.hidden) { hidden++; last = 0; return raf(tick); } if (!last) { last = t; from ||= t; return raf(tick); }
-      const at = (t - from) / 1000, d = t - last, count = Q?.renderer.info.programs.length || 0; last = t;
+      if (document.hidden || was !== away) { hidden++; was = away; if (last) { gone = last; last = 0; } return raf(tick); } if (!last) { last = t; from ||= t; if (gone) { lost += t - gone; gone = 0; } return raf(tick); }
+      const at = (t - from - lost) / 1000, d = t - last, count = Q?.renderer.info.programs.length || 0; last = t;
       if (at <= skip) first = Math.max(first, d); else { L.push(d); if (d > 30) bad.push({at: +at.toFixed(2), ms: Math.round(d), js: Math.round(cost(t)), late: count - programs, ...where()}); } programs = count;
       if (at >= until || at > skip && done?.()) { if (!still) free(); return ok(sum()); }
       if (!still) { G('if (state === "play") { p.hp = K.maxHp; for (const w of town.walls) if (w.hp > 0) w.hp = Math.max(w.hp, w.max * .5); town.hall.hp = town.hall.max; }'); act(at, way); } if (L.length % 8 === 0) P.push(probe()); raf(tick);
@@ -37,7 +37,7 @@
   // title, way into the game, opening shot
   FPS.start = async () => {
     await FPS.record('title', 8, {still: true}); key('KeyG', true); key('KeyG', false); await FPS.record('title menu', 8, {still: true});
-    const intro = (await import(new URL('view/view.js', document.baseURI).href)).intro; document.querySelector('#menu [data-do=play]').click(); await FPS.record('press Play', 6, {still: true, done: () => !menu.mode && G('state') === 'play'}); await FPS.record(intro.on ? 'opening shot' : 'first steps', 14, {still: intro.on, done: () => false});
+    const intro = (await import(new URL('view/view.js', document.baseURI).href)).intro; document.querySelector('#menu [data-do=play]').click(); await FPS.record('press Play', 6, {still: true, done: () => !menu.mode && G('state') === 'play'}); await FPS.record(intro.on ? 'opening shot' : 'first steps', 14, {still: intro.on, done: intro.on ? () => !intro.on : null});
   };
   // the change into the next part of the fight: the test player wins the part before in no time, then the clock runs as always
   FPS.change = async part => {
@@ -46,7 +46,7 @@
     try { window.FIGHTS[part - 2][1](0.15); won = G('boss.phase') === part; } catch (e) { if (e !== 'won') { FPS.results.push({name: 'change ' + part, error: String(e)}); return; } won = true; } finally { window.step = real; }
     G('held').clear(); if (!won) { FPS.results.push({name: 'change ' + part, error: 'not reached'}); return; } G('views').snap = true; await FPS.record('change into part ' + part, 9, {skip: 0.25});
   };
-  FPS.run = async (ids, name) => { FPS.busy = true; try { for (const id of ids) { if (id === 'start') await FPS.start(); else if (/^change\d$/.test(id)) await FPS.change(+id[6]); else { jump(id); await FPS.record(id, LONG[id] || 9, {skip: 0.5, way: id === 'day1' || id === 'day8' ? 1 : 0, done: id === 'ending' ? () => !/ending|play/.test(G('state')) : null}); } await save(name); } } catch (e) { FPS.error = e.stack; } FPS.busy = false; FPS.now = 'done'; };
+  FPS.run = async (ids, name) => { FPS.busy = true; try { for (const id of ids) { if (id === 'start') await FPS.start(); else if (/^change\d$/.test(id)) await FPS.change(+id[6]); else { for (let turn = 0; turn < 3; turn++) { jump(id); const r = await FPS.record(id, LONG[id] || 9, {skip: 0.5, way: id === 'day1' || id === 'day8' ? 1 : 0, done: id === 'ending' ? () => !/ending|play/.test(G('state')) : null}); if (r.low >= 40 && r.worst < 50 || r.mac < 1.5 && !r.hidden) break; r.name += ' (busy)'; await wait(3000); } } await save(name); } } catch (e) { FPS.error = e.stack; } FPS.busy = false; FPS.now = 'done'; };
   FPS.all = async (name = 'all') => { const ids = await FPS.ready(); await FPS.run(['start', ...ids.filter(i => i !== 'ending'), 'change2', 'change3', 'ending'], name); };
   // Where our own code spends its time during a scene: [ms of each second in the function itself, name, line], and the same with all it calls. Chrome only.
   FPS.profile = async (id, seconds = 8, before = 1, top = 25) => {
