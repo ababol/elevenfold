@@ -1,6 +1,6 @@
 // The sky over the garden: colours for the hour, clouds, sun, moon, stars, and the light that things mirror.
 import * as T from 'three';
-import {MOODS, KEYS} from './areas.js';
+import * as AREAS from './areas.js';
 import {PHONE} from './mat.js';
 const C = h => new T.Color(h);
 // top, middle, horizon, cloud, sun colour, sun strength, light from above, light from below, strength of both, mist, exposure
@@ -8,6 +8,7 @@ export const HOURS = {
   day: ['#2f63a8', '#5dbbe6', '#ffeed2', '#fff3e4', '#ffe0b0', 4.4, '#c9e2ff', '#a9b08c', 0.95, '#b5d3de', 1.0],
   dusk: ['#3c4684', '#c77f96', '#ffb877', '#ffc6a0', '#ff9a55', 3.4, '#c4b4e6', '#a98d84', 0.85, '#dba79a', 1.0],
   night: ['#0b1638', '#1c3a6c', '#4b7296', '#4a6690', '#a9c8ff', 1.25, '#5f86c8', '#2f4256', 0.9, '#2d4a6c', 1.12]};
+const {MOODS, KEYS} = AREAS; Object.assign(HOURS, AREAS.HOURS); // a level can have its own colours for an hour: export const HOURS = {dusk: [...]}
 export const SUN = {day: [-0.62, 0.52, 0.55], dusk: [-0.86, 0.2, 0.42], night: [0.42, 0.66, 0.5]};
 export const SKY_GLSL = `float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}

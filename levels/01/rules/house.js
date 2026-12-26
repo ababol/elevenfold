@@ -5,7 +5,6 @@ const GOLEM = {top: 220, half: 132, coreX: 62, stone: [[-132, 132, 220, 160], [-
 /* ---------- the Gatekeeper ---------- */
 // Its stone can't be hurt, but arrows stick in it and hold the player's weight. The core on its back only opens from above.
 // It roams the land on the right until it sees you. While the rift stands it stays beyond it; once the rift is closed it comes much closer to your town.
-const roamFrom = () => LINES[LAST] + 340; // the boss never comes to the city (Arnaud, 2026-12-25)
 function calmBoss(x = BOSS_HOME) { // asleep like an old building in the snow, until the Eye wakes it. lit: how many of its windows shine, 0 to 1
   boss = {x, lit: 0, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fists: {L: {x: 0, up: 0}, R: {x: 0, up: 0}}, dip: 0, kind: '', full: 1, since: 99, thrown: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, fly: 0, flown: 0, low: 0}; boss.dip = SLEEP; boss.y = GROUND_Y + SLEEP;
   waves = []; rocks = []; flames = []; gate = null; clearGlobe();

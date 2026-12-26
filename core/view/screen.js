@@ -34,7 +34,7 @@ export class Screen {
   antialias(n) { if (n !== this.samples) { this.samples = this.main.samples = n; this.main.dispose(); } }
   pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
-    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, mirror = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; if (mirror) this.before(camera); // the mirror in the water, with the shadows of the picture before
+    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; const mirror = due && this.before(camera) !== false; /* false: nothing was mirrored */ // the mirror in the water, with the shadows of the picture before
     // Where everything is was worked out for the mirror. The render clears by itself, after the shadows: cleared before, a graphics card like Apple's puts the empty picture aside and fetches it back.
     S.needsUpdate = shadows && !this.keepShadows; scene.matrixWorldAutoUpdate = !mirror; r.autoClear = true; r.setRenderTarget(this.main); r.render(scene, camera); r.autoClear = false; scene.matrixWorldAutoUpdate = true;
     this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.a);

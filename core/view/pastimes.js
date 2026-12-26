@@ -5,7 +5,7 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {newFishing} from '../title/fishing.js';
 export const FILES = ['rod', 'float', 'fish', 'bucket', 'pot', 'ladle', 'bowl', 'stick', 'marshmallow'], POT = 1.3; // POT: the fire of the camp burns in a raised bowl, so the pot hangs higher
-export async function createPastimes(T, scene, water, dress = o => o) {
+export async function createPastimes(T, scene, water, cast = 4.9, dress = o => o) { // cast: how far from the road the float lands, in the water
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), mesh = (g, c, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, new T.MeshStandardMaterial({color: c, roughness: 0.8})); o.position.set(x, y, z); return o; }, all = (...l) => { const g = new T.Group(); g.add(...l); return g; };
   const leg = a => { const m = mesh(new T.CylinderGeometry(0.018, 0.022, 1.2, 6), '#6b4a30'); m.position.set(Math.sin(a) * 0.24, 0.54, Math.cos(a) * 0.24); m.rotation.set(-Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42); return m; };
   const plain = {
@@ -36,7 +36,7 @@ export async function createPastimes(T, scene, water, dress = o => o) {
       let s = sets.get(f); if (!s) { s = spare.pop() || (() => { const q = {rod: newFishing(T, {rod: make.rod.clone(true), float: make.float.clone(true), fish: prey.clone(true), floatSize: 2.1, length: FILES.includes('rod') ? 1.726 : 1.9}), bucket: make.bucket.clone(true)}; q.rod.root.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = true; }); scene.add(q.rod.root, q.bucket); return q; })(); s.step = 0; s.pitch = 1.25; sets.set(f, s); }
       s.used = true; s.rod.root.visible = s.bucket.visible = true; const {t, bite} = f.fish, yaw = f.face * 0.85;
       a.J.tool.getWorldPosition(hand); s.bucket.position.set(hand.x - f.face * 0.95, 0, a.root.position.z - 0.25); s.bucket.rotation.y = -0.3;
-      if (t < 0.8) s.step = 0; const out = () => s.rod.cast(hand.x + Math.sin(yaw) * 3.1, Math.max(4.9, hand.z + Math.cos(yaw) * 3.1));
+      if (t < 0.8) s.step = 0; const out = () => s.rod.cast(hand.x + Math.sin(yaw) * 3.1, Math.max(cast, hand.z + Math.cos(yaw) * 3.1));
       if (s.step === 0 && t >= 0.8) { out(); s.step = 1; } if (s.step === 1 && t > bite) { if (t < bite + 2) s.rod.bite(); s.step = 2; } if (s.step === 2 && t > bite + 1.2) { s.rod.lift(f.fish.lucky); s.step = 3; }
       const want = s.step === 0 ? 1.3 : s.step === 3 ? 1.02 : 0.5; s.pitch += (want - s.pitch) * (1 - Math.exp(-dt * (want < s.pitch ? 9 : 5)));
       s.rod.update(dt, hand, yaw, s.pitch, water, clock + f.seed * 9);
