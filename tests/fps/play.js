@@ -46,5 +46,12 @@
   };
   FPS.run = async (ids, name) => { FPS.busy = true; try { for (const id of ids) { if (id === 'start') await FPS.start(); else if (/^change\d$/.test(id)) await FPS.change(+id[6]); else { jump(id); await FPS.record(id, LONG[id] || 9, {skip: 0.5, way: id === 'day1' || id === 'day8' ? 1 : 0, done: id === 'ending' ? () => !/ending|play/.test(G('state')) : null}); } await save(name); } } catch (e) { FPS.error = e.stack; } FPS.busy = false; FPS.now = 'done'; };
   FPS.all = async (name = 'all') => { const ids = await FPS.ready(); await FPS.run(['start', ...ids.filter(i => i !== 'ending'), 'change2', 'change3', 'ending'], name); };
+  // Where our own code spends its time during a scene: [ms of each second in the function itself, name, line], and the same with all it calls. Chrome only.
+  FPS.profile = async (id, seconds = 8, before = 1, top = 25) => {
+    if (id) jump(id); await FPS.record('(before the profile)', before, {skip: 0.5}); const f = new Profiler({sampleInterval: 1, maxBufferSize: 100000}); await FPS.record('profile ' + (id || ''), seconds, {}); const r = await f.stop(), own = {}, all = {}, n = r.samples.length;
+    const name = q => `${q.name || '(nameless)'} ${q.resourceId === undefined ? '' : r.resources[q.resourceId].split('/').slice(-2).join('/').split('?')[0]}:${q.line ?? ''}:${q.column ?? ''}`;
+    for (const s of r.samples) { let i = s.stackId, first = true; const had = new Set(); while (i !== undefined) { const k = name(r.frames[r.stacks[i].frameId]); if (first) own[k] = (own[k] || 0) + 1; first = false; if (!had.has(k)) { had.add(k); all[k] = (all[k] || 0) + 1; } i = r.stacks[i].parentId; } }
+    const best = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, v]) => `${(100 * v / n).toFixed(1)}% ${k}`).join('\n'); return `${n} samples\nitself:\n${best(own)}\nwith all it calls:\n${best(all)}`;
+  };
   FPS.table = (all = false) => FPS.results.filter(r => all || r.low < 45 || r.worst > 40 || r.error).map(r => r.error ? `${r.name}: ${r.error}` : `${r.name}: ${r.fps} fps, low ${r.low}, 1% ${r.slow1}, worst ${r.worst} ms, over33 ${r.over33}, first ${r.first}, level ${r.level}, hidden ${r.hidden} ${r.bad.slice(0, 3).map(b => `[${b.at}s ${b.ms}ms js${b.js} +${b.late} ${b.part} mobs${b.mobs} boss ${b.boss} x${b.x} ${b.state}]`).join(' ')}`).join('\n');
 })();
