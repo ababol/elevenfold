@@ -306,7 +306,7 @@ try {
 } catch {} // a level whose rules look different keeps its own places
 // A monster close by: the button only jumps, and nothing shows what she could use here (Arnaud, 26 December 2026: "in this case just dont display the action button"). Close is next to her at about her height: a chest's guards stand
 // under its ledge, and they kept the chest shut. A little further and half a second later it is over (FREE), so that nothing flickers.
-const CLOSE = [80, 80], AWAY = [115, 100], FREE = 500; let foe = false, foeAt = -9999;
+const LOW = typeof LEVEL === 'object' && LEVEL.close || 80, /* a level with lower ledges says less */ CLOSE = [80, LOW], AWAY = [115, LOW * 1.25], FREE = 500; let foe = false, foeAt = -9999;
 const danger = (q, [w, h]) => mobs.some(m => !m.dead && m.mode !== 'flee' && Math.abs(m.x - q.x) < w && Math.abs(m.y - q.y) < (MOBS[m.kind]?.flies ? h + 45 : h) && /* one in the air dives at her */ !town.walls.some(w => w.hp > 0 && (w.x - q.x) * (w.x - m.x) < 0));
 const fighting = () => { try { const t = performance.now(); if (danger(her(), foe ? AWAY : CLOSE)) { foe = true; foeAt = t; } else if (t - foeAt > FREE) foe = false; } catch { foe = false; } return foe; };
 try { const own = spot; spot = () => device === 'touch' && simple && !(both() && two.playing) && fighting() ? null : own(); } catch {}

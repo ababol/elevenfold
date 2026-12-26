@@ -27,7 +27,7 @@ A level never replaces a file of the core: the build stops if both have the same
   - `view/areas.js` may export `DISC`: its own sun or moon in the shared sky (GLSL, see `core/view/sky.js`).
   - `view/areas.js` may export `SURFACES`: materials only this level has (`core/view/mat.js` says how).
   - In the rules: a monster with `hang` (asleep) shows no life bar, `GOLEM.aim` is the height soldiers aim at.
-  - Only level 12 so far: `context` the canvas's own drawing context, `hud` (true: the usual lines on the screen stay away); from `createLevel`: `project(x, y, z)` where a place stands in the picture when the level bends it, `paint(dt)` (true: it drew the whole picture itself). A monsters' shot with `own: true` is drawn by the level.
+  - Only level 12 so far: `context` the canvas's own drawing context, `hud` (true: the usual lines on the screen stay away); from `createLevel`: `project(x, y, z)` where a place stands in the picture when the level bends it, `paint(dt)` (true: it drew the whole picture itself).
 
 - `level.json`: `title`, `search`, `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
 
@@ -39,7 +39,7 @@ Optional, each explained where the core asks for it:
 - uneven ground: `floor(x)` gives the height of the ground at x, `stand(x, who)` where feet are held there, on the ground or afloat (`who`: the body that asks, if one does). The rules ask through `floorAt` and `standAt`; both may only read what the rules hold. Without them everything lies at `GROUND_Y`.
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
-- the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page. Without `aim` she shoots at the lit heart as in level 1.
+- the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page, `close` how far above or below her a monster still counts as next to her (80), less when the lowest ledge is lower than that. Without `aim` she shoots at the lit heart as in level 1.
 - the picture: `barTop`, `leaving` (two lines when a floor is left). An enemy's shot, a wave or a falling stone with `own: true` is drawn by the level itself; `ARROWS` in `view/level.js` gives arrows and their trails other colours and lengths (see level 11); `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
