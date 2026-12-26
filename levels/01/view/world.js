@@ -24,7 +24,7 @@ export function groundAt(x, z) {
 // The plant lights are baked into the material as pools. The nearest
 // ones can also cast light on figures through the existing lamp slots.
 const gardenLight = `
-uniform float uHouse;
+uniform float uHouse,uDay;
 vec3 poolAt(vec2 p){
   if(uHouse>0.){
     vec2 d=(p-vec2(uHouse,-5.7))*vec2(.51,.28);
@@ -52,7 +52,7 @@ vec3 slab(vec2 p,vec2 size,float shift,out float gap){float r=floor(p.y/size.y);
 vec3 dirt(vec2 p,out vec3 g){g=dt(9.,p*.42);vec3 s=dt(7.,p*.23+3.);float n=vn(p*vec2(.8,1.6));vec3 c=mix(${lin('#a48a63')},${lin('#c9b083')},n)*mix(.72,1.2,g.z*.5)*mix(.85,1.12,s.z*.5);float rut=smoothstep(.16,.0,abs(abs(p.y-.1)-.62)-.05)*(.35+.65*vn(p*vec2(.6,3.)));return mix(c,${lin('#8a7050')},rut*.55);}
 vec3 pave(vec2 p,float s,out vec3 g,out float rough){float gap;rough=.95;if(s<.5)return dirt(p,g);
  if(s<1.5){vec3 q=slab(p.yx,vec2(9.,.30),.37,gap);g=dt(4.,vec2(p.x*.55+q.x*7.,p.y*.55));rough=.7;return mix(${lin('#3c2c20')},mix(${lin('#97714c')},${lin('#c29a6b')},q.x)*g.z*.5*1.9,gap);}
- if(s<2.5){vec3 q=slab(p,vec2(1.05,.58),.5,gap);g=dt(2.,p*.5+q.xy*5.);rough=.82;return mix(${lin('#5d6248')},mix(${lin('#a9a493')},${lin('#cdc6b2')},q.x)*g.z*.98,gap);}
+ if(s<2.5){vec3 q=slab(p,vec2(1.05,.58),.5,gap);g=dt(2.,p*.5+q.xy*5.);rough=.82;return mix(${lin('#5d6248')},mix(${lin('#a9a493')},${lin('#cdc6b2')},q.x)*g.z*.98,.27+.73*gap);}
  vec3 q=slab(p,vec2(.875),0.,gap);vec2 id=floor(p/.875),f=abs(fract(p/.875)-.5)*.875;float k=mod(id.x+id.y,2.);g=dt(2.,p*.45+q.xy*3.);rough=mix(.42,.36,k);float in_=smoothstep(.02,.0,abs(f.x+f.y-.40)-.012);
  vec3 c=mix(mix(${lin('#efe6cf')},${lin('#dccfb1')},q.x),mix(${lin('#a3b7a4')},${lin('#b9c6b0')},q.y),k*.45)*mix(1.,g.z,.55);c=mix(c,${lin('#c9a970')},in_*(1.-k)*.7);return mix(${lin('#8f7a52')},c,gap);}
 `;
@@ -103,11 +103,14 @@ export function makeWorld(scene, sky) {
       if(uEmber>.01){
         outgoingLight-=totalSpecular*.12*uEmber;
         outgoingLight*=mix(vec3(1.),vec3(.62,.64,.86),uEmber);
-        outgoingLight+=vec3(1.,.36,.068)*(.06+gc)*warmSpill(vW)*uEmber*1.63;
+        outgoingLight+=vec3(1.,.36,.068)*(.06+gc)*warmSpill(vW)*uEmber*1.08;
       }
       outgoingLight+=arG(q.x)*vec3(.39,.227,.109)*gc*(.28+fleck)*r;
       outgoingLight+=poolAt(q)*(.071+.86*gc);
+      // Keep the walking surface even under gaps in the canopy and glass.
       outgoingLight*=1.-.24*r*(1.-aw);
+      outgoingLight=mix(outgoingLight,gc*vec3(.79,.76,.72)+vec3(.013,.023,.005)+af*vec3(.074,.10,.051),uDay*(.31+.53*r));
+      outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),aw*(.82*r+.47*cliff));
       outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-aw));
       #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.83);');
   })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; scene.add(ground);
@@ -121,12 +124,12 @@ export function makeWorld(scene, sky) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${gardenLight}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       float gx=mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam;vec2 gq=vec2(gx,spot.y);float gi=inTown(gx);
       float keep=(1.-smoothstep(.0,.25,road(gq,gi)))*mix(1.,.55,gi);keep*=mix(.5,1.45,vn(gq*.22+5.))*mix(.6,1.25,vn(gq*1.3))*(1.-smoothstep(29.,37.,abs(gx-uCam)));keep*=(1.-arW(gx+(vn(gq)-.5)*4.)*(1.-.45*step(.80,vn(gq*1.1+9.))))*(1.-smoothstep(.05,.25,arF(gx))*step(gq.y,-1.7))*(1.-arP(gx)*step(gq.y,-1.5))*(1.+.25*arN(gx))*(1.+arL(gx)*(.35+.55*step(gq.y,-1.7)*vn(gq*.3+vec2(uTime*.25*uWind,0.))));
-      float c=cos(spot.w*.5-1.5),n2=sin(spot.w*.5-1.5);if(keep<.34)keep=0.;float hh=spot.z*keep,lean=(fract(spot.w*3.7)-.5)*1.1;transformed=vec3(position.x*c,position.y*hh,position.x*n2);
+      float c=cos(spot.w*.5-1.5),n2=sin(spot.w*.5-1.5);if(keep<.34)keep=0.;keep*=.81;float hh=spot.z*keep,lean=(fract(spot.w*3.7)-.5)*1.1;transformed=vec3(position.x*c,position.y*hh,position.x*n2);
       float bend=position.y*position.y;float gust=vn(vec2(gx*.16-uTime*.8,spot.y*.2))-.4;
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
-      vT=position.y;vG=grassCol(gq)*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.08+.45*vT);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.23,1.52,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.86;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
+      vT=position.y;vG=grassCol(gq)*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); // Far grass is only a few pixels high. It needs a tip but no bend joint.
     if(i>=CELLS)g.setIndex([0,1,4]); else g.index=blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
@@ -135,7 +138,7 @@ export function makeWorld(scene, sky) {
   W.lay = (x, r = 1e4) => { const at = v => { let n = 0; while (n < xs.length - 1 && xs[n] < v) n++; return n; }, one = (zs.length - 1) * 6, a = Math.max(0, at(x - r) - 1), b = Math.min(xs.length - 1, at(x + r) + 1); gg.setDrawRange(a * one, (b - a) * one); }; // the stretch of ground in the picture
 
   /* ---------- river ---------- */
-  const water = W.water = new Reflector(new T.PlaneGeometry(1300, 115, 1, 1), {textureWidth: 832, textureHeight: 248, clipBias: 0.02, multisample: 0, shader: {name: 'River',
+  const water = W.water = new Reflector(new T.PlaneGeometry(1300, 115, 1, 1), {textureWidth: 600, textureHeight: 232, clipBias: 0.02, multisample: 0, shader: {name: 'River',
     uniforms: {color: {value: null}, tDiffuse: {value: null}, mirrorScale:{value:1}, textureMatrix: {value: null}, uTime: shared.uTime, deep: {value: new T.Color('#1b5a5c')}, shallow: {value: new T.Color('#5f9a80')}, glint: {value: new T.Color('#ffffff')}, fogColor: {value: new T.Color()}, sunD: shared.uSunDir, uGlobe: shared.uGlobe, uTownL: shared.uTownL, uTownR: shared.uTownR},
     vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv4;varying vec3 vW;void main(){vUv4=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `uniform sampler2D tDiffuse;uniform float mirrorScale;uniform vec3 deep,shallow,glint,fogColor,sunD,sunRadiance;uniform float uTime,uTownL,uTownR;${poolsGLSL}varying vec4 vUv4;varying vec3 vW;${GROUND}
@@ -144,7 +147,7 @@ export function makeWorld(scene, sky) {
         vec4 uv=vUv4;uv.x+=n.x*.21*uv.w;uv.y+=n.y*.197*uv.w*mirrorScale;vec2 coord=uv.xy/uv.w;
         vec3 refl=texture2D(tDiffuse,coord).rgb;
         ${PHONE?'':`// Stretch reflected highlights along the wave slope.
-        vec2 spread=vec2(.00041,(.00056+.010*abs(n.y))*mirrorScale);
+        vec2 spread=vec2(.0016,(.0016+.021*abs(n.y))*mirrorScale);
         refl=.5*refl+.25*(texture2D(tDiffuse,coord+spread).rgb+texture2D(tDiffuse,coord-spread).rgb);`}
         float shore=p.y+.25*sin(p.x*.8)+.2*sin(p.x*.31);float near=1.-smoothstep(3.4,7.2,shore);near=max(near,smoothstep(27.,31.,p.y));near=mix(near,.35+.5*vn(p*.4),af);
         vec3 v=normalize(cameraPosition-vW),nn=normalize(vec3(-n.x,1.,-n.y));float fres=.0204+.9796*pow(1.-clamp(dot(v,nn),0.,1.),5.);
@@ -152,25 +155,33 @@ export function makeWorld(scene, sky) {
         // At grazing angles even a fine capillary wave reflects the sky.
         // Keep the absorption layer dark enough to see the image through it.
         vec3 bed=mix(deep*vec3(.32,.54,.75),shallow*vec3(.35,.68,.59),near);
-        bed*=.38+.28*smoothstep(.35,.8,h);
-        float coverage=mix(.49,.92,fres);
+        bed=mix(bed,shallow*.34,.57);
+        bed=bed*(.74+.19*smoothstep(.35,.8,h))+vec3(.046,.070,.062);
+        bed=mix(bed,vec3(.026,.12,.166),an);
+        // Dissolved colour and a wider wave footprint take over in the foreground.
+        float coverage=mix(.32,.61,fres)*(.71+.29*near)*(1.-.26*an);
+        refl=mix(refl,vec3(dot(refl,vec3(.25,.65,.1))),.22);
+        refl=refl/(1.+refl*1.05);
         coverage*=1.-.4*af;
         float petals=arS(p.x);
-        coverage*=1.-.31*petals;
+        coverage*=1.-.14*petals;
         refl=mix(refl,refl/(.94+refl*.79)+vec3(.064,.046,.069),petals);
-        vec3 c=mix(bed*glint,refl*1.12,coverage);
+        vec3 c=mix(bed*glint,refl*1.13,coverage);
         c*=mix(vec3(1.),vec3(.55,.72,1.),an*.6);
+        // The shallow pool behind the path has a pale silty floor.
+        c=mix(c,vec3(.264,.325,.203)+refl*.43,af);
+        c+=vec3(.013,.019,.018)*(1.-uEmber)-vec3(.004)*uEmber;
         if(uEmber>.01){
           vec3 beam=v*(p.y+1.)/max(v.z,.16);
           float lamp=warmSpill(vec3(p.x-beam.x+4.*n.x,1.35,-1.));
-          c+=uEmber*vec3(.48,.13,.023)*lamp*lamp*(.13+smoothstep(.54,.91,h));
+          c+=uEmber*vec3(.113,.039,.012)*lamp*lamp*(.13+smoothstep(.54,.91,h));
         }
         vec3 hv=normalize(v+sunD);float nh=clamp(dot(nn,hv),0.,1.);
         float rough=.00095+.00064*smoothstep(.0,.08,length(n));
         float glitter=rough/(1.+rough-nh*nh);
         c*=1.-bank*.35*(1.-af);
-        c+=sunRadiance*glitter*glitter*11.*(1.-bank);
-        c+=glint*pow(max(0.,h-.05),6.)*.057*near;
+        c+=sunRadiance*glitter*glitter*.65*(1.-bank);
+        c+=glint*pow(max(0.,h-.05),6.)*.021*near;
         float line=smoothstep(.07,.0,abs(shore-3.42-.10*sin(t*.9+p.x*.6)-.12*vn(p*2.)))*.22*vn(p*vec2(6.,9.)+t*.2);c=mix(c,glint*.9,line*(1.-aw));
         if(aw>.01){
           // A dark fracture below the pale split gives the clear ice thickness.
@@ -186,11 +197,11 @@ export function makeWorld(scene, sky) {
           float span=clamp(fwidth(seam),.018,.14);
           float cr=seam+.04*vn(p*9.);
           vec3 ice=mix(vec3(.036,.16,.29),vec3(.24,.48,.62),vn(p*vec2(.5,.9)))*glint;
-          ice=mix(ice,refl*1.18,clamp(fres+.38,.42,.81));
-          ice*=.72+.28*smoothstep(.0,.027,abs(seam-.064));
-          ice+=vec3(.28,.48,.65)*glint*(1.-smoothstep(.0,span*.72+.024,cr));
+          ice=mix(vec3(.34,.42,.49)+ice*.22,refl,.22+.12*fres);
+          ice*=.82+.18*smoothstep(.0,.027,abs(seam-.064));
+          ice+=vec3(.12,.17,.22)*glint*(1.-smoothstep(.0,span*.72+.024,cr));
           float drift=vn(p*vec2(.28,.75)+11.)+.16*vn(p*2.3)+.29*bank;
-          ice=mix(ice,vec3(.66,.84,1.)*glint,smoothstep(.74,.87,drift)*.86);
+          ice=mix(ice,vec3(.66,.84,1.)*glint,smoothstep(.74,.87,drift)*.54);
           c=mix(c,ice,aw);
         }
         c=mix(c,fogColor,smoothstep(60.,240.,dist)*.8);gl_FragColor=vec4(c,1.);}`}});
@@ -221,8 +232,8 @@ export function makeWorld(scene, sky) {
       if(o.userData.hull){ hidden.push(o,o.layers.mask); o.layers.mask=0; return; }
       if (small(o)) { if (PHONE) o.castShadow = false; hidden.push(o, o.layers.mask); o.layers.mask = 0; return; } const far = o.isMesh && !o.isSkinnedMesh && o.layers.mask & 1 && o.geometry.userData.coarse; if (far) { swapped.push(o, o.geometry); o.geometry = far.userData.coarse || far; } }); // one version coarser: ripples hide the difference
     reflect.call(water, renderer, scene, riverCamera(camera)); for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1]; swapped.length = 0; for (let i = 0; i < hidden.length; i += 2) hidden[i].layers.mask = hidden[i + 1]; hidden.length = 0; };
-  // Smaller than 40 cm to each side (bottles, rods, cords): on a phone nobody sees their shadow or their reflection.
-  const hidden = [], small = o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o === water) return false; const u = o.userData; if (u.small === undefined) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); u.small = !g.isInstancedBufferGeometry && g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.4 && o.matrixWorld.getMaxScaleOnAxis() > 0.5; } return u.small; };
+  // Below a half-metre radius (bottles, rods, cords): on a phone nobody sees their shadow or their reflection.
+  const hidden = [], small = o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o === water) return false; const u = o.userData; if (u.small === undefined) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); u.small = !g.isInstancedBufferGeometry && g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.5 && o.matrixWorld.getMaxScaleOnAxis() > 0.5; } return u.small; };
 
   /* ---------- planting ---------- */
   const BOSS_LAND = (LINES[LAST] - 100) * 0.05; // metres

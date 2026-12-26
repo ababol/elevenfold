@@ -68,7 +68,7 @@ export function makeSky(renderer, shared) {
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its clouds are worked out */ mesh.frustumCulled = false;
   const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = '';
   // now.dir: where the sun or moon stands in the picture. now.light: where its light comes from; the same side and height, with a steeper elevation for short readable shadows.
-  const now = {light: new T.Vector3(0, 1, 0), hemi: [C('#fff'), C('#fff')], power: 1, sun: C('#fff'), strength: 1, fog: C('#fff'), exposure: 1, dir: u.sunD.value, night: 0}, q = C('#fff');
+  const qDir=new T.Vector3(), now = {light: new T.Vector3(0, 1, 0), hemi: [C('#fff'), C('#fff')], power: 1, sun: C('#fff'), strength: 1, fog: C('#fff'), exposure: 1, dir: u.sunD.value, night: 0}, q = C('#fff');
   // k: {dusk, night} from 0 to 1. path: {sun, moon, wide}: how far each is on its way from the east (0, right) to the west (1, left); without it both stand still, as on the title screen.
   function hour({dusk = 0, night = 0, mood = {}, path = null}) {
     const part = KEYS.map(k => [MOODS[k], (mood[k] || 0) * (1 - night * (k === 'winter' ? 0.7 : 0.9)) * (1 - dusk * (k === 'night' ? 0 : 0.45))]).filter(p => p[1] > 0.002);
@@ -76,11 +76,16 @@ export function makeSky(renderer, shared) {
     mix(0, u.top.value); mix(1, u.mid.value); mix(2, u.low.value); mix(3, u.cloud.value); mix(4, now.sun); u.sunC.value.copy(now.sun); now.strength = num(5); mix(6, now.hemi[0]); mix(7, now.hemi[1]); now.power = num(8); mix(9, now.fog); now.exposure = num(10); u.night.value = now.night = night; u.ground.value.copy(now.hemi[1]).multiplyScalar(0.55 * now.power * (1 - night * 0.6));
     // the sun sinks, then the moon takes over while the light is low
     const a = night < 0.5 ? new T.Vector3(...SUN.day).lerp(new T.Vector3(...SUN.dusk), Math.max(dusk, night * 2)) : new T.Vector3(...SUN.night); if (night > 0.35 && night < 0.65) now.strength *= Math.abs(night - 0.5) / 0.15; u.sunD.value.copy(a).normalize(); now.light.copy(u.sunD.value);
+    // Ordinary daylight uses the original front fill and short cast shadows.
+    // Blend it away under the canopy and in the strongly coloured gardens.
+    const day=shared.uDay.value=now.day=path?(1-T.MathUtils.smoothstep(dusk,.48,.96))*(1-night)*
+      (1-Math.max(mood.night||0,mood.winter||0,mood.forest||0,mood.spring||0,mood.autumn||0)):0;
     if (path) { // east and west lie at the edges of the picture, so it crosses the whole sky you see. Before it rises and after it sets it hides behind the hills.
       const moon = night >= 0.5, k = moon ? path.moon : path.sun, up = Math.sin(Math.PI * T.MathUtils.clamp(k, 0, 1)), side = Math.cos(Math.PI * T.MathUtils.clamp(k, 0, 1)), sink = moon ? (1 - night) * 2 : night * 2, turn = side * path.wide, high = 0.04 + 0.16 * up - sink * 0.12;
       u.sunD.value.set(Math.sin(turn) * Math.cos(high), Math.sin(high), -Math.cos(turn) * Math.cos(high)); // Keep the disc's bearing. Lift the shadow caster to clear the distant hills.
       now.light.copy(u.sunD.value); now.light.y=.39+.56*up; now.light.normalize();
-      now.strength*=1.38-.36*(mood.winter||0);
+      now.light.lerp(qDir.set(.88*side,.24+.42*up,.5).normalize(),day).normalize();
+      now.strength*=1.38-.36*(mood.winter||0)-.59*day;
       now.exposure*=1.-.14*(mood.winter||0); }
     // The valley receives sky bounce from above and the colour of the canopy below.
     const forest=mood.forest||0;
@@ -103,7 +108,7 @@ export function makeSky(renderer, shared) {
     now.fog.lerp(q.set('#6bb6ab'),forest*.67);
     now.strength*=1.+.12*forest;
     u.weights.value.set(dusk,Math.max(night,(mood.night || 0)*.93),mood.winter || 0);
-    now.forest=mood.forest||0; now.exposure *= 1.14 + night*.17-.16*dusk*(1.-night);
+    now.forest=mood.forest||0; now.exposure *= 1.14 - .22*day + night*.17-.16*dusk*(1.-night);
     return now;
   }
   let madeAt = 0; function mirror(scene, own, first) { const c16 = c => { const h = c.getHexString(); return h[0] + h[2] + h[4]; }, key = own ?? [now.dir.x.toFixed(1),now.night.toFixed(1), c16(u.low.value), c16(u.mid.value)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: walking from one land into the next changes the sky all the time, and each new light stops the picture */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 64 : 128}); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); } scene.environment = env.texture; }

@@ -280,7 +280,8 @@ export async function setup(c){
         float cap=max(abs(st.y-mix(.27,.115,portrait))-mix(.12,.088,portrait),
                       st.x-mix(.601,.965,portrait));
         float menu=max(abs(st.y-mix(.43,.26,portrait))-.103,st.x-mix(.27,.41,portrait));
-        return smoothstep(0.,.035,min(cap,menu));
+        float type=max(abs(st.x-.225)-.175,abs(st.y-.265)-.185);
+        return smoothstep(0.,.035,min(type,min(cap,menu)));
       }
       // Stars are fixed on the sky as the camera travels through the door.
       float starsAt(vec2 st,float density,float chance){
@@ -311,8 +312,8 @@ export async function setup(c){
       vec3 vapour=mix(vec3(.035,.08,.23),vec3(.29,.49,.9),halo);
       float edge=smoothstep(.41,.6,veil)*(1.-smoothstep(.53,.79,shelf));
       // The type mask belongs to the stars only. Light clouds radially.
-      c=mix(c,vapour*(.41+edge*.94),cloud*(.17+.72*(1.-smoothstep(.10,.36,radius))));
-      c+=vec3(.22,.44,.89)*(.46*halo+.64*exp(-65.*abs(radius-.068)));
+      c=mix(c,vapour*(.41+edge*.94),cloud*(.11+.48*(1.-smoothstep(.10,.36,radius))));
+      c+=vec3(.22,.44,.89)*(.30*halo+.42*exp(-65.*abs(radius-.068)));
       // High peaks, then a lower wooded ridge behind the real trees.
       if(st.y<.29){
         float x=st.x;
@@ -359,7 +360,7 @@ export async function setup(c){
       float gold=exp2(-.14*dot(d,d));
       float rush=smoothstep(2.86,3.12,lawnXZ.y);
       outgoingLight+=rush*tip*(vec3(.067,.181,.235)+vec3(.72,.31,.047)*exp(-.51*(d.x+3.6)*(d.x+3.6)));
-      outgoingLight+=tip*(vec3(.04,.18,.38)*(.15+vG.g)+vec3(.94,.39,.066)*gold);
+      outgoingLight+=tip*(vec3(.018,.07,.155)*(.15+vG.g)+vec3(.94,.39,.066)*gold);
       #include <opaque_fragment>`)
   }
   W.grass.material=lawn
@@ -433,13 +434,13 @@ export async function setup(c){
         dx+=.14*(wave-.5)+.043*(h-.55);
         vec3 pools=exp(-dx*dx*vec3(155.,360.,600.));
         float facet=smoothstep(.57,.76,wave);
-        c=mix(c,refl*.91,.72);
+        c=mix(vec3(.005,.023,.094),refl,.32-.17*reach);
         c*=vec3(.8,.85,.96);
         c*=1.-.44*smoothstep(.33,1.23,refl.g)*(1.-facet);
-        c+=vec3(.026,.068,.14)*(1.-smoothstep(3.1,3.8,vW.z))*(.12+vn(p*2.7+.065*t));
-        c+=vec3(1.,.43,.074)*pools.x*(.052+1.12*facet);
-        c+=vec3(.64,.82,1.)*pools.y*(.016+.39*facet);
-        c+=vec3(1.,.61,.24)*pools.z*(.027+.48*facet);
+        c+=vec3(.015,.031,.067)*(1.-smoothstep(3.1,3.8,vW.z))*(.12+vn(p*2.7+.065*t));
+        c+=vec3(1.,.43,.074)*pools.x*(.027+.41*facet);
+        c+=vec3(.64,.82,1.)*pools.y*(.006+.115*facet);
+        c+=vec3(1.,.61,.24)*pools.z*(.009+.14*facet);
         gl_FragColor=vec4(c,1.);`)
   })
   // Widen the mirror's vertical field for the foreground waves.
@@ -564,9 +565,9 @@ export async function setup(c){
         `:''}
         float cool=smoothstep(-.19,.88,-normal.x+.48*normal.y);
         float grazing=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),1.48);
-        outgoingLight+=vec3(.28,.66,1.4)*cool*(.05+grazing)*${m.name==='hair'?'.92':'1.08'};
+        outgoingLight+=vec3(.21,.49,1.08)*cool*(.05+grazing)*${m.name==='hair'?'.92':'1.08'};
         `}
-        outgoingLight+=edgeLight*${m.name==='cloth'?'mix(.06,1.,atHome)*':''}smoothstep(.15,.83,normal.x+.34*normal.y)*vec3(.79,.34,.084);
+        outgoingLight+=edgeLight*${m.name==='cloth'?'mix(.06,1.,atHome)*':''}smoothstep(.15,.83,normal.x+.34*normal.y)*vec3(.58,.26,.061);
         #include <opaque_fragment>
         // A dot on a seam now and then comes out without a colour and shows white: it takes the surface's own.
         float seam=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));

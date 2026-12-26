@@ -1,0 +1,10 @@
+pictures: out/pairs-phone/day4_2.jpg out/pairs-phone/rift1_1.jpg out/pairs-phone/flood_1.jpg out/pairs-phone/forest_1.jpg out/pairs-phone/title.jpg out/pairs-phone/night4_3.jpg
+# Round 6: a little life back
+
+Round 5 did what Arnaud asked: figures first, calm land, no glare. Keep all of that, and keep the numbers of `./look.sh read` at least where they are. In three places it went too far. Repair only these, at most three rounds of pictures.
+
+1. **The water is now grey and nearly empty.** Arnaud loves the mirror images in the canal: "it's great but sometimes too much". Now one hardly sees one: day4, rift1, flood and boss2 have a flat grey-green band, less than half of today's contrast (read.py on the phone pictures, spread today > now: day4 .08 > .06, flood .13 > .06, rift1 .13 > .06, forest .10 > .05, boss2 .12 > .07, title .11 > .08; colour day4 .12 > .07, rift1 .16 > .10, boss2 .13 > .06, night4 .08 > .06). Wanted is the middle between round 4 and round 5: at a glance calm, at the second look a clear, soft mirror image of buildings, trees, people and portal in their own colours, in clean teal and blue water as in today's picture, not grey. Aim: spread 0.8 to 1.0 times today's, colour 0.9 to 1.1 times today's, busy at most today's, light not above today's. Still no white or yellow patches of sky. The title keeps a soft moon path and a recognisable glasshouse and Sella in the water. In dusk a little of the orange sky and of the lit windows; in the night garden the blue glow of the mushrooms.
+2. **The forest has lost its sun shafts**, the very thing he liked in your version ("the first sun shaft through cross"). Bring them back as in round 4, thinner and softer, coloured warm gold and not whitish, behind the figures, faded out above the road.
+3. **Daylight greens in flood, rift1 and forest** are a bit greyer than today's (colour of the land .20 > .16, .22 > .18, .23 > .21): give the crowns and the grass today's colour back, without getting lighter.
+
+Then `shots` and `shots phone` for all nine, `read phone`, `read`, `time`, `time phone`, `rules`. Speed not worse than round 5. Update NOTES.md, answer in at most 8 lines.

@@ -1,6 +1,6 @@
 """Takes the pictures and runs the checks Astra orders, outside its sandbox, one at a time. Only fixed commands and fixed names. Ends when 'stop-helper' exists.
 Lives in the work folder beside repo/ (the clone) and before/01 (level 1 as it is today)."""
-import os,re,shutil,subprocess,time,glob,sys
+import json,os,re,shutil,subprocess,time,glob,sys
 H=os.path.dirname(os.path.abspath(__file__)); R=H+'/repo'; T=R+'/aaa/tools'; MARK=os.path.join(os.path.dirname(H),'MEASURING')
 ALL='title,day4@2,forest@1,flood@1,garden@1,winter@1,night4@3,rift1@1,boss2@2'; SPOT=r'[a-z][a-z0-9]{1,11}(@\d+(\.\d+)?(@-?\d+)?)?'
 # a python that has Pillow, for pairs.py: PY=..., this one, or the one that comes with Codex (the Mac's own python3 has no Pillow)
@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
     if not os.path.exists(b+'/index.html'): return 'THE LEVEL DOES NOT BUILD\n'+s
     if k=='shots':
@@ -25,6 +25,12 @@ def work(a):
         x=(rest or ['rift1@2'])[0]; f=f'{H}/out/motion-{x.replace("@","_")}.jpg'; o=f'{H}/out/motion-{x.replace("@","_")}-before.jpg'
         if not os.path.exists(o): run(['node',T+'/motion.js',H+'/before/01',o,x],200)
         return run(['node',T+'/motion.js',b,f,x],200)+f'\nout/{os.path.basename(f)} (today: out/{os.path.basename(o)})'
+    if k=='read':  # how clearly figures stand out, today and now
+        spots=','.join(rest) or ALL; r=[]
+        for x in (H+'/before/01',b): r.append(run(['node',T+'/read.js',x,'844x390' if phone else '1280x590',spots],400,**({'PHONE':'1'} if phone else {})))
+        try: j=[json.loads(x.strip().split('\n')[-1]) for x in r]
+        except Exception: return 'read.js failed\n'+'\n'.join(r)
+        return ''.join(x for x in r if 'ERRORS' in x)+'figures against what is behind them, today > now ('+('phone' if phone else 'computer')+')\n'+'\n'.join('%-9s light %5.1f > %5.1f   colour %5.1f > %5.1f   area %5.2f > %5.2f %s'%(x,o['light'],n['light'],o['colour'],n['colour'],o['area'],n['area'],'' if n['light']>=o['light']*.98 and n['colour']>=o['colour']*.98 else '  < TODAY IS CLEARER') for x in j[0] for o,n in [(j[0][x],j[1][x])] if o and n)
     if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
     if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400,9000)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400,9000)
     return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)

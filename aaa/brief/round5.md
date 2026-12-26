@@ -32,3 +32,5 @@ Rules, saves, layout and models stay as they are. Speed: in no scene slower than
 - Reeds and small lily pads are often the most vivid green of the picture: duller and darker than the edge of the path.
 - Arnaud loves the mirror images in the canal: quieter, but they must still be there.
 - Also at the end: `motion rift1@2`.
+
+**aaa/tools/read.js is already there**, written on the Mac, because your sandbox opens no browser: `./look.sh read` and `./look.sh read phone` compare people and monsters with what is behind them, today > now, for all spots or the ones you name. Do not write another one; correct it if it measures wrongly.
