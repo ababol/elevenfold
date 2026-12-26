@@ -244,8 +244,9 @@ function showPeople(dt) {
 }
 let fresh3 = true; // the first picture after a jump: nothing glides there
 // Whatever is on the road stays visible in front of the boss (Arnaud, 2026-12-24: "why dont i see my arrow / character when i shoot boss"): only for the question "who covers whom", its depth from BOSS_BACK to BOSS_FRONT is pressed into the space behind the road. It looks the same.
+// from, front, to: other depths, for a part of the boss that lies further back.
 const [BOSS_BACK, BOSS_FRONT] = OWN.BOSS_DEPTH || [-5.5, 2.5], ROAD = -0.3;
-function behindRoad(out) { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BOSS_BACK), k = (at(ROAD) - back) / (at(BOSS_FRONT) - back); out.set(k, back * (1 - k)); }
+function behindRoad(out, from = BOSS_BACK, front = ROAD, to = from) { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(from), low = at(to), k = (at(front) - low) / (at(BOSS_FRONT) - back); out.set(k, low - back * k); }
 // The Eye sits on the outermost wall that stands (rules/orb.js).
 let eye3 = null, eyeSoon = null; window.useEye = key => eye3?.use(key); // the developer menu
 function showEye(dt) {
@@ -308,7 +309,7 @@ function light(L) { // 0 day, 1 dusk, 2 night
 /* ---------- the camera: from the side like the 2D game, or behind Sella ---------- */
 const focus = new T.Vector3(), eye = {x: 0, y: 4.6, turn: 0, close: 0, far: 0, dir: 1, back: 0, px: 0, py: 0}; let behind = false;
 export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top() : 6, -2.7], get behind() { return behind; }, set behind(v) { behind = v; }, camera, project(x, y, z = 0) { V.set(x, y, z).project(camera); return [(V.x + 1) / 2, (1 - V.y) / 2, V.z < 1]; }, snap: true};
-own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, seen, behindRoad, quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
+own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, LIGHTEN, seen, behindRoad, quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
 const none = () => {};
 export const intro = OWN.createOpening?.({camera, W, focus, still, loaded: rest}) || {on: false, calm: 0, first: () => false, start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot, only before the first game, where the level has one
 const goodbye = {t: 0}, V3c = new T.Color();
