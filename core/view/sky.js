@@ -71,6 +71,7 @@ export function makeSky(renderer, shared) {
   const qDir=new T.Vector3(), now = {light: new T.Vector3(0, 1, 0), hemi: [C('#fff'), C('#fff')], power: 1, sun: C('#fff'), strength: 1, fog: C('#fff'), exposure: 1, dir: u.sunD.value, night: 0}, q = C('#fff');
   // k: {dusk, night} from 0 to 1. path: {sun, moon, wide}: how far each is on its way from the east (0, right) to the west (1, left); without it both stand still, as on the title screen.
   function hour({dusk = 0, night = 0, mood = {}, path = null}) {
+    if (!path) shared.uLocal.value.set(0, 1e4, 0, 0);
     const part = KEYS.map(k => [MOODS[k], (mood[k] || 0) * (1 - night * (k === 'winter' ? 0.7 : 0.9)) * (1 - dusk * (k === 'night' ? 0 : 0.45))]).filter(p => p[1] > 0.002);
     const mix = (i, to) => { to.set(HOURS.day[i]).lerp(q.set(HOURS.dusk[i]), dusk).lerp(q.set(HOURS.night[i]), night); for (const [m, w] of part) to.lerp(q.set(m[i]), w); return to; }, num = i => part.reduce((v, [m, w]) => T.MathUtils.lerp(v, m[i], w), T.MathUtils.lerp(T.MathUtils.lerp(HOURS.day[i], HOURS.dusk[i], dusk), HOURS.night[i], night));
     mix(0, u.top.value); mix(1, u.mid.value); mix(2, u.low.value); mix(3, u.cloud.value); mix(4, now.sun); u.sunC.value.copy(now.sun); now.strength = num(5); mix(6, now.hemi[0]); mix(7, now.hemi[1]); now.power = num(8); mix(9, now.fog); now.exposure = num(10); u.night.value = now.night = night; u.ground.value.copy(now.hemi[1]).multiplyScalar(0.55 * now.power * (1 - night * 0.6));
@@ -89,6 +90,7 @@ export function makeSky(renderer, shared) {
       now.exposure*=1.-.14*(mood.winter||0); }
     // The valley receives sky bounce from above and the colour of the canopy below.
     const forest=mood.forest||0;
+    shared.uGarden.value=mood.night || 0;
     shared.uGrove.value=day*(mood.flood||0)+forest*(1-dusk)*(1-night);
     const frost=shared.uFrost.value=mood.winter||0;
     now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);
@@ -108,13 +110,56 @@ export function makeSky(renderer, shared) {
     now.hemi[1].lerp(q.set('#386756'),forest*.65);
     now.fog.lerp(q.set('#6bb6ab'),forest*.67);
     now.strength*=1.+.12*forest;
-    u.weights.value.set(dusk,Math.max(night,(mood.night || 0)*.93),mood.winter || 0);
+    u.weights.value.set(dusk,Math.max(night,(mood.night || 0)*.49),mood.winter || 0);
     now.forest=mood.forest||0; now.exposure *= 1.14 - .22*day + night*.17-.16*dusk*(1.-night);
     return now;
   }
-  let madeAt = 0; function mirror(scene, own, first) { const c16 = c => { const h = c.getHexString(); return h[0] + h[2] + h[4]; }, key = own ?? [now.dir.x.toFixed(1),now.night.toFixed(1), c16(u.low.value), c16(u.mid.value)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: walking from one land into the next changes the sky all the time, and each new light stops the picture */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 64 : 128}); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); } scene.environment = env.texture; }
+  // A probe may change by several stops at the garden boundary. Blend in
+  // linear light for 1.5 seconds, then commit with the usual single copy.
+  let pending = null, age = 0;
+  function advance(dt) {
+    if (!pending) return;
+    age = Math.min(1, age + dt / 1.5);
+    shared.skyMix.value = age;
+    if (age === 1) finish(true);
+  }
+  function finish(commit) {
+    if (commit) refill(pending.texture);
+    pending.dispose();
+    pending = shared.nextSky.value = null;
+    shared.skyMix.value = 0;
+  }
+  function mirror(scene, own, first) {
+    const c16 = c => { const h = c.getHexString(); return h[0] + h[2] + h[4]; };
+    const key = own ?? [now.dir.x.toFixed(1),now.night.toFixed(1),c16(u.low.value),c16(u.mid.value)].join();
+    if (pending) {
+      if (!own && !first) return;
+      finish(false);
+      made = '';
+    }
+    if (key === made) return;
+    made = key;
+    u.flat_.value = 1;
+    const tm = renderer.toneMapping;
+    renderer.toneMapping = T.NoToneMapping;
+    const next = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 64 : 128});
+    renderer.toneMapping = tm;
+    u.flat_.value = 0;
+    if (!env) {
+      env = next;
+      keepBackdrop(renderer, env);
+    } else if (own || first) {
+      refill(next.texture);
+      next.dispose();
+    } else {
+      age = 0;
+      pending = next;
+      shared.nextSky.value = next.texture;
+    }
+    scene.environment = env.texture;
+  }
   // The new light is copied into the picture everything already uses. A new picture made every surface in the game look up its shader again: a stop of about 50 ms, many times in every dawn, dusk and change of land.
   const paste = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false, uniforms: {from: {value: null}}, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D from;void main(){gl_FragColor=texelFetch(from,ivec2(gl_FragCoord.xy),0);}'})), flatEye = new T.Camera(), ps = new T.Scene(); paste.frustumCulled = false; ps.add(paste);
   function refill(texture) { const to = renderer.getRenderTarget(); paste.material.uniforms.from.value = texture; renderer.setRenderTarget(env); renderer.render(ps, flatEye); renderer.setRenderTarget(to); }
-  return {mesh, u, now, hour, mirror};
+  return {mesh, u, now, hour, mirror, advance};
 }

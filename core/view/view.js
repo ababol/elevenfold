@@ -50,7 +50,18 @@ const DARK = OWN.DARK || (L => clamp01(L * 0.6 - 0.2)), FIRE = OWN.FIRE_LIGHT ||
 const PERCH = OWN.PERCH || [-2.2, 0.25]; // how far back an archer stands on a palisade and on a real wall. A third number: how much further back each next one stands
 const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length * (PHONE ? 0.4 : 1))), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
 // The pieces of the far areas (flooded glasshouses, night garden, winter garden, and the passages between them) come after the first picture. How strongly each land colours the light where you are: mood.
-let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* lands the shared code asks for; a level names its own in KEYS */, moodAt = x => { for (const k of KEYS) mood[k] = weigh(k, x); OWN.mood?.(mood, x); mood.forest *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); return mood; };
+let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* lands the shared code asks for; a level names its own in KEYS */, moodAt = (x, dt) => {
+  for (const k of KEYS) {
+    const next = weigh(k, x);
+    // Let the eye adapt at the garden boundary, even during a sprint.
+    if (k === 'night' && dt && !fresh3 && !views.fresh)
+      mood[k] += T.MathUtils.clamp(next - mood[k], -dt / 1.6, dt / 1.6);
+    else mood[k] = next;
+  }
+  OWN.mood?.(mood, x);
+  mood.forest *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x);
+  return mood;
+};
 // Phones: everything is prepared behind the loading bar, so that nothing stops the game when it is first seen. New models that are neither in the scene nor in a crowd: add their names to WARM.
 let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
   const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
@@ -213,6 +224,16 @@ function footprints(){
     if(h>1.8 || base<-.15 || Math.abs(z)>6)return;
     const size=.68+.25*h;
     contact.setMatrixAt(contact.count++,sole.makeScale(size,.82/(1.+3.*h),size*.87).setPosition(x,base+.016,z));
+    // Extend the penumbra towards the tip of the cached cast shadow.
+    const noon = shared.uDay.value;
+    if (noon && contact.count < 192) {
+      const dx = -sunDir.x, dz = -sunDir.z;
+      const length = Math.min(1.6, .69 / Math.max(.2, sunDir.y));
+      sole.set(dx*length,0,-dz*.54,x+dx*length,
+        0,.52*noon/(1+3*h),0,base+.015,
+        dz*length,0,dx*.54,z+dz*length,0,0,0,1);
+      contact.setMatrixAt(contact.count++,sole);
+    }
   }
   place(hero); if(second.on||second.lone)place(second.hero);
   for(const a of actors.values())if(a.used)place(a);
@@ -343,7 +364,14 @@ function skyPath(dt) {
   return clock.part === 'night' || time && !moonlit ? 0 : path.fight > 0.01 ? 2 * path.fight : Math.max(0.5 * (1 - smooth(0.02, 0.14, path.sun)), 0.65 * smooth(0.76, 0.92, path.sun)); // warm light in the morning and before dusk
 }
 function light(L, dt = 0) { // 0 day, 1 dusk, 2 night
-  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x), path}); own3.hour?.(n); /* the level can change the light itself here */ if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh); sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } scene.environmentIntensity = .81-.10*n.day;
+  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x, dt), path}); own3.hour?.(n); /* the level can change the light itself here */ if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh); sky3.u.t.value = shared.uTime.value; 
+  if (backdrop) backdrop.swift ||= (n.night > .01 && n.night < .99) || (mood.night > 0 && mood.night < 1);
+  sky3.advance(dt);
+  if (frameNo % 6 === 1 || views.fresh || fresh3) {
+    sky3.mirror(scene, undefined, views.fresh || fresh3);
+    views.fresh = false;
+  }
+  scene.environmentIntensity = .81-.10*n.day;
   // At the glasshouse the key turns from back to front across several
   // cached shadows. Fade in canopy fill only while straddling that edge.
   const exit = weigh('forest', focus.x - 6) * (1 - weigh('forest', focus.x + 4));
@@ -357,6 +385,11 @@ function light(L, dt = 0) { // 0 day, 1 dusk, 2 night
   for (const x of TOWN.lamps) if (inside(x) && !siege3.lampOff(x)) add(x, 2.5, -0.5, '#ffac50', dark * 1.15); if (shop) add(MERCHANT.x + 17, 1.8, -1.7, '#ff9638', Math.max(.25*mood.forest, dark * 1.13)); const fl = still ? 1 : 0.92 + 0.08 * Math.sin(now * 11); for (const x of [TOWN.fire, camp.x + 74]) add(x, 1 + low(x), -1.2, '#ff9a48', dark * 1.2 * fl); for (const [x, k] of siege3.glow()) add(x, 0.9 + low(x), 0.5, '#ffa860', 0.8 * k * fl); for (const r of rifts) if (r.open) add(r.x, 2.2 + low(r.x), 0.8, OWN.RIFT_LIGHT || '#b469ff', 0.35 + dark * 0.9); if (way) for (const x of [WAY.home, way.x]) add(x, 1.9, -1.6, ways3.colour(), (0.3 + dark * 1.1) * clamp01(way.age)); if (orb.at) add(orb.at[0], Math.max(1.2, Y(orb.at[1])), 1, eye3?.light() || '#ffc36a', 1.3); own3.glow?.(add); for (const e of embers) add(e.x, Y(e.y), 0, '#ff6a7a', 0.6, 7); add(p.x + p.face * 14, 2.4, 1.6, '#c4d6ff', dark * 0.42, 9);
   // The nearest warm lights also colour the road and their reflections, even
   // when the limited set of point lights is in use by attacks.
+  // Paint spill from the nearest active rift, even when attacks need the lamp slots.
+  const local = shared.uLocal.value;
+  local.set(smooth(.45, 1, L) * (1 - Math.max(mood.night, mood.winter, mood.spring || 0)), 1e4,
+    mood.forest * (1 - clamp01(L)), clamp01(L - 1));
+  for (const r of rifts) if (r.open && Math.abs(X(r.x) - focus.x) < Math.abs(local.y - focus.x)) local.y = X(r.x);
   const pools=shared.uPools.value; pools.setScalar(1e4);
   if(dark>.02){
     let i=0;
@@ -365,7 +398,19 @@ function light(L, dt = 0) { // 0 day, 1 dusk, 2 night
       pools.setComponent(i++,light[0]);
     }
   }
-  glows(focus.x, (x, y, z, c, a, r) => add(x / S, y, z, c, a, r)); all.sort((a, b) => a[6] - b[6]); own3.lamps?.(all, L); lights.forEach((l, i) => { const o = all[i]; l.visible = true; if (!o) { l.intensity = 0; return; } l.position.set(o[0], o[1], o[2]); l.color.set(o[3]); l.intensity = o[4] * 16; l.distance = o[5]; }); shineOwn(scene, moreLights, lights);
+  glows(focus.x, (x, y, z, c, a, r) => add(x / S, y, z, c, a, r));
+  all.sort((a, b) => a[6] - b[6]);
+  own3.lamps?.(all, L);
+  // A plant can lose the last lamp slot while it is still in view.
+  // Fade that contribution as the next plant approaches the same distance.
+  if (mood.night > 0 && all.length > lights.length) {
+    const limit = all[lights.length][6];
+    for (let i = 0; i < lights.length; ++i) {
+      const o = all[i];
+      if (o[2] <= -3.4) o[4] *= smooth(0, 5, limit - o[6]);
+    }
+  }
+  lights.forEach((l, i) => { const o = all[i]; l.visible = true; if (!o) { l.intensity = 0; return; } l.position.set(o[0], o[1], o[2]); l.color.set(o[3]); l.intensity = o[4] * 16; l.distance = o[5]; }); shineOwn(scene, moreLights, lights);
 }
 
 /* ---------- the camera: from the side like the 2D game, or behind Sella ---------- */

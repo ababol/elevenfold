@@ -8,7 +8,7 @@
    Nothing is painted into her textures: at level 0 the materials draw exactly as before. */
 import * as T from 'three';
 import {trackSkin} from './temporal.js';
-import {shared} from './mat.js';
+import {shared, blendSky} from './mat.js';
 export const INK = 0x14262b, ACCENT = 0xff5a3c; // same outline and orange as the arrows
 export const LEVELS = {real: {line: 0, tone: 0, rim: 0}, outlined: {line: 1, tone: .45, rim: .7}, bold: {line: 1.35, tone: 1, rim: 1}}; // sella.js has the levels of this page
 export const LINE = {metres: .009, pixels: 1.25}; // outline: never thinner than either
@@ -43,7 +43,7 @@ export class Look {
   /** cleaner light: two soft steps of light and shade, and a bright edge on the side of the sun */
   light(mat, amount) {
     if (!mat.isMeshStandardMaterial) return; const before = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat), U = this.U;
-    mat.customProgramCacheKey = () => (key ? key() : '') + 'look' + amount + (mat.name === 'face' ? 'face' : mat.name === 'foe' ? 'foe' : 'cloth'); mat.onBeforeCompile = (s, r) => { before?.call(mat, s, r); trackSkin(s); Object.assign(s.uniforms, U, {fabric:shared.uDetail,uDay:shared.uDay,uHouse:shared.uHouse,uEmber:shared.uEmber});
+    mat.customProgramCacheKey = () => (key ? key() : '') + 'look' + amount + (mat.name === 'face' ? 'face' : mat.name === 'foe' ? 'foe' : 'cloth'); mat.onBeforeCompile = (s, r) => { before?.call(mat, s, r); trackSkin(s); blendSky(s); Object.assign(s.uniforms, U, {fabric:shared.uDetail,uGarden:shared.uGarden,uLocal:shared.uLocal,uDay:shared.uDay,uHouse:shared.uHouse,uEmber:shared.uEmber});
       // Rest coordinates keep the grain attached to the skin during animation.
       s.vertexShader=s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 dress;').replace('#include <begin_vertex>', '#include <begin_vertex>\ndress=position;');
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -70,7 +70,7 @@ export class Look {
         metalnessFactor=trim;
         roughnessFactor=clamp(mix(mix(roughnessFactor*.84,.51,hide),.24,trim)+(fibre.a-.8)*.65,.16,.96);
         normal=normalize(normal+vec3(fibre.rg-.5,0.)*.29);`}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray fabric;varying vec3 dress;\nuniform float uDay,uHouse,uEmber,uTone, uRim, uSunLum, uFill, uSoft; uniform vec3 uKey, uRimC;').replace('#include <opaque_fragment>', `{ vec3 W = vec3(.2126, .7152, .0722), A = max(diffuseColor.rgb, vec3(.002)) * RECIPROCAL_PI; float t = .38 * uTone * ${amount.toFixed(2)};
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray fabric;varying vec3 dress;\nuniform vec4 uLocal;uniform float uGarden,uDay,uHouse,uEmber,uTone, uRim, uSunLum, uFill, uSoft; uniform vec3 uKey, uRimC;').replace('#include <opaque_fragment>', `{ vec3 W = vec3(.2126, .7152, .0722), A = max(diffuseColor.rgb, vec3(.002)) * RECIPROCAL_PI; float t = .38 * uTone * ${amount.toFixed(2)};
       // what falls on her, in two clear steps: shade, light, and a little highlight. Its colour stays that of the sun, the moon or the lamp
       vec3 D = reflectedLight.directDiffuse / A; float m = dot(D, W), x = m / uSunLum, q = uSunLum * (.70 * smoothstep(.24 - uSoft, .24 + uSoft, x) + .24 * smoothstep(.74 - uSoft, .74 + uSoft, x));
       vec3 sky3 = reflectedLight.indirectDiffuse / A, flat3 = A * (D / max(m, 1e-4) * q + mix(sky3, vec3(dot(sky3, W)), .25)); float g = dot(flat3, W); flat3 = max(vec3(0.), mix(vec3(g), flat3, 1.14)); outgoingLight = mix(outgoingLight, flat3 + totalSpecular * .3 + totalEmissiveRadiance, t);
@@ -92,8 +92,9 @@ export class Look {
       outgoingLight+=vec3(.76,.19,.04)*uEmber*sheen; vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.09, .7, edge) * uRim * ${(.5 * amount).toFixed(3)}; // Preserve dark dyed folds against sunlit walls. Give light cloth
       // and faces the stronger sky fill they had in the original garden.
       float keyValue=dot(outgoingLight,W);
-      outgoingLight*=1.+uDay*(.66*smoothstep(.095,.46,keyValue)-.28);
-      outgoingLight=max(vec3(0.),mix(vec3(dot(outgoingLight,W)),outgoingLight,1.+.14*uDay));
+      outgoingLight*=1.+uDay*(.79*smoothstep(.09,.46,keyValue)-.325);
+      outgoingLight+=(outgoingLight*(uGarden*.43+uLocal.z*.25+uLocal.x*.31))*(smoothstep(.035,.30,keyValue)-.29);
+      outgoingLight=max(vec3(0.),mix(vec3(dot(outgoingLight,W)),outgoingLight,1.+.18*uDay+.27*uLocal.z+.30*uLocal.x));
       float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1., (most < 1.1 ? most : 1.1 + .35 * (1. - exp(-(most - 1.1) / .35))) / max(most, 1e-3)); /* never so bright that the glow of the level washes out her eyes */ }\n#include <opaque_fragment>`); }; mat.needsUpdate = true;
   }
   /** how strong it is depends on her size on the screen: full from the game's distance, softer in a close-up */

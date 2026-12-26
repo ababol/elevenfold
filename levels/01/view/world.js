@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {Reflector} from '../vendor/Reflector.js';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, poolsGLSL, solid, leaves, glass, PHONE} from './mat.js';
+import {shared, blendSky, poolsGLSL, solid, leaves, glass, PHONE} from './mat.js';
 import {M, PARTS, still, many, relod} from './models.js';
 import {AREAS, AREA_GLSL, GLOWS, weigh, clears, inPassage, hill, moved, site} from './areas.js';
 
@@ -59,7 +59,7 @@ vec3 pave(vec2 p,float s,out vec3 g,out float rough){float gap;rough=.95;if(s<.5
 
 export function makeWorld(scene, sky) {
   const W = {}, uCam = shared.uCam; scene.add(sky.mesh);
-  const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); f(s); }; m.customProgramCacheKey = () => tag; return m; };
+  const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); blendSky(s); f(s); }; m.customProgramCacheKey = () => tag; return m; };
 
   /* ---------- ground ---------- */
   const xs = [], zs = []; for (let x = LAND.from; x <= LAND.twinTo + 20; x += 2) if (x <= LAND.to || x >= LAND.twinFrom - 6) xs.push(x);
@@ -100,16 +100,23 @@ export function makeWorld(scene, sky) {
         outgoingLight+=aw*(vec3(.29,.28,.24)*crest*sunlit+vec3(.82,.94,1.)*sparkle*(.6+1.6*sunlit));
       }
       outgoingLight+=gc*uSunCol*fleck*.23*(1.-aw)*(1.-an_);
-      if(uEmber>.01){
+      if(uLocal.x>.01 && uHouse==0.){
         outgoingLight-=totalSpecular*.12*uEmber;
-        outgoingLight*=mix(vec3(1.),vec3(.62,.64,.86),uEmber);
-        outgoingLight+=vec3(1.,.36,.068)*(.06+gc)*warmSpill(vW)*uEmber*1.08;
+        outgoingLight*=mix(vec3(1.),vec3(.53,.58,.82),uEmber);
+        outgoingLight+=vec3(1.,.58,.22)*(.15+gc)*warmSpill(vW)*uLocal.x*1.85;
       }
       outgoingLight+=arG(q.x)*vec3(.39,.227,.109)*gc*(.28+fleck)*r;
       outgoingLight+=poolAt(q)*(.071+.86*gc);
       // Keep the walking surface even under gaps in the canopy and glass.
       outgoingLight*=1.-.24*r*(1.-aw);
-      outgoingLight=mix(outgoingLight,gc*vec3(.79,.76,.72)+vec3(.013,.023,.005)+af*vec3(.074,.10,.051),uDay*(.31+.53*r));
+      outgoingLight=mix(outgoingLight,gc*vec3(.79,.76,.72)+vec3(.013,.023,.005)+af*vec3(.074,.10,.051),uDay*(.24+.04*r));
+      if(uHouse==0. && q.y<2.7){
+        outgoingLight*=1.+.30*r*uDay;
+        outgoingLight+=r*vec3(.17,.032,.36)*violet(vW);
+        outgoingLight+=uLocal.x*vec3(.018,.026,.037)+uDay*vec3(.009,.013,.007)*(1.-r);
+        outgoingLight+=uLocal.z*vec3(.024,.033,.016);
+        outgoingLight+=poolAt(q)*r*.19;
+      }
       outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),aw*(.82*r+.47*cliff));
       outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-aw));
       #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.83);');
@@ -129,7 +136,7 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); // Far grass is only a few pixels high. It needs a tip but no bend joint.
     if(i>=CELLS)g.setIndex([0,1,4]); else g.index=blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
