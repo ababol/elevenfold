@@ -12,7 +12,7 @@ const el = id => document.getElementById(id), SHEET = `<form id="board" hidden a
 export function makeParty({scene, camera, renderer, screen, sky3, lights, still}, lightAt) {
   el('game').insertAdjacentHTML('beforeend', SHEET); const sheet = el('board'), board = createBoard(), run3 = {}; let party = null, world = null, mine = null, lastName = '', opening = false, n = 0;
   /* ---------- in and out. A run in which the developer menu was used counts as a test run ---------- */
-  let tested = false; { const jump = window.devJump; window.devJump = id => { const done = jump(id); tested = true; return done; }; for (const h of HELPS) { const act = h.act; h.act = () => { tested = true; act(); }; } const fresh = LEVEL.reset; LEVEL.reset = () => { tested = false; fresh(); }; }
+  let tested = false; { const jump = window.devJump; window.devJump = id => { const done = jump(id); tested = run3.test = true; return done; }; for (const h of HELPS) { const act = h.act; h.act = () => { tested = true; act(); }; } const fresh = LEVEL.reset; LEVEL.reset = () => { tested = false; fresh(); }; }
   window.paradise = async () => {
     if (party || opening) return; opening = true; Object.assign(run3, {day: clock.day, time: stats.time, kills: stats.kills, test: tested}); board.load(); const from = other; try { await rest.catch(() => {});
       const p3 = await openParadise({scene, camera, renderer, screen, sky: sky3, lamps: lights, still, sound: sing, stats: run3, lit: x => lightAt(x, {sun: 0.80, wide: 0.42}, n++ % 6 === 0)}); if (other !== from) return p3.end(); // a new run began meanwhile

@@ -41,7 +41,7 @@ Object.assign(TUNE, {riftHp: [2, 2]}); // how many beams each portal takes
 Object.defineProperty(TUNE, 'gravity', {get: () => other?.round ? 720 : 900}); // she is lighter on the dragon's little planet
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 12, id: 'orbit', name: 'Night Meridian', boss: 'The Long Comet',
+const LEVEL = {number: 12, close: 50 /* the low platforms float 66 above the road */, id: 'orbit', name: 'Night Meridian', boss: 'The Long Comet',
   hits: [2, 3, 4], // for each form of the dragon
   dry: true, wet: [0, 7000], // wet: hares and deer stay on the bridge, there is no meadow behind it
   wallHalf: 17, // wallHalf: the tops of these walls are 1.7 m wide

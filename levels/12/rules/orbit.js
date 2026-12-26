@@ -114,6 +114,8 @@ const climbY = x => floorAt(gate.foot) - CLIMB.high * clamp((x - gate.foot) / CL
   if (b.x < gate.foot || b.x > gate.x + 12) return; const y = climbY(b.x); if (b.vy < 0 || b.y < y - (b.climbed ? 9 : 0)) { b.climbed = false; return; }
   b.climbs = b.climbed = true; b.y = b.y > y ? Math.max(y, Math.min(b.y, before) - 420 * dt) : y; b.vy = 0; b.ground = true;
 }; }
+// The dragon comes down and rushes along the road: a controller shakes hard then.
+function slam() { window.feel?.('slam'); }
 function bossFalls() {
   window.feel?.('fall'); const b = boss; for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.crumble = 3.4; b.fell = 3.4; b.way = null; for (const g of rings) g.call = 0;
   setWay([[inland(b.x + b.face * 90), 130, 150], [b.x + b.face * 60, 60, 120], [b.x, -40, 110]]); // it climbs once more and turns into stars, tail first
@@ -160,7 +162,7 @@ function stepBoss(dt) {
   else if (b.mode === 'cross') { if (there) { b.mode = 'idle'; b.t = T.gap[i]; for (const g of rings) g.call = 0; b.shut = 0; b.taken = 0; } }
   else if (b.mode === 'starWarn') { if (b.t <= 0 && there) { spit(b.thrown++); b.t = 0.2; if (b.thrown >= T.stars[i]) { b.mode = 'idle'; b.t = T.gap[i] + 0.3; } } }
   else if (b.mode === 'fallWarn') { if (b.t <= 0) { starfall(); b.mode = 'idle'; b.t = T.gap[i] + 0.6; } }
-  else if (b.mode === 'lowWarn') { if (b.t <= 0 && there) { b.mode = 'low'; b.shut = 0; b.taken = 0; const d = b.dirX; setWay([[inland(b.x + d * 90), 284, T.low[i]], [inland(b.x + d * 480), 284, T.low[i]], [inland(b.x + d * 600), 200, T.low[i] * 0.8], [inland(b.x + d * 590), 100, 240]]); sfx.swish(); } }
+  else if (b.mode === 'lowWarn') { if (b.t <= 0 && there) { b.mode = 'low'; slam(); b.shut = 0; b.taken = 0; const d = b.dirX; setWay([[inland(b.x + d * 90), 284, T.low[i]], [inland(b.x + d * 480), 284, T.low[i]], [inland(b.x + d * 600), 200, T.low[i] * 0.8], [inland(b.x + d * 590), 100, 240]]); sfx.swish(); } }
   else if (b.mode === 'low') { if (there) { b.mode = 'idle'; b.t = T.gap[i]; b.shut = 0; b.taken = 0; } }
   if (['low', 'cross'].includes(b.mode) && p.dodge <= 0 && Math.hypot(p.x - b.x, p.y - 18 - b.y) < 30) { if (p.catching > 0 && b.mode === 'low') { p.catching = 0; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); p.safe = Math.max(p.safe, 0.5); } else hurtPlayer(b.x); }
   if (b.mode === 'low') for (const u of targets()) if (Math.hypot(u.x - b.x, u.y - 18 - b.y) < 28) hurtUnit(u);
