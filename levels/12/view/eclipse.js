@@ -149,7 +149,7 @@ function mount(D,o,s){
 const follow=(v,target,dt,rate)=>v+(target-v)*(1-exp(-dt*rate));
 function timing(D,b,dt){
   if(D.owner!==b){
-    D.owner=b; D.d=warp.k?Math.sign(X(b.x)-warp.at.x)||1:-b.face||1;
+    D.owner=b; D.d=b.wind||-b.face||1; // the side its body lies on, chosen by the rules
     D.cameraX=D.frame=undefined; D.sunReady=false; D.narrow=0;
     D.stare=D.low=D.draw=D.star=D.open=D.age=D.volley=D.time=D.hurtKick=D.thrown=0;
     D.gather=0; D.run=0; D.gaze=0; D.pull=0; D.reverse=0; D.turn=0; D.fold=0; D.armed=false; D.lastSun=1; D.shot=9; D.mode=''; D.jaw=0;
@@ -173,13 +173,13 @@ function timing(D,b,dt){
   // Turn the skull through depth, never mirror an already posed body.
   if(m==='idle'&&warp.k&&b.t<.89&&abs(X(b.x)-warp.at.x)<18) D.turn=+((X(b.x)-warp.at.x)*D.d<0);
   if(m==='stare') D.turn=+(b.side*D.d<0);
-  if(m==='low') D.turn=+(b.dirX*D.d>0);
+  if(m==='low'||m==='lowWarn') D.turn=+(b.dirX*D.d>0);
   D.reverse=follow(D.reverse,D.turn,dt,4);
   D.stare=follow(D.stare,+(m==='stare'),dt,8);
-  D.low=follow(D.low,+(m==='low'),dt,7);
+  D.low=follow(D.low,m==='low'?1:m==='lowWarn'?.7:0,dt,7);
   const setup=m==='stare'?smooth(1.33,.81,b.t):0;
   D.gather=follow(D.gather,b.turn%3===2?setup:0,dt,7);
-  D.run=follow(D.run,b.turn%3===0?setup:0,dt,7);
+  D.run=follow(D.run,m==='lowWarn'?1:b.turn%3===0?setup:0,dt,7);
   D.fold=follow(D.fold,max(D.low,.55*D.run),dt,10);
   D.draw=follow(D.draw,+(m==='inhale'),dt,6);
   D.star=follow(D.star,+(m==='starWarn'||D.shot<.20),dt,6);
@@ -289,7 +289,7 @@ export function pose(D,b,now,dt,shake=0){
   // Only the leading part follows the actual trail. Sample height by
   // distance flown, which remains continuous when an x coordinate wraps.
   const trail=b.track;
-  let knot=0,from=0,to=0;
+  let knot=0,from=0,to=0,bent=0;
   if(trail?.length){
     to=.05*hypot(trail[0].x-b.x,trail[0].y-b.y);
   }
@@ -310,7 +310,9 @@ export function pose(D,b,now,dt,shake=0){
     const wave=sin(.325*s-1.78*t);
     const waveAt=s+78*(D.volley-.80);
     const sw=star*(bell(waveAt/5.5)+bell((waveAt-58.5)/5.5)+bell((waveAt-117)/5.5));
-    const arc=.1033*s+free*(.096*breath*(1-low)+.022*wave+.66*loosen)
+    // Behind the shoulder the coil is packed closer: it ends below the horizon and leaves the sky over Sella free.
+    const pack=1-.45*smooth(5,13,s)*(1-climb); bent+=i?step*pack:0;
+    const arc=.1033*bent+free*(.096*breath*(1-low)+.022*wave+.66*loosen)
       -.43*dive*smooth(0,13,s)*(1-smooth(15,48,s))-.19*turn*bell((s-5)/4)-.09*draw*smooth(38,53,s);
     const u=bearing+d*arc+drift*free;
     const r=radius+.27*wave*free+.18*sin(t*1.4-s*.64)*free
@@ -328,6 +330,7 @@ export function pose(D,b,now,dt,shake=0){
     }
     if(!i)q.p.copy(h.position);
     q.size=max(.0001,smooth(-.04,.09,grow-f*.9)*smooth(0,.21,live-f*.79));
+    q.pack=lerp(1,pack,.8);
     q.wide=1+.035*sin(s*.98-t*4.2)+.44*sw;
   }
   for(let i=0;i<N;i++){
@@ -335,7 +338,7 @@ export function pose(D,b,now,dt,shake=0){
     basis(q.q,d,p.x-v.x,p.y-v.y,p.z-v.z);
     q.bone.position.copy(q.size<.001&&i?path[i-1].bone.position:q.p);
     q.bone.quaternion.copy(q.q);
-    q.bone.scale.set(q.size*q.wide,q.size*q.wide,q.size);
+    q.bone.scale.set(q.size*q.wide,q.size*q.wide,q.size*q.pack);
   }
 
   // Measure the spacing after bending. The two neighbouring doors must
