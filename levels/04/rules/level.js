@@ -44,7 +44,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 4, id: 'mill', name: 'The Hanging Sawmill', boss: 'The Master of Tongs',
-  elite: {special: 'charge', like: 'hound', own: true, z: 1.7}, // z: in front of the logs on the ropeway, which would hide how it winds up. the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
+  elite: {like: 'hound', z: 1.7, hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. z: in front of the logs on the ropeway, which would hide it. like: the monster that stands in for it until that model is approved
   hits: [2, 3, 3],
   way: 'Take the hoist to the next floor', wake: 'Wake the Master of Tongs with the Eye', done: 'The fourth floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The fourth floor of the castle is waiting'],
   how: () => ['Climb its log on your arrows and shoot into the open furnace', 'Jump over the saw. When it sticks, shoot into the open furnace', 'Dodge the claws and the log. Then shoot into the open furnace'][boss.phase - 1],

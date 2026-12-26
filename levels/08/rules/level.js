@@ -48,7 +48,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 8, id: 'trench', name: 'Bubble Trench', boss: 'The Old Nautilus',
-  elite: {special: 'charge', like: 'crab'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
+  elite: {like: 'crab', hw: 38, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. like: the monster that stands in for it until that model is approved
   hits: [6, 6, 6], // a plain arrow takes 1, one out of a bubble 2 (it was 9: a third less life, Arnaud, 2026-12-24)
   dry: true, // nobody fishes
   way: () => gate.open ? 'Step into the diving bell' : 'A diving bell is coming for you', how: 'Shoot a bubble, then burst it: your arrow flies to the glowing hole', wake: 'Wake the Old Nautilus with the Eye',

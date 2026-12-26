@@ -1,0 +1,80 @@
+// The big attack of each elite: one plain rule per level, only functions of time. Written with Astra's films and effects (thread "Design elite monster for each level"), so what one sees is what hurts. rules/redmoon.js plays them.
+//   t = seconds since the attack began. z = metres on the road from the place where it began, + = the side the elite faces (towards its prey). y = metres above the road.
+//   s.at = [z, ...]  where the prey stands at each moment of `lock` (until that moment: where it stands now), kept inside `reach`.
+//   warn(t, s)   [{z, r}]            red marks on the road: here it will hurt soon (r = half the width)
+//   danger(t, s) [{z, r, y0, y1, n}] what hurts at this moment; each number n can hurt the same player only once per attack; a roll goes through it
+//   push(t, s, z)  metres a second added to a player who stands at z (minus = towards the elite)
+//   slow(t, s, z)  1 = normal; .4 = everything there (players, soldiers, arrows) moves at .4 of its speed
+//   move(t, s)   {z, y}              the elite's own way; y below 0 = under the road, nothing can hit it there
+//   over: true                       it comes from above or below, so a wall doesn't stop it. All others end at a wall that stands
+//   dives: true                      it comes out itself where it aims, so it aims no further than its body can go
+// Fixed for all: the attack begins at t = 0, `time` = the elite's movement `special` is over, `until` = the last effect is gone. Afterwards it is dazed (open).
+// A player runs 7.5 m/s, a roll goes 2.9 m and is safe for .22 s, a jump lasts .85 s and is 4 m high, with a second jump in the air.
+const ATTACKS = (() => {
+const {PI, min, max, abs, floor} = Math, sin = v => Math.sin(v), /* asked for each time: two players use their own (coop/two.js) */ k01 = v => min(1, max(0, v)), soft = v => { v = k01(v); return v * v * (3 - 2 * v); }, is = (t, a, b) => t >= a && t < b;
+const none = () => [], calm = () => 0, same = () => 1, stay = () => ({z: 0, y: 0});
+const rule = o => ({warn: none, danger: none, push: calm, slow: same, move: stay, lock: [.7], reach: [2.5, 12], hearts: 1, ...o});
+return {
+  // 1 Moonrose Maw: spits three seeds; each bites as a rose where it lands. Stand between them.
+  '01': rule({name: 'Biting seeds', time: 1.9, until: 3.6, throw: 1, gap: 2.8, reach: [4, 11],
+    land: i => 1.6 + i * .18, bite: i => 2.1 + i * .18, spot: (s, i) => s.at[0] + (i - 1) * 2.8,
+    warn(t, s) { return [0, 1, 2].filter(i => is(t, .8, this.bite(i))).map(i => ({z: this.spot(s, i), r: .85})); },
+    danger(t, s) { return [0, 1, 2].filter(i => is(t, this.bite(i), this.bite(i) + .16)).map(i => ({z: this.spot(s, i), r: .85, y0: 0, y1: 1.8, n: i})); }}),
+  // 2 Moon Reaper: the scythe flies low along the road, turns and comes back to his hand. Jump twice.
+  '02': rule({name: 'Harvest', time: 3.5, until: 3.05, reach: [2.5, 10], go: 1, back: 3, far: 11,
+    blade(t) { return 1 + (this.far - 1) * sin(PI * k01((t - 1) / 2)); },
+    warn(t) { return is(t, .45, 1) ? [{z: 6.2, r: 5.4}] : []; },
+    danger(t) { return is(t, 1, 3) ? [{z: this.blade(t), r: .85, y0: 0, y1: 1.05, n: t < 2 ? 0 : 1}] : []; }}),
+  // 3 Bellows Bear: breathes in (leaves fly to him), then blows a storm of embers. Get out of the hot part, or roll behind him.
+  '03': rule({name: 'Ember storm', full: 1.45, time: 2.6, until: 2.7, reach: [1, 7], near: 1.1, far: 6.3,
+    warn(t) { return is(t, .4, 1.1) ? [{z: 3.7, r: 2.6}] : []; },
+    danger(t) { if (!is(t, 1.1, 1.78)) return []; const a = 1.1 + 5.2 * k01((t - 1.6) / .2), b = 1.6 + 4.7 * k01((t - 1.1) / .22); return b - a > .1 ? [{z: (a + b) / 2, r: (b - a) / 2, y0: 0, y1: 2.7, n: 0}] : []; }, // the zone grows and burns out with the flame
+    push(t, s, z) { return z < .6 || z > 11 ? 0 : is(t, .3, .95) ? -1.6 : is(t, 1.05, 1.95) ? 6 * (1 - .5 * k01((z - 6) / 5)) : 0; }}),
+  // 4 Sawhorn: the saw blades of his antlers spin up, he runs and cuts; at the end they bite into the road and he is stuck. Jump over him.
+  '04': rule({name: 'Saw run', time: 3.3, until: 3.3, reach: [3, 12], run: 9.6, stuck: 2.2,
+    way(t) { return this.run * k01((t - 1) / .64) + 1.9 * (1 - (1 - k01((t - 1.64) / .56)) ** 2); }, move(t) { return {z: this.way(t), y: 0}; },
+    warn(t) { return is(t, .45, 1.05) ? [{z: 6.4, r: 5.4}] : []; },
+    danger(t) { return is(t, 1, 2) ? [{z: this.way(t) + 1.3, r: 1.1, y0: 0, y1: 1.9, n: 0}] : []; }}),
+  // 5 Pearl Admiral: a broadside of three big pearls that bounce down the road. They all touch it at the same places: stand between the marks.
+  '05': rule({name: 'Broadside', time: 2.4, until: 3.9, reach: [3, 13], hop: 3.5, beat: .56, high: 2.5, hops: 4,
+    ball(i, t) { const u = (t - 1 - i * .26) / this.beat, k = floor(u), f = u - k; return u < 0 || u >= this.hops ? null : {z: .9 + u * this.hop, y: k ? 4 * f * (1 - f) * this.high * .93 ** k : 1.9 * (1 - f) + 4 * f * (1 - f) * 1.5}; },
+    warn(t) { return is(t, .55, 3.4) ? [1, 2, 3].map(k => ({z: .9 + k * this.hop, r: .75})) : []; },
+    danger(t) { return [0, 1, 2].flatMap(i => { const b = this.ball(i, t); return b ? [{z: b.z, r: .5, y0: b.y, y1: b.y + 1, n: i}] : []; }); }}),
+  // 6 Crescent Tengu: one sweep of the moon fan sends a whirlwind down the road. Jump over it or roll through.
+  '06': rule({name: 'Whirlwind', time: 2.2, until: 3.3, reach: [2.5, 13], speed: 6.4, toss: 7,
+    wind(t) { return 1.4 + this.speed * max(0, t - 1); },
+    warn(t) { return is(t, .55, 1) ? [{z: 2.6, r: 1.6}] : is(t, 1, 2.75) ? [{z: this.wind(t) + 1.6, r: 1}] : []; },
+    danger(t) { return is(t, 1, 3) ? [{z: this.wind(t), r: .95, y0: 0, y1: 2.3, n: 0}] : []; },
+    push(t, s, z) { const d = this.wind(t) - z; return is(t, 1, 3) && abs(d) < 2.6 ? d * .9 : 0; }}),
+  // 7 Moonsting: its tail stabs into a portal; the sting comes down out of the twin portal above the prey. Twice.
+  '07': rule({name: 'Twin sting', over: true, time: 3, until: 3, lock: [.75, 1.85], reach: [2.5, 12], hit: [1.25, 2.35], high: 3.7,
+    warn(t, s) { return [0, 1].filter(i => is(t, this.hit[i] - .65, this.hit[i])).map(i => ({z: s.at[i], r: 1})); },
+    danger(t, s) { return [0, 1].filter(i => is(t, this.hit[i], this.hit[i] + .22)).map(i => ({z: s.at[i], r: 1, y0: 0, y1: 3.4, n: i})); }}),
+  // 8 Crescent Hammerhead: dives into the road; only the fin runs towards the prey, then it bursts out from below, jaws first. Leave the red mark.
+  '08': rule({name: 'Fin in the road', over: true, dives: true, time: 3.3, until: 3.3, lock: [1.35], reach: [3, 12], up: 1.95,
+    move(t, s) { const z = s.at[0] * soft((t - .85) / 1.05), y = t < 1.85 ? -2.7 * soft((t - .6) / .4) : -2.7 + 4.1 * soft((t - 1.85) / .3) - 1.4 * soft((t - 2.2) / .35); return {z, y}; },
+    warn(t, s) { return is(t, 1.35, 1.95) ? [{z: s.at[0], r: 1.4}] : []; },
+    danger(t, s) { return is(t, 1.95, 2.3) ? [{z: s.at[0], r: 1.4, y0: 0, y1: 3.6, n: 0}] : []; }}),
+  // 9 Magnet Ape: his fists pull everything towards him (a bit slower than you run), then clap together. Run away from him.
+  '09': rule({name: 'Magnet', time: 2.9, until: 2.6, reach: [1.5, 10], hit: 1.95,
+    warn(t) { return is(t, .9, 1.95) ? [{z: 1.75, r: 1.45}] : []; },
+    danger(t) { return is(t, 1.95, 2.12) ? [{z: 1.75, r: 1.45, y0: 0, y1: 2.4, n: 0}] : []; },
+    push(t, s, z) { return is(t, .55, 1.85) && abs(z) > .8 && abs(z) < 10 ? -Math.sign(z) * 4.4 * soft((t - .55) / .3) : 0; }}),
+  // 10 Bookend Lion: silk ribbons shoot from his mane and a giant silk book opens under the prey; the silk holds your feet; then the book snaps shut.
+  '10': rule({name: 'Silk book', over: true, time: 2.8, until: 2.9, lock: [.85], reach: [3, 11], open: 1.1, shut: 2.05,
+    warn(t, s) { return is(t, .85, 2.05) ? [{z: s.at[0], r: 1.35}] : []; },
+    danger(t, s) { return is(t, 2.05, 2.25) ? [{z: s.at[0], r: 1.35, y0: 0, y1: 2.6, n: 0}] : []; },
+    slow(t, s, z) { return is(t, 1.1, 2.05) && abs(z - s.at[0]) < 2 ? .5 : 1; }}),
+  // 11 Huntmaster: blows the red moon horn; three ghost hounds of moonlight jump out of its sound and run down the road. Jump over each.
+  '11': rule({name: 'The wild hunt', time: 3.4, until: 4.2, reach: [3, 13], go: [1, 1.85, 2.7], speed: 10.5, last: 1.4,
+    hound(i, t) { const u = t - this.go[i]; return u < 0 || u > this.last ? null : 1.6 + this.speed * u; },
+    warn(t) { return this.go.filter(g => is(t, g - .45, g)).map(() => ({z: 3.6, r: 2})); },
+    danger(t) { return [0, 1, 2].flatMap(i => { const z = this.hound(i, t); return z == null || t - this.go[i] < .08 ? [] : [{z, r: .9, y0: 0, y1: 1.45, n: i}]; }); }}),
+  // 12 Eclipse Warden: strikes the road; a great clock of moonlight opens round the prey, inside it time almost stands still; when its hand reaches twelve, it strikes. Get out in time.
+  '12': rule({name: 'Twelve strikes', over: true, time: 3.4, until: 3.4, lock: [.85], reach: [3, 11], open: 1, strikes: 2.7, wide: 3.2,
+    hand(t) { return k01((t - 1) / 1.7); }, // 0 to 1 = once round the dial, up to twelve
+    warn(t, s) { return is(t, .85, 2.7) ? [{z: s.at[0], r: 3.2}] : []; },
+    danger(t, s) { return is(t, 2.7, 2.9) ? [{z: s.at[0], r: 3.1, y0: 0, y1: 3, n: 0}] : []; },
+    slow(t, s, z) { return is(t, 1.05, 2.7) && abs(z - s.at[0]) < 3.2 ? .4 : 1; }}),
+};
+})();

@@ -48,9 +48,11 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ### The red moon
 
-`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave, `ELITE` the numbers of the elite.
+`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now), `ELITE` the numbers of the elite.
 
-A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `special` (its big attack: `quake`, `charge`, `volley` or `leap`), `like` (the monster of the level that stands in for it while it has no model of its own), `own: true` if the level draws the waves along the ground itself. A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
+The elite's own big attack is the entry with the level's number in `core/rules/elite-attacks.js`: plain functions of time and distance, in metres, that say where the road is marked red (`warn`), where it hurts (`danger`), and how it pushes (`push`) or holds time back (`slow`). A standing wall stops it unless it says `over`. The view and the effects read the same functions, so what one sees is what hurts. Its two sounds are `elite-own-wind` and `elite-own-hit` in the level's own bank.
+
+A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `hw` and `h` (its size in rules px), `like` (the monster of the level that stands in for it while it has no model of its own). A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
 
 ### The picture
 

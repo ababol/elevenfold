@@ -65,7 +65,7 @@ const two = (() => {
     stepPay(dt) { for (const i of [0, 1]) as(i, () => real.stepPay(dt)); },
     stepCamera(dt) { for (const i of [0, 1]) as(i, () => { if (!trip) real.stepCamera(dt); }); },
     stepArmy() { be(lead()); real.stepArmy(); },
-    stepMob(m, dt) { const i = m.eye = ['warn', 'act', 'aim'].includes(m.mode) && m.eye !== undefined && there(kits[m.eye]) ? m.eye : closest(m.x, m.y, m.eye, 30), was = cur; be(i); real.stepMob(m, dt); be(was); },
+    stepMob(m, dt) { const i = m.eye = ['warn', 'act', 'aim', 'special'].includes(m.mode) && m.eye !== undefined && there(kits[m.eye]) ? m.eye : closest(m.x, m.y, m.eye, 30), was = cur; be(i); real.stepMob(m, dt); be(was); },
     // Everyone has their own purse, their own gear and their own goods at the merchant's (Arnaud, 2026-12-26: "Coins and object should not be shared"). of: a coin on its way to somebody, or a piece of gear that was found for them.
     stepCarried(dt) { for (const i of duo.tick % 2 ? [0, 1] : [1, 0]) if (there(kits[i])) as(i, () => owned(() => real.stepCarried(i === duo.lead ? dt : 0)), false); }, // who meets a farmer gets the coins; side by side, now one, now the other
     giveBack() { owned(real.giveBack); },

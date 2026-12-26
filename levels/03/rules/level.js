@@ -43,7 +43,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Gate Rook',
-  elite: {special: 'quake', like: 'hen', own: true}, // the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
+  elite: {like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. like: the monster that stands in for it until that model is approved
   hits: [3, 3, 2],
   way: 'Step into the open nest', wake: 'Wake the Gate Rook with the Eye', how: 'When it bends down to breathe in, shoot low, under its wings', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
