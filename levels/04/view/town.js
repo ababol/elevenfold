@@ -12,7 +12,7 @@ export const FIRE = {'glow | coals': '#ff8426', 'glow | fire': '#ff8c28', 'glow 
 const HOUSE = {url: 'mill/house.glb', joints: false}, SHOP = {url: 'mill/workshop.glb', joints: false}, OWN = {
   'home-a-0': {...HOUSE, size: 0.84}, 'home-b-0': {...HOUSE, size: 0.92}, 'builder-hut-0': {...SHOP, size: 0.9}, 'bowmaker-0': {...SHOP, size: 0.96}, 'armourer-1': {...SHOP, size: 0.96}, 'workshop-2': {...SHOP, size: 1}, 'lamp-0': {url: 'mill/lamp.glb', joints: false}, portal: {url: 'mill/portal.glb', tint: FIRE}, 'way-out': {url: 'mill/way-out.glb'},
   ...Object.fromEntries([0, 1, 2, 3].flatMap(i => [[`hall-${i}`, {url: `mill/hall-${i + 1}.glb`, joints: i > 0}], [`gate-wall-${i}`, {url: `mill/wall-${i + 1}.glb`, joints: false}], [`archer-tower-${i}`, {url: `mill/tower-${i + 1}.glb`, joints: false}]]))};
-export const BUILT = ['hall', 'home-a', 'home-b', 'builder-hut', 'bowmaker', 'armourer', 'workshop', 'gate-wall', 'town-wall', 'archer-tower', 'lamp', 'ledge', 'rift-ring'];
+export const BUILT = ['hall', 'home-a', 'home-b', 'builder-hut', 'bowmaker', 'armourer', 'workshop', 'gate-wall', 'town-wall', 'archer-tower', 'lamp', 'ledge'];
 const LIGHTER = 1.2; for (const n in OWN) if (n !== 'portal') OWN[n].kinds = {'glow*': 'lamp'}; // windows and lamps: a soft light by day, bright at night
 // The wall behind the town is the closed part of the gate's wall, turned along the road: only the triangles behind the opening.
 function along(g, high) {

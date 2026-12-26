@@ -23,20 +23,18 @@ export const first = () => Promise.all([loadLand(), loadTown()]), later = async 
 export const IN_FRONT = true, INSIDE = true, PERCH = [0.32, 0.32], BOSS_DEPTH = [-4.5, 3.4];
 let now3 = {}; export const mood = (m, x) => { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); now3 = m; }; // the wood closes in only beyond the last wall
 // The portals of this floor: a ring of glowing coals with a whirl that turns about its own axis.
-export const rift = {
-  colour: '#ff7a30',
-  make({halo, beamMat}) {
-    const g = new T.Group(), f = figure('portal'); f.axis = new T.Vector3(-0.795602, 0, 0.60582).normalize(); f.root.position.z = -1.7; f.root.scale.setScalar(1.08);
-    const wall = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 15, 14, 1, true), beamMat('#ff7a30', {a: 0.34})); wall.position.set(0, 7.5, 0); const sheet = new T.Mesh(new T.PlaneGeometry(14, 9), beamMat('#ff6a2a', {a: 0.26, bands: 22, sheet: true})); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5);
-    const h = halo('#ff7a30', 6); h.position.set(-0.3, 1.9, -1); g.add(f.root, wall, sheet, h); g.userData = {f, h}; return g;
-  },
-  show(m, r, now, still) { const {f, h} = m.userData; f.J.swirl.quaternion.setFromAxisAngle(f.axis, still ? 0 : now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + (still ? 0 : Math.sin(now * 3) * 0.5)); },
+export const RIFT_LIGHT = '#ff7a30';
+const portal = ({halo, beamMat}) => {
+  const g = new T.Group(), f = figure('portal'); f.axis = new T.Vector3(-0.795602, 0, 0.60582).normalize(); f.root.position.z = -1.7; f.root.scale.setScalar(1.08);
+  const wall = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 15, 14, 1, true), beamMat(RIFT_LIGHT, {a: 0.34})); wall.position.set(0, 7.5, 0); const sheet = new T.Mesh(new T.PlaneGeometry(14, 9), beamMat('#ff6a2a', {a: 0.26, bands: 22, sheet: true})); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5);
+  const h = halo(RIFT_LIGHT, 6); h.position.set(-0.3, 1.9, -1); g.add(f.root, wall, sheet, h); g.userData = {f, h}; return g;
 };
 const LAKE = {deep: ['#0f3f74', '#1a2f66', '#0a1a40'], sky: ['#7fb0d6', '#8f8fc4', '#2c4a86'], tint: ['#b9d6f6', '#e8c4c4', '#8aa4e0']}; // the water by day, dusk and night
 const PLANK = new T.BoxGeometry(0.34, 0.09, 0.62);
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, still, crowd, halo, seen, behindRoad, mixed} = o, wide = () => W.sees ? Math.min(46, W.sees(-6) + 9) : 46;
+  const portals = crowd(() => portal(o), 2);
   let golem = null, phases = null, ropes = null, hoist = null, vane = null, big = 0;
   const sink = () => phases?.sink || 0, high = () => !!phases?.high, up3 = () => smooth(0, 0.3, boss.aloft || 0);
   // The blow of the log runs along the planks: boards jump up.
@@ -64,6 +62,7 @@ export function createLevel(o) {
       }
       showHoist(dt);
     },
+    rifts(list) { portals(list, (m, r) => { const {f, h} = m.userData, now = performance.now() / 1000; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(f.axis, still ? 0 : now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + (still ? 0 : Math.sin(now * 3) * 0.5)); }); return true; },
     floor: (x, y) => high() && x !== p.x && Math.abs(x - boss.x) > HOIST.half + 30 ? -300 : phases && y > 311.5 ? phases.floor(x) : 0, // the rafts bob; and while yours hangs under the vault, whoever stayed behind is far below, out of the picture
     depth: (q, z) => q.mode === 'planted' ? 1.5 : q === p ? onLog(q) ? 1.6 : lifted() ? 0 : Math.min(z, 0.95) : q.ride || q.hopTo ? 1.5 : z,
     things(dt) {
