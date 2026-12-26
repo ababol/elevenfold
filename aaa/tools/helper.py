@@ -25,20 +25,18 @@ def work(a):
         if not os.path.exists(o): run(['node',T+'/motion.js',H+'/before/01',o,x],200)
         return run(['node',T+'/motion.js',b,f,x],200)+f'\nout/{os.path.basename(f)} (today: out/{os.path.basename(o)})'
     if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
-    t=time.time()
-    while busy() and time.time()-t<900: time.sleep(5)
-    open(MARK,'w').write('aaa-astra')
-    try:
-        if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400,9000)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400,9000)
-        return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)
-    finally: os.remove(MARK)
+    if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400,9000)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400,9000)
+    return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)
 for d in ('orders','out','logs'): os.makedirs(f'{H}/{d}',exist_ok=True)
 while not os.path.exists(H+'/stop-helper'):
     for o in sorted(glob.glob(H+'/orders/*.order'),key=os.path.getmtime):
         t=time.time()
         while busy() and time.time()-t<900: time.sleep(5)
         a=[x for x in open(o).read().split('\n') if x]; os.remove(o); t=time.time()
+        open(MARK,'w').write('aaa-astra')  # every order holds the mark: a picture taken during somebody else's timing would spoil that timing
         try: s=work(a) if a else 'empty order'
         except Exception as e: s='the helper failed: %r'%e
+        finally:
+            if os.path.exists(MARK) and open(MARK).read().strip()=='aaa-astra': os.remove(MARK)
         done=o[:-5]+'done'; open(done+'.t','w').write(s+f'\n({int(time.time()-t)} s)\n'); os.rename(done+'.t',done); print(time.strftime('%H:%M'),a,s[-300:].replace('\n',' | '),flush=True)
     time.sleep(.3)
