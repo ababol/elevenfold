@@ -1,11 +1,11 @@
 // Parts two and three of the Master of Tongs as they look (rules: rules/phases.js). Models and movements by Astra: mill/boss-crown, -saw, -cut (the road, cut into rafts), -hoist (your raft), -spider; saw-motion.js, spider-motion.js.
-// In part three nothing you play with changes its place: the land sinks. After some metres a curtain of mist closes, and when it opens the lake lies far below, on a picture (mill/vault-view.jpg).
+// In part three nothing you play with changes its place: the land sinks. The distant vault (mill/vault-view.jpg) descends behind the treetops.
 import * as T from 'three';
 import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {S, X, lerp, clamp01, smooth} from './kit.js';
 import {shared} from './mat.js';
-import {changes} from './change.js';
+import {changes, ascent, lakeMist} from './change.js';
 import {sawMotion} from './saw-motion.js';
 import {spiderMotion} from './spider-motion.js';
 const {PI, sin, cos, min, max, abs, exp, hypot, atan2, acos, sqrt} = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), V = (...a) => new T.Vector3(...a), UP = V(0, 1, 0), Z = V(0, 0, 1), Y1 = V(0, 1, 0), Q = new T.Quaternion(), Q2 = new T.Quaternion(), A = V(), B = V();
@@ -136,7 +136,7 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
   const logs3 = [-1, 1].map(side => { const g = still('boss-timber'), c = twin(0.06); return {g, c, side}; }), ram = {g: still('boss-timber'), c: twin(0.06)}; for (const l of [...logs3, ram]) { l.g.visible = false; scene.add(l.g); } deck.root.visible = high.visible = false; scene.add(deck.root, high, ...cables); show(false, ...cables); const slings = twin(0.08);
   const shade = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}}, vertexShader: PLAIN, fragmentShader: 'uniform float k;varying vec2 u;void main(){float d=length(u-.5)*2.;gl_FragColor=vec4(.03,.01,.05,k*smoothstep(1.,.35,d));}'})); shade.position.y = 0.04; shade.visible = false; scene.add(shade); // the shadow of the claw on the planks
   const far = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({map: picture, color: picture ? '#ffffff' : '#263a86', fog: false})); far.layers.set(1); far.renderOrder = -5; far.frustumCulled = false; far.visible = false; scene.add(far); far.scale.set(2 * 640 * Math.tan(25 * PI / 180) * 16 / 9, 2 * 640 * Math.tan(25 * PI / 180), 1);
-  const curtain = new T.Mesh(new T.PlaneGeometry(130, 90), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, d: {value: 0}, c: {value: new T.Color('#4a50a0')}}, vertexShader: PLAIN, fragmentShader: `uniform float k,d;uniform vec3 c;varying vec2 u;${NOISE}void main(){vec2 p=u*vec2(9.,14.);p.y+=d;float f=n(p*.5)*.55+n(p*1.3+7.)*.3+n(p*3.1)*.15;gl_FragColor=vec4(c*(.45+1.*f),smoothstep(1.02-k*1.25,1.35-k*1.25,f+.35));}`})); curtain.renderOrder = 6; curtain.layers.set(1); curtain.visible = false; scene.add(curtain);
+  const curtain = new T.Mesh(new T.PlaneGeometry(130, 90), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, d: {value: 0}, c: {value: new T.Color('#4a50a0')}}, vertexShader: PLAIN, fragmentShader: `uniform float k,d;uniform vec3 c;varying vec2 u;${NOISE}${lakeMist}void main(){if(rise>0.){gl_FragColor=banks(u,k);return;}vec2 p=u*vec2(9.,14.);p.y+=d;float f=n(p*.5)*.55+n(p*1.3+7.)*.3+n(p*3.1)*.15;gl_FragColor=vec4(c*(.45+1.*f),smoothstep(1.02-k*1.25,1.35-k*1.25,f+.35));}`})); curtain.renderOrder = 6; curtain.layers.set(1); curtain.visible = false; scene.add(curtain);
   const wave = new T.Mesh(new T.RingGeometry(0.62, 1, 90, 1).rotateX(-PI / 2), new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {k: {value: 0}}, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float k;varying vec3 v;${NOISE}void main(){float r=length(v.xz),a=atan(v.z,v.x);float f=smoothstep(.62,.93,r)*smoothstep(1.,.96,r);float q=.55+.6*n(vec2(a*14.,r*9.-k*6.));gl_FragColor=vec4(vec3(.62,1.15,1.35)*q,f*(1.-k*k)*1.2);}`})); wave.visible = false; wave.layers.set(1); scene.add(wave);
   const key3 = new T.PointLight('#ff7a30', 0, 16, 1.5); key3.layers.enable(1); scene.add(key3);
   let sink = 0, top3 = false; // how far the land lies below
@@ -271,10 +271,13 @@ export function makePhases({picture, scene, renderer, halo, land, W, screen, beh
   }
 
   /* ---------- the way up and down ---------- */
+  const climbView = ascent(scene,far,curtain);
   function lift(camera, b) {
-    const up = b.phase === 3 ? b.aloft || 0 : 0; sink = HIGH * smooth(0, 1, clamp01(up / 0.42) ** 1.6 * 1); top3 = up > 0.44; const veil = smooth(0.21, 0.43, up) * (1 - smooth(0.45, 0.68, up)); land.position.y = -sink; W.canal.lower(sink); land.visible = !top3;
-    far.visible = top3; if (top3) { const slide = (1 - up) * 0.55; far.quaternion.copy(camera.quaternion); far.position.copy(camera.position).add(A.set(0, 0, -640).applyQuaternion(camera.quaternion)).add(B.set((X(b.x) - camera.position.x) * 3, 640 * 0.38 * -slide + (camera.position.y - 10.3) * -3, 0).applyQuaternion(camera.quaternion)); }
+    const up = b.phase === 3 ? b.aloft || 0 : 0; sink = HIGH * smooth(0, 1, clamp01(up / 0.42) ** 1.6 * 1); top3 = up > 0.44; const veil = smooth(0.21, 0.43, up) * (1 - smooth(0.45, 0.68, up)); land.visible = !top3;
     curtain.visible = veil > 0.002; curtain.material.uniforms.k.value = veil; curtain.material.uniforms.d.value = up * 14; curtain.position.set(camera.position.x, 4, -7);
+    const below = sink + climbView(camera,b,up,top3);
+    land.position.y = -below; W.canal.lower(below);
+    W.canal.mesh.visible = below < 38; // skip the mirror once even the far bank is below the frame
     return up;
   }
   const NIGHT = {sun: new T.Color('#8fd2ff'), top: new T.Color('#7fa6f2'), low: new T.Color('#8a72c8'), fog: new T.Color('#414790'), dir: V(-0.5, 0.72, 0.48).normalize()};

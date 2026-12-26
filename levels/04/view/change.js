@@ -381,3 +381,61 @@ export function bakeRise(score,rates,keys,step) {
     }
   };
 }
+
+// Behind the last pines (-74), in front of the mill's distant 3D wall.
+// The near and far projections of the same photograph fill the same
+// angle. Only one draws at a time, even while the rails come down.
+export function ascent(scene,far,curtain) {
+  const approach = far.clone();
+  approach.material = far.material.clone();
+  approach.material.transparent = true;
+  approach.material.depthWrite = false;
+  scene.add(approach);
+  const offset = new T.Vector3(), height = far.scale.y;
+  const mist = curtain.material.uniforms;
+  mist.rise = {value:0};
+
+  return (camera,b,up,high) => {
+    const rising = b.mode==='hoist' && !!far.material.map;
+    const k = rising ? 1-(1-smooth(.11,.37,up))**2 : 0;
+    approach.visible = k>0 && k<1;
+    approach.material.opacity = k;
+    far.visible = high || k===1;
+    if (approach.visible || far.visible) {
+      const wall = approach.visible ? approach : far;
+      const scale = high ? 1 : .25;
+      const slide = rising ? .137*(1-smooth(.06,.68,up)) : -.38*.55*(1-up);
+      wall.scale.set(height*16/9*scale,height*scale,1);
+      wall.quaternion.copy(camera.quaternion);
+      offset.set((X(b.x)-camera.position.x)*3,640*slide-(camera.position.y-10.3)*3,-640);
+      wall.position.copy(camera.position).addScaledVector(offset.applyQuaternion(camera.quaternion),scale);
+    }
+    mist.rise.value = rising ? up : 0;
+    if (rising) {
+      mist.k.value = smooth(.22,.29,up)*(1-smooth(.36,.62,up));
+      curtain.visible = mist.k.value>0;
+    }
+    // Accelerate the far shore past the foot of the frame before the
+    // land group is retired. The truck and the return trip keep their
+    // original clock.
+    return rising ? 49*smooth(.22,.49,up) : 0;
+  };
+}
+
+// A few banks of lake mist drifting up at different speeds. Their
+// crests break over one another but never close up over the pines.
+export const lakeMist = `
+uniform float rise;
+float bank(float y,float width) {
+  return 1.-smoothstep(0.,width,abs(y));
+}
+vec4 banks(vec2 uv,float strength) {
+  vec2 p=(uv-.5)*vec2(4.4,3.);
+  float a=sin(3.2*p.x+rise*4.), b=sin(5.1*p.x-rise*6.);
+  float y=p.y+.14;
+  float low=bank(y+.54-rise*.85+.026*a+.016*b,.095);
+  float mid=bank(y+.59-rise*1.54-.031*a+.014*b,.078);
+  float high=bank(y+.64-rise*2.22+.04*b,.11);
+  float fog=.26*low+.19*mid+.13*high;
+  return vec4(mix(vec3(.32,.33,.56),vec3(.17,.24,.53),smoothstep(.2,.48,rise)),strength*fog);
+}`;

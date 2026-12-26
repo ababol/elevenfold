@@ -70,7 +70,7 @@ export function createLevel(o) {
     floor: (x, y) => high() && x !== p.x && Math.abs(x - boss.x) > HOIST.half + 30 ? -300 : phases && y > 311.5 ? phases.floor(x) : 0, // the rafts bob; and while yours hangs under the vault, whoever stayed behind is far below, out of the picture
     depth: (q, z) => q.mode === 'planted' ? 1.5 : q === p ? onLog(q) ? 1.6 : lifted() ? 0 : Math.min(z, 0.95) : q.ride || q.hopTo ? 1.5 : z,
     things(dt) {
-      ropes ||= makeRopeway(scene); ropes.update(focus.x, wide(), dt); ropes.group.position.y = -sink(); ropes.group.visible = !high(); if (vane) vane.rotation.z = still ? 0 : -now * 0.7;
+      ropes ||= makeRopeway(scene); ropes.update(focus.x, wide(), dt); ropes.group.position.y = lerp(-sink(), W.place.position.y, .44); ropes.group.visible = !high(); if (vane) vane.rotation.z = still ? 0 : -now * 0.7;
       planks(waves.filter(w => seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); const out = clamp01(1.4 - Math.abs(w.x - w.from) / TUNE.boss.waveReach); m.scale.set(w.d, 0.55 + 0.45 * out, 1); m.userData.f.forEach((q, i) => { const row = Math.floor(i / 4), up = row ? 0.18 : 0.62; q.position.set(-row * 0.42 + 0.12, up * (0.7 + 0.3 * Math.sin(now * 40 + i)), -1.5 + (i % 4) * 1.05); q.rotation.set(0.2 * Math.sin(now * 31 + i * 2), 0.1 * (i % 3 - 1), row ? 0.25 : 0.95 + 0.2 * Math.sin(now * 37 + i)); }); m.userData.h.position.set(0.1, 0.5, 0.6); });
     },
     dressed(slot, level) { if (slot.kind === 'hall') vane = vaneOn(slot, level); },
