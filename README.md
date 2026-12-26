@@ -48,7 +48,7 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 ### The red moon
 
-`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now), `ELITE` the numbers of the elite.
+`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave (`size`: so many times what an ordinary night would bring now, `army`: and more for a big army), `ELITE` the numbers of the elite. Its life grows with your army, and its `hide` stops most of a soldier's blow until it is dazed; the player's own arrows count in full. A level changes any of them in `LEVEL.red` and `LEVEL.elite`.
 
 The elite's own big attack is the entry with the level's number in `core/rules/elite-attacks.js`: plain functions of time and distance, in metres, that say where the road is marked red (`warn`), where it hurts (`danger`), and how it pushes (`push`) or holds time back (`slow`). A standing wall stops it unless it says `over`. The view and the effects read the same functions, so what one sees is what hurts. Its two sounds are `elite-own-wind` and `elite-own-hit` in the level's own bank.
 

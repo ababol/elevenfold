@@ -3,14 +3,14 @@
 // After the last portal there are no more waves (Arnaud, 2026-12-25): its red moon is the last night with one.
 //   clock.red: a portal was closed, its night is still to come: {x: where that portal stood, n: how many were closed}. clock.bloody: the same while that night lasts.
 //   A level says in LEVEL.elite what is special about its own: {name, model, like, and any number of ELITE}. model: true = Astra's, models/elite.glb and view/elite-moves.js. like: the monster of the level that stands in for it without one, or if the file doesn't come. Its big attack is the one with the level's number in rules/elite-attacks.js.
-const RED = {soon: 40, size: 1.4, least: 12, strong: 0, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`. strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
-const ELITE = {name: 'The elite', hp: 6, least: 12, second: 8, soldiers: 1, // second: more life for each further portal, soldiers: and for each of your soldiers, never under `least`
+const RED = {soon: 40, size: 1.4, army: 0.25, from: 6, least: 12, strong: 0.3, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`, and `army` more for each of your soldiers over `from` (Arnaud, 2026-12-26, with a big army: "red moon wave should be actually a bit harder it's too easy"). strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
+const ELITE = {name: 'The elite', hp: 10, least: 24, second: 10, soldiers: 4, hide: 0.25, // second: more life for each further portal, soldiers: and for each of your soldiers, never under `least`. hide: so much of a soldier's blow, a stone and the Eye gets through, all of it only while it is dazed; your own arrows always count in full, and `soft` times while it is dazed (Arnaud, 2026-12-26: "elite dying too easily": the army alone had it down in 10 to 15 seconds)
   speed: 40, hw: 32, h: 62, reach: 30, wall: 6, blow: 2, coins: 16, spiky: true, // blow: what a soldier loses
-  arrive: 1.8, warn: 0.7, act: 0.5, rest: 0.9, every: 8, sees: 330, // warn, act: its usual blow. every: seconds between two big attacks
+  arrive: 1.8, warn: 0.7, act: 0.5, rest: 0.9, every: 6, sees: 330, // warn, act: its usual blow. every: seconds between two big attacks
   siege: 5, crash: 10, // what a wall loses by its big attack, and when it runs into it
-  open: 1.5, dazed: 2.4, soft: 2, // open: it needs that long to get up after its big attack, dazed: after a parry or a wall. soft: every hit counts so many times then
+  open: 1.5, dazed: 2.4, soft: 2, // open: it needs that long to get up after its big attack, dazed: after a parry or a wall. soft: your own hits count so many times then
   fall: 1.5, drop: 0.9, z: 0}; // the piece flies out so long after its last blow. z: metres it stands nearer to you than everybody else
-Object.assign(ELITE, LEVEL.elite);
+Object.assign(ELITE, LEVEL.elite); Object.assign(RED, LEVEL.red); // a level may change any of these numbers
 Object.defineProperty(MOBS, 'elite', {value: {...ELITE, does: 'elite'}, enumerable: false}); // not in the lists the levels make of their own monsters
 const BIG = ATTACKS[String(LEVEL.number).padStart(2, '0')], METRE = 20; // its big attack counts in metres
 const [BIG_HITS, BIG_FAR] = (() => { const s = {at: BIG.lock.map(() => BIG.reach[1])}; let hits = 0, far = 0; for (let t = 0; t < BIG.until; t += STEP) for (const d of BIG.danger(t, s)) { hits ||= t; far = Math.max(far, d.z + d.r); } return [hits, far]; })(); // so long it winds up, so many metres it reaches
@@ -24,7 +24,7 @@ function callRedMoon(r) {
 }
 // Where they come from once no portal is open: out of the last one, or from beyond, if your wall already stands past it.
 const redGate = () => { const x = (clock.bloody || clock.red)?.x; return x && x > edge(1) + 300 ? x : WORLD.max - 70; };
-const redSize = usual => Math.max(RED.least, Math.round(usual * RED.size));
+const redSize = usual => Math.max(RED.least, Math.round(usual * RED.size + Math.max(0, units.length - RED.from) * RED.army));
 function queueElites(over) { for (let i = 0; i < clock.bloody.n; i++) clock.queue.push({at: over * RED.at + i * 6, elite: true}); }
 function eliteComes() {
   const x = comesFrom(), closed = rifts.filter(r => !r.open).length, hp = Math.max(ELITE.least, ELITE.hp + ELITE.second * Math.max(0, closed - 1) + units.length * ELITE.soldiers);
@@ -78,7 +78,7 @@ function eliteBlow(m, reach, high) {
   for (const u of targets()) if (!m.hitUnits?.has(u) && Math.abs(u.y - m.y) < high && (u.x - m.x) * m.face > -behindElite(m) && (u.x - m.x) * m.face < reach) { (m.hitUnits ||= new Set()).add(u); hurtUnit(u, MOBS.elite.blow); }
 }
 const behindElite = m => MOBS[m.kind].hw * 0.6;
-const eliteHarm = (m, n) => m.mode === 'stun' ? n * MOBS.elite.soft : m.mode === 'arrive' || m.under ? 0 : n;
+const eliteHarm = (m, n, mine) => m.mode === 'stun' ? mine ? n * MOBS.elite.soft : n : m.mode === 'arrive' || m.under ? 0 : mine ? n : n * MOBS.elite.hide;
 
 /* ---------- its big attack: BIG, the rule of this level in rules/elite-attacks.js ----------
    While it lasts, m.at = seconds since it began, m.from = where, m.way = which way (it may turn round before the attack is over), m.spots = {at: [...]} the places it aims at, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */

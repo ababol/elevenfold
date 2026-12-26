@@ -47,7 +47,7 @@ const DROP = {dewcap: 0, tuskling: 0.004, stinger: 0.004, thornboar: 0.015, pebb
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House',
-  elite: {like: 'thornboar', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. like: the monster that stands in for it until that model is approved
+  elite: {name: 'The Orchid Mantis', model: true, like: 'thornboar', hw: 20, h: 73}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, picked by Arnaud on 2026-12-26 ("Pick the orchid !"). like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2], // how many hits the boss takes in each part
   way: () => gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you', how: 'Climb on your arrows and hit its core from above', wake: 'Wake the house in the snow with the Eye',
   done: 'The first floor of the castle comes next.',
