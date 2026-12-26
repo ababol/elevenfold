@@ -8,10 +8,16 @@ import {createCoop, invited} from './coop/play.js'; // two players: asleep until
 import * as OWN from './own.js'; // the level's own music, words and extras (levels/NN/own.js)
 const byId = id => document.getElementById(id), LEVEL_MUSIC = OWN.MUSIC, letters = {};
 window.keyName = code => letters[code] || code.slice(3);
-window.panel = (title, body, button) => { byId('panel').hidden = false; byId('ptitle').textContent = title; byId('ptext').textContent = body; byId('go').textContent = button; byId('panel').dataset.state = state; };
+window.panel = (title, body, button) => { byId('panel').hidden = false; byId('next').hidden = true; if (state === 'dead') forget(); byId('ptitle').textContent = title; byId('ptext').textContent = body; byId('go').textContent = button; byId('panel').dataset.state = state; };
+/* ---------- from level to level (rules/march.js): the day and who comes along stand behind the # of the next level's address, because every level is a page of its own: #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<a name for this journey> ---------- */
+const NEXT = byId('next').getAttribute('href'), LOST = 'elevenfold-lost', onward = () => NEXT && march && !coop.on ? ` Day ${march.day} begins on the next level.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
+{ const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)$/.exec(location.hash), most = (n, k) => Math.min(+n, k); let lost = ''; try { lost = localStorage.getItem(LOST); } catch {} // who lost doesn't get them back by loading the page again
+  if (m && +m[1] === LEVEL.number - 1 && m[6] !== lost && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: +m[1], day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight)}; } }
+function forget() { const id = /^#came-.*-(\w+)$/.exec(location.hash)?.[1]; if (!id) return; try { localStorage.setItem(LOST, id); } catch {} try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
+byId('next').addEventListener('click', () => { byId('next').href = `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${Date.now().toString(36)}`; audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
 function won() {
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
-  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}`, 'Play again');
+  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (onward()) byId('next').focus({preventScroll: true});
 }
 window.won = won;
 function play() { if (coop.on) return coop.waits ? coop.resume() : coop.again(); startMusic(); if (state !== 'paused') { reset(); views.snap = true; } held.clear(); state = 'play'; byId('panel').hidden = true; byId('go').blur(); }
@@ -82,7 +88,7 @@ addEventListener('keydown', e => {
   if (/^Key/.test(e.code) && /^\p{L}$/u.test(e.key)) letters[e.code] = e.key.toUpperCase();
   if (intro.on) { e.preventDefault(); if (!e.repeat) intro.skip(); return; } // any key skips the opening shot
   if (e.code === 'Escape') { if (state === 'play') { pause(); openPause(); } else if (/dead|won/.test(state)) { if (coop.on) return coop.leave(); byId('panel').hidden = true; state = 'ready'; reset(); menu.open('title'); } return; }
-  if (/dead|won/.test(state)) { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && document.activeElement !== byId('go')) { e.preventDefault(); play(); } return; }
+  if (/dead|won/.test(state)) { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && document.activeElement !== byId('go')) { if (byId('next').hidden) { e.preventDefault(); play(); } else if (document.activeElement !== byId('next') || e.code === 'Space') { e.preventDefault(); byId('next').click(); } } return; }
   if (coop.shared && e.code !== 'KeyC' ? coop.press(e.code) : false) return e.preventDefault();
   if (state !== 'play' && !(coop.on && state === 'ending') || !USED.test(e.code)) return;
   e.preventDefault(); if (e.repeat) return; if (e.code === 'KeyC') { views.behind = !views.behind; return; }

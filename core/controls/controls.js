@@ -39,8 +39,13 @@ const usable = () => { if (rule() !== 'play') return true; try { return !!spot()
 // Held upright, the page is drawn turned a quarter at once, its top at the right edge of the phone, with a small picture on top that asks to turn the phone (Arnaud: "Can we not still display the game behind but force it
 // in horizontal"). Turning the phone then changes nothing on the glass: an iPhone turns the page by itself, no page can stop that, so the quarter is taken away in the same moment, with no pause ("when i rotate or zoom nothing
 // happen"). Everything inside keeps its own sizes (#game measures itself); only fingers (spotOf, boxOf) and the sheets' screen sizes need turning.
-const PHONE = matchMedia('(hover: none) and (pointer: coarse)'), SIDE = {top: 'right', right: 'bottom', bottom: 'left', left: 'top'}; let way = ''; // '' as it is, 'turned' drawn sideways
-const upright = () => PHONE.matches && innerWidth < innerHeight && innerWidth < 600;
+// GLASS: 'phone', 'tablet', or '' for a computer. A tablet is played exactly like a phone (Arnaud, 26 December 2026). Not asked by (hover: none): Samsung's touch screens, and Android with a mouse, say they can hover (ctrl.blog/entry/css-media-hover-samsung).
+// An iPad calls itself a Mac, but no Mac has a touch screen; an iPad or Android tablet stays one with a trackpad or a pen beside it. A laptop with a touch screen is a computer until a finger touches it (using, below).
+const IPHONE = /iPhone|iPod/.test(navigator.userAgent), IPAD = /iPad/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const GLASS = matchMedia('(pointer: coarse)').matches || IPHONE || IPAD || /Android/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet' : '';
+const SIDE = {top: 'right', right: 'bottom', bottom: 'left', left: 'top'}; let way = ''; // '' as it is, 'turned' drawn sideways
+// A tablet can show the browser in a high narrow window while it lies sideways itself: that is no reason to turn the page, so there the glass is asked too.
+const standing = () => { const t = screen.orientation?.type; return t ? t.startsWith('portrait') : Math.abs(window.orientation || 0) !== 90; }, upright = () => !!GLASS && innerWidth < innerHeight && (GLASS === 'phone' || standing());
 const spotOf = e => way === 'turned' ? {x: e.clientY, y: innerWidth - e.clientX} : {x: e.clientX, y: e.clientY};
 function boxOf(q) { const r = q.getBoundingClientRect(); return way === 'turned' ? {left: r.top, top: innerWidth - r.right, width: r.height, height: r.width} : r; }
 const sheets = new Map(); // a style sheet -> the same one for a turned page: wide is high there, and the notch is on the left
@@ -68,16 +73,16 @@ function whichWay() {
   measure(); setWay(upright() ? 'turned' : '');
 }
 // An iPhone may tell its new size late, after a turn and after a start from the Home Screen: look again for a while.
-const again = () => { for (const ms of [60, 150, 300, 600, 1000, 1600]) setTimeout(() => { if (innerWidth !== told.w || innerHeight !== told.h) dispatchEvent(new Event('resize')); else measure(); }, ms); };
-if (PHONE.matches) { addEventListener('orientationchange', again); screen.orientation?.addEventListener?.('change', again); addEventListener('pageshow', again); again(); }
+const again = () => { for (const ms of [0, 60, 150, 300, 600, 1000, 1600]) setTimeout(() => { if (innerWidth !== told.w || innerHeight !== told.h || upright() !== (way === 'turned')) dispatchEvent(new Event('resize')); else measure(); }, ms); };
+if (GLASS) { addEventListener('orientationchange', again); screen.orientation?.addEventListener?.('change', again); addEventListener('pageshow', again); again(); }
 // Opened from the Home Screen: the picture may go under the camera, the signs and buttons keep clear of it. Not in a browser or on claude.ai, where the bars take that place.
-let covers = null; if (PHONE.matches && navigator.standalone === true && top === self) { covers = document.createElement('i'); covers.id = 'edges'; root.dataset.covers = ''; const m = document.querySelector('meta[name=viewport]'); if (m && !/viewport-fit/.test(m.content)) m.content += ',viewport-fit=cover'; }
+let covers = null; if (GLASS && navigator.standalone === true && top === self) { covers = document.createElement('i'); covers.id = 'edges'; root.dataset.covers = ''; const m = document.querySelector('meta[name=viewport]'); if (m && !/viewport-fit/.test(m.content)) m.content += ',viewport-fit=cover'; }
 // The small picture that asks to turn the phone: upright on the glass, over the title and the menu, never while playing, and no finger ever hits it.
 let hint = null;
 let draws = false;
 function hintLook() {
-  if (!draws && PHONE.matches && window.menu && window.draw3) { draws = true; addEventListener('resize', drawNow); } // now, so that it comes after the game's own listeners
-  const on = way === 'turned' && place() !== 'play'; if (!hint) { if (!on) return; hint = document.createElement('div'); hint.id = 'sideways'; hint.setAttribute('role', 'status'); hint.innerHTML = `<svg viewBox="-110 -110 220 220" aria-hidden="true"><path class="arc" d="M52 -84A98 98 0 0 0 -84 -52M-84 -52l-3 -20M-84 -52l19 -7"/><g class="phone"><rect x="-41" y="-78" width="82" height="156" rx="14"/><g class="scene" transform="rotate(90)"><rect x="-68" y="-32" width="136" height="64" rx="5"/><circle cx="38" cy="-12" r="8"/><path class="far" d="M-68 18L-42 -8L-22 10L4 -14L34 14L52 2L68 14V27a5 5 0 0 1 -5 5H-63a5 5 0 0 1 -5 -5z"/><path class="near" d="M-68 20H68V27a5 5 0 0 1 -5 5H-63a5 5 0 0 1 -5 -5z"/><path class="her" d="M-22 20v-9M-22 2.5a3.6 3.6 0 1 1 -.1 0M-14 3c5 5 5 11 0 16M-22 11h11"/></g></g></svg><span>Turn your phone</span>`; root.append(hint); }
+  if (!draws && GLASS && window.menu && window.draw3) { draws = true; addEventListener('resize', drawNow); } // now, so that it comes after the game's own listeners
+  const on = way === 'turned' && place() !== 'play'; if (!hint) { if (!on) return; hint = document.createElement('div'); hint.id = 'sideways'; hint.setAttribute('role', 'status'); hint.innerHTML = `<svg viewBox="-110 -110 220 220" aria-hidden="true"><path class="arc" d="M52 -84A98 98 0 0 0 -84 -52M-84 -52l-3 -20M-84 -52l19 -7"/><g class="phone"><rect x="${GLASS === 'tablet' ? -57 : -41}" y="-78" width="${GLASS === 'tablet' ? 114 : 82}" height="156" rx="14"/><g class="scene" transform="rotate(90)${GLASS === 'tablet' ? ' scale(1 1.5)' : ''}"><rect x="-68" y="-32" width="136" height="64" rx="5"/><circle cx="38" cy="-12" r="8"/><path class="far" d="M-68 18L-42 -8L-22 10L4 -14L34 14L52 2L68 14V27a5 5 0 0 1 -5 5H-63a5 5 0 0 1 -5 -5z"/><path class="near" d="M-68 20H68V27a5 5 0 0 1 -5 5H-63a5 5 0 0 1 -5 -5z"/><path class="her" d="M-22 20v-9M-22 2.5a3.6 3.6 0 1 1 -.1 0M-14 3c5 5 5 11 0 16M-22 11h11"/></g></g></svg><span>Turn your ${GLASS}</span>`; root.append(hint); }
   if (hint.hidden === on) hint.hidden = !on;
 }
 addEventListener('resize', whichWay); // before the game's own listeners, so that they measure the page as it is now
@@ -85,14 +90,14 @@ addEventListener('resize', whichWay); // before the game's own listeners, so tha
 // over the screen for four seconds. So on a phone the page takes its size from the window itself (controls.css, --long and --short), the game's box is watched as well, and every real change is drawn in the same moment.
 let boxed = '', drawing = false; const boxNow = () => { const g = el('game'); return g ? [g.clientWidth, g.clientHeight, devicePixelRatio, way].join() : ''; };
 const drawNow = () => { if (drawing) return; drawing = true; try { if (window.menu?.mode === 'title') window.draw3?.(0, true); else if (rule() !== 'loading') { window.draw3?.(0, false); window.drawHud?.(true); } } catch {} drawing = false; }; // a canvas that changes its size is empty until it is drawn
-if (PHONE.matches) {
+if (GLASS) {
   addEventListener('resize', e => { const now = boxNow(); if (now && now === boxed) e.stopImmediatePropagation(); else boxed = now; }); // told twice: measuring again would only empty the picture
   const watch = () => { const g = el('game'); if (g && window.ResizeObserver) new ResizeObserver(() => { if (boxNow() !== boxed) dispatchEvent(new Event('resize')); }).observe(g); }; watch();
 }
  // before the game's own listeners, so that they measure the turned page
 
 /* ---------- which one is being used: it decides the signs on the screen ---------- */
-let device = matchMedia('(hover: none) and (pointer: coarse)').matches ? 'touch' : 'keys', brand = 'xbox', shown = null;
+let device = GLASS ? 'touch' : 'keys', brand = 'xbox', shown = null;
 function using(d, b) { if (d === device && (!b || b === brand)) return; device = d; if (b) brand = b; if (d !== 'touch') lift(); root.dataset.controls = d; words(); if (place() === 'menu' && view() === 'commands' && !shown) paint(); }
 const PADS = {
   xbox: {a: 'A', b: 'B', x: 'X', y: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', view: 'View', menu: 'Menu', name: 'Xbox'},
@@ -221,7 +226,7 @@ function inMenu(where, b, a, hit, any, t) {
     if (view() === 'start') { if (any >= 0) tap('Enter'); return; }
     if (view() === 'commands') { if (go) inCommands(go); if (hit(0)) inCommands('Enter'); if (hit(4) || hit(5)) turn(hit(5) ? 1 : -1); if (hit(1) || hit(9)) tap('Escape'); return; }
     if (go) tap(go); if (hit(0)) tap('Enter'); if (hit(1)) tap('Escape'); if (hit(9)) tap(el('menu').dataset.mode === 'pause' ? 'Escape' : 'Enter');
-  } else if (where === 'panel') { if (hit(0) || hit(9)) el('go').click(); else if (hit(1)) tap('Escape'); }
+  } else if (where === 'panel') { if (hit(0) || hit(9)) el(el('next')?.hidden === false ? 'next' : 'go').click(); else if (hit(1)) tap('Escape'); }
   else if (where === 'sheet') onBoard(go, hit);
 }
 // The board of level 12: a name written with the cross, letter by letter, or a button pressed.
@@ -353,18 +358,17 @@ function endWipe() { wipe = null; drop('wipe'); }
 function endWalk() { thumb = null; walk(0, 'thumb'); pad?.querySelector('.walk').classList.remove('on'); }
 function endAim() { aim = null; pad?.querySelector('[data-code=Arrow]').classList.remove('on', 'drag'); }
 function lift() { if (thumb) endWalk(); if (aim) endAim(); if (big) endBig(); if (wipe) endWipe(); drop('bow'); for (const c in ICONS) drop('finger ' + c); }
-addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; build(); using('touch'); }, {capture: true});
+addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' && !(GLASS && e.pointerType === 'pen')) return; build(); using('touch'); }, {capture: true});
 /* ---------- a phone: no zoom, and full screen from the first touch on the title (Arnaud, 26 December 2026) ---------- */
 // No zoom: html[data-phone] in controls.css (iPhones ignore the viewport line below, but follow touch-action), and Safari's own pinch events are refused.
-if (PHONE.matches) {
-  root.dataset.phone = ''; const m = document.querySelector('meta[name=viewport]'); if (m && !/user-scalable/.test(m.content)) m.content += ',minimum-scale=1,maximum-scale=1,user-scalable=no';
+if (GLASS) {
+  root.dataset.phone = GLASS; const m = document.querySelector('meta[name=viewport]'); if (m && !/user-scalable/.test(m.content)) m.content += ',minimum-scale=1,maximum-scale=1,user-scalable=no';
   for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), {passive: false});
   // Two fingers never zoom or move the page, and in play not even one does. The game's own buttons don't notice: they listen to pointers.
   const fixed = e => { if (e.cancelable && (e.touches.length > 1 || e.type === 'touchmove' && place() === 'play')) e.preventDefault(); }; for (const n of ['touchstart', 'touchmove']) document.addEventListener(n, fixed, {passive: false});
 }
 // Full screen: browsers allow it only from a finished tap (click). No iPhone allows it for a page (WebKit bug 206854, still open in December 2026): only a game opened from an icon on the
 // Home Screen has no bars there, so the button explains that. An iPad allows it, but any swipe down leaves it again, so there it comes from the button only.
-const IPHONE = /iPhone|iPod/.test(navigator.userAgent), IPAD = /iPad/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const filled = () => !!(document.fullscreenElement || document.webkitFullscreenElement), canFill = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 let filling = null, filledOnce = false; // filling: a promise while the browser is still answering
@@ -372,13 +376,13 @@ function fill() {
   if (filling || filled() || !canFill()) return; const ask = root.requestFullscreen || root.webkitRequestFullscreen; if (!ask) return;
   try { filling = Promise.resolve(ask.call(root, {navigationUI: 'hide'})).then(() => { filledOnce = true; return screen.orientation?.lock?.('landscape'); }).catch(() => {}).then(() => { filling = null; }); } catch { filling = null; }
 }
-addEventListener('click', e => { if (PHONE.matches && device === 'touch' && !IPAD && !filledOnce && !installed() && place() !== 'play' && !e.target.closest?.('[data-fill]')) fill(); }, {capture: true});
+addEventListener('click', e => { if (GLASS && device === 'touch' && !IPAD && !filledOnce && !installed() && place() !== 'play' && !e.target.closest?.('[data-fill]')) fill(); }, {capture: true});
 // The button: beside the sound in the menu, and beside pause while playing if full screen was left. It is only there while it can do something.
 const FILL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>', homely = () => IPHONE && !canFill() && top === self;
 function fillButton(parent) { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.fill = ''; b.setAttribute('aria-label', 'Full screen'); b.innerHTML = FILL; b.addEventListener('click', e => { e.stopPropagation(); if (canFill()) fill(); else homeCard(); }); parent.append(b); return b; }
 let fills = null;
 function fillLook() {
-  if (!PHONE.matches || !el('menu')?.firstChild) return; fills ??= [fillButton(el('menu')), fillButton(pad)];
+  if (!GLASS || !el('menu')?.firstChild) return; fills ??= [fillButton(el('menu')), fillButton(pad)];
   const may = !filled() && !installed(), now = [may && (canFill() || homely()), may && canFill()]; fills.forEach((b, i) => { if (b.hidden === now[i]) b.hidden = !now[i]; });
 }
 function homeCard() {
@@ -501,5 +505,5 @@ new MutationObserver(() => { const m = el('menu'); if (!m?.dataset.mode) return;
 
 addEventListener('blur', () => { still(); dropAll(); lift(); asking = null; });
 root.dataset.controls = device; whichWay(); const loop = t => { requestAnimationFrame(loop); poll(t); touchLook(t); hintLook(); }; requestAnimationFrame(loop);
-window.controls = {get simple() { return simple; }, get device() { return device; }, get binds() { return {...binds}; }, get layout() { return layout(); }, get downs() { return [...downs.keys()]; }, get refused() { return refused; }, get place() { return place(); }, get way() { return way; }, get edge() { return edge; }};
+window.controls = {get simple() { return simple; }, get device() { return device; }, get binds() { return {...binds}; }, get layout() { return layout(); }, get downs() { return [...downs.keys()]; }, get refused() { return refused; }, get place() { return place(); }, get way() { return way; }, get edge() { return edge; }, glass: GLASS};
 })();
