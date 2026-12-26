@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Puts one level together: core/ first, then levels/NN/ on top, into build/NN. That folder is the whole game of that level and can be served as it is.
-//   node tools/build.js 01 [02 ...] | all  [--out DIR]
-// A level never replaces a file of the core: if both have the same path, the build stops.
+//   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for
+// A level never replaces a file of the core: if both have the same path, the build stops. "without" in level.json: files of the core this level never loads, such as ["models/hall-*"].
 'use strict';
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-const args = process.argv.slice(2), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
+const args = process.argv.slice(2).filter(a => a !== '--copy'), COPY = process.argv.includes('--copy'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
 const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile() && f.name !== '.DS_Store').map(f => path.relative(dir, path.join(f.parentPath ?? f.path, f.name)));
 const NOT = new Set(['level.json', 'README.md']), core = path.join(root, 'core'), coreFiles = files(core);
 
@@ -16,10 +16,11 @@ function build(n) {
   const fill = {title: info.title, search: info.search, loading: info.loading, styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
   const page = fs.readFileSync(path.join(core, 'index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (all, k) => { if (fill[k] === undefined) throw Error(`level ${n}: level.json has no "${k}"`); return fill[k]; });
   fs.rmSync(to, {recursive: true, force: true});
-  const put = (from, f) => { const p = path.join(to, f); fs.mkdirSync(path.dirname(p), {recursive: true}); try { fs.linkSync(path.join(from, f), p); } catch { fs.copyFileSync(path.join(from, f), p); } }; // a link where the disk allows it: 100 MB of models are not copied for every level
-  for (const f of coreFiles) if (f !== 'index.html') put(core, f); for (const f of ownFiles) put(own, f);
+  const put = (from, f) => { const p = path.join(to, f); fs.mkdirSync(path.dirname(p), {recursive: true}); try { if (COPY) throw 0; fs.linkSync(path.join(from, f), p); } catch { fs.copyFileSync(path.join(from, f), p); } }; // a link where the disk allows it: 100 MB of models are not copied for every level
+  const left = new Set((info.without || []).flatMap(w => { const hit = coreFiles.filter(f => w.endsWith('*') ? f.startsWith(w.slice(0, -1)) : f === w); if (!hit.length) throw Error(`level ${n}: "without" names ${w}, which is not in the core`); return hit; })), shared = coreFiles.filter(f => !left.has(f));
+  for (const f of shared) if (f !== 'index.html') put(core, f); for (const f of ownFiles) put(own, f);
   fs.writeFileSync(path.join(to, 'index.html'), page);
-  console.log(`level ${n}: ${coreFiles.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}`);
+  console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}`);
 }
 const list = args[0] === 'all' ? fs.readdirSync(path.join(root, 'levels')).filter(d => /^\d\d$/.test(d)).sort() : args;
 if (!list.length) { console.error('which level? node tools/build.js 01, or all'); process.exit(1); }
