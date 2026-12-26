@@ -23,7 +23,7 @@ A level never replaces a file of the core: the build stops if both have the same
 - `rules/level.js`, read right after `core/rules/data.js`: `WORLD`, `LINES`, `RIFTS`, `FARMS` and the other places, `MOBS`, `WILD` and `NIGHT` (who comes, and how many), `BEST` and `LUCK` (how good the loot gets), `LEVEL`, `TUNE.boss`.
 - its own rules, named in `level.json` under `rules` (after the core's rules, before the developer menu) or `late` (last). They hold the boss: `GOLEM` (its measures), `calmBoss`, `wakeBoss`, `stepBoss`, `roamFrom`, `footholds`, `arrowMeetsBoss`.
 - `own.js`: `MUSIC`, and if wanted `createGoal`, `seeBoss` and `hearBoss` (its sounds).
-- `view/areas.js` and `view/world.js` (the land), `view/foes.js` (the monsters), `view/level.js` (`createLevel`: the boss and everything else only this level shows).
+- `view/areas.js` and `view/world.js` (the land), `view/foes.js` (the monsters), `view/level.js` (`createLevel`: the boss and everything else only this level shows). `BUILT` there names the buildings the level brings itself, `ledge` included; `openTitle` its own title screen. From `createLevel`: `rifts(list)` its own portals (true: drawn), `arrow(m, a, put)` its own look for one arrow (true: drawn), `staged(dt, now, actors)` and `unstage()` just before and after the picture is taken (see level 8).
 
 - `level.json`: `title`, `search`, `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`).
 
