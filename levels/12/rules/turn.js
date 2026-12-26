@@ -1,9 +1,9 @@
 // Elevenfold, level 12: the three forms of the dragon (Arnaud, 2026-12-24: "final level mechanic should be crazy, same the boss should have multiple phase and transform").
-// The Long Comet: glass (rules/orbit.js), then the Sun Lion, which folds the night over to burning noon, then the Eclipse, for which the road curls up into a tiny round planet.
+// The Long Comet: glass (rules/orbit.js), then the Sun Lion, which draws the night into burning noon, then the Eclipse, for which the road curls up into a tiny round planet.
 // Only the dragon changes the sky. Jumping through a ring did it too at first; Arnaud, 2026-12-24, 17:42 UTC: "i dont understand the portal thing, like the day night thing wtf". So rings only hold arrows.
 // Loaded after orbit.js. It wraps functions of game.js and orbit.js; the view reads `other`.
 const OTHER = {fold: 0.64, slow: 0.2, girth: 810, from: ARENA, far: 24300, curl: 2.4}; // far: the planet lies this far out on the road (30 times round it), so the town and its people stay where they are; slow: how slowly she hangs in the air while the world folds. girth: once round the planet, three star bowls of 270
-const FORM = {change: [0, 0, 3.4, 5.2], cold: 4.6, heart: 31, stare: 2.7, breath: 2.3, chase: 285, rear: 0.7, duck: 0.45, jaw: 34, nape: 34};
+const FORM = {change: [0, 0, 4.5, 4.8], cold: 4.6, heart: 31, stare: 2.7, breath: 2.3, chase: 285, rear: 0.7, duck: 0.45, jaw: 34, nape: 34};
 const blink = to => { other.blink = {t: 0, to}; }; // the same fold, but it opens on the round road ('planet') or back on the bridge ('home')
 // Hits for each form (LEVEL.hits): They were 4, 4 and 6 (Arnaud, 2026-12-24, 23:42 UTC: "every boss should have 1/3 less life its too hard")
 const freshWorld = () => { other = {noon: 0, to: null, t: 0, hold: false, curl: 0, round: false, dark: 0, moved: other?.moved || 0, /* counted on: the camera follows its changes */ told: {}, blink: null, globe: false, far: 0}; }; freshWorld();
@@ -23,30 +23,51 @@ function turned() { const o = other; o.noon = o.to; buildLand(); if (o.noon && !
   LEVEL.step = dt => { was.tick(dt); const o = other;
     if (o.far ? p.x < 1e4 : p.x > 1e4) { const by = o.far ? BOWLS[1] + o.far - p.x : (gate?.x ?? BOWLS[1]) - 160 - p.x; p.x += by; cam += by; } // a friend who was down when the world moved
     if (o.round) for (const g of rings) if (g.boss) { g.home ??= g.x; g.x = nearRound(g.home); }
-    const want = o.round ? 1 : 0; if (o.globe) o.curl = toward(o.curl, want, dt / OTHER.curl); if (o.globe && !want && !o.curl && !o.blink) blink('home'); if (o.far) for (const u of [...units, ...folk, ...mobs]) if (u.x < 1e4) u.x = Math.min(u.x, ARENA); /* who stayed behind waits there */ if (!o.globe) for (const g of rings) if (g.home !== undefined) { g.x = g.home; delete g.home; } };
+    const want = o.round ? 1 : 0; if (o.globe && boss.mode !== 'change') o.curl = toward(o.curl, want, dt / OTHER.curl); if (o.globe && !want && !o.curl && !o.blink) blink('home'); if (o.far) for (const u of [...units, ...folk, ...mobs]) if (u.x < 1e4) u.x = Math.min(u.x, ARENA); /* who stayed behind waits there */ if (!o.globe) for (const g of rings) if (g.home !== undefined) { g.x = g.home; delete g.home; } };
   calmBoss = x => { was.calmBoss(x); if (other.hold || other.round) { const n = other.noon; other.hold = other.round = false; other.dark = 0; if (n) turnTo(0); } };
-  stepBoss = dt => { const b = boss; if (b.phase === 1 || b.mode === 'roam' || b.mode === 'fallen') return was.stepBoss(dt); (b.phase === 2 ? stepWyrm : stepEclipse)(dt); };
+  stepBoss = dt => { const b = boss; if (!dt && b.mode === 'change') return; if (b.phase === 1 || b.mode === 'roam' || b.mode === 'fallen') return was.stepBoss(dt); (b.phase === 2 ? stepWyrm : stepEclipse)(dt); };
   hitCore = a => { const b = boss, T = TUNE.boss; if (b.phase === 1) return was.hitCore(a); a ||= b;
     window.feel?.('core'); b.hits++; b.taken++; b.flash = 0.4; b.shut = 0.14; b.reel = 0; sfx.kill(); sfx.caught(); hit(0.12, 8); burst(a.x, a.y, ['#ffcb71', '#fff', '#ff8a3d'], 34, 220); if (b.taken >= T.perPass) b.shut = 9;
     if (b.hits < LEVEL.hits[b.phase - 1]) return; b.hits = 0; waves = []; rocks = []; flames = []; shots = shots.filter(s => s.ally); for (const g of rings) g.call = 0; if (b.phase === 3) return bossFalls(); newForm(b.phase + 1); };
   arrowMeetsBoss = a => boss.phase === 1 || boss.mode === 'roam' ? was.arrowMeetsBoss(a) : boss.mode === 'fallen' ? false : boss.phase === 2 ? arrowMeetsWyrm(a) : arrowMeetsEclipse(a);
   bossFalls = () => { other.round = other.hold = false; other.dark = 0; was.bossFalls(); };
-  devBoss = phase => { calmBoss(); boss.lit = 1; boss.mode = 'idle'; boss.t = 1.5; if (phase > 1) { boss.vx = -90; newForm(phase); } }; // the developer menu: it starts with the change into that form
+  devBoss = phase => { calmBoss(); boss.lit = 1; boss.mode = 'idle'; boss.t = 1.5; if (phase > 1) { boss.vx = -90; newForm(phase,true); } }; // the developer menu: it starts with the change into that form
   LEVEL.fly = (a, dt) => !other.round ? was.fly(a, dt) : flyRound(a, dt);
   stepLoose = dt => { was.stepLoose(dt); if (other.round) goRound(); };
 }
 /* ---------- a new form ---------- */
-// It flies to where one sees the sun and bites. The picture says where that is (other.sun, in pixels of the road).
-const upToTheSun = () => { const s = other.sun || {x: p.x - 150, y: 60}, x = inland(clamp(s.x, p.x - 300, p.x + 300)), y = clamp(s.y, 40, 130); return [[x + (boss.x > x ? 90 : -90), y + 46, 420], [x + (boss.x > x ? 34 : -34), y, 240], [x + (boss.x > x ? 14 : -14), y - 4, 30]]; };
-function newForm(n) {
-  const b = boss; b.phase = n; b.hits = b.taken = 0; b.mode = 'change'; b.t = b.long = FORM.change[n]; b.shut = 9; b.turn = 0; b.arm = true; b.way = null; b.jaw = 0; b.ring = null; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); p.safe = Math.max(p.safe, 1); });
+function newForm(n,demo=false) {
+  const b = boss;
+  b.cast = {x:b.x, y:b.y, face:b.face, called:b.ring?.x || 0, demo, moved:other.moved};
+  b.change = 0;
+  b.phase = n; b.hits = b.taken = 0; b.mode = 'change'; b.t = b.long = FORM.change[n]; b.shut = 9; b.turn = 0; b.arm = true; b.way = null; b.jaw = 0; b.ring = null; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); p.safe = Math.max(p.safe, 1); });
   for (const g of rings) g.call = 0; for (const m of [...mobs]) if (Math.abs(m.x - p.x) < 900) { m.mode = 'flee'; m.gone = true; } if (n === 3) { mobs = mobs.filter(m => Math.abs(m.x - p.x) > 900); }
-  const d = Math.sign(p.x - b.x) || 1; setWay(n === 2 ? [[inland(b.x + d * 60), 96, 150], [inland(b.x + d * 110), 84, 40]] : upToTheSun()); sfx.roar(); if (!calm) shake = 8;
+  if (n === 3) { other.hold = true; other.noon = 1; }
+  sfx.roar(); if (!calm) shake = 8;
 }
-function stepChange(dt) { // 2: its glass bursts from inside and the world folds to noon. 3: it climbs up, swallows the sun, and the road curls round
-  const b = boss, k = 1 - b.t / b.long; flyOn(dt); b.change = k;
-  if (b.phase === 2) { if (k > 0.45 && !other.hold) { other.hold = true; sfx.shell(); hit(0.1, 10); for (let i = 0; i < b.track.length; i += 6) { shatter(b.track[i].x, b.track[i].y, 7); burst(b.track[i].x, b.track[i].y, ['#fff', '#7ee7ff', '#ffb03d'], 5, 170); } turnTo(1); } }
-  else { if (k > 0.34) other.dark = Math.min(1, other.dark + dt / 0.5); if (k > 0.34 && !b.ate) { b.ate = true; sfx.swallow(); hit(0.12, 10); burst(b.x, b.y, ['#fff', '#ffcb71', '#ff8a3d', '#b48aff'], 60, 300); if (!calm) shake = 12; } if (k > 0.44 && !other.round && !other.blink) { blink('planet'); say(p.x, p.y - 62, 'It curls up the world!', '#ff9ec4'); } }
+function stepChange(dt) {
+  const b = boss, o = other, k = b.change = Math.min(1, 1 - b.t/b.long), c = b.cast;
+  const u = clamp((k-.01)/.45,0,1), rise = u*u*(3-2*u);
+  const x = c.x + o.moved - c.moved;
+  if (b.phase === 2) {
+    b.x = x + (inland(p.x + c.face*68) - x)*rise;
+    b.y = c.y + (103-c.y)*rise;
+    if (k > .32 && !o.hold) { o.hold = true; sfx.shell(); sfx.fold(); }
+    if (k > .55 && !o.noon) { o.to = 1; turned(); o.to = null; }
+  } else {
+    const v = clamp((k-.46)/.44,0,1), bend = v*v*(3-2*v);
+    o.dark = clamp((k-.19)/.34,0,1);
+    if (k > .34 && !b.ate) { b.ate = true; sfx.swallow(); }
+    if (k > .55 && !o.round) {
+      o.round = o.globe = true; o.noon = 0;
+      carry(OTHER.far); buildLand(); goRound();
+      say(p.x, p.y - 62, 'It curls up the world!', '#ff9ec4');
+    }
+    b.x = p.x + (c.x + o.moved - c.moved - p.x)*(1-rise) + b.wind*rise*(24+65*bend);
+    b.y = c.y + (128-c.y)*rise + 87*bend;
+    o.curl = clamp((k-.55)/.4,0,1);
+  }
+  b.vx = b.vy = b.v = 0;
   if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; b.shut = 0; }
 }
 const spitAt = (n, fan, v, kind) => { const b = boss, a = Math.atan2(p.y - 20 - b.y, p.x - b.x); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * fan; shots.push({x: b.x + Math.cos(w) * 24, y: b.y + Math.sin(w) * 24, vx: Math.cos(w) * v, vy: Math.sin(w) * v, a: w, sting: true, star: true, own: true, strong: true, sun: kind, wall: 0}); } tone(700, 300, 0.14, 'triangle', 0.05); };

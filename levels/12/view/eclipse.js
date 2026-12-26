@@ -138,7 +138,7 @@ function basis(q,d,dx,dy,dz){
   side.crossVectors(up,nose);
   q.setFromRotationMatrix(mat.makeBasis(side,up,nose));
 }
-function mount(D,o,s){
+export function mount(D,o,s){
   const u=min(N-1.00001,s/step),i=Math.floor(u),a=D.line[i],b=D.line[i+1],f=u-i;
   o.position.lerpVectors(a.p,b.p,f);
   o.quaternion.slerpQuaternions(a.q,b.q,f);

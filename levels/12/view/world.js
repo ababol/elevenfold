@@ -84,9 +84,10 @@ export function makeWorld(scene, sky) {
   let globe = null; W.globe = on => {
     if (on && !globe) { const before = new Set(scene.children), M0 = STEP * S, at = n => (FIRST + n * STEP) * S, all = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5], half = all.map(n => at(n + 0.5)); globe = new T.Group();
       row('bridge', half.map(x => ({x, size: [M0 / 12, HIGH / FILES.rise, 1]}))); row('lamp-rail', half.map(x => ({x, y: HIGH, z: -1.72})), {shadow: false});
-      row('tower-a', all.map(n => ({x: at(n) + 6.9, y: -3.4, z: -9.5, s: 0.62, turn: 0.5})), {lod: 1}); row('rock-a', half.map((x, i) => ({x: x + 2.2, y: -0.5, z: -2.4, s: 0.7, turn: i % 2})), {});
+      W.spokes=row('tower-a', all.map(n => ({x: at(n) + 6.9, y: -3.4, z: -9.5, s: 0.62, turn: 0.5})), {lod: 1}); row('rock-a', half.map((x, i) => ({x: x + 2.2, y: -0.5, z: -2.4, s: 0.7, turn: i % 2})), {});
       const wet = new T.Mesh(new T.PlaneGeometry(64, CANAL.to - CANAL.from, 256, 10).rotateX(-Math.PI / 2), canal.mesh.material); wet.position.set(0, CANAL.water, (CANAL.from + CANAL.to) / 2); wet.renderOrder = 5; wet.layers.set(1); wet.frustumCulled = false; globe.wet = wet; scene.add(wet);
       for (const o of [...scene.children]) if (!before.has(o)) { globe.add(o); o.traverse(m => { m.frustumCulled = false; }); } scene.add(globe); }
+    if(on==='prepare'){globe.visible=false;return;}
     if (globe) { globe.visible = on; globe.position.x = other.far * S; } canal.mesh.visible = !on; W.round = on; if (on) { for (const c of chunks) c.g.visible = false; for (const m of marks) m.g.visible = false; for (const q of PIECES) for (const o of [q.slab, q.wave, q.lamps, q.under, q.right, q.left, ...(q.green || [])]) if (o) o.visible = false; W.stand(); } else if (globe) W.stand();
   };
   W.wetAt = x => { if (globe) { globe.wet.position.x = x - globe.position.x; } };
