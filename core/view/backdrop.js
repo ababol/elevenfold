@@ -1,12 +1,12 @@
 // Phones and tablets: everything far behind the road (woods, hills, sky, castle) is drawn into a picture of its own only now and then, a little wider than the screen. In between that picture slides with the camera, each point by as much as its distance asks for,
 // so near trees pass quicker than far hills. The parting line is exact to the point (it is the far end of one picture and the near end of the other), so nothing shows a seam, and things that lie on both sides are simply drawn in both.
 //   const backdrop = createBackdrop({renderer, scene, screen});
-//   backdrop.begin(camera, metres)   before a picture: from how many metres in front of the camera on things belong to the backdrop; 0 = no backdrop. Draws it anew if it is time. Until end(), the camera sees no further than the line
-//   backdrop.mirror(f)               runs f (the mirror in the water) with the backdrop instead of the far things
+//   backdrop.look(camera, metres)   as soon as the camera has its place: how many metres behind the road the far land begins; 0 = no backdrop. Until end(), the camera sees no further than that (what a level works out from camera.far must fit)
+//   backdrop.begin(camera)          before the picture and its mirror in the water: draws the backdrop anew if it is time, and puts it in the place of the far things
 //   backdrop.end()
 import * as T from 'three';
 export const EVERY = 8; // pictures from one backdrop to the next
-const WIDER = 1.14, HIGHER = 1.12, FOLLOWS = [200, 330, 480, 580]; // metres: the mountains (W.far) go along with nine tenths of the camera's way, the castle and the sky with all of it
+const OVER = 0.3 /* metres that both pictures show */, WIDER = 1.14, HIGHER = 1.12, FOLLOWS = [200, 330, 480, 580]; // metres: the mountains (W.far) go along with nine tenths of the camera's way, the castle and the sky with all of it
 export function createBackdrop({renderer, scene, screen, stays = []}) { // stays: what always belongs to the front, whatever it measures (Sella, the boss ...)
   const target = new T.WebGLRenderTarget(4, 4, {type: T.HalfFloatType, samples: 4}); target.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType); target.texture.generateMipmaps = false;
   const eye = new T.PerspectiveCamera(), was = new T.Vector3(1e9, 0, 0), way = new T.Vector3(); eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false; eye.layers.enable(1);
@@ -20,7 +20,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
         gl_FragColor=vec4(c,1.);}`}));
   sheet.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); sheet.frustumCulled = false; sheet.matrixAutoUpdate = false; sheet.renderOrder = -1e9; sheet.visible = false; scene.add(sheet);
   sheet.onBeforeRender = (r, s, c) => { const e = c.projectionMatrix.elements; U.lens.value.set(e[0], e[5], e[8], e[9]); U.turn.value.extractRotation(c.matrixWorld); U.now.value.setFromMatrixPosition(c.matrixWorld); sheet.material.uniformsNeedUpdate = true; };
-  let on = false, age = 0, line = 0, full = 0, cam = null, back = [], front = [], hidden = []; const V = new T.Vector3(), S = new T.Vector3();
+  let on = false, age = 1e9, line = 0, full = 0, cam = null, back = [], front = [], hidden = [], plane = 0; const V = new T.Vector3(), S = new T.Vector3();
   const hide = list => { for (const o of list) if (o.visible) { o.visible = false; hidden.push(o); } }, show = () => { for (const o of hidden) o.visible = true; hidden.length = 0; };
   // How far back a crowd of plants reaches; worked out again when it was planted anew.
   function reach(m) { const u = m.userData, v = m.instanceMatrix.version; if (u.reach3 && u.reach3[2] === v && u.reach3[3] === m.count) return u.reach3; const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); const e = m.instanceMatrix.array, B = g.boundingSphere, r0 = B.radius + B.center.length(); let lo = 1e9, hi = -1e9; for (let i = 0; i < m.count; i++) { const k = i * 16, r = r0 * Math.max(Math.hypot(e[k], e[k + 1], e[k + 2]), Math.hypot(e[k + 4], e[k + 5], e[k + 6])); if (r === 0) continue; lo = Math.min(lo, e[k + 14] - r); hi = Math.max(hi, e[k + 14] + r); } const z = m.matrixWorld.elements[14]; return u.reach3 = [lo + z, hi + z, v, m.count]; }
@@ -37,19 +37,18 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     const r = renderer, e = cam.projectionMatrix.elements, w = Math.round(screen.w * WIDER * api.sharp), h = Math.round(screen.h * HIGHER * api.sharp); if (target.width !== w || target.height !== h) target.setSize(w, h);
     // a little ahead, where the camera will be half way to the next one
     V.setFromMatrixPosition(cam.matrixWorld); way.subVectors(V, was).divideScalar(Math.max(1, age)); if (way.length() > 1) way.set(0, 0, 0); was.copy(V); V.addScaledVector(way, EVERY / 2);
-    eye.matrixWorld.copy(cam.matrixWorld).setPosition(V); eye.matrixWorldInverse.copy(eye.matrixWorld).invert(); const near = line, far = full; eye.near = near; eye.far = far; eye.projectionMatrix.set(e[0] / WIDER, 0, 0, 0, 0, e[5] / HIGHER, 0, 0, 0, 0, -(far + near) / (far - near), -2 * far * near / (far - near), 0, 0, -1, 0); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); eye.fov = 2 * Math.atan(HIGHER / e[5]) * 180 / Math.PI; eye.aspect = w / h;
-    U.to.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); U.from.value.copy(V); U.axis.value.set(0, 0, -1).transformDirection(eye.matrixWorld); U.ends.value.set(near, far);
-    sort(U.from.value.z - line); hide(front); const s = r.shadowMap.needsUpdate, clear = r.autoClear; r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(target); r.render(scene, eye); r.shadowMap.needsUpdate = s; r.autoClear = clear; show(); age = 0; api.drawn++;
+    eye.matrixWorld.copy(cam.matrixWorld).setPosition(V); eye.matrixWorldInverse.copy(eye.matrixWorld).invert(); const near = line - OVER, far = full; eye.near = near; eye.far = far; eye.projectionMatrix.set(e[0] / WIDER, 0, 0, 0, 0, e[5] / HIGHER, 0, 0, 0, 0, -(far + near) / (far - near), -2 * far * near / (far - near), 0, 0, -1, 0); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); eye.fov = 2 * Math.atan(HIGHER / e[5]) * 180 / Math.PI; eye.aspect = w / h;
+    U.to.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); U.from.value.copy(V); U.axis.value.set(0, 0, -1).transformDirection(eye.matrixWorld); U.ends.value.set(near, far); plane = V.setFromMatrixPosition(cam.matrixWorld).z - line;
+    sort(V.setFromMatrixPosition(cam.matrixWorld).z - line); hide(front); const s = r.shadowMap.needsUpdate, clear = r.autoClear; r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(target); r.render(scene, eye); r.shadowMap.needsUpdate = s; r.autoClear = clear; show(); age = 0; api.drawn++;
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
   const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate || !hidden.length) return cast.apply(this, a); const l = [...hidden]; show(); cast.apply(this, a); hide(l); };
   const api = {sharp: 1, drawn: 0, target, get on() { return on; }, stays,
-    begin(camera, from) {
-      on = from > 0; if (!on) { age = 1e9; return false; } cam = camera; full = camera.far; age++; const moved = Math.abs(from - line) > 1.5; if (moved) line = from;
-      const now = moved || age >= EVERY || screen.fresh || !fits(camera); if (now) draw(); line = Math.min(line, U.ends.value.x);
-      camera.far = U.now.value.setFromMatrixPosition(camera.matrixWorld).z - (U.from.value.z - line); camera.updateProjectionMatrix(); hide(back); sheet.visible = true; return now;
+    look(camera, metres) { if (cam && cam.far !== full) { cam.far = full; cam.updateProjectionMatrix(); } cam = camera; full = camera.far; on = metres > 0; if (!on) { age = 1e9; return; } camera.far = camera.position.z + metres; camera.updateProjectionMatrix(); },
+    begin(camera) {
+      if (!on) return; line = camera.far; age++; // the parting line stands still in the world; where a level moves it, there is a new backdrop
+      if (age >= EVERY || screen.fresh || Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - plane) > OVER || !fits(camera)) draw(); hide(back); sheet.visible = true;
     },
-    mirror(f) { if (!on) return f(); const far = cam.far; cam.far = full; cam.updateProjectionMatrix(); f(); cam.far = far; cam.updateProjectionMatrix(); },
     end() { if (!on) return; sheet.visible = false; show(); cam.far = full; cam.updateProjectionMatrix(); on = false; }};
   return api;
 }
