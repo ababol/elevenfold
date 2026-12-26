@@ -1,0 +1,34 @@
+// What one picture costs on a phone, and which part of it costs what: Safari's engine as an iPhone, first at full speed, then slowed down as iOS does to a warm phone (macOS keeps the browser on its slow cores).
+//   node tests/cost.js build/01 name [slow]      slow: with the slowed-down half (macOS only; it only touches the browser this test has started)
+// ours: ms of our own code; all: ms until the graphics chip has finished, one picture at a time. Medians of 40 pictures. 1000 / all is the worst case of the frame rate: a phone works on our code and the picture at the same time.
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), {execSync} = require('child_process'), engines = require(process.env.PW || 'playwright'); const dir = path.resolve(process.argv[2]), name = process.argv[3] || 'level', slow = process.argv[4] === 'slow', kind = process.env.ENGINE || 'webkit';
+const TYPE = {js: 'text/javascript', html: 'text/html', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', json: 'application/json', woff2: 'font/woff2', mp3: 'audio/mpeg'};
+const running = () => execSync('ps -axo pid=,command=').toString().split('\n').filter(l => /webkit/i.test(l) && /ms-playwright|pw_run|Playwright/.test(l) && !/cost\.js/.test(l)).map(l => +l.trim().split(/\s+/)[0]);
+(async () => {
+  const web = http.createServer((q, r) => { const f = path.join(dir, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, {'content-type': TYPE[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store'}); r.end(e ? '' : d); }); }).listen(0, '127.0.0.1'); await new Promise(ok => web.once('listening', ok));
+  const before = new Set(running()), b = await engines[kind].launch(kind === 'chromium' ? {args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']} : {}), c = await b.newContext({viewport: {width: 874, height: 402}, screen: {width: 402, height: 874}, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'}), p = await c.newPage();
+  await p.addInitScript(() => localStorage.setItem('elevenfold-opening', '1')); await p.goto(`http://127.0.0.1:${web.address().port}/`); await p.waitForFunction('window.draw3 && !document.getElementById("wait")', null, {timeout: 180000});
+  const mine = running().filter(x => !before.has(x)); console.log(name, 'phone:', await p.evaluate('window.cap'), 'programs of the browser:', mine.length, 'Mac:', slow ? execSync('sysctl -n machdep.cpu.brand_string').toString().trim() : '');
+  await p.evaluate(async () => {
+    window.auto = false; const {debug: Q} = await import(new URL('view/view.js', document.baseURI).href), R = Q.renderer, gl = R.getContext(), S = Q.screen, one = new Uint8Array(4), mid = l => l.sort((a, b) => a - b)[l.length >> 1]; window.menu.close(); (0, eval)('reset(); state = "play"'); const G = (0, eval)('({p, rifts, go: () => { p.hp = K.maxHp; for (let i = 0; i < 4; i++) step(STEP); }})');
+    const picture = () => { G.go(); const t = performance.now(); window.draw3(1 / 30, false); const ours = performance.now() - t; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); return [ours, performance.now() - t]; };
+    const measure = async n => { for (let i = 0; i < 6; i++) picture(); const l = []; R.info.autoReset = false; R.info.reset(); for (let i = 0; i < n; i++) { l.push(picture()); if (i % 4 === 3) await new Promise(ok => setTimeout(ok, 0)); } const c = R.info.render.calls / n, t = R.info.render.triangles / n; R.info.autoReset = true; return `ours ${mid(l.map(a => a[0])).toFixed(1).padStart(5)}  all ${mid(l.map(a => a[1])).toFixed(1).padStart(5)} ms  ${Math.round(c)} orders  ${Math.round(t / 1000)} thousand triangles`; };
+    const hide = test => { const l = []; Q.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite) && test(o)) { l.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => { for (const [o, m] of l) o.layers.mask = m; }; };
+    const ways = {
+      'as it is, finest': () => {}, 'as it is, fine': () => { window.quality.set(1); return () => window.quality.set(0); }, 'as it is, simple': () => { window.quality.set(2); return () => window.quality.set(0); },
+      'no mirror in the water': () => { const was = S.before; S.before = () => false; return () => { S.before = was; }; },
+      'no new shadows': () => { S.keepShadows = true; return () => { S.keepShadows = false; }; },
+      'nothing but the plain picture': () => { const b = S.before, pass = S.pass; S.before = () => false; S.keepShadows = true; S.pass = function (m, to) { if (m === this.last) pass.call(this, m, to); }; return () => { S.before = b; S.keepShadows = false; delete S.pass; }; },
+      'no glow, no soft contact shadows': () => { const pass = S.pass; S.pass = function (m, to) { if (m === this.last) pass.call(this, m, to); }; return () => { delete S.pass; }; },
+      'no smoothed edges': () => { const n = S.samples; S.antialias(0); return () => S.antialias(n); },
+      'a quarter of the pixels': () => { const w = S.w, h = S.h; S.size(w >> 1, h >> 1); return () => S.size(w, h); },
+      'one pixel in a hundred': () => { const w = S.w, h = S.h; S.size(w / 10 | 0, h / 10 | 0); return () => S.size(w, h); },
+      'without plants': () => hide(o => o.isInstancedMesh), 'without people and monsters': () => hide(o => o.isSkinnedMesh || o.geometry?.isInstancedBufferGeometry),
+      'without everything else': () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry), 'nothing drawn, only our code': () => { const was = R.render; R.render = () => {}; return () => { R.render = was; }; }};
+    window.cost = async (x, n) => { G.p.x = x === 'portal' ? G.rifts.find(r => r.x > 0).x - 300 : x; window.views.snap = true; window.quality.set(0); for (let i = 0; i < 25; i++) picture(); const out = []; for (const [k, f] of Object.entries(ways)) { const back = f(); out.push('  ' + k.padEnd(34) + await measure(n)); back?.(); } return out; };
+  });
+  const N = +(process.env.N || 40), round = async how => { for (const x of ['portal', 0]) console.log(`${name} ${how}, at ${x || 'the city'}\n` + (await p.evaluate(([x, n]) => window.cost(x, n), [x, N])).join('\n')); };
+  await round('full speed'); if (slow) { for (const x of mine) try { execSync(`taskpolicy -b -p ${x}`); } catch (e) { console.log('could not slow', x, e.message.split('\n')[0]); } await p.waitForTimeout(1500); await round('slowed down'); }
+  await b.close(); web.close(); process.exit(0);
+})().catch(e => { console.log(name, 'FAILED', e.message); process.exit(1); });
