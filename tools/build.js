@@ -9,7 +9,7 @@ const {createHash} = require('crypto'), fs = require('fs'), path = require('path
 const args = process.argv.slice(2).filter(a => !['--copy', '--two', '--site', '--alone'].includes(a)), COPY = process.argv.includes('--copy'), TWO = process.argv.includes('--two'), SITE = process.argv.includes('--site'), ALONE = process.argv.includes('--alone'), o = args.indexOf('--out'), out = o < 0 ? path.join(root, 'build') : path.resolve(args.splice(o, 2)[1]);
 const files = dir => fs.readdirSync(dir, {recursive: true, withFileTypes: true}).filter(f => f.isFile() && f.name !== '.DS_Store').map(f => path.relative(dir, path.join(f.parentPath ?? f.path, f.name)));
 const NOT = new Set(['level.json', 'README.md']), ONLY_TWO = ['people/aviator.glb', 'people/aviator/*'], MOST = 512, // files only a game for two asks for; the most files a private page on claude.ai holds
-  WEB = TWO || SITE || ALONE, ONLY_WEB = ['home/*'], // the icon on a phone's home screen: only where the game has its own address, because a private page has no room for it
+  WEB = TWO || SITE || ALONE, ONLY_WEB = ['home/*', 'speedtest.js'], // the speed test (?speed); the icon on a phone's home screen: only where the game has its own address, because a private page has no room for it
   HOME = WEB ? ['<link rel="icon" type="image/png" sizes="32x32" href="home/icon-32.png">', '<link rel="icon" type="image/png" sizes="192x192" href="home/icon-192.png">', '<link rel="apple-touch-icon" sizes="180x180" href="home/icon-180.png">', '<link rel="manifest" href="home/app.webmanifest">'] : ['<link rel="icon" href="icons/fire.png">'],
   core = path.join(root, 'core'), coreFiles = files(core);
 

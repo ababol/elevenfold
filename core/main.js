@@ -135,3 +135,4 @@ function frame(t) {
 reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
 await titleReady(); await prepareTitle(); draw3(0.016, true); menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });
+if (/[?&]speed\b/.test(location.search)) rest.catch(() => {}).then(() => import('./speedtest.js')).then(m => m.speedtest()); // the speed test for a phone
