@@ -34,7 +34,7 @@ LEVEL.mob = (m, dt) => {
 LEVEL.reset = () => { rings = LEVEL.rings.map(g => ({...g, shut: false, glow: 0, lit: 0, call: 0, on: []})); };
 LEVEL.step = dt => {
   const wall = edge(1); for (const g of rings) {
-    g.shut = !g.boss && g.x < wall; g.on = arrows.filter(a => a.mode === 'orbit' && a.ring === g); g.glow = toward(g.glow, g.shut ? 0 : 1, dt * 1.5); // inside the town the bowls are covered
+    g.shut = !g.boss && g.x < wall || boss?.phase > 1; g.on = arrows.filter(a => a.mode === 'orbit' && a.ring === g); g.glow = toward(g.glow, g.shut ? 0 : 1, dt * 1.5); // inside the town the bowls are covered; and they sink away when the dragon becomes the lion: they are only of use against the glass dragon (Arnaud, 2026-12-26: "I don't understand phase 2 the red portal? What does they do?")
     g.lit = toward(g.lit, g.on.length ? 1 : 0, dt * 4); g.call = Math.max(0, g.call - dt); g.flash = Math.max(0, (g.flash || 0) - dt * 3);
   }
 };

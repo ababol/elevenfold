@@ -176,10 +176,10 @@ function timing(D,b,dt){
   if(m==='low'||m==='lowWarn') D.turn=+(b.dirX*D.d>0);
   D.reverse=follow(D.reverse,D.turn,dt,4);
   D.stare=follow(D.stare,+(m==='stare'),dt,8);
-  D.low=follow(D.low,m==='low'?1:m==='lowWarn'?.7:0,dt,7);
+  D.low=follow(D.low,m==='low'?1:m==='lowWarn'&&b.t<FORM.duck?.8:0,dt,7);
   const setup=m==='stare'?smooth(1.33,.81,b.t):0;
   D.gather=follow(D.gather,b.turn%3===2?setup:0,dt,7);
-  D.run=follow(D.run,m==='lowWarn'?1:b.turn%3===0?setup:0,dt,7);
+  D.run=follow(D.run,m==='lowWarn'?+(b.t<FORM.duck):b.turn%3===0?setup:0,dt,7);
   D.fold=follow(D.fold,max(D.low,.55*D.run),dt,10);
   D.draw=follow(D.draw,+(m==='inhale'),dt,6);
   D.star=follow(D.star,+(m==='starWarn'||D.shot<.20),dt,6);
