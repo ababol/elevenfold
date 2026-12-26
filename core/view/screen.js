@@ -32,6 +32,8 @@ export class Screen {
   apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much : 0); L.air.value.copy(now.fog).multiplyScalar(0.62); }
   size(w, h) { this.w = w; this.h = h; this.main.setSize(w, h); this.occ.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); for (const [t, k] of [[this.a, 4], [this.b, 4], [this.c, 10], [this.d, 10]]) t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); }
   antialias(n) { if (n !== this.samples) { this.samples = this.main.samples = n; this.main.dispose(); } }
+  // Orders the programs of the passes, so that the first picture finds them ready. Answers true once they are.
+  ready() { const r = this.r, was = r.getRenderTarget(), all = [[this.bright, this.a], [this.blur, this.a], [this.ao, this.occ], [this.last, null]], has = m => r.properties.get(m).currentProgram; for (const [m, to] of all) if (!has(m)) { this.quad.material = m; r.setRenderTarget(to); r.compile(this.scene, this.cam); } r.setRenderTarget(was); return all.every(([m]) => has(m).isReady()); }
   pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
     const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, due = !!this.before && (all || turn === 0), shadows = all || turn === 1; this.fresh = false; S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; const mirror = due && this.before(camera) !== false; /* false: nothing was mirrored */ // the mirror in the water, with the shadows of the picture before

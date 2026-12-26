@@ -2,7 +2,7 @@
 // It borrows the level's land, sky, castle and lights. While it is open everything else in the scene is hidden; end() puts all of it back.
 //   const night = await openTitle(level);  night.draw(dt);  night.on('play');  night.end();
 import * as T from 'three';
-import {shared, solid, leaves, glass} from './mat.js';
+import {shared, solid, leaves, glass, PHONE} from './mat.js';
 import {M, load, still as model, many, figure, relod} from './models.js';
 import {groundAt, LAND} from './world.js';
 import {newPerson} from './people.js';
@@ -16,7 +16,7 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
   const sella = newPerson('sella'), group = new T.Group(), marks = W.marks.map(m => m.g.position.y); sella.blinks = false; // alive.js draws her eyes itself
   for (const o of hidden) o.visible = false; scene.add(sella.root, group); W.graze(0); W.lay(0); W.trees([], () => false); for (const l of lamps) { l.intensity = 0; l.distance = 13; l.decay = 2; }
   Object.assign(camera, {fov: 42}); camera.up.set(0, 1, 0); camera.rotation.set(0, 0, 0); W.castle.visible = true; W.castle.userData.first.value = 0; shadow.far = 160; screen.last.uniforms.white.value = 0;
-  const c = {T, scene, camera, group, W, M, screen, renderer, shared, sky, lamps, still, sella, groundAt, load, model, many, figure, relod, arrow, solid, leaves, glass, focus: 166 + LAND.twin, origin: 177.3 + LAND.twin, hour: 0.12, mood: {}, castle: {x: 260, y: 90, z: -380}, pose: {mode: 'stand', yaw: 0, wind: 1}, at: new T.Vector3(166 + LAND.twin, 0, 0), shadows: 26, off: new Set(),
+  const c = {T, phone: PHONE, scene, camera, group, W, M, screen, renderer, shared, sky, lamps, still, sella, groundAt, load, model, many, figure, relod, arrow, solid, leaves, glass, focus: 166 + LAND.twin, origin: 177.3 + LAND.twin, hour: 0.12, mood: {}, castle: {x: 260, y: 90, z: -380}, pose: {mode: 'stand', yaw: 0, wind: 1}, at: new T.Vector3(166 + LAND.twin, 0, 0), shadows: 26, off: new Set(),
     add(name, x, y, z, o = {}) { const g = model(name, o.lod || 0); g.position.set(x, y ?? groundAt(x, z), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); group.add(g); return g; },
     clear(x, r) { for (const m of W.marks) if (Math.abs(m.x - x) < r) c.off.add(m); }, wide: () => camera.aspect > 1};
   const made = await setup(c); let n = 0, clock = 0, open = true;
