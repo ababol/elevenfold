@@ -5,7 +5,7 @@ import {shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js
 import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
-import {createSecond} from './friend.js'; // the other Sella when two play
+import {createSecond} from './friend.js'; // the aviator, when two play
 import {newPerson, loadPeople, FACES, JOBS, detail} from './people.js'; // Sella and the townspeople. Everything about them is in showPeople()
 import {dressed, warm, icon} from './gear.js';
 import {flat, prepare} from './flat.js';
@@ -190,7 +190,7 @@ function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) 
 function retire(o, a) { a.root.visible = false; spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
 // Her finds show on her. The rules call dressHero() at the start and when she picks something up; she is dressed out of sight and changes when all is ready, in the same place and pose.
-const wardrobe = (plain, put) => { // for one Sella: the second one, when two play, has her own (view/friend.js)
+const wardrobe = (plain, put, who = 'sella') => { // for Sella; the aviator, when two play, has his own (view/friend.js)
   let on = plain, wears = '', wearing = null;
   const change = (next, file) => {
     if (next === on) return; const old = on, gone = wearing; for (const k in next.J) if (old.J[k]) { next.J[k].position.copy(old.J[k].position); next.J[k].quaternion.copy(old.J[k].quaternion); }
@@ -198,11 +198,11 @@ const wardrobe = (plain, put) => { // for one Sella: the second one, when two pl
   };
   return async wear => {
     const key = wears = wear.join(); if (wear.every(i => i < 0)) return change(plain, null);
-    try { const file = await dressed(wear); if (key !== wears) return file.free(); const next = newPerson(file, plain.friend); await compiled(next.root); if (key === wears) change(next, file); else file.free(); } catch (e) { console.warn('Gear not shown', e); }
+    try { const file = await dressed(wear, who); if (key !== wears) return file.free(); const next = newPerson(file, plain.friend); await compiled(next.root); if (key === wears) change(next, file); else file.free(); } catch (e) { console.warn('Gear not shown', e); }
   };
 };
 window.dressHero = wardrobe(hero, h => { hero = h; });
-const second = createSecond({scene, clamp01, guard, shield, make: () => newPerson('sella', true), wardrobe, show: showHero, dressFirst: window.dressHero, get first() { return hero; }});
+const second = createSecond({scene, clamp01, guard, shield, make: async () => { await loadPeople(['aviator']); const h = newPerson('aviator', true); await compiled(h.root); return h; }, wardrobe, show: showHero, dressFirst: window.dressHero, get first() { return hero; }}); window.fetchSecond = second.ready; // coop/play.js calls it as soon as "Play as two" is opened
 const depth = OWN.depth || ((x, z) => z); // how far back somebody at x may stand, where the road is narrower than elsewhere
 const stand = (a, x, y, z, dt) => { z = depth(x, z); a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y) + (own3.floor?.(x, y) || 0), a.z); }; // floor: metres by which a level's ground moves up under this place
 const flash = (a, v) => { a.flash.w += (v - a.flash.w) * 0.5; };
@@ -218,7 +218,7 @@ function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one 
   return z;
 }
 function showPeople(dt) {
-  const z = second.on ? second.both(dt) : (second.off(), showHero(hero, guard, shield, dt));
+  const z = second.on ? second.both(dt) : second.alone(dt);
   shared.uPlayer.value.set(X(p.x), Y(p.y), z);
   carriers.length = 0; const pouch = (a, who) => { if (who.coins > 0) carriers.push([a.root.position, who]); }; // what they carry until they meet you hangs at their belt
   // Children: small ones, then teenagers, then the villager with the same face (models and moves by Astra, approved by Arnaud on 2026-12-23).
@@ -291,7 +291,7 @@ function showThings(dt) {
   flying.ally(shots.filter(s => s.ally && !s.pierce && seen(s.x)), (m, s) => put(m, s, side(s), 1.6)); flying.bolt(shots.filter(s => s.pierce && seen(s.x)), (m, s) => put(m, s, side(s), 3)); const theirs = [...shots, ...fallen].filter(s => !s.ally && !s.own && seen(s.x)); if (!own3.shots?.(theirs)) flying.foe(theirs, (m, s) => put(m, s, 0, ARROWS.foe[4])); /* own: the level draws it */ for (const m of mobs) if (m.mode === 'aim') { /* shown by its raised claws */ }
   embers3(list(embers), (m, e) => { m.position.set(X(e.x), Y(e.y), 0); m.children[0].rotation.set(now * 3 + e.x, 0, now * 5); }); waves3(waves.filter(w => !w.own && seen(w.x)), (m, w) => { m.position.set(X(w.x), low(w.x), 0); m.scale.set(w.d, 0.85 + Math.sin(now * 30) * 0.15, 1); });
   burning(list(flames.filter(f => !(f.wait > 0))), (m, f) => { m.position.set(X(f.x), low(f.x), 0.2); m.scale.setScalar(Math.min(1, f.t * 2) * 1.15); }); own3.things?.(dt, now); fireballs(list(rocks.filter(r => r.fire && !r.own)), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.children[0].rotation.set(now * 6 + r.goal, 0, now * 8); }); rubbleRocks(list(rocks.filter(r => !r.fire && !r.own && !r.seed)), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.rotation.set(now * 5, now * 3, 0); }); targets(rocks.filter(r => !r.unseen), (m, r) => { m.position.set(X(r.goal), Y(standAt(r.goal)) + 0.05, 0); m.scale.setScalar(1 + Math.sin(now * 12) * 0.12); });
-  bags3(list(bags.filter(forMe)), (m, b) => { const u = m.userData, c = RARITY[b.i % 4].color; m.position.set(X(b.x), Y(b.y) + (b.ground ? 0.12 + (still ? 0 : Math.sin(now * 2 + b.x) * 0.06) : 0), 0.1); const t = icon(b.slot, b.i); if (u.m.material.map !== t) { u.m.material.map = t; u.m.material.needsUpdate = true; } if (!b.warm) { b.warm = true; warm(b.slot, b.i, SLOTS.map(s => run.gear[s] ?? -1)); } u.h.material.color.set(c); u.b.material.uniforms.c.value.set(c); u.b.visible = b.ground; m.scale.setScalar(clamp01((TUNE.bagLife - b.age) / 1.5) || 0.001); });
+  bags3(list(bags.filter(forMe)), (m, b) => { const u = m.userData, c = RARITY[b.i % 4].color; m.position.set(X(b.x), Y(b.y) + (b.ground ? 0.12 + (still ? 0 : Math.sin(now * 2 + b.x) * 0.06) : 0), 0.1); const t = icon(b.slot, b.i); if (u.m.material.map !== t) { u.m.material.map = t; u.m.material.needsUpdate = true; } if (!b.warm) { b.warm = true; warm(b.slot, b.i, SLOTS.map(s => run.gear[s] ?? -1), p.who ? 'aviator' : 'sella'); } u.h.material.color.set(c); u.b.material.uniforms.c.value.set(c); u.b.visible = b.ground; m.scale.setScalar(clamp01((TUNE.bagLife - b.age) / 1.5) || 0.001); });
   let n = 0; for (const c of coins) if (n < 120 && seen(c.x)) { D.position.set(X(c.x), Y(c.y), 0.25 + (rnd(c.x | 0) - 0.5) * 0.5); D.rotation.set(0, c.age * 5, 0); D.scale.setScalar(1); D.updateMatrix(); coins3.setMatrixAt(n++, D.matrix); } coins3.count = n; coins3.instanceMatrix.needsUpdate = true;
   let a = 0, g = 0; for (const b of bits) { if (b.text) continue; b.z ??= (Math.random() - 0.5) * 0.8; b.vz ??= (Math.random() - 0.5) * 3.4; b.z += b.vz * dt; D.position.set(X(b.x), Math.max(low(b.x) + 0.03, Y(b.y)), b.z); D.rotation.set(b.life * 7 + b.z * 9, b.life * 5, b.z * 5);
     if (b.glass) { if (g < 400) { D.scale.setScalar(b.r * 0.045 * Math.min(1, b.life * 3)); D.updateMatrix(); glassy.setMatrixAt(g, D.matrix); glassy.setColorAt(g++, Cc.set(b.c).multiplyScalar(1.5)); } } else if (a < 700) { D.scale.setScalar(b.r * 0.04 * Math.min(1, b.life * 5)); D.updateMatrix(); sparks.setMatrixAt(a, D.matrix); sparks.setColorAt(a++, Cc.set(b.c).multiplyScalar(1.4)); } }
@@ -356,7 +356,7 @@ const nearestTo = x => builders().sort((a, b) => Math.abs(a.x - x) - Math.abs(b.
 // The drawn look of everyone: two clear steps of light, and a thin line round them that fits the distance.
 function drawnLight() {
   camera.updateMatrixWorld(); const one = (a, up, high) => { if (a?.lit && a.root.visible && a.root.parent?.visible !== false) a.lit(camera, renderer, V.copy(a.root.position).setY(a.root.position.y + up), hourNow, high); };
-  elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); if (second.on) one(second.hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
+  elf3?.lit(camera, renderer, hourNow); one(hero, 0.9); if (second.on || second.lone) one(second.hero, 0.9); own3.lit?.(one); for (const f of chestFigures) one(f, 0.4, 1); for (const a of actors.values()) one(a, 0.9); for (const b of balls) one(b, 0.1); eye3?.lit(camera, renderer, hourNow); siege3.lit(camera, renderer, hourNow, V); ways3.lit(camera, renderer, hourNow, V);
 }
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
 // A phone (not a tablet): drawing fewer points hardly made it faster on Arnaud's iPhone (26 December 2026), it only looked coarse. So it saves on the mirror, shadows and grass, and stays sharp. Three steps, 0 to 2.
@@ -393,7 +393,7 @@ export function draw3(dt, showTitle) {
   const free = eye.close > 0.01 || guide || intro.on || state !== 'play', half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, sees = z => (camera.position.z - z) * half; span = free ? 46 : Math.min(46, sees(-6) + 9); W.sees = free ? null : sees;
   W.graze(focus.x, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); if (frameNo % 20 === 1 || Math.abs(focus.x - seenAt) > 1.5 || free !== wasFree) { W.update(seenAt = focus.x, x => x / S < STONE_TO + 40 && inside(x / S, 30), quality3.near, quality3.coarse, eye.close, more3()); wasFree = free; W.stand(focus.x, free ? 1e4 : sees(-17) + 16); W.lay(focus.x, free ? 1e4 : sees(-150) + 6); } W.motes.material.uniforms.high.value = canvas.height; areas3?.update(focus.x, canvas.height, quality3.coarse, 1 - clamp01(clock.light * 0.6), more3()); areas3?.thaw?.(OWN.warm?.() || 0); areas3?.tear(null, dt); for (const a of actors.values()) a.used = false;
   if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
-  own3.end?.(dt, now, hero);
+  own3.end?.(dt, now, second.lone || hero);
   light(Math.max(clock.light, skyPath(dt))); own3.late?.(dt, now); W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8); 
   elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } screen.render(scene, camera); own3.unstage?.();
 }

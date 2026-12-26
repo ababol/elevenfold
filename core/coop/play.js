@@ -23,7 +23,7 @@ export function createCoop({menu, begun, over, alone, resume}) {
   const close = () => { shown = ''; if (menu.mode) menu.close(); };
   const LEAVE = ['Leave the game', () => leave()], BACK = ['Back', () => cancel()];
   function open() { // from the menu's own entry, on the title screen or in a paused game, or by an invited friend's link
-    if (mode === 'waiting') return invite(); if (invited() && !alone_()) return card('invited', 'Your friend invited you', 'You play in their garden, each on your own screen.', [['Join the game', () => connect(invited())], ['Play alone', () => { history.replaceState(null, '', location.pathname + location.search); menu.show('main'); }]], '', () => menu.show('main'));
+    window.fetchSecond?.(); if (mode === 'waiting') return invite(); if (invited() && !alone_()) return card('invited', 'Your friend invited you', 'You play in their garden, each on your own screen.', [['Join the game', () => connect(invited())], ['Play alone', () => { history.replaceState(null, '', location.pathname + location.search); menu.show('main'); }]], '', () => menu.show('main'));
     const list = [['Invite a friend', () => connect('')], BACK]; if (!fingers()) list.splice(1, 0, ['Same keyboard', () => oneKeyboard()]);
     card('start', 'Play as two', `If one of you falls, the other stands beside them and holds ${key('KeyE')}. You lose when both are down, or when the town falls.${alone_() ? ' Your friend steps into the game as it is now.' : ''}`, list, '', cancel);
   }
