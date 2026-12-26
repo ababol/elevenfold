@@ -60,7 +60,7 @@ let all3 = null; export const prepareTitle = () => all3?.run(breath); // the tit
 // The boss is made when the player first comes near it, some of its later parts after that: a stop of up to 0.2 s. On a computer the level is shown the place of the boss during the title screen and makes it then. What belongs only to a later part of the fight: own3.ahead(hero) makes it, and may give a list of functions for what is left to do, one for each picture.
 const aside = []; function atBoss(work) {
   const x = focus.x, was = new Map(scene.children.map(o => [o, o.visible])), target = renderer.getRenderTarget(), lamps = [sun, sky, ...lights, ...moreLights]; let out; scene.traverse(o => { if (o.isLight && o.visible !== lamps.includes(o)) { was.set(o, o.visible); o.visible = !o.visible; } }); // the lamps of the game, not those of the title screen: they are part of every drawing program, and so is the picture it draws into
-  focus.x = X(boss.x); renderer.setRenderTarget(screen.main); try { out = work(); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } renderer.setRenderTarget(target); focus.x = x; views.fresh = views.snap = true;
+  focus.x = X(boss.x); renderer.setRenderTarget(screen.main); try { out = work(); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } renderer.setRenderTarget(target); focus.x = x; views.fresh = true;
   for (const o of scene.children) if (!was.has(o) && o.visible && opening) { o.visible = false; aside.push(o); } for (const [o, seen] of was) o.visible = seen; return out; // the title screen has the scene for itself until it ends
 }
 // Waits for the next picture. When the graphics chip needed longer for the last ones, it waits twice as long as that too, so that the title screen still moves well meanwhile.
