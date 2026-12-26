@@ -56,7 +56,9 @@ function stepLantern(dt) {
 /* ---------- 3: the Living Ink. Its body moves like the first shape (stepBoss in whisker.js); only what it attacks with is new ---------- */
 function paintWave(i) { const b = boss; waves.push({x: b.x + b.face * 60, from: b.x, d: b.face, own: true, ink: true, fast: TUNE.boss.inkSpeed, tall: i === 1 ? 30 : 0}); if (!calm) shake = 3; burst(b.x + b.face * 60, 300, ['#14121c', '#3a3f5c', '#c9a24a'], 12, 130); }
 function flyStroke(i) { const b = boss; strokes.push({x: b.x + b.face * 52, y: GROUND_Y - (i % 2 ? 58 : 20), d: b.face, from: b.x}); }
-function stepStrokes(dt) { for (const s of strokes) { s.x += s.d * TUNE.boss.boltSpeed * dt; if (Math.abs(s.x - p.x) < 13 && Math.abs(s.y - (p.y - 18)) < 24) { if (p.catching > 0) { window.feel?.('parry'); p.catching = 0; s.gone = true; sfx.caught(); hit(0.06, 2); say(p.x, p.y - 50, 'Parry!', '#ffd766'); } else if (hurtPlayer(s.x)) s.gone = true; } if (Math.abs(s.x - s.from) > 560) s.gone = true; } strokes = strokes.filter(s => !s.gone); }
+function stepStrokes(dt) {
+  if (boss.mode === 'fallen') { if (dt && boss.crumble < 3.4) strokes.length = 0; return; }
+  for (const s of strokes) { s.x += s.d * TUNE.boss.boltSpeed * dt; if (Math.abs(s.x - p.x) < 13 && Math.abs(s.y - (p.y - 18)) < 24) { if (p.catching > 0) { window.feel?.('parry'); p.catching = 0; s.gone = true; sfx.caught(); hit(0.06, 2); say(p.x, p.y - 50, 'Parry!', '#ffd766'); } else if (hurtPlayer(s.x)) s.gone = true; } if (Math.abs(s.x - s.from) > 560) s.gone = true; } strokes = strokes.filter(s => !s.gone); }
 function stepInk(dt, set, idle, look) { // true: this move was one of its own
   const T = TUNE.boss, b = boss;
   if (b.mode === 'pour') {
