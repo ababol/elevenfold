@@ -101,21 +101,29 @@ addEventListener('blur', leave); document.addEventListener('visibilitychange', (
 /* ---------- running, and a simpler picture on slower computers ---------- */
 let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
-const SLOW = PHONE ? 0.037 : 0.0235, GOOD = PHONE ? 0.0345 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: 8, rest: 0};
+// Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: 8, rest: 0};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
-  pace.list.push(dt); pace.sum += dt; if (pace.sum < 1.5) return; const m = pace.list.sort((a, b) => a - b)[pace.list.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
+  pace.list.push(dt); pace.sum += dt; if (pace.sum < (PHONE ? 0.8 : 1.5)) return; /* a warm phone slows down within 3 s */ const L = pace.list.sort((a, b) => a - b), k = L.length >> 3, m = PHONE ? L.slice(k, -k || undefined).reduce((a, b) => a + b, 0) / (L.length - 2 * k) /* a screen shows a picture after 17 or 33 ms: the middle one alone says nothing */ : L[L.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
+  if (PHONE) return followPhone(m, span);
   if (m > SLOW) {
     if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } pace.good = 0; if (pace.rest > 0) return;
-    if (PHONE) { if (quality.level < quality.most) to(quality.level + 1); return; } // its simplest picture is still sharp, so it stays there until there is time to spare
     if (pace.from === null) { pace.from = quality.level; pace.was = m; }
     if (quality.level < 3) return to(quality.level + 1); if (m > pace.was * 0.85 && pace.from < 3) { to(pace.from); pace.rest = 120; } pace.from = null; // simpler didn't help, so the picture isn't what is slow (a computer that saves power shows 30 a second, whatever we draw): back to the fine one
   } else { pace.from = null; pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && quality.level > 0) { to(quality.level - 1); pace.raised = true; } }
 }
-const CAP = window.cap = PHONE ? 30 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
+// Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. Going up again is a trial: if it fails within 6 s, the next one waits twice as long.
+function followPhone(m, span) {
+  const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
+  if (quality.steady) { pace.good = m < 0.0345 ? pace.good + span : 0; if (pace.good >= Math.max(15, pace.need)) { to(quality.most); pace.raised = true; } return; }
+  if (m > SLOW) { if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } to(m > 0.045 ? last : m > 0.028 ? Math.min(last, step + 2) : step + 1); return; }
+  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
+}
+window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
 function frame(t) {
-  requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (CAP && t - last < 1000 / CAP - 6) return; const begun = performance.now(); window.painted++;
+  requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (window.cap && t - last < 1000 / window.cap - 6) return; const begun = performance.now(); window.painted++;
   const dt = (t - last) / 1000; last = t; owed = Math.min(owed + dt, 0.1);
   if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
   hear(dt);
