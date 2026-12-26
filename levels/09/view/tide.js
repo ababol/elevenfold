@@ -7,6 +7,7 @@ import {X, S, clamp01, lerp, smooth, rnd} from './kit.js';
 import {shared} from './mat.js';
 import {halo} from './magnets.js';
 import {storm, WORKS} from './areas.js';
+import {lastBloom, foundry} from './change.js';
 import {FAN} from './hand-rig.js';
 import {rig, sample, blend, rest} from './bloom-rig.js';
 let CLIPS = null; fetch('moves/bloom-moves.json').then(r => r.json()).then(c => { CLIPS = c; }); // the moves of the flower, animated by Astra
@@ -74,36 +75,39 @@ function bloomMove(f, b) {
     case 'bud': return part('bud', 'fold', 1 - b.t / W.budWind); case 'budUp': return part('bud', 'rise', 1 - b.t / W.budUp); case 'budFall': return since('bud', 'drop'); case 'budLow': return part('bud', 'low', 1 - b.t / W.budLow);
     case 'tear': return b.thrown ? since('tear', 'cut') : part('tear', 'wind', 1 - b.t / W.tearWind);
     case 'saws': return b.thrown ? part('saws', 'throw', 1 - b.t / W.sawEvery) : part('saws', 'wind', 1 - b.t / W.sawsWind);
-    case 'open': return since('open', 'settle'); case 'jam': return {...since('strain', 'strain'), t: f.age / len('strain', 'strain') % 1};
+    case 'open': return since('open', 'settle'); case 'jam': return {...since('strain', 'strain'), t: (TUNE.boss.jam[2] + .5 - b.t) / len('strain', 'strain') % 1};
     case 'idle': { const a = AFTER[f.was]; return a && f.age < len(...a) ? since(...a) : null; }
   } return null;
 }
-function makeBloom(scene) {
+function makeBloom(scene, works) {
   const f = flat(figure('iron-bloom'), M['iron-bloom'].solid), J = f.J, seed = halo('#ffb12f', 5), heart = halo('#38e6b0', 8), at = {x: J.needle.position.x, y: J.needle.position.y}, rib = [1, 2, 3, 4].map(i => J['cage' + i]); f.spin = 0; f.seed = seed; f.halo = heart; f.pose3 = rig(T, f.root, J); f.C = f.from = rest(); f.mix = 1; f.age = 0; f.side = 1; f.turned = 0; f.t = 0; f.tip = new T.Vector3();
   seed.position.set(0, 0, 1.6); heart.position.set(0, 0, -1.2); f.root.add(seed, heart); scene.add(f.root);
+  f.finish = lastBloom(f, rib, RIBS, works);
   f.pose = (b, now, dt) => {
     if (f.owner !== b || f.mode === 'rise') {
       f.key = 'rest'; f.mode = f.was = null; f.spin = f.turned = 0; f.side = p.x > b.x ? -1 : 1;
       f.mix = 1; f.owner = b;
       f.C = f.from = rest();
     }
-    f.root.visible = b.flower > 0.02; if (!f.root.visible) return; const fell = b.mode === 'fallen' ? smooth(b.fell, b.fell * 0.35, b.crumble) : 0, k = smooth(0, 0.85, b.flower), low = ['aim', 'stab', 'stuck'].includes(b.mode);
+    f.root.visible = b.flower > 0.02; if (!f.root.visible) return; const k = smooth(0, 0.85, b.flower), low = ['aim', 'stab', 'stuck'].includes(b.mode);
     if (b.mode !== f.mode) { f.was = f.mode; f.mode = b.mode; f.age = 0; } let m = CLIPS && bloomMove(f, b); const key = m ? m.clip + m.n : 'rest'; const fresh = key !== f.key; if (fresh) { f.key = key; f.from = f.C; f.mix = 0; f.age = 0; m = CLIPS && bloomMove(f, b); } else f.age += dt; f.mix = min(1, f.mix + dt / (m ? 0.08 : 0.35));
     const C = m ? sample(CLIPS[m.clip], m.n, m.t, m.clip === 'strain' ? sample(CLIPS.open, 0, 1) : undefined) : rest(); 
     if (fresh) f.turned = Math.round((f.from.ring - C.ring) / 360) * 360; else if (m?.clip === 'saws' && m.t < f.t) f.turned += 360; f.t = m ? m.t : 0; C.ring += f.turned; // the rings go on from where they are and never wind back
     if (m && (m.clip === 'open' || m.clip === 'strain')) C.y = C.y * (TIDE.hover - TIDE.low) * S / 2.21 + (TIDE.hover - b.hover) * S; // the magnet drags it down as far as the rules say, so the amber heart is where an arrow hits it
     if (!m) { C.tilt = 3 * sin(now * 0.8); C.p.forEach((q, i) => { const s = sin(now * 1.5 - i * 1.25); q.a = 4 * s; q.b = 2.4 * s; }); } // between its blows it breathes
-    const P = f.C = blend(f.from, C, f.mix * f.mix * (3 - 2 * f.mix)); const side = p.x > b.x ? -1 : 1; f.side += (side - f.side) * (1 - exp(-dt * 9)); f.spin += dt * (fell || b.mode === 'saws' ? 0 : b.jam ? 0.1 : 0.55) / D;
-    f.pose3({...P, x: X(b.x) + P.x * f.side + (b.flash > 0.2 ? sin(now * 60) * 0.1 : 0), tilt: P.tilt * f.side, ring: P.ring + f.spin, p: fell ? P.p.map(q => ({a: lerp(q.a, -12, fell), b: q.b * (1 - fell)})) : P.p}, (b.hover + b.lift) * S + (low || /^bud/.test(b.mode) ? 0 : sin(now * 1.3) * 0.12));
-    const R = f.root; if (fell) { R.position.y = lerp(R.position.y, 0.35, fell); R.position.z = lerp(R.position.z, 0.2, fell); R.rotation.set(lerp(R.rotation.x, -1.45, fell), 0, R.rotation.z * (1 - fell)); }
-    rib.forEach((r, i) => r.quaternion.setFromAxisAngle(RIBS[i], -83 * D * max(b.eyes, fell))); J['cage-gear'].rotation.z = 19.77 * D * b.eyes;
+    const P = f.C = blend(f.from, C, f.mix * f.mix * (3 - 2 * f.mix));
+    f.side = b.look; f.spin = b.rotor / D;
+    const ring = b.mode === 'jam' ? P.ring - f.turned + 360*b.winds : P.ring;
+    f.pose3({...P, x: X(b.x) + P.x * f.side + (b.flash > 0.2 ? sin(now * 60) * 0.1 : 0), tilt: P.tilt * f.side, ring: ring + f.spin}, (b.hover + b.lift) * S + (low || /^bud/.test(b.mode) ? 0 : sin(now * 1.3) * 0.12));
+    const R = f.root;
+    rib.forEach((r, i) => r.quaternion.setFromAxisAngle(RIBS[i], -83 * D * b.eyes)); J['cage-gear'].rotation.z = 19.77 * D * b.eyes;
     J.drift3.rotation.z = now * 0.4; for (const [i, n] of [1, 2, 4].entries()) J['drift' + n].rotation.z = 0.1 * sin(now * 0.7 + i * 2);
-    for (const n of ['ring-gears', 'ring-blades', 'drift1', 'drift2', 'drift3', 'drift4']) J[n].scale.setScalar(max(0.001, 1 - fell));
+    for (const n of ['ring-gears', 'ring-blades', 'drift1', 'drift2', 'drift3', 'drift4']) J[n].scale.setScalar(1);
     // the needle: idle it swings slowly like a compass (rules/tide.js); it takes aim, draws back, and shoots out
     // while it aims and strikes, the needle points from wherever the flower has flown to the place on the road that the rules hit
     let aim = -b.needle, far = 0; if (low) { const down = sin(b.needle), len = b.locked ? b.far : down > 0.12 ? min(400, (b.hover + b.lift) / down) : 400; f.tip.set(X(b.x + cos(b.needle) * len), (b.hover + b.lift - down * len) * S, R.position.z); R.updateMatrixWorld(); J.needle.parent.worldToLocal(f.tip); aim = Math.atan2(f.tip.y - at.y, f.tip.x - at.x); far = Math.hypot(f.tip.x - at.x, f.tip.y - at.y); }
-    const shake = b.mode === 'aim' && !b.locked ? sin(now * 34) * 0.035 : 0, back = -P.back, fold = max(0, min(1, P.p[0].a / 50)) * (low ? 0 : 1), out = low ? lerp(back, max(0, far - 5.9), b.reach) : 0, c = cos(aim), s = sin(aim); J.needle.rotation.z = aim + shake - 206 * D; J.needle.position.set(at.x + c * out, at.y + s * out, 0); storm.from = low ? J.needle.getWorldPosition(f.from3 ||= new T.Vector3()) : null; J.needle.scale.setScalar(max(0.001, (1 - fold) * (1 - fell) * (low ? 0.92 : 0.8)));
-    const glow = max(b.eyes, 0) * (1 - fell * 0.6); seed.material.opacity = 0.08 + 0.85 * glow; seed.scale.setScalar(2.4 + 3.4 * glow); heart.material.opacity = 0.22 * k * (1 - fell);
+    const shake = b.mode === 'aim' && !b.locked ? sin(now * 34) * 0.035 : 0, back = -P.back, fold = max(0, min(1, P.p[0].a / 50)) * (low ? 0 : 1), out = low ? lerp(back, max(0, far - 5.9), b.reach) : 0, c = cos(aim), s = sin(aim); J.needle.rotation.z = aim + shake - 206 * D; J.needle.position.set(at.x + c * out, at.y + s * out, 0); storm.from = low ? J.needle.getWorldPosition(f.from3 ||= new T.Vector3()) : null; J.needle.scale.setScalar(max(0.001, (1 - fold) * (low ? 0.92 : 0.8)));
+    const glow = max(b.eyes, 0); seed.material.opacity = 0.08 + 0.85 * glow; seed.scale.setScalar(2.4 + 3.4 * glow); heart.material.opacity = 0.22 * k;
     f.hot.value = ['bud', 'budUp', 'budFall', 'aim', 'tear'].includes(b.mode) ? 1 : 0; f.hurt.value = bossHurt() * 0.8; f.flash.w = b.flash > 0 ? 0.5 : 0;
   }; return f;
 }
@@ -113,7 +117,7 @@ const sheetMat = () => new T.ShaderMaterial({transparent: true, depthWrite: fals
   fragmentShader: 'varying vec2 u;uniform float uTime,k,on,n;void main(){float x=abs(u.x-.5)*2.,e=1.-x*x,fold=.6+.4*sin(u.x*26.+sin(u.y*5.+uTime*2.)*2.+n);float thin=(1.-smoothstep(.0,.16,x))*.45*k*(1.-on)*smoothstep(1.,.2,u.y);vec3 c=mix(vec3(.10,1.,.5),vec3(.45,.35,1.4),u.y);gl_FragColor=vec4(c*(thin+on*(e*fold*1.5+pow(e,6.)*1.8)*(1.-smoothstep(.55,1.,u.y))),1.);}'});
 
 export function makeWild(scene, crowd, storm3, marks) {
-  const wheels = marks.filter(m => m.near && m.x > 236).map(m => ({g: m.g, y: m.g.position.y})); // the near wheels of its land sink out of sight for the flower, or it could not be read in front of them
+  const works = foundry(marks);
   let change = null, bloom = null, coat = null, beds = null, streams = null, decks = null; const flashes = [], struck = new WeakSet(); // struck: strips of light that have come down
   const spikes3 = crowd(() => { const g = new T.Group(), put = {}; for (const k of ['low', 'mid', 'tall']) { const n = 'spikes-' + k; split('tide-spikes', n, n); const m = still(n, 0, {solid: ink()}); g.add(m); put[k] = m; } const pool = new T.Mesh(new T.SphereGeometry(1, 20, 10), ink()); pool.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(pool.geometry.attributes.position.count * 3), 3)); g.add(pool); g.userData = {put, pool}; return g; }, 18);
   const crest3 = crowd(() => { split('tide-spikes', 'crest', 'tide-crest'); const g = new T.Group(); g.add(still('tide-crest', 0, {solid: ink()})); return g; }, 3);
@@ -124,23 +128,25 @@ export function makeWild(scene, crowd, storm3, marks) {
     decks = DECKS.map((d, i) => { const g = still(['ledge-b', 'ledge-a'][i % 2]); g.visible = false; scene.add(g); const box = new T.Box3().setFromObject(g); g.userData.k = d.w * S / (box.max.x - box.min.x); g.userData.mid = (box.min.x + box.max.x) / 2; g.userData.top = box.max.y; g.scale.setScalar(g.userData.k); return g; });
   }
   return {get bloom() { return bloom; }, get coat() { return coat; }, update(dt, now, golem, hide) { const b = boss; storm.tide = smooth(0, 1, b.tide); storm.bloom = smooth(0, 1, b.storm);
-    for (const w of wheels) w.g.position.y = w.y - 34 * smooth(0, 1, b.storm);
-    if (!wildReady()) return; if (!beds) place(); bloom ||= makeBloom(scene); if (golem) coat ||= makeCoat(golem);
+    works.pose(b);
+    if (!wildReady()) return; if (!beds) place(); bloom ||= makeBloom(scene, works); if (golem) coat ||= makeCoat(golem);
     if (golem) change ||= opening(golem, bloom);
     const rising = b.mode === 'rise' && change;
+    if (b.mode !== 'fallen') bloom.finish(null);
     if (rising) change(b, now);
     else {
       if (change) change(null);
-      bloom.pose(b, now, dt);
+      if (b.mode === 'fallen') bloom.finish(b, now, CLIPS);
+      else bloom.pose(b, now, dt);
       if (golem) {
-        const gone = b.phase === 3;
+        const gone = b.phase === 3 || b.mode === 'fallen';
         golem.H.rig.visible = golem.seed.visible = !gone;
         if (gone) golem.A.root.visible = golem.shutter.visible = golem.spark.visible = false;
       }
     }
     if (coat) { coat.pose(b); coat.behind.value.copy(golem.behind.value); coat.hurt.value = 0; coat.flash.w = golem.flash.w; }
-    bloom.behind.value.copy(hide);
-    if (golem && golem.root.visible && b.phase === 3) {
+    works.depth(bloom.behind.value.copy(hide), b);
+    if (golem && golem.root.visible && b.phase === 3 && b.mode !== 'fallen') {
       // The old point light used to ride inside the shrunken hand.
       // Carry it to the same place without scaling the rig.
       const k = rising ? smooth(2.2,4.24,TIDE.rise-b.t) : 1;

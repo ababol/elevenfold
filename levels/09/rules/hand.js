@@ -38,9 +38,11 @@ function hitCore() {
   b.hits = 0; waves = []; rocks = []; snips = []; unjam(); if (b.phase === 3) return bossFalls();
   b.phase++; b.arm = b.phase < 3; b.lostAt = b.x; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.mode = 'roar'; b.t = 1.4; b.turn = 0; sfx.horn(); say(b.x, b.y - 230, b.phase === 2 ? 'It is angry!' : 'Its cuff opens and shuts now!', '#ffcb71');
 }
-function bossFalls() { // it falls flat on its back and lies there as the bridge to the stairs
-  const b = boss; window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.crumble = b.fell = 3; snips = [];
-  const x = clamp(p.x + 170, FIGHT.from + 40, WORLD.max - 150); gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false};
+function bossFalls() { // The bloom becomes the gate where the last arrow struck.
+  const b = boss; window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; b.lastStrain = b.mode === 'jam' ? TUNE.boss.jam[2] + .5 - b.t : -1;
+  b.iris = b.eyes; b.aperture = b.bloom; b.lostAt = b.x;
+  b.mode = 'fallen'; b.crumble = b.fell = TIDE.fall; snips = [];
+  const x = clamp(b.x, FIGHT.from + 40, WORLD.max - 150); gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false};
   buildLand(); chestLoot({x: x - 130, y: 180, q: BEST}); dropCoins(x - 100, 190, 12); if (!calm) shake = 9;
 }
 // It settles behind the magnet that is best for you: its wrist gears lie where a bent arrow lands.
@@ -57,14 +59,22 @@ function slam() { // it lands on its fist, and a wave runs off to both sides
   b.lift = 0; b.slammed = 0.3; b.mode = 'idle'; b.t = T.gap[i] + 0.4; if (!calm) shake = 8; sfx.wall(); burst(b.x, GROUND_Y - 4, ['#ffd766', '#fff', '#c98d45'], 22, 190); for (const d of [-1, 1]) waves.push({x: b.x + d * 34, from: b.x, d, own: true}); window.feel?.('slam'); each(() => { if (Math.abs(p.x - b.x) < 44 && p.y > GROUND_Y - 90 && p.dodge <= 0) hurtPlayer(b.x); });
 }
 function rollCogs(n) { const b = boss; waves.push({x: b.x + b.side * 90, from: b.x, d: b.side, cog: true, own: true, n}); if (near(b.x)) tone(130, 60, 0.2, 'sawtooth', 0.08); }
+function enterWorksGate() { if (state === 'play') climbOut(); }
 function stepBoss(dt) {
   const T = TUNE.boss, b = boss, i = b.phase - 1; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.vx = 0; b.slammed = Math.max(0, b.slammed - dt);
   if (!b.jam) b.spin += dt * (b.mode === 'open' ? 1.5 : 0.7); b.open = toward(b.open, ['open', 'jam', 'roar'].includes(b.mode) || b.mode === 'swatWarn' ? 1 : b.mode === 'fallen' ? 0.6 : 0.15, dt * 3.2); b.bloom = toward(b.bloom, b.jam || b.mode === 'fallen' ? 1 : 0, dt * 6);
   if (!['swatWarn', 'swat', 'swatLow'].includes(b.mode)) b.swat = toward(b.swat, 0, dt * 1.7); // -0.2: drawn back, 1: flat on the road
   if (b.mode === 'roam') { b.sweep = 0; return; } // it sleeps where it lies until the Eye wakes it
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); b.lift = toward(b.lift, 0, 300 * dt); b.x = toward(b.x, gate.x, 200 * dt); if (!b.crumble) gate.open = true; if (b.crumble > 0.4 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.5) * 120, GROUND_Y - Math.random() * 120, ['#ffb12f', '#ffd766', '#fff'], 4, 90);
-    climbOut(); return;
+    if (!gate.open) {
+      b.crumble = Math.max(0, b.crumble - dt);
+      const k = clamp((b.fell - b.crumble) / 1.1, 0, 1);
+      b.x = b.lostAt + (gate.x - b.lostAt) * k*k*(3-2*k);
+      if (!b.crumble) gate.open = true;
+    }
+    // Either player can enter, even if the other has the boss's attention.
+    if (gate.open) each(enterWorksGate);
+    return;
   }
   b.away = Math.abs(p.x - PALMS[1]) > 860 ? b.away + dt : 0; if (b.away > T.losesYou) { unjam(); say(p.x, p.y - 60, 'The Pruning Hand lost sight of you'); return calmBoss(); }
   if ((b.call -= dt) <= 0) { b.call = T.calls[i]; for (let n = 0; n < 2 && mobs.filter(m => Math.abs(m.x - p.x) < 900).length < T.guards[i]; n++) { spawnMob(pick([['cog'], ['cog', 'bat'], ['cog', 'bat', 'rat']][i]), clamp(p.x + (n ? -380 : 380), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#ffb12f'], 14, 110); } }
