@@ -42,7 +42,7 @@ html[data-title=a1] .sheet .back:focus-visible{outline:0;text-decoration:underli
 html[data-title=a1] .sheet .back::before{content:"";display:inline-block;width:.52em;height:.52em;transform:rotate(45deg);border:solid currentColor;border-width:0 0 .11em .11em;vertical-align:.06em;margin-right:.45em}
 html[data-title=a1] .sheet dd{text-wrap:balance}
 @media(min-aspect-ratio:2/1){
-  html[data-title=a1] #menu{--top:10vh;--left:max(9.4vw,64px);--width:64.8vh;--gap:3.3em;font-size:3.75vh}
+  html[data-title=a1] #menu{--top:8.5vh;--left:max(9.4vw,64px);--width:64.8vh;--gap:3.3em;font-size:3.75vh}
 }
 
 /* The menu stands under the first letter, --gap below the feet of the name
