@@ -1,11 +1,11 @@
 @font-face{font-family:Garden;src:url(figtree-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
 html[data-title=a1] #menu{
-  --paper:#ffedcc;--gold:#ffca73;--axis:31.5%;--top:18.75vh;--width:52vw;
+  --paper:#ffedcc;--gold:#ffca73;--axis:31.5%;--top:10vh;--left:5.5vw;--width:33.4vw;--gap:2.7em;
   font:700 clamp(21px,2.1vw,40px)/1.16 Garden,sans-serif;
   color:var(--paper);transition:opacity .18s
 }
 html[data-title=a1] #menu[data-leaving]{opacity:0}
-html[data-title=a1] .logo{width:var(--width);left:var(--axis);transform:translateX(-50%);top:var(--top)}
+html[data-title=a1] .logo{width:var(--width);left:var(--left);top:var(--top);filter:drop-shadow(0 2px 6px #04143980)}
 html[data-title=a1] .logo svg{display:block;width:100%}
 html[data-title=a1] .view:is([data-view=start],[data-view=main]){
   left:var(--axis);transform:translateX(-50%);right:auto;bottom:auto;
@@ -34,7 +34,7 @@ html[data-title=a1] .elsewhere{font:700 16px/1.4 "Nunito Sans",system-ui,sans-se
 html[data-title=a1] .kept{font:700 16px/1.4 "Nunito Sans",system-ui,sans-serif;max-width:24em;margin:.9em 0 0;text-align:center;text-wrap:balance;color:#c9d6f2}
 html[data-title=a1] .note{font-size:16px;max-width:16em;text-align:center}
 @media(max-aspect-ratio:6/5){
-  html[data-title=a1] #menu{--axis:50%;--top:6vh;--width:min(84vw,80vh)}
+  html[data-title=a1] #menu{--axis:50%;--top:9.5vh;--left:max(13vw,50px);--width:min(58.5vw,50vh);--gap:2.4em}
   html[data-title=a1] #menu[data-mode=title] .view:is([data-view=start],[data-view=main]){font-size:clamp(22px,3.45vw,32px)}
   html[data-title=a1] .view[data-view=commands]{background:#031437ed;align-items:center}
 }
@@ -42,15 +42,15 @@ html[data-title=a1] .sheet .back:focus-visible{outline:0;text-decoration:underli
 html[data-title=a1] .sheet .back::before{content:"";display:inline-block;width:.52em;height:.52em;transform:rotate(45deg);border:solid currentColor;border-width:0 0 .11em .11em;vertical-align:.06em;margin-right:.45em}
 html[data-title=a1] .sheet dd{text-wrap:balance}
 @media(min-aspect-ratio:2/1){
-  html[data-title=a1] #menu{--width:96vh;font-size:3.75vh}
+  html[data-title=a1] #menu{--top:10vh;--left:max(9.4vw,64px);--width:64.8vh;--gap:3.3em;font-size:3.75vh}
 }
 
-/* With 103 units of ink in a 692-unit word, put the first cap
-   half a cap height below the baseline. Allow for the hit area. */
+/* The menu stands under the first letter, --gap below the feet of the name
+   (the name is 106 high and 723 wide). Allow for the hit area. */
 html[data-title=a1] #menu[data-mode=title] .view:is([data-view=start],[data-view=main]){
   --row:max(46px,6.1vh);
-  top:calc(var(--top) + var(--width)*.225 + .35em - var(--row)*.5);
-  left:max(calc(25px + 1.17em),calc(var(--axis) - var(--width)*.5));
+  top:calc(var(--top) + var(--width)*.147 + var(--gap) + .35em - var(--row)*.5);
+  left:var(--left);
   transform:none;align-items:flex-start
 }
 html[data-title=a1] #menu[data-mode=title] .start{min-height:var(--row)}
