@@ -104,12 +104,12 @@ function enemyLives() {
   for (const m of mobs) { if (m.hang) continue; /* asleep under a branch */ const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
   for (const [m, b] of lives) {
     if (!mobs.includes(m) && (b.gone += dt || 0.001) > 0.3 || m.hp > 0 && !mobs.includes(m)) { lives.delete(m); continue; } // a beaten enemy's bar empties before it goes
-    const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: 13 + m.max * 2.8});
+    const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: m.elite ? 84 : 13 + m.max * 2.8});
   }
   bars.sort((a, b) => a.x - b.x); // side by side enemies: the next bar moves up instead of covering its neighbour
   bars.forEach((o, i) => {
     let row = 0; while (row < 4 && bars.slice(Math.max(0, i - 8), i).some(n => n.x + n.w / 2 + 3 > o.x - o.w / 2 && Math.abs(n.goal - (o.y - row * 7)) < 6)) row++;
-    o.goal = o.y - row * 7; o.b.up += (row * 7 - o.b.up) * (1 - Math.exp(-dt * 12)); lifeBar(o.x, o.y - o.b.up, o.w, 3.4, o.m.max, o.life, o.b.was, 1 - o.b.gone / 0.3);
+    o.goal = o.y - row * 7; o.b.up += (row * 7 - o.b.up) * (1 - Math.exp(-dt * 12)); lifeBar(o.x, o.y - o.b.up, o.w, o.m.elite ? 5.5 : 3.4, o.m.elite ? 10 : o.m.max, o.life, o.b.was, 1 - o.b.gone / 0.3);
   });
 }
 let bossWas = 1;

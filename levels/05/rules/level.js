@@ -39,6 +39,7 @@ Object.assign(TUNE, {riftHp: [2, 2]});
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 5, id: 'tide', name: 'Pearl Lowlands', boss: 'the Net Kraken',
+  elite: {special: 'volley', like: 'turtle'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
   hits: [2, 2, 2],
   dry: true, // nobody fishes: the sea is where the monsters come from
   way: 'Walk up to the pearl gate', wake: 'Wake the Net Kraken with the Eye', done: 'The sixth floor of the castle comes next.', leaving: ['The pearl gate is open', 'The next floor is waiting'],

@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {MOODS, KEYS, LOOK} from './areas.js';
 import {PHONE} from './mat.js';
-import {keepBackdrop} from './sky.js';
+import {keepBackdrop, redMoon} from './sky.js';
 const C = h => new T.Color(h);
 export const HOURS = LOOK.hours;
 export const SUN = {day: [-0.4, 0.5, 0.6], dusk: [-0.7, 0.35, 0.5], night: [0.42, 0.6, 0.55]};
@@ -26,10 +26,10 @@ export function makeSky(renderer, shared) {
   // The slow part, soft noise, is worked out once and kept as pictures.
   const bake = (w, h, body) => { const rt = new T.WebGLRenderTarget(w, h, {depthBuffer: false, wrapS: T.RepeatWrapping, wrapT: T.MirroredRepeatWrapping, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}), m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;${NOISE}void main(){${body}}`})), sc = new T.Scene(), to = renderer.getRenderTarget(); m.frustumCulled = false; sc.add(m); renderer.setRenderTarget(rt); renderer.render(sc, new T.Camera()); renderer.setRenderTarget(to); m.geometry.dispose(); m.material.dispose(); return rt.texture; };
   const puff = bake(512, 512, `vec2 a=u*6.28318;vec3 q=vec3(cos(a.x),sin(a.x),0.)*1.1+vec3(0.,0.,u.y*3.);float f=fb(q*1.7+fb(q*2.6)*.9),g=fb(q*4.3+20.);gl_FragColor=vec4(smoothstep(.2,.75,f),smoothstep(.2,.8,g),0.,1.);`);
-  const u = {puff: {value: puff}, stars: {value: 1}, glow: {value: 1}, top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, ground: {value: C('#fff')}, pull: {value: new T.Vector2()}};
+  const u = {puff: {value: puff}, stars: {value: 1}, glow: {value: 1}, top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, red: {value: 0}, ground: {value: C('#fff')}, pull: {value: new T.Vector2()}};
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,stars,glow;${SKY_GLSL}
-    void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);if(flat_<.5){vec3 r=normalize(cross(vec3(0.,1.,0.),sunD)),up=cross(sunD,r);vec2 m=vec2(dot(q,r),dot(q,up))/.026;float l=length(m)+(dot(q,sunD)<0.?9.:0.);float bite=smoothstep(.86,.90,length(m-mix(vec2(.40,.24),vec2(2.4,1.),night)));vec3 face=sunC*(1.-.16*night*texture(puff,m*.2+.4).g);c+=face*(1.-smoothstep(.97,1.01,l))*bite*mix(1.5,1.6,night)*glow+sunC*exp(-l*1.3)*.16*glow;}else c=mix(c,ground,smoothstep(.02,-.3,q.y)*.7);gl_FragColor=vec4(c,1.);}`});
+    fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red,stars,glow;${SKY_GLSL}
+    void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);if(flat_<.5){vec3 r=normalize(cross(vec3(0.,1.,0.),sunD)),up=cross(sunD,r);vec2 m=vec2(dot(q,r),dot(q,up))/.026;float l=length(m)+(dot(q,sunD)<0.?9.:0.);float bite=smoothstep(.86,.90,length(m-mix(vec2(.40,.24),vec2(2.4,1.),night)));vec3 face=sunC*(1.-red)*(1.-.16*night*texture(puff,m*.2+.4).g);c+=face*(1.-smoothstep(.97,1.01,l))*bite*mix(1.5,1.6,night)*glow+sunC*exp(-l*1.3)*.16*glow; ${redMoon('smoothstep(.35,.7,texture(puff,m*.2+.4).g)')}}else c=mix(c,ground,smoothstep(.02,-.3,q.y)*.7);gl_FragColor=vec4(c,1.);}`});
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its stars are worked out */ mesh.frustumCulled = false;
   const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = '';
   // now.dir: where the moon stands in the picture. now.light: where its light comes from; the same side and height, but always a little from the front, or everything you see would lie in its own shadow.

@@ -43,6 +43,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 10, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
+  elite: {special: 'quake', like: 'press', own: true}, // the red moon's strong one (core/rules/redmoon.js). own: view/level.js draws its waves along the ground. like: the monster that stands in for it until its own model is approved
   hits: [4, 3, 3],
   way: 'Step into the open book', wake: 'Wake the griffin with the Eye', done: 'The tenth floor of the castle comes next.', leaving: ['The book is open', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Shoot the beak of its shadow twice: the first arrow tears the silk' : boss.phase === 2 ? 'One arrow opens its folded page, the next one hits its beak' : 'Cut a hole in both pages at the height of its lit beak, then shoot through',

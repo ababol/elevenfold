@@ -42,6 +42,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 7, id: 'canyon', name: 'Canyon of Twins', boss: 'The Fossil Eater',
+  elite: {special: 'volley', like: 'crab'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
   hits: [3, 4, 5], // a third less than at first (Arnaud, 2026-12-25). A plain shot into its water body's eye in the second part counts half
   way: 'Walk up to the door in the cliff', wake: 'Wake the Fossil Eater with the Eye', done: 'The seventh floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The canyon lies behind you'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it

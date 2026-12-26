@@ -46,6 +46,12 @@ Optional, each explained where the core asks for it:
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
 
+### The red moon
+
+`core/rules/redmoon.js` and `core/view/redmoon.js`, the same in every level. Closing a portal cuts the day short, the moon of that night is red, a big wave comes, and with it one elite. It never runs away and drops one piece as good as the boss's (`BEST`). `RED` holds the size of the wave, `ELITE` the numbers of the elite.
+
+A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` changed: `special` (its big attack: `quake`, `charge`, `volley` or `leap`), `like` (the monster of the level that stands in for it while it has no model of its own), `own: true` if the level draws the waves along the ground itself. A sky of its own needs the uniform `red` and `redMoon()` from `core/view/sky.js` (see levels 9 and 12). In the developer menu: `red1` and `red2`.
+
 ### The picture
 
 What `createLevel` in `view/level.js` may hand back is all optional: search `core/view/view.js` for `own3.` to see each one. Three that move things: `floor(x, y)` is how many metres the ground under somebody is moved up (a raft that is lifted), `depth(o, z)` is how far in front of the road Sella, a monster or a stuck arrow is drawn, `hour(n)` may change the light right after the sky has set it. `DYES` in `core/view/people.js` and `DYE` in `core/view/recruit-banners.js` give a job another colour (level 10: archers in saffron).

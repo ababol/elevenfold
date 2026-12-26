@@ -47,6 +47,7 @@ const DROP = {dewcap: 0, tuskling: 0.004, stinger: 0.004, thornboar: 0.015, pebb
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House',
+  elite: {special: 'volley', like: 'thornboar'}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it until its own model is approved
   hits: [2, 2, 2], // how many hits the boss takes in each part
   way: () => gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you', how: 'Climb on your arrows and hit its core from above', wake: 'Wake the house in the snow with the Eye',
   done: 'The first floor of the castle comes next.',
