@@ -3,6 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'); let pw; for (const at of [process.env.PW, 'playwright', '/opt/node22/lib/node_modules/playwright', '/opt/node-tools/node_modules/playwright']) try { pw ||= at && require(at); } catch {}
 const [dir, ...rest] = process.argv.slice(2), {only} = Object.fromEntries(rest.map(a => a.split('='))), TYPE = {js: 'text/javascript', html: 'text/html', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', json: 'application/json'};
 const loose = f => /\.(glb|json|webp|jpg|png)$/.test(f);
+const RULES = /^rules\/(all-1|game)\.js$/; // a build packs the rules into one file
 // what the server does with the n-th request for a file: 'cut' closes the line at once, 'half' in the middle of the file, 'still' never answers, 503 says it is busy, 404 that it isn't there
 const CASES = {
   'nothing lost': {how: () => 0, starts: true},
@@ -10,10 +11,10 @@ const CASES = {
   'every file cut halfway': {how: (f, n) => loose(f) && n <= 1 && 'half', starts: true},
   'a busy server': {how: (f, n) => loose(f) && n <= 1 && 503, starts: true},
   'a file that stands still': {how: (f, n) => f === 'people/sella.glb' && n <= 1 && 'still', starts: true},
-  'a script of the rules lost': {how: (f, n) => f === 'rules/game.js' && n <= 1 && 'half', starts: true, opened: 2},
+  'a script of the rules lost': {how: (f, n) => RULES.test(f) && n <= 1 && 'half', starts: true, opened: 2},
   'a module lost': {how: (f, n) => f === 'view/view.js' && n <= 1 && 'half', starts: true, opened: 2},
   'a style lost': {how: (f, n) => f === 'menu.css' && n <= 1 && 'half', starts: true, opened: 2},
-  'a script lost for ever': {how: f => f === 'rules/game.js' && 'cut', starts: false, opened: 3},
+  'a script lost for ever': {how: f => RULES.test(f) && 'cut', starts: false, opened: 3},
   'the connection gone, then back': {how: (f, n, back) => !back && f.endsWith('.glb') && 'cut', starts: false, back: true},
 };
 (async () => {
