@@ -13,7 +13,7 @@
     4: [{parts: [1], say: 'Climb on your arrows in its log. Shoot the fire', at: () => logX(), high: 5, beside: 4},
       {parts: [2], say: 'When the saw is stuck, jump and shoot into the fire', at: () => b().x + b().face * 30, high: 8, up: 1, beside: 6}, {parts: [3], say: 'When it hangs low, jump and shoot into the fire', at: () => b().x, high: 8, up: 1, beside: 6}],
     5: [{parts: [1], say: 'Shoot the arm it plants. Climb up and shoot the eye', at: () => b().post.x, high: 5, side: -1, beside: 4}, {parts: [2], say: 'When its eye comes out of the water, shoot it', at: () => eyeOf().x, high: 6, beside: 5},
-      {parts: [3], say: 'Climb the pillar on your arrows. Shoot the eye', at: () => b().post.x, high: 6, side: -1, beside: 4}],
+      {parts: [3], say: 'Climb the pillar on your arrows. Shoot the eye', at: () => b().post.x, high: 3.4, up: 1.6, side: -1, beside: 4}],
     6: [{parts: [1, 3], say: 'When its mouth opens, shoot inside', at: () => mouthAt().x, high: 2.2, beside: 5}, {parts: [2], say: 'When it lies on the ground, shoot into its mouth', at: () => mouthAt().x, high: 2.6, beside: 5}],
     7: [{parts: [1], say: 'When its eye opens, shoot into the low hoop', at: () => hoops.find(h => h.boss && Math.abs(h.hi.x - b().x) < 2)?.lo.x ?? b().x, high: 1.6}, {parts: [2], say: 'When its eye opens, shoot into the hoop at its tail', at: () => b().cx - b().side * 208, high: 4, beside: 4}, // 208: ARENA2.hoop
       {parts: [3], say: 'When its eye opens, shoot up at it', at: () => eyeAt().x, high: 9, up: 1, beside: 5}],
