@@ -31,7 +31,7 @@ export function makeWild(canal) {
 }
 // Which water is up: k = how far a change has come (0 to 1), or 1 when it is over.
 export function poseWild(w, b, now, dt, behind) {
-  const turn = b.mode === 'roar', k = turn ? clamp01(1 - b.t / DEEP.turn) : 1, two = b.phase === 2, three = b.phase === 3, fallen = b.mode === 'fallen', gone = fallen ? 1 - b.crumble / 2.4 : 0, ease = r => 1 - exp(-dt * r), mid = X(b.x) - 6;
+  const turn = b.mode === 'roar', k = turn ? clamp01(1 - b.t / DEEP.turn) : 1, two = b.phase === 2, three = b.phase === 3, fallen = b.mode === 'fallen', gone = fallen ? clamp01((DEEP.fall - b.crumble) / 2.95) : 0, ease = r => 1 - exp(-dt * r), mid = X(b.x) - 6;
   if (w.was !== b.phase || dt > 0.5) { w.was = b.phase; w.side = b.side; w.lens = w.coil = w.dashK = 0; w.fold = 0; w.jumped = true; }
   for (const f of w.parts) f.root.visible = false; for (const m of [w.wall.mesh, w.curl.mesh, w.roof.mesh, w.rain]) m.visible = false;
   if (b.phase < 2 || b.mode === 'roam') return 0; const hurt = b.flash > 0 ? 1 : 0; for (const f of w.parts) f.flash.w = hurt ? 0.28 : 0;
@@ -101,7 +101,7 @@ function flower(w, b, now, dt, k, turn, gone, mid, ease) {
   for (let i = 0; i < 8; i++) { const a = i * PI / 4; J['jaw' + i].quaternion.setFromAxisAngle(AX.set(-sin(a), cos(a), 0), 0.12 - 0.58 * clamp01(w.fold) + 0.03 * sin(now * 2 + i)); }
   for (let i = 0; i < 10; i++) { const h = [22, 43, -17, -32, -69][i >> 1] * PI / 180, a = i % 2 ? PI - h : h, rear = i < 2 || i === 6 || i === 7, right = cos(a) > 0 ? 1 : -1, pinch = w.tilt * right > 0 ? abs(w.tilt) * 0.5 : 0, s = max(-0.2, w.fold) + pinch * (rear ? 0.2 : 0.55), br = 0.07 * sin(now * 1.1 + i * 1.7); AX.set(-sin(a), cos(a), 0);
     J[`ray${i}A`].quaternion.setFromAxisAngle(AX, -(rear ? 1.39 : 0.61) * max(s, 0) + br); J[`ray${i}B`].quaternion.setFromAxisAngle(AX, -0.41 * s + br * 1.3); J[`ray${i}C`].quaternion.setFromAxisAngle(AX, -0.29 * s + 0.12 * sin(now * 1.1 + i * 1.7 - 1)); }
-  f.root.position.set(nx, 13.55, NZ); f.root.updateMatrixWorld(true); EYE.setFromMatrixPosition(J.eye.matrixWorld); const e = eyeOf(); f.root.position.x += (X(e.x) - EYE.x) * 0.9; f.root.position.y += Y(e.y) - EYE.y; f.root.position.y -= 17 * gone * gone; if (gone) f.root.position.z = NZ - 5 * soft(gone * 2);
+  f.root.position.set(nx, 13.55, NZ); f.root.updateMatrixWorld(true); EYE.setFromMatrixPosition(J.eye.matrixWorld); const e = eyeOf(); f.root.position.x += (X(e.x) - EYE.x) * 0.9; f.root.position.y += Y(e.y) - EYE.y;
   // a pillar hangs from the sea above, trembles over its place and drops
   const column = (o, x, tipY, i, sway) => { o.root.visible = true; const top = u.level.value + 1.7; for (let j = 0; j < LINKS; j++) { const t = j / (LINKS - 1), y = lerp(max(top, tipY + 17.28), tipY, t); pts[j].set(x(y) + 0.12 * sin(t * 5 + now * 1.3 + i) * (sway ? 1 : 0), y, -0.45); } lay(o, OUT.set(0.35, 0, 1), 1, 16); };
   for (let i = 0; i < 3; i++) { const s = b.slams[i]; if (!s || turn) continue; const T0 = TUNE.boss.slamWarn, lowT = L - 1.3, hang = L + 9.4, ty = s.t > 0 ? s.t < 0.13 ? lerp(lowT, hang + 0.8, soft(s.t / 0.13)) : lerp(u.level.value + 1, hang, soft((T0 - s.t) / 0.5)) + 0.8 * smooth(0.4, 0.14, s.t) : lerp(L + 18, lowT, away(s)); const x = X(s.x) + (s.t > 0 ? 0.07 * sin(now * 38) : 0); column(w.pillars[i], () => x, ty, i, s.t > 0.13); m[2 + i].set(x, -0.45, 1.39, 0.42); }
