@@ -15,9 +15,10 @@ import {loadPhases, makePhases, over} from './phases.js';
 import {makeTwin} from './twin.js';
 
 export {BUILT} from './base.js';
+export {openTitle} from './hoop-title.js';
 const base = Promise.all([loadLand(), loadBase()]); base.catch(() => {}); await loadToned(); // the toned things must be there before core loads its own of the same names
 export const first = () => base, later = async () => { const names = Object.keys(MOBS).map(foeFile); for (const n of names) await loadGlb({[n]: {url: `canyon/${n}.glb`, kinds: {'*': 'enamel'}}}); await loadEater(); await loadPhases(); return names; };
-export const IN_FRONT = true, INSIDE = true, PERCH = [-2.7, -2.7];
+export const INSIDE = true, PERCH = [-2.7, -2.7];
 export const mood = (m, x) => { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); }; // no deep canyon inside the town
 export const rock = () => model('boss-rock');
 export const RIFT_LIGHT = '#ff7a30';

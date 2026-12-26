@@ -40,9 +40,10 @@ function bossFalls() {
   // The pearl gate comes up on its basalt stairs: 14 low steps, walked like a slope (LEVEL.floor). The shared rules ask for steps too: here they lie deep under the ground.
   const x = boss.x - 70, steps = [...Array(6)].map(() => ({x, y: 1900, w: 1, h: 1})); gate = {x, y: SEA - STAIR.high, steps, foot: x - STAIR.run, lift: false, open: false}; buildLand(); chestLoot({x: gate.foot - 90, y: SEA - 170, q: BEST}); dropCoins(gate.foot - 60, SEA - 170, 14);
 }
+function slam(x = boss.x - 120, heard = true) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; burst(x, standAt(x) - 6, ['#fff', '#bff5ee', '#65e8d5'], 22, 170); if (heard) sfx.slam(); } // an arm falls
 const slamAt = (x, t) => boss.slams.push({x: clamp(x, LEFT, boss.x - (boss.phase > 1 ? 30 : 90)), t, hit: false});
 function stepSlams(dt) {
-  for (const s of boss.slams) { const was = s.t; s.t -= dt; if (s.hit || s.t > 0) continue; s.hit = true; boss.slammed = 0.3; if (!calm) shake = 7; burst(s.x, standAt(s.x) - 6, ['#fff', '#bff5ee', '#65e8d5'], 22, 170); if (was > 0) sfx.slam();
+  for (const s of boss.slams) { const was = s.t; s.t -= dt; if (s.hit || s.t > 0) continue; s.hit = true; slam(s.x, was > 0);
     each(() => { if (Math.abs(p.x - s.x) < TUNE.boss.slamR && p.y > standAt(s.x) - 78) { if (p.catching > 0) { p.catching = 0; s.t = -TUNE.boss.slamLie; boss.flinch = 1.5; boss.t = Math.max(boss.t, 1.3); sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); } else hurtPlayer(s.x); } });
     for (const u of targets()) if (Math.abs(u.x - s.x) < TUNE.boss.slamR) hurtUnit(u); }
   boss.slams = boss.slams.filter(s => s.t > -TUNE.boss.slamLie - 0.5);

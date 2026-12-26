@@ -232,8 +232,8 @@ function recruit(o, look = Math.floor(Math.random() * 8)) { // look: which of th
 // u.tower: the tower or wall where an archer has a place, u.seat: which one, u.row: 1 for the back row, u.lift: how high it stands now.
 const onWall = t => t.line !== undefined, seatsOf = t => STAGES[t.stage].seats * (onWall(t) ? 1 : 2), deckOf = t => onWall(t) ? STAGES[t.stage].top || (LEVEL.camp?.deck ?? 41) : STAGES[t.stage].deck + 7, keeps = u => u.tower && !onWall(u.tower);
 function seatAt(u) {
-  const t = u.tower, n = seatsOf(t), rows = !onWall(t) && n > 3 ? 2 : 1, cols = n / rows, gap = onWall(t) ? 15 : Math.min(15, 34 / cols); u.row = u.seat % rows;
-  u.post = t.x - (onWall(t) && !STAGES[t.stage].top ? LEVEL.camp?.back ?? 24 : 0) + ((cols - 1) / 2 - Math.floor(u.seat / rows)) * gap - (rows > 1 ? (u.row - 0.5) * gap * 0.5 : 0);
+  const t = u.tower, n = seatsOf(t), high = onWall(t) && STAGES[t.stage].top ? LEVEL.tops : null, rows = !onWall(t) && n > 3 ? 2 : 1, cols = n / rows, gap = high ? high.gap : onWall(t) ? 15 : Math.min(15, 34 / cols); u.row = u.seat % rows;
+  u.post = t.x - (onWall(t) && !STAGES[t.stage].top ? LEVEL.camp?.back ?? 24 : high?.back ?? 0) + ((cols - 1) / 2 - Math.floor(u.seat / rows)) * gap - (rows > 1 ? (u.row - 0.5) * gap * 0.5 : 0);
 }
 // Everyone who isn't following you takes a place: the outermost tower first, then the front wall, then the towers further in. The others stand behind the front wall.
 function posts() {
@@ -764,9 +764,9 @@ function stepKnight(u, dt, T) {
 }
 // How a troop shoots: straight when the way is free, in a high curve over the wall when one of your walls stands between (Arnaud, 2026-12-23).
 function launch(u, T, foe, rift) {
-  const grip = T.siege ? 28 : 20, speed = T.siege ? 560 : 420, y0 = u.y - grip, ty = foe ? middle(foe) : rift ? floorAt(rift.x) - 44 : boss.y - 120; let time = 0.2, out = null;
+  const grip = T.siege ? 28 : 20, speed = T.siege ? 560 : 420, y0 = u.y - grip, ty = foe ? middle(foe) : rift ? floorAt(rift.x) - 44 : boss.y - (GOLEM.aim ?? 120); let time = 0.2, out = null;
   for (let i = 0; i < 3; i++) {
-    let tx = foe ? foe.x + foe.vx * time : rift ? rift.x : boss.x - 90; const between = town.walls.filter(w => w.hp > 0 && w !== u.tower && (w.x - u.x) * ((foe ? foe.x : tx) - u.x) > 0 && Math.abs(w.x - u.x) < Math.abs((foe ? foe.x : tx) - u.x));
+    let tx = foe ? foe.x + foe.vx * time : rift ? rift.x : boss.x - (GOLEM.aim === undefined ? 90 : 0); const between = town.walls.filter(w => w.hp > 0 && w !== u.tower && (w.x - u.x) * ((foe ? foe.x : tx) - u.x) > 0 && Math.abs(w.x - u.x) < Math.abs((foe ? foe.x : tx) - u.x));
     for (const w of between) if (foe && foe.x > w.x) tx = Math.max(tx, w.x + 14 + kindOf(foe).hw); // it stops at the wall
     const dx = tx - u.x, dy = ty - y0; let k = 0; for (const w of between) { const s = w.x + Math.sign(dx) * 4, low = y0 + dy * (s - u.x) / dx - (GROUND_Y - wallTop(w) - 6); if (low > 0) k = Math.max(k, low / (Math.abs(s - u.x) * Math.max(12, Math.abs(tx - s)))); }
     if (k) k = Math.min(k, 4 * 250 / (dx * dx)); // not higher than the picture

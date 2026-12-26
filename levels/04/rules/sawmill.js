@@ -54,7 +54,7 @@ bossFalls = function () {
   const x = Math.min(Math.max(b.x + 190, p.x + 140), WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1}));
   gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 200, y: 120, q: BEST}); dropCoins(x - 180, 130, 12);
 };
-function dropLog() { // the log comes down: a blow under it, and a wave each way
+function slam() { // the log comes down: a blow under it, and a wave each way
   const b = boss, x = logX(); b.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 9; for (const d of [-1, 1]) waves.push({x: x + d * 24, from: x, d}); burst(x, 308, ['#d9b483', '#fff', '#8a5a2c'], 22, 180); (sfx.logDrop || sfx.wall)();
   each(() => { if (p.on?.boss) toss(); else if (Math.abs(p.x - x) < 22 && p.y > GROUND_Y - 110) hurtPlayer(b.x); }); for (const u of targets()) if (Math.abs(u.x - x) < 26) hurtUnit(u);
 }
@@ -90,7 +90,7 @@ stepBoss = function (dt) {
   }
   else if (b.mode === 'roar') { b.lift = toward(b.lift, 20, 80 * dt); if (b.t <= 0) { b.mode = 'idle'; b.t = 0.9; } }
   else if (b.mode === 'lift') { const k = ease01((T.lift[i] + T.liftTime - b.t) / T.liftTime); b.lift = Math.max(b.lift, T.up * k); if (b.t <= 0) { b.mode = 'drop'; b.t = T.dropTime; b.from = b.lift; b.open = false; } }
-  else if (b.mode === 'drop') { const k = clamp(1 - b.t / T.dropTime, 0, 1); b.lift = b.from * (1 - k * k); if (b.t <= 0) { b.lift = 0; b.mode = 'idle'; b.t = T.gap[i]; dropLog(); } }
+  else if (b.mode === 'drop') { const k = clamp(1 - b.t / T.dropTime, 0, 1); b.lift = b.from * (1 - k * k); if (b.t <= 0) { b.lift = 0; b.mode = 'idle'; b.t = T.gap[i]; slam(); } }
   else if (b.mode === 'grabWarn') { if (b.t > 0.3) b.reachX = clamp(toward(b.reachX, p.x, 240 * dt), b.x - 330, b.x + 330); if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[i]; grab(); } }
   else if (b.mode === 'coalWarn') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[i] + 0.3; coals(); } }
   else if (b.mode === 'stagger') { b.lift = toward(b.lift, 0, 120 * dt); /* stunned it sags, the log sinks: a double jump is enough to shoot over the log into the fire */ if (b.t <= 0) { b.open = false; b.mode = 'idle'; b.t = 0.6; } }

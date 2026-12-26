@@ -12,9 +12,9 @@ const HUT = {x: -300}, PRIEST = {x: -112, look: 6},
 const CAMP = 1180, RIFTS = [2862, 4160], BOSS_HOME = 5250, ARENA = 4980;
 const WOODS = [[1360, 1790], [2960, 3660]], PLAINS = [];
 // q = quality, as in RARITY. guard = who stands there, letters as in WILD. The chests at 3115 and 4270 lie on hoist towers: only a log takes you up there.
-const CHESTS = [{x: 1590, y: 312, q: 0, coins: 4}, {x: 2756, y: 172, q: 1, coins: 6, guard: 'td'}, {x: 3115, y: 110, q: 1, coins: 8}, {x: 4034, y: 172, q: 1, coins: 10, guard: 'tstb'}, {x: 4270, y: 110, q: 2, coins: 12}, {x: 4960, y: 312, q: 2, coins: 14, guard: 'bpt'}];
+const CHESTS = [{x: 1590, y: 312, q: 0, coins: 4}, {x: 1906, y: 236, q: 0, coins: 4}, {x: 2756, y: 172, q: 1, coins: 6, guard: 'td'}, {x: 3115, y: 110, q: 1, coins: 8}, {x: 4034, y: 172, q: 1, coins: 10, guard: 'tstb'}, {x: 4270, y: 110, q: 2, coins: 12}, {x: 4960, y: 312, q: 2, coins: 14, guard: 'bpt'}];
 // Log stacks to stand on: art = which model, 2 is a hoist tower.
-const RUINS = [[2572, 236, 120, 0], [2696, 172, 120, 1], [3080, 110, 70, 2], [3850, 236, 120, 0], [3974, 172, 120, 1], [4235, 110, 70, 2]].map(([x, y, w, art]) => ({x, y, w, h: 12, art}));
+const RUINS = [[1846, 236, 120, 0], [2572, 236, 120, 0], [2696, 172, 120, 1], [3080, 110, 70, 2], [3850, 236, 120, 0], [3974, 172, 120, 1], [4235, 110, 70, 2]].map(([x, y, w, art]) => ({x, y, w, h: 12, art}));
 const SHOPS = [ // who sells what, from which base level on
   {x: -190, kind: 'kip', level: 0, art: 'bowmaker', name: 'Archer house'},
   {x: 200, kind: 'knight', level: 1, art: 'armourer', name: 'Armour house'},

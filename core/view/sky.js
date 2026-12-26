@@ -8,7 +8,7 @@ export const HOURS = {
   day: ['#2f63a8', '#5dbbe6', '#ffeed2', '#fff3e4', '#ffe0b0', 4.4, '#c9e2ff', '#a9b08c', 0.95, '#b5d3de', 1.0],
   dusk: ['#3c4684', '#c77f96', '#ffb877', '#ffc6a0', '#ff9a55', 3.4, '#c4b4e6', '#a98d84', 0.85, '#dba79a', 1.0],
   night: ['#0b1638', '#1c3a6c', '#4b7296', '#4a6690', '#a9c8ff', 1.25, '#5f86c8', '#2f4256', 0.9, '#2d4a6c', 1.12]};
-const {MOODS, KEYS} = AREAS; Object.assign(HOURS, AREAS.HOURS); // a level can have its own colours for an hour: export const HOURS = {dusk: [...]}
+const {MOODS, KEYS} = AREAS; Object.assign(HOURS, AREAS.HOURS); // a level can have its own colours for an hour: export const HOURS = {dusk: [...]}, and its own sun or moon: export const DISC = GLSL that adds it to the colour c (q: where you look, sunD: where it stands, s: how near they are)
 export const SUN = {day: [-0.62, 0.52, 0.55], dusk: [-0.86, 0.2, 0.42], night: [0.42, 0.66, 0.5]};
 export const SKY_GLSL = `float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -22,7 +22,7 @@ export function makeSky(renderer, shared) {
   const u = {top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, ground: {value: C('#fff')}};
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
     fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_;${SKY_GLSL}
-    void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);float s=max(dot(q,sunD),0.);if(flat_<.5){c+=sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
+    void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);float s=max(dot(q,sunD),0.);if(flat_<.5){${AREAS.DISC || 'c+=sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);'}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its clouds are worked out */ mesh.frustumCulled = false;
   const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = '';
   // now.dir: where the sun or moon stands in the picture. now.light: where its light comes from; the same side and height, but always a little from the front, or everything you see would lie in its own shadow.

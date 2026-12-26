@@ -1,0 +1,65 @@
+// What only level 12 has in its picture: Astra's bridge, town and monsters, the rings of light, the glass dragon with its three forms, the world that folds and curls up, and the party at the top.
+// core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
+import * as T from 'three';
+import {S, X, Y, lerp, smooth} from './kit.js';
+import {M, still as model} from './models.js';
+import {loadGlb} from './glb.js';
+import {loadLand} from './world.js';
+import {BUILT as TOWNS, loadTown, furnish} from './town.js';
+import {plates} from './shutter.js';
+import {FILES} from './art.js';
+import {install} from './warp.js';
+import {makeRings} from './rings.js';
+import {createNoon} from './noon.js';
+import {prepareBody} from './dragon.js';
+import {makeDuel, EXTRA} from './duel.js';
+import {makePlanet} from './planet.js';
+import {makeThings} from './things.js';
+import {makeLight} from './light-at.js';
+import {makeParty} from './party.js';
+import {loadParadise} from './paradise.js';
+import {morning} from './areas.js';
+import {views} from './view.js';
+export {makeSky} from './night-sky.js';
+export {openTitle} from './night-title.js';
+export const SOON = ['boss-rock'], INSIDE = true, BUILT = [...TOWNS, 'ledge'], RIFT_LIGHT = '#ff5aa8', PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
+export const context = canvas => install(canvas.getContext('webgl2', {antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP})); // so that the whole picture can be bent, warp.js
+export const first = () => Promise.all([loadLand(), loadTown(), loadGlb(FILES.things)]);
+export async function later() {
+  await Promise.all(Object.entries({...FILES.foes, ...EXTRA[2].files, ...EXTRA[3].files}).map(([n, o]) => loadGlb({[n]: o}).catch(e => console.info('no model yet', n, e)))); prepareBody(); for (const k in EXTRA) EXTRA[k].prepare(); await noon3?.load().catch(e => console.info('no noon yet', e)); loadParadise();
+  return Object.keys(M).filter(n => /^(foe|dragon|wyrm|eclipse)-/.test(n));
+}
+let noon3 = null, party3 = null; export const hud = (pen, tools) => party3?.hud(pen, tools); // what the party writes over the picture
+const WATER = {deep: ['#0d5c92', '#3a3a8c', '#0a2a66'], sky: ['#4a86d8', '#a27ad0', '#34509c'], tint: ['#7fe4ff', '#e0b0ff', '#6fc8ff']}, GOLD = {deep: new T.Color('#d0641a'), sky: new T.Color('#ffd68a'), tint: new T.Color('#ffd98c')}; // the canal by day, dusk and night; at noon it is molten gold
+
+export function createLevel(o) {
+  const {scene, camera, screen, W, focus, shared, seen, sun, sky, sky3, mixed, still} = o; furnish(); camera.far = 700;
+  for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { g.position.y = Y(RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01).y); ledges.push(g); } // brass platforms that float beside the bridge
+  const apart = screen.apart.bind(screen); screen.apart = (c, from, light) => apart(c, from, light, 0.55); // the night behind the bridge is calm already
+  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W, LEVEL.rings.map(g => g.x)), things = makeThings(o, noon), planet = makePlanet(o), duel = makeDuel(o), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
+  let eye = null, moved = 0, vane = null; const gates = [];
+  return {
+    // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
+    set(dt) { morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
+    rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
+    // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
+    eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {}; },
+    view(at, e) { eye = e; const k = (1 - e.far) * (1 - smooth(0, 1, e.close)); if (state === 'ending') screen.last.uniforms.white.value = ending / 1.2; return camera.aspect < 1.6 ? at : {...at, cy: at.cy - 0.5 * k}; },
+    // Through the gate: a last look over the clouds in the morning.
+    leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 9, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
+    dressed(slot, level) { if (slot.gate && !gates.includes(slot)) gates.push(slot); if (slot.kind !== 'hall') return; vane = null; const v = M[`vane-${level}`]; if (v) { vane = model(`vane-${level}`); vane.position.set(...v.pivot); slot.model.add(vane); } },
+    things(dt, now) {
+      if (vane) vane.rotation.z = -now * 0.7; for (const s of gates) plates(s, dt); things(dt, now); if (W.round) for (const g of ledges) g.visible = false;
+      rings3.update(other.globe ? rings.filter(g => g.boss) : gate ? rings.filter(g => Math.abs(g.x - gate.x + 40) > 130) : rings, focus.x, dt); noon.update(!!other.noon && !W.round, focus.x, now, dt, other.hold); // no ring where the last stair stands
+    },
+    boss: duel.show, lit: duel.lit, end(dt, now, hero) { hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
+    water(dt) { W.wet(dt, focus.x); W.sway(shared.uTime.value); },
+    glow(add) { for (const g of rings) add(g.x, 1.6, 0.9, g.call > 0 ? '#ffb040' : '#58d8ff', g.glow * (0.32 + 0.25 * g.lit), 8); },
+    lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
+    sky(n, L) { for (const k in WATER) { const to = W.canal.uniforms[k].value; mixed(to, WATER[k], L); if (morning.noon) to.lerp(GOLD[k], 0.92); } },
+    late() { scene.environmentIntensity = 0.8; },
+    sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); },
+    get golem() { return duel.first; }, duel, planet, get party() { return party3.now; }, lightAt,
+  };
+}
+const ledges = [];

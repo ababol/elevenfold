@@ -108,22 +108,24 @@ function hitCore() {
 }
 // The way out: seventeen steps that rise beside the bridge and carry you up to the crescent. Solid from below: whoever walks into them walks up.
 const CLIMB = {wide: 121, high: 94}; // Astra's stair: 6.05 m long, 4.7 m high
-const climbY = x => GROUND_Y - CLIMB.high * clamp((x - gate.foot) / CLIMB.wide, 0, 1);
+const climbY = x => floorAt(gate.foot) - CLIMB.high * clamp((x - gate.foot) / CLIMB.wide, 0, 1);
 { const fall0 = fall; fall = (b, dt, half, small) => {
   const before = b.y; fall0(b, dt, half, small); if (b !== p) return; b.climbs = false; if (!gate?.open) return; const end = gate.steps.at(-1).x; if (b.x > end) { b.x = end; b.vx = Math.min(0, b.vx); } // nobody falls down behind the gate
   if (b.x < gate.foot || b.x > gate.x + 12) return; const y = climbY(b.x); if (b.vy < 0 || b.y < y - (b.climbed ? 9 : 0)) { b.climbed = false; return; }
   b.climbs = b.climbed = true; b.y = b.y > y ? Math.max(y, Math.min(b.y, before) - 420 * dt) : y; b.vy = 0; b.ground = true;
 }; }
+// The dragon comes down and rushes along the road: a controller shakes hard then.
+function slam() { window.feel?.('slam'); }
 function bossFalls() {
   window.feel?.('fall'); const b = boss; for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.crumble = 3.4; b.fell = 3.4; b.way = null; for (const g of rings) g.call = 0;
   setWay([[inland(b.x + b.face * 90), 130, 150], [b.x + b.face * 60, 60, 120], [b.x, -40, 110]]); // it climbs once more and turns into stars, tail first
   const x = clamp(p.x + 190, BOWLS[0], WORLD.max - 150), steps = [...Array(6)].map(() => ({x: x + 9, y: 900, w: 1, h: 1})); // shared code asks for level 1's steps: here they lie deep under the bridge, the last one marks where nobody can go further
-  gate = {x, y: GROUND_Y - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, open: false}; buildLand(); chestLoot({x: x - 150, y: 200, q: BEST}); dropCoins(x - 120, 130, 12);
+  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: false}; buildLand(); chestLoot({x: x - 150, y: 200, q: BEST}); dropCoins(x - 120, 130, 12);
 }
 // Stars from its mouth, straight at you, one after the other: catch them, roll, or jump.
-function spit(i) { const b = boss, n = TUNE.boss.stars[b.phase - 1], a = Math.atan2(p.y - 20 - b.y, p.x - b.x) + (i - (n - 1) / 2) * 0.13; shots.push({x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, a, sting: true, star: true, strong: true, wall: 0}); if (near(b.x)) tone(900, 420, 0.12, 'triangle', 0.05); }
+function spit(i) { const b = boss, n = TUNE.boss.stars[b.phase - 1], a = Math.atan2(p.y - 20 - b.y, p.x - b.x) + (i - (n - 1) / 2) * 0.13; shots.push({x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, a, sting: true, star: true, own: true, strong: true, wall: 0}); if (near(b.x)) tone(900, 420, 0.12, 'triangle', 0.05); }
 // Stars shaken out of its back fall around you; circles on the bridge show where.
-function starfall() { const b = boss, n = 3 + b.phase; for (let i = 0; i < n; i++) { const goal = clamp(p.x + (i - (n - 1) / 2) * 62, LEFT, WORLD.max - 10), t = 1.15 + i * 0.09, y = 30; rocks.push({star: true, strong: true, x: goal - b.face * 40, y, goal, vx: b.face * 40 / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); } }
+function starfall() { const b = boss, n = 3 + b.phase; for (let i = 0; i < n; i++) { const goal = clamp(p.x + (i - (n - 1) / 2) * 62, LEFT, WORLD.max - 10), t = 1.15 + i * 0.09, y = 30; rocks.push({star: true, own: true, strong: true, x: goal - b.face * 40, y, goal, vx: b.face * 40 / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); } }
 const ringAt = x => rings.find(g => g.x === x);
 // Through a ring (or two): it chooses one near you, the ring turns amber, then the head comes down through it, slowly enough to be met.
 function threadRing() {
@@ -160,7 +162,7 @@ function stepBoss(dt) {
   else if (b.mode === 'cross') { if (there) { b.mode = 'idle'; b.t = T.gap[i]; for (const g of rings) g.call = 0; b.shut = 0; b.taken = 0; } }
   else if (b.mode === 'starWarn') { if (b.t <= 0 && there) { spit(b.thrown++); b.t = 0.2; if (b.thrown >= T.stars[i]) { b.mode = 'idle'; b.t = T.gap[i] + 0.3; } } }
   else if (b.mode === 'fallWarn') { if (b.t <= 0) { starfall(); b.mode = 'idle'; b.t = T.gap[i] + 0.6; } }
-  else if (b.mode === 'lowWarn') { if (b.t <= 0 && there) { b.mode = 'low'; b.shut = 0; b.taken = 0; const d = b.dirX; setWay([[inland(b.x + d * 90), 284, T.low[i]], [inland(b.x + d * 480), 284, T.low[i]], [inland(b.x + d * 600), 200, T.low[i] * 0.8], [inland(b.x + d * 590), 100, 240]]); sfx.swish(); } }
+  else if (b.mode === 'lowWarn') { if (b.t <= 0 && there) { b.mode = 'low'; slam(); b.shut = 0; b.taken = 0; const d = b.dirX; setWay([[inland(b.x + d * 90), 284, T.low[i]], [inland(b.x + d * 480), 284, T.low[i]], [inland(b.x + d * 600), 200, T.low[i] * 0.8], [inland(b.x + d * 590), 100, 240]]); sfx.swish(); } }
   else if (b.mode === 'low') { if (there) { b.mode = 'idle'; b.t = T.gap[i]; b.shut = 0; b.taken = 0; } }
   if (['low', 'cross'].includes(b.mode) && p.dodge <= 0 && Math.hypot(p.x - b.x, p.y - 18 - b.y) < 30) { if (p.catching > 0 && b.mode === 'low') { p.catching = 0; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); p.safe = Math.max(p.safe, 0.5); } else hurtPlayer(b.x); }
   if (b.mode === 'low') for (const u of targets()) if (Math.hypot(u.x - b.x, u.y - 18 - b.y) < 28) hurtUnit(u);

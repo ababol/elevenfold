@@ -1,7 +1,10 @@
 // The surfaces of the garden: one material for everything solid, one for leaves, one for clear glass. Which grain, roughness and shine a point gets
 // comes from its kind (stone, wood, brass ...), so whole buildings are drawn in three goes.
 import * as T from 'three';
-import {AREA_GLSL} from './areas.js';
+import * as LANDS from './areas.js';
+const {AREA_GLSL} = LANDS;
+// SURFACES in a level's areas.js: materials only it has. kinds: more rows for KINDS below. glsl: functions. still: {colour, shine} for things that stand still, drawn: {glsl, shine, uniforms(figure)} for the drawn look (view/flat.js); ki is the number of the kind. bare: kinds without a line round them
+export const SURFACES = {kinds: [], glsl: '', still: {}, drawn: {}, bare: [], ...LANDS.SURFACES};
 const C = h => new T.Color(h);
 // A lamp that is off, or too far away to reach a point, costs nothing there. Without this every point of the picture works out all four lamps, also at noon.
 { const k = 'lights_fragment_begin', s = T.ShaderChunk[k], at = s.indexOf('RE_Direct(', s.indexOf('getPointLightInfo(')); if (at > 0) T.ShaderChunk[k] = s.slice(0, at) + 'if ( directLight.visible ) ' + s.slice(at); }
@@ -14,7 +17,7 @@ export const KINDS = [
   ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 1.0, 0.34, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.86, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
   ['wood', 4, 0.7, 0.0, 0.66, 0.9, 0.3, 0, 0], ['tile', 5, 0.7, 0.0, 0.36, 0.8, 0.8, 0, 0], ['bark', 6, 0.42, 0.0, 0.95, 1.3, 0.7, 0, 0], ['rock', 7, 0.3, 0.0, 0.90, 1.3, 1.0, 0, 0], ['cloth', 8, 0.9, 0.0, 0.93, 0.8, 0.0, 0, 0],
   ['pane', 0, 0.3, 0.0, 0.07, 0.12, 0.0, 0, 0.75], ['lamp', 0, 0.5, 0.0, 0.3, 0.1, 0.0, 0.55, 3.2], ['window', 0, 0.3, 0.0, 0.08, 0.12, 0.0, 0.06, 1.9], ['ember', 0, 0.5, 0.0, 0.5, 0.3, 0.0, 2.2, 2.6], ['warn', 0, 0.55, 0.0, 0.36, 0.6, 0.0, 0, 0],
-  ['leafy', 10, 0.8, 0.0, 0.72, 0.3, 0.0, 0, 0], ['soil', 9, 0.5, 0.0, 0.96, 1.3, 0.2, 0, 0], ['gold', 1, 0.7, 1.0, 0.22, 0.35, 0.0, 0, 0], ['cool', 0, 0.5, 0.0, 0.4, 0.2, 0.0, 1.8, 2.2], ['shell', 0, 0.8, 0.12, 0.24, 0.5, 0.1, 0, 0], ['paving', 11, 0.4, 0.0, 0.84, 1.1, 0.35, 0, 0], ['snow', 3, 0.35, 0.0, 0.82, 0.45, 0.0, 0.05, 0.10], ['ice', 0, 0.35, 0.0, 0.07, 0.25, 0.0, 0.10, 0.22]];
+  ['leafy', 10, 0.8, 0.0, 0.72, 0.3, 0.0, 0, 0], ['soil', 9, 0.5, 0.0, 0.96, 1.3, 0.2, 0, 0], ['gold', 1, 0.7, 1.0, 0.22, 0.35, 0.0, 0, 0], ['cool', 0, 0.5, 0.0, 0.4, 0.2, 0.0, 1.8, 2.2], ['shell', 0, 0.8, 0.12, 0.24, 0.5, 0.1, 0, 0], ['paving', 11, 0.4, 0.0, 0.84, 1.1, 0.35, 0, 0], ['snow', 3, 0.35, 0.0, 0.82, 0.45, 0.0, 0.05, 0.10], ['ice', 0, 0.35, 0.0, 0.07, 0.25, 0.0, 0.10, 0.22], ...SURFACES.kinds];
 const N = KINDS.length, f = v => v.toFixed(3), table = `const vec4 KA[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[1])},${f(k[2])},${f(k[3])},${f(k[4])})`)});const vec4 KB[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[5])},${f(k[6])},${f(k[7])},${f(k[8])})`)});`;
 // A building that lost some of its life: dark cracks that spread, and holes where boards, tiles and glass fell out. uHurt: 0 whole to 1 broken.
 export const wreck = () => solid({tag: 'wreck', side: T.DoubleSide, patch: s => { s.fragmentShader = s.fragmentShader.replace('outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack)', 'outgoingLight=mix(outgoingLight,vec3(.02,.014,.012),min(1.,gCrack*1.3))').replace('float burnt=', 'if((ki==5||ki==6||ki==10||ki==12||ki==19||ki==0)&&cn(vP*vec3(2.1,1.5,2.1)+31.)<uHurt*.52-.12)discard;float burnt=').replace('smoothstep(.006,.022+.012*uHurt,line)', 'smoothstep(.004,.018+.016*uHurt,line)').replace('smoothstep(.02,.13,line)', 'smoothstep(.01,.075,line)').replace('jag=cn(vP*3.1)*.16', 'jag=cn(vP*3.1)*.16+(cn(vP*9.)-.5)*.13+(cn(vP*23.)-.5)*.05'); }});
@@ -52,18 +55,18 @@ export function solid(o = {}) {
       #endif
       vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${AREA_GLSL}${table}${TRI}
+      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
       float ch(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
       float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      int ki=int(vK+.5);gA=KA[ki];gB=KB[ki];vec3 dv=tri(uDetail,vP*gA.y*${f(detail)},normalize(vN0),gA.x,gBump);gLight=dv.x*2.;if(ki>20){gLight=mix(1.,gLight,.22);gBump*=.2;}
+      int ki=int(vK+.5);gA=KA[ki];gB=KB[ki];vec3 dv=tri(uDetail,vP*gA.y*${f(detail)},normalize(vN0),gA.x,gBump);gLight=dv.x*2.;if(ki==21||ki==22){gLight=mix(1.,gLight,.22);gBump*=.2;}
       ${fades ? 'if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}' : ''}
       if(uEdge>0.&&ki!=13)diffuseColor.rgb*=vec3(.58,.60,.64);
       if(uHurt>0.){float zone=smoothstep(.62-uHurt*.5,.70-uHurt*.5,cn(vP*.42+7.)),jag=cn(vP*3.1)*.16,line=abs(cn(vP*vec3(1.15,.85,1.15)+jag)-.5);
         float burnt=zone*(1.-smoothstep(.02,.13,line));gCrack=zone*(1.-smoothstep(.006,.022+.012*uHurt,line));diffuseColor.rgb*=mix(vec3(1.),vec3(.20,.17,.17),burnt*.85);diffuseColor.rgb*=1.-uHurt*.22*cn(vP*.8+3.);}
       if(uTough>.5){if(ki==13)diffuseColor.rgb=vec3(.52,.13,1.);else if(ki==0||ki==14)diffuseColor.rgb*=vec3(.30,.22,.42);}
-      diffuseColor.rgb*=mix(1.,gLight,.85);
+      diffuseColor.rgb*=mix(1.,gLight,.85);${SURFACES.still.colour || ''}
       gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*.8);
       if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
        if(af>.01)diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.58,.46),af*smoothstep(-.15,-.45,vWP.y+.12*cn(vWP*2.)));}`)
@@ -71,7 +74,7 @@ export function solid(o = {}) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gA.z*(1.-gMoss)*smoothstep(.55,.85,gLight+.1);')
       .replace('#include <normal_fragment_maps>', `{vec3 vb=normalize(vNormal);vec3 bv=(viewMatrix*vec4(gBump,0.)).xyz;normal=normalize(normal-(bv-normal*dot(bv,normal))*gB.x*${f(detail)}*1.15);}`)
       .replace('#include <emissivemap_fragment>', `float shine=mix(gB.z,gB.w,uNight);if(ki==10)shine*=smoothstep(.35,.7,fract(sin(dot(floor(vP*.55),vec3(12.9,78.2,37.7)))*4375.5));totalEmissiveRadiance+=(ki==10?vec3(1.,.62,.27)*(.35+dot(diffuseColor.rgb,vec3(.5))):ki==12?mix(diffuseColor.rgb,vec3(1.,.66,.3),.6):diffuseColor.rgb)*shine;`)
-      .replace('#include <opaque_fragment>', `if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
+      .replace('#include <opaque_fragment>', `${SURFACES.still.shine || ''}if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
 }

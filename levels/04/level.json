@@ -2,7 +2,7 @@
   "title": "Elevenfold, level 4: The Hanging Sawmill",
   "search": "Elevenfold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Level 4 is a sawmill on a lake inside the castle: logs hang from a moving cable, and an arrow shot into one is a step to ride. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Master of Tongs.",
   "loading": "Hanging the logs",
-  "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*"],
+  "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/home-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/ledge-*", "models/rock-*"],
   "styles": [],
   "rules": ["rules/ropeway.js", "rules/sawmill.js", "rules/phases.js"],
   "late": []

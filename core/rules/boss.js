@@ -35,8 +35,8 @@ function sleepUntilEye() {
 function stepHazards(dt) {
   LEVEL.hazards?.(dt);
   for (const w of waves) {
-    w.x += w.d * TUNE.boss.waveSpeed * dt;
-    if (Math.abs(w.x - p.x) < 11 && p.y > standAt(w.x) - 16) hurtPlayer(w.x);
+    w.x += w.d * (w.fast || TUNE.boss.waveSpeed) * dt; // fast, tall: a wave that is quicker or higher than the others
+    if (Math.abs(w.x - p.x) < 11 && p.y > standAt(w.x) - (w.tall || 16)) hurtPlayer(w.x);
     if (Math.abs(w.x - w.from) > TUNE.boss.waveReach || (w.d < 0 && town.walls.some(o => o.hp > 0 && o.x < w.from && w.x < o.x + 24 && w.x > o.x - 24))) w.gone = true;
   }
   for (const r of rocks) {

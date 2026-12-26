@@ -1,6 +1,7 @@
 // Arrows, coins and prices, drawn on a flat canvas over the 3D picture. Units: the screen is always 360 high.
 import {X, Y} from './kit.js';
 import {views} from './view.js';
+import * as OWN from './level.js';
 const useKey = (who = p.who) => keyName(who && two.duo.leash && two.on ? 'KeyO' : 'KeyE'); // the second one on the same keyboard has O
 const canvas = document.getElementById('hud'), g = canvas.getContext('2d'); let HIGH = 360, W = 640, k = 2;
 const UI = {ivory: '#f6efdb', dark: '#13202c'}, FONT = '"Nunito Sans", system-ui, sans-serif';
@@ -100,7 +101,7 @@ function lifeBar(x, y, w, h, parts, life, was, fade = 1) {
 }
 function enemyLives() {
   const dt = clamp(now - livesAt, 0, 0.1), bars = []; livesAt = now;
-  for (const m of mobs) { const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
+  for (const m of mobs) { if (m.hang) continue; /* asleep under a branch */ const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
   for (const [m, b] of lives) {
     if (!mobs.includes(m) && (b.gone += dt || 0.001) > 0.3 || m.hp > 0 && !mobs.includes(m)) { lives.delete(m); continue; } // a beaten enemy's bar empties before it goes
     const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: 13 + m.max * 2.8});
@@ -165,6 +166,6 @@ export function drawElf(elf) { if (!elf) return; g.setTransform(k, 0, 0, k, 0, 0
 export function drawHud(show) {
   priceSigns.length = 0;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); if (!show) return; g.setTransform(k, 0, 0, k, 0, 0);
-  if (state === 'ending') { if (LEVEL.leaving && ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text(LEVEL.leaving[0], 44, 160, 24); text(LEVEL.leaving[1], 44, 184, 15); g.globalAlpha = 1; } return; }
+  if (OWN.hud?.(pen, {round, text, UI, FONT, clamp})) return; if (state === 'ending') { if (LEVEL.leaving && ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text(LEVEL.leaving[0], 44, 160, 24); text(LEVEL.leaving[1], 44, 184, 15); g.globalAlpha = 1; } return; }
   if (state === 'won') return; if (!oneScreen()) wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); enemyLives(); bossLife(); } if (oneScreen()) { two.show(1); prompt(); two.show(0); } prompt(); corners(); if (two.on) friend(); newDay();
 }
