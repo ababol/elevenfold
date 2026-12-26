@@ -1,6 +1,6 @@
 // One hint for each boss, in the guide's words (Arnaud, 26 December 2026: "of course on another level for boss, tailored to the actual boss issue, and again only if player dont understand after like 20/30s how to hit boss").
 // The guide appears only when this part of the fight has gone on for BOSS_WAIT seconds without a single hit. It leaves with the first hit and never says the same thing twice, also after a restart (saved in the browser).
-// Loads after all other rules (last), reads them, changes nothing. Used by all twelve levels: level 1 has its tips besides (tips.js), levels 2 to 12 have nothing but this: nextTip = bossHint.
+// Loads after all other rules (last), reads them, changes nothing. Used by all twelve levels: level 1 has its tips besides (tips.js), level 6 a line about its bird (bird-tip.js), the others nothing but this: nextTip = bossHint.
 // parts: the parts of the fight this line is true for. at: rules px. high: metres above the road it points at.
 (() => {
   const BOSS_WAIT = 25, up = y => Math.max(0.6, (GROUND_Y - y) / 20), b = () => boss;

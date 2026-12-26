@@ -10,5 +10,7 @@
     "rules/whisker.js",
     "rules/shapes.js"
   ],
-  "late": []
+  "late": [
+    "elf/bird-tip.js"
+  ]
 }
