@@ -439,8 +439,11 @@ export async function setup(c){
     lamps[i].intensity=p
   }
   lamp(0,2.08,1.94,2.48,7.8,'#ffb174')
-  lamp(1,6.16,.84,-4.78,3.8,'#ffba71')
-  lamp(2,5.68,.78,-3.84,2.35,'#ffc075')
+  if(c.phone)lamp(1,5.98,.82,-4.42,6.15,'#ffbc72') // both lamps of the glasshouse in one: the other one is the camp fire (alive.js)
+  else{
+    lamp(1,6.16,.84,-4.78,3.8,'#ffba71')
+    lamp(2,5.68,.78,-3.84,2.35,'#ffc075')
+  }
   lamp(3,-.14,1.74,3.48,4.7,'#a8cfff')
   c.add('flower-b',origin-1.66,0,2.08,{s:1.15})
   c.add('flower-a',origin+3.26,0,1.93,{s:.86})
