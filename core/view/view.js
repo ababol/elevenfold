@@ -336,7 +336,7 @@ const focus = new T.Vector3(), eye = {x: 0, y: 4.6, turn: 0, close: 0, far: 0, d
 export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top() : 6, -2.7], get behind() { return behind; }, set behind(v) { behind = v; }, camera, project(x, y, z = 0) { const own = own3.project?.(x, y, z); if (own) return own; V.set(x, y, z).project(camera); return [(V.x + 1) / 2, (1 - V.y) / 2, V.z < 1]; }, snap: true};
 own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, LIGHTEN, trail, seen, behindRoad, lampOff: x => siege3.lampOff(x), quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
 const none = () => {};
-export const intro = OWN.createOpening?.({camera, W, focus, still, loaded: rest}) || {on: false, calm: 0, first: () => false, start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot, only before the first game, where the level has one
+export const intro = OWN.createOpening?.({camera, W, focus, still, loaded: rest}) || {on: false, calm: 0, wanted: () => false, start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot before each new game started from the title screen, where the level has one
 const goodbye = {t: 0}, V3c = new T.Color();
 const guideZoom = dist => guide ? Math.max(1, guide.wide * S / (dist * (camera.aspect < 1.6 ? 1.6 / camera.aspect : 1) * Math.tan(17 * Math.PI / 180) * camera.aspect)) : 1; // how far to step back to see that much
 function moveCamera(dt) {
