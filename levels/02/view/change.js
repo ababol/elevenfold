@@ -1,8 +1,11 @@
 // The three models are rigidly weighted. Pose the bones, including the bones
 // inside the wheel, so the colour pass, outlines and shadows all agree.
-import {Vector3, Quaternion, Euler, CatmullRomCurve3, BufferGeometry, BufferAttribute, Mesh} from 'three';
+import {Matrix4, Color, Vector3, Quaternion, Euler, CatmullRomCurve3, BufferGeometry, BufferAttribute, Mesh} from 'three';
 import {kneel, idleWheel, resetRoller} from './crazy/moves-roller.js';
-import {idle, resetGiant} from './crazy/moves-giant.js';
+import {Build, box, X, Y} from './kit.js';
+import {still, have} from './models.js';
+import {STAIR_FILES} from './stairs.js';
+import {idle, down, resetGiant} from './crazy/moves-giant.js';
 
 const {sin, cos, PI, max, min} = Math;
 const mix = (a,b,t) => a+(b-a)*t;
@@ -431,7 +434,7 @@ export function makeChange(old,wheel,giant,straps,light) {
   };
 }
 
-export function frameChange(b,at) {
+export function frameChange(b,at,weight) {
   if(b.mode==='break') {
     const t=1-b.t/4.4, close=ease(t,0,.32)*(1-ease(t,.64,1));
     at.cx=mix(at.cx,b.x*.05,.95*close);
@@ -445,5 +448,284 @@ export function frameChange(b,at) {
     at.cy=mix(at.cy,3.7,close)+rise*2.35;
     at.dist-=16*close;
   } else if(b.phase===3) at.cy+=stage.storm*2.35;
+  if(b.mode==='burst' || b.mode==='fallen' && stage.after) {
+    const t=b.mode==='burst'?4-b.t:4, k=weight*ease(t,.53,3.54), lift=arc(t,.03,1.58,3.84);
+    at.cx=mix(at.cx,X(b.x)-4.5,k);
+    at.cy=mix(at.cy,7.35,k)+1.57*lift+.89*arc(t,1.81,2.77,3.8);
+    at.dist=mix(at.dist,29,k)+2.15*lift+2.42*arc(t,1.62,2.77,3.87);
+    at.high=mix(at.high,1,k);
+  }
   return at;
+}
+
+// The last harvest. Coordinates here are metres relative to the sun gate.
+// Each bundle lands on its tread, then compresses as the masonry spreads
+// down from the same point. Only one column changes colour at a time.
+const treadX=i=>-12.15+2.4*i, treadY=i=>1.8+1.7*i, landAt=i=>1.06+.34*i;
+
+function stone(scene,i) {
+  const m=still('step-'+i), mesh=m.getObjectByName('solid'), h=treadY(i);
+  scene.add(m); m.visible=false;
+  const g=mesh.geometry=mesh.geometry.clone(), {position:p,color:c}=g.attributes;
+  const paint=c.clone();
+  let last=1;
+  return (x,t)=>{
+    const a=landAt(i), rise=ease(t,a-.16,a+.35), fill=ease(t,a-.16,a+.22);
+    m.visible=rise>0;
+    if(!m.visible) {
+      if(last!==1) { c.copyArray(paint.array); c.needsUpdate=true; last=1; }
+      return;
+    }
+    m.position.set(x+treadX(i),h*(1-rise),-.65*(1-fill));
+    m.scale.set(max(.001,fill),rise,max(.001,fill));
+    const k=ease(t,a+.05,a+.38);
+    if(k===last)return;
+    last=k;
+    if(k===1)c.copyArray(paint.array);
+    else for(let j=0;j<c.count;j++) {
+      const w=ease(k+.26*p.getY(j)/h,.26,1);
+      const r=paint.getX(j), b=paint.getZ(j);
+      c.setXYZ(j,mix(min(1,r*1.38),r,w),mix(r*.48,paint.getY(j),w),mix(b*.09,b,w));
+    }
+    c.needsUpdate=true;
+  };
+}
+
+// A pair of mill shutters. The spars fold into these slats and they hinge
+// back into the jambs. At rest only the original castle and halo remain.
+function shutter(door,side) {
+  const b=new Build();
+  for(let i=0;i<5;i++) {
+    const h=2.14+.59*Math.sqrt(i*.25);
+    b.add(box(),i%2?'#864831':'#63332a',-side*(i+.5)*.181,h*.5,0,[.18,h,.105]);
+  }
+  for(const y of [.23,1.43,2.06])b.add(box(),'#d89b44',-side*.45,y,.065,[.9,.115,.065]);
+  b.add(box(),'#ffcd70',-side*.86,1.355,.06,[.075,2.71,.075]);
+  const g=b.done();
+  g.setAttribute('_kj',new BufferAttribute(new Float32Array(g.attributes.position.count*4),4));
+  const m=new Mesh(g,door.getObjectByName('solid').material);
+  m.position.set(side*.91,.06,.02); door.add(m);
+  return t=>{
+    const swing=ease(t,3.97,4.58);
+    m.visible=swing<1;
+    m.rotation.y=side*swing*1.56;
+    m.scale.set(1-ease(t,4.36,4.58),1,1-swing);
+  };
+}
+
+function sunGate(scene,halo) {
+  const steps=Array.from({length:6},(_,i)=>stone(scene,i));
+  const door=still('castle-gate'), h=halo('#ffdf9a',6);
+  h.position.set(0,1.6,.2); door.add(h); scene.add(door); door.visible=false;
+  const left=shutter(door,-1), right=shutter(door,1);
+  return (t,x)=>{
+    for(const step of steps)step(x,t);
+    const u=ease(t,2.88,3.83), spread=ease(t,2.86,3.58);
+    door.visible=u>0;
+    if(!door.visible)return;
+    door.position.set(x,gate?Y(gate.y):10.3,-.9);
+    door.scale.set(spread,u,spread);
+    left(t); right(t);
+    const shine=ease(t,3.85,4.46);
+    h.visible=shine>0;
+    h.scale.setScalar(6*shine+1.1*arc(t,4.18,4.5,4.65));
+  };
+}
+
+// Poses are solved in road space. A wrist can roll into its medallion
+// even while the elbow that normally carries it is already inside stone.
+function kneeling(f,straps,light) {
+  const J=f.J, slots=[], A={}, root=new Matrix4(), tmp=new Matrix4();
+  for(const {name,parent} of f.joints) {
+    const a=A[name]={j:J[name],parent:A[parent],p:new Vector3(),s:new Vector3(),q:new Quaternion(),
+      local:new Matrix4(),world:new Matrix4(),pivot:new Vector3()};
+    slots.push(a);
+  }
+  const neck=[A.neck0,A.neck1,A.neck2,A.neck3], crown=[A.crown0,A.crown1,A.crown2,A.crown3];
+  const spars=[A.spar0,A.spar1,A.spar2,A.spar3], fingers=[A.claw0,A.claw1,A.claw2];
+  const bundles=[A.foreR,A.armR,A.collarR,A.foreL,A.armL,A.collarL];
+  for(const a of bundles)if(a.j.name[0]!=='c')a.pivot.y=-3.6;
+  A.torso.pivot.y=3; A.chest.pivot.y=2.5;
+  A.head.pivot.copy(J.eye.position);
+  const lens=f.joints.findIndex(a=>a.name==='eye'), {skinIndex:skin,color}=f.mesh.geometry.attributes;
+  const ids=[];
+  for(let i=0;i<color.count;i++)if(skin.getX(i)===lens && color.getZ(i)>color.getX(i))ids.push(i);
+  const blue=ids.map(i=>new Color(color.getX(i),color.getY(i),color.getZ(i)));
+  // Keep the eye upload local even on the large single-mesh giant.
+  const span={start:3*ids[0],count:3*(ids[ids.length-1]-ids[0]+1)};
+  const cold=light.color.clone(), warm=new Color('#ffbe50');
+  let gold=0, active=null, hurt=0;
+  function tint(k) {
+    if(k===gold)return;
+    gold=k;
+    for(let i=0;i<ids.length;i++) {
+      const c=blue[i];
+      color.setXYZ(ids[i],mix(c.r,c.b,k),mix(c.g,.62*c.b,k),mix(c.b,.09*c.b,k));
+    }
+    if(ids.length && !color.updateRanges.length)color.updateRanges.push(span);
+    color.needsUpdate=true;
+    light.color.copy(cold).lerp(warm,k);
+  }
+  function capture() {
+    f.root.updateMatrixWorld(true);
+    for(const a of slots) {
+      a.local.copy(a.j.matrix);
+      a.world.copy(a.j.matrixWorld);
+      a.world.elements[12]-=f.root.position.x;
+      a.world.decompose(a.p,a.q,a.s);
+      a.p.copy(a.pivot).applyMatrix4(a.world);
+    }
+  }
+  // Also keep an entry pose for someone arriving halfway through.
+  const rest=pose(f); rest.save(J);
+  down(J,0); f.root.position.z=-16; capture(); rest.put(); f.root.position.z=0;
+  const fallback=slots.map(a=>({m:a.local.clone(),p:a.p.clone(),q:a.q.clone(),s:a.s.clone()}));
+  function fly(a,k,x,y,z,rx,ry,rz,s,lift=0) {
+    rotation.copy(a.q).slerp(q.setFromEuler(e.set(rx,ry,rz)),k);
+    const scale=goal.copy(a.s).multiplyScalar(max(s,.0002));
+    v.set(mix(a.p.x,x,k),mix(a.p.y,y,k)+4*k*(1-k)*lift,mix(a.p.z,z,k));
+    pivot.copy(a.pivot).multiply(scale).applyQuaternion(rotation);
+    a.world.compose(v.sub(pivot),rotation,scale);
+  }
+  function follow(a,s=1,rz=0,rx=0) {
+    a.world.multiplyMatrices(a.parent.world,a.local);
+    if(rz||rx)a.world.multiply(tmp.makeRotationFromEuler(e.set(rx,0,rz)));
+    a.world.scale(v.setScalar(max(.0002,s)));
+  }
+  const cut=ranges(f,n=>/^(armR|foreR|collarR|handR|claw)/.test(n)?3:/^(armL|foreL|collarL|handL|scythe|hips|chest|torso|neck)/.test(n)?2:n==='eye'?0:1);
+  function release() {
+    if(!active)return;
+    active=null;
+    for(const a of slots)a.j.matrixAutoUpdate=true;
+    resetGiant(f); f.root.visible=false; f.root.position.set(0,0,0);
+    tint(0); light.intensity=0; cut(9);
+    for(const r of straps)r.visible=false;
+  }
+  function fold(b,t,x,live) {
+    if(t<0||t>=4.39) { release(); return; }
+    if(active!==b) {
+      release();
+      hurt=live?f.hurt.value:.9;
+      if(live)capture();
+      else for(let i=0;i<slots.length;i++) {
+        const a=slots[i], r=fallback[i];
+        a.p.copy(r.p); a.s.copy(r.s); a.q.copy(r.q); a.local.copy(r.m);
+      }
+      active=b;
+    }
+    f.root.visible=true; f.root.position.set(x,0,-16);
+    f.flash.w=b.flash>0 ? .5 : 0; f.hurt.value=hurt*(1-ease(t,.25,1.2));
+    root.makeTranslation(0,0,-16);
+    slots[0].world.copy(root);
+    const lean=ease(t,.35,2.83);
+    fly(A.hips,lean,-3,1,-1,0,0,0,1-ease(t,1.4,2.84));
+    fly(A.torso,lean,-4.95,3.6,-.65,0,0,-.18,1-ease(t,1.53,2.77),1.2);
+    fly(A.chest,lean,-1.34,8.5,-1,0,0,-.35,1-ease(t,1.76,3.06),1.3);
+    for(let i=0;i<6;i++) {
+      const a=landAt(i), u=ease(t,.21+.185*i,a+.02);
+      fly(bundles[i],u,treadX(i),treadY(i)-.49,-.55+(i===3||i===4?2.45*arc(t,1.66,2.16,2.67):0),0,.22,-.28,
+        (1-.55*u)*(1-ease(t,a-.13,a+.4)),i<3?1.5:3.1);
+    }
+    const roll=ease(t,.33,1.86), sickle=ease(t,1,2.53);
+    fly(A.handR,roll,treadX(2),3.7,1.45,-1.55,0,-2.36,1-ease(t,.92,2.16),2);
+    for(let i=0;i<3;i++)follow(fingers[i],1-ease(t,1.12+i*.1,1.97+i*.08),.5*(1-i)*roll,.85*roll);
+    fly(A.handL,sickle,treadX(4),2.7,1.45+3*arc(t,1.4,2.19,2.62),-1.56,0,2.45,1-ease(t,1.78,2.86),1.89);
+    follow(A.scythe,1-ease(t,1.57,2.76),-2.42*sickle,.86*sickle);
+    for(let i=0;i<4;i++) {
+      const k=ease(t,.32+i*.06,2.79+i*.1);
+      fly(neck[i],k,-.55,8.1+i*.7,-.81,0,0,0,1-ease(t,2.3+.095*i,2.95+.09*i),2.1);
+    }
+
+    // The head pivots about the blue lens, keeping the same centre as
+    // the sun. Bow once over the landing before the horns turn inward.
+    const bow=arc(t,2.23,2.94,3.72), seal=ease(t,2.65,3.93);
+    const rise=ease(t,.32,3.04), face=1-.31*rise-.69*seal;
+    fly(A.head,rise,0,11.9,1.8-2.5*seal,.04+.42*bow,-.34*(1-seal),0,face,1.46);
+    follow(A.jaw,1-ease(t,2.55,3.55));
+    for(let i=0;i<4;i++)follow(crown[i],1-ease(t,2.46+.12*i,3.36+.12*i),0,.76*bow);
+    // Curl the horns upright, then lay their ivory tips along the arch.
+    for(let i=0;i<2;i++) {
+      const a=i?A.hornL:A.hornR, side=i?1:-1, u=t-i*.09;
+      const curl=ease(u,2.38,3.57), lock=ease(u,3.03,3.67);
+      follow(a,1,.98*side*curl);
+      a.world.decompose(v,rotation,goal);
+      v.lerp(pivot.set(side*1.14,11.44,-.7),lock);
+      rotation.slerp(q.setFromEuler(e.set(0,0,side*1.1)),lock);
+      goal.lerp(pivot.setScalar(.32),lock).multiplyScalar(max(.001,1-ease(u,3.55,3.89)));
+      a.world.compose(v,rotation,goal);
+    }
+    follow(A.reinL); follow(A.reinR);
+    follow(A.guard,1-ease(t,3.28,3.89));
+    follow(A.eye,(1-.24*rise)*(1-ease(t,4.03,4.34))/max(.0002,face));
+    const spin=ease(t,.38,3.49);
+    fly(A.sails,spin,0,12.43,-1.76,0,0,1.64,1-.65*spin-.35*ease(t,3.03,3.86),.24);
+    for(let i=0;i<4;i++)follow(spars[i],1-ease(t,2.66+i*.11,3.41+i*.11),spin*(i%2?.46:-.46));
+    for(const a of slots) {
+      a.j.matrixAutoUpdate=false;
+      a.j.matrix.copy(a.parent?a.parent.world:root).invert().multiply(a.world);
+      a.j.matrixWorldNeedsUpdate=true;
+    }
+    cut(t>=3.98?0:t>=3.25?1:t>=2.17?2:3);
+    tint(ease(t,3.13,3.95));
+    light.position.setFromMatrixPosition(A.eye.world);
+    light.position.x+=x; light.position.z+=1.3;
+    light.intensity=(10+12*seal)*(1-ease(t,4.02,4.39));
+    // Both reins were pinned on the last hit. Reel them into their
+    // buckles along the straight line they already occupied.
+    const leftFirst=A.reinL.world.elements[12]<A.reinR.world.elements[12];
+    for(let i=0;i<2;i++) {
+      const r=straps[i], u=1-ease(t,.06+i*.08,.77+i*.08);
+      r.visible=u>0; if(!u)continue;
+      v.setFromMatrixPosition((leftFirst===(i===0)?A.reinL:A.reinR).world); v.x+=x;
+      const pin=X((i?b.pinR:b.pinL)??b.x), p=r.geometry.attributes.position;
+      for(let j=0;j<=26;j++) {
+        const k=j/26*u;
+        for(let w=0;w<4;w++)p.setXYZ(j*4+w,mix(v.x,pin,k),mix(v.y,.07,k)-sin(PI*k)*.2+(.198+rows[w]*.251)*u,mix(v.z,.15,k)+rows[w]*.112*u);
+      }
+      p.needsUpdate=true;
+    }
+  }
+  return fold;
+}
+
+export function makeEnding(scene,halo) {
+  let gatePose, fold, last, shown=false;
+  return (b,giant,straps,light)=>{
+    if(!gatePose && STAIR_FILES.every(have))gatePose=sunGate(scene,halo);
+    if(!fold && giant)fold=kneeling(giant,straps,light);
+    const on=b.mode==='burst', done=b.mode==='fallen' && gate;
+    const t=on?4-b.t:done?4.65-(gate.open?0:min(.65,b.crumble)):-1;
+    const x=X(done?gate.x:on && b.exitFoot!=null?b.exitFoot+266:b.x);
+    if(gatePose && (shown||t>=0)) { gatePose(t,x); shown=t>=0; }
+    if(fold)fold(b,t,x,last===b && giant.root.visible);
+    last=b;
+    return !!(on||done);
+  };
+}
+
+// As the stone touches down, let the old field through the stubble.
+// Trees inside the disc radius normally stay hidden until the disc is gone.
+export function settlePlain(W,field,things,fx) {
+  const end=boss.mode==='burst', t=end?4-boss.t:0;
+  const k=ease(t,2.69,3.44);
+  W.grass.position.y=end?-1.5*(1-k):0;
+  if(k>0)W.grass.visible=true;
+  field.position.y=-1.5*k;
+  for(const a of things)if(a.tree) {
+    if(t>2.32 && Math.hypot(a.at.x-fx,a.at.z+16)<27) {
+      a.o.visible=true;
+      a.o.position.y=a.y-14*(1-ease(t,2.32,3.46));
+    } else a.o.position.y=a.y;
+  }
+}
+
+// Keep the player in front of the stone when she walks underneath it.
+// Core eases depth back onto the stair as she jumps above the tread.
+export function stairDepth(o,z) {
+  if(o!==p || (boss.mode!=='burst' && !gate))return z;
+  const foot=gate?gate.foot:(boss.exitFoot??boss.x-266), d=o.x-foot;
+  if(d < -24 || d > 308)return z;
+  const i=min(5,max(0,Math.floor((d+10)/48)));
+  return mix(z,max(z,2.32),ease(o.y,276-i*34-2,276-i*34+16)*
+    (gate?1:ease(4-boss.t,landAt(i)-.84,landAt(i)-.18)));
 }
