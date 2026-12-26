@@ -29,11 +29,14 @@ export async function createPastimes(T, scene, water, cast = 4.9, dress = o => o
   const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), M = new T.Matrix4();
   // Puts a stick into a hand: yaw 0 points to +z, pitch 0 is level.
   const aim = (o, yaw, pitch) => { Y.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); X.set(Math.cos(yaw), 0, -Math.sin(yaw)); Z.crossVectors(X, Y).normalize(); o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); };
+  const newSet = () => { const q = {rod: newFishing(T, {rod: make.rod.clone(true), float: make.float.clone(true), fish: prey.clone(true), floatSize: 2.1, length: FILES.includes('rod') ? 1.726 : 1.9}), bucket: make.bucket.clone(true)}; q.rod.root.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = true; }); scene.add(q.rod.root, q.bucket); return q; };
   return {
+    // Everything of it once, for view/warm.js: a rod is ready before the first villager sits down with it.
+    first() { const s = newSet(), all = [s.rod.root, s.bucket, ...Object.values(make)]; s.rod.root.visible = s.bucket.visible = false; spare.push(s); return {traverse: f => all.forEach(o => o.traverse(f))}; },
     get lines() { return [...sets].map(([f, s]) => [f.x, s.rod.out, s.rod.end, s.rod.tip]); }, // for the tests
     // One picture of someone fishing. a = figure, f = the person in the rules: f.fish = {t, bite, of}; t = seconds since they sat down for this fish.
     fish(f, a, dt, clock) {
-      let s = sets.get(f); if (!s) { s = spare.pop() || (() => { const q = {rod: newFishing(T, {rod: make.rod.clone(true), float: make.float.clone(true), fish: prey.clone(true), floatSize: 2.1, length: FILES.includes('rod') ? 1.726 : 1.9}), bucket: make.bucket.clone(true)}; q.rod.root.traverse(o => { if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = true; }); scene.add(q.rod.root, q.bucket); return q; })(); s.step = 0; s.pitch = 1.25; sets.set(f, s); }
+      let s = sets.get(f); if (!s) { s = spare.pop() || newSet(); s.step = 0; s.pitch = 1.25; sets.set(f, s); }
       s.used = true; s.rod.root.visible = s.bucket.visible = true; const {t, bite} = f.fish, yaw = f.face * 0.85;
       a.J.tool.getWorldPosition(hand); s.bucket.position.set(hand.x - f.face * 0.95, 0, a.root.position.z - 0.25); s.bucket.rotation.y = -0.3;
       if (t < 0.8) s.step = 0; const out = () => s.rod.cast(hand.x + Math.sin(yaw) * 3.1, Math.max(cast, hand.z + Math.cos(yaw) * 3.1));

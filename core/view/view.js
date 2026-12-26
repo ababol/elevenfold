@@ -53,14 +53,14 @@ let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* la
 // Everything is prepared before it is first seen, so that nothing stops the game then: on phones behind the loading bar, on computers during the title screen. New models that are neither in the scene nor in a crowd: add their names to WARM.
 let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
   const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
-  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights, ...moreLights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts], drawn: () => { if (!PHONE) screen.fresh = true; }});
+  return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights, ...moreLights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), () => pastimes?.first(), () => shop?.first(), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...firsts], drawn: () => { if (!PHONE) screen.fresh = true; }});
 };
 const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
 let all3 = null; export const prepareTitle = () => all3?.run(breath); // the title screen has things of its own
 // The boss is made when the player first comes near it, some of its later parts after that: a stop of up to 0.2 s. On a computer the level is shown the place of the boss during the title screen and makes it then. What belongs only to a later part of the fight: own3.ahead(hero) makes it, and may give a list of functions for what is left to do, one for each picture.
 const aside = []; function atBoss(work) {
   const x = focus.x, was = new Map(scene.children.map(o => [o, o.visible])), target = renderer.getRenderTarget(), lamps = [sun, sky, ...lights, ...moreLights]; let out; scene.traverse(o => { if (o.isLight && o.visible !== lamps.includes(o)) { was.set(o, o.visible); o.visible = !o.visible; } }); // the lamps of the game, not those of the title screen: they are part of every drawing program, and so is the picture it draws into
-  focus.x = X(boss.x); renderer.setRenderTarget(screen.main); try { out = work(); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } renderer.setRenderTarget(target); focus.x = x; views.fresh = true;
+  focus.x = X(boss.x); renderer.setRenderTarget(screen.main); try { out = work(); } catch (e) { if (!e.missing) console.warn('Not prepared', e); } renderer.setRenderTarget(target); focus.x = x;
   for (const o of scene.children) if (!was.has(o) && o.visible && opening) { o.visible = false; aside.push(o); } for (const [o, seen] of was) o.visible = seen; return out; // the title screen has the scene for itself until it ends
 }
 // Waits for the next picture. When the graphics chip needed longer for the last ones, it waits twice as long as that too, so that the title screen still moves well meanwhile.
@@ -70,7 +70,7 @@ function calmly() {
 }
 // Computers: while the title screen is open. Nothing has to wait for it.
 async function warmComputer() {
-  const pause = calmly(); await rest.catch(() => {}); await elfReady; do await pause(); while (!scene.environment);
+  window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; do await pause(); while (!scene.environment);
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } /* twice, because some parts wait for others */ for (const job of atBoss(() => own3.ahead?.(hero)) || []) { await pause(); atBoss(job); }
   await makeWarm().run(pause, undefined, true); window.prepared = true;
 }
