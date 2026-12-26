@@ -44,7 +44,7 @@ export function createLevel(o) {
     // the port and the zeppelin (ending.js), made when the last part of the fight begins
     ahead(hero) { // on a computer during the title screen already: the bodies of the other seasons, the port and the zeppelin
       for (const n of SEASONS) if (n && have(n) && !golems[n]) { const g = golems[n] = gatekeeper(n); g.root.visible = false; scene.add(g.root); }
-      end3 ||= createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}); end3?.ahead(hero);
+      end3 ||= createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}); return end3?.ahead(hero);
     },
     end(dt, now, hero) { end3 ||= gate || season() === 3 ? createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}) : null; end3?.show(dt, now, {golem, hero}); },
     film: () => end3?.film, more: () => end3?.more || 0, sella: (...a) => end3.sella(...a), look: c => end3.look(c), crew: (...a) => end3?.crew(...a),
