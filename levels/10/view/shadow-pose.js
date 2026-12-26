@@ -93,7 +93,8 @@ export function shadowPose(T,J){
     frame.visible=leg.visible=active=false
   }
   const tip=new V(),offset=new V(),parent=new Q(),bank=new Q(),reflect=new Q(0,1,0,0)
-  function pose({claw=0,open=0,through=false,bite=false}={}){
+  const neck=[J.neck1,J.neck2], hips=[J.hindL1,J.hindR1], fan=[-.088,-.005,.071,.129,.19,.217,.254]
+  function pose({bankAngle=0,claw=0,open=0,through=false,bite=false}={}){
     restore()
     for(const a of changed.values()){
       a.p.copy(a.o.position);a.q.copy(a.o.quaternion);a.s.copy(a.o.scale);a.v=a.o.visible
@@ -123,7 +124,7 @@ export function shadowPose(T,J){
     throat.visible=coil>0
     throat.scale.setScalar(coil)
     throat.rotation.z=-face.rotation.z
-    for(const j of [J.neck1,J.neck2])for(const mesh of j.children)if(mesh.isMesh)mesh.scale.multiplyScalar(1-.8*coil)
+    for(const j of neck)for(const mesh of j.children)if(mesh.isMesh)mesh.scale.multiplyScalar(1-.8*coil)
     jaw.rotation.z=-.08+.86*open
     for(const o of bills)o.visible=false
     face.visible=J.neck1.visible=!bite
@@ -175,15 +176,15 @@ export function shadowPose(T,J){
     wing.scale.setScalar(.747-.17*breath)
     wing.quaternion.copy(parent)
     if(frame.scale.x<0)wing.quaternion.multiply(reflect)
-    wing.quaternion.multiply(bank.setFromAxisAngle(z,1.54-.68*breath)).multiply(basis)
+    wing.quaternion.multiply(bank.setFromAxisAngle(z,1.54+bankAngle-.68*breath)).multiply(basis)
     for(let i=2;i<=4;i++)J['wingL'+i].rotation.set(0,0,0)
     J.wingL2.rotation.y=.028
-    for(let i=0;i<7;i++)J['primL'+i].rotation.set(0,[-.088,-.005,.071,.129,.19,.217,.254][i],0)
+    for(let i=0;i<7;i++)J['primL'+i].rotation.set(0,fan[i],0)
     for(let i=0;i<5;i++)J['secL'+i].rotation.set(0,.217-.042*i,0)
     for(const mesh of J.chest.children)if(mesh.isMesh)mesh.scale.z=bite?.62:1
     for(const mesh of J.body.children)if(mesh.isMesh)mesh.scale.y=.56
     for(const mesh of J.head.children)if(mesh.isMesh)mesh.scale.z=.72
-    for(const j of [J.hindL1,J.hindR1])for(const mesh of j.children)if(mesh.isMesh)mesh.scale.z=.89
+    for(const j of hips)for(const mesh of j.children)if(mesh.isMesh)mesh.scale.z=.89
     wingPosition.copy(wing.position);wingScale.copy(wing.scale)
     for(const a of changed.values())a.after.copy(a.o.quaternion)
   }

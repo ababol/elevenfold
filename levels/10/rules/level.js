@@ -38,7 +38,7 @@ const DROP = {louse: 0.002, knight: 0.008, owl: 0.008, moth: 0.004, press: 0.025
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16});
 TUNE.boss = {
   gap: [1, 0.75, 0.55], leaf: [14, 12.5, 11], perLeaf: 2, second: 0.4, turnTime: 1.15, sweepWarn: 0.75, quillWarn: 1, pounceWarn: 1, pounce: 0.95, waveSpeed: 265, waveReach: 420, rockGravity: 500, fireLife: 2.6, flinch: 0.3, arrowHold: [10, 7, 5.5], // gap: pause between attacks, per part. leaf: seconds until it turns its pages, perLeaf: or so many hits
-  turnHall: 3.2, lampsOut: 3.2, stampWarn: 1.05, foldWarn: 1, blade: 0.95, unfold: 0.5, flockWarn: 1, clawWarn: 1, stabWarn: 1.1, stabStays: 1.7, towers: 10, calls: [15, 15, 16], guards: [1, 2, 2], every: [4, 3, 3], topTime: 3,
+  turnHall: 4.4, lampsOut: 4.5, stampWarn: 1.05, foldWarn: 1, blade: 0.95, unfold: 0.5, flockWarn: 1, clawWarn: 1, stabWarn: 1.1, stabStays: 1.7, towers: 10, calls: [15, 15, 16], guards: [1, 2, 2], every: [4, 3, 3], topTime: 3,
   losesYou: 6}; // seconds you can be far away before it gives up and heals
 
 /* ---------- what the shared rules ask a level ---------- */

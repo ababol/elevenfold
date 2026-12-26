@@ -8,6 +8,7 @@ import {loadGlb} from './glb.js';
 import {loadLand} from './world.js';
 import {loadBuildings, toneShared, vaneOf, BUILT} from './buildings.js';
 import {griffin, poseGriffin, beakOf} from './boss.js';
+import {changes, closeIn} from './change.js';
 import {makeStage} from './stage.js';
 import {makePages} from './pages.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
@@ -22,7 +23,7 @@ DYES.archer = {h: 0.105, s: 0.86}; DYE.archer = '#c98a1e'; // the archers' purpl
 const BEASTS = ['foe-louse', 'foe-knight', 'foe-owl', 'foe-moth', 'foe-press', 'boss'], SIZE = {'foe-moth': 1.25, 'foe-owl': 1.15}, LIFT = {'foe-louse': 2.4, 'foe-owl': 2.1, 'foe-press': 1.5, 'foe-moth': 1.2}; // LIFT: dark monsters before a dark hall
 let stage3 = null; // what the griffin does to the hall
 export const first = () => Promise.all([loadLand(), loadBuildings()]);
-export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); return []; };
+export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); stage3.prepareChange(); return []; };
 
 const INK = {deep: ['#430a78', '#4d0f62', '#1f0a52'], sky: ['#7d6cc4', '#a8708e', '#3a2f7c'], tint: ['#dcc2ff', '#f0bfd2', '#a894ee']}; // the canal by day, dusk and night
 export const BOSS_DEPTH = [-5.5, 5.5]; // the griffin comes nearer to the eye than the garden's boss
@@ -49,9 +50,16 @@ export function createLevel(o) {
   /* ---------- the griffin ---------- */
   let living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
   const born = name => { const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
+  let change;
+  stage3.prepareChange = () => {
+    living ||= born('boss'); paper ||= born('griffin-paper');
+    living.root.visible = paper.root.visible = living.glow.visible = paper.glow.visible = false;
+    change = changes(living, paper, behindRoad);
+  };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
-    shown = stage3.paper && !(b.mode === 'turnHall' && T0.turnHall - b.t < 1.5) || b.mode === 'lampsOut' ? paper : living;
+    if (ready && change?.(b)) { shown = paper.root.visible ? paper : living; stage3.blade.root.visible = false; return; }
+    shown = stage3.paper || b.mode === 'lampsOut' ? paper : living;
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;
     shown.lod(Math.min(1, quality3.coarse)); shown.root.position.set(X(b.x) + (b.onTop > T0.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), shown.deep); poseGriffin(shown, b, now, dt); shown.rig.position.z -= stage3.behind * 6; if (shown === paper) thin(b, now); behindRoad(shown.behind.value);
     shown.flash.w = 0.16 * clamp01(b.flash / 0.35); shown.hurt.value += (bossHurt() - shown.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
@@ -87,7 +95,7 @@ export function createLevel(o) {
     },
     rifts(open) { portals(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(AXIS, now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     shots(theirs) { quills(theirs.filter(s => !s.crane), (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, 0, -s.a); m.userData.t.visible = !s.still; m.userData.t.scale.set(1.4, 0.22, 1); }); return true; },
-    lit(one) { one(shown, 5, 9); for (const f of stage3.figures || []) one(f, 3, 6); },
+    lit(one) { one(living, 5, 9); one(paper, 5, 9); for (const f of stage3.figures || []) one(f, 3, 6); },
     // The hall is dim, so its lamps count by day too. all: [x, y, z, colour, strength, reach, how far away]
     lamps(all, L) {
       const dark = 0.35 + 0.65 * clamp01(L * 0.6 - 0.1), STRONG = {'#ffc76a': 0.8 * dark, '#ff9a48': 1.2 * dark, '#c4d6ff': 0.3 * dark}, list = all.filter(l => !STRONG[l[3]]), add = (x, y, z, c, r = 13) => seen(x, 34) && list.push([X(x), y, z, c, STRONG[c], r, Math.abs(X(x) - focus.x)]);
@@ -107,6 +115,7 @@ export function createLevel(o) {
     late() { stage3.dim(sun, sky); }, // the lamps go out for the shadow play
     // The griffin has fallen: the great book and she are both in the picture.
     view(at, eye, dt, snap) {
+      closeIn(at, boss);
       const far = gate ? Math.abs(gate.x - p.x) : 1e9, ease = r => snap ? 1 : 1 - Math.exp(-dt * r); eye.book = (eye.book ?? 0) + ((far > 120 && far < 700 ? 1 : 0) - (eye.book ?? 0)) * ease(1.6); eye.pull = (eye.pull ?? 0) + ((far < 520 ? T.MathUtils.clamp(X(gate.x - p.x) * 0.55, -8, 8) : 0) - (eye.pull ?? 0)) * ease(2.2);
       return {cx: at.cx + eye.pull, cy: lerp(at.cy, 6.9 + eye.py * 0.25, eye.book), high: at.high, dist: Math.max(at.dist, lerp(at.dist, 34, eye.book))};
     },
