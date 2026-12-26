@@ -1,4 +1,4 @@
-import {upperHoops} from './change.js';
+import {upperHoops, prepareGate, fallProgress} from './change.js';
 // What only level 7 has in its picture: its land, buildings and monsters (Astra's single models), the twin hoops, the Fossil Eater, and the canyon that hangs upside down over the road in its last part.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
@@ -29,7 +29,8 @@ export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, crowd, halo, seen, behindRoad, quality3, mixed} = o;
   W.mirror = (r, c) => W.canal.mesh.visible && W.canal.mirror(r, scene, c);
   scene.traverse(q => { if (q.isMesh && /^ledge-/.test(q.parent?.userData.model)) q.material = W.rock; });
-  const showHoops = makeHoops(scene, shared.uTime), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, gate3 = null, vane = null;
+  const showHoops = makeHoops(scene, shared.uTime), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, vane = null;
+  const showGate = prepareGate(M['way-out'], figure, scene, halo, openWay);
   // A few of the same thing in the canyon overhead
   const upper = (make, max) => { const all = []; return (list, put) => { let n = 0; for (const e of over.visible ? list : []) { if (n >= max) break; const m = all[n] ||= (() => { const m = make(); over.add(m); return m; })(); m.visible = true; put(m, e, X(e.x) - over.position.x); n++; } for (; n < all.length; n++) all[n].visible = false; }; };
   // A wave of bones that rolls over the road
@@ -49,15 +50,14 @@ export function createLevel(o) {
   return {
     boss(dt) {
       phases.show(boss, dt, now, camera.position, clock.light > 1 ? 1 : 0); if (!golem?.root.visible || !boss.act) phases.hide();
-      const b = boss, near = seen(b.x, 75) && !(b.mode === 'fallen' && !b.crumble); if (near && !golem && have('boss')) { golem = eater(); golem.glow = halo('#ffb52e', 3); scene.add(golem.root, golem.glow); } if (golem) golem.root.visible = golem.glow.visible = near;
+      const b = boss, near = seen(b.x, 75) && !(b.mode === 'fallen' && fallProgress(b) >= .867); if (near && !golem && have('boss')) { golem = eater(); golem.glow = halo('#ffb52e', 3); scene.add(golem.root, golem.glow); } if (golem) golem.root.visible = golem.glow.visible = near;
       if (near && golem) {
         golem.lod(Math.min(1, quality3.coarse)); const wet = b.act && phases.serpent(golem, b, now, dt); if (wet) poseWater(golem, b, wet, dt); else { phases.hide(); if (b.act && b.mode !== 'fallen') golem.root.visible = false; else poseEater(golem, b, now, dt); }
         behindRoad(golem.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0; const hurt = bossHurt() * 0.8; golem.hurt.value = o.fresh ? hurt : golem.hurt.value + (hurt - golem.hurt.value) * (1 - Math.exp(-dt * 5));
         golem.glow.visible = eyeOpen(); golem.glow.scale.setScalar(3 + Math.sin(now * 11) * 0.4); golem.eye.getWorldPosition(golem.glow.position); golem.glow.position.z += 0.5; // the eye shines only while it can be hurt
       }
-      // Its body lies up to the cave door in the cliff: the way to the next floor. The door opens when the dust has settled
-      if (gate && !gate3 && have('way-out')) { gate3 = figure('way-out'); gate3.open = 0; gate3.halo = halo('#ffd9a0', 5); gate3.halo.position.set(9.9, 6, -1); gate3.root.add(gate3.halo); scene.add(gate3.root); }
-      if (gate3) { gate3.root.visible = !!gate && seen(gate.x, 60); if (!gate) gate3.open = 0; else { gate3.open += ((gate.open ? 1 : 0) - gate3.open) * (1 - Math.exp(-dt * 2.2)); const up = clamp01((1.6 - b.crumble) / 1.5); gate3.root.position.set(X(gate.foot) + (up < 1 ? Math.sin(now * 55) * 0.05 : 0), -9 * (1 - up) ** 2, 0); openWay(gate3, smooth(0, 1, gate3.open)); gate3.halo.visible = gate3.open > 0.05; gate3.halo.scale.setScalar(5 * gate3.open); } }
+      if (!near) phases.hide();
+      showGate(gate && seen(gate.x, 60) ? gate : null, b);
     },
     things(dt, now) {
       showHoops(boss.morph && boss.act===2 && boss.t>boss.len*.62 ? stowed : hoops, focus.x, 52, camera.position); const cx = over.position.x, ring = over.visible && hoops.find(h => h.i === 90);
@@ -78,6 +78,7 @@ export function createLevel(o) {
     // Both giant hoops in the picture, or both roads.
     view(at, eye, dt, snap) {
       const act = boss.act && boss.mode !== 'fallen' && Math.abs(boss.cx - p.x) < 460 ? boss.act : 0, ease = snap ? 1 : 1 - Math.exp(-dt * 1.4); eye.two = lerp(eye.two ?? 0, act === 2 ? 1 : 0, ease); eye.twin = lerp(eye.twin ?? 0, act === 3 ? 1 : 0, ease);
+      if (boss.mode === 'fallen') eye.twin = 1 - smooth(.12,.68,fallProgress(boss));
       return {cx: at.cx, cy: at.cy + eye.twin * 2.4, high: at.high * (1 - eye.twin), dist: lerp(lerp(at.dist, 31, eye.two), 40.5, eye.twin)};
     },
     // Up the ramp: a last look over the canyon from above.

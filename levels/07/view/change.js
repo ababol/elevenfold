@@ -20,6 +20,7 @@ export function upperHoops(ring,cx) {
   return reflected;
 }
 export function smallHoop(o) {
+  if (boss.mode==='fallen' && o.pair?.i===90) return 3*ease(fallProgress(boss),.024,.29);
   if (!boss.morph) return 0;
   const k=progress(boss);
   if (o.pair?.i===90) return 3*(1-ease(k,.38,.72));
@@ -85,11 +86,12 @@ export function makeChange(T,w,path,uniforms,emit,seam,bones,fins,sail,film) {
       }
     };
   }
-  function rest(phase,mode,side) {
+  function rest(phase,mode,side,pole=1) {
     const r={neck:line(),tail:line(),face:quat(),cuff:quat()};
     let first=true;
     w.record=n=>{ (first?r.neck:r.tail).save(n); first=false; };
-    w.reset({phase,mode,side,cx:0,t:99,length:99});
+    w.reset({phase,mode,side,pole,cx:0,t:99,length:99});
+    r.pole=pole;
     w.record=null;
     r.jaw=w.jaw; r.lid=w.lid; r.crest=w.crest;
     r.face.copy(w.head.quaternion); r.cuff.copy(w.tail.quaternion);
@@ -250,13 +252,15 @@ export function makeChange(T,w,path,uniforms,emit,seam,bones,fins,sail,film) {
   w.group.add(sails);
   let swell=0, blades=0;
   function clear() {
-    w.molting=false; wave.value=-20; seal.value=0; sails.visible=false;
+    w.ending=w.molting=false; wave.value=-20; seal.value=0; sails.visible=false;
   }
   function radius(l) {
+    if(w.ending)return petrify(l);
     return 1.15*(1-.59*ease(l,mix(26,57,swell),mix(34,73,swell)));
   }
   function rib(l,index,x,y,z,p,r) {
     bones.instanceMatrix.array[index*16+15]=l;
+    if(w.ending)return finalRib(l,x,y,z,p,r);
     if(l<=1)return;
     const size=r/1.15, fire=wave.value-l, fold=ease(fire,0,6);
     a.copy(p).addScaledVector(y,r-.04);
@@ -330,14 +334,135 @@ export function makeChange(T,w,path,uniforms,emit,seam,bones,fins,sail,film) {
   // actual two curves from that opening, including its lid and jaw.
   const live={neck:line(),tail:line(),face:quat(),cuff:quat()};
   let openingPose;
-  function capture(n,offset,b) {
+  function capture(n,offset,b,pole,spin) {
+    if(b.phase===3) {
+      dying.neck.save(n);
+      for(let i=0;i<=n;i++) dying.neck.points[i].x-=b.cx;
+      dying.face.copy(w.head.quaternion); dying.cuff.copy(w.tail.quaternion);
+      dying.jaw=w.jaw; dying.lid=w.lid; dying.crest=w.crest; dying.side=b.side;
+      dying.pole=pole; dying.flow=spin;
+      return;
+    }
     const part=offset===0?live.neck:live.tail;
     part.save(n);
     for(let i=0;i<=n;i++)part.points[i].x-=b.cx;
     live.face.copy(w.head.quaternion); live.cuff.copy(w.tail.quaternion);
     live.jaw=w.jaw; live.crest=w.crest; live.lid=w.lid; live.side=b.side;
   }
+  // Lay the loop across the road without ever reflecting its winding.
+  // The return strand climbs in front of the descending strand. From
+  // the top step the tail makes one more turn inside the arch.
+  function landing(sign) {
+    const pts=sign>0 ? [
+      [0,8.35,0],[-2.23,7.23,-.5],[-2.63,4.4,-.78],[-4.7,2.1,-.66],
+      [-8.65,.45,-.55],[-9.26,.55,.09],[-8.75,1,1.05],[-5,2.79,1.05],
+      [-2.7,4.16,.65],[.5,3.54,.15],[2.5,4.44,-.45],[2.52,6.53,-.42],
+      [.7,7.94,-.35],[-1.42,7.12,-.29],[-1.42,5.32,-.27],[0,4.89,-.26],
+      [.89,5.94,-.24],[0,6.54,-.22],[-.37,5.96,-.2],[0,5.82,-.19]
+    ] : [
+      [0,8.35,0],[2.27,7.45,-.5],[2.53,4.42,-.8],[.37,1.89,-.85],
+      [-4.6,.88,-.85],[-8.65,.45,-.55],[-9.26,.55,.09],[-8.75,1,1.05],
+      [-5,2.79,1.05],[-2.7,4.16,.65],[-2.45,6.4,-.45],[-1.34,7.65,-.42],
+      [.67,7.92,-.35],[1.55,6.72,-.29],[1.35,5.24,-.27],[0,4.89,-.26],
+      [-.89,5.94,-.24],[0,6.54,-.22],[.37,5.96,-.2],[0,5.82,-.19]
+    ];
+    const arc=new T.CatmullRomCurve3(pts.map(p=>vec().fromArray(p)));
+    const shape=line();
+    for(let i=0;i<=190;i++) arc.getPoint(i/190,path[i]);
+    shape.save(190);
+    return shape;
+  }
+  const exitR=landing(1), exitL=landing(-1);
+  const woundR=rest(3,'open',1), woundL=rest(3,'open',-1);
+  const invertedR=rest(3,'open',1,-1), invertedL=rest(3,'open',-1,-1);
+  const dying={neck:line(),face:quat(),cuff:quat()};
+  let stoneTime=0, flow=0, stonePath;
+  function petrify(l) {
+    const u=l/w.extent;
+    const tail=ease(u,.72,1);
+    const t=sealTime(u,stonePath.at(u*stonePath.length,d));
+    const shrink=ease(stoneTime,.18,.57);
+    return 1.15*(1-.59*ease(l,57,73))*(1-shrink*(.26+.2*tail))*ease(stoneTime,t,t-.106);
+  }
+  function sealTime(u,v) {
+    // At rest each link has a partner in the stone. The step front
+    // follows the slope, while the two jambs close up toward the head.
+    const step=.534+.023*(v.x+9.9);
+    const arch=.72+.08*ease(v.y,3.8,8)+.065*ease(u,.13,0);
+    return mix(mix(arch,step,ease(v.x,-1.7,-3.63)),.705,ease(u,.72,1));
+  }
+  function finalRib(l,x,y,z,p,r) {
+    if(l<1||Math.round(l-flow-.5)%2!==0||r<.005) return;
+    const size=r/1.15, fold=ease(stoneTime,.70-.21*l/w.extent,.36-.16*l/w.extent);
+    if(!fold) return;
+    const h=(.88+.17*sin((l-flow)*.57))*ease(l,0,4)*ease(l,72,61);
+    a.copy(p).addScaledVector(y,r-.04);
+    mat.makeBasis(x,y,z).scale(axis.set(size*fold,size*h*fold,size*fold)).setPosition(a);
+    fins.setMatrixAt(blades++,mat);
+  }
+  function fall(f,b,k) {
+    const s=b.side, cx=b.cx*.05;
+    // Each roll exchanges the upper and lower roads. A joining view
+    // can recover the winding from the completed four-move cycles.
+    const inverted=upsideDown(b);
+    const fallback=inverted ? (s<0?invertedL:invertedR) : (s<0?woundL:woundR);
+    const start=f.wboss===b && f.wmode==='open' && dying.side===s ? dying : fallback;
+    const rim=start.neck, pole=start.pole||1, sign=pole*s, goal=sign>0?exitR:exitL;
+    const H=w.head,R=w.tail;
+    const recoil=beat(k,0,.074,.21), gather=ease(k,.048,.367), turn=s*1.57*gather;
+    const bank=beat(k,.12,.34,.55), bow=ease(k,.57,.79);
+    const X=mix(-4*s,-2,gather), Y=mix(9.5,6.38,gather);
+    stonePath=goal; stoneTime=k; flow=start.flow||0;
+    w.ending=w.molting=true; w.extent=rim.length; sails.visible=false; blades=0;
+    wave.value=mix(rim.length+6,-6,ease(k,.268,.811));
+    uniforms.cutA.value.set(0,1,0,0);
+    uniforms.cutB.value.set(0,-1,0,19+17*ease(k,.015,.42));
+    const unfurl=ease(k,.321,.582);
+    const length=goal.length*mix(sign>0 ? .671 : .599,1,unfurl);
+    for(let i=0;i<=rim.n;i++) {
+      const u=rim.dist[i]/rim.length, v=path[i], from=rim.points[i];
+      const tx=from.x+4*s, ty=from.y-9.5;
+      const angle=PI*.5+sign*(.095+5.23*u);
+      const x=mix(tx*cos(turn)-ty*sin(turn),10.75*cos(angle),gather);
+      const y=mix(tx*sin(turn)+ty*cos(turn),5.24*sin(angle),gather);
+      const neck=ease(u,.21,0), tip=ease(u,.8,1);
+      const settle=ease(k,.212,.445+.14*neck+.022*tip);
+      v.set(X+x,Y+y,from.z+bank*(1.74*neck+2*tip));
+      v.lerp(goal.at(u*length,d),settle);
+      // Seat the last glint *inside* the relief as the radius closes.
+      const close=sealTime(u,d), tuck=ease(k,close-.093,close+.005);
+      const stair=ease(d.x,-1.85,-3.15);
+      v.z=mix(v.z,mix(-1.83,0,stair),tuck);
+      v.y-=tuck*(.27+.54*stair);
+      v.x+=cx+neck*(.71*s*recoil+sign*bank);
+      v.y+=neck*(1.32*pole*recoil+.91*bank+.87*beat(k,.38,.55,.75))-.66*tip*pole*recoil;
+      v.z+=neck*recoil*.57;
+    }
+    const soft=beat(k,.211,.37,.548);
+    for(let pass=0;pass<6 && soft;pass++) {
+      a.copy(path[0]);
+      for(let j=1;j<rim.n;j++) {
+        d.lerpVectors(a,path[j+1],.5);
+        a.copy(path[j]); path[j].lerp(d,.82*soft);
+      }
+    }
+    H.position.copy(path[0]); R.position.copy(path[rim.n]);
+    H.scale=1.18*(1-.23*ease(k,.18,.56))*ease(k,.864,.675);
+    R.scale=(1-.48*ease(k,.32,.6))*ease(k,.72,.62);
+    q.setFromAxisAngle(axis.set(0,1,0),sign*mix(1.34,.35,bow));
+    q.multiply(tmp.setFromAxisAngle(axis.set(1,0,0),.17+.31*bow));
+    H.quaternion.copy(start.face).slerp(q,ease(k,.056,.41));
+    R.quaternion.copy(start.cuff).slerp(tmp.setFromAxisAngle(axis.set(0,1,0),-sign*1.5),ease(k,.074,.42));
+    R.quaternion.premultiply(q.setFromAxisAngle(axis.set(0,0,1),sign*5.4*ease(k,.33,.68)));
+    w.jaw=mix(start.jaw,-.12,ease(k,.094,.515))+.3*recoil;
+    w.crest=mix(start.crest,0,ease(k,.33,.78));
+    w.lid=mix(start.lid,1,ease(k,.02,.254)); f.scowl=0;
+    seam(); emit(rim.n,sign,0,flow); fins.count=blades;
+    uniforms.time.value=k*b.len;
+  }
   function play(f,b) {
+    if(b.mode==='fallen') return fall(f,b,fallProgress(b));
+    w.ending=false;
     const k=progress(b);
     if(b.act===3) {
       if(pose!==b.morph) {
@@ -351,4 +476,95 @@ export function makeChange(T,w,path,uniforms,emit,seam,bones,fins,sail,film) {
     uniforms.time.value=(k-1)*b.len;
   }
   return {play,radius,rib,clear,capture};
+}
+
+// Last coil. An already opened save has no time left to play.
+const upsideDown=b=>Math.floor(b.turn/4)%2===1;
+export const fallProgress=b=>b.crumble>0 ? 1-b.crumble/b.len : 1;
+
+// Give each connected carving one rigid joint. Weld the split normals at
+// material boundaries, keeping the two leaves on their own sliding hinges.
+function carvings(model) {
+  const mesh=model.solid[0],{position:p,skinIndex:skin,_kj}=mesh.attributes;
+  const ix=mesh.index.array, links=new Uint32Array(p.count), weld=new Map(),parts=new Map();
+  function root(i) {
+    while(links[i]!==i) i=links[i]=links[links[i]];
+    return i;
+  }
+  for(let i=0;i<p.count;i++) {
+    const key=skin.getX(i)+'/'+p.getX(i)+'/'+p.getY(i)+'/'+p.getZ(i);
+    if(!weld.has(key)) weld.set(key,i);
+    links[i]=weld.get(key);
+  }
+  for(let i=0;i<ix.length;i+=3) {
+    const r=root(ix[i]);
+    links[root(ix[i+1])]=r; links[root(ix[i+2])]=r;
+  }
+  for(let i=0;i<p.count;i++) {
+    const r=root(i);
+    if(!parts.has(r)) parts.set(r,{parent:model.joints[skin.getX(i)],index:model.joints.length+parts.size,
+      left:Infinity,right:-Infinity,top:-Infinity,bottom:Infinity,z:0,n:0});
+    const o=parts.get(r);
+    o.left=min(o.left,p.getX(i)); o.right=max(o.right,p.getX(i));
+    o.top=max(o.top,p.getY(i)); o.bottom=min(o.bottom,p.getY(i));
+    o.n++; o.z+=p.getZ(i);
+    skin.setX(i,o.index); _kj.setY(i,o.index);
+  }
+  for(const o of parts.values()) {
+    const {parent,left,right,top,bottom}=o;
+    let x=(left+right)/2,y=(bottom+top)/2,z=o.z/o.n;
+    o.angle=0; o.landing=false; o.rise=0; o.depth=0; o.roll=0; o.cap=false;
+    if(parent.name==='ramp') {
+      // Put the hinge through the corresponding rib on the incline.
+      const backing=right-left>7.5, tread=o.n>500 && !backing;
+      if(tread) { x=left+.65; y=top-.36; }
+      o.begin=backing ? .50 : .404+.024*x+(tread?0:.036);
+      o.end=backing ? .68 : o.begin+.114;
+      o.angle=.52; o.rise=backing?0:.4;
+    } else if(parent.name==='doorL'||parent.name==='doorR') {
+      o.roll=o.n>500 ? 1 : 0;
+      x=9.9; y=5.94;
+      o.begin=o.roll ? .619 : .583; o.end=o.roll ? .738 : .715; o.depth=1.6;
+    } else if(parent.name==='wayout') {
+      o.begin=.85; o.end=.91;
+    } else if(bottom<1) {
+      // Landing and rear wall spread from the belly.
+      o.begin=top>6 ? .602 : .536; o.end=top>6 ? .806 : .696;
+      o.depth=top>6?3:.4;
+      if(top<6) { o.landing=true; o.angle=.12; }
+    } else if(bottom>7) {
+      o.begin=.717; o.end=.824; o.rise=.72; o.depth=2; o.cap=true;
+    } else {
+      o.begin=top<5 ? .587 : Math.abs(x-9.9)>1 ? .618 : .675;
+      o.end=o.begin+.14; o.rise=-.5; o.depth=.9;
+    }
+    const world=[x,y,z], at=world.map((v,i)=>v-parent.world[i]);
+    o.name='carving'+o.index;
+    model.joints.push({name:o.name,parent:parent.name,at,world});
+    o.at=at;
+  }
+  return Array.from(parts.values());
+}
+export function prepareGate(model,figure,scene,halo,openWay) {
+  const parts=carvings(model), f=figure('way-out'), light=halo('#ffd9a0',5);
+  light.position.set(9.9,6,-1); f.root.add(light); scene.add(f.root);
+  f.root.visible=false; openWay(f,0);
+  for(const o of parts) o.j=f.J[o.name];
+  return function show(g,b) {
+    const k=fallProgress(b);
+    f.root.visible=!!g && k>.4;
+    if(!f.root.visible) return;
+    f.root.position.x=g.foot*.05;
+    const winding=(upsideDown(b) ? -1 : 1)*(b.side||-1);
+    for(let i=0;i<parts.length;i++) {
+      const o=parts[i], j=o.j, t=ease(k,o.begin,o.end);
+      j.scale.setScalar(max(.00001,t)+(o.cap ? .046*beat(k,.785,.824,.86) : 0));
+      const rise=o.landing ? (winding>0 ? 1.24 : -1.24) : o.rise;
+      j.position.set(o.at[0],o.at[1]+rise*(1-t),o.at[2]+o.depth*(1-t));
+      j.rotation.z=t===1 ? 0 : (o.angle-winding*o.roll*3.1)*(1-t);
+    }
+    const lit=ease(k,.87,.966);
+    light.visible=lit>.05; light.scale.setScalar(5*lit);
+    openWay(f,ease(k,.888,1));
+  };
 }

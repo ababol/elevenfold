@@ -51,7 +51,7 @@ export function poseEater(f, b, now, dt) {
 // The second and third phase: Astra's serpent of water (view/water-serpent.js) moves; here it gets the same skull and rattle.
 export function poseWater(f, b, w, dt) {
   showRings(f,b.morph && b.act===2 ? w.rings : 0);
-  const J = f.J, sunk = b.mode === 'fallen' ? -5 * Math.max(0, 1 - b.crumble / 0.4) ** 2 : 0; f.root.position.y = w.group.position.y = sunk; place(J.skull, w.head); J.skull.scale.setScalar(w.head.scale); place(J.rattle, w.tail); J.rattle.scale.setScalar(w.tail.scale);
+  const J = f.J; f.root.position.y = w.group.position.y = 0; place(J.skull, w.head); J.skull.scale.setScalar(w.head.scale); place(J.rattle, w.tail); J.rattle.scale.setScalar(w.tail.scale);
   J.jaw.rotation.x = w.jaw; J.tongue.rotation.x = -0.19 * Math.min(1, Math.max(0, w.jaw) * 2); const open = b.mode === 'open' || b.mode === 'fallen' ? 0 : 0.42; if (!b.morph) f.scowl = (f.scowl ?? open) + (open - (f.scowl ?? open)) * (1 - Math.exp(-dt * 14)); const lid = Math.max(w.lid, f.scowl);
   J.lidL.rotation.z = -SHUT * lid; J.lidR.rotation.z = SHUT * lid; J.brow.rotation.x = 0.085 * w.crest - 0.04 * lid;
   for (let i=0; i<4; i++) J['crest'+i].rotation.x = CREST[i][0]+(CREST[i][1]-CREST[i][0])*w.crest;
