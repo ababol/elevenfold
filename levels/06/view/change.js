@@ -43,10 +43,12 @@ function catEnd(name) {
   if(name==='plate2') return .19;
   if(name==='plate0') return .54;
   if(name==='plate1'||name.startsWith('barbel')) return .58;
-  if(name==='dorsal'||name.startsWith('fin')) return .672;
-  if(name.startsWith('tail')) return .693;
-  if(name.startsWith('whisker')) return .72;
-  return .746;
+  if(name==='dorsal') return .617;
+  if(name.startsWith('fin')) return .78;
+  if(name.startsWith('tail')) return .806;
+  if(name.startsWith('whisker')) return .762;
+  if(name==='body') return .766;
+  return .808;
 }
 function paperEnd(name) {
   if(name.startsWith('rib')) return peelAt(ribs.indexOf(name))+.256;
@@ -126,7 +128,7 @@ function cords(f) {
     }
   }
   function draw(k,face,moon) {
-    const cast=smooth(.055,.242,k), release=smooth(.33,.46,k), fold=smooth(.52,.72,k);
+    const cast=smooth(.055,.242,k), release=smooth(.33,.46,k), fold=smooth(.653,.762,k);
     if (!cast) {
       if(written) {
         for(const strand of strands) for(const {j,hit} of strand.beads) at.setXYZ(j,hit.x,hit.y,hit.z);
@@ -173,6 +175,11 @@ function surface(f,code,panels=false) {
   m.onBeforeCompile=(s,r)=>{
     before.call(m,s,r);
     s.uniforms.changeK=u;
+    if(code===lightSkin){
+      s.vertexShader='attribute float coat; varying vec3 swim; flat varying float zone_;\n'+s.vertexShader
+        .replace('#include <project_vertex>', 'swim=transformed; zone_=coat;\n#include <project_vertex>');
+      s.fragmentShader='varying vec3 swim; flat varying float zone_;\n'+s.fragmentShader;
+    }
     if(panels){
       s.vertexShader='attribute vec2 rollAt; varying vec2 vRoll;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoll=rollAt;');
       s.fragmentShader='varying vec2 vRoll;\n'+s.fragmentShader;
@@ -187,59 +194,153 @@ function surface(f,code,panels=false) {
   m.customProgramCacheKey=()=>f.model+'-change';
   return u;
 }
+// The jaw, cheek and trunk bend about different pivots. Use their posed
+// coordinates so there is only one lunar disc as it crosses those joints.
 const lightSkin = `
-  vec3 p=vP-vec3(0.,2.35,0.);
-  float travel=smoothstep(.355,.54,k);
-  float d=length(vec2(p.z-mix(3.,-1.6,travel),p.y+.3+1.6*travel));
-  float lit=smoothstep(.345,.44,k);
-  float wave=smoothstep(0.,1.4, (k-.445)*26.-length(vec2(p.z+1.5,p.y+1.4)));
+  float travel=smoothstep(.39,.536,k);
+  float z=swim.z-.37;
+  float d=length(vec2(z-mix(5.58,0.,travel),swim.y+.25-.32*travel));
   vec3 c=gl_FragColor.rgb;
-  c=mix(c,vec3(1.38,.36,.065)*(.62+dot(c,vec3(.55))),wave*.94);
-  c+=vec3(2.65,1.24,.23)*lit*(1.-smoothstep(.505,.62,k))*(1.-smoothstep(.2,1.82,d));
+  float side=smoothstep(.36,.491,k);
+  float h=swim.y;
+  vec3 blue=mix(vec3(.18,.56,.67),vec3(.024,.20,.38),smoothstep(-1.78,-.32,h));
+  blue=mix(blue,vec3(.008,.04,.16),smoothstep(.15,1.66,h));
+  if(zone_==1.) c=mix(c,blue,side*.81);
+  if(zone_==2.) c=mix(c,blue,side*.67*(1.-smoothstep(.35,1.2,h)));
+  if(zone_==3.) c=mix(c,vec3(.012,.16,.28)+c*.9,side*.9);
+  // Match the crest of each hoop, then travel down individual rays.
+  float at=.561+min(abs(z),1.86)*(z>0. ? .048 : .069);
+  if(z>1.86) at+=min(.055,(z-1.86)*.016);
+  if(zone_==3.) at=.689+clamp((-z-2.1)*.012,0.,.043);
+  if(zone_==4.) at=.661+clamp((abs(swim.x)-1.8)*.026,0.,.066);
+  float paper=smoothstep(at-.019,at+.013,k);
+  if(zone_>0. && ki!=13){
+    vec3 orange=vec3(.92,.211,.024)*(.65+.4*clamp(1.-abs(h)*.42,0.,1.));
+    if(zone_==2.) orange=mix(vec3(.26,.038,.018),vec3(1.,.34,.054),
+      smoothstep(.015,.33,gl_FragColor.g+.17*gl_FragColor.r));
+    if(zone_>2.) orange=mix(vec3(.12,.043,.095),vec3(1.,.51,.13),smoothstep(.07,.49,c.g));
+    c=mix(c,orange,paper);
+    c+=vec3(.48,.31,.043)*(1.-smoothstep(.002,.012,abs(k-at)));
+  }
+  if(zone_==1. || zone_==2.){
+    float r=.79+.35*travel;
+    float moon=smoothstep(.40,.424,k)*(1.-smoothstep(.538,.60,k));
+    vec3 gold=mix(vec3(1.09,.91,.49),vec3(.99,.44,.038),smoothstep(r-.18,r-.1,d));
+    c=mix(c,gold,moon*(1.-smoothstep(r-.06,r+.04,d)));
+  }
   gl_FragColor.rgb=c;`;
 
+// Walk the connected skin from the lowest vertex to separate the gills
+// and brass trim. Straighten this continuous hide around the new spine.
+// Store rounded cross sections in bind space for both the ink and shadow.
+function belly(f) {
+  const geo=f.mesh.geometry, {position:at,_kj}=geo.attributes, index=geo.index.array;
+  const n=at.count, home=at.array.slice(), parent=new Int32Array(n);
+  const coat=new T.BufferAttribute(new Float32Array(n),1);
+  const ids=[], map=new Map(), profile=[], trim=[];
+  const root=i=>{while(i!==parent[i]) i=parent[i]=parent[parent[i]]; return i;};
+  let low=-1;
+  for(let i=0;i<n;i++){
+    const j=f.joints[_kj.getY(i)], name=j.name.startsWith('mesh_')?j.parent:j.name;
+    parent[i]=i;
+    if(name==='body'){
+      const key=at.getX(i)+','+at.getY(i)+','+at.getZ(i);
+      if(!map.has(key)) map.set(key,i);
+      parent[i]=map.get(key);
+      ids.push(i);
+      if(low<0||at.getY(i)<at.getY(low)) low=i;
+      coat.setX(i,1);
+    } else if(name==='jaw'||name==='crown'||name==='tongue'||name==='bead') coat.setX(i,2);
+    else if(name.startsWith('tail')) coat.setX(i,3);
+    else if(name.startsWith('fin')||name==='dorsal') coat.setX(i,4);
+  }
+  geo.setAttribute('coat',coat);
+  for(let i=0;i<index.length;i+=3){
+    if(coat.getX(index[i])!==1) continue;
+    const r=root(index[i]);
+    parent[root(index[i+1])]=r; parent[root(index[i+2])]=r;
+  }
+  const c=cos(1.09), s=sin(1.09);
+  for(const i of ids){
+    const p=i*3, y=home[p+1]-.65, z=home[p+2]+.52;
+    point.set(home[p]/2.12,(c*y-s*z)/2.07,(s*y+c*z)/4.21).normalize();
+    const skin=root(i)===root(low), width=skin?1:.56;
+    const along=point.z*4.12;
+    (skin?profile:trim).push({p,x:point.x*2.28*width,y:point.y*2.14*width,z:along-2.15});
+  }
+  function reshape(parts,t,r){
+    for(const {p,x,y,z} of parts){
+      at.array[p]=lerp(home[p],r*x,t);
+      at.array[p+1]=lerp(home[p+1],2.35+c*r*y+s*z,t);
+      at.array[p+2]=lerp(home[p+2],-.43-s*r*y+c*z,t);
+    }
+  }
+  let fill=0, radius=1, fold=0;
+  return k=>{
+    const t=smooth(.363,.529,k), tuck=smooth(.364,.465,k);
+    // Keep an unbroken lining until both end caps are in place.
+    const r=.8+.2*smooth(.414,.54,k)+.045*pulse(k,.47,.534,.596)-.69*smooth(.703,.765,k);
+    if(tuck===fold && t===fill && (!t || r===radius)) return;
+    if(tuck!==fold) reshape(trim,tuck,1);
+    if(t!==fill || r!==radius) reshape(profile,t,r);
+    fill=t; radius=r; fold=tuck;
+    at.needsUpdate=true;
+  };
+}
+
+// A pair of narrow bamboo hoops belongs to each paper section. Set the
+// middle one first, then alternate towards the cheek and the tail.
+const snapAt=[.636,.575,.538,.607,.669];
 function swallow(cat,paper,k,b,time,rope,moon,camera,sky3) {
   const f=cat.f, J=f.J, g=paper.f, G=g.J, face=b.face;
-  const straighten=smooth(.24,.56,k), seat=smooth(.42,.86,k);
+  const straighten=smooth(.24,.513,k), seat=smooth(.42,.86,k);
   const proud=pulse(k,.67,.835,.97), gather=pulse(k,.015,.1,.23);
   const pitch=.16*gather-.52*pulse(k,.105,.305,.51)-.15*proud;
-  const yaw=face*(PI/2-.5+.18*straighten);
+  const yaw=face*(PI/2-.5+.18*straighten+.2*pulse(k,.357,.58,.855));
   const y=Y(b.y)+2.45+.12*sin(time*1.7)*min(1,b.high/30)+.88*proud-.32*gather;
   const x=X(b.x)-face*2.7*(1-seat), z=-1.2-.66*(1-seat);
-  const head=smooth(.553,.746,k), open=smooth(.145,.3,k)*(1-smooth(.365,.447,k));
-  const tail=smooth(.492,.64,k), stretch=1+.09*proud;
-  f.root.visible=k<.746; g.root.visible=k>.445;
+  const head=smooth(.683,.808,k), open=smooth(.145,.3,k)*(1-smooth(.365,.447,k));
+  const tail=smooth(.615,.715,k);
+  f.root.visible=k<.808; g.root.visible=k>.524;
   if (f.root.visible) {
     cat.reset();
     f.root.rotation.y=yaw; f.rig.rotation.x=pitch;
     f.root.position.set(x,y,z);
-    const bend=1.09*straighten, size=1-.12*gather-.998*head+.12*gather*head;
+    const bend=1.09*straighten, size=1-.12*gather;
     J.body.rotation.x=bend;
     J.body.scale.setScalar(size);
     J.body.position.set(0,0,2.52).sub(point.set(0,2.35,-.43).applyQuaternion(J.body.quaternion).multiplyScalar(size));
     J.crown.rotation.x=-bend-.43*open;
     J.jaw.rotation.x=-bend+.62*open;
-    J.tail1.rotation.x=-bend+.33*pulse(k,.21,.42,.65);
-    // Keep the fork at the end of the spine as the old cheek recedes.
-    // Tail and root meet the paper hinge before the blue fan folds.
-    const tuck=smooth(.52,.674,k), fork=smooth(.606,.693,k);
-    if (tuck>0) {
-      point.set(0,.15,-1.92).sub(J.body.position).applyQuaternion(back.copy(J.body.quaternion).invert());
-      J.tail1.position.lerp(point.multiplyScalar(1/size),tuck);
-      J.tail1.scale.setScalar(lerp(1,.54/size,tuck)*(1-fork));
-      J.tail3.scale.y*=1-.65*fork;
-    }
+    const cheek=1-.999*head;
+    J.crown.scale.setScalar(cheek);
+    J.bead.scale.setScalar(1-smooth(.365,.415,k));
+    J.jaw.scale.set(cheek,cheek*(1-.5*smooth(.364,.489,k)),cheek);
+    // Keep the fork on the end of the blue tail as its four-metre stem
+    // shortens to the two metres between the lantern's hinges.
+    const tuck=smooth(.393,.69,k), close=smooth(.704,.806,k);
+    J.tail1.rotation.x=-bend+.33*pulse(k,.21,.42,.65)+.106*tuck;
+    point.set(0,.15,-1.92).sub(J.body.position).applyQuaternion(back.copy(J.body.quaternion).invert());
+    J.tail1.position.lerp(point,tuck);
+    J.tail1.scale.set(1-close,(1+.19*tuck)*(1-close),1-.46*tuck-.16*close);
     J.tail2.rotation.x=-.35*pulse(k,.31,.51,.69);
     J.tail3.rotation.x=.45*pulse(k,.4,.6,.77);
-    J.dorsal.scale.setScalar(1-smooth(.46,.656,k));
+    J.tail3.scale.set(1,1-.6*close,1+.32*tuck);
+    J.dorsal.scale.setScalar(1-smooth(.495,.617,k));
     J.plate2.scale.setScalar(.0001);
     J.plate0.scale.setScalar(1-smooth(.39,.54,k));
     J.plate1.scale.setScalar(1-smooth(.43,.58,k));
     for (const side of sides) {
-      J['fin'+side+'1'].scale.setScalar(1-smooth(.506,.672,k));
+      const fin=J['fin'+side+'1'], sign=side==='L'?1:-1;
+      const sweep=smooth(.365,.47,k), fold=smooth(.69,.78,k);
+      point.set(sign*1.83,-1.34,2.18).sub(J.body.position).applyQuaternion(back.copy(J.body.quaternion).invert());
+      fin.position.lerp(point,sweep);
+      fin.rotation.x=-bend*sweep-.35*sweep-.42*fold;
+      fin.scale.set(1-fold,1-fold,(1+.31*sweep)*(1-fold));
       J['barbel'+side+'1'].scale.setScalar(1-smooth(.38,.57,k));
-      J['eye'+side].scale.setScalar((1-smooth(.557,.664,k))/max(.01,size));
-      J['eye'+side].position.multiplyScalar(1/max(.01,size));
+      const eye=J['eye'+side];
+      eye.position.multiplyScalar(1/cheek);
+      eye.scale.setScalar((1-smooth(.696,.755,k))/cheek);
     }
     const start=1-smooth(.012,.19,k);
     cat.blend(start);
@@ -257,30 +358,32 @@ function swallow(cat,paper,k,b,time,rope,moon,camera,sky3) {
     rope.draw(k,face,a);
   }
   if (!g.root.visible) return;
-  const inflate=smooth(.446,.625,k), settle=smooth(.76,.963,k);
-  const s=.01+.99*inflate;
-  g.root.position.set(x,y,z);
+  const settle=smooth(.814,.969,k), shell=.015+.985*smooth(.62,.741,k);
+  g.root.position.set(x,y,z); g.root.rotation.y=yaw;
   g.rig.rotation.x=lerp(pitch,g.rig.rotation.x,settle);
   G.body.position.multiplyScalar(settle);
   G.body.rotation.z*=settle;
   G.body.scale.lerp(one,1-settle);
-  G.body.scale.x*=s; G.body.scale.y*=s*stretch;
-  G.body.scale.z*=.56+.44*inflate;
-  G.body.position.z+=3.8*(1-G.body.scale.z);
-  for (let i=0;i<5;i++) {
-    const r=G[ribs[i]], t=smooth(.448+.033*i,.574+.033*i,k);
-    const bloom=t*(1+.165*pulse(k,.52+.039*i,.617+.039*i,.75+.039*i));
-    r.scale.x*=bloom; r.scale.y*=bloom;
+  // Only the face rides the cheek. Cancel its parent scale at the
+  // five hoop sockets so every ring has an independent radial stroke.
+  G.body.scale.x*=shell; G.body.scale.y*=shell*(1+.064*proud);
+  for(let i=0;i<5;i++){
+    const r=G[ribs[i]], t=k-snapAt[i];
+    const radius=.001+smooth(-.014,.042,t)*(.999+.093*(1-smooth(.042,.091,t)));
+    r.scale.set(lerp(radius,r.scale.x,settle)/shell,lerp(radius,r.scale.y,settle)/shell,1);
+    r.rotation.y*=settle;
   }
-  G.tail1.scale.setScalar(tail);
-  G.tailFin.scale.y*=smooth(.56,.727,k);
-  G.finTop.scale.setScalar(smooth(.613,.81,k));
+  G.tail1.scale.set(tail/shell,tail/shell,1);
+  G.tailFin.scale.y*=smooth(.66,.774,k)*(1+.148*pulse(k,.739,.794,.862));
+  G.finTop.scale.setScalar(smooth(.59,.739,k));
   for (const side of sides) {
-    const fin=G['fin'+side], t=smooth(side==='L'?.565:.598,.816,k);
-    fin.scale.set(t,t*t,t); fin.rotation.x-=.63*(1-t)+.21*proud;
-    G['whisker'+side+'1'].scale.setScalar(smooth(.553,.747,k));
+    const fin=G['fin'+side], t=smooth(side==='L'?.615:.629,.78,k);
+    fin.scale.set(t,t*t*(1+.14*proud),t);
+    fin.rotation.x-=.77*(1-t)+.21*proud;
+    G['whisker'+side+'1'].scale.setScalar(smooth(.635,.777,k));
   }
-  g.halo.material.opacity=.3*inflate+.16*proud;
+  g.halo.material.opacity=.3*smooth(.80,.963,k);
+  g.paper.value*=.8+.2*smooth(.788,.956,k);
 }
 
 export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
@@ -288,12 +391,12 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
   moon.visible=false; scene.add(moon);
   const target={mode:'float',face:1,open:0,length:1,t:1};
   const tear=V();
-  let cat,paper,brush,rope,lit,wet,sheen,peel,run,trimCat,trimPaper;
+  let cat,paper,brush,rope,round,lit,wet,sheen,peel,run,trimCat,trimPaper;
   let active=0,previous=0,facing=0;
   function prepare(f,g,h) {
     cat=rig(f); paper=rig(g); brush=rig(h);
     trimCat=retirement(f,catEnd); trimPaper=retirement(g,paperEnd);
-    rope=cords(f);
+    rope=cords(f); round=belly(f);
     lit=surface(f,lightSkin);
     wet=surface(g,stain,true); sheen=surface(h,wetInk); peel=panels(g); run=drips(g);
     poseLantern(g,target,0,1); poseInk(h,target,0,1,1);
@@ -306,7 +409,7 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
   function restore() {
     if (!active || active===boss.phase && changingFish()) return;
     cat.reset(); paper.reset(); brush.reset();
-    if (active===2) { rope.reset(); trimCat(0); }
+    if (active===2) { rope.reset(); round(0); trimCat(0); }
     else { peel(0); run(0,1); trimPaper(0); }
     lit.value=wet.value=sheen.value=0; moon.visible=false;
     cat.f.life.yaw=null;
@@ -359,7 +462,7 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
       pour(paper,brush,k,b,tear);
       return true;
     }
-    lit.value=k; trimCat(k);
+    lit.value=k; trimCat(k); round(k);
     moon.visible=false;
     brush.f.root.visible=false;
     swallow(cat,paper,k,b,time,rope,moon,camera,sky3);
@@ -375,7 +478,7 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
     if (active===2) sky3.u.sunC.value.multiplyScalar(1-smooth(.16,.23,1-boss.t/boss.length));
   }
   function light(v) {
-    return active===2 ? v*smooth(.45,.7,1-boss.t/boss.length) : v;
+    return active===2 ? v*smooth(.69,.93,1-boss.t/boss.length) : v;
   }
   function frame(at) {
     if (!changingFish()) return at;
