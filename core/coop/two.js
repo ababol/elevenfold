@@ -17,11 +17,11 @@ const two = (() => {
 
   /* ---------- whose turn it is ---------- */
   function stow() {
-    const b = kits[cur]; b.p = p; b.K = K; b.pay = pay; b.short = short; b.tapped = tapped; b.chosen = chosen; b.cam = cam; b.gear = run.gear; b.more = run.more; b.held = [...held]; if (!world) { b.trip = trip; b.guide = guide; b.hold = hold; }
+    const b = kits[cur]; b.p = p; b.K = K; b.pay = pay; b.short = short; b.tapped = tapped; b.chosen = chosen; b.cam = cam; b.gear = run.gear; b.more = run.more; b.coins = run.coins; b.bought = run.bought; b.wares = wares; b.held = [...held]; if (!world) { b.trip = trip; b.guide = guide; b.hold = hold; }
     for (const k of alone()) b.boss[k] = boss[k];
   }
   function load(i) {
-    const b = kits[cur = i]; p = b.p; K = b.K; pay = b.pay; short = b.short; tapped = b.tapped; chosen = b.chosen; cam = b.cam; run.gear = b.gear; run.more = b.more; ear = null; held.clear(); for (const k of b.held) held.add(k); trip = world ? null : b.trip; guide = world ? null : b.guide; hold = world ? null : b.hold;
+    const b = kits[cur = i]; p = b.p; K = b.K; pay = b.pay; short = b.short; tapped = b.tapped; chosen = b.chosen; cam = b.cam; run.gear = b.gear; run.more = b.more; run.coins = b.coins; run.bought = b.bought; wares = b.wares; ear = null; held.clear(); for (const k of b.held) held.add(k); trip = world ? null : b.trip; guide = world ? null : b.guide; hold = world ? null : b.hold;
     for (const k in b.boss) boss[k] = b.boss[k];
   }
   const alone = () => LEVEL.each || ['onTop']; // what the boss counts for each player on their own
@@ -66,9 +66,13 @@ const two = (() => {
     stepCamera(dt) { for (const i of [0, 1]) as(i, () => { if (!trip) real.stepCamera(dt); }); },
     stepArmy() { be(lead()); real.stepArmy(); },
     stepMob(m, dt) { const i = m.eye = ['warn', 'act', 'aim'].includes(m.mode) && m.eye !== undefined && there(kits[m.eye]) ? m.eye : closest(m.x, m.y, m.eye, 30), was = cur; be(i); real.stepMob(m, dt); be(was); },
-    stepCarried(dt) { for (const i of [0, 1]) if (there(kits[i])) as(i, () => real.stepCarried(i === duo.lead ? dt : 0), false); },
-    stepLoose(dt) { // each coin goes to the closest one
-      const parts = [[], []], was = cur; for (const c of coins) parts[closest(c.x, c.y)].push(c); let all = [], loot;
+    // Everyone has their own purse, their own gear and their own goods at the merchant's (Arnaud, 2026-12-26: "Coins and object should not be shared"). of: a coin on its way to somebody, or a piece of gear that was found for them.
+    stepCarried(dt) { for (const i of duo.tick % 2 ? [0, 1] : [1, 0]) if (there(kits[i])) as(i, () => owned(() => real.stepCarried(i === duo.lead ? dt : 0)), false); }, // who meets a farmer gets the coins; side by side, now one, now the other
+    giveBack() { owned(real.giveBack); },
+    rollLoot(...a) { find(() => real.rollLoot(...a)); }, chestLoot(c) { find(() => real.chestLoot(c)); },
+    newWares() { for (const i of [0, 1]) as(i, real.newWares, false); },
+    stepLoose(dt) { // a coin that lies there is for whoever is closest
+      const parts = [[], []], was = cur; for (const c of coins) parts[c.of ?? closest(c.x, c.y)].push(c); let all = [], loot;
       for (const i of [0, 1]) { be(i); coins = parts[i]; if (i) bags = []; real.stepLoose(dt); if (!i) loot = bags; all = all.concat(coins); } coins = all; bags = loot; be(was);
     },
     stepArrows(dt) { // everyone's own arrows (own(a) in the rules), and shots at both
@@ -86,6 +90,10 @@ const two = (() => {
     equipChanged() { const f = globalThis.dressHero; globalThis.dressHero = l => { kits[cur].look = l; }; try { real.equipChanged(); } finally { globalThis.dressHero = f; } }, // the picture dresses both by itself (view/friend.js)
     burst(...a) { spark('burst', a[0], () => real.burst(...a)); }, shatter(...a) { spark('shatter', a[0], () => real.shatter(...a)); },
   };
+  /** coins that fn throws belong to the one whose turn it is */
+  function owned(fn) { const n = coins.length; fn(); for (const c of coins.slice(n)) c.of = cur; }
+  /** gear that is found: a piece for each, chosen by what they wear. On one screen a piece is for whoever takes it. What somebody takes off lies there for both */
+  function find(fn) { if (duo.leash) return fn(); for (const i of [0, 1]) as(i, () => { const theirs = bags.filter(b => b.of === 1 - i); bags = bags.filter(b => b.of !== 1 - i); const had = new Set(bags); fn(); for (const b of bags) if (!had.has(b)) b.of = i; bags = theirs.concat(bags); }, false); }
   /** sparks only for the eye: they take no random number from the rules */
   function spark(kind, x, fn) { const q = p, was = playing, l = bits; playing = false; p = kits[local].p; bits = []; try { fn(); } finally { p = q; playing = was; const got = bits; bits = l; if (got.length) told.push({k: kind + got.length, x, run: () => { bits.push(...got); }}); } }
   const LOCAL = new Set(['hurt', 'parry', 'core']);
@@ -120,7 +128,7 @@ const two = (() => {
   }
 
   /* ---------- on and off ---------- */
-  let was = null; const set = (name, f) => new Function('f', `${name} = f`)(f);
+  let was = null, gone = null; const set = (name, f) => new Function('f', `${name} = f`)(f);
   const sameSums = () => { for (const k in SUMS) { native[k] ||= Math[k]; Math[k] = SUMS[k]; } };
   function install() {
     for (const k of ['step', 'press', ...Object.keys(OWN)]) real[k] = new Function(`return ${k}`)(); OWN.stepBoss = twice(real.stepBoss); OWN.stepHazards = twice(real.stepHazards); for (const k in OWN) set(k, OWN[k]);
@@ -132,15 +140,31 @@ const two = (() => {
   /** seed: the same number on both computers. me: 0 or 1, who sits here. jump: a scene of the developer menu. fingers: who plays with them. leash: both on one screen, so many pixels apart at most. clock: what `now` starts from */
   function start({seed, me = 0, jump = '', fingers = [false, false], leash: far = 0, clock: c = 0}) {
     stop(); two.fresh(); sameSums(); Object.assign(duo, {eye: 0, lead: 0, tick: 0, dice: seed | 0, easy: fingers.some(f => f), leash: far}); local = me; cur = 0; world = false; now = c; playing = true;
-    globalThis.easeFoes?.(duo.easy); const f = globalThis.dressHero; globalThis.dressHero = undefined; try { if (jump) devJump(jump); else reset(); } finally { globalThis.dressHero = f; playing = false; }
-    for (const i of [0, 1]) kits[i] = {p: i ? {...p, x: p.x - 34, poseDir: [1, 0]} : p, K: i ? {...K} : K, pay: null, short: -9, tapped: -9, chosen: null, cam, gear: {...run.gear}, more: {...run.more}, held: [], trip: null, guide: null, hold: null, boss: {}, look: SLOTS.map(s => run.gear[s] ?? -1)};
-    kits.forEach((b, i) => Object.assign(b.p, {who: i, down: false, help: 0, inTrip: false, touch: !!fingers[i]})); for (const a of arrows) a.of ??= 0; bits = []; install(); on = true; team = team_; load(local); state = 'play';
+    gone = null; globalThis.easeFoes?.(duo.easy); const f = globalThis.dressHero; globalThis.dressHero = undefined; try { if (jump) devJump(jump); else reset(); } finally { globalThis.dressHero = f; playing = false; }
+    kits[0] = {...kit(p, K), pay: null, short: -9, tapped: -9, chosen: null, held: [], trip: null, guide: null, hold: null}; kits[1] = kit({...p, x: p.x - 34, poseDir: [1, 0]}, {...K}); begin(fingers);
   }
+  /** what belongs to a player who begins here, with gear like that of the one whose turn it is */
+  const kit = (q, k) => ({p: q, K: k, pay: null, short: -9, tapped: -9, chosen: null, cam, gear: {...run.gear}, more: {...run.more}, coins: run.coins, bought: {...run.bought}, wares, held: [], trip: null, guide: null, hold: null, boss: {}, look: SLOTS.map(s => run.gear[s] ?? -1)});
+  function begin(fingers) {
+    kits.forEach((b, i) => Object.assign(b.p, {who: i, down: false, help: 0, inTrip: !!b.trip, touch: !!fingers[i]})); for (const a of arrows) a.of ??= 0; bits = []; install(); on = true; team = team_; load(0);
+    if (kits[1].wares === kits[0].wares) { playing = true; try { as(1, real.newWares, false); } finally { playing = false; } } load(local); // the merchant has other goods for the second one
+  }
+  /** a friend steps into the game that is being played here, beside its player. The city, the day and the fight stay as they are */
+  function join({seed, fingers = [false, false], leash: far = 0}) {
+    stop(); sameSums(); Object.assign(duo, {eye: 0, lead: 0, tick: 0, dice: seed | 0, easy: fingers.some(f => f), leash: far}); local = cur = 0; world = false; if (state !== 'ending') state = 'play';
+    kits[0] = kit(p, K); stow(); const old = gone?.run === run ? gone.kit : null, K1 = old?.K || {...K}; gone = null; // who was here before gets their own things back
+    const q = {...(old?.p || p), x: p.x - 12, y: p.y, vx: 0, vy: 0, on: null, ground: false, face: p.face, aim: null, hurt: 0, safe: 2, dodge: 0, dodgeWait: 0, catching: 0, missed: 0, thrown: 0, pose: 0, poseDir: [1, 0], buffer: 0, drop: 0, cooldown: 0, tapKey: '', hp: K1.maxHp, arrows: K1.quiver};
+    kits[1] = old ? {...kit(q, K1), ...old, coins: old.coins + (old.pay?.coins.length || 0), p: q, pay: null, held: [], trip: null, guide: null, hold: null, chosen: null, cam, boss: {}} : {...kit(q, K1), coins: TUNE.startCoins, bought: {}}; for (const l of [coins, bags]) for (const o of l) delete o.of; for (const c of coins) if (c.mine) c.of = 0; begin(fingers);
+  }
+  /** the friend is gone and i plays on alone: from here on p is just you, and what is the friend's is kept for when they come back */
+  function part(i) { stow(); load(i); if (pay) { run.coins += pay.coins.length; pay = null; } const kept = kits[other(i)]; stop(); gone = {run, kit: kept}; for (const l of [coins, bags]) for (const o of l) delete o.of; for (const a of arrows) delete a.of; p.inTrip = false; if (p.down) Object.assign(p, {down: false, hp: 1, safe: 1.6}); }
   function stop() {
     if (!on) return; on = false; team = null; for (const k in OWN) set(k, real[k]); for (const k in native) Math[k] = native[k]; Object.assign(sfx, was.sfx); if (was.step) LEVEL.step = was.step; globalThis.easeFoes?.(false);
     for (const k of ['feel', 'won', 'panel', 'tone', 'throughPortal']) globalThis[k] = was[k]; held.clear(); trip = guide = hold = pay = null;
   }
-  return {start, stop, tick, KEYS, HELP, kits, duo, sums: SUMS, get on() { return on; }, get playing() { return playing; }, get local() { return local; }, set local(i) { local = i; load(i); }, friendDown: () => on && friendDown(), fresh() {}, stow,
+  return {start, join, part, stop, tick, KEYS, HELP, kits, duo, sums: SUMS, get on() { return on; }, get playing() { return playing; }, get local() { return local; }, set local(i) { local = i; load(i); }, friendDown: () => on && friendDown(), fresh() {}, stow,
     /** outside a tick: puts back what the rules hold for the one who sits here. What the picture changed is forgotten */
-    show(i = local) { load(i); }};
+    show(i = local) { load(i); },
+    /** who is closer to a place: whose goods the merchant shows when both share a screen */
+    nearer: x => duo.leash && Math.abs(kits[1].p.x - x) < Math.abs(kits[0].p.x - x) ? 1 : local};
 })();

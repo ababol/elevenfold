@@ -69,8 +69,9 @@ const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) {
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); else { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,
-  begun(again) { startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
+  begun(again) { intro.stop(); startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
   over() { byId('panel').hidden = true; held.clear(); reset(); state = 'ready'; views.snap = true; menu.open('title'); },
+  resume() { play(); },
   alone() { last = performance.now(); owed = 0; },
 });
 const goal = OWN.createGoal?.(byId('menu')); byId('go').addEventListener('click', play);
