@@ -147,12 +147,12 @@ export function createPhases({scene, shared, halo, wood}) {
     root.updateMatrixWorld(true);
     for(let n=0;n<ribs.length;n++) {
       const rib=ribs[n], {f,i,side,joints,seam}=rib;
-      const t=shut*2.6-rib.delay;
+      const t=(closing?shut:1)*2.6-rib.delay;
       // When the pressure breaks, keep the curve from the last
       // breath. The outer ribs give way first, pivoting at the foot.
       const free=closing?0:(1-shut)*RELEASE-LOOSEN*(PAIR_DELAY*5+SIDE_DELAY-rib.delay);
       const release=smooth(.045,1.04,free);
-      if(closing) {
+      if(closing || snap) {
         rib.height=smooth(.04,1.32,t);
         rib.bend=smooth(.43,1.34,t);
         rib.open=sample(rib.lag)*rib.height;
@@ -300,7 +300,7 @@ export function createPhases({scene, shared, halo, wood}) {
       lastBoss=b; lastPhase=b.phase; frame++;
       const old=full, target=p3?.5+.5*lung:0;
       const closing=changing(b)&&p3;
-      shut=closing?smooth(1.18,4.78,TUNE.boss.change[3]-b.t):snap?+p3:clamp01(shut+(p3?dt/2.6:-dt/RELEASE));
+      shut=b.mode==='fallen'?1-smooth(0,1.68,TUNE.boss.nest-(b.crumble||0)):closing?smooth(1.18,4.78,TUNE.boss.change[3]-b.t):snap?+p3:clamp01(shut+(p3?dt/2.6:-dt/RELEASE));
       full=closing?.5:snap?target:follow(full,target,4,dt);
       if(snap||closing){
         history.fill(full);
