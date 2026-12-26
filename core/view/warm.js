@@ -1,11 +1,12 @@
-// Phones: everything that is first seen during play (glasshouses, merchant, broken walls, portal, catapult, fire ...) needs its drawing program, its points and its pictures on the graphics chip, and the first picture with it stands
+// Everything that is first seen during play (glasshouses, merchant, broken walls, portal, catapult, fire ...) needs its drawing program, its points and its pictures on the graphics chip, and the first picture with it stands
 // still until they are there: up to 1 s (recordings of Arnaud's iPhone, 26 December 2026). So all of it is prepared behind the loading bar, in pieces short enough that the page still turns with the phone.
 //   const warm3 = createWarm({renderer, scene, target, lights, extra});   extra: functions that each make something that is not in the scene yet
-//   await warm3.run(pause, tell)   everything, as fast as it goes: pause() lets the page breathe, tell(0 to 1) how far it is
+// Phones do that behind the loading bar. Computers do it while the title screen is open, a few ms in each picture, and go on during play if somebody is quicker (up to 0.5 s on a Mac before that, timed on 26 December 2026).
+//   await warm3.run(pause, tell, piece)   everything, as fast as it goes: pause() lets the page breathe, tell(0 to 1) how far it is, piece: ms of work between two pauses
 //   warm3.step()                   before each picture, for what came too late for that: one thing at a time
 import * as T from 'three';
 const LAYER = 7, EVERY = 150, WAIT = 1500, PIECE = 12, AHEAD = window.AHEAD || 4; // EVERY: ms from one to the next while playing; WAIT: ms a program gets to be finished; PIECE: ms of work between two pauses behind the loading bar; AHEAD: programs ordered at once (all of them at once kept Safari's engine still for 4 s)
-export function createWarm({renderer, scene, target, lights, extra}) {
+export function createWarm({renderer, scene, target, lights, extra, drawn = () => {}}) { // drawn: called after something was drawn (the shadows have to be drawn anew then)
   const cam = new T.PerspectiveCamera(30, 2, 0.5, 900), queue = [], ordered = [], done = new Set(), seen = new Set(); cam.layers.set(LAYER); for (const l of lights) l.layers.enable(LAYER);
   const program = m => renderer.properties.get(m).currentProgram, box = new T.Group(); box.name = 'warm'; scene.add(box);
   // One stand-in for each surface: the same points and the same material, nothing else.
@@ -13,21 +14,22 @@ export function createWarm({renderer, scene, target, lights, extra}) {
     if (o.isSkinnedMesh) q.bind(o.skeleton, o.bindMatrix); if (o.isInstancedMesh && o.instanceColor) q.setColorAt(0, new T.Color()); q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.customDepthMaterial = o.customDepthMaterial; q.frustumCulled = false; q.layers.set(LAYER); q.position.set(0, 0, -20); return q; };
   // The same material needs another program on a person, on a crowd, in the shade or with other points, so each of these counts for itself. Points that were not drawn yet count too.
   const kind = o => [o.material.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, o.receiveShadow, Object.entries(o.geometry.attributes).map(([n, a]) => n + a.itemSize).sort()].join();
-  const collect = root => root.traverse(o => { if (!(o.isMesh || o.isSprite || o.isPoints) || Array.isArray(o.material) || !o.material || o.layers.mask === 0) return; const k = kind(o), fresh = !seen.has(o.geometry); if (seen.has(k) && !fresh) return; seen.add(k); seen.add(o.geometry); queue.push(o); });
+  let strange = []; // lamps of the title screen: with them every program would be another one
+  const collect = root => root.traverse(o => { if (o.isPointLight && !lights.includes(o) && !strange.includes(o)) strange.push(o); if (!(o.isMesh || o.isSprite || o.isPoints) || Array.isArray(o.material) || !o.material || o.layers.mask === 0) return; const k = kind(o), fresh = !seen.has(o.geometry); if (seen.has(k) && !fresh) return; seen.add(k); seen.add(o.geometry); queue.push(o); });
   const making = [...extra || []];
-  const inside = work => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target()); try { work(); } catch (e) { console.warn('Not prepared', e); } renderer.setRenderTarget(was); }; // the program depends on the picture it draws into
-  const draw = (list, shade) => { box.add(...list); box.updateMatrixWorld(true); const S = renderer.shadowMap, need = S.needsUpdate, clear = renderer.autoClear; S.needsUpdate = shade; /* only this layer is drawn into the shadows too */ renderer.autoClear = true; scene.matrixWorldAutoUpdate = false; inside(() => renderer.render(scene, cam)); scene.matrixWorldAutoUpdate = true; renderer.autoClear = clear; S.needsUpdate = need; box.remove(...list); for (const q of list) if (q.isInstancedMesh) q.dispose(); };
+  const inside = work => { const was = renderer.getRenderTarget(), other = strange.filter(l => l.visible), out = lights.filter(l => !l.visible); for (const l of other) l.visible = false; for (const l of out) l.visible = true; renderer.setRenderTarget(target()); try { work(); } catch (e) { console.warn('Not prepared', e); } renderer.setRenderTarget(was); for (const l of other) l.visible = true; for (const l of out) l.visible = false; }; // the program depends on the picture it draws into, and on the number of lamps: exactly those of the game (the title screen hides them)
+  const draw = (list, shade) => { box.add(...list); box.updateMatrixWorld(true); const S = renderer.shadowMap, need = S.needsUpdate, clear = renderer.autoClear; S.needsUpdate = shade; /* only this layer is drawn into the shadows too */ renderer.autoClear = true; scene.matrixWorldAutoUpdate = false; inside(() => renderer.render(scene, cam)); scene.matrixWorldAutoUpdate = true; renderer.autoClear = clear; S.needsUpdate = need; box.remove(...list); for (const q of list) if (q.isInstancedMesh) q.dispose(); drawn(); };
   const make = () => { try { const o = making.shift()(); if (o) collect(o); } catch (e) { console.warn('Not prepared', e); } };
   const order = q => { inside(() => renderer.compile(q, cam, scene)); return program(q.material); };
   let last = 0, looked = false;
   return {left: () => +!looked + making.length + queue.length + ordered.length,
-    async run(pause, tell = () => {}) { // may run again: only what is new since then
-      collect(scene); let t = performance.now(); const breathe = async () => { if (performance.now() - t > PIECE) { await pause(); t = performance.now(); } };
+    async run(pause, tell = () => {}, piece = PIECE) { // may run again: only what is new since then
+      collect(scene); let t = performance.now(); const breathe = async () => { if (performance.now() - t > piece) { await pause(); t = performance.now(); } };
       while (making.length) { make(); await breathe(); } const plain = [], own = [], all = queue.length; let n = 0; if (!all) return;
       const finish = async () => { const [q, p] = own.shift(), begun = performance.now(); while (!p.isReady() && performance.now() - begun < WAIT * 4) await pause(); draw([q], true); tell(++n / all); await pause(); t = performance.now(); };
       for (const o of queue.splice(0)) { const q = standIn(o), p = order(q); if (p && !done.has(p)) { done.add(p); own.push([q, p]); if (own.length >= AHEAD) await finish(); } else plain.push(q); await breathe(); }
       while (own.length) await finish();
-      while (plain.length) { const some = plain.splice(0, 6); draw(some, true); tell((n += some.length) / all); await breathe(); }
+      while (plain.length) { const some = plain.splice(0, piece < PIECE ? 1 : 6); draw(some, true); tell((n += some.length) / all); await breathe(); }
     },
     step() {
       const now = performance.now(); if (now - last < EVERY) return; last = now;

@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'); let pw; for (const at of [process.env.PW, 'playwright', '/opt/node22/lib/node_modules/playwright', '/opt/node-tools/node_modules/playwright']) try { pw ||= at && require(at); } catch {}
 const TYPES = {'.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp'};
-exports.open = async (folder, {size = '960x540', sounds = false} = {}) => {
+exports.open = async (folder, {size = '960x540', sounds = false, before = null} = {}) => {
   const [width, height] = size.split('x').map(Number), b = await pw.chromium.launch(process.env.CHROME === '1' ? {channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist']} : {args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), page = await b.newPage({viewport: {width, height}, ...process.env.PHONE === '1' && {hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'}}), bad = [];
   page.on('pageerror', e => bad.push(e.stack.slice(0, 400))); page.on('console', m => { if (/error|warning/.test(m.type()) && !/GPU stall|swiftshader|fallback|ERR_FAILED/i.test(m.text())) bad.push(m.text().slice(0, 400)); });
   await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.host !== 's.test') return r.abort(); const f = path.join(folder, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)); if (!fs.existsSync(f)) { bad.push('missing ' + u.pathname); return r.fulfill({status: 404, body: ''}); } r.fulfill({path: f, contentType: TYPES[path.extname(f)] || 'application/octet-stream'}); });
@@ -12,6 +12,7 @@ exports.open = async (folder, {size = '960x540', sounds = false} = {}) => {
     window.CLOCK = null; const real = performance.now.bind(performance), day = Date.now(); performance.now = () => CLOCK ?? real(); Date.now = () => CLOCK === null ? day : day + CLOCK;
     try { localStorage.setItem('elevenfold-opening', '1'); } catch {}
   });
+  if (before) await page.addInitScript(before);
   if (sounds) await page.addInitScript(() => { // a made up audio device that writes down what is played, how loud and how fast
     window.HEARD = []; const say = (...x) => HEARD.push(x.map(v => typeof v === 'number' ? +v.toFixed(4) : v).join(' ')); let n = 0;
     const param = (who, k) => { let v = 1; const set = (x, how) => { v = x; say(who.id, k, how, x); }; return {get value() { return v; }, set value(x) { if (x !== v) set(x, '='); }, setValueAtTime: x => set(x, 'at'), linearRampToValueAtTime: x => set(x, 'line'), exponentialRampToValueAtTime: x => set(x, 'curve'), setTargetAtTime: x => set(x, 'to'), cancelScheduledValues() {}}; };

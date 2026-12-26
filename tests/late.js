@@ -1,0 +1,15 @@
+// Which drawing programs are still made during play? Each one can stop the picture for a moment.   node tests/late.js build/NN [scenes=boss1,red1] [seconds=6] [why=1]
+// Nothing is really drawn (so it is quick, also without a graphics card); every scene of the developer menu runs for some seconds after everything has been prepared during the title screen. PHONE=1: as a phone. why=1: what sets each apart from the most similar one before (places in three.js's program key), and what is drawn with it.
+'use strict';
+const path = require('path'), {open} = require('./browser.js'), [, , DIR, ...rest] = process.argv, a = Object.fromEntries(rest.map(x => x.split('=')));
+(async () => {
+  const id = path.basename(path.resolve(DIR)), {page, bad, close} = await open(path.resolve(DIR), {size: '160x90', before: () => { for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'generateMipmap']) WebGL2RenderingContext.prototype[k] = () => {}; }}); page.setDefaultTimeout(0);
+  const list = await page.evaluate(async ([only, seconds, why]) => {
+    const cut = q => q.cacheKey.split(','), nearest = (q, had) => { const k = cut(q); let best = null; for (const x of had) { const l = cut(x); if (l.length !== k.length) continue; const d = k.flatMap((x, i) => x === l[i] ? [] : [`#${i} ${l[i].slice(0, 40)} > ${x.slice(0, 40)}`]); if (!best || d.length < best.length) best = d; } const who = new Set(), P = V.debug.renderer.properties; V.debug.scene.traverse(o => { for (const m of [o.material].flat()) if (m && P.has(m) && P.get(m).programs && [...P.get(m).programs.values()].includes(q)) { let n = '', x = o; while (x && n.length < 60) { if (x.name) n = x.name + '/' + n; x = x.parent; } who.add(`${o.type} ${n}`); } }); return ` (${best?.slice(0, 4).join('; ') ?? 'none like it'}) ${[...who].slice(0, 2).join(' + ')}`; };
+    const from = performance.now(); auto = true; while (!window.prepared && performance.now() - from < 90000) await new Promise(ok => setTimeout(ok, 100)); auto = false; const out = [`prepared: ${!!window.prepared}, after ${Math.round(performance.now() - from)} ms, ${V.debug.renderer.info.programs.length} programs`]; menu.close(); V.quality.set(0);
+    for (const j of JUMPS) { if (only && !only.split(',').includes(j.id)) continue; const R = V.debug.renderer; state = 'play'; devJump(j.id); views.snap = true; const had = new Set(R.info.programs);
+      for (let i = 0; i < seconds * 10; i++) { p.hp = K.maxHp; if (i % 9 === 0) press(['ArrowRight', 'KeyW', 'ArrowLeft', 'ArrowUp'][i / 9 % 4]); if (state === 'play' || state === 'ending') for (let k = 0; k < 12; k++) step(STEP); draw3(0.1, false); HUD.drawHud(true); for (const q of R.info.programs) if (!had.has(q)) { out.push(`${j.id} ${(i / 10).toFixed(1)} s: ${q.name || q.type} #${q.id}${why ? nearest(q, had) : ''}`); had.add(q); } } await new Promise(ok => setTimeout(ok, 0)); }
+    return out;
+  }, [a.scenes, +(a.seconds || 6), !!a.why]);
+  console.log(`${id}\n  ` + list.join('\n  ') + (bad.length ? '\n  ' + [...new Set(bad)].join('\n  ') : '')); await close();
+})().catch(e => { console.error(e.message); process.exit(1); });
