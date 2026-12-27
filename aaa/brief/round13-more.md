@@ -16,3 +16,4 @@
    Take today's own leaf shading and colours in these two places if that is the shortest way, and keep only what is clearly better in yours: people easy to see, finer grass, glass and stone, soft shadows.
    Aim: beside today's picture nobody should call yours less natural. People as clear as in round 12.
    You may use two more rounds of pictures for this (six in all). `contrast` prints both places.
+5. Point 4 in more detail, with the sunlit colours of trees, stone, hill, lily pads and water: `repo/aaa/brief/round13-daylight.md`. It replaces the contrast aims of rounds 9 and 10 for rift1 and flood. In plain daylight today's picture is the goal, your work only makes it finer. First boss and forest, then this.
