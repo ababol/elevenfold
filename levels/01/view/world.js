@@ -52,7 +52,7 @@ vec3 slab(vec2 p,vec2 size,float shift,out float gap){float r=floor(p.y/size.y);
 vec3 dirt(vec2 p,out vec3 g){g=dt(9.,p*.42);vec3 s=dt(7.,p*.23+3.);float n=vn(p*vec2(.8,1.6));vec3 c=mix(${lin('#a48a63')},${lin('#c9b083')},n)*mix(.72,1.2,g.z*.5)*mix(.85,1.12,s.z*.5);float rut=smoothstep(.16,.0,abs(abs(p.y-.1)-.62)-.05)*(.35+.65*vn(p*vec2(.6,3.)));return mix(c,${lin('#8a7050')},rut*.55);}
 vec3 pave(vec2 p,float s,out vec3 g,out float rough){float gap;rough=.95;if(s<.5)return dirt(p,g);
  if(s<1.5){vec3 q=slab(p.yx,vec2(9.,.30),.37,gap);g=dt(4.,vec2(p.x*.55+q.x*7.,p.y*.55));rough=.7;return mix(${lin('#3c2c20')},mix(${lin('#97714c')},${lin('#c29a6b')},q.x)*g.z*.5*1.9,gap);}
- if(s<2.5){vec3 q=slab(p,vec2(1.05,.58),.5,gap);g=dt(2.,p*.5+q.xy*5.);rough=.82;return mix(${lin('#5d6248')},mix(${lin('#a9a493')},${lin('#cdc6b2')},q.x)*g.z*.98,.27+.73*gap);}
+ if(s<2.5){vec3 q=slab(p,vec2(1.05,.58),.5,gap);g=dt(2.,p*.5+q.xy*5.);rough=.82;return mix(${lin('#5d6248')},mix(${lin('#a9a493')},${lin('#cdc6b2')},q.x)*g.z*.98,.27+.73*gap-.11*uClearing*(1.-gap));}
  vec3 q=slab(p,vec2(.875),0.,gap);vec2 id=floor(p/.875),f=abs(fract(p/.875)-.5)*.875;float k=mod(id.x+id.y,2.);g=dt(2.,p*.45+q.xy*3.);rough=mix(.42,.36,k);float in_=smoothstep(.02,.0,abs(f.x+f.y-.40)-.012);
  vec3 c=mix(mix(${lin('#efe6cf')},${lin('#dccfb1')},q.x),mix(${lin('#a3b7a4')},${lin('#b9c6b0')},q.y),k*.45)*mix(1.,g.z,.55);c=mix(c,${lin('#c9a970')},in_*(1.-k)*.7);return mix(${lin('#8f7a52')},c,gap);}
 `;
@@ -116,11 +116,17 @@ export function makeWorld(scene, sky) {
         outgoingLight+=uLocal.x*vec3(.018,.026,.037)+uDay*vec3(.009,.013,.007)*(1.-r);
         outgoingLight+=uLocal.z*vec3(.024,.033,.016);
         outgoingLight+=poolAt(q)*r*.19;
-        // Retain cool shadow contacts between the patches of warm paving.
+        // Keep the golden sun on the verge. On the road, filter the existing
+        // diffuse light so shadowed joints and foot contacts stay dark.
         float sun=smoothstep(.06,.68,reflectedLight.directDiffuse.g/(gc.g+.02));
         float dry=smoothstep(-.18,0.,vW.y);
-        outgoingLight+=dry*(.45*uDay+.55*uClearing)*vec3(.20,.167,.091)*mix(sun,.74+.26*sun,r);
-        outgoingLight+=uClearing*dry*vec3(.053,.046,.023)*smoothstep(.057,.24,outgoingLight.g)*r;
+        outgoingLight+=dry*(.45*uDay+.55*uClearing)*vec3(.20,.167,.091)*sun*(1.-r);
+        vec3 roadTint=mix(vec3(.043,.085,-.236),vec3(.088,.063,.193),max(af,it));
+        // Damp paving absorbs more light in the gaps and cast shadows.
+        float dampShade=1.-smoothstep(.105,.29,outgoingLight.g);
+        roadTint-=af*(vec3(.053,.056,.091)+vec3(.115,.096,.082)*dampShade)*(1.-.68*it);
+        float verge=smoothstep(.35,1.35,q.y)*(1.-r);
+        outgoingLight*=1.+uClearing*dry*(r*roadTint+verge*vec3(-.021,.17,-.60));
         outgoingLight+=dry*uLocal.x*arF(q.x+11.)*vec3(.026,.049,.092);
         outgoingLight+=uClearing*r*vec3(.17,.067,.34)*violet(vW);
       }
@@ -143,7 +149,7 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay,uClearing;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay+vT*(uClearing*vec3(.073,.092,.032)+uLocal.x*vec3(.004,.016,.022));\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay,uClearing;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay+vT*uLocal.x*vec3(.004,.016,.022);\n      outgoingLight+=uClearing*(vec3(.008,.051,-.008)+vT*vec3(.075,.116,.001));\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); // Far grass is only a few pixels high. It needs a tip but no bend joint.
     if(i>=CELLS)g.setIndex([0,1,4]); else g.index=blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });

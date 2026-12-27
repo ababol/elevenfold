@@ -1,4 +1,4 @@
-# Elevenfold 01 • ninth rendering review
+# Elevenfold 01 • tenth rendering review
 Paths are relative to repo/core/view unless marked levels/ or aaa/. Only level 1 was targeted.
 Costs marked ~ are estimated ms per frame on desktop / phone at full speed. The helper measures whole frames. Shared passes prevent reliable per-effect attribution.
 1. Both • sky.js, mat.js, title.js • four RGBE panoramas sampled in solar coordinates and blended for time, biome and sky tint before PMREM. ~0.1 / 0.1 amortized. Regeneration can spike.
@@ -13,28 +13,25 @@ Costs marked ~ are estimated ms per frame on desktop / phone at full speed. The 
 10. Desktop • view.js and temporal.js • reset on snap, title switch, resize, quality or camera jump. ~0.01.
 Quality in view.js reduces grass, geometry, shadows and AO. Desktop first drops shutter blur. HDR resolution caps at 1.56 MP for up to 3.4 MP output. Phone caches the backdrop.
 New repo files are core/view/temporal.js, aaa/make/surfaces.py, aaa/tools/read.js and levels/01/tex/{park,sunset,night,sky}.png (Poly Haven CC0). The script regenerates core/tex/detail.png. NOTES.md is outside repo.
-## Round 9 • four picture rounds on the Mac
-Both renderers reuse the direct diffuse light, leaf normals and shadow visibility in mat.js and levels/01/view/world.js. view.js and sky.js carry the clearing light through the last pergola and ease the pond transitions. screen.js reduces near haze. No new files, passes or lamps. Cost is included in the frame times below.
-| Scene | Changes and checks | Phone light/RGB | Computer light/RGB |
+## Round 10 • three picture rounds
+Only mat.js and levels/01/view/world.js changed. Both renderers use the existing daylight and clearing weights. No new files, passes, texture fetches or lamps. Shader cost is part of the frame time below.
+Green leaves absorb more blue. Lower sprays get stronger green fill than distant crowns. Marble bounce stays in the ivy. On the verge the grass keeps its colour through shadow.
+Road light now follows the material and cast shadows. Removed the additive yellow wash, cooled stone, deepened damp joints and kept the earth brown. Dusk lighting, people, water and title code stayed untouched.
+| Surface | Sun RGB today → final | Shade RGB today → final | Light change in sun / shade |
 |---|---|---|---|
-| rift1 | Warmer crown tips over cool hollows, marble bounce on vines, brighter violet centre and spill. Leaf step 75 → 109, original 97. | 58.3/63.3 → 61.9/66.0 | 64.5/68.8 → 69.4/72.6 |
-| flood | Same sun direction across the pond and pergolas. Leaf step 95 → 105, original 106. Middle 75th/90th rose from 128/159 to 147/181 against 144/178. | 49.6/49.4 → 53.6/52.4 | 53.7/52.6 → 58.3/55.7 |
-| day4 | A smaller lift on the sunlit stone and path. Middle 75th/90th rose from 140/176 to 147/181 against 148/182. | 61.9/66.0 → 62.1/66.2 | 66.3/70.0 → 66.5/70.2 |
-| night4 | Warm edges fade with sunset. Cool sky fill picks out the dark leaves, oranges, palm and knights’ paving. Leaf sun/shade 84/46 → 107/57. Shade is two above target. Kept window and lamp intensities. | 61.6/64.8 → 60.3/63.5 | 64.3/67.6 → 63.2/66.4 |
-Read compares round 8 → round 9 actor separation at changed pixels. All nine scenes stay within the 3% limit on both renderers. The other five match round 8 to one decimal.
-Contrast at 1311×603 • rift1 2nd/10th and 75th/90th percentiles. Low reference is round 8, high reference is the original, with up to 8 above allowed.
-| Region | Low reference → now | High reference → now |
-|---|---|---|
-| Whole | 41/65 → 40/66 | 163/189 → 166/196 |
-| Trees | 71/92 → 60/92 | 182/197 → 190/201 |
-| Buildings | 29/66 → 29/67 | 169/205 → 182/202 |
-| Arches | 42/65 → 45/63 | 132/173 → 131/173 |
-| Portal | 27/74 → 28/70 | 157/177 → 157/177 |
-| Road | 19/44 → 20/43 | 137/175 → 131/181 |
-Blend still flags rift1 towers 23.6 → 24.4 and low arch 16.8 → 17.7 for sharp detail. Boxes include actors. Town wall and flood pillar are 0.2 and 0.3 above original. Existing boss tower shade and winter glasshouse detail flags remain.
-Films • peak absolute steps day4 2.2, night4 3.0, boss2 2.1, winter 1.8, rift1 4.2, forest 4.9, flood 3.9, garden 4.1. No shader or page errors in films or shots. Rules matched in 384 comparisons and four games. The helper skipped the name check because ESLint was unavailable.
-Title, water and actor code stayed untouched. Reflected scenery follows the lighting. Desktop title, forest and garden match round 8 exactly. Winter and boss differ on 0.13% and 0.28% of pixels. Phone forest, garden, winter and boss differ by 0.021, 0.002, 0.051 and 0.054 mean absolute RGB units out of 255.
-Title • desktop identical to rounds 7 and 8. Phone misses exactness. Dedicated capture differs on 0.60% from round 7 and 6.40% from round 8. Full shots phone differs on 16.98% from round 8. The two current captures differ on 15.46%, mean maximum channel difference 0.416/255.
-Desktop ms • day4 / forest / night4 / rift1 / boss2. Same run original 17.1 / 18.4 / 18.1 / 22.9 / 23.5 → 13.6 / 12.8 / 14.6 / 18.5 / 18.0. All above 11 ms and round 8’s 10.8 / 10.3 / 11.8 / 15.8 / 15.1. The original also ran slower this time.
-Phone simulation ms • finest / fine / simple, original → final. Full portal 9/8/7 → 8.5/8.5/7, city 7/6.5/7 → 7/6/6. Round 8 full portal was 6.5/6.5/6.5, city 5/5/5 under different load.
-Slowed portal 15/17.5/15.5 → 14.5/13.5/17, city 28/28/23.5 → 20/17/18.5. All within 15% this run. Full portal fine drew 197 vs 190 orders and slowed city finest 210 vs 209. Other ten drew fewer.
+| Portal paving | 147/148/125 → 147/149/126 | 88/95/86 → 83/92/81 | +0.5% / −4.5% |
+| Earth | 155/141/100 → 158/141/105 | 105/96/67 → 105/96/65 | +1.0% / −0.9% |
+| Flood paving | 140/142/120 → 147/150/126 | 64/84/47 → 72/89/61 | +5.0% / +9.5% |
+Town paving also shifted in round 9. On the 1311-wide page, sun RGB is 173/159/144 against round 8’s 172/158/143, shade 102/94/85 against 101/93/83.
+Colour strength in sun/shade, original → round 9 → final. The left crowns are 68/53 → 58/45 → 69/54 and arch bush 62/66 → 40/40 → 64/67.
+Right bush 80/64 → 68/44 → 78/66, portal verge 87/90 → 71/74 → 86/89, flood verge 102/90 → 81/72 → 103/88. Some samples remain 1–2 points low.
+Other colour limits • trees behind 84/50 → 86/45 → 94/52 and flood tree box 25/41 → 40/41 → 47/47 exceed the upper sun target. The pillar box including stone is 59/58 → 51/44 → 51/63.
+Tone • portal leaf step 106 versus round 9’s 109, flood 103 versus 105. Portal 75th/90th levels 163/194, crowns 188/199, portal itself 157/177. Buildings 181/201 still outside 169–177/205–213, arches 131/173 one low at the 75th. Road 131/181.
+Blend • all three roads pass. Portal tower and arch fine detail still flagged at 24.3 and 17.3 against 23.6 and 16.8. Existing winter glasshouse and boss tower flags remain.
+Read phone • light/colour separation round 8 → final. Portal 58.3/63.3 → 61.5/65.8, flood 49.6/49.4 → 50.4/50.1, town 61.9/66.0 → 61.8/66.0. All nine above the original and within the 3% limit versus round 8.
+Dusk leaf sun/shade held at 107/57. Mean maximum channel difference against round 9 was 0.006/255 on phone and 0.00002/255 on desktop. All nine shots ran on both renderers without page errors.
+Title • full shots matched round 9 exactly on both. The separate title check matched round 7 on desktop. Its phone capture varied by 6.45% of pixels against round 7 and 16.98% against round 9.
+Film peaks • day4 1.9, night4 3.5, boss2 2.0, winter 2.1, rift1 4.2, forest 5.4, flood 3.4, garden 4.2. Only forest exceeded 5, on the right at frame 45.
+Phone simulation ms • finest / fine / simple, original → final. Full portal 8/7.5/8 → 7/7/7.5, city 5.5/7.5/6 → 5.5/5.5/5. Slowed portal 19/16.5/16.5 → 16.5/17/17 and city 19/19.5/17.5 → 18.5/19/17.5.
+Largest time increase was 3%. Slowed city finest drew 210 orders versus 208 original. The other eleven drew fewer. Desktop time last measured in round 9.
+Rules matched in 384 comparisons and four full games. The helper skipped the name check because ESLint was unavailable. Both changed files passed node --check.

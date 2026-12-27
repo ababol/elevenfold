@@ -253,6 +253,7 @@ export function solid(o = {}) {
         }
         if(ki==15 || ki==10){
           outgoingLight+=uClearing*vec3(.079,.075,.05)*smoothstep(.04,.25,outgoingLight.g);
+          if(ki==15)outgoingLight*=1.+uClearing*vec3(.0,.05,-.36);
         }
         // Warm cores stay inside the frame. No bloom over the actors.
         if(ki==11||ki==12||(ki==10 && vP.y<5.5)){
@@ -406,8 +407,17 @@ export function leaves(o = {}) {
         // Allow pale stone to bounce into the hanging ivy and wisteria.
         float ivy=pergola(vWP);
         float shrub=smoothstep(-10.,-3.,vWP.z)*(1.-smoothstep(2.6,4.,vWP.y));
-        outgoingLight=mix(outgoingLight,vec3(.105,.147,.079)+.29*diffuseColor.rgb,
+        outgoingLight=mix(outgoingLight,vec3(.102,.15,.064)+.29*diffuseColor.rgb,
           max(.87*ivy,.42*shrub*uClearing));
+        // Green leaves transmit much less blue than the skylight. Keep the
+        // cool distance cue, with deeper colour below the canopy.
+        float green=smoothstep(.0,.052,diffuseColor.g-diffuseColor.b);
+        float under=1.-smoothstep(.07,.46,outgoingLight.g);
+        float low=1.-smoothstep(2.4,5.6,vWP.y);
+        float top=mix(min(.53,.49*farTree),.14,under);
+        float blue=mix(mix(top,.31+.34*under,low),.18,ivy);
+        float lift=mix(.023+.042*under,.109+.145*under,low);
+        outgoingLight*=1.+uClearing*green*vec3(-.035+.10*under,lift,-blue);
       }
       if(uLocal.x>0. && vWP.z<4.8){
         // The last sunlight grazes the crown. The shaded side sees open sky.
