@@ -150,11 +150,11 @@ export function night(c,base,model,camp,banjo){
     for(let i=0;i<12;i++){
       const a=stage[i], k=light[i]=fresh?lit[i]:Math.max(0,Math.min(1,light[i]+(lit[i]?dt:-dt)/1.52));
       const r=seats[i], growth=smooth(k,0,1);
-      // A seat only for a musician who is really there to sit on it: c.seated(level) comes with their figures.
-      if(k && c.seated?.(i+1)){
+      // The musicians bring a seat of their own. A stump only lifts those in the rows behind, once their figure is there (guests.js).
+      if(k && r.y && c.seated?.(i+1)){
         at.position.set(base+r.x,0,r.z);
         at.rotation.set(0,r.turn,0);
-        at.scale.set(.39*r.scale,(r.y||.16*r.scale)*growth,.4*r.scale);
+        at.scale.set(.39*r.scale,r.y*growth,.4*r.scale);
         at.updateMatrix();
         bench.setMatrixAt(bench.count++,at.matrix);
       }

@@ -1,4 +1,5 @@
 import {night} from './night.js';
+import {guests} from './guests.js';
 // The song is also the clock for hands, feet and the lights on the bank.
 import {glove, workPose} from './pose.js';
 import {NOTES, drumBeat, lips, hands} from './song.js';
@@ -90,7 +91,7 @@ export async function alive(c, base, yaw0) {
   const banjo=newBanjo(T, things.banjo), drum=things.drum;
   const sticks=[drum.getObjectByName('left'),drum.getObjectByName('right')];
   group.add(banjo.root,drum);
-  const lights=night(c,base,things.lamp,camp,banjo);
+  const lights=night(c,base,things.lamp,camp,banjo), friends=guests(c,base,lights);
   const herLight = c.sella.lit; c.sella.lit = (camera, renderer, p, light) => { herLight(camera, renderer, p, light); things.lit(camera, renderer, p, light); };
 
   /* ---------- her bow rests in the grass behind the flowers ---------- */
@@ -363,6 +364,7 @@ export async function alive(c, base, yaw0) {
       banjo.play(J,d,me.play,h,dt,touch);
       beaters();
       lights.update(dt,t,h);
+      friends.update(dt,t);
       const body=me.yaw+J.hips.rotation.y+J.chest.rotation.y;
       let yaw=seat ? d*.16 : .62-body, up=seat?.08:.42;
       if(clock-cursor.last<9){
@@ -408,6 +410,6 @@ export async function alive(c, base, yaw0) {
       draw(look.x,look.y,!still && (blink>0 || ear>.67),mouth[0],mouth[1],smile+span(t,75.38,76.61,82,83.5)+tune*span(phrase,9.98,10.34,10.6,11.1),Math.max(quiet,slowBlink*1.25),playing+drumming);
       for(const m of faces)m.map=face;
     },
-    end() { if(watch)delete window.evening; removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); for (const m of faces) m.map = open; face.dispose(); c.sella.lit = herLight; layDown(false); laid.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); branch.dispose(); bark.dispose(); lights.end(); banjo.end(); things.dispose(); flames.geometry.dispose(); flames.material.dispose(); },
+    end() { if(watch)delete window.evening; removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); for (const m of faces) m.map = open; face.dispose(); friends.end(); c.sella.lit = herLight; layDown(false); laid.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); branch.dispose(); bark.dispose(); lights.end(); banjo.end(); things.dispose(); flames.geometry.dispose(); flames.material.dispose(); },
   };
 }
