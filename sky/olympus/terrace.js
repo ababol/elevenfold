@@ -18,9 +18,21 @@ export function cascade({stage,add},x,y,z,span){
  fragmentShader:`varying vec2 p;uniform float t;void main(){
  float a=sin(p.x*177.+sin(p.x*84.)*4.+p.y*5.+t);
  float b=sin((p.y+t*.93)*10.+13.*a+p.x*93.);
- vec3 c=mix(vec3(.41,.084,.013),vec3(1.34,.73,.11),.47+.31*a+.21*b);
+ vec3 c=mix(vec3(.28,.071,.016),vec3(1.17,.63,.091),.47+.31*a+.21*b);
  c+=vec3(.89,.64,.31)*smoothstep(.82,.99,p.y);
- gl_FragColor=vec4(c,smoothstep(.03,.8,p.y)*(.74+.19*a));}`
+ gl_FragColor=vec4(c,smoothstep(.03,.8,p.y)*(.81+.16*a));}`
  })))
- mesh.position.set(x,y,z);mesh.renderOrder=990
+ mesh.position.set(x,y,z);mesh.renderOrder=990;return mesh
+}
+// Colour returned by the shallows between reflections.
+export function ambrosia({scene}){
+ scene.traverse(o=>{
+  if(!o.userData.liquid)return
+  const m=o.material
+  m.fragmentShader=m.fragmentShader.replace('vec3 r = reflect',`
+    float caustic = 1.-smoothstep(.012,.065,abs(H(q*.74+vec2(.11,t*.074))-.51));
+    col+=vec3(.077,.038,.003)*(.5+.75*a+.45*caustic);
+    vec3 r = reflect`)
+  m.needsUpdate=true
+ })
 }

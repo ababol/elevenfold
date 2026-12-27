@@ -2,7 +2,7 @@
   "id": "olympus",
   "name": "The King's Causeway",
   "line": "Sella can turn a piece of Zeus's storm against him with one arrow.",
-  "place": "Evening sun pours through the broken castle wall onto a road of warm marble above the clouds. A strip of turquoise sky separates the gold terraces from an indigo storm.",
+  "place": "Evening sun pours through the broken castle wall onto a road of warm marble above the clouds. A rose horizon fades into slate blue below a wall of indigo cloud.",
   "liquid": {
     "what": "Ambrosia, the golden drink of the gods.",
     "does": "It spills over the edge of each terrace and catches a second bolt in its ripples."
@@ -21,7 +21,7 @@
     "phases": [
       {"name": "The Judge", "what": "Zeus plants both hands on the road and lifts one shoulder for a heavy slap.", "do": "Burst the cloud over his wrist to stop the slap and open the feathers."},
       {"name": "The Fist", "what": "His hands rise together and close around the little clouds.", "do": "Shoot a cloud between his fingers before the fist closes, then aim at his chest."},
-      {"name": "The Thunderhead", "what": "His hair spreads into the storm and his wreath grows forks of lightning as he draws back his arm.", "do": "Dodge the bolt as his hand comes down, then take two shots before the feathers close."}
+      {"name": "The Thunderhead", "what": "Zeus draws in the clouds and rises until his shoulders fill the sky. He holds his arm high for a moment, then throws.", "do": "Dodge the bolt as his hand comes down, then take two shots before the feathers close."}
     ],
     "end": "Zeus bows his head and falls as warm rain. A rainbow joins the empty terraces in the clear evening sky."
   },
@@ -33,12 +33,12 @@
     {"name": "The opening", "what": "As the bronze feathers part, the sun in his chest appears again in the canal."}
   ],
   "phone": "Keep the cloud relief in small shared textures and draw fewer layers behind Zeus. Use one shadow light for the strike and a half-size reflection with fewer ripples.",
-  "risk": "The small cloud can disappear against Zeus's shoulder when the two clouds line up.",
+  "risk": "In a moving camera the small cloud needs enough open sky to stay clear of the king's arm.",
   "colour": ["#211c38", "#fff1d2", "#ffba56"],
   "captions": {
     "arrive": "Above the golden canal, two eyes open in the storm.",
     "play": "One arrow bursts the cloud over the first ram.",
-    "boss": "A small cloud drifts over the king's wrist.",
-    "wrath": "As Zeus throws his bolt, the feathers part."
+    "boss": "A small blue cloud drifts towards the king's hand.",
+    "wrath": "Zeus throws the bolt before his bronze feathers open."
   }
 }

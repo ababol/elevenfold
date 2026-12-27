@@ -10,8 +10,8 @@ function spectrum({add,T,stage}){
   float r=length(p-vec2(.13,-2.16));
   float d=r-6.25;
   float x=abs(d)<.62?d:1.19-d;
-  float f=(1.-smoothstep(.17,.48,abs(x)))*smoothstep(-2.,1.,p.y)*(d<.62?.38:.139);
-  vec3 spec=.62+.53*cos(vec3(-1.79,.19,2.1)+x*7.61);
+  float f=(1.-smoothstep(.049,.312,abs(x)))*smoothstep(-2.,1.,p.y)*(d<.62?.291:.116);
+  vec3 spec=.62+.53*cos(vec3(-1.79,.19,2.1)+x*10.6);
   float q=p.x-.428*p.y;
   float l=exp(-pow(abs(q-1.42)*.82,2.))*(.48+.37*sin(5.*q+t*.22)+.061*sin(31.*q+.47*t));
   float sun=length(p-vec2(3.23,2.017));
@@ -25,7 +25,7 @@ function spectrum({add,T,stage}){
 const dock=(x,y,z,s,ry=-1.52)=>({...at('dock',x,y,z,s,ry),shadow:false})
 export const arrive={
  camera:{pos:[-10,2.34,3.42],look:[13,2.42,2.43],fov:59},shadow:24,
- look:{sun:{dir:[.79,.49,.37],power:4.39},fog:{near:21,far:98,color:'#a2ccce'}},
+ look:{sun:{dir:[.79,.49,.37],power:4.39},fog:{near:21,far:98,color:'#b1bbc3'}},
  items:[...path(5),at('mast',-3.89,0,-1.82,1.02,-1.55),at('mast',7,0,-1.91,.79,-1.57),
  ...[-5,-1.3,2,6,12,16,19,25].map((x,i)=>at('garden',x,0,-1.81,i===0?1.32:1)),
  dock(26,1.91,23.21,1.01,-1.66),at('pass',34,-.17,-1.79,1.28,-1.57),

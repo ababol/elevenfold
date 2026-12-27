@@ -38,7 +38,7 @@ export function bolt({rnd,add},seed=88,width=.5,forks=5,bend=1){
    float b=pow(.5+.5*cos(f.y*357.+sin(f.y*99.)*4.),6.);
    float r=abs(f.x);
    float core=1.-smoothstep(.013,.052+fwidth(r)*.52,r);
-   vec3 c=vec3(4.2,5.,5.)*core*mix(b,1.,smoothstep(.0,.45,state.y))+vec3(.024,1.1,.83)*exp(-r*5.7);
+   vec3 c=vec3(5.2,5.7,5.7)*core*mix(b,1.,smoothstep(.0,.45,state.y))+vec3(.068,.92,.717)*exp(-r*7.54);
    gl_FragColor=vec4(c*k,0.);
  }`})))
  mesh.frustumCulled=false;mesh.renderOrder=7

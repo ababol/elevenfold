@@ -3,28 +3,35 @@ export const V=p=>new T.Vector3(...p)
 export const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
 // A channel between moving endpoints. Noise stays locked to the stroke.
 // Call draw(from,to,brightness,beads) each frame, in world metres.
-export function bolt({rnd,add},seed,width=.04,forks=3,tint=[.07,.59,1.9]){
- const R=rnd(seed),v=[],uv=[],ix=[],weights=[]
+export function bolt({rnd,add},seed,width=.04,forks=3,tint=[.195,.252,1.61]){
+ const R=rnd(seed),v=[],uv=[],ix=[]
  function path(a,b,amp,n,w){
-  const pts=[]
-  for(let i=0;i<=n;i++){
-   const t=i/n
-   const q=a.clone().lerp(b,t)
-   if(i&&i<n)q.y+=amp*((R()-.5)*.49+.43*Math.sin(t*23+seed)+.26*Math.sin(t*39))
-   pts.push(q)
-   let off=v.length/3
+  let pts=[a,b]
+  for(let k=0;k<n;k++){
+   let fine=[a]
+   for(let j=1;j<pts.length;j++){
+    const p=pts[j-1].clone().lerp(pts[j],.5)
+    p.y+=amp*(2*R()-1)
+    fine.push(p,pts[j])
+   }
+   pts=fine;amp*=.483
+  }
+  for(let i=0;i<pts.length;i++){
+   const q=pts[i],t=i/(pts.length-1)
+   const off=v.length/3,scale=w*(1-(w===1?.26:.93)*t)*(.89+.22*R())
    for(let j of [-1,1]){
-    v.push(q.x,q.y,j*w*(1-.5*t))
+    v.push(q.x,q.y,j*scale)
     uv.push(j,t)
     if(i&&j===1)ix.push(off-2,off,off+1,off-2,off+1,off-1)
    }
   }
   return pts
  }
- const main=path(new T.Vector2(),new T.Vector2(1,0),forks?.091:.028,forks?35:13,1)
+ const main=path(new T.Vector2(),new T.Vector2(1,0),forks?.097:.043,6,1)
  for(let i=0;i<forks;i++){
-  const a=main[3+Math.floor(R()*22)]
-  path(a,new T.Vector2(a.x+.102+R()*.126,(i%2?-1:1)*(.081+R()*.153)),.053,10,.37)
+  const a=main[8+Math.floor(R()*38)]
+  const q=path(a,new T.Vector2(a.x+.092+R()*.159,a.y+(i%2?-1:1)*(.063+R()*.162)),.042,5,.63)
+  if(i%2===0)path(q[12],q[12].clone().add(new T.Vector2(-.063,.075)),.022,4,.27)
  }
  const geo=new T.BufferGeometry()
  geo.setIndex(ix)
@@ -34,15 +41,16 @@ export function bolt({rnd,add},seed,width=.04,forks=3,tint=[.07,.59,1.9]){
  const mesh=add(new T.Mesh(geo,new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.NormalBlending,uniforms:u,
  vertexShader:`varying vec2 v;uniform vec3 a,b;uniform float w;
  void main(){v=uv;vec3 d=b-a;vec3 n=normalize(vec3(-d.y,d.x,.00001));
- vec3 p=a+d*position.x+n*(position.y*length(d)+position.z*w*8.);
+ vec3 p=a+d*position.x+n*(position.y*length(d)+position.z*w*6.);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
  fragmentShader:`varying vec2 v;uniform float power,beads;uniform vec3 hue;
  void main(){float x=abs(v.x);
- float glow=pow(1.-x,4.);float f=sin(v.y*107.)+.62*sin(v.y*229.);
+ float glow=exp(-6.8*x);float f=sin(v.y*107.)+.62*sin(v.y*229.);
  float k=mix(1.,smoothstep(.2,1.48,f),beads);
- float core=1.-smoothstep(.037,.112,x);
- vec3 c=vec3(4.,5.,6.)*core+hue*(.55+glow*.23);
- gl_FragColor=vec4(c,power*k*max(core,pow(1.-x,4.)));}`
+ float core=1.-smoothstep(.018,.053,x);
+ float edge=exp(-22.*x);
+ vec3 c=vec3(7.4,8.2,9.)*core+hue*(.64+edge*2.7)+vec3(.11,.29,.37)*glow;
+ gl_FragColor=vec4(c,power*k*min(1.,core+edge+.55*glow));}`
  })))
  mesh.renderOrder=5;mesh.frustumCulled=false
  return (a,b,p,d=0)=>{mesh.visible=p>.004;u.a.value.set(...a);u.b.value.set(...b);u.power.value=p;u.beads.value=d}

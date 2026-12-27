@@ -1,8 +1,8 @@
 {
   "id": "eye",
   "name": "Rain Court",
-  "line": "Sella catches the thunder of a sleeping statue and shoots it back through his heart.",
-  "place": "It is noon in the eye of a storm, where a piece of the castle wall fell away. One shaft of honey light reaches the open temple through banks of green and slate cloud.",
+  "line": "When the ivory king rises, Sella catches his lightning and shoots it back into his heart.",
+  "place": "It is noon in the eye of a storm, where a piece of the castle wall fell away. One shaft of honey light falls through blue grey clouds onto the open temple.",
   "liquid": {
     "what": "Black rainwater runs around the temple.",
     "does": "The water is so still that you can follow the same bolt under the road."
@@ -10,35 +10,35 @@
   "twist": "Press S just as a bolt reaches Sella. It stays on her bow until she shoots. Her next arrow carries the bolt straight through every enemy in its path.",
   "base": "Wait on the wall step until the birds line up and send one bolt through the flock. Two archers can take turns catching and shooting.",
   "monsters": [
-    {"name":"Thunder kite","what":"This copper bird folds its wings against its back and spits a bolt from its beak."},
+    {"name":"Thunder kite","what":"A spark at the tip of its beak warns you before this copper bird spits lightning."},
     {"name":"Rain crow","what":"It dives to the height of the bow and tries to shield the kite."},
     {"name":"Bell ram","what":"It lowers its bronze horns and a bolt runs between them before it charges the wall."}
   ],
   "boss": {
     "name": "Zeus, Judge of the Rain",
-    "look": "An ivory king sits on a bronze throne with rain in his beard and a storm behind his ribs.",
+    "look": "An old ivory king sits between two bronze eagles with a storm behind his ribs.",
     "weak": "The gold crack over his heart.",
     "phases": [
-      {"name":"The judge","what":"Only his eyes and arms move as he turns up one palm to gather lightning.","do":"Catch his throw and jump to shoot through the bronze into the crack."},
-      {"name":"The first step","what":"He leans forward and rises as the bronze folds slide off his knees.","do":"Stick arrows in his robe and climb to catch his next throw at chest height."},
-      {"name":"The open statue","what":"Cloud pours out between the plates and holds his shape as he draws back his shoulder.","do":"Catch the low bolt and fire up into the crack while his hand is down."}
+      {"name":"The judge","what":"Gold lights up in his eyes as he turns one palm up to gather lightning.","do":"Catch his throw and jump to shoot through the bronze into the crack."},
+      {"name":"The first step","what":"Dust falls as he pushes up from the armrests and steps away from the broken throne.","do":"Stick arrows in his robe and climb to catch his next throw at chest height."},
+      {"name":"The open statue","what":"Cloud holds his shape between floating plates of bronze and ivory as he draws back his shoulder.","do":"Catch the low bolt and fire up into the crack while his hand is down."}
     ],
     "end":"He sinks back onto the throne and the crack seals in gold. The cloud wall parts and daylight reaches the town."
   },
   "light": [
-    {"name":"Noon","what":"A gap in the clouds lets one broad shaft of sun fall across the marble."},
+    {"name":"Noon","what":"Above Sella, the sun catches the edges of a deep well in the clouds."},
     {"name":"Before thunder","what":"Mint light rolls inside the cloud and gathers in his palm."},
     {"name":"The catch","what":"The light runs down the bolt and settles on the bow, lighting Sella and the step beneath her."},
-    {"name":"The gate","what":"Lanterns warm the oak above the windows and leave long gold bars in the canal."},
+    {"name":"The gate","what":"The windows warm the watch post and small flames light the path to the king."},
     {"name":"After the blow","what":"The white thread breaks into beads and the gold in his chest flares up."}
   ],
   "phone": "Keep the baked cloud layers and move one light through them. Use a smaller mirror for both water and stone, fewer forks and one shadow under the moving bolt.",
-  "risk": "The catch may be hard to time where a bright bolt crosses the shaft of sun.",
-  "colour":["#102e34","#fff1d2","#ffc16a"],
+  "risk": "The close view of his hands still needs testing on a small screen to see how early players can read the throw.",
+  "colour":["#1d2836","#fff1d2","#ffc16a"],
   "captions": {
     "arrive":"Chains hold the open court in the eye of the storm.",
     "play":"One caught bolt runs through the whole flock.",
     "boss":"The seated king calls lightning into his hand.",
-    "wrath":"Sella catches his throw as the statue breaks open."
+    "wrath":"Sella catches the giant’s bolt and holds it on her bow."
   }
 }

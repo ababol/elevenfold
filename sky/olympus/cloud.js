@@ -72,6 +72,8 @@ export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#d59785'
     col=mix(col,tint,air);
     float r=length((p-hot.xy)*vec2(2.,1.));
     col+=hot.z*vec3(.20,.64,1.45)*exp(-8.*r)*(.07+.95*v+.48*l)*(1.3-.72*m.b);
+    float peak=max(col.r,max(col.g,col.b));
+    col=max(col,vec3(peak*mix(.466,.243,smoothstep(.115,.47,peak))));
     gl_FragColor=vec4(col,alpha*fade);
   }`
  })))
@@ -79,24 +81,35 @@ export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#d59785'
  mesh.hot=hot;mesh.fade=mesh.material.uniforms.fade
  return mesh
 }
-export function weather(ctx,sx=-.32,sy=.17){
+export function weather(ctx,sx=-.32,sy=.17,hidden=false){
  const m=ctx.stage.sky.material
+ m.uniforms.storm={value:0}
  m.uniforms.disc={value:new T.Vector3(sx,sy,-1).normalize()}
- m.fragmentShader=`varying vec3 d; uniform vec3 disc;uniform float t;
+ m.fragmentShader=`varying vec3 d; uniform vec3 disc;uniform float t,storm;
  ${noise}
  void main(){
  vec3 u=normalize(d);float r=distance(u,disc);
  vec2 p=vec2(atan(u.x,-u.z),u.y); float v=f(p*vec2(9.,42.)-t*.023);
- vec3 c=mix(mix(vec3(.09,.053,.122),vec3(1.,.533,.23),smoothstep(-.32,-.11,u.y)),vec3(.003,.152,.225),smoothstep(-.105,.042,u.y+.045*(v-.5)));
- c=mix(c,vec3(.004,.045,.127),smoothstep(.14,.47,u.y));
- c+=vec3(.75,.29,.034)*exp(-11.*r)+vec3(1.,.42,.09)*smoothstep(.57,.83,v)*exp(-4.*r);
- c+=vec3(4.,2.85,1.3)*(1.-smoothstep(.031,.033,r)+.19*exp(-39.*abs(r-.031)));
+ float h=u.y+.04*(v-.5)+.011*sin(8.*u.x);
+ vec3 c=mix(vec3(.18,.103,.155),vec3(.99,.614,.276),smoothstep(-.32,-.117,h));
+ c=mix(c,vec3(.411,.271,.283),smoothstep(-.106,-.009,h));
+ c=mix(c,vec3(.124,.192,.245),smoothstep(-.04,.104,h));
+ c=mix(c,vec3(.032,.067,.135),smoothstep(.056,.41,h));
+ float w=f(p*vec2(4.,37.)+vec2(.31*v,.94*v)-t*.013);
+ float silk=smoothstep(.48,.78,w)*smoothstep(-.11,.16,h);
+ c*=.77+.34*v;
+ c+=silk*vec3(.28,.183,.137)*(.6+v);
+ c+=vec3(.75,.35,.117)*exp(-9.*r)+vec3(1.,.51,.21)*smoothstep(.57,.83,v)*exp(-4.*r);
+ c+=vec3(4.,2.85,1.3)*${hidden?'0.':'1.'}*(1.-smoothstep(.031,.033,r)+.19*exp(-39.*abs(r-.031)));
+ c=mix(c,c*vec3(.29,.434,.66)+vec3(.004,.012,.022),storm);
+ float peak=max(c.r,max(c.g,c.b));
+ c=max(c,vec3(peak*mix(.49,.24,smoothstep(.094,.32,peak))));
  gl_FragColor=vec4(c,1.);
  }`
  m.needsUpdate=true
  const storm=bank(ctx,68,13,-64,109,66,5,.01,.35)
  bank(ctx,74,39,-71,155,49,3,.04,.68)
- bank(ctx,-53,7,-57,57,22,6,.22)
+ bank(ctx,-53,hidden?18:7,-57,hidden?37:57,22,6,.22)
  for(let i=-2;i<=2;i++){
    bank(ctx,i*41,-6.5,-49+i,67,13+4*Math.sin(i),i+4,.64,.61)
    bank(ctx,i*25,-5.7,-24+i,40,11,i+4,.22,.85)

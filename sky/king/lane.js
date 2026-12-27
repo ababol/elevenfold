@@ -2,7 +2,7 @@ import {clouds} from './cloud.js'
 import {V,ease,bolt,burst,flash} from './bolt.js'
 export const at=(m,x,y=0,z=0,s=1,ry=0)=>({m:'own/king-'+m,at:[x,y,z],s,ry})
 export const path=(n=3)=>Array.from({length:2*n+1},(_,i)=>at('road',(i-n)*8))
-export const rain=[{kind:'still',area:[-62,1.58,115,19],y:-.226,rough:.171,wave:1.04,tint:'#c5e3eb',deep:'#094460',mirror:.48,glint:.08}]
+export const rain=[{kind:'still',area:[-62,1.58,115,19],y:-.226,rough:.143,wave:1.04,tint:'#dae0e5',deep:'#243744',mirror:.48,glint:.08}]
 export const sella=(x,y=0,z=.48,aim=[1,-1])=>({name:'sella',at:[x,y,z],do:{aim,drawn:.21,yaw:1.49,wind:1.27}})
 export const lamp=(x,y,z,power,color='#ff9f45',reach=6)=>({at:[x,y,z],color,power,reach})
 export function contact({add,T},x,z,r){
@@ -24,7 +24,7 @@ export const play={
   const sky=await clouds(c,'play'),strike=bolt(c,132,.072,4),p=[.79,4.92,-.041],start=[-3.23,.9,.28]
   const spark=burst(c,p,22),key=flash(c,[1.41,4.84,1.88])
   const rams=scene.children.filter(g=>g.getObjectByName('ram')).map((g,i)=>({
-    g,step:trot(g),x:g.position.x,r:contact(c,g.position.x,g.position.z,1.43),shock:bolt(c,57+i,.052,1),pop:burst(c,[g.position.x-.64,1.36+i*.31,.91],253+i)
+    g,smoke:echo(c,i),step:trot(g),x:g.position.x,r:contact(c,g.position.x,g.position.z,1.43),shock:bolt(c,57+i,.052,1),pop:burst(c,[g.position.x-.64,1.36+i*.31,.91],253+i)
   }))
   const pools=rams.map(()=>c.add(new c.T.PointLight(0x43cfff,0,4)))
   const arrow=stage.shafts[0],bow=stage.actors[0].st
@@ -39,14 +39,20 @@ export const play={
     arrow.userData.trail(1.27*shot*(1-f(1.73,2.13)))
     spark(.25+.14*Math.sin(6*t)+.62*hit,.87*(f(1.65,1.78)-f(3.14,3.71)))
     strike([2.62,8.74,-.45],p,power,f(3.12,3.43))
-    rams.forEach(({g,x,r,shock,pop,step},i)=>{
-      const s=t-i*.056,j=ease(s,3.029,3.237),k=j-ease(s,3.29,3.79)
-      step(f(0,3.12)*18.85+i,1-hit)
-      g.position.x=x+1.23*(1-f(0,3.12))+(.52+i*.047)*j
-      g.position.y=(.026+.026*Math.cos(12*t+i))*(1-hit)+k*(1.13-i*.65)
-      g.rotation.z=-k*.42
-      r.position.x=g.position.x;r.material.opacity=1-k*.6;r.scale.setScalar(1-k*.44)
-      const end=[g.position.x-.5+.39*k,1.15+.35*i+g.position.y+.18*k,.97];pop.mesh.position.set(...end);pools[i].position.set(...end);pools[i].intensity=power*10;shock(p,end,ease(s,2.98,3.08)*(1-ease(s,3.14,3.67)),ease(s,3.16,3.54))
+    rams.forEach(({g,x,r,shock,pop,step,smoke},i)=>{
+      const s=t-i*.044,j=ease(s,3.029,3.39),k=j-ease(s,3.39,3.77)
+      const roll=ease(s,3.083,3.88),bounce=ease(s,3.77,3.87)-ease(s,3.87,4.07)
+      const angle=-roll*(3.28+.07*i)-k*.061+.218*bounce
+      const size=g.scale.x
+      step(t*10+i,1-hit)
+      g.rotation.order='YXZ';g.rotation.z=angle
+      r.position.x=x+4.74*(1-ease(t,-.6,3.38))+(.52+i*.14)*ease(s,3.03,4)
+      g.position.x=r.position.x+size*Math.sin(angle)
+      g.position.y=(.04+.04*Math.cos(20*t+i))*(1-hit)+k*(1.72-i*.51)+(.988*(1-Math.cos(angle))-.121*roll+.13*bounce)*size
+      r.scale.setScalar(1-k*.53)
+      const end=g.localToWorld(V([-.53,1.26,.775])).toArray()
+      smoke(s,end)
+      pop.mesh.position.set(...end);pools[i].position.set(...end);pools[i].intensity=power*10;shock(p,end,ease(s,2.98,3.08)*(1-ease(s,3.14,3.67)),ease(s,3.16,3.54))
       pop(.14+j*.72,ease(s,3.02,3.13)*(1-ease(s,3.2,3.64)))
     })
   }
@@ -75,4 +81,29 @@ function trot(group){
    p.needsUpdate=true
   }
  }
+}
+
+// Soot and a diminishing pair of sound waves, anchored to the upturned bell.
+function echo({add,T},index){
+ const o=add(new T.Mesh(new T.PlaneGeometry(3,5),new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{age:{value:0},offset:{value:index}},
+  vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 p;uniform float age,offset;
+  void main(){
+   float a=age+.18*offset;
+   float t=fract(age*2.05);
+   float d=length(p);
+   float ring=(1.-smoothstep(.012,.037,abs(d-.34-.77*t)))*smoothstep(.21,.59,abs(p.x)/d)*(1.-t)*(1.-smoothstep(.35,1.54,age));
+   float x=p.x-.19*p.y-.092*sin(8.*p.y-a*5.)-.09*sin(4.*p.y-7.*a);
+   float r=0.;
+   for(int i=0;i<8;i++){
+    float q=fract(a*.73+float(i)/8.);
+    float k=distance(vec2(x,p.y),vec2(.07*cos(float(i)*27.),q*2.48))/(.192+.292*q);
+    r+=pow(max(0.,1.-k*k),2.)*(1.-q);
+   }
+   vec3 c=mix(vec3(.032,.024,.044),vec3(.416,.384,.341),.5+.5*sin(p.y*14.-a*7.));
+   gl_FragColor=vec4(mix(c,vec3(2.,1.32,.37),ring),smoothstep(0.,.07,age)*min(1.,1.29*ring+.795*r*smoothstep(-.05,.17,p.y)*smoothstep(0.,.44,age)));}`
+ })))
+ o.renderOrder=7
+ return (t,p)=>{o.visible=t>3.74;o.position.set(...p);o.position.z+=.46;o.material.uniforms.age.value=t-3.74}
 }

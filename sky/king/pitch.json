@@ -2,13 +2,13 @@
   "id": "king",
   "name": "Eagle Road",
   "line": "Sella can make Zeus hit himself by choosing where to leave her highest arrow.",
-  "place": "The outer wall has fallen away, leaving a marble road between mountains of cloud. Morning light turns the summits peach above blue shadows and strips of mint sky.",
+  "place": "The outer wall fell away and left the airship road above the clouds. The first sun after the storm turns the cloud tops peach and leaves the valleys blue-grey.",
   "liquid": {
     "what": "Clear rainwater in a shallow copper canal.",
-    "does": "It holds the whole rainbow upside down, then breaks the light into ripples."
+    "does": "You see the copper lining by the bank and both rainbows further out."
   },
   "twist": "Lightning strikes the highest arrow stuck in the world. Shoot one into a mast or shield and watch it spark. Pull it out and the sparks move to the next arrow.",
-  "base": "Shoot above the pack as it reaches the wall and the bolt jumps to every ram below. Both players can change the target.",
+  "base": "Plant an arrow above the pack and one bolt knocks both rams off their feet. Either player can move the target.",
   "monsters": [
     {
       "name": "Bell Ram",
@@ -26,7 +26,7 @@
   "boss": {
     "name": "Zeus, King of the Rains",
     "look": "An old runner wears an oak crown and a cloak of long blue feathers.",
-    "weak": "The gold clasp on his chest.",
+    "weak": "The glowing heart of his gold eagle clasp.",
     "phases": [
       {
         "name": "The runner",
@@ -41,7 +41,7 @@
       {
         "name": "Golden rain",
         "what": "His feathers melt into drops that rise as a giant and he draws a bow of light.",
-        "do": "Leave an arrow near his fist. When the bolt comes back, you have time for two shots at the clasp."
+        "do": "Stick an arrow in the mast by his bow. His shot jumps back to his chest and leaves time for two shots."
       }
     ],
     "end": "For a moment he is a tired old man. He laughs and flies off as an ordinary eagle into a clear morning."
@@ -68,17 +68,18 @@
       "what": "Gold runs down his cloak and falls into its own reflection."
     }
   ],
-  "phone": "Use smaller cloud cards with light and thickness baked in, and draw the reflection at half size. Keep one shadow light for the strike and halve the number of drops.",
+  "phone": "Reuse small cloud textures and draw the reflection at half size. Keep one shadow light, use fewer wing feathers and draw one drop in four.",
   "risk": "In a crowd, a second player can move the sparks just before a strike and surprise their partner.",
   "colour": [
-    "#113747",
-    "#fff0d6",
-    "#f6b65c"
+    "#313e50",
+    "#fff2dd",
+    "#ffbd6a"
   ],
   "captions": {
     "arrive": "The last shower hangs over the airship docks.",
     "play": "One high arrow catches the bolt for both rams.",
     "boss": "Zeus crosses the clouds with a spear of lightning.",
-    "wrath": "His own shot jumps back to the gold clasp."
+    "wrath": "His own shot jumps back to the gold clasp.",
+    "eagle": "The cloak opens into wings and Zeus catches the bolt in his claws."
   }
 }
