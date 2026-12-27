@@ -22,9 +22,18 @@ def two(jobs):
 def errors(l): return '\n'.join(sorted({y for x in l for y in x.split('\n') if y.strip() and y!='no errors'}))[:3000] or 'no errors'
 def halves(l): return [x for x in (l[::2],l[1::2]) if x]
 def stamp(names,size): return json.dumps([[json.load(open(T+'/scenes.json'))[n] for n in names],size])
+FREE=5e9  # bytes: films and series start only with this much room on the disk
+def short(): return os.path.exists(H+'/DISK-SHORT') or shutil.disk_usage(H).free<FREE
+def deny(a):
+    # Little room on the disk: no films and no series, only one small strip or one small picture at a time. Said at once, without waiting for the graphics card.
+    if not a or not short(): return ''
+    k,rest=a[0],a[1:]; num=[x for x in rest if re.fullmatch(r'\d+(\.\d+)?',x)]; L=[x for x in rest if x!='phone' and x not in num]
+    if k in ('film','calm','big','switch') or k=='shots' and len(L)!=1 or k=='strip' and ('phone' in rest or len(num)<2 or float(num[1])>4) or shutil.disk_usage(H).free<1.5e9:
+        return 'disk is short (%.1f GB free, 5 needed), wait: no films, no big pictures, no series for now. Go on with the code. Allowed: strip NAME FROM SECONDS with SECONDS at most 4 (it comes out small, 844 wide), shots NAME (one scene), read, time, rules, count.'%(shutil.disk_usage(H).free/1e9)
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; S=json.load(open(T+'/scenes.json')); num=[x for x in rest if re.fullmatch(r'\d+(\.\d+)?',x)]; L=[x for x in rest if x!='phone' and x not in num]
     if k not in ('shots','big','film','strip','calm','switch','read','time','rules','count') or any(x not in S for x in L): return 'order not understood: '+' '.join(a)[:200]
+    small=short()
     s=run(['node','tools/build.js','02','--out',H+'/now'],90)
     if not os.path.exists(NEW+'/index.html') or 'Error' in s: return 'THE LEVEL DOES NOT BUILD\n'+s
     g='phone' if phone else 'computer'; e={'PHONE':'1'} if phone else {}
@@ -36,17 +45,22 @@ def work(a):
             f=f'{old}/{n}.txt'; return not os.path.exists(f'{old}/{n}.png') or not os.path.exists(f) or open(f).read()!=stamp([n],size)
         M=[n for n in L if lack(n)]; r=two([lambda x=x:run(['node',T+'/shoot.js',OLD,old,size,','.join(x)],280,**e) for x in halves(M)]+[lambda x=x:run(['node',T+'/shoot.js',NEW,new,size,','.join(x)],280,**e) for x in halves(L)])
         for n in M: open(f'{old}/{n}.txt','w').write(stamp([n],size))
-        o='out/big' if k=='big' else f'out/pairs-{g}'; return errors(r)+'\n'+run([PY,T+'/pictures.py','quarters' if k=='big' else 'pairs',old,new,f'{H}/{o}',*L],200)+o+'/: '+' '.join(L)
+        o='out/big' if k=='big' else f'out/pairs-{g}'; q=run([PY,T+'/pictures.py','quarters' if k=='big' else 'pairs',old,new,f'{H}/{o}',*L],200)
+        if k=='big': shutil.rmtree(new,ignore_errors=True)
+        return errors(r)+'\n'+q+o+'/: '+' '.join(L)
     if k in ('film','calm'):
         n=L[0] if L and k=='film' else 'calm' if k=='calm' else 'wade'; d=f'{H}/out/film-'; w='-phone' if phone else ''; o=['1.5','60'] if k=='calm' else ['6','30']; 
         def one(v,t): shutil.rmtree(f'{d}{t}{w}/{n}',ignore_errors=True); return run(['node',T+'/film.js',v,f'{d}{t}{w}','1280x590' if k=='calm' else '1180x542',n,*o],280,**e)
-        r=errors(two([lambda:one(OLD,'today'),lambda:one(NEW,'now')])); A,B=f'{d}today{w}/{n}',f'{d}now{w}/{n}'
-        return r+'\n'+(run([PY,T+'/pictures.py','flicker',A,B],100) if k=='calm' else run([PY,T+'/pictures.py','moments',A,B,f'{d}{n}{w}.jpg'],100)+f'12 moments, today left, now right: out/film-{n}{w}.jpg; single pictures: out/film-now{w}/{n}/0000.jpg and so on')
+        r=errors([one(OLD,'today'),one(NEW,'now')]); A,B=f'{d}today{w}/{n}',f'{d}now{w}/{n}'
+        q=run([PY,T+'/pictures.py','flicker',A,B],100) if k=='calm' else run([PY,T+'/pictures.py','moments',A,B,f'{d}{n}{w}.jpg'],100)+f'12 moments, today left, now right: out/film-{n}{w}.jpg'
+        for x in (A,B): shutil.rmtree(x,ignore_errors=True)  # the sheet is made: the single pictures go
+        return r+'\n'+q
     if k=='strip':
         n=L[0] if L else 'walk'; at=float(num[0]) if num else 0; sec=min(20,float(num[1])) if len(num)>1 else 12; w='-phone' if phone else ''; d=f'{H}/out/strip{w}'; shutil.rmtree(f'{d}/{n}',ignore_errors=True)
-        r=run(['node',T+'/film.js',NEW,d,'844x390' if phone else '1600x736',n,str(sec),'60'],580,**e)
+        r=run(['node',T+'/film.js',NEW,d,'844x390' if phone or small else '1600x736',n,str(sec),'60'],580,**e)
         for f in glob.glob(f'{d}/{n}*-from*.jpg'): os.remove(f)
-        return r+run([PY,T+'/beside.py',f'{d}/{n}',str(at),H+'/ref',f'{d}/{n}'],200)
+        q=run([PY,T+'/beside.py',f'{d}/{n}',str(at),H+'/ref',f'{d}/{n}'],200); shutil.rmtree(f'{d}/{n}',ignore_errors=True)
+        return r+q+f'The single pictures are deleted now (the disk was full). They are all in the film: python3 repo/cereal/tools/frames.py {n}{" phone" if phone else ""} FIRST STEP COUNT puts some back as out/strip{w}/{n}/0000.jpg, same numbers as before'
     if k=='switch':
         L=['tents','herd','boss1']; r=two([lambda:run(['node',T+'/shoot.js',OLD,H+'/out/switch-old','1280x590',','.join(L)],280),lambda:run(['node',T+'/shoot.js',NEW,H+'/out/switch-new','1280x590',','.join(L)],280,FIELD='today')])
         return errors(r)+'\n'+run([PY,'-c',"import sys\nimport numpy as np\nfrom PIL import Image\nfor n in sys.argv[3:]:\n a,b=(np.asarray(Image.open(f'{d}/{n}.png').convert('RGB')).astype(int) for d in sys.argv[1:3]); d=abs(a-b).max(2); print(n,'points that differ by more than 8: %.2f %%'%(100*(d>8).mean()))",H+'/out/switch-old',H+'/out/switch-new',*L],60)
@@ -67,7 +81,9 @@ if __name__=='__main__':
     while not os.path.exists(H+'/stop-helper'):
         for o in sorted(glob.glob(H+'/orders/*.order'),key=os.path.getmtime):
             a=[x for x in open(o).read().split('\n') if x]; os.remove(o); t=time.time()
-            try: take(); t1=time.time(); s=work(a) if a else 'empty order'
+            try:
+                t1=t; s=deny(a)
+                if not s: take(); t1=time.time(); s=work(a) if a else 'empty order'
             except Exception as x: s='the helper failed: %r'%x; t1=t
             finally: give()
             done=o[:-5]+'done'; open(done+'.t','w').write(s+f'\n({int(time.time()-t1)} s, waited {int(t1-t)} s)\n'); os.rename(done+'.t',done); print(time.strftime('%H:%M'),a,int(time.time()-t1),'s',s[-200:].replace('\n',' | '),flush=True)
