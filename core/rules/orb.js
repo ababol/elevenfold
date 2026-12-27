@@ -35,7 +35,7 @@ function stepOrb(dt) {
   if (o.mode === 'charge') { see(o.on === 'boss' ? [boss.x - 60, GROUND_Y - 120] : o.on === 'rift' && rift ? [rift.x, floorAt(rift.x) - 44] : [o.x + 70, GROUND_Y]); if (o.t >= EYE.charge) orbTurn('fire'); return; }
   if (o.mode === 'fire') {
     const long = o.on === 'boss' ? EYE.wake : EYE.burn, k = o.t / long; let over = k >= 1;
-    if (o.on === 'boss') { o.at = [boss.x - GOLEM.half + 20 + k * 150, GROUND_Y - 60 - 110 * k]; boss.lit = Math.min(1, k); if (!calm) shake = Math.max(shake, 1.5 * k); }
+    if (o.on === 'boss') { o.at = [boss.x - GOLEM.half + 20 + k * 150, GROUND_Y - 60 - (LEVEL.eyeUp ?? 110) * k]; boss.lit = Math.min(1, k); if (!calm) shake = Math.max(shake, 1.5 * k); }
     else if (o.on === 'rift' && rift) { o.at = [rift.x, floorAt(rift.x) - 44]; hitRift(rift, dt / EYE.burn); if (!rift.open) over = true; }
     else { // it sweeps along the road from the wall outwards, until it has spent its strength on them
       o.on = 'foe'; const x = o.x + 40 + (EYE.reach - 40) * k, e = orbEye(), dx = x - e.x, low = standAt(x); o.at = [x, low];
