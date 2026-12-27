@@ -2,6 +2,8 @@
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 
+Players never read the numbers 1 to 12: level 1 is the "ground floor", levels 2 to 12 are the castle's floors 1 to 11 (`floorName` in `core/rules/march.js`; the page titles are in `level.json`).
+
     node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
     npx serve build/01           # any web server will do
     node tools/build.js 02 --copy  # real files instead of links, for publishing
@@ -84,7 +86,7 @@ The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of
 
 ## The saved game
 
-`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, level 3, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
+`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
 
 - It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
 - Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.

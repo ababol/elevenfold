@@ -12,20 +12,14 @@ function lineNormals(g) { // one shared direction per place and joint: an unbrok
 }
 export const prepare = m => { for (const g of m.solid) lineNormals(g); }; // slow for the boss: done while the player is in the menu
 export function flat(f, geometries = []) {
-  const U = {uPetals:{value:f.model==='boss-spring'?1:0},uFlash: {value: f.flash}, uHot: f.hot, uFade: f.fade, uTough: f.tough, uHurt: f.hurt, uTime2: {value: 0}, uBehind: f.behind = {value: new T.Vector2(1, 0)}}; for (const g of geometries) lineNormals(g);
+  const U = {uFlash: {value: f.flash}, uHot: f.hot, uFade: f.fade, uTough: f.tough, uHurt: f.hurt, uTime2: {value: 0}, uBehind: f.behind = {value: new T.Vector2(1, 0)}}; for (const g of geometries) lineNormals(g);
   U.uQuiet = f.quiet = {value: new T.Vector3(0, 99, 99)}; /* these joints (from y to z) step back into dull brass: x = how much */ U.uSeason = f.season = {value: new T.Vector3()}; U.uSleep = f.sleep = {value: new T.Vector2()}; // the sleeping house: x = how much of the snow is left on it, y = how many of its windows are lit
   Object.assign(U, SURFACES.drawn.uniforms?.(f));
   for (const o of f.meshes) { lineNormals(o.geometry);
     const m = o.material = new T.MeshStandardMaterial({vertexColors: true, roughness: .86, metalness: 0, envMapIntensity: .8, side: T.DoubleSide, shadowSide: T.BackSide}); m.name = 'foe';
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _kj; flat varying float vK, vQ; uniform vec3 uQuiet; varying vec3 vP; uniform vec2 uBehind;').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * uBehind.x + uBehind.y * gl_Position.w;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = _kj.x; vQ = _kj.y > uQuiet.y && _kj.y < uQuiet.z ? uQuiet.x : 0.; vP = position;');
-      // At grazing angles a curved petal can cross its own shadow texel.
-    // Soften the depth test there, retaining full shadows from the dome ribs.
-    const softPetal=T.ShaderChunk.shadowmap_pars_fragment.replace('return step( compare, depth );',
-      `if(uPetals>0. && vP.y>7.)return smoothstep(-.0055,.001,depth-compare);
-       return step( compare, depth );`);
-    s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',softPetal);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uPetals; uniform vec3 uSeason; uniform vec2 uSleep;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        uniform vec3 uSeason; uniform vec2 uSleep;
         flat varying float vK, vQ; varying vec3 vP; uniform float uHot, uFade, uTough, uHurt, uTime2; uniform vec4 uFlash; float ch(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
         float cn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(ch(i), ch(i + vec3(1, 0, 0)), f.x), mix(ch(i + vec3(0, 1, 0)), ch(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ch(i + vec3(0, 0, 1)), ch(i + vec3(1, 0, 1)), f.x), mix(ch(i + vec3(0, 1, 1)), ch(i + vec3(1, 1, 1)), f.x), f.y), f.z); }${SURFACES.glsl}${SURFACES.drawn.glsl || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -35,27 +29,7 @@ export function flat(f, geometries = []) {
           float zone = smoothstep(.62 - uHurt * .5, .70 - uHurt * .5, cn(vP * .42 + 7.)), jag = cn(vP * 3.1) * .16, line = abs(cn(vP * vec3(1.15, .85, 1.15) + jag) - .5);
           crack = zone * (1. - smoothstep(.006, .022 + .012 * uHurt, line)); diffuseColor.rgb *= mix(vec3(1.), vec3(.26, .17, .19), zone * (1. - smoothstep(.02, .13, line)) * .85); }`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-        // Hold the red petals above the deep folds. Keep telegraphs and hit flashes ungraded.
-        if(uPetals>0. && ki!=13){
-          vec3 c=gl_FragColor.rgb;
-          float peak=max(c.r,max(c.g,c.b));
-          float light=smoothstep(.036,.35,peak);
-          vec3 pigment=smoothstep(.04,.55,c/max(.001,peak));
-          gl_FragColor.rgb=c*mix(.36,1.15,light)*(.54+.46*pigment);
-          // Keep the shadowed side of the upper petals crimson even
-          // where the broad lacquer highlight catches the sky.
-          float petal=smoothstep(6.,8.,vP.y)*smoothstep(.12,.49,diffuseColor.r-diffuseColor.g);
-          float direct=reflectedLight.directDiffuse.r/max(.01,diffuseColor.r);
-          gl_FragColor.rgb*=1.-petal*vec3(.64,.74,.54)*(1.-smoothstep(.04,.64,direct));
-          // Warm bounce under the table and reflected sky on the far petals.
-          float high=smoothstep(7.,13.,vP.y), back=smoothstep(0.,4.,-vP.z);
-          float ground=1.-smoothstep(.02,1.26,cameraPosition.y-dot(vViewPosition,viewMatrix[1].xyz));
-          vec3 pink=vec3(.61,.39,.45);
-          vec3 reflected=vec3(.061,.010,.011)*(.35+.65*smoothstep(.007,.088,peak))*(1.-smoothstep(.025,.35,peak));
-          gl_FragColor.rgb=mix(gl_FragColor.rgb+reflected,pink,.004+.016*high+.008*back);
-          gl_FragColor.rgb*=1.-ground*vec3(.56,.63,.61);
-        }
-        if (ki == 13) { float lit = 1.; if (uSleep.x > 0.) lit = max(1. - uSleep.x, smoothstep(0., .06, uSleep.y * 1.06 - ch(floor(vP * vec3(.8, .55, .8)) + 3.))); gl_FragColor.rgb = mix(vec3(.055, .085, .13) + gl_FragColor.rgb * .10, mix(gl_FragColor.rgb, diffuseColor.rgb * mix(vec3(1.65),vec3(1.32,1.385,1.65),uPetals)+uPetals*vec3(.036,.024,.089), .9), lit); } if (ki == 14) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.9, .10, .42) * (.8 + .2 * sin(uTime2 * 24.)), uHot);
+        if (ki == 13) { float lit = 1.; if (uSleep.x > 0.) lit = max(1. - uSleep.x, smoothstep(0., .06, uSleep.y * 1.06 - ch(floor(vP * vec3(.8, .55, .8)) + 3.))); gl_FragColor.rgb = mix(vec3(.055, .085, .13) + gl_FragColor.rgb * .10, mix(gl_FragColor.rgb, diffuseColor.rgb * 1.65, .9), lit); } if (ki == 14) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.9, .10, .42) * (.8 + .2 * sin(uTime2 * 24.)), uHot);
         if (uSleep.x > 0.) { vec3 upV = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float n = cn(vP * 1.6) * .3 + cn(vP * 5.) * .1, drift = 1. - smoothstep(.0, .5, vP.y - 2.7 - n * 3.), cap = smoothstep(.04, .34, dot(normal, upV) + (n - .2) * 1.9 - .05); float s = max(cap, drift) * smoothstep(0., .25, uSleep.x - n * .8 * (1. - uSleep.x)); if (ki != 13 || cap > .5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.80, .88, .97) * (.35 + .65 * clamp(dot(gl_FragColor.rgb, vec3(.6)) + .45, 0., 1.)), s); }
         ${SURFACES.drawn.shine || ''}if (crack > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(2.1, .62, .12) * (.75 + .25 * sin(uTime2 * 3. + vP.y * 1.7)), crack); gl_FragColor.rgb = mix(gl_FragColor.rgb, uFlash.rgb, uFlash.a); if (vQ > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, min(1., dot(gl_FragColor.rgb, vec3(.21, .72, .07))) * vec3(.60, .49, .31), vQ);
         if (uSeason.x != 0.) {
@@ -89,7 +63,6 @@ export function flat(f, geometries = []) {
             gl_FragColor.rgb *= uSeason.z;
         }`); };
     m.customProgramCacheKey = () => 'foeflat'; o.castShadow = o.receiveShadow = true; o.userData.ink = {tone: 1, back: .006, first: 'objectNormal = _sn;', behind: f.behind}; }
-  const level = U.uPetals.value ? {...LEVEL, line: .20, colour: '#673729'} : LEVEL;
-  const look = new Look(f.root, {level}); look.U.uInk.value.set(level.colour); for (const [ink] of look.hulls) { ink.material.color.set(level.colour); ink.layers.set(1); }
+  const look = new Look(f.root, {level: LEVEL}); look.U.uInk.value.set(LEVEL.colour); for (const [ink] of look.hulls) { ink.material.color.set(LEVEL.colour); ink.layers.set(1); }
   f.look = look; f.lit = (camera, renderer, at, light, height = 1.7) => { U.uTime2.value += .016; look.update(camera, renderer, height, at, light); }; return f;
 }

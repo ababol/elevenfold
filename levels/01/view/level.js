@@ -29,13 +29,6 @@ export function createLevel(o) {
     const b = boss, near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble); const turn3 = turning() && globe.morph > 0 && globe.morph < 1, now3 = turn3 ? globe.to : season(), body = have(SEASONS[now3]) ? SEASONS[now3] : 'boss', made = name => golems[name] ||= (() => { const g = gatekeeper(name); scene.add(g.root); return g; })(); if (near && have(body)) golem = made(body);
     if (!near) drifts(0); const old = turn3 && near && have(SEASONS[globe.from]) && SEASONS[globe.from] !== body ? made(SEASONS[globe.from]) : null; for (const k in golems) golems[k].root.visible = near && (golems[k] === golem || golems[k] === old);
     if (near && golem) for (const g of old ? [old, golem] : [golem]) { g.lod(old ? 0 : Math.min(1, quality3.coarse)); const sh = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; g.root.position.set(X(b.x) + sh, b.fly * S, 0); behindRoad(g.behind.value); poseGate(g, {...bossMove, fists: b.fists, dip: b.dip, ridden: !!p.on?.boss, arm: b.arm || !!old, step: b.step, walking: b.slammed <= 0 && (b.mode === 'idle' || b.mode === 'roam'), closed: b.shut > 0 && !(b.open > 0) || !awake(), roar: b.mode === 'roar', time: now}, dt); g.flash.w = b.flash > 0 ? 0.5 : 0; const wakes = b.mode === 'roam' ? 1 : b.mode === 'roar' && b.phase === 1 ? b.t / b.full : 0; g.sleep.value.set(wakes, b.mode === 'roam' ? b.lit || 0 : 1); drifts(wakes, X(b.x)); if (wakes > 0) { const w = smooth(0, 1, wakes); g.root.position.y -= 1.75 * w; if (g.J.head) g.J.head.rotation.x += 0.42 * w; } }
-    // Foot contacts follow the same stride as the visible roots.
-    const tree = near && (golem?.model === 'boss-spring' ? golem : old?.model === 'boss-spring' ? old : null);
-    const roots = shared.uRoots.value;
-    if (tree) {
-      const [a, b] = tree.legs, {x,y} = tree.root.position;
-      roots.set(x + (a.contactX ?? a.home.x), y + (a.lift || 0), x + (b.contactX ?? b.home.x), y + (b.lift || 0));
-    } else roots.set(1e4,0,1e4,0);
     if (b.mode !== 'fallen') changeBoss(old, golem, old ? globe.morph : 1); // the old body goes and the new one comes, piece by piece
     if (golem) { // what the fight did to it
       { const hurt = b.mode === 'fallen' ? 0 : old ? 0 : turning() && !(globe.morph > 0) ? 0.6 : 0.6 * Math.min(1, b.hits / TUNE.boss.hitsPerPhase); golem.hurt.value = o.fresh ? hurt : golem.hurt.value + (hurt - golem.hurt.value) * (1 - Math.exp(-dt * 5)); } // each new body begins whole

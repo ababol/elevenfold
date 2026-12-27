@@ -34,3 +34,34 @@ export function play(J,b,H) {
   reach(J,'L',.015*tip,.031*tip,-.01*tip,-.16*tip,0)
   for (let i=0; i<4; i++) J['tapL'+i].rotation.x = -.28*tip*(1-.12*i)
 }
+
+export function locked(J,b,H) {
+  const breath = H.wave(b,8)
+  J.chest.position.y -= .104 - .006*breath
+  J.chest.rotation.set(.24 - .016*breath, .09, -.06)
+  J.head.position.x += .018
+  J.head.rotation.set(.062, .45, -.245)
+
+  // Brace against the middle and tall skins. Let the coat rise with the
+  // breath while the load-bearing arms stay in the drums' frame.
+  const back = J.chest.quaternion.clone().invert()
+  J.armR.position.set(-.219719, .135671 - .006*breath, .167483).applyQuaternion(back)
+  J.armL.position.set(.133937, .204578 - .006*breath, .016378).applyQuaternion(back)
+
+  // Roll the right elbow in so the fingers clear the step to the low drum
+  // even when release starts on a tap.
+  J.armR.rotation.set(.465434, .737878, -1.112593, 'YXZ')
+  J.armR.quaternion.premultiply(back)
+  J.foreR.rotation.set(-.709961, -.466122, .772774, 'YXZ')
+  J.handR.rotation.set(.686629, -.897694, .590132)
+  J.armL.rotation.set(-.301647, .020122, .213616, 'YXZ')
+  J.armL.quaternion.premultiply(back)
+  J.foreL.rotation.set(.145136, -.129711, .570886, 'YXZ')
+  J.handL.rotation.set(.000208, .089922, -.801856)
+  // Uncurl the index fingers and settle the outer fingers on the hide.
+  const right = [-.044, -.025, .009, .052], left = [-.046, -.01, .039, .094]
+  for (let i=0; i<4; i++) {
+    J['tapR'+i].rotation.x = right[i]
+    J['tapL'+i].rotation.x = left[i]
+  }
+}

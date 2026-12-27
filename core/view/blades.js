@@ -10,14 +10,14 @@
 //   paintBlades(renderer, camera) before each picture of the world (screen.js and the travel portal's little picture)
 import * as T from 'three';
 const WIDE = 512, HIGH = 256, EVERY = 4, all = [];
-export function bladeSheet({scene, uniforms, lit, head, body, light = "outgoingLight", faces = [0, 1, 0]}) {
+export function bladeSheet({scene, uniforms, lit, head, body, faces = [0, 1, 0]}) {
   const target = new T.WebGLRenderTarget(WIDE, HIGH, {type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false}), parts = [], stage = new T.Scene(), lamps = []; stage.matrixWorldAutoUpdate = false; let total = 0, now = 0, cam = 1e9, known = false;
   const names = [...new Set([...(head + body).matchAll(/\bu[A-Z]\w*/g)].map(m => m[0]))].filter(k => uniforms[k] && !/^(uCam|uTime|uWind)$/.test(k)), was = [];
-  lit.fog = false; lit.depthTest = lit.depthWrite = false; lit.blending = T.NoBlending; lit.customProgramCacheKey = () => 'blades' + light + body.length + body; lit.onBeforeCompile = s => {
+  lit.fog = false; lit.depthTest = lit.depthWrite = false; lit.blending = T.NoBlending; lit.customProgramCacheKey = () => 'blades' + body.length + body; lit.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); const put = (v, a, b) => { if (!v.includes(a)) throw Error('blades: ' + a); return v.replace(a, () => b); };
     s.vertexShader = put(put(put(put(s.vertexShader, '#include <common>', `#include <common>\nattribute vec4 spot;attribute float nr;varying vec3 vHue,vGlow;varying float vKeep;${head}`), '#include <beginnormal_vertex>', `vec3 objectNormal=vec3(${faces.map(v => v.toFixed(3))});`), '#include <begin_vertex>', `vec3 at,hue,glow=vec3(0.);float held=0.;${body}vHue=hue;vGlow=glow;vKeep=held;vec3 transformed=at;`),
       '#include <project_vertex>', `#include <project_vertex>\nfloat nr_=floor(nr+.5),row_=floor(nr_/${WIDE}.);gl_Position=vec4((vec2(nr_-row_*${WIDE}.,row_)+.5)/vec2(${WIDE}.,${HIGH}.)*2.-1.,0.,1.);gl_PointSize=1.;`);
-    s.fragmentShader = put(put(put(put(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vHue,vGlow;varying float vKeep;'), '#include <color_fragment>', 'diffuseColor.rgb=vHue;'), '#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;')), '#include <opaque_fragment>', `gl_FragColor=vec4(${light}+vHue*vGlow,vKeep);`);
+    s.fragmentShader = put(put(put(put(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vHue,vGlow;varying float vKeep;'), '#include <color_fragment>', 'diffuseColor.rgb=vHue;'), '#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;')), '#include <opaque_fragment>', 'gl_FragColor=vec4(outgoingLight+vHue*vGlow,vKeep);');
   };
   function changed() { let i = 0, other = false; const see = v => { if (was[i] !== v) { was[i] = v; other = true; } i++; }; for (const k of names) { const v = uniforms[k].value; if (typeof v === 'number') see(v); else if (v?.isVector4) { see(v.x); see(v.y); see(v.z); see(v.w); } } return other; }
   const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };

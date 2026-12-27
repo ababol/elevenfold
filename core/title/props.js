@@ -8,33 +8,7 @@ export async function props(T) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), looks = [], list = await Promise.all(NAMES.map(n => loader.loadAsync(new URL(`./props/${n}.glb`, import.meta.url).href)));
   const make = ({scene, parser}) => {
     scene.traverse(o => { if (!o.isMesh) return; const m = o.material, line = m.name === 'line'; Object.assign(m, {side: T.DoubleSide, shadowSide: T.BackSide, envMapIntensity: .8}); o.castShadow = !line; o.receiveShadow = true; o.frustumCulled = false; o.userData.ink = line ? {hull: false, tone: .3} : {tone: 1, back: .002}; });
-    const own = {line: .36, tone: .44, rim: .9, soft: .19, fill: .14, near: .35, colour: '#32212b', ...parser.json.extras?.look}, look = new Look(scene, {level: own}); look.U.uInk.value.set(own.colour); for (const [ink] of look.hulls) { ink.material.color.set(own.colour); ink.layers.set(1); } looks.push(look);
-    const item=NAMES[list.findIndex(g=>g.scene===scene)];
-    if (item==='banjo'||item.startsWith('log')) {
-      // Work in the model's rest frame so the grain follows her hands.
-      const materials=new Set();
-      scene.traverse(o=>{ if(o.material?.isMeshStandardMaterial && o.material.name!=='line')materials.add(o.material); });
-      for(const m of materials){
-        const before=m.onBeforeCompile, key=m.customProgramCacheKey();
-        m.customProgramCacheKey=()=>key+'-river-'+item+m.name;
-        m.onBeforeCompile=(s,r)=>{
-          before.call(m,s,r);
-          const finish=item==='banjo' ? `
-            float drum=1.-smoothstep(.096,.108,length(dress.xy));
-            outgoingLight*=mix(vec3(1.,.91,.73),vec3(.75,.68,.59),drum);
-            outgoingLight+=vec3(.43,.58,.86)*(1.-drum)*pow(max(0.,dot(normal,normalize(vec3(-.6,.4,1.)))),12.);
-          ` : `
-            float cut=1.-smoothstep(.002,.008,min(dress.y,.28-dress.y));
-            float ring=length(dress.xz+vec2(.007,-.009));
-            float grain=sin(ring*243.+sin(97.*dress.z)*.36);
-            vec4 bark=texture(fabric,vec3((dress.xy+dress.zy*vec2(.64,0.))*vec2(4.,1.4),6.));
-            outgoingLight*=mix(vec3(.84,.72,.68)*(1.+1.48*(bark.b-.5)),vec3(1.05,.93,.73)*(.87+.25*grain),cut);
-          `;
-          s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>');
-        };
-      }
-    }
-    return scene;
+    const own = {line: .36, tone: .44, rim: .9, soft: .19, fill: .14, near: .35, colour: '#32212b', ...parser.json.extras?.look}, look = new Look(scene, {level: own}); look.U.uInk.value.set(own.colour); for (const [ink] of look.hulls) { ink.material.color.set(own.colour); ink.layers.set(1); } looks.push(look); return scene;
   };
   const [rod,float,stick,banjo,...meals] = list.slice(0,7).map(make), [axe,log,half] = list.slice(8).map(make);
   // The roast has the same positions and vertex order as the raw carp.

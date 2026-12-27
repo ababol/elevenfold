@@ -7,7 +7,7 @@
 //   stickers.shoot(actors, bones)      right before the picture: takes the new ones and puts all others away; stickers.done() brings them back
 import * as T from 'three';
 import {reachOf} from './models.js';
-const LINE = 1.02, INK = 'vec3(.033,.019,.024)'; // the drawn line round them, in points: worked out from the picture. As shapes of its own behind each part it was a third of the drawing
+const LINE = 0.8, INK = 'vec3(.033,.019,.024)'; // the drawn line round them, in points: worked out from the picture. As shapes of its own behind each part it was a third of the drawing
 const CELL = 160, ACROSS = 12, DOWN = 6, SHEET = [4, 2], SHOTS = SHEET[0] * SHEET[1], PAD = 3, FIRST_LAYER = 8; // the album holds 72 pictures of 160 points; up to 8 are taken at once
 export function createStickers({renderer, scene, camera, sun, lights}) {
   const half = {type: T.HalfFloatType, generateMipmaps: false}, album = new T.WebGLRenderTarget(CELL * ACROSS, CELL * DOWN, {...half, depthBuffer: false}), sheet = new T.WebGLRenderTarget(CELL * SHEET[0], CELL * SHEET[1], {...half, samples: 4});
@@ -49,10 +49,8 @@ export function createStickers({renderer, scene, camera, sun, lights}) {
       if (!a.parts3 || a.parts3.length !== a.count3) { listen(a); a.count3 = a.parts3.length; } a.root.updateMatrixWorld(true); const r = frame(a); if (!r) { if (c) drop(a); continue; }
       if (!c) cards.set(a, c = a.card = {actor: a, cell: free.pop(), feet: new T.Vector3()}); c.age = 0; c.due = false; c.lit = a.flash?.w > 0.12; c.still = a.root.position.distanceTo(c.feet) < 0.02; c.feet.copy(a.root.position);
       // The part of the picture round them, enlarged to a whole cell
-      const i = shots.length, e = eyes.cameras[i], X = size.x / 2, Y = size.y / 2, w = r[2] - r[0], h = r[3] - r[1], // Fill spare texels in a cell with a slightly larger render of small
-      // characters. Their screen size and album allocation stay unchanged.
-      zoom = Math.min(1.43,(CELL-1)/Math.max(w,h)), kx = X * 2 * zoom / CELL, ky = Y * 2 * zoom / CELL, x = r[0] / X, y = r[1] / Y; crop.set(kx, 0, 0, -1 - x * kx, 0, ky, 0, -1 - y * ky, 0, 0, 1, 0, 0, 0, 0, 1); e.projectionMatrix.multiplyMatrices(crop, camera.projectionMatrix); e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); e.matrixWorld.copy(camera.matrixWorld); e.matrixWorldInverse.copy(camera.matrixWorldInverse); e.near = camera.near; e.far = camera.far;
-      const bit = 1 << (FIRST_LAYER + i); for (const o of a.parts3) { o.userData.mask3 = o.layers.mask; o.layers.mask = bit; } V.copy(a.root.position).applyMatrix4(camera.matrixWorldInverse); const m = -V.z / (X * camera.projectionMatrix.elements[0]), g = [album.width, album.height], cx = c.cell % ACROSS * CELL, cy = Math.floor(c.cell / ACROSS) * CELL; c.box = [r[0] * m - V.x, r[1] * m - V.y, r[2] * m - V.x, r[3] * m - V.y]; c.uv = [cx / g[0], cy / g[1], (cx + w*zoom) / g[0], (cy + h*zoom) / g[1]]; shots.push([a, c, cx, cy]);
+      const i = shots.length, e = eyes.cameras[i], X = size.x / 2, Y = size.y / 2, w = r[2] - r[0], h = r[3] - r[1], kx = X * 2 / CELL, ky = Y * 2 / CELL, x = r[0] / X, y = r[1] / Y; crop.set(kx, 0, 0, -1 - x * kx, 0, ky, 0, -1 - y * ky, 0, 0, 1, 0, 0, 0, 0, 1); e.projectionMatrix.multiplyMatrices(crop, camera.projectionMatrix); e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); e.matrixWorld.copy(camera.matrixWorld); e.matrixWorldInverse.copy(camera.matrixWorldInverse); e.near = camera.near; e.far = camera.far;
+      const bit = 1 << (FIRST_LAYER + i); for (const o of a.parts3) { o.userData.mask3 = o.layers.mask; o.layers.mask = bit; } V.copy(a.root.position).applyMatrix4(camera.matrixWorldInverse); const m = -V.z / (X * camera.projectionMatrix.elements[0]), g = [album.width, album.height], cx = c.cell % ACROSS * CELL, cy = Math.floor(c.cell / ACROSS) * CELL; c.box = [r[0] * m - V.x, r[1] * m - V.y, r[2] * m - V.x, r[3] * m - V.y]; c.uv = [cx / g[0], cy / g[1], (cx + w) / g[0], (cy + h) / g[1]]; shots.push([a, c, cx, cy]);
     }
     if (shots.length) {
       booth.environment = scene.environment; booth.environmentIntensity = scene.environmentIntensity; booth.environmentRotation.copy(scene.environmentRotation); booth.fog = scene.fog; booth.children.push(sun, ...lights, ...shots.map(([a]) => a.root)); sendBones(booth);
