@@ -1,0 +1,44 @@
+{
+  "id": "dawn",
+  "name": "The Sleeping Hills",
+  "line": "The hills rise with each breath because Sella is walking on the beard of Zeus.",
+  "place": "The sun has just risen and a thin moon still hangs in the blue. Pink trees and little windmills grow from folds of cloud, peach on top and lilac underneath.",
+  "liquid": {
+    "what": "A brook of rose-coloured dew",
+    "does": "It catches the light of the windows and the first spark from his finger. Flowers open where the drops land."
+  },
+  "twist": "Shoot into the cloud and a hill rises in one second. Ride it up or toss a monster into the air. The hill settles slowly unless you pull the arrow out.",
+  "base": "Raise a hill in front of the wall to stop a charge. The archers get a clear shot as the first ram flies up.",
+  "monsters": [
+    {"name": "Bell Ram", "what": "Its hollow horns whistle just before it charges."},
+    {"name": "Brass Ram", "what": "It rolls down the far side of a hill and knocks back the flock."},
+    {"name": "Dew Finch", "what": "It dives to steal a planted arrow, so catch it before the hill falls."}
+  ],
+  "boss": {
+    "name": "Zeus, the Light Sleeper",
+    "look": "One eye opens in the hills and a hand reaches for Sella as if she were a ladybird.",
+    "weak": "The little sun under his beard",
+    "phases": [
+      {"name": "One eye open", "what": "He lifts two fingers and a spark jumps down before he pinches the cloud.", "do": "Raise a hill beside his hand and shoot the sun twice while his fingers sink."},
+      {"name": "Sitting up", "what": "Trees slide off his shoulders as he rolls a ball of thunder between his palms.", "do": "Make a hill to bounce the ball over you, then climb it for two shots."},
+      {"name": "The laugh", "what": "He stands, tips his head back and laughs until lightning grows out of the hills.", "do": "Pull out your arrow to drop below the branches, then raise a fresh hill and shoot as he takes a breath."}
+    ],
+    "end": "He yawns and lies down. The light runs back into his beard and a new meadow opens in the sun."
+  },
+  "light": [
+    {"name": "First light", "what": "Sunlight slips through a gap and turns the thin edges of the hills to gold."},
+    {"name": "Footprints", "what": "Each step leaves a warm hollow that fills with little flowers."},
+    {"name": "The nest", "what": "Lit windows warm the roots that hold the village in the cloud."},
+    {"name": "The updraft", "what": "Light gathers around the arrow and streams up after the ram."},
+    {"name": "Thunder", "what": "A blue spark lights his fingertips, runs through the cloud and shines again in the dew."}
+  ],
+  "phone": "Keep the fine cloud mesh only near the feet and arrows. Batch the distant puffs and flowers, move one light along the bolt and draw the reflection at half size.",
+  "risk": "Two players can hide each other behind rising hills, so the front edge must stay low beside each archer.",
+  "colour": ["#403650", "#fff1dc", "#ffcb91"],
+  "captions": {
+    "arrive": "Look past the flowers and you can see him sleeping.",
+    "play": "One arrow lifts the cloud and throws the ram.",
+    "boss": "Sella rides a hill up to the sun under his beard.",
+    "wrath": "When he laughs, lightning grows like trees."
+  }
+}
