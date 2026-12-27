@@ -386,7 +386,7 @@ function hurtPlayer(from, by) {
 function lose(title) {
   state = 'dead';
   const c = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  panel(title, `${awake() || boss.mode === 'fallen' ? `${LEVEL.boss} was in phase ${boss.phase} of 3.` : `You reached ${clock.part === 'day' ? 'day' : 'night'} ${clock.day}.`} ${c(stats.kills, 'enemy').replace('enemys', 'enemies')} beaten, ${c(stats.caught, 'shot')} caught. The level starts again on day 1${came ? ', without the army that came along' : ''}.`, 'Try again');
+  panel(title, `${awake() || boss.mode === 'fallen' ? `${LEVEL.boss} was in phase ${boss.phase} of 3.` : `You reached ${clock.part === 'day' ? 'day' : 'night'} ${clock.day}.`} ${c(stats.kills, 'enemy').replace('enemys', 'enemies')} beaten, ${c(stats.caught, 'shot')} caught. The floor starts again on day 1${came ? ', without the army that came along' : ''}.`, 'Try again');
   came = null; // losing puts the days back to 1 (march.js)
 }
 

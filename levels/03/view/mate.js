@@ -22,3 +22,29 @@ export function play(J, b, H) {
     J[key].position.y += (key === 'R3' ? .027 : .024) * open
   }
 }
+
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8)
+  J.hips.rotation.x = .05
+  J.chest.position.x -= .062
+  J.chest.position.y -= .041 - .007 * breath
+  J.chest.position.z += .071
+  J.chest.rotation.set(.066 - .009 * breath, .135, -.061)
+  J.head.rotation.set(.193, -.22, .013)
+
+  // Both grips slide toward the mouthpiece. Match the wrist arcs to the
+  // flute through the release, with the elbows folded into the shawl.
+  const tuck = (joint, x, y, z, rx, ry, rz) => {
+    joint.position.x += x
+    joint.position.y += y
+    joint.position.z += z
+    joint.rotation.set(rx, ry, rz)
+  }
+  tuck(J.flute, -.01527, -.06637, .10583, .38033, .84275, .49888)
+  tuck(J.armL, -.0254, -.05278, .02297, -.29863, .33653, 1.0261)
+  tuck(J.foreL, .00653, .00089, -.00044, .09711, .02067, -.90536)
+  tuck(J.handL, -.00179, .00234, .00045, .33633, .21454, .73483)
+  tuck(J.armR, -.02252, -.04938, .11938, .05002, .24276, .31128)
+  tuck(J.foreR, -.00723, .00071, .00737, .68143, .83378, .19569)
+  tuck(J.handR, .00138, -.00118, -.00077, -.41787, -.27179, -.16309)
+}

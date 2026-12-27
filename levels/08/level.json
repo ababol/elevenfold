@@ -1,7 +1,7 @@
 {
-  "title": "ElevenFold, level 8: Bubble Trench",
+  "title": "ElevenFold, floor 7: Bubble Trench",
   "page": "https://claude.ai/artifact/1sBs2giRTL2yP7JckAAqpN",
-  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Level 8 is the floor of a deep sea: springs in the road send up bubbles that carry your arrows, and a second arrow lets them go. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Old Nautilus.",
+  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Floor 7 is the bottom of a deep sea: springs in the road send up bubbles that carry your arrows, and a second arrow lets them go. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Old Nautilus.",
   "loading": "Sinking to the sea floor",
   "without": ["models/hall-*", "models/home-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/ledge-*"],
   "styles": [],

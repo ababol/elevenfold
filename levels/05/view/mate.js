@@ -28,3 +28,43 @@ export function play(J, b, H) {
     hand.rotation.z = -side * .14 * tap;
   }
 }
+
+// Guard the steel with both hands. Leave the pan on his lap.
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8);
+  const rise = .006 * breath;
+  J.chest.position.y += rise - .010;
+  J.chest.rotation.x = .36;
+  // Bring the chin just past the raised collar.
+  J.head.position.z += .042;
+  J.head.position.y += .021;
+  J.head.rotation.set(.297 - .014 * breath, -.244, -.24);
+
+  // The shell pendants hang vertically as the head bows.
+  for (const drop of [J.dropL, J.dropR]) {
+    drop.rotation.set(-.02, 0, -.05);
+    drop.quaternion.premultiply(J.chest.quaternion.clone().invert())
+      .premultiply(J.head.quaternion.clone().invert());
+  }
+
+  // Cradle the rim, with the wrists low and the fingers folded over the lip.
+  // Counterturn at each wrist so the fingers clear the steel on release.
+  J.armL.position.x += .008;
+  J.armL.position.y += .0024;
+  J.armL.position.z += .010;
+  J.armR.position.x -= .006;
+  J.armR.position.y += .0016;
+  J.armR.position.z += .008;
+  J.armL.rotation.set(-.84034, .02939, -.1409);
+  J.foreL.rotation.set(1.27063, -.11928, -1.2029);
+  J.handL.rotation.set(-.980, -.424, .570);
+  J.armR.rotation.set(-.34013, .32616, -.29782);
+  J.foreR.rotation.set(.68716, .24015, 1.69257);
+  J.handR.rotation.set(-1.04251, .31571, -.54597);
+
+  // Let the shirt breathe without lifting the arms off the pan.
+  for (const arm of [J.armL, J.armR]) {
+    arm.position.y -= rise * Math.cos(.36);
+    arm.position.z += rise * Math.sin(.36);
+  }
+}

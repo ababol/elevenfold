@@ -183,13 +183,19 @@ const FEEL = {
   enter: {rank: 6, menu: true, beats: [[0.06, 0, 300], [0.12, 0.02, 400], [0.22, 0.08, 300], [0.4, 0.2, 200], [0.6, 0.3, 400], [0.9, 0.5, 250], [0.4, 0.15, 350], [0.2, 0.05, 400]]}, // pressing Play: it grows with the portal's sound, and is strongest when the garden appears (1.6 s). menu: it begins while the menu is still there
   slam: {rank: 4, beats: [[0.85, 0.2, 260]]}, wake: {rank: 6, beats: [[0.4, 0.1, 500], [0.9, 0.3, 700]]}, free: {rank: 6, beats: [[0.5, 0.4, 160], [0.15, 0.1, 500]]}, fall: {rank: 7, beats: [[1, 0.6, 400], [0.7, 0.3, 500], [0.35, 0.1, 600]]},
 };
-let shakes = keep.get('vibration', true), playing = {rank: 0, until: 0, timer: 0};
+let shakes = keep.get('vibration', true), playing = {rank: 0, until: 0, timer: 0}, shaken = false;
 const motorOf = q => { const m = q?.vibrationActuator; return m?.playEffect && (!m.effects || [...m.effects].includes('dual-rumble')) ? m : q?.hapticActuators?.[0]?.pulse ? q.hapticActuators[0] : null; }, motor = () => { const list = pads(); return motorOf(list.find(q => q.index === poll.pad) || list[0]); };
-function still() { clearTimeout(playing.timer); if (playing.until > performance.now()) try { motor()?.reset?.()?.catch?.(() => {}); } catch {} playing = {rank: 0, until: 0, timer: 0}; }
+// A controller keeps shaking until it is told to stop: a Mac starts every effect without an end, and only the page ends it. So hush() is sent after the last beat and whenever the game is left, to every controller, because a cable plugged in can turn one into another.
+function hush() { if (!shaken) return; shaken = false; for (const q of pads()) try { const m = motorOf(q); (m?.reset ? m.reset() : m?.pulse(0, 0))?.catch?.(() => {}); } catch {} }
+function still() { clearTimeout(playing.timer); playing = {rank: 0, until: 0, timer: 0}; hush(); }
 function feel(name, test) {
-  const f = FEEL[name], t = performance.now(); if (!f || !shakes || device !== 'pad' || !test && !f.menu && place() !== 'play' || t < playing.until && f.rank < playing.rank || !motor()) return false;
+  const f = FEEL[name], t = performance.now(); if (!f || !shakes || document.hidden || device !== 'pad' || !test && !f.menu && place() !== 'play' || t < playing.until && f.rank < playing.rank || !motor()) return false;
   clearTimeout(playing.timer); playing = {rank: f.rank, until: t + f.beats.reduce((n, b) => n + b[2], 0), timer: 0}; const mine = playing;
-  const beat = i => { if (playing !== mine || !f.beats[i]) return; const [strong, weak, ms] = f.beats[i]; try { const m = motor(); if (strong || weak) (m?.playEffect ? m.playEffect('dual-rumble', {startDelay: 0, duration: ms, strongMagnitude: strong, weakMagnitude: weak}) : m?.pulse(Math.max(strong, weak), ms))?.catch?.(() => {}); } catch {} mine.timer = setTimeout(beat, ms, i + 1); };
+  const beat = i => {
+    if (playing !== mine) return; if (!f.beats[i]) return still(); const [strong, weak, ms] = f.beats[i], next = f.beats[i + 1], long = next && (next[0] || next[1]) ? ms + 80 : ms; // a beat lasts into the next one, so the motors change their strength and don't stop and start in between
+    if (!strong && !weak) hush(); else try { const m = motor(); shaken = true; (m?.playEffect ? m.playEffect('dual-rumble', {startDelay: 0, duration: long, strongMagnitude: strong, weakMagnitude: weak}) : m?.pulse(Math.max(strong, weak), ms))?.catch?.(() => {}); } catch {}
+    mine.timer = setTimeout(beat, ms, i + 1);
+  };
   beat(0); return true;
 }
 window.feel = feel;
@@ -506,7 +512,7 @@ function inCommands(code, again) { // arrows go from button to button, Enter pre
 }
 new MutationObserver(() => { const m = el('menu'); if (!m?.dataset.mode) return; words(); if (m.hidden || m.dataset.view !== 'commands') { asking = null; shown = null; poll.sheet = false; } else if (!poll.sheet) { poll.sheet = true; paint(); } }).observe(root, {subtree: true, attributes: true, attributeFilter: ['data-view', 'data-mode', 'hidden']});
 
-addEventListener('blur', () => { still(); dropAll(); lift(); asking = null; });
+addEventListener('blur', () => { still(); dropAll(); lift(); asking = null; }); addEventListener('pagehide', still); document.addEventListener('visibilitychange', () => { if (document.hidden) still(); });
 root.dataset.controls = device; whichWay(); const loop = t => { requestAnimationFrame(loop); poll(t); touchLook(t); hintLook(); }; requestAnimationFrame(loop);
 window.controls = {get simple() { return simple; }, get device() { return device; }, get binds() { return {...binds}; }, get layout() { return layout(); }, get downs() { return [...downs.keys()]; }, get refused() { return refused; }, get place() { return place(); }, get way() { return way; }, get edge() { return edge; }, glass: GLASS};
 })();

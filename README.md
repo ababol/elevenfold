@@ -2,6 +2,8 @@
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 
+Players never read the numbers 1 to 12: level 1 is the "ground floor", levels 2 to 12 are the castle's floors 1 to 11 (`floorName` in `core/rules/march.js`; the page titles are in `level.json`).
+
     node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
     npx serve build/01           # any web server will do
     node tools/build.js 02 --copy  # real files instead of links, for publishing
@@ -84,7 +86,7 @@ The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of
 
 ## The saved game
 
-`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, level 3, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
+`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
 
 - It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
 - Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.
@@ -113,7 +115,11 @@ A drawing order costs a phone more than the points it covers, so everything here
 - `core/view/own-lamps.js`: a level never adds a `PointLight`. With one lamp more every drawing program is made anew, and the picture stands still. It says `ownLamp(colour, metres)` and gets one of the lamps that always shine.
 - While the boss goes into its next part, the far land is drawn every 2nd picture, because the sky changes with it.
 - Mirror and shadows: every 4th picture each, never in the same one.
+- `quiet()` in `core/view/screen.js`: three.js sends some things to the graphics chip again and again although nothing changed (settings of pictures, colours, places of lamps, matrices). On phones those repeats are left out: a fifth of all orders. It remembers what it last sent, so nobody else may talk to the chip around it.
+- The hour of the day, the haze and the lamps (`light()` in `view.js`) move on in every 3rd picture, and a lamp that is out stands at the camera, because each change goes to about 20 drawing programs.
+- An arrow is one mesh and one line (`arrow.js`), not 14 meshes: a boss has a dozen of them in it.
 - The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30 as the very last resort, because an iPhone with little to do slows itself down and then stays slow. It tries 60 again after 5 s, and later each time it fails.
+- The proof is a real phone: the game's address with `?speed` (`core/speedtest.js`), one screenshot after 3 minutes. `?speed=parts` shows what each part of a picture costs, `?speed=why` what holds the pictures back on a phone that has slowed itself down (a finger, the points, our code, too little to do). The timings of a computer say nothing about it.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
 ## The icon on a phone's home screen
