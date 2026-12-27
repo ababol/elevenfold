@@ -18,7 +18,7 @@ const LOOKS = {
     deep: ['#4d7a9e', '#7aa6c0', '#bdd6de', '#d2e2e8', '#f4ecdf', 4.0, '#a2c4e6', '#74889a', 1.08, '#6a94ae', 1.05], nest: ['#6d9dbe', '#a2c8da', '#e0ecec', '#eef5f6', '#fff2dc', 4.8, '#c0d8f0', '#94a5ae', 1.1, '#8fb6ca', 1.0],
     moss: ['#4c6472', '#6a8a92', '#9fb8b4', '#40566c'], earth: ['#4c5661', '#74818a'], stone: ['#78828e', '#a9b3bb', '#343d4b'], fern: '#74b3b0', fern2: '#35707c', stem: '#2f4c5e', leaf: ['#3b6178', '#7d9ea6', '#2c4666'], bark: '#8f979f', overgrow: '#4a737c', flower: '#f2f7ff', mist: '#a9c6d6', shaft: '#ffe9c8'}};
 export const LOOK = LOOKS[new URLSearchParams(location.search).get('look')] || LOOKS.silver;
-// deep: the thick parts of the wood (WOODS in the rules). nest: the bright clearing where the Gate Rook lives.
+// deep: the thick parts of the wood (WOODS in the rules). nest: the bright clearing where the boss lives.
 export const KEYS = ['deep', 'nest'], MOODS = {deep: LOOK.deep, nest: LOOK.nest}, MIST = {deep: [15, 84], nest: [26, 130]}, OPEN = [22, 108]; // where the haze begins and closes
 export const weigh = (k, x) => k === 'nest' ? smooth(233, 246, x) : k === 'deep' ? Math.max(0, ...WOODS.map(([a, b]) => smooth(a * 0.05 - 5, a * 0.05 + 5, x) * (1 - smooth(b * 0.05 - 5, b * 0.05 + 5, x)))) : 0;
 export const HOURS = LOOK.hours, MODELS = [], glows = () => {}, plantAreas = () => ({halls: [], tear() {}, update() {}});
