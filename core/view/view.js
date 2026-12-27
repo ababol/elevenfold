@@ -6,7 +6,7 @@ import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
 import {createSecond} from './friend.js'; // the aviator, when two play
-import {newPerson, loadPeople, loadBand, havePerson, FACES, JOBS, detail} from './people.js'; // Sella and the townspeople. Everything about them is in showPeople()
+import {newPerson, loadPeople, loadBand, lightReady, havePerson, FACES, JOBS, detail} from './people.js'; // Sella and the townspeople. Everything about them is in showPeople()
 import {dressed, warm, icon} from './gear.js';
 import {flat, prepare} from './flat.js';
 import {createElf} from '../elf/elf.js';
@@ -211,7 +211,7 @@ const targets = crowd(() => { const m = new T.Mesh(new T.RingGeometry(0.55, 0.8,
 
 /* ---------- everyone ---------- */
 const actors = new Map(), spare = {}, cards = PHONE ? createStickers({renderer, scene, camera, sun, lights: [sky, ...lights]}) : null, SMALL = new RegExp(`^(foe|rider-|hare$|deer$|small-|teen-|mate-|(${JOBS.join('|')})-)`); // cards: small figures as live stickers
-const band3 = createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide: OWN.MATE ? 1.3 : 1}); const hall3 = hallWork ? (await hallWork).createHall({scene, still}) : null, players3 = hall3 && createHallBand({actor, move: (...a) => move(...a), renderer, newPerson, loadBand}); /* those who play in it: they come after everything the level itself needs */ rest.catch(() => {}).then(() => players3?.bring(hallPlayers())); let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
+const band3 = createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide: OWN.MATE ? 1.3 : 1}); const hall3 = hallWork ? (await hallWork).createHall({scene, still}) : null, players3 = hall3 && createHallBand({actor, move: (...a) => move(...a), renderer, newPerson, loadBand, lightReady}); /* those who play in it: they come after everything the level itself needs */ rest.catch(() => {}).then(() => players3?.bring(hallPlayers())); let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
 function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; if (cards && !f.key && SMALL.test(key)) { if (f.update) cards.slow(f); f.small = true; f.quick = key.startsWith('foe') ? 2 : 1; } f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
 function retire(o, a) { a.root.visible = false; a.gone?.(); spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way

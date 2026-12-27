@@ -74,19 +74,20 @@ export async function bringBand({renderer, newPerson, loadBand}, levels) {
 }
 
 /** The band in the music hall: everybody who was free when you came to this level plays in their seat (rules/hall.js, view/hall.js). They keep to the song you hear (main.js: hallBeat). While the band is silent they come to rest with their instrument in their hands. */
-export function createHallBand({actor, move, renderer, newPerson, loadBand}) {
+export function createHallBand({actor, move, renderer, newPerson, loadBand, lightReady}) {
+  const make = name => newPerson(name, false, true); // 55,000 triangles each, and they are never large on the screen here
   let all = null, busy = false, beat = 0, pace = 0; const keys = Array.from({length: 13}, (_, n) => ({n}));
   return {
     /** where they are in the song, in beats: the petals of the hall breathe with it */
     get beat() { return beat; },
     /** players: the levels whose musicians sit there. Called once everything the level itself needs has come */
-    bring(players) { if (busy) return; busy = true; bringBand({renderer, newPerson, loadBand}, players).then(m => { all = m; }).catch(e => { console.warn('Band missing', e); setTimeout(() => { busy = false; }, 20000); }); },
+    bring(players) { if (busy) return; busy = true; lightReady().then(() => bringBand({renderer, newPerson: make, loadBand}, players)).then(m => { all = m; }).catch(e => { console.warn('Band missing', e); setTimeout(() => { busy = false; }, 20000); }); },
     /** seat(n): {x, y, z, turn} in metres, plays: false while the band is silent */
     show(players, seat, plays, dt, now) {
       if (!all) return this.bring(players);
       pace += ((plays ? 1 : 0) - pace) * Math.min(1, dt * 2.5); beat += dt * BEAT * pace; const heard = plays && window.hallBeat?.();
       if (heard != null && heard !== false) { const off = ((heard - beat) % 192 + 288) % 192 - 96; beat += Math.abs(off) > 2 ? off : off * Math.min(1, dt * 3); } // 192 beats: the whole song
-      for (const n of players) { const s = all[n] && seat(n), a = s && actor(keys[n], `mate-${n}`, () => newPerson(`mate-${n}`)); if (!a) continue; a.root.position.set(s.x, s.y, s.z); a.root.rotation.y = s.turn || 0; const o = ownPose(all[n], {free: 128 + beat / BEAT}, now), pose = o.pose; o.pose = f => { pose(f); f.root.rotation.y = s.turn || 0; }; move(a, o, dt); }
+      for (const n of players) { const s = all[n] && seat(n), a = s && actor(keys[n], `mate-${n}`, () => make(`mate-${n}`)); if (!a) continue; a.root.position.set(s.x, s.y, s.z); a.root.rotation.y = s.turn || 0; const o = ownPose(all[n], {free: 128 + beat / BEAT}, now), pose = o.pose; o.pose = f => { pose(f); f.root.rotation.y = s.turn || 0; }; move(a, o, dt); }
     },
   };
 }
