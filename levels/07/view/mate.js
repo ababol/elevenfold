@@ -65,3 +65,47 @@ export function play(J, b, H) {
   J.bib.rotation.x = -.062*lag
   J.queue.rotation.x = .09*(swell-lag) + .043*lag
 }
+
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8)
+  const point = (x,y,z) => J.chest.position.clone().set(x,y,z)
+  J.chest.position.z -= .028
+  J.chest.position.y -= .071 - .006*breath
+  const lean = 35 * Math.PI/180
+  J.chest.quaternion.setFromAxisAngle(point(Math.cos(lean),0,-Math.sin(lean)), .31 - .01*breath)
+  J.chest.rotateY(-.155)
+  J.head.rotation.set(-.073,-.083,.11)
+
+  // Lay the horn across the front of the knee. Anchor the mouthpiece
+  // in seat space so the breath never lifts it towards his lips.
+  const local = J.chest.quaternion.clone().invert()
+  const inChest = p => p.sub(J.hips.position).sub(J.chest.position).applyQuaternion(local)
+  const angle = (pitch,yaw,roll) => J.horn.quaternion.clone().setFromEuler(
+    J.horn.rotation.clone().set(pitch*Math.PI/180,yaw*Math.PI/180,roll*Math.PI/180,'YXZ'))
+  const playing = angle(4,46,0)
+  const mouth = J.key1.position.clone().sub(point(0,.028,.226).applyQuaternion(playing))
+  J.horn.quaternion.copy(local).multiply(angle(7,37,62)).multiply(playing.invert())
+  J.horn.position.copy(inChest(point(0.005,0.543,0.209))).sub(mouth.applyQuaternion(J.horn.quaternion))
+
+  // The palms are skinned to the horn. Pose each sleeve in chest space
+  // and fit its cuff to that grip, leaving all three pistons released.
+  for (const side of ['L','R']) {
+    const upper = J['arm'+side], lower = J['fore'+side], wrist = J['hand'+side]
+    const grip = upper.position.clone().add(lower.position).add(wrist.position)
+      .sub(J.head.position).applyQuaternion(J.horn.quaternion).add(J.horn.position)
+    if (side === 'L') {
+      upper.position.add(point(-0.006,0.009,0.034))
+      upper.quaternion.setFromEuler(upper.rotation.clone().set(0.906,1.279,1.858, 'XYZ'))
+      lower.quaternion.setFromEuler(lower.rotation.clone().set(1.218,0.806,0.965, 'XYZ'))
+    } else {
+      upper.position.add(point(0.024,-0.042,0.074))
+      upper.quaternion.setFromEuler(upper.rotation.clone().set(0.21,0.291,-2.492, 'XYZ'))
+      lower.quaternion.setFromEuler(lower.rotation.clone().set(-0.024,0.305,-0.771, 'XYZ'))
+    }
+    const inverse = upper.quaternion.clone().invert()
+    lower.position.copy(grip).sub(upper.position)
+      .sub(wrist.position.clone().applyQuaternion(lower.quaternion)).applyQuaternion(inverse)
+    wrist.quaternion.copy(lower.quaternion).invert().multiply(J.horn.quaternion)
+    lower.quaternion.premultiply(inverse)
+  }
+}
