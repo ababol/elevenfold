@@ -2,13 +2,13 @@
   "id": "horses",
   "name": "The Sunlit Tide",
   "line": "Run on the clouds and race the four horses of Zeus.",
-  "place": "In the long afternoon, silk houses ride a sea of apricot cloud. Beyond the rose and violet waves, steps of cloud lead to a palace lit by the sun.",
+  "place": "Boats with rose and cream sails ride the clouds in the afternoon sun. Above the blue shadows, steps of cloud climb to a palace of light.",
   "liquid": {
     "what": "Liquid sunlight runs between the banks.",
     "does": "It mirrors the horses and their sparks. Anything that dips into it shines gold for a few seconds."
   },
   "twist": "As you run, sparks light your footprints, rise to your heels and lift your scarf. The more you run, the farther your next shot jumps between enemies. Stop and the sparks drift away.",
-  "base": "Run along the wall and shoot the first ram to catch the birds above it too. Two archers can take turns running and firing.",
+  "base": "Run past the guard boat and shoot the first ram to catch the hawk above it too. Two archers can take turns running and firing.",
   "monsters": [
     {
       "name": "Bell Ram",
@@ -40,8 +40,8 @@
       },
       {
         "name": "The living sky",
-        "what": "The horses flow into his cloak and the wheel rises behind his head. He draws back one shoulder to strike.",
-        "do": "Run as his arm rises. Jump the strike and shoot the horse on his shoulder to reach the hub."
+        "what": "The horses become his cloak and the wheel rises behind his head. He laughs and pulls back one arm.",
+        "do": "Run past the falling bolt. When your scarf lights up, shoot straight at the hub."
       }
     ],
     "end": "Zeus lets you hold the reins for a moment. The horses run across the sky and leave the first evening stars behind."
@@ -53,7 +53,7 @@
     },
     {
       "name": "Sun reeds",
-      "what": "The reeds beside the houses release little seeds of light."
+      "what": "The reeds beside the boats let go of little seeds of light."
     },
     {
       "name": "Chain lightning",
@@ -68,7 +68,7 @@
       "what": "A small cloud lights up behind his fingers as he grips the bolt."
     }
   ],
-  "phone": "Keep the fine cloud mesh just under the feet and draw the banks with a shared set of shaded cloud cards. Reuse one horse mesh, draw the mirror at half size and move one light along the bolt.",
+  "phone": "Keep the fine cloud mesh just under the feet and draw the banks with a small set of shaded cloud images. Share one horse model, draw the mirror at half size and move one light along the bolt.",
   "risk": "The four manes can hide the path of a shot when the horses bunch together.",
   "colour": [
     "#302c50",
@@ -79,6 +79,6 @@
     "arrive": "Warm prints fill in behind Sella as she follows the river of sunlight.",
     "play": "One shot jumps from ram to hawk to ram.",
     "boss": "Zeus raises his bolt and the wheel comes within reach.",
-    "wrath": "The four horses rise onto his shoulders."
+    "wrath": "Zeus strikes the cloud as Sella runs clear."
   }
 }

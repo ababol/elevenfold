@@ -1,9 +1,9 @@
 **The Sunlit Tide** is ready for review.
 
-[Arrival](pitches/horses/arrive.jpg) · [Gameplay](pitches/horses/play.jpg) · [Zeus](pitches/horses/boss.jpg) · [Pitch](pitches/horses/pitch.json)
+[Arrival](pitches/horses/arrive.jpg) · [Play](pitches/horses/play.jpg) · [Zeus](pitches/horses/boss.jpg) · [Wrath](pitches/horses/wrath.jpg)  
+[Play film — 5.8s](pitches/horses/play.mp4) · [Wrath film — 9.2s](pitches/horses/wrath.mp4) · [Design](pitches/horses/pitch.json)
 
-All three stills are 1600 × 900. Mean brightness is **158, 152 and 150**, within the requested range.
-
-**Strongest** — Zeus’s expression, the four-horse silhouette and the glowing footprints reflected in liquid sunlight.
-**Weakest** — Some foreground cloud edges still feel repetitive.
-**Next** — Refine those edges, then animate the charge, gallop and transformation for round two.
+**Strongest:** the cloud underfoot, glowing footprints, silk boats and Zeus rising from the horses.  
+**Weakest:** the horses’ bodies lose some definition against the breaking wave.  
+**Verified:** all four stills are 1600 × 900. Mean brightness ranges from 158 to 172, with average saturation below 32%.  
+**Next:** refine the horses’ silhouette and test the cloud rendering cost on an iPhone.
