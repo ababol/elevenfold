@@ -4,7 +4,7 @@
 const HORSES = [[-2.78, 2.55, 0], [2.78, 2.45, 0]], BESIDE = [[[-2.72, 2.7, 0.9], [-2.72, 1.4, 1.1], [-2.72, 3.8, 0.7]], [[2.72, 2.4, 0.8], [2.72, 1.2, 1], [2.72, 3.7, 0.9]]];
 const SPOTS = [[-2.35, 5.1, 0.6], [2.35, 5.2, 0.5], [-2.3, -3.5, 1.2], [2.3, -3.6, 1.1], [-1.5, 7.3, 0.25], [1.5, 7.2, 0.3], [-2.35, 5.75, 0.9], [2.38, 5.85, 0.8], [-2.25, -4.3, 0.9], [2.25, -4.35, 1.4], [-2.2, 6.75, 0.4], [2.2, 6.65, 0.5], [-2.35, -2.8, 1], [2.35, -2.85, 0.8], [-2.15, -5, 1.5], [2.2, -5.05, 1.2], [-1.75, -5.65, 1.9], [1.8, -5.65, 1.7]];
 // The musician plays where they are seen behind Sella when she stands at the prow, turned to the eye there: [x, z, yaw], no soldier within ROOM metres.
-export const GUEST = {spot: [1.5, 7.5, -0.95], walk: 3, aside: 0.75}; const ROOM = 1.05; // walk: metres a second on the gangway and aboard, aside: where they come from, in front of the soldiers (GUEST.front in rules/port.js)
+export const GUEST = {spot: [1.95, 7.5, -0.95], walk: 3, aside: 0.75}; const ROOM = 1.05; // walk: metres a second on the gangway and aboard, aside: where they come from, in front of the soldiers (GUEST.front in rules/port.js)
 const places = riders => [...BESIDE.slice(riders).flat(), ...SPOTS].filter(([x, z]) => Math.hypot(x - GUEST.spot[0], z - GUEST.spot[1]) > ROOM);
 const WALK = 7, INSIDE = 4.2, AISLE = 1.95; // metres a second on the gangway and aboard
 const lift = z => z > 7.6 ? 3.8 : z > 5.9 ? 3.6 : z > 4.7 ? 3.48 : z > -3 ? 3.4 : z > -3.8 ? 3.5 : z > -5 ? 3.6 : 3.7;
