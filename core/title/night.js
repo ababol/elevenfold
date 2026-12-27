@@ -28,43 +28,30 @@ export function night(c,base,model,camp,banjo){
   }
   const flames=glow(12), pools=glow(12);
   const seats=[], stage=[];
-  // Overlap the sloping edges. A level patch of turf holds each lamp.
+  // A moss cap, a narrow trunk and a flared root leave the path open.
   const xyz=[], rgb=[], faces=[], rings=23;
   function vertex(x,y,z,colour,shade){
     xyz.push(x,y,z);
     tint.setHex(colour).multiplyScalar(shade);
     rgb.push(tint.r,tint.g,tint.b);
   }
-  for(const [r,y,col] of [[.001,1,0x354e46],[.54,1,0x304d42],[.73,.91,0x1e4040],[1.04,.47,0x102944],[1.24,-.09,0x0d2934]]){
+  for(const [r,y,col] of [[.001,1,0x657553],[.61,1,0x526c48],[.77,.92,0x3e6042],[.71,.78,0x43583d],[.68,.7,0x49403e],[.77,.16,0x473d39],[1.03,-.04,0x354d39]]){
     const first=xyz.length/3;
     for(let i=0;i<rings;i++){
       const a=i*2*Math.PI/rings, v=Math.sin(a*5+.6)+.52*Math.cos(3*a);
       const radius=r*(1+v*.117), n=first+i, m=first+(i+1)%rings;
-      vertex(radius*Math.sin(a),y+(y<1?v*.065:0),radius*Math.cos(a),col,1+.12*Math.sin(a*9));
+      vertex(radius*Math.sin(a),y+(y<1?v*.065:0),radius*Math.cos(a),col,1+.25*Math.sin(a*9));
       if(first)faces.push(n-rings,n,m,m,m-rings,n-rings);
     }
   }
   for(let i=0;i<180;i++){
     const a=2.4*i,r=.58+.24*Math.sin(i*31.7),n=xyz.length/3;
     const x=r*Math.sin(a),z=r*Math.cos(a),y=.98-Math.max(0,r-.53)*.58;
-    const colour=i%3?0x305443:0x426756;
+    const colour=i%3?0x426940:0x668046;
     vertex(x-.014,y-.07,z,colour,.38);
     vertex(x+.014,y-.07,z,colour,.38);
     vertex(x+.043*Math.sin(i),y+.057+.046*Math.cos(i*.72),z,colour,1);
     faces.push(n,n+1,n+2);
-  }
-  // Clumps on the lower slope break up the bare edge against the path.
-  for(let i=0;i<42;i++){
-    const a=2.4*i,r=.79+.145*Math.sin(13*i);
-    for(let j=0;j<7;j++){
-      const n=xyz.length/3, x=r*Math.sin(a)+.045*Math.sin(j*4),z=r*Math.cos(a);
-      const y=.53+.13*Math.cos(3*a)+.11*Math.sin(5*a+.6)-(r-.79)*1.45;
-      const col=i%3?0x2a5451:0x27495c;
-      vertex(x-.038,y-.16,z,col,.33);
-      vertex(x+.038,y-.16,z,col,.33);
-      vertex(x+.116*Math.cos(j*2.7),y+.24+.1*Math.cos(j*4),z+.16*Math.cos(a),col,1);
-      faces.push(n,n+1,n+2);
-    }
   }
   const turf=new T.BufferGeometry();
   turf.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
@@ -72,7 +59,7 @@ export function night(c,base,model,camp,banjo){
   turf.setIndex(faces);
   const bench=batch(turf,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}),12);
   for(let i=0;i<12;i++)bench.setColorAt(i,tint.setHex(0xffffff));
-  let aspect, timer=0;
+  let aspect, timer=0, fresh=true;
   function layout(){
     if(aspect===camera.aspect)return;
     aspect=camera.aspect;
@@ -85,13 +72,22 @@ export function night(c,base,model,camp,banjo){
       const k=scale*(phone?Math.min(1.43,Math.sqrt(spread)):1);
       const Y=y*(phone?Math.min(1.43,Math.sqrt(spread)):1);
       seats[i]={...r,x:X,y:Y,scale:k};
-      at.position.set(base+X,0,z);at.rotation.set(0,turn,0);
-      at.scale.set(k*1.035,Y,k*1.07);at.updateMatrix();if(Y)bench.setMatrixAt(bench.count++,at.matrix);
-      const lamp=stage[i]=new T.Vector3(base+X+r.lamp*.39*k,Y+.008,z+.303*k);
+      // Lamps stay on the lawn even as the taller seats grow behind them.
+      let depth=Math.max(z+.54*k,phone?.49:.32);
+      // A closer pair of knees can eclipse a rear lamp. Bring just those
+      // lamps forward on the same sightline, including in an empty garden.
+      for(let j=0;j<i;j++){
+        const front=row[j];
+        if(front.row>=r.row)continue;
+        if(Math.abs(r.lamp-front.u)<.46*front.ratio+.085)
+          depth=Math.max(depth,front.z+.56*seats[j].scale);
+      }
+      const lens=phone?12:8.95, centre=phone?2.66:0;
+      const lamp=stage[i]=new T.Vector3(base+centre+r.lamp*spread*(lens-depth)/(lens-2.225),.008,depth);
       at.position.copy(lamp); at.rotation.set(0,turn*.38,0); at.scale.setScalar(1);
       at.updateMatrix();lamps.setMatrixAt(i,at.matrix);
     }
-    bench.instanceMatrix.needsUpdate=lamps.instanceMatrix.needsUpdate=true;
+    lamps.instanceMatrix.needsUpdate=true;
   }
   function dot(o,i,x,y,z,w,h,power,flat=false){
     at.position.set(x,y,z);
@@ -150,18 +146,30 @@ export function night(c,base,model,camp,banjo){
       for(let i=0;i<12;i++)lit[i]=joined.includes(i+1)?1:0;
       timer=.75;
     }
+    bench.count=0;
     for(let i=0;i<12;i++){
-      const a=stage[i], k=light[i]=Math.max(0,Math.min(1,light[i]+(lit[i]?dt:-dt)/1.52));
-      const f=smooth(k,0,1)*(.95+.05*Math.sin(t*4.2+i*11));
+      const a=stage[i], k=light[i]=fresh?lit[i]:Math.max(0,Math.min(1,light[i]+(lit[i]?dt:-dt)/1.52));
+      const r=seats[i], growth=smooth(k,0,1);
+      if(k){
+        at.position.set(base+r.x,0,r.z);
+        at.rotation.set(0,r.turn,0);
+        at.scale.set(.39*r.scale,(r.y||.16*r.scale)*growth,.4*r.scale);
+        at.updateMatrix();
+        bench.setMatrixAt(bench.count++,at.matrix);
+      }
+      const f=growth*(.95+.05*Math.sin(t*4.2+i*11));
       lamps.setColorAt(i,brass.setRGB(.096+2.034*f,.195+.745*f,.53-.20*f));
       dot(flames,i,a.x,a.y+wick+.012,a.z+.061,.105,.164,1.15*f);
       dot(pools,i,a.x,a.y+.01,a.z,.72,.68,.44*f,true);
     }
+    fresh=false;
+    bench.visible=bench.count>0;
+    if(bench.visible)bench.instanceMatrix.needsUpdate=true;
     lamps.instanceColor.needsUpdate=true;
     flames.instanceMatrix.needsUpdate=pools.instanceMatrix.needsUpdate=true;
     flames.instanceColor.needsUpdate=pools.instanceColor.needsUpdate=true;
   }
-  return {seats,stage,light,sparks,windows,embers,update,end(){
+  return {bench,seats,stage,light,sparks,windows,embers,update,end(){
     for(const o of owned){o.dispose();o.material.dispose();if(o.geometry!==shell)o.geometry.dispose();}
   }};
 }

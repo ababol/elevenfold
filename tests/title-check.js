@@ -143,6 +143,54 @@ function measure({second,mute,exitAt}) {
     ray.origin.copy(camera.position);ray.direction.subVectors(point,ray.origin).normalize();
     return point.distanceTo(ray.origin);
   }
+  // Test in screen space, allowing no overlap even if the drum is behind
+  // the banjo. Sum of the three intersections bounds the area from above.
+  const tools=[watch.left.obj,watch.right.obj,drum], corners=V3();
+  const drumBox=new T.Box3(V3().set(-.265,0,-.129),V3().set(.265,.282,.129));
+  const mask2=new T.Box3(), banjoBox=new T.Box3(), faceBox=new T.Box3(), screen=new T.Matrix4();
+  function projectBox(o,box,out){
+    o.updateWorldMatrix(true,false);
+    screen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld);
+    out.makeEmpty();
+    for(let i=0;i<8;i++){
+      corners.set((i&1?box.min:box.max).x,(i&2?box.min:box.max).y,(i&4?box.min:box.max).z);
+      out.expandByPoint(corners.applyMatrix4(screen));
+    }
+  }
+  const cheek=marker(384,475), tip=V3();
+  function clearView(){
+    const held=watch.banjo.L || watch.banjo.R;
+    if(held){
+      projectBox(banjo.root,surfaces.banjo.box,banjoBox);
+      const centre=cheek(), half=1/((camera.position.z-centre.z)*Math.tan(camera.fov*Math.PI/360));
+      faceBox.min.copy(centre).project(camera);
+      faceBox.max.copy(faceBox.min);
+      faceBox.expandByVector(corners.set(.18*half/camera.aspect,.19*half,1));
+    }
+    let area=0;
+    for(const o of tools){
+      if(o!==drum){
+        o.localToWorld(tip.set(0,.233,0));
+        for(const mark of features){
+          aim(mark());
+          // Allow 5.2 cm of wrap and 3.8 cm around the eye or lips.
+          test('mallet over feature cm',100*(.09-ray.distanceToPoint(tip)),0);
+        }
+      }
+      if(!held)continue;
+      projectBox(o,o===drum?drumBox:surfaces[o.name].box,mask2);
+      if(mask2.intersectsBox(faceBox))throw Error('drum or stick over face '+time);
+      mask2.min.z=banjoBox.min.z;
+      mask2.max.z=banjoBox.max.z;
+      mask2.intersect(banjoBox).getSize(corners);
+      area+=corners.x*corners.y;
+    }
+    if(held){
+      banjoBox.getSize(corners);
+      test('banjo covered %',100*area/(corners.x*corners.y),9.9999);
+    }
+  }
+  const features=[...eyes,lips];
   function sight(){
     for(const eye of eyes){
       const dist=aim(eye());
@@ -170,10 +218,11 @@ function measure({second,mute,exitAt}) {
   function band(){
     if(lights.seats.length!==12)throw Error('missing seat');
     const portrait=camera.aspect<=1.2, depth=camera.position.z-2.225;
-    // The projected box surrounds both end caps. The stone rim is 38.2 cm
+    // The local box surrounds both end caps. The stone rim is 38.2 cm
     // from the centre of the fire, a little farther out than the bowl.
-    const clearance=Math.abs(camp.position.x-drum.position.x)-.382-.271;
-    if(clearance<.35)throw Error('drum too close to fire');
+    const fire=drum.worldToLocal(camp.getWorldPosition(V3()));
+    const clearance=Math.hypot(Math.max(0,Math.abs(fire.x)-.265),Math.max(0,Math.abs(fire.z)-.129))-.382;
+    if(clearance<.30)throw Error('drum too close to fire');
     test('clear grass cm',clearance*100,Infinity);
     const heads=lights.seats.map(r=>{
       const k=r.scale*depth/(camera.position.z-r.z);
@@ -215,7 +264,10 @@ function measure({second,mute,exitAt}) {
     time=frame*dt;
     if(frame===300) JOINED.push(12);
     step(stride*dt);
-    if(frame===465 && lights.light[11]<.99) throw Error('lamp 12 stayed dark');
+    if(frame<300 && (lights.bench.visible || lights.bench.count))throw Error('empty garden has a seat');
+    if(frame===465 && (!lights.bench.visible || lights.bench.count!==1 || lights.light[11]<.99))
+      throw Error('lamp or seat 12 failed to appear');
+    if(frame===1 && lights.stage.some(v=>Math.abs(v.y)>.015))throw Error('floating lamp');
     if(frame===1)seats=band();
     if(time<start)continue;
     const t=time-start;
@@ -232,6 +284,7 @@ function measure({second,mute,exitAt}) {
     }
     lastHead.copy(p);
     sight();
+    clearView();
     for(const [name,w] of objects){
       const o=w.obj;
       for(const side of ['L','R'])if(w[side]){
@@ -317,7 +370,7 @@ function measure({second,mute,exitAt}) {
   return round({strokes,replies,metrics,errors:[...errors].slice(0,14)});
 }
 async function run(size,second=false,mute=false){
-  const before=`window.KEEP=true;window.JOINED=[1,2,3];
+  const before=`window.KEEP=true;window.JOINED=[];
     for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
       const f=WebGL2RenderingContext.prototype[k];
       WebGL2RenderingContext.prototype[k]=function(...args){if(!window.SKIP) f.apply(this,args);};
@@ -329,4 +382,5 @@ async function run(size,second=false,mute=false){
     if(r.errors.length || bad.length)process.exitCode=1;
   }finally{await close();}
 }
-Promise.all([run('1280x720'),run('390x844'),run('890x780',true,true)]).catch(e=>{console.error(e.message.slice(0,500));process.exit(1);});
+const started=Date.now();
+Promise.all([run('1280x720'),run('390x844'),run('890x780',true,true)]).then(()=>console.log('Three pages in',Date.now()-started,'ms')).catch(e=>{console.error(e.message.slice(0,500));process.exit(1);});

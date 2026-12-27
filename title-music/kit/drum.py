@@ -36,7 +36,7 @@ for s in [-1,1]:
     wrap(.18,.022,.03,'#663952')
     joint='left' if s<0 else 'right'
     q.add(ball((s*.16,.39+.233,0),.049,'#fff1c8',n=9,m=6).on(joint))
-    wrap(.232,.05,.012,'#ce9650')
+    wrap(.227,.052,.022,'#3d3b49')
 q.save('drum',3000)
 p=Prop(flame=('base',0,.106,0))
 def turn(c,*profile):

@@ -40,11 +40,12 @@ export async function alive(c, base, yaw0) {
     if (h > 30) shape('#c4605a', -low * 0.6, h - 1, -low * 0.42, h - 10, low * 0.42, h - 10, low * 0.6, h - 1); if (wide > -0.5) { const t = Math.min(9, h * 0.32); shape('#f1e6d8', -w + 5, 1, -n, -1, n, -1, w - 5, 1, w - 9, t, -w + 9, t); } shape('#d5946f', -19, h + 17, 19, h + 17, 19, h + 22, -19, h + 22);
     pen.restore();
   }
-  function draw(dx,dy,blink,gap=0,wide=0,smile=0,quiet=0) {
+  function draw(dx,dy,blink,gap=0,wide=0,smile=0,quiet=0,relax=0) {
     dx=Math.round(dx); dy=Math.round(dy);
     gap=Math.round(gap*24); wide=gap?Math.round(wide*6):0; smile=Math.round(smile*6);
     const lid=blink?10:Math.round(quiet*8);
-    const key=lid*10000000+smile*1000000+dx*12000+dy*512+gap*13+wide;
+    const brow=Math.round(6*relax);
+    const key=brow*200000000+lid*10000000+smile*1000000+dx*12000+dy*512+gap*13+wide;
     if(key===drawn)return;
     drawn=key;
     pen.drawImage(lid?shut:open.image,0,0,768,768);
@@ -54,6 +55,16 @@ export async function alive(c, base, yaw0) {
       for(const [,x] of EYES)pen.drawImage(open.image,x-40,444,160,79,x-40,496-52*k,160,79*k);
     }
     if (!lid && (dx || dy)) for (const [white, x] of EYES) { pen.save(); pen.beginPath(); for (let i = 0; i < 12; i += 2) pen.lineTo(white[i], white[i + 1]); pen.clip(); pen.fillStyle = '#e6dccd'; pen.fillRect(160, 440, 450, 80); pen.drawImage(open.image, x, 452, 81, 68, x + dx, 452 + dy, 81, 68); pen.restore(); }
+    if(brow){
+      // Ease the inner ends up, keeping the taper of the original brows.
+      pen.fillStyle=skinColour;
+      pen.fillRect(129,370,201,48);pen.fillRect(438,370,201,48);
+      for(const side of sides){
+        pen.save();pen.translate(384,0);pen.scale(side,1);
+        shape('#492f2c',59,386-3*brow,200,382-2*brow,244,403,244,410,191,408-2*brow,61,416-4*brow);
+        pen.restore();
+      }
+    }
     if(gap) mouthOf(gap/24,wide/6);
     else if(smile){
       pen.fillStyle=skinColour;pen.fillRect(300,622,168,54);
@@ -145,16 +156,21 @@ export async function alive(c, base, yaw0) {
       let height=.16;
       for(let j=i;j<drumNotes.length;j+=2){
         const note=drumNotes[j], delta=t-note[0]/1.5;
-        if(delta<-.62 || delta>.42)continue;
-        const crest=.55+.45*note[1];
-        height=delta<0 ? crest*soft(-delta/.205)-(crest-.16)*smooth(-delta,.205,.62)
+        if(delta<-.64 || delta>.42)continue;
+        const crest=.72+.28*note[1];
+        height=delta<0 ? crest*soft(-delta/.225)-(crest-.16)*smooth(-delta,.225,.64)
           : .16*soft(delta/.25)+.27*crest*span(delta,0,.135,.135,.42);
       }
-      // Open the elbows so the pale shafts read against her waist.
-      const rise=height*lift, dx=.036+.133*lift-.035*rise;
-      const dy=.044*(1-lift)+.174*rise, dz=Math.sqrt(.233**2-dx*dx-dy*dy);
-      o.position.set(n*(.133+.126*lift),.322-.044*(1-lift)+.143*rise,.046-.09*lift-dz-.064*rise);
-      o.quaternion.setFromUnitVectors(upAxis,dir.set(-n*dx,dy,dz).normalize());
+      // Rest both heads on the outer tongue. Swing out over the log,
+      // keeping the mallets on the fire side of her cheek throughout.
+      const s=spot.side, rise=height*lift;
+      const dx=s*.031*(1-lift)-n*.068*lift+s*.057*rise;
+      const dy=.012*(1-lift)-.035*lift+.165*rise;
+      const dz=Math.sqrt(.233**2-dx*dx-dy*dy);
+      const x=n*.079+s*(n===s?.12:.103)*rise;
+      const z=.012*(1-lift)-.027*lift+.02*rise;
+      o.position.set(x-dx,.322-dy+.337*rise,z-dz);
+      o.quaternion.setFromUnitVectors(upAxis,dir.set(dx,dy,dz).normalize());
       touch(o.name,n,o.getWorldPosition(at),held);
     }
   }
@@ -178,15 +194,15 @@ export async function alive(c, base, yaw0) {
       if(spot.fire!=null && s===spot.side)return;
       spot.side=s;
       const fire=spot.fire=s<0 ? -2.3 : 3.75, x=spot.seat=fire-s*1.04;
-      camp.position.set(base+fire+s*.112,0,2.42);
+      camp.position.set(base+fire+s*.38,0,2.42);
       laid.position.set(base+fire-s*.24,.068,1.03);
       laid.rotation.set(.055,PI/2-s*.25,PI/2,'YXZ');
       if(!laid.visible)unstring();
       layDown(true);
       banjo.lay(at.set(base+x-s*.49,.133,2.332),lower.setFromEuler(legs.set(-.36,s*.16,-s*.13,'YXZ')));
       rest.position.set(base+x-s*.454,0,2.216);
-      drum.position.set(base+x+s*.023,0,2.791);
-      drum.rotation.set(.232,s*.035,0);
+      drum.position.set(base+x+s*.455,0,2.63);
+      drum.rotation.set(0,s*.86,0);
     },
     update(dt,playing) {
       clock+=dt;
@@ -210,7 +226,7 @@ export async function alive(c, base, yaw0) {
       me.home=1-smooth(travel,0,.13);
       me.mode=travel===0?'stand':travel<1?'run':!seated?'work':'sit';
       me.play=span(t,first?5.04:5.25,first?7.12:7.33,40.79,42.51)+span(t,51.53,53.23,121.2,123.25);
-      const turn=s*(1.37-1.49*seated+.24*playDrum+1.02*warm);
+      const turn=s*(1.37-1.49*seated+.65*playDrum+1.02*warm);
       me.yaw+=(turn-me.yaw)*(1-Math.exp(-dt*6))*(begun?1:0);
       if(!first || t>2.65) lit=Math.min(1,lit+dt*1.35);
       heat.value=soft(lit)*(.94+.026*Math.cos(pulse*2*PI));
@@ -278,7 +294,7 @@ export async function alive(c, base, yaw0) {
       J.chest.rotation.z+=sway*.046-d*(.194*tip+.045*ear)+.071*breath;
       J.chest.rotation.y+=d*.21*tip;
       J.chest.rotation.x+=.014*tap*rhythm+(.18+.05*accent)*drumming+.17*me.warm-.122*listen-.041*breath;
-      J.hips.rotation.z-=d*.047*tip;
+      J.hips.rotation.z-=d*.047*tip+s*.121*drumming;
       J.hips.position.x+=d*.048*tip;
       const crouch=first ? span(t,1.9,2.58,3.12,4.47) : 0;
       squat(crouch,.395,.87,.088);
@@ -302,7 +318,7 @@ export async function alive(c, base, yaw0) {
       seated.copy(J.hips.quaternion).invert();
       for(const n of names){
         const leg=J['leg'+n], shin=J['shin'+n], foot=J['foot'+n];
-        const yaw=-c.sella.root.rotation.y*seatedWeight+(n==='L'?1:-1)*(.16+.32*seatedWeight);
+        const yaw=-c.sella.root.rotation.y*seatedWeight+(n==='L'?1:-1)*(.16+((n==='L'?1:-1)===s?-.09:.16)*seatedWeight);
         // Keep the heel at the lip of the bank as the knee comes up.
         const hip=leg.getWorldPosition(at).y;
         const kick=(n==='R' ? d>0 : d<0) ? .135*rhythm*(1-tap) : 0;
@@ -358,7 +374,18 @@ export async function alive(c, base, yaw0) {
       if(me.mode==='run'){
         yaw=0; up=-.22;
       }
-      const down=Math.max(tip,tune,drumming*.78,me.warm,kneel);
+      const down=Math.max(tip,tune,me.warm,kneel);
+      const playing=span(t,20.9,21.5,40.44,40.8)+span(t,53.27,53.9,72.7,73)+span(t,83.8,84.4,115.7,116.36);
+      const fingers=span(t,21.4,22.3,24,24.9)+span(t,57,58,59.1,60)+span(t,92,93,94.7,95.5)+span(t,110,111,112,113);
+      const fire=span(t,25,26.2,27.7,29)+span(t,60.1,61,62,63.4)+span(t,86,87,88,89.3);
+      const absent=span(t,29.3,30.2,31.7,32.7)+span(t,89.6,90.4,91,92)+span(t,104.8,105.6,106.7,107.5);
+      const lift=hit && hit[1]>=.75 ? span(pulse-hit[0],.02,.29,.45,.95) : 0;
+      if(clock-cursor.last>=9){
+        yaw+=d*(.36*fingers-.95*fire+.82*absent);
+        up-=.59*fingers+.39*fire+.31*absent;
+        yaw+=(s*(.22-.39*lift)-yaw)*drumming;
+        up+=(-.58+.78*lift-up)*drumming;
+      }
       // Her glance sets off a little ahead of each instrument change.
       const glance=span(t,40.86,41.49,41.76,42.15)+span(t,50.94,51.54,52.17,53.28);
       yaw+=(d*.65-yaw)*glance;
@@ -376,7 +403,9 @@ export async function alive(c, base, yaw0) {
       if((next-=dt)<0){blink=.13;next=2.8+Math.random()*3.4;}
       blink-=dt;
       lips(audible && me.play===1 ? pulse:null,mouth);
-      draw(look.x,look.y,!still && (blink>0 || ear>.67),mouth[0],mouth[1],span(t,75.38,76.61,82,83.5)+tune*span(phrase,9.98,10.34,10.6,11.1),quiet);
+      const slowBlink=span(t,27.35,27.49,27.6,27.79)+span(t,58.8,58.93,59,59.21)+span(t,90.9,91.04,91.13,91.35);
+      const smile=playing*(.63-.48*absent)+drumming*(.74+.25*lift);
+      draw(look.x,look.y,!still && (blink>0 || ear>.67),mouth[0],mouth[1],smile+span(t,75.38,76.61,82,83.5)+tune*span(phrase,9.98,10.34,10.6,11.1),Math.max(quiet,slowBlink*1.25),playing+drumming);
       for(const m of faces)m.map=face;
     },
     end() { if(watch)delete window.evening; removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); for (const m of faces) m.map = open; face.dispose(); c.sella.lit = herLight; layDown(false); laid.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); branch.dispose(); bark.dispose(); lights.end(); banjo.end(); things.dispose(); flames.geometry.dispose(); flames.material.dispose(); },
