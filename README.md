@@ -113,7 +113,11 @@ A drawing order costs a phone more than the points it covers, so everything here
 - `core/view/own-lamps.js`: a level never adds a `PointLight`. With one lamp more every drawing program is made anew, and the picture stands still. It says `ownLamp(colour, metres)` and gets one of the lamps that always shine.
 - While the boss goes into its next part, the far land is drawn every 2nd picture, because the sky changes with it.
 - Mirror and shadows: every 4th picture each, never in the same one.
+- `quiet()` in `core/view/screen.js`: three.js sends some things to the graphics chip again and again although nothing changed (settings of pictures, colours, places of lamps, matrices). On phones those repeats are left out: a fifth of all orders. It remembers what it last sent, so nobody else may talk to the chip around it.
+- The hour of the day, the haze and the lamps (`light()` in `view.js`) move on in every 3rd picture, and a lamp that is out stands at the camera, because each change goes to about 20 drawing programs.
+- An arrow is one mesh and one line (`arrow.js`), not 14 meshes: a boss has a dozen of them in it.
 - The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30 as the very last resort, because an iPhone with little to do slows itself down and then stays slow. It tries 60 again after 5 s, and later each time it fails.
+- The proof is a real phone: the game's address with `?speed` (`core/speedtest.js`), one screenshot after 3 minutes. `?speed=parts` shows what each part of a picture costs. The timings of a computer say nothing about it.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
 ## The icon on a phone's home screen

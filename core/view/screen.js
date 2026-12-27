@@ -15,6 +15,18 @@ let skip = false; T.Object3D.prototype.updateMatrixWorld = function (force) {
 // A surface used on single things, on crowds and on people in turn made three.js look up its drawing program again each time, about 30 times a picture. So each of these uses has its own copy, which reads everything from the surface itself.
 let ids = 1e8; const uses = new WeakMap(), useOf = o => (o.isInstancedMesh ? o.instanceColor ? 2 : 1 : 0) + (o.isSkinnedMesh ? 3 : 0);
 function apart(r) { const draw = r.renderBufferDirect; r.renderBufferDirect = (camera, scene, geometry, m, o, group) => { let l = uses.get(m), k = useOf(o); if (!l) uses.set(m, l = {[k]: m}); draw.call(r, camera, scene, geometry, l[k] ||= Object.create(m, {id: {value: ids++}}), o, group); }; }
+// Phones: what the graphics chip knows already isn't said again. In Safari each call goes to another program, which slows down with the phone: of 1566 calls in a picture about 500 only repeated something (upload settings, shadow matrices, colours that moved by less than anyone can see).
+// Everything compares with what was really sent last, so small steps never add up to a visible one.
+function quiet(gl) {
+  const same = (a, b, n, e) => { for (let i = 0; i < n; i++) if (!(Math.abs(a[i] - b[i]) <= e)) return false; return true; }, own = name => gl[name].bind(gl);
+  const pixel = own('pixelStorei'), stored = new Map(); gl.pixelStorei = (k, v) => { if (stored.get(k) !== v) { stored.set(k, v); pixel(k, v); } };
+  const unit = own('activeTexture'), bind = own('bindTexture'), set = own('texParameteri'), bound = new Map(), known = new WeakMap(); let at = gl.TEXTURE0; // WebGL begins there
+  gl.activeTexture = u => { at = u; unit(u); }; gl.bindTexture = (kind, t) => { bound.set(at * 1e5 + kind, t); bind(kind, t); };
+  gl.texParameteri = (kind, k, v) => { const t = bound.get(at * 1e5 + kind); if (t) { let l = known.get(t); if (!l) known.set(t, l = new Map()); if (l.get(k) === v) return; l.set(k, v); } set(kind, k, v); };
+  gl.canvas.addEventListener('webglcontextlost', () => { stored.clear(); bound.clear(); at = gl.TEXTURE0; }); // a chip that starts anew knows nothing
+  const three = own('uniform3f'), v3 = new WeakMap(), now = [0, 0, 0]; gl.uniform3f = (p, x, y, z) => { if (p) { now[0] = x; now[1] = y; now[2] = z; const l = v3.get(p); if (!l) v3.set(p, [x, y, z]); else { if (same(l, now, 3, 2e-4)) return; l[0] = x; l[1] = y; l[2] = z; } } three(p, x, y, z); };
+  const m4 = own('uniformMatrix4fv'), mats = new WeakMap(); gl.uniformMatrix4fv = (p, turn, a, ...more) => { if (p && !more.length) { const l = mats.get(p); if (!l || l.length !== a.length) mats.set(p, Float32Array.from(a)); else { if (same(l, a, a.length, 0)) return; l.set(a); } } m4(p, turn, a, ...more); };
+}
 // Phones: smooth edges for a few looks at the finished picture, after Timothy Lottes' FXAA: where the brightness jumps, the colours along the edge are mixed. Four samples for each point (as on a computer) cost a phone about a quarter of a picture.
 const EDGES = `float li(vec3 c){float l=dot(c,vec3(.3,.59,.11));return sqrt(l/(1.+l));}
       vec3 smoother(vec3 m){float a=li(texture2D(t,v+px*vec2(-1.,-1.)).rgb),b=li(texture2D(t,v+px*vec2(1.,-1.)).rgb),c=li(texture2D(t,v+px*vec2(-1.,1.)).rgb),d=li(texture2D(t,v+px).rgb),e=li(m),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.03,hi*.10))return m;
@@ -23,7 +35,7 @@ const EDGES = `float li(vec3 c){float l=dot(c,vec3(.3,.59,.11));return sqrt(l/(1
 const order = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material.alphaTest > 0) - (b.material.alphaTest > 0) || (a.material.alphaTest > 0 ? a.z - b.z : a.material.id - b.material.id || a.z - b.z) || a.id - b.id;
 export class Screen {
   constructor(renderer) {
-    this.r = renderer; this.samples = 4; apart(renderer); if (PHONE) renderer.setOpaqueSort(order); const half = {type: T.HalfFloatType, depthBuffer: false};
+    this.r = renderer; this.samples = 4; apart(renderer); if (PHONE) { renderer.setOpaqueSort(order); quiet(renderer.getContext()); } const half = {type: T.HalfFloatType, depthBuffer: false};
     this.main = new T.WebGLRenderTarget(4, 4, {type: T.HalfFloatType, samples: this.samples}); this.main.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
     this.a = new T.WebGLRenderTarget(4, 4, half); this.b = new T.WebGLRenderTarget(4, 4, half); this.c = new T.WebGLRenderTarget(4, 4, half); this.d = new T.WebGLRenderTarget(4, 4, half);
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new T.Mesh(new T.BufferGeometry()); this.quad.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad.geometry.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); this.quad.frustumCulled = false; this.scene = new T.Scene(); this.scene.add(this.quad);
