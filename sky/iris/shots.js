@@ -4,16 +4,21 @@ import {playMotion} from './motion.js'
 import {bolt} from './bolt.js'
 window.KEEP=true
 export const look={shade:'real',tone:'neutral',exposure:.92,sky:['#649dc7','#76c5dc','#ffdfb4'],clouds:.32,cloudColor:'#ffefd2',
- sun:{dir:[-.56,.78,.36],color:'#ffe1ad',power:3.64},fill:{sky:'#d5faff',ground:'#f7c4d5',power:1.04},envPower:.5,
+ sun:{dir:[-.56,.78,.36],color:'#ffe1ad',power:3.64},fill:{sky:'#d9deff',ground:'#e2b9f1',power:1.04},envPower:.5,
  fog:{color:'#95c6d9',near:28,far:113},bloom:{threshold:.9,strength:.26,radius:.4},
- aaa:{contact:.72,curve:{vignette:.64,saturation:.92},air:{strength:.28},water:{brightness:.96,ripple:.78}}}
-const water={kind:'still',y:-.5,area:[-20,1.3,29,9],deep:'#61879e',tint:'#eff6ff',rough:.093,film:.162,mirror:.41}
+ aaa:{figures:1.0,contact:.72,curve:{vignette:.64,saturation:.975},air:{strength:.28},water:{brightness:.96,ripple:.78}}}
+const water={kind:'still',y:-.5,area:[-20,1.3,55,17],deep:'#61879e',tint:'#eff6ff',rough:.093,film:.162,mirror:.41}
 const model=(m,x,y,z,s=1,ry=0)=>({m:'own/'+m,at:[x,y,z],s,ry})
 const iris=(m,...p)=>model('iris-'+m,...p)
 // Desaturate only broad surfaces. The active arrow and the flowers keep their colour.
 function morning(ctx){
  blue(ctx)
  ctx.scene.traverse(o=>{
+  // Keep the subpixel quills warm even where the tapered thread self-shadows.
+  if(o.parent?.name.startsWith('cloak')&&/^silk thread/.test(o.material?.name)){
+   o.material=new ctx.T.MeshStandardMaterial({name:'gilt quill',color:0xf2bc68,emissive:0x9c6e37,metalness:.15,roughness:.72})
+   o.castShadow=false;o.receiveShadow=false
+  }
   const m=o.material
   if(!o.isMesh||!m?.color||m.userData.morning)return
   if(/^linen pearl/.test(m.name))m.name="ivory pearl"
@@ -27,11 +32,11 @@ const arrive={camera:{pos:[-8,2.14,1.26],look:[7,1.49,2.61],fov:36},shadow:19,
  items:[
   iris('bell',1.31,-.07,-4.08,1.22,-1.47),
   iris('orchids',-1.6,.093,-1.61,.78,-1.62),iris('orchids',-.61,.024,-1.54,.8,-1.2),
-  iris('orchids',3.32,.05,-2.16,.47,-1.57),iris('orchids',-1.44,.031,2.01,.57,-1.51),
+  iris('orchids',3.32,.05,-2.16,.47,-1.57),iris('orchids',-1.44,.42,2.01,.57,-1.51),
   iris('house',24,4.42,-3.08,.76,-1.2),iris('bell',24,4.52,-4.47,.78,-1.46),
   iris('bell',16,2.27,15.46,1.13,-1.4),iris('belfry',17,2.06,13.74,.62,-1.65),
   iris('house',11,-.18,11.67,.99,-1.27),iris('bell',8,-.25,12.41,1.09,-1.58),
-  iris('orchids',7,.1,8.35,1.03,-1.37),iris('orchids',5,.06,8.63,.88,-1.82),
+  iris('orchids',7,.38,8.35,1.03,-1.37),iris('orchids',5,.41,8.63,.88,-1.82),
   {...iris('eagle',24,7.77,3.82,.356,-2.14),rz:.13},
  ],
  canals:[water],
@@ -45,7 +50,9 @@ const arrive={camera:{pos:[-8,2.14,1.26],look:[7,1.49,2.61],fov:36},shadow:19,
       o.material=o.material.clone();o.material.emissive.set('#ffdab0');o.material.emissiveIntensity=.6;o.receiveShadow=false
     }
   })
-  valley(ctx,true);vista(ctx);bank(ctx,5,.77,-2.3,7,4.47,6,.12,.43).rotation.y=-1.52
+  valley(ctx,true);vista(ctx);bank(ctx,2.77,.93,-.7,5.64,4.11,5,.06,.12).rotation.y=-1.52
+  const shade=bank(ctx,3.8,1.56,-.88,5.74,2.94,4,.09,.13)
+  shade.rotation.y=-1.54;shade.renderOrder=1037
   for(const [x,y,z,w,h] of [[37,2,-16,28,21],[58,7,37,23,10],[45,-4.41,4.87,72,13],[27,-.82,7.63,9.78,2.4],[32,.19,4.31,7.6,2.64],[12,0,-6,10,7],[17,0,-10,12,8],[24,-3,19,17,9],[9,-1,-5,9,5]]){
     bank(ctx,x,y,z,w,h,4,.2).rotation.y=-Math.PI/2
   }
@@ -55,6 +62,12 @@ const arrive={camera:{pos:[-8,2.14,1.26],look:[7,1.49,2.61],fov:36},shadow:19,
   bank(ctx,21.5,4.32,-3.57,5.34,1.37,2,.19,.85).rotation.y=-1.52
   bank(ctx,46,3.8,15.52,8.65,2.7,3,.46,.91).rotation.y=-1.52
   falls(ctx,45.68,3.29,15.87,1.05,9,-1.52)
+  for(const [x,z,r] of [[22,6.83,6.12],[19,8.51,4.97],[21,3.8,3.7]]){
+   const c=bank(ctx,x,.084,z,r,1.49,Math.floor(r),.22,.64)
+   c.rotation.y=-1.57;c.renderOrder=1011
+  }
+  const bend=bank(ctx,28,.013,6.46,15,2.38,4,.26,.81)
+  bend.rotation.y=-1.24;bend.renderOrder=998
   const beam=shafts(ctx,0,9,0,.49,.112)
   beam.rotation.order='YXZ';beam.rotation.y=-1.57;beam.position.set(13,1.29,.34)
   const drop=lenses(ctx)
@@ -106,13 +119,6 @@ function sky(ctx,hills){
 }
 function lane(ctx,press){
  ctx.groundCloud=shore(ctx,-20,20,-.93,5.25,press)
- for(const [x,z,r] of press){
-  if(x<=1.2)for(const s of [-1,1])bank(ctx,x+s*.73*r,.052,z+.26*r,.83*r,.38*r,2,.07,1)
-  if(x<0&&r>.36&&r<.6){
-    const puff=bank(ctx,x-.084,.063,z+.34,.64,.27,3,.064,.85)
-    puff.renderOrder=1066
-  }
- }
 }
 const side={camera:{pos:[0,3.8,18.3],look:[0,2.77,0],fov:34},shadow:18,canals:[{...water,area:[-30,.75,30,11],y:-.41}]}
 const hit=[3.78,4.26,.36],start=[-3.63,3.1,.12]
@@ -131,7 +137,7 @@ const play={...side,still:2.56,items:[
  extra(ctx){
   sky(ctx,group);shafts(ctx,-8,12,-9,.42,.118);shafts(ctx,-9,12,-9,.45,.05)
   bank(ctx,-7.8,10.18,-8,10.7,3.45,5,.18,.83)
-  lane(ctx,[[-5.78,.09,.43,.14,1.14],[-6.59,.05,.29,.11,1.45],[.79,.44,1.15,.22,.54],[-9.8,-.9,2.26,.4,.74]])
+  lane(ctx,[[-5.78,.09,.43,.14,1.14],[-6.45,.05,.29,.11,1.11],[.79,.44,1.15,.16,.23],[-9.8,-.9,2.26,.4,.74]])
   playMotion(ctx)
  }}
 const high=[hill(-24,4.34,-25,1.27),hill(31,11,-30,.94,false)]
@@ -143,7 +149,7 @@ const boss={...side,camera:{pos:[0,3.39,20.72],look:[0,3.31,0],fov:35.4},
  lamps:[{at:[-.57,6.67,1.34],color:"#8deaff",power:19,reach:7},{at:[3.12,5.89,1.31],color:'#ff9d33',power:6,reach:3}],
  extra(ctx){
   sky(ctx,high);valley(ctx,false)
-  lane(ctx,[[-7.55,.22,.47,.14,.6],[-8.23,.17,.26,.1,1.4],[2.32,-.19,1.26,.32,.38],[4.28,-1.1,1.3,.36,.38]])
+  lane(ctx,[[-7.55,.22,.47,.14,.6],[-8.23,.17,.26,.1,1.4],[4.44,-.68,1.52,.23,.22]])
   shafts(ctx,-6,14,-10,.43,.144)
   for(const [x,y,z,w] of [[1.45,1.14,.11,3.87],[.43,1.22,.21,1.53],[1.31,1.36,.74,1.34],[4.12,.33,-.27,2.02]])bank(ctx,x,y,z,w,w*.36,4,.09,1)
   sparkle(ctx,[1.43,1.29,.86],1.22,"#ffaf48",.73)

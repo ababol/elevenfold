@@ -54,7 +54,10 @@ function rain(ctx,eagle,giant){
   fragmentShader:`varying vec3 N,E;void main(){
    vec3 n=normalize(N);float l=abs(dot(n,normalize(E)));
    vec3 c=mix(vec3(.067,.234,.41),vec3(.39,.89,1.24),pow(1.-l,2.));
-   c+=vec3(3.14,1.67,.24)*smoothstep(.48,.95,l)+vec3(1.7)*pow(max(0.,dot(n,normalize(vec3(-.43,.67,.67)))),16.);
+   // Amber bodies with a single sun glint. Broad white highlights would
+   // turn a thousand separate reflections into one sheet of bloom.
+   c=mix(c,vec3(1.01,.432,.071),smoothstep(.31,.78,l));
+   c+=vec3(.29,.176,.059)*smoothstep(.81,1.,l)+vec3(1.13,.91,.52)*pow(max(0.,dot(n,normalize(vec3(-.43,.67,.67)))),31.);
    gl_FragColor=vec4(c,1.);}`})
  const obj=ctx.add(new T.InstancedMesh(new T.SphereGeometry(1,8,6),mat,beads.length))
  obj.frustumCulled=false;obj.castShadow=false;obj.visible=false
@@ -77,7 +80,7 @@ function rain(ctx,eagle,giant){
     if(life===0)continue
     pos.lerp(goal,form)
    }
-   const size=p.s*burst*life*(.83-.02*form)
+   const size=p.s*burst*life*(.73+.08*form)
    obj.setMatrixAt(count++,M.makeScale(size,size*(1.12+.66*burst-.54*form),size).setPosition(pos))
   }
   obj.count=count;obj.instanceMatrix.needsUpdate=true
@@ -155,8 +158,11 @@ export function duel(ctx){
  c=c*.23+vec3(.73,.154,.006)*(.44+.61*f)+vec3(5.,3.45,1.32)*(1.-smoothstep(.45,.5,disc))+
    vec3(1.38,.65,.14)*(ring+.6*exp(-5.*disc));
  gl_FragColor=vec4(c,1.);`)
- const returnRay=bridge(ctx,[-3.33,4.19,.48],[5.53,3.52,-.39],.035,.57)
+ const returnRay=bridge(ctx,[-3.33,4.19,.48],[5.53,3.05,-.39],.035,.57)
+ const scatter=scene.children.map(m=>m.material?.uniforms?.scatter).filter(Boolean)
  stage.tick=t=>{
+  const split=S(3.43,4.14,t)*(1-S(4.55,5.28,t))
+  for(const s of scatter)s.value=split
   const open=S(.41,1.91,t),morph=S(1.18,2.18,t),evap=S(3.52,4.54,t),gather=S(4.58,5.96,t)
   const draw=S(5.52,6.99,t),loose=S(7.03,7.36,t),recoil=S(8.43,8.87,t)*(1-S(8.89,9.91,t))
   showKing(1-morph);showBird(morph*(1-evap));showGiant(gather)
@@ -189,15 +195,16 @@ export function duel(ctx){
   giant.getObjectByName('chin').rotation.x=.094*Math.sin(t*2.21)
   const tension=draw-loose
   const grip=arm(giant,'L',V(-2.08,-1.34+.42*tension,2.38),V(-2.48,1.26,1.65))
-  const nock=arm(giant,'R',V(-3.08+1.91*tension+5.33*loose, .075-2.21*loose+.16*tension,1.83),V(-3.31+1.01*loose,.57+.6*loose,1.67))
-  const target=giant.getObjectByName('clasp').localToWorld(V(.23,-.27,1.2))
+  const snap=4*loose*(1-loose)
+  const nock=arm(giant,'R',V(-3.08+1.18*tension+5.33*loose,.075-2.21*loose-.515*tension+.17*snap,1.83),V(-3.31+1.01*loose,.48+.69*loose-.34*tension+1.22*snap,1.67))
+  const target=giant.getObjectByName('clasp').localToWorld(V(.23,-1.41,1.2))
   heart.position.copy(target);heart.scale.setScalar(.796*gather*(1+recoil*.22));heart.visible=gather>.02
   flare.position.copy(target).z+=.85;flash(flare,gather*(.45+.93*recoil))
   aura.position.copy(target).z+=1.13;aura.intensity=gather*(4+12*recoil)
   bow(grip,nock.lerp(grip.clone().add(V(2.06,.31,0)),loose),S(5.14,6.11,t)*(1-.26*loose),.15+.095*tension,tension)
   drawLight.position.copy(grip).z+=.67;flash(drawLight,tension)
   const k=S(7.01,7.13,t)*(1-S(7.21,7.59,t))
-  strike(k);flash(spark,k);hitLamp.intensity=42*k;mist.hot.set(.52,.57,3.1*k)
+  ctx.groundCloud.flash.set(-9.44,.15,k*2.7);strike(k);flash(spark,k);hitLamp.intensity=42*k;mist.hot.set(.52,.57,3.1*k)
   mist.fade.value=S(7.02,7.31,t)*(1-S(7.42,8.88,t))
   mist.position.y=.12+.62*S(7.08,8.38,t)
   currents.forEach(push=>push(t))
@@ -205,6 +212,8 @@ export function duel(ctx){
   flash(burst,Math.sin(evap*Math.PI)*.78+.38*Math.sin(morph*Math.PI))
   stream(gather);beads(t)
   ctx.groundCloud.lift(S(4.7,5.64,t))
+  ctx.groundCloud.lift(morph,2);ctx.groundCloud.lift(morph,3)
+  ctx.groundCloud.lift(S(4.79,5.83,t),1)
   const climb=S(4.49,6.82,t)
   path.fx.amount.value=S(3.93,5.36,t)
   hero.a.root.position.copy(path(.508*climb,.18*climb))

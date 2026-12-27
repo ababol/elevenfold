@@ -28,6 +28,8 @@ export function rainLight(kind){
     float line=exp(-streak*14.)*smoothstep(.0,.13,down)*(1.-smoothstep(.15,.83,down));
     float bead=exp(-length(vec2(streak*6.,(down-.13)*104.)));
     float core=exp(-.173*pow(abs(g.x-5.3),2.));
+    float mantle=smoothstep(1.38,4.52,g.y);
+    float breast=exp(-.073*pow(abs(g.x-5.56),2.))*mantle;
     float light=dot(outgoingLight,vec3(.29,.57,.14));
     vec3 pearl=mix(vec3(.075,.56,.766),vec3(.96,.313,.248),smoothstep(.22,.96,fold*.68+.51*core));
     vec3 rain=mix(pearl,vec3(1.64,.96,.44),.04+.68*core);
@@ -35,12 +37,14 @@ export function rainLight(kind){
     rain+=mix(vec3(.33,1.,1.42),vec3(1.6,.91,.29),core)*edge;
     rain+=vec3(1.21,.93,.49)*(line+4.*bead);
     ${kind===3?`
-    outgoingLight=mix(outgoingLight,rain,.28+.26*edge)+vec3(.164,.066,.023);
+    outgoingLight=mix(outgoingLight,rain,.28+.26*edge)+vec3(.164,.066,.023)+vec3(.22,.123,.047)*breast;
     diffuseColor.a=.91+.07*edge;`:kind===1?`
-    outgoingLight=rain*.81+vec3(.12,.06,.05);
-    diffuseColor.a=(.14+.26*fold+.39*edge+.41*line)*smoothstep(.76,5.4,g.y);`:`
-    outgoingLight=rain;
+    outgoingLight=rain*.81+vec3(.12,.06,.05)+vec3(.54,.32,.14)*breast;
+    diffuseColor.a=(.14+.26*fold+.39*edge+.41*line)*smoothstep(.76,5.4,g.y)+.41*breast;`:`
+    rain=mix(rain,vec3(1.25,.78,.42)*(.39+.46*light+.28*fold),.55*mantle);
+    outgoingLight=rain+vec3(.39,.21,.076)*breast;
     diffuseColor.a=taper*(.27+.49*fold+.26*edge)+(.84*line+bead)*smoothstep(.1,1.3,g.y);
+    diffuseColor.a=mix(diffuseColor.a,.99,.97*mantle);
     if(diffuseColor.a<.025)discard;`}
  `
 }

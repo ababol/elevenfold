@@ -1,11 +1,11 @@
-**Iris, The Rain Gardens — final revision complete.**
+**Iris now uses the island clouds for the entire walking surface.** Four ground iterations completed, with glowing footholds, drifting ankle mist and frayed edges over the canal.
 
 [Arrival](pitches/iris/arrive.jpg) · [Play](pitches/iris/play.jpg) · [Zeus](pitches/iris/boss.jpg) · [Eagle](pitches/iris/eagle.jpg) · [Wrath](pitches/iris/wrath.jpg)  
-[Play film, 6s](pitches/iris/play.mp4) · [Wrath film, 10s](pitches/iris/wrath.mp4) · [Design](pitches/iris/pitch.json)
+[Play film](pitches/iris/play.mp4) · [Wrath film](pitches/iris/wrath.mp4)
 
-The ground now flows in broad, soft billows. Zeus dissolves into golden rain, and the eagle has a hooked profile with sunlight passing through its wings.
+Zeus has a denser sunlit chest, a lowered drawing arm and clean feather shafts. The eagle is preserved.
 
-All five stills are 1600 × 900. Mean brightness ranges from 162 to 167. Both films stay within target.
+All five stills and 480 film frames passed. Brightness 159.5–171.3, upper saturation 61.6–77.2, `figures` 1.0.
 
-**Strongest** — the eagle, rainbow bridges and sun-rain transformation.  
-**Remaining weakness** — the foreground clouds are smoother than the distant clouds. I would refine that transition next.
+[Reusable ground](pitches/iris/ground.js) · [Nine-line guide](pitches/iris/GROUND.md)  
+The remaining check is performance on an actual iPhone.
