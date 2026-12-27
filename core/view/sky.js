@@ -1,7 +1,7 @@
 // The sky over the garden: colours for the hour, clouds, sun, moon, stars, and the light that things mirror.
 import * as T from 'three';
 import * as AREAS from './areas.js';
-import {PHONE} from './mat.js';
+import {FINE, probes, PHONE} from './mat.js';
 import {softLight} from './lean.js';
 const C = h => new T.Color(h);
 // top, middle, horizon, cloud, sun colour, sun strength, light from above, light from below, strength of both, mist, exposure
@@ -28,23 +28,121 @@ export function makeSky(renderer, shared) {
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
     fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red;${SKY_GLSL}
     void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);float s=max(dot(q,sunD),0.);if(flat_<.5){${AREAS.DISC || 'c+=sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);'} ${AREAS.DISC ? '' : redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
+  if (FINE) {
+    Object.assign(u,{park:probes.park, sunset:probes.sunset, sky:probes.sky, nightMap:probes.night,
+      weights:{value:new T.Vector3()}, uFine:shared.uFine, uEmber:shared.uEmber});
+    mat.fragmentShader='uniform float uFine,uEmber;\n'+mat.fragmentShader
+      .replace('if(detail>.5&&night>.01)',`
+  // The warm band stays above the silhouette as the sun drops below the hills.
+  if(uEmber>.001){
+    float horizon=pow(smoothstep(.063,.213,y+.13*(f-.5)+.058*q.x),.71);
+    vec3 afterglow=mix(vec3(2.36,.71,.135),vec3(.12,.046,.265),horizon);
+    afterglow+=vec3(.94,.16,.048)*(1.-horizon)*(.2+.8*s)*(.45+.8*k);
+    // The last rays catch the lower edges of long, thin clouds.
+    float strata=fb(vec2(p.x*3.2,p.y*6.4)+f*.8);
+    float cirrus=smoothstep(.43,.67,strata);
+    afterglow=mix(afterglow,vec3(.48,.096,.244),cirrus*.72);
+    afterglow+=vec3(.86,.194,.11)*cirrus*(1.-cirrus)*2.;
+    afterglow+=vec3(.39,.056,.11)*smoothstep(.2,.8,f);
+    c=mix(c,afterglow,uEmber*.94*uFine);
+  }
+      if(detail>.5&&night>.01)`)
+      .replace('step(.9955,r)','step(mix(.9955,.989,uFine),r)')
+      .replace('void main()',`
+    uniform sampler2D park,sunset,nightMap,sky;
+    uniform vec3 weights;
+    vec3 hdr(sampler2D image, vec3 ray, float elevation){
+      // Rotate the photograph's bright lobe onto the visible disc in both axes.
+      vec3 right=normalize(cross(sunD,vec3(0,1,0)));
+      float x=dot(ray,sunD), y=dot(ray,cross(right,sunD)), z=dot(ray,right);
+      vec2 uv=vec2(.6+atan(z,x*cos(elevation)-y*sin(elevation))*.159155,
+        .5-asin(clamp(x*sin(elevation)+y*cos(elevation),-1.,1.))*.31831);
+      vec4 e=texture2D(image,uv);
+      return e.rgb*(255./256.)*exp2(e.a*255.-128.);
+    }
+    void main()`)
+      .replace('float s=max(dot(q,sunD),0.);if(flat_',`
+      if(uFine>0. && flat_<.5){
+        float lunar=max(0.,dot(q,sunD));
+        c*=1.-night*.21*uFine;
+        c+=uFine*(weights.z*vec3(2.6,.89,.16)*pow(lunar,30.)*(1.-night)
+           +night*vec3(.11,.23,.48)*(pow(lunar,55.)+.9*pow(lunar,290.)));
+      }
+      float s=max(dot(q,sunD),0.);if(flat_`)
+      .replace('gl_FragColor=vec4(c,1.);',`
+      if(flat_>.5 && uFine>0.){
+      vec3 photo=mix(hdr(park,q,.184)*vec3(1.43,1.38,1.53),hdr(sky,q,.846)*1.35,weights.z);
+      photo=mix(photo,hdr(sunset,q,.061)*vec3(.44,.25,.36),weights.x);
+      photo=mix(photo,hdr(nightMap,q,.1)*vec3(.38,.75,1.55),weights.y);
+      vec3 tint=mix(ground,mix(low,mid,smoothstep(.0,.45,q.y)),smoothstep(-.25,.04,q.y));
+        c=mix(c,photo*(.65+.55*sqrt(tint))+tint*.15,uFine);
+      }
+      gl_FragColor=vec4(c,1.);`);
+  }
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its clouds are worked out */ mesh.frustumCulled = false;
   const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = ''; const soft = PHONE ? softLight(renderer) : null;
   // now.dir: where the sun or moon stands in the picture. now.light: where its light comes from; the same side and height, but always a little from the front, or everything you see would lie in its own shadow.
   const now = {light: new T.Vector3(0, 1, 0), hemi: [C('#fff'), C('#fff')], power: 1, sun: C('#fff'), strength: 1, fog: C('#fff'), exposure: 1, dir: u.sunD.value, night: 0}, q = C('#fff');
+  const palette = new T.Color(), keyLight = new T.Vector3();
   // k: {dusk, night} from 0 to 1. path: {sun, moon, wide}: how far each is on its way from the east (0, right) to the west (1, left); without it both stand still, as on the title screen.
   function hour({dusk = 0, night = 0, mood = {}, path = null}) {
-    const part = KEYS.map(k => [MOODS[k], (mood[k] || 0) * (1 - night * (k === 'winter' ? 0.7 : 0.9)) * (1 - dusk * (k === 'night' ? 0 : 0.45))]).filter(p => p[1] > 0.002);
-    const mix = (i, to) => { to.set(HOURS.day[i]).lerp(q.set(HOURS.dusk[i]), dusk).lerp(q.set(HOURS.night[i]), night); for (const [m, w] of part) to.lerp(q.set(m[i]), w); return to; }, num = i => part.reduce((v, [m, w]) => T.MathUtils.lerp(v, m[i], w), T.MathUtils.lerp(T.MathUtils.lerp(HOURS.day[i], HOURS.dusk[i], dusk), HOURS.night[i], night));
+    const fine = shared.uFine.value;
+    const part = KEYS.map(k => [MOODS[k], (mood[k] || 0) * (1 - night * (k === 'winter' ? 0.7 : 0.9)) * (1 - dusk * (k === 'night' ? 0 : 0.45)), fine && AREAS.EVENING[k]]).filter(p => p[1] > 0.002);
+    const mix = (i, to) => { to.set(HOURS.day[i]).lerp(q.set(HOURS.dusk[i]), dusk).lerp(q.set(HOURS.night[i]), night); for (const [m, w, evening] of part) {
+        q.set(m[i]);
+        if(evening)q.lerp(palette.set(evening[i]),fine);
+        to.lerp(q,w);
+      }
+      return to;
+    }, num = i => part.reduce((v, [m, w, evening]) => T.MathUtils.lerp(v, evening ? T.MathUtils.lerp(m[i],evening[i],fine) : m[i], w), T.MathUtils.lerp(T.MathUtils.lerp(HOURS.day[i], HOURS.dusk[i], dusk), HOURS.night[i], night));
     mix(0, u.top.value); mix(1, u.mid.value); mix(2, u.low.value); mix(3, u.cloud.value); mix(4, now.sun); u.sunC.value.copy(now.sun); now.strength = num(5); mix(6, now.hemi[0]); mix(7, now.hemi[1]); now.power = num(8); mix(9, now.fog); now.exposure = num(10); u.night.value = now.night = night; u.ground.value.copy(now.hemi[1]).multiplyScalar(0.55 * now.power * (1 - night * 0.6));
     // the sun sinks, then the moon takes over while the light is low
     const a = night < 0.5 ? new T.Vector3(...SUN.day).lerp(new T.Vector3(...SUN.dusk), Math.max(dusk, night * 2)) : new T.Vector3(...SUN.night); if (night > 0.35 && night < 0.65) now.strength *= Math.abs(night - 0.5) / 0.15; u.sunD.value.copy(a).normalize(); now.light.copy(u.sunD.value);
     if (path) { // east and west lie at the edges of the picture, so it crosses the whole sky you see. Before it rises and after it sets it hides behind the hills.
       const moon = night >= 0.5, k = moon ? path.moon : path.sun, up = Math.sin(Math.PI * T.MathUtils.clamp(k, 0, 1)), side = Math.cos(Math.PI * T.MathUtils.clamp(k, 0, 1)), sink = moon ? (1 - night) * 2 : night * 2, turn = side * path.wide, high = 0.04 + 0.16 * up - sink * 0.12;
       u.sunD.value.set(Math.sin(turn) * Math.cos(high), Math.sin(high), -Math.cos(turn) * Math.cos(high)); now.light.set(side * (moon ? 0.6 : 0.88), (moon ? 0.5 : 0.24) + (moon ? 0.2 : 0.42) * up, 0.5).normalize(); }
+    if (fine) {
+      // The seasonal colours already enter gradually with the passage weight.
+      if(path){
+        const up = Math.sin(Math.PI*T.MathUtils.clamp(night>=.5 ? path.moon : path.sun,0,1));
+        const key=keyLight.copy(now.dir);
+        key.y=.39+.56*up;
+        now.light.lerp(key.normalize(),fine).normalize();
+        now.strength*=1+fine*(.38-.36*(mood.winter||0));
+        now.exposure*=1-.14*fine*(mood.winter||0);
+      }
+      shared.uGarden.value=mood.night||0;
+      const frost=shared.uFrost.value=(mood.winter||0)*fine;
+      now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);
+      now.hemi[0].lerp(q.set('#80baff'),frost*.86);
+      now.hemi[1].lerp(q.set('#6c99de'),frost*.8);
+      now.fog.lerp(q.set('#9ebce6'),frost*(1-night)*.82);
+      now.strength*=1+.34*frost*(1-night);
+      const ember=shared.uEmber.value=T.MathUtils.smoothstep(dusk,.64,1)*(1-T.MathUtils.smoothstep(night,.5,.92))*
+        (1-Math.max(mood.night||0,mood.winter||0))*fine;
+      now.hemi[0].lerp(q.set('#879eee'),ember);
+      now.hemi[1].lerp(q.set('#554366'),ember);
+      now.fog.lerp(q.set('#ab7299'),ember*.85);
+      now.sun.lerp(q.set('#ff9351'),ember*.92);
+      now.power*=1-.24*ember; now.exposure*=1-.12*ember;
+      u.sunC.value.copy(now.sun);
+      u.weights.value.set(dusk,Math.max(night,(mood.night||0)*.49),frost);
+      now.exposure*=1+fine*(.14+night*.17-.16*dusk*(1-night));
+      if(path){
+        // Moonlight picks out the crowns. Keep the sky bounce off the hill
+        // and glasshouse low, including when the reflection probe refreshes.
+        const openNight = night * (1-Math.max(mood.night||0,mood.winter||0));
+        now.strength*=1-.24*openNight;
+        now.power*=1-.15*openNight;
+        // Compensate for the lean ground and cooler indirect light.
+        now.hemi[0].lerp(q.set('#8dcdff'),frost*.55);
+        now.power*=1+fine*(.36*frost+.06*shared.uGarden.value);
+        now.exposure*=1+fine*(.10*frost+.036*shared.uGarden.value-.10*T.MathUtils.smoothstep(night,.55,1));
+      }
+    } else if (FINE) shared.uEmber.value=shared.uGarden.value=shared.uFrost.value=0;
     return now;
   }
-  let madeAt = 0; function mirror(scene, own, first) { const c16 = c => { const h = c.getHexString(); return h[0] + h[2] + h[4]; }, key = own ?? [now.night.toFixed(1), c16(u.low.value), c16(u.mid.value)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: walking from one land into the next changes the sky all the time, and each new light stops the picture */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256}); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); } soft?.(env); scene.environment = env.texture; }
+  let madeAt = 0; function mirror(scene, own, first) { const c16 = c => { const h = c.getHexString(); return h[0] + h[2] + h[4]; }, key = own ?? (shared.uFine.value ? shared.uFine.value.toFixed(1)+'/' : '') + [now.night.toFixed(1), c16(u.low.value), c16(u.mid.value)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: walking from one land into the next changes the sky all the time, and each new light stops the picture */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256}); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); } soft?.(env); scene.environment = env.texture; }
   // The new light is copied into the picture everything already uses. A new picture made every surface in the game look up its shader again: a stop of about 50 ms, many times in every dawn, dusk and change of land.
   const paste = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false, uniforms: {from: {value: null}}, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D from;void main(){gl_FragColor=texelFetch(from,ivec2(gl_FragCoord.xy),0);}'})), flatEye = new T.Camera(), ps = new T.Scene(); paste.frustumCulled = false; ps.add(paste);
   function refill(texture) { const to = renderer.getRenderTarget(); paste.material.uniforms.from.value = texture; renderer.setRenderTarget(env); renderer.render(ps, flatEye); renderer.setRenderTarget(to); }

@@ -1,0 +1,19 @@
+pictures: out/spots17-title.jpg out/spots17-dusk.jpg out/spots17-garden.jpg out/spots17-snow.jpg out/spots17-night.jpg
+# Round 17: clean your own scenes at full size
+
+The structure of round 16 is right: at 2880 wide boss, portal and forest@0 are main's picture, and in town, forest@2 and flood only the flags and their mirror images differ. **Keep that exactly** (uFine 0 stays main's). Arnaud chose your look for title, dusk, night garden and snow, so mood, sky, lamps and colours there stay. This round only takes away what looks broken when one sees it at full size. Pictures: today left, the mix right, cut from the 2880 wide pictures (spots17-night: your night4 film, one picture a second).
+
+1. **Title, Sella (worst)**: hair, blouse, scarf and trousers carry a regular pattern of bumps, like knitted wool. Hair must be smooth hair, cloth smooth cloth, as today. Take the fine structure off all people at uFine 1, or make it so faint that nobody sees it at this size. Also the light grey-blue strips down trousers and boots: hard bands; let the moonlight end softly. Dark boots and trousers stay dark.
+2. **The same pattern on large faces**: a grid of dots on the hill of the night garden, traces on the snow slope and bank. Soft and even as today, no regular repeat to be seen. Look for it on every large face in all four scenes.
+3. **Dusk, bank below the gate**: a hard dark wedge across grass and bank. Find its cause (a face of the ground, a shadow or a lamp's edge) and end the light softly. Look along the whole canal at dusk and night for more of them.
+4. **Dusk, trees**: the big trees at the back look torn, pale beige scraps on blue-grey. They stay leaves: deep green in the shade, warm light only as a soft rim on the side of the sun, neighbouring tufts close in brightness. The orange tree is grey-brown; today's is green: keep it green with a warm rim. The purple flowers on the gate's pillars and the pink bushes behind the glass keep their colours.
+5. **Night garden, trees**: dotted leaves, light specks on dark. Fewer, softer specks; the light from the mushrooms lies on whole tufts. The grass edge at the canal is nearly black: a little of the scene's blue-green in it.
+6. **Canal** (Arnaud loves its mirror images): in the night garden today's bright mirror images of the mushrooms are clear and shining, yours dull; at dusk yours are muddy, in the snow nearly gone, with grey tiles on the ice. Mirror images at least as clear as today's in all three, lily pads in the colour of the place (blue-green at night, not yellowish; not black on the ice), flowers on them as today.
+7. **Snow**: the blue shadows are too loud beside the pale snow and their edges show steps. Quieter blue, soft edges. The warm light on the slope and the sky stay.
+8. **Open night** (film, seconds 3 to 6): the glasshouse stays pale grey for about three seconds, then turns dark blue at once. Dark as at the end from the moment the night is there, coming in softly together with the rest. Also look whether the sky right of the castle shows a grid of squares, or whether that is only the film's compression.
+9. **Speed**: town at evening on the slowed phone 20 -> 22.5 ms, 182 -> 196 orders. At most 10 % above main; measure three times and give the middle one.
+
+## Proof
+Before the first change keep the present pictures as `out/big16`. After every step look at the quarters of `./look.sh big`, not at the small picture. At the end: `day`, `day phone` (as in round 16), `big` for all nine, `evening` and `walk` (also `phone`), `read phone title night4@3 garden@1 winter@1` (figures not worse than now), `film all`, `late`, `rules`, `others`, `cost`.
+Put the new pairs into `repo/aaa/shots/mix/big`, the films into `repo/aaa/shots/mix/film`. Write no files into the top folder of repo.
+**Answer point by point, 1 to 9: done, or what is still to be seen.** At most 14 lines.

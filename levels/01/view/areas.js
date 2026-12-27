@@ -20,6 +20,16 @@ const part = ([a, b, s], x) => {return smooth(a - s, a + s, x) * (1 - smooth(b -
 const g = ([a, b, s], n) => `float ${n}(float x){return smoothstep(${(a - s).toFixed(1)},${(a + s).toFixed(1)},x)*(1.-smoothstep(${(b - s).toFixed(1)},${(b + s).toFixed(1)},x));}`;
 export const AREA_GLSL = g(AREAS.flood, 'arF') + g(AREAS.night, 'arN') + g(AREAS.winter, 'arW0') + `uniform vec4 uGlobe;float arQ(float x){float d=abs(x-uGlobe.x);return 1.-smoothstep(uGlobe.y-3.,uGlobe.y+3.,d);}float arE(float v,float s){return clamp(1.-abs(v-s),0.,1.);}float arT(float x,float s){return (1.-smoothstep(86.,92.,abs(x-uGlobe.x)))*mix(arE(uGlobe.z,s),arE(uGlobe.w,s),arQ(x));}float arS(float x){return arT(x,2.);}float arA(float x){return arT(x,3.);}float arW(float x){return arW0(x)*(1.-min(1.,arS(x)+arA(x)));}` + /* the seasons of the boss fight (globe.js): uGlobe = where it begins, how far it has come, the old season, the new one */ LANDS.forest.map((r, i) => g(r, 'arG' + i)).join('') + LANDS.plain.map((r, i) => g(r, 'arL' + i)).join('') + `float arG(float x){return ${LANDS.forest.map((r, i) => `arG${i}(x)`).join('+')};}float arL(float x){return ${(LANDS.plain.map((r, i) => `arL${i}(x)`).join('+') || '0.')};}` + `float arP(float x){return ${PASSAGES.map(([, c, w]) => `step(abs(x-${c.toFixed(1)}),${(w + 0.2).toFixed(1)})`).join('+')};}` + '\n';
 // Same order as HOURS in sky.js: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure
+export const FINE = true;
+// Both sides of the glass gallery use the evening renderer, including
+// the gap between the two biome weights. Fade before the arena.
+export function gardenMix(x) {
+  return smooth(148,157,x)*(1-smooth(235,ARENA*.05,x));
+}
+export const EVENING = {
+  night: ['#090c36', '#242566', '#674b84', '#54488a', '#b6deff', 2.45, '#5968da', '#254699', 0.74, '#272365', 1.22],
+  winter: ['#5a87c2', '#98bce0', '#e9eef2', '#f4f7fa', '#fff0de', 2.7, '#b0d7ff', '#adc4e6', 1.0, '#d5e1ea', 0.98]};
+
 export const MOODS = {
   flood: ['#3a7f9e', '#7fc6cf', '#f3f4cf', '#fbf7e2', '#ffe9b0', 4.7, '#cfeee6', '#8fae86', 1.0, '#bfded0', 1.02],
   night: ['#0d1a44', '#1f3f78', '#4f7f9c', '#35528a', '#a9c4ff', 1.75, '#6c93d6', '#2c5560', 0.95, '#24506a', 1.22],
