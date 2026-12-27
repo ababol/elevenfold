@@ -26,6 +26,7 @@ let stage3 = null; // what the griffin does to the hall
 export const first = () => Promise.all([loadLand(), loadBuildings()]);
 export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); stage3.prepareChange(); return []; };
 
+const dusk = new T.Color('#543455');
 const INK = {deep: ['#430a78', '#4d0f62', '#1f0a52'], sky: ['#7d6cc4', '#a8708e', '#3a2f7c'], tint: ['#dcc2ff', '#f0bfd2', '#a894ee']}; // the canal by day, dusk and night
 export const BOSS_DEPTH = [-5.5, 5.5]; // the griffin comes nearer to the eye than the garden's boss
 // The beat of its wings runs along the road: a low roll of air with feathers in it.
@@ -106,7 +107,11 @@ export function createLevel(o) {
     },
     sky(n, L) {
       const at = i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], weigh(k, focus.x)), OPEN[i]); scene.fog.near = at(0); scene.fog.far = at(1);
-      W.dark.color.copy(n.fog).multiplyScalar(0.32); W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in INK) mixed(W.canal.uniforms[k].value, INK[k], L);
+      // Keep the shadows between the windows cool enough to see the last gold rays.
+      if (n.warm) scene.fog.color.lerp(dusk, 0.8 * n.warm);
+      // Draw the red haze through the stacks and leave the nearest books clear.
+      if (n.rise) { scene.fog.far -= 28 * n.red; scene.fog.color.lerp(n.ember, 0.24 * n.rise); }
+      W.dark.color.copy(scene.fog.color).multiplyScalar(0.32); W.air(focus.x, n, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6)); for (const k in INK) mixed(W.canal.uniforms[k].value, INK[k], L);
     },
     late() { stage3.dim(sun, sky); }, // the lamps go out for the shadow play
     // The griffin has fallen: the great book and she are both in the picture.

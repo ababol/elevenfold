@@ -1,6 +1,7 @@
 // The new areas of the garden, all in one place: where they are, their light, what grows there and their weather.
 // flood = flooded glasshouses, night = night garden, winter = frozen winter garden. Metres along the road.
 import * as T from 'three';
+export const GLASS_ROOF = true; // keep the light low as it passes the greenhouse
 const rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; // own copies: kit.js reads the materials, which read this file
 // The numbers below are the places of the long level; `moved` brings them to the shorter road of the tower defence test (null: left out).
 export const moved = x => x <= 90 ? x : x < 150 ? null : x < 197 ? x - 60 : x < 258 ? null : x < 334 ? x - 123 : x - 116;

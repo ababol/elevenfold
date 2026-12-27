@@ -1,5 +1,7 @@
 // The Last Hunt: its colours, and how light and haze change along the ride. The shared materials also ask for the areas of level 1; they are zero here.
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const SUN_GAP = 0.62; // the opening above the shop
+export const RED_ACROSS = SUN_GAP, RED_HIGH = 0.069, RED_RADIUS = 0.033; // leave a rim of sky inside the arch
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arP', 'arL'].map(n => `float ${n}(float x){return 0.;}`).join('') + '\n';
 // Colours of an hour: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure
 export const LOOK = {

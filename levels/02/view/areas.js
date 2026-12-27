@@ -1,4 +1,5 @@
 // The light of level 2. The plain is one land from end to end, so there are none of level 1's gardens here; this file says so in the words the shared view and materials ask for.
+export const RED_ACROSS = 0.742, RED_HIGH = 0.117; // in the pane to the left of the mill
 export const KEYS = ['plain'], weigh = () => 1;
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arP'].map(n => `float ${n}(float x){return 0.;}`).join('') + 'float arL(float x){return 1.;}';
 // Same order as HOURS in sky.js: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure. Bright blue over yellow wheat.
