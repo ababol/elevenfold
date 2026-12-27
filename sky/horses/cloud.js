@@ -33,10 +33,6 @@ function relief(seed,rnd){
      let a=i/33*3.48-.88,r=117-i*1.76
      puff(292+Math.cos(a)*r*1.42,200+Math.sin(a)*r*1.21,54-i*.83,62-i*1.54+R()*11,3)
    }
-   for(let i=0;i<36;i++){
-     let a=R()*3.26
-     puff(276+Math.cos(a)*139,222+Math.sin(a)*122,9,3+R()*8,1)
-   }
  }else for(let i=-5;i<=5;i++){
    let size=1-Math.abs(i)/6,r=43+size*(34+R()*46)
    puff(384+i*59,112+.81*r+R()*24,-9,r,3)
@@ -120,6 +116,10 @@ export function shafts({add,stage},x,y,z,lean=.43,strength=.19){
 }
 // Face the bank towards the camera across the lane, or along the canal.
 export function tide(ctx,entry,race=false){
+ // Warm the blue skylight reflected through the stream.
+ ctx.scene.children.filter(o=>o.userData.liquid).forEach(({material:m})=>{
+   m.fragmentShader=m.fragmentShader.replace('gl_FragColor = vec4(col, 1.);', 'col.r=max(col.r,1.53*col.g); col.b=max(col.b,.49*col.g); gl_FragColor=vec4(col,1.);')
+ })
  let {stage,rnd}=ctx,R=rnd(731),m=stage.sky.material
  m.fragmentShader=m.fragmentShader.replace('gl_FragColor =',`
  vec2 u=vec2(${entry?'q.z':'q.x'},q.y);
@@ -148,7 +148,7 @@ export function tide(ctx,entry,race=false){
 export function prints(ctx,entry,marks){
  const R=ctx.rnd(84)
  for(const [x,z,r,l] of marks){
-  for(let i=0;i<5;i++){
+  for(let i=0;i<2;i++){
     let a=R()*6.28,w=r*(R()*.75+.29)
     let o=bank(ctx,x+Math.sin(a)*r,-.06+R()*.12,z+Math.cos(a)*r,w,w*.73,2+i,0,1)
     if(entry)o.rotation.y=-1.57

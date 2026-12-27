@@ -66,10 +66,19 @@ export function chain(ctx,floor,marks,halo){
       let fall=i===1?E(age,.27,1.22):0
       let rot=([-.13,.146,-.205][i])*(1-adv)-q*(i===1?3.37:4.49)
       let rise=i===1?3.92*(1-fall)+.21*adv*sin(5*t)+.39*bump:1.003+.86*bump+.09*adv*sin(t*9+i)-.41*q
-      g.rotation.z=rot
-      g.position.set(x+adv*1.35+q*1.1+y*Math.sin(rot),rise-y*Math.cos(rot)-.19*q-(i===1?0:.15),z)
+      // Roll over the shoulders, then settle sideways on the fleece.
+      let settle=E(age,.76,1.57)
+      if(i!==1){
+        rot=rot*(1-settle)-2*PI*settle
+        g.rotation.set(-1.47*settle,[-.22,0,-.26][i],rot,'YZX')
+        let pivot=new T.Vector3(0,1.06,0).multiplyScalar(g.scale.x).applyQuaternion(g.quaternion)
+        g.position.set(x+adv*1.35+q*.96,(1+.94*bump+.09*adv*sin(t*9+i))*(1-settle)+.552*settle+.27*sin(PI*settle),z).sub(pivot)
+      }else{
+        g.rotation.z=rot
+        g.position.set(x+adv*1.35+q*.71,rise+.54*q,z)
+      }
       puff.fade.value=pulse(age,.94,1.29,1.48,2.29);puff.scale.setScalar(.21+q*.96)
-      puff.position.y=-.086+.37*pulse(age,.96,1.23,1.31,1.87)
+      puff.position.y=-.073+.37*pulse(age,.96,1.23,1.31,1.87)
     }
  })
  stage.tick=(t,dt)=>{

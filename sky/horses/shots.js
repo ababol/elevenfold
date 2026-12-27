@@ -59,7 +59,7 @@ shots.play=play
 function race(wrath){
  const trail=Array.from({length:8},(_,i)=>[-5.46-.744*i,i%2?.115:-.115,.19,1])
  return {
-  still:wrath?5.48:0,
+  still:wrath?5.11:0,
   camera:{pos:[0,3.54,wrath?24.46:22.61],look:[0,wrath?4.18:3.53,0],fov:36.4},shadow:18,shadowAt:[0,3,0],
   canals:[{...water,area:[-28,.65,28,12]}],
   items:[item('driver',5.38,.05,-1.52),...team.map(a=>item('crest',...a))],
@@ -104,6 +104,15 @@ function harbour(ctx){
  bankEnd(10,.18,4,4.32,1.69,5)
  bankEnd(6,.03,3.08,3.04,1.24,6)
  bankEnd(1,.018,2.13,3.92,1.58,4)
+ // Short scallops following the bend at the two nearest water edges.
+ const lastCurl=bankEnd(-5.71,-.54,6.11,1.52,1.06,5,.06,.65)
+ lastCurl.renderOrder=1262
+ lastCurl.material.fragmentShader=lastCurl.material.fragmentShader.replace('texture2D(tex,uv)','texture2D(tex,uv,2.1)')
+ for(let [x,y,z,w,h,i] of [[-6.57,-.32,1.86,1.69,1.26,4],[-5.66,-.274,2.139,1.79,1.15,3],[-4.67,-.287,2.316,1.75,1.21,6],[-3.72,-.34,2.56,1.27,1.33,1],[-3.26,-.46,2.22,1.47,.76,4],[-5.46,-.08,6.51,1.54,1.27,1],[-4.51,-.115,6.63,2.23,1.54,3],[-3.65,-.04,6.989,1.93,1.63,5],[-2.65,-.21,7.352,2.44,1.51,2]]){
+    const puff=bankEnd(x,y,z,w,h,i,.04,.79)
+    puff.material.fragmentShader=puff.material.fragmentShader.replace('texture2D(tex,uv)','texture2D(tex,uv,1.62)')
+    puff.fade.value=.84;puff.renderOrder=1190-Math.round(10*x)
+ }
  bankEnd(-3.74,-.114,1.87,1.64,.77,2)
  bankEnd(-2.51,.018,2.14,2.43,.973,4)
  bankEnd(-2.18,-.087,7.37,3.57,1.471,1)

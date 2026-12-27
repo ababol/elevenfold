@@ -25,7 +25,7 @@
   ],
   "boss": {
     "name": "Zeus, the Charioteer",
-    "look": "A laughing king with silver hair drives four horses with manes of foam.",
+    "look": "Zeus leans back in a cream robe and a rose cloak as four ivory horses pull his chariot.",
     "weak": "The amber hub of the sun wheel.",
     "phases": [
       {
@@ -35,12 +35,12 @@
       },
       {
         "name": "Loose reins",
-        "what": "Zeus opens his hand and the horses break free, rising together like a wave.",
+        "what": "Zeus lets go of the reins. A wave rolls over the horses and the chariot.",
         "do": "Run ahead of the wave, jump over it and fire back through the horses at the wheel."
       },
       {
         "name": "The living sky",
-        "what": "The horses become his cloak and the wheel rises behind his head. He laughs and pulls back one arm.",
+        "what": "A giant rises between four horses on the crest. He laughs and draws back his arm under the sun wheel.",
         "do": "Run past the falling bolt. When your scarf lights up, shoot straight at the hub."
       }
     ],
@@ -79,6 +79,6 @@
     "arrive": "Warm prints fill in behind Sella as she follows the river of sunlight.",
     "play": "One shot jumps from ram to hawk to ram.",
     "boss": "Zeus raises his bolt and the wheel comes within reach.",
-    "wrath": "Zeus strikes the cloud as Sella runs clear."
+    "wrath": "Sella gathers sparks as Zeus draws back his bolt."
   }
 }
