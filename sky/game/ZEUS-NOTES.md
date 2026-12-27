@@ -9,8 +9,11 @@ Body triangles are 26,730 / 11,134 / 3,593. The full stress test reached 29,664 
 The exit uses a separate palm surface on the same wrist. The flat centre matches handAt through the entire rise.
 The fingers curl once Sella is aboard. The camera lifts with her and keeps the caption clear.
 Checked all attacks, the three played changes, a returned ball, a tickle and the lift in the workshop.
+The rules player beat the fight in 41.3 s. Both co-op simulations agreed.
 The Mac check at 960 by 540, quality 1, took the median of 41 frames per pose including GPU readback.
 Idle 1 took 5.1 ms, rest 4.1 ms, idle 3 took 4.9 ms, four lightning trees 5.0 ms and the lift 5.3 ms.
+Final quality 1 transition medians were 7.0 / 6.4 ms entering parts 2 / 3, with worst frames of 12.2 / 13.7 ms.
+The earlier run gave 4.8 / 4.9 ms medians and one 18.0 ms frame. The pose timings above preceded final visual tweaks.
 The extra program reported at wake matches the paste shader in core/view/sky.js. All nine Zeus root materials were ready.
 Phone captures use browser emulation. Real iPhone frame time and the joint land and beasts build remain unverified.
 The lowest detail loses small folds and finger curves. The pull on Sella's hair belongs to the shared character view.
