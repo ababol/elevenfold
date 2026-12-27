@@ -1,4 +1,4 @@
-# Sella’s evening · third review
+# Sella’s evening · music in the air
 The song and the silent clock both run for 128 s at 90 bpm. Times below are seconds after begin().
 0–3.09 Walk to the fire. Kneel and kindle at 2.65.
 3.09–4.59 Turn into the seat with one hand braced against the grass.
@@ -20,30 +20,30 @@ Rest on beats 62, 64, 77 and 78 for the exchanges. The recording is unchanged.
 Wide has fire left and neck right, tall the reverse. The drum stays beside the fire-side knee, with the mallets across its top.
 The title’s private cloth copy also needed the bow removed. It was following the glove across her face.
 Keep both scarf tails down the back. The two metal buttons turn in the banjo mesh.
-The musicians sit in two rows wide, three tall. A mossy stump appears only for each freed musician.
+The musicians sit in two rows wide, three tall. A mossy stump lifts a returning player in a raised row.
 places.js stores level order and converts projected spacing to world metres. Lamps stay on the lawn in front of the nearest knees.
 The unlit paper is dark blue grey. Lamp changes are polled every 0.75 s and take 1.52 s to fade in.
-Added core/title/places.js, night.js, props/drum.glb, props/lamp.glb and tests/title-check.js across both reviews.
+Added core/title/places.js, night.js, props/drum.glb, props/lamp.glb and tests/title-check.js in the original evening.
 Edited alive.js, banjo.js, props.js and song.js. Kept fishing.js, title.js and level 12’s wildcard.
 Deleted wood.js, river.js and the rod, float, stick, fish, fish-raw, fish-cooked, fish-bitten, fish-bones, axe, log-half and log GLBs.
 Rebuild both with sh kit/mk.sh drum, then node kit/pack.mjs drum and node kit/pack.mjs lamp.
 Drum 2,868 triangles and 106,196 bytes. Lamp 580 triangles and 24,568 bytes.
 
-## Review and measurements
-The garden has no seats before a rescue. Joined seats start fully grown or rise with the light in 1.52 s.
-The front row sits on short rounds, the back on taller stumps. Walkways and the wide glasshouse entrance remain open.
-The 1.15 m stand-ins carry 1.6 m bars. See out/r3-empty, r3-half and r3-full, with t for tall, all JPGs.
-Front and rear heights relative to Sella are at least 86.5% and 66% wide, 61% and 46% tall.
-The drum stays still. She turns her shoulders towards it and lifts the mallets outside her cheek.
-Dark bindings separate the pale heads from the flowers. Soft strokes rise to her chest before the strike.
-While playing she smiles between words and glances down the neck, to the fire and towards the empty places.
-The cursor takes priority. She looks up briefly after accents. All handover and singing times are unchanged.
-Reviewed the close-ups, both rounds at four-second intervals and the empty garden against today-wide.jpg.
-Removed all stand-ins. The twelve lamps remain visible with the test figures. The phone group near the fire is tight.
-Moved the fire 26.8 cm farther out to give the fixed drum 31.86 cm of clear grass to the stone rim.
-sh look.sh check passed in 7.15 s including the build, 6.33 s on three pages at 60 Hz.
-Tested first rounds at 1280×720 and 390×844, silent repeat at 890×780, live rescue and three exits.
-108 strokes, 0 ms worst sampled offset and 14 window answers per round. Up to seven sparks.
-No unheld motion. Worst glove to surface 3.60 cm. Soles 0.58–1.80 cm clear. Head 0.829 m/s, lean 16.48°.
-Drum and stick boxes cover at most 2.73% of the banjo box. No face obstruction or mallet over eyes or mouth.
-The flowers still compete with the mallets on small screens. At ignition her hand gestures from a distance.
+## Written notes
+Only core/title/notes.js is new. night.js passes the strokes and answering windows, guests.js supplies posed musicians.
+One canvas atlas and one instanced draw serve the band and the river mirror. No extra light or water effect.
+The banjo sends up cream and gold notes for 3.58 s. Height follows pitch. The coral drum notes last 1.7 s.
+The moon covers much of the spire on phones, so those fourteen blue replies leave lower windows for 1.38 s.
+Linnea’s orange notes leave her picking thumb on beats 0 and 2, using the supplied four-bar heights.
+Other levels have their own colours and a provisional note per bar. A mate can supply notes and a note joint.
+The song clock controls motion. A paused beat holds the notes and reduced motion gets two stationary glyphs.
+The ink clears faces and the moon, menu and screen edges. The older round sparks on the strings are gone.
+Test pages use the real Linnea. They project the drawn instances at 60 Hz and check the sources and disposal.
+Two consecutive checks passed at 1280×720, 390×844 and 890×780, including a silent second round.
+Each round had 97 banjo notes, 5 drum accents, 14 answers and 96 guitar notes. Maximum onset error was 0 ms at 60 Hz.
+The largest origin error was 0.031 mm or less. At most 6 lead and 3 guitar notes showed together.
+No face, menu or moon overlaps. Pausing, reduced motion and resource disposal passed.
+The last check took 22.4 s alone, 81.5 s alongside filming. Earlier runs caught an unexpected camera flight and blank frames.
+Reviewed solo and duet at 24, 36, 47, 60, 78 and 100 s and followed one stroke at 0.05 s intervals.
+The clef is delicate on the phone. Linnea’s outermost notes can fade early near the edge.
+Only the current lighting and Linnea’s rig were available to film. The deeper blue lighting is a reference.

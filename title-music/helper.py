@@ -14,7 +14,7 @@ def answer(o,done):
         n=(float(a[2])-float(a[1]))/max(.01,float(a[3]))+1; out=f'{H}/out/{a[4]}.jpg'
         if not 0<n<=48: s='1 to 48 pictures at a time'
         else:
-            e={**os.environ,'CHROME':'1'}
+            e={**os.environ,'CHROME':'1','BEST':'1'}
             for x in a[5:]:
                 if x.startswith('joined='): e['JOINED']=x[7:]
                 if x=='phone': e['PHONE']='1'

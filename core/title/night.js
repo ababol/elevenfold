@@ -1,3 +1,4 @@
+import {notation} from './notes.js';
 import {wide,tall} from './places.js';
 import {NOTES,drumBeat} from './song.js';
 
@@ -97,42 +98,39 @@ export function night(c,base,model,camp,banjo){
   }
   // Window positions in the castle's front elevation. Use the same bob as
   // the tower and project onto a plane just in front of its stonework.
-  const panes=[[-5,42],[4,60],[11,29],[-12,36],[6,52],[-9,27],[2,39],
-    [13,35],[-5,54],[1,19],[-14,30],[7,44],[-1,33],[11,21]];
-  const sparks=glow(10), embers=glow(6), windows=glow(4);
-  const origins=Array.from({length:10},()=>new T.Vector3());
-  const wickPoint=banjo.joints.strum;
-  let previous=-1;
+  // Only answer from the exposed, right-hand windows. In portrait the
+  // moon sits directly behind the spire, so use the lower gallery.
+  const panes=[[5,42],[4,60],[11,29],[1,36],[6,52],[3,27],[2,39],
+    [13,35],[5,54],[1,19],[8,30],[7,44],[2,33],[11,21]];
+  const gallery=[[7,15],[15,21],[4,13],[12,18],[19,20],[9,17],[16,14],
+    [6,14],[18,23],[10,16],[15,19],[6,12],[13,17],[20,15]];
+  const music=notation(c,banjo), embers=glow(6), windows=glow(4);
   function notes(t,h){
     const end=h.index, castle=c.W.castle, size=castle.scale.x;
-    if(previous!==end && end)wickPoint.localToWorld(origins[(end-1)%10].set(0,0,.045));
-    previous=end;
-    let strings=0, coals=0, answers=0;
+    music.begin(t);
+    let coals=0, answers=0;
     for(let i=end-1;i>=Math.max(0,end-10);i--){
       const b=NOTES[i][0], high=NOTES[i][1], age=t-b/1.5;
       if(age>4)break;
       if(b>=110 && b<126){
         if(age>1.17)continue;
-        const w=panes[i%14], k=.81, a=castle.position, eye=camera.position;
+        const w=(camera.aspect<=1.2?gallery:panes)[i%14], k=.81, a=castle.position, eye=camera.position;
         const f=smooth(age,0,.096)*(1-smooth(age,.18,1.17));
-        dot(windows,answers++,eye.x+k*(a.x-eye.x+w[0]*size),eye.y+k*(a.y-eye.y+w[1]*size),
-          eye.z+k*(a.z-eye.z),size*6,size*8,1.12*f);
+        const pane=at.position.set(eye.x+k*(a.x-eye.x+w[0]*size),eye.y+k*(a.y-eye.y+w[1]*size),eye.z+k*(a.z-eye.z));
+        music.stroke(b,high,age,pane);
+        dot(windows,answers++,pane.x,pane.y,pane.z,size*6,size*8,1.12*f);
       }else if(drumBeat(b)){
         if(high<.75 || age>1.13)continue;
+        music.stroke(b,high,age,null,i%2?1:2);
         for(let j=0;j<3;j++){
           const a=camp.position, r=age/(.84+.14*j);
           dot(embers,coals++,a.x+.13*(j-1)*r+.056*Math.sin(5*r+j*2),.42+r*(.29+j*.076),a.z+.06,
             .048,.072,.85*(1-smooth(r,.29,1)));
         }
-      }else{
-        const a=origins[i%10], r=age/4;
-        const drift=.65+.22*Math.sin(i*2.7), f=smooth(r,0,.052)*(1-smooth(r,.39,1));
-        dot(sparks,strings++,a.x+r*drift+.104*Math.sin(6*r+i)*Math.min(1,r*5),
-          a.y+(.83+.9*high)*(1.55*r-.55*r*r),a.z+.065-.36*r,.069,.081,.81*f);
-      }
+      }else music.stroke(b,high,age);
     }
-    sparks.count=strings;embers.count=coals;windows.count=answers;
-    for(let i=owned.length-3;i<owned.length;i++){
+    embers.count=coals;windows.count=answers;
+    for(let i=owned.length-2;i<owned.length;i++){
       const o=owned[i];
       if(o.count)o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=true;
     }
@@ -170,7 +168,8 @@ export function night(c,base,model,camp,banjo){
     flames.instanceMatrix.needsUpdate=pools.instanceMatrix.needsUpdate=true;
     flames.instanceColor.needsUpdate=pools.instanceColor.needsUpdate=true;
   }
-  return {bench,seats,stage,light,sparks,windows,embers,update,end(){
+  return {bench,seats,stage,light,music,windows,embers,update,end(){
+    music.end();
     for(const o of owned){o.dispose();o.material.dispose();if(o.geometry!==shell)o.geometry.dispose();}
   }};
 }
