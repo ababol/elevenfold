@@ -1,0 +1,10 @@
+**Rain Court** is complete in [pitches/eye](pitches/eye).
+
+[Arrival](pitches/eye/arrive.jpg) · [Play](pitches/eye/play.jpg) · [Zeus](pitches/eye/boss.jpg) · [Wrath](pitches/eye/wrath.jpg)  
+[Catch lightning film](pitches/eye/play.mp4) · [Zeus transformation film](pitches/eye/wrath.mp4)
+
+**Strongest:** the storm-lit clouds, Zeus’s face and the lightning mirrored in the canal.  
+**Weakest:** the cloud silhouette around his legs could feel more natural.  
+**Next:** test catch timing and performance on an iPhone.
+
+All four 1600 × 900 pictures and both films were verified with the shared AAA renderer. I couldn’t verify Astra 6.3 selection.
