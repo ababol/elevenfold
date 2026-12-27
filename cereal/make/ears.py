@@ -25,9 +25,10 @@ def stalk(x,y,lean,size,value):
     p=lambda t:(x-lean*(1-t*t),324+(y-324)*t)
     for i in range(14):
         line(p(i/14),p((i+1)/14),2.6*size,value*(.28+i*.033))
+    leaf=min(size,1.33)
     for sign in (-1,1):
         a,b=p(r(.18,.66))
-        l=sign*r(24,60)*size
+        l=sign*r(24,60)*leaf
         hull([(a,b),(a+l*.38,b-38),(a+l,b-55),(a+l*.42,b-29)],value*r(.38,.72))
         line((a,b),(a+l*.42,b-34),1,value*.78)
     # Opposite ranks of kernels. Every glume carries its own awn.
@@ -49,6 +50,11 @@ for n in range(8):
     im=Image.new("RGBA",(W*S,W*S))
     d=ImageDraw.Draw(im)
     # Each tuft has its own arch. Overlapping ranks give the undersides a pocket of shade.
+    if n in (2,3):
+        # A low, ragged bed between the stalks hides the bright ground at their feet.
+        roots=Random(170+n)
+        hull([(x,roots.randrange(218,257)) for x in range(0,321,6)]
+             +[(x,roots.randrange(272,314)) for x in range(320,-1,-3)],88)
     if n in (2,3,4,5):
         for j in range(38):
             x=r(16,304)
@@ -65,12 +71,29 @@ for n in range(8):
                 off=r(-40,40)
                 h=y+.37*abs(off)+r(-19,22)+k*4
                 size=r(1.42,1.84) if n<2 else r(1.04,1.47) if n<4 else r(.77,1.12)
-                stalk(center+off,h,tilt+off*.41,size,r(181,247)-k*8)
+                value=r(181,247)-k*8
+                if n in (2,3):
+                    # Three sunlit heads to a bunch. Shorter ears sit below them in shadow.
+                    turn=(1 if j in (0,2) else -1) * (18+abs(tilt)*.48)
+                    if n==3: turn=-turn*.66
+                    if k<3:
+                        x=160+(center+off*.91-160)*.88
+                        tilt2=max((54-x)*.47,min((266-x)*.47,turn+off*.69))
+                        stalk(x,max(72*size*1.52,h+21),tilt2,size*1.52,value*(.49 if k==1 else 1))
+                    else:
+                        stalk(center+off,max(179,h+52),turn+off*.6, size, value*(.24 if k<6 else .63))
+                else:
+                    stalk(center+off,h,tilt+off*.41,size,value)
     else:
         for j in range(2 if n==6 else 3):
             x=70+j*94+r(-21,22)
             tilt=r(23,66)*(1 if x<175 else -1)
             stalk(x,r(112,177),tilt,r(1.47,2.01),r(193,247))
+    if n in (2,3):
+        # Exposed roots have broken ends even where two dense clumps overlap.
+        for x in range(0,W,2):
+            end=min(320,312+7*sin(x*.19)+roots.randrange(-16,12))
+            d.rectangle((x*S,end*S,(x+2)*S,324*S),fill=(0,0,0,0))
     atlas.paste(im.resize((W,W),Image.Resampling.LANCZOS),(W*(n%4),W*(n//4)))
 # Separate drills of short stems. The crowns wander so their cut edge never repeats as a line.
 for n in range(4):
@@ -87,7 +110,7 @@ for n in range(4):
         # Loose upright ears peeking above the dense bundles.
         for j in range(5):
             x=46+j*54+r(-29,27)
-            stalk(x,r(95,210),r(-14,21),r(1.37,1.90),r(196,255))
+            stalk(x,r(127,219),r(-43,46),r(1.87,2.31),r(182,251))
     atlas.paste(im.resize((W,W),Image.Resampling.LANCZOS),(W*n,W*2))
 # Keep the coverage in the mip chain so fine hairs don't turn into black edges.
 publish(Image.frombytes('RGBA',atlas.size,atlas.convert('RGBa').tobytes()),'ears')

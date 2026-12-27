@@ -1,39 +1,40 @@
-# The Threshing Plain · third field pass
-Level 02 starts with the new field. Add `?field=today` for the previous road, crop, castle and sky.
-The build contains 512 files versus 508 originally. The additions are field.js and three paintings.
+# The Threshing Plain · fourth pass
+Level 02 uses the new field by default. Add `?field=today` to compare with the original level.
+The build has 512 files versus 508 originally. The additions are field.js and three paintings.
 Repaint from repo with Python and Pillow using cereal/make/ears.py and cereal/make/woods.py.
 
 ## Picture and tuning
-- In levels/02/view/field.js, loadField loads the textures. plant installs the crop, turning field, tracks and density controls.
-- row sets the spacing, height and width. Twelve atlas cells hold loose, dense, far and waterside ears, stubble and upright sprays in pairs.
-- Staggered seed heads and taller stems break up the verge. The outer roots overhang the slope at different depths.
-- The red, green and blue channels of straw.png hold ground litter, the dry bank with roots and pebbles, and the pattern of cut rows.
-- Cut stalks stand about 8–12 cm high. A narrow part of each atlas tile keeps the gaps sharp after filtering.
-- breeze travels about 4.6 m/s with a crest every 4.6 s. The bright face turns into view, then a darker wake passes.
-- The light sheet samples the shared sun and cast shadows per tuft. Warm fill softens shade. Cloud noise spans roughly 24–31 m.
-- The earth crossing runs from 43 to 68 m. The camp and stall keep their clearings, leaving about 12 m continuously planted.
-- Feet on the boards leave no trail. On earth the pressure map holds depth in R and direction in GB. The hollow shades the roots.
-- Pressure drops by 34/255 per second and is squared for a slow finish at 7.5 s. Heavy stamps reach 2.45 × 4.15 m from centre.
-- Coins, chests and arrows keep their own clearings. The verge takes at most 13% pressure. The raised platform stops new footprints.
-- The moving map is 256 × 48, or 120 × 36 on phones. Scrolling far away loses old prints. The chaff pool holds 48 pieces.
-- Phone cards use four vertices and split at 12 m for the backdrop. Desktop uses six. Quality removes extra fill first.
-- Three wooded slopes extend below the horizon. Storm colour comes from the sky and castle haze. The outer crop hides the rotating ground edge.
+- In levels/02/view/field.js, loadField loads the textures. plant installs the rows, turning field and tracks.
+- row sets spacing, size and atlas cell. The 1.48 m standing rows mix the two paintings progressively from 8 to 27 m.
+- In ears.py the three prominent heads in a near bunch use 1.52× scale. Shorter shaded kernels and leaves fill the gaps.
+- Dark roots hide gaps at the planks. Bundles buried in clearings disappear before isolated crowns can show.
+- Space the last verge row at 51% of tuft width. The drooping ears on the water side keep their own scale.
+- The light sheet shades each clump once. Warm fill limits green in shade. Cut rows get bounced light on the earth.
+- In level.js, staged moves the shared depth veil beyond the wheat, including the wider turning plain.
+- breeze has a 4.6 s period. The main lean coefficient is .165. Filtered kernels and a softer recoil reduce shimmer.
+- Phones skip two fill rows at the banks and every third remaining row past 17 m. Each card uses four vertices instead of six.
+- The 43–68 m crossing includes the camp clearing. Boards take no prints. Tracks close over 7.5 s at 34/255 per second.
+- The map holds pressure in R, direction in GB and immediate clearance or herd shade in A. The fringe dips at boots.
+- It covers 64 × 12 m at 4 samples per metre, or 40 × 12 m at 3 on phones. Old prints drop off as it scrolls.
 
 ## Checks with look.sh
-- All 432 rule comparisons and the whole-game runs matched. No edits to rules, core, controls, sound or figures.
-- Switch measured 0.00% of pixels differing by more than eight levels in tents, herd and boss1.
-- Reviewed all scenes at native size, plus phone shots and motion strips. The big order saves 2717 × 1251 here.
-- Brightness in 600 × 200 crops on a 0–255 scale, mean ± standard deviation. Some samples include passing figures.
-- r01 at (75,800) 154.9 ± 30.8, herd at (590,725) 160.0 ± 37.2, tents at (250,700) 144.1 ± 36.9, wade at (480,686) 150.4 ± 37.0.
-- M3 Pro 2332 × 1458, best of two medians in ms. All 16 scenes improved by 1.0–2.7. Medians cannot guarantee every frame.
-- Wade 11.4 → 8.8, herd 12.0 → 9.3, boss3 15.0 → 14.0, portal 15.7 → 14.7. The title ran first for this test.
-- Simulated phone medians in ms, finest / fine / simple. Draws fell by 15–35. No physical iPhone test.
-- Full speed town 5 / 5.5 / 6 → 5 / 6.5 / 6. Fine exceeded +10%. Portal 5 / 6 / 6.5 → 4.5 / 5 / 6.
-- Slowed town 20 / 21 / 19.5 → 20.5 / 20.5 / 18. Portal 17 / 15.5 / 15.5 → 15.5 / 15.5 / 14.5.
-- Timings varied. On the earlier run simple town improved from 6 to 4.5 but slowed portal went from 9 / 9.5 / 9 to 13 / 14 / 13.
-- Phone read passed herd and boss2. Wade light contrast rose 48.6 → 53.1 and colour 44.7 → 51.0. Figure area fell 2.28% → 1.96%.
-- Phone herd measured 4.28% → 4.06% area, within test tolerance. Tents missed on area at 2.45% → 2.21%.
-- Desktop read passed boss2. Light contrast missed at wade 71.3 → 66.4, herd 66.7 → 63.0 and tents 75.0 → 64.9.
-- Calm measured more movement. Desktop field / front 4.27 / 2.31 → 4.72 / 2.51 and phone 3.93 / 2.09 → 4.79 / 2.58.
-- Compared with the reference, bent heads still move in groups, some arches repeat near the canal and the phone trail looks flatter.
-- I kept the warm dark tracks and the lower phone verge. The figure-area and contrast targets remain partly unmet.
+- All 400 rule comparisons and four full-game runs matched. No edits to figures, controls, sound, core or rules.
+- The final switch check rounded to 0.00% of pixels differing by more than eight levels in tents, herd and boss1.
+- Reviewed all 16 scenes at 2717 × 1251 and on simulated phone, plus wind and crossing strips.
+- out/cut-compare-round4.jpg shows 600 × 200 crops at 2×, in order r01, herd, wade, original wade.
+- out/cut-compare-phone-round4.png shows corresponding phone crops at 4× and r01 downsampled to match.
+- Luma on 0–255, mean ± SD and share below 115. The game crops include figures and the edge of the road.
+- r01 (75,800) 154.9 ± 30.8, 10.9%. Herd (1000,740) 167.6 ± 41.0, 12.8%. Wade (500,700) 154.6 ± 44.3, 20.9%.
+- Computer read passed at wade, herd and tents. Light 71.3 → 71.4, 66.7 → 67.4 and 74.9 → 73.6 within tolerance.
+- Phone tents passed. Phone wade missed on area 2.28% → 1.81% despite visible boots and stronger contrast.
+- Wade phone light rose 48.6 → 57.7 and colour 44.7 → 55.2. I kept the figures unchanged.
+- Calm field / front, desktop 4.27 / 2.31 → 3.90 / 2.26, phone 3.93 / 2.09 → 3.76 / 1.95.
+- The separate sky and far land reading rose slightly, desktop 1.22 → 1.27 and phone 1.02 → 1.06.
+- M3 Pro 2332 × 1458, best of two medians in ms across 16 scenes. All faster by 1.1–3.0.
+- Wade 12.4 → 9.4, herd 12.7 → 9.8, boss3 16.0 → 14.8, portal 16.6 → 15.5. Individual frames can vary.
+- Simulated phone medians in ms, finest / fine / simple. Both final runs are in out/round4-phone.csv. No physical iPhone test.
+- Repeat full speed town 6 / 7.5 / 7 → 6 / 4.5 / 5, portal 7.5 / 8.5 / 5 → 5 / 6.5 / 6.5. Simple portal alone exceeded +10%.
+- Repeat slowed town 17.5 / 18.5 / 12.5 → 14 / 13.5 / 11.5, portal 15 / 14 / 13 → 11.5 / 12 / 10.5. Draws fell in both runs.
+- The first final run missed six budgets, including slowed town finest 13.5 → 20 ms. Even without plants that scene took 18.5 ms.
+- The herd crest still looks brighter than r01. Stems repeat along the planks and some flattened patches have straight edges.
+- Individual beards are less distinct at phone size. Groups bend together more uniformly than in the reference.

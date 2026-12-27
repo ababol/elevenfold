@@ -39,8 +39,13 @@ export function createLevel(o) {
     things(dt, now) { if (sails) sails.rotation.z = -now * 0.35; },
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
-    // The usual separation veil bleaches the first few rows of grain.
-    staged() { if (W.tracks) screen.last.uniforms.apart_.value.y *= .14+.86*smooth(0,.64,shared.uNight.value); },
+    // Keep the depth veil past the standing grain, even as the hour changes.
+    staged() {
+      if (!W.tracks) return;
+      const veil = screen.last.uniforms.apart_.value;
+      veil.x = Math.max(veil.x, camera.position.z + (stage.on ? 110 : 72));
+      veil.y *= .14 + .86 * smooth(0, .64, shared.uNight.value);
+    },
     late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
