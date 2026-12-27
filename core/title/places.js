@@ -13,12 +13,12 @@ function bank(tall,rows){
 export const wide=bank(false,[
   [-3.78,1.94,0,.62,0,.89,-3.77], // 1 Linnea, guitar
   [3.52,-.9,0,-.4,1,.70,3.3], // 2 Anselm, accordion
-  [.2,1.12,0,-.32,0,.865,.42], // 3 Oona, flute
-  [1.3,1.28,0,-.43,0,.86,1.36], // 4 Old Ivo, hand drums
+  [.36,1.12,0,-.32,0,.865,.5], // 3 Oona, flute
+  [1.4,1.28,0,-.43,0,.86,1.42], // 4 Old Ivo, hand drums
   [4.28,1.9,0,-.74,0,.88,4.0], // 5 Nuri, handpan
   [2.78,1.5,0,-.45,0,.84,2.7], // 6 Hanae, koto
   [-3.06,-.57,.5,.34,1,.68,-3.39], // 7 Ezra, trumpet
-  [-.5,-1.23,0,-.05,1,.70,-.2], // 8 Lorn, double bass
+  [-.6,-1.23,0,-.05,1,.70,-.2], // 8 Lorn, double bass
   [.72,-1.44,.62,-.24,1,.66,.8], // 9 Clavis, celesta
   [-4.62,.31,.45,.62,1,.70,-4.1], // 10 Madame Soie, cello
   [2.0,-1.09,.55,-.3,1,.68,2.0], // 11 Rowan, French horn

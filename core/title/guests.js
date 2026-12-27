@@ -9,7 +9,7 @@ export function guests(c, base, lights) {
   return {
     /** song: seconds into the song, so that the hands fall on its beats */
     update(dt, song) {
-      for (const n of c.joined()) if (c.mates?.[n] && !asked.has(n)) { asked.add(n); c.mates[n].make().then(a => { if (!a) return; if (!open) return drop(a); a.root.visible = false; c.group.add(a.root); here.set(n, a); }).catch(() => {}); } // without the figure their lamp still burns
+      for (const n of c.joined()) if (c.mates?.[n] && !asked.has(n)) { asked.add(n); c.mates[n].make().then(a => { if (!a) return; if (!open) return drop(a); if (c.phone) a.root.traverse(o => { o.castShadow = false; }); a.root.visible = false; c.group.add(a.root); here.set(n, a); }).catch(() => {}); } // without the figure their lamp still burns
       for (const [n, a] of here) {
         const s = lights.seats[n - 1], on = !!s && lights.light[n - 1] > 0; if (!a.root.visible && on) a.rest(); a.root.visible = on; if (!on) continue;
         a.root.position.set(base + s.x, s.y, s.z); a.root.scale.setScalar(s.scale); a.update(dt, c.mates[n].pose(c.still ? 128 : 128 + song)); a.root.rotation.y = s.turn;

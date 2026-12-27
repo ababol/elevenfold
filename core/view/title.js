@@ -15,8 +15,8 @@ const clamp = v => Math.max(0, Math.min(1, v)), V = new T.Vector3(), far = new T
 // {level: {make(): a promise of the figure, pose(seconds)}}: this level's own musician, or all of them in a build with the whole band.
 function friends() {
   const one = (load, name, find) => { let how; return {make: () => load().then(all => { how = find(all); return how && newPerson(name); }), pose: free => ownPose(how, {free}, free)}; };
-  if (NAMES.band) return Object.fromEntries(Array.from({length: 12}, (_, i) => [i + 1, one(loadBand, `mate-${i + 1}`, all => all[i + 1])]));
-  return OWN.MATE ? {[LEVEL.number]: one(() => loadPeople(['mate']), 'mate', () => OWN.MATE)} : {};
+  const all = NAMES.band ? Object.fromEntries(Array.from({length: 12}, (_, i) => [i + 1, one(loadBand, `mate-${i + 1}`, all => all[i + 1])])) : {};
+  if (OWN.MATE) all[LEVEL.number] = one(() => loadPeople(['mate']), 'mate', () => OWN.MATE); return all; // alone, nobody has to wait for the other eleven
 }
 
 export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky, lamps, W, land, water, mixed, still, quality}) {
