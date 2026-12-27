@@ -247,7 +247,7 @@ function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one 
 // Phones: the far land as a picture that slides along (view/backdrop.js), from 8 metres behind the road on, near the boss from BEHIND: it is deep, and its far side must not be cut off. Only while the eye looks at the road from the side.
 const NEAREST = OWN.FAR_LAND || 8, BEHIND = Math.max(12, 5 - (OWN.BOSS_DEPTH?.[0] ?? -5.5)), backdrop = PHONE && OWN.BACKDROP !== false ? screen.backdrop = createBackdrop({renderer, scene, screen}) : null, side3 = () => state === 'play' && !film3() && eye.close < 0.01 && !intro.on; let behind3 = BEHIND; const line3 = () => own3.behind?.() || (boss && Math.abs(X(boss.x) - focus.x) < (behind3 > NEAREST ? 62 : 55) ? BEHIND : NEAREST); // a level says behind() while its boss stands deeper than that: a body the line cuts through is drawn twice
 // flat: right now the level's own last pass asks how far the far land is
-function showPeople(dt) { cards?.plan(dt, side3() ? LIGHT[quality.level].cards + (quality.steady ? 3 : 0) : 0);
+function showPeople(dt) { cards?.plan(dt, side3() ? LIGHT[quality.level].cards + (quality.steady ? 3 : 1) : 0, screen.heavy);
   const z = second.on ? second.both(dt) : second.alone(dt);
   shared.uPlayer.value.set(X(p.x), Y(p.y), z);
   carriers.length = 0; const pouch = (a, who) => { if (who.coins > 0) carriers.push([a.root.position, who]); }; // what they carry until they meet you hangs at their belt
@@ -489,7 +489,7 @@ export function draw3(dt, showTitle) {
   dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = shared.uBlood.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
-    // Four strips make one backdrop. Catch the steep part of the sunset
+    // Eight strips make one backdrop. Catch the steep part of the sunset
     // fade before the warm horizon disappears, then ease back at full night.
     const handoff = FINE && clock.light > 1.50 && clock.light < 2;
     const rapid = handoff && (clock.part === 'day' || (clock.light > 1.75 && clock.light < 1.95));
@@ -507,7 +507,7 @@ export function draw3(dt, showTitle) {
   W.sheet?.look(renderer, camera, focus.x, sees(-behind3) + 1, !free && !!backdrop?.on); W.graze(focus.x, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); if (frameNo % 20 === 1 || Math.abs(focus.x - seenAt) > 1.5 || free !== wasFree) { W.update(seenAt = focus.x, x => x / S < STONE_TO + 40 && inside(x / S, 30), quality3.near, quality3.coarse, eye.close, more3()); wasFree = free; W.stand(focus.x, free ? 1e4 : sees(-17) + 16); W.lay(focus.x, free ? 1e4 : sees(-150) + 6); } W.motes.material.uniforms.high.value = screen.h; areas3?.update(focus.x, screen.h, quality3.coarse, 1 - clamp01(clock.light * 0.6), more3()); areas3?.thaw?.(OWN.warm?.() || 0); areas3?.tear(null, dt); for (const a of actors.values()) a.used = false;
   if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); hall3?.update(dt, now, {beat: players3.beat, show: seen(HALL.at, 48), dark: DARK(clock.light), lod: Math.min(1, fine(X(HALL.at))) /* its coarsest shape has corners on its round edges */, snap: fresh3}); if (hall3?.root.visible) players3.show(hallPlayers(), hall3.seat, hallPlays(), dt, now); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
   own3.end?.(dt, now, second.lone || hero);
-  // The target changes once all four strips are painted. Give the next four the same sky.
+  // The target changes once all strips are painted. Give the next ones the same sky.
   const strips = clock.turn != null && backdrop?.on, relight = strips ? backdrop.target !== litBackdrop : frameNo % 3 === 1;
   litBackdrop = strips ? backdrop.target : null;
   unlit += dt; if (!PHONE || relight || fresh3 || views.fresh || state !== 'play' || film3()) { light(hourOf(unlit), unlit); unlit = 0; } else if (!strips) sky3.u.t.value = shared.uTime.value;

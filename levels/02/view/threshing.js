@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {ownLamp} from './own-lamps.js';
 import {X, Y, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {PHONE, shared, solid} from './mat.js';
 import {still, figure, many, M} from './models.js';
 import {loadGlb, split} from './glb.js';
 import {flat, prepare} from './flat.js';
@@ -57,8 +57,8 @@ export function makeThreshing({scene, halo, W, land, fixed, sun, sky, sky3, scre
     change = makeChange(old, roller, giant, straps, eyeLight);
   };
   /* ---------- the storm of straw ---------- */
-  const COUNT = 1300, straw = (() => { const g = new T.InstancedBufferGeometry(), o = new T.OctahedronGeometry(); g.setAttribute('position', o.attributes.position); g.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(COUNT * 4).map((_, i) => rnd(i, 91)), 4)); g.instanceCount = COUNT;
-    const m = new T.Mesh(g, new T.ShaderMaterial({uniforms: {uTime: shared.uTime, k: {value: 0}, burst: {value: 0}}, vertexShader: `uniform float uTime,k,burst;attribute vec4 seed;varying vec3 c;
+  const COUNT = 1300, straw = (() => { const g = new T.InstancedBufferGeometry(), o = new T.OctahedronGeometry(); if (PHONE) { g.setAttribute('position', new T.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, -1, 0, -1, 0, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); } /* a straw is a point or two wide there: only its outline */ else g.setAttribute('position', o.attributes.position); g.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(COUNT * 4).map((_, i) => rnd(i, 91)), 4)); g.instanceCount = COUNT;
+    const m = new T.Mesh(g, new T.ShaderMaterial({side: PHONE ? T.DoubleSide : T.FrontSide, uniforms: {uTime: shared.uTime, k: {value: 0}, burst: {value: 0}}, vertexShader: `uniform float uTime,k,burst;attribute vec4 seed;varying vec3 c;
       vec3 way(float t){float a=t*14.8-1.56-uTime*1.7,r=25.+2.*cos(6.*t)+5.*t;return vec3(sin(a)*r,-6.+t*34.,-21.+cos(a)*14.-6.*t);}
       void main(){float t=fract(seed.x+uTime*.035);vec3 q=way(t),d=normalize(way(t+.004)-q+vec3(.0001));float w=.36+seed.y*seed.y*seed.y*2.6;q+=(vec3(seed.y,seed.z,seed.w)-.5)*w*vec3(3.,2.,3.);
         q=mix(q,vec3((seed.y-.5)*62.,34.*fract(seed.x-uTime*(.07+.05*seed.w)),-34.+seed.z*36.),burst); float near=step(-23.,q.z),s=(.32+.9*seed.w*seed.w)*mix(.9,1.25,near)*smoothstep(0.,.06,t)*smoothstep(1.,.9,t)*step(seed.z,k*1.02);

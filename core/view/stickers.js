@@ -26,10 +26,10 @@ export function createStickers({renderer, scene, camera, sun, lights, size: poin
   /* ---------- who is next ---------- */
   const V = new T.Vector3(), W = new T.Vector3(), S = new T.Vector3(), crop = new T.Matrix4(), size = new T.Vector2(); let away = [], on = false;
   const drop = a => { const c = cards.get(a); if (c) { free.push(c.cell); cards.delete(a); } a.card = null; }, small = a => a.small && a.root.visible;
-  function plan(dt, n) {
+  function plan(dt, n, rest) { // rest: nobody new in this picture
     on = n > 0; if (!on) { for (const a of [...cards.keys()]) drop(a); return; } const l = [];
     for (const c of cards.values()) { c.age += dt; const a = c.actor; c.due = false; l.push([(a.flash?.w > 0.12) !== c.lit ? 1e9 : c.age * (a.quick || 1) * (c.still ? 0.55 : 1), c]); } // who begins or stops flashing goes first; who stands still can wait
-    l.sort((a, b) => b[0] - a[0]); for (const [, c] of l.slice(0, n)) c.due = true;
+    l.sort((a, b) => b[0] - a[0]); for (const [, c] of l.slice(0, rest ? 0 : n)) c.due = true;
   }
   // Not posed this time? The time it missed is handed over at the next turn: a.owed
   const slow = a => { const move = a.update; a.small = true; a.update = (dt, ...more) => { if (!waits(a, dt)) move.call(a, paid(a), ...more); }; return a; };
