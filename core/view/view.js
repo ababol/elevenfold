@@ -10,7 +10,7 @@ import {newPerson, loadPeople, loadBand, lightReady, havePerson, FACES, JOBS, de
 import {dressed, warm, icon} from './gear.js';
 import {flat, prepare} from './flat.js';
 import {createElf} from '../elf/elf.js';
-import {turnDoor} from './gates.js';
+import {turnDoor, doors} from './gates.js';
 import {foe, poseFoe, file as foeFile} from './foes.js';
 import {animal} from './animals.js';
 import {playPose} from './play.js';
@@ -56,7 +56,7 @@ const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '
 let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* lands the shared code asks for; a level names its own in KEYS */, moodAt = x => { for (const k of KEYS) mood[k] = weigh(k, x); OWN.mood?.(mood, x); mood.forest *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); return mood; };
 // Everything is prepared before it is first seen, so that nothing stops the game then: on phones behind the loading bar, on computers during the title screen. New models that are neither in the scene nor in a crowd: add their names to WARM.
 let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
-  const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
+  const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); if (wall) { const q = new T.Mesh(wall.geometry, wreck()); q.receiveShadow = true; g.add(q); g.add(doors(wreck())); } return g; }; // a damaged wall, and the doors
   return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights, ...moreLights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), () => gold.first(), () => pastimes?.first(), () => shop?.first(), () => band3.first(), ...(hall3 ? [() => hall3.first()] : []), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...Object.keys(MOBS).filter(k => have(foeFile(k))).map(k => () => foe(k).root) /* the monsters */, ...firsts], drawn: () => { if (!PHONE) screen.fresh = true; }});
 };
 const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
