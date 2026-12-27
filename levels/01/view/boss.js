@@ -106,6 +106,8 @@ function legs(f, cycle) {
       fx = soft(t) - 0.5; fy = Math.sin(t * Math.PI) ** 0.8; tip = Math.sin(t * Math.PI * 2) * 0.22;
     }
     end.copy(g.home); end.x += fx * STRIDE * STANCE * L.dir * L.go; end.y += fy * 0.68 * L.go;
+    g.contactX = end.x;
+    g.lift = fy * .68 * L.go;
     hip.copy(g.hip); hip.x += L.roll * 2.4;
     hip.y += clamp(-L.dip + g.hip.x * L.roll, -1.1, 0.52);
     g.limb.up.position.copy(hip); g.limb.reach(hip, end);

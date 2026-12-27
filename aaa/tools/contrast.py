@@ -18,4 +18,5 @@ for s in('rift1_1','day4_2','flood_1','night4_3'):
     for v in('today','astra'):
       c=Image.open(f'{D}{s}-{v}.jpg').crop(x);r.append((lv(c),ImageStat.Stat(c.convert('L')).stddev[0],ImageStat.Stat(c.convert('HSV')).mean[1]))
     print(f' {b:10} today {r[0][0]} sd {r[0][1]:.0f} sat {r[0][2]:.0f}\n            astra {r[1][0]} sd {r[1][1]:.0f} sat {r[1][2]:.0f}')
-print("NOTE: repo/aaa/brief/round13-more.md has a NEW point 4 (portal and flooded garden, Arnaud's words of 01:59 UTC). Please read it again before you go on")
+import subprocess,os
+print(subprocess.run([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),'natural.py'),sys.argv[1]],capture_output=True,text=True).stdout)

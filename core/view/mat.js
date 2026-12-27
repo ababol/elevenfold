@@ -50,7 +50,7 @@ float warmSpill(vec3 p){
   vec2 off=(p.yz-vec2(1.35,-1.))*vec2(.91,.67);
   return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
 }`;
-export const shared = {nextSky:{value:null},skyMix:{value:0},uClearing:{value:0},uGarden:{value:0},uLocal:{value:new T.Vector4()},uCrownFill:{value:0},uGrove:{value:0},uSpring:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
+export const shared = {nextSky:{value:null},skyMix:{value:0},uClearing:{value:0},uGarden:{value:0},uLocal:{value:new T.Vector4()},uCrownFill:{value:0},uGrove:{value:0},uRoots:{value:new T.Vector4(1e4,0,1e4,0)},uSpring:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
   ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 0.94, 0.235, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.7, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
@@ -481,8 +481,30 @@ export function leaves(o = {}) {
         outgoingLight*=1.-potted*vec3(.36,.26,.50);
         outgoingLight+=potted*vec3(.009,.013,.002)*(1.-open);` : ''}
       }
+      // Separate the sunlit canopy from the shaded row behind the saplings.
+      float woods=max(uLocal.z,uCrownFill);
+      if(woods>0. && uHouse==0. && vWP.z<0.){
+        float lit=smoothstep(.04,.32,outgoingLight.g);
+        ${tag==='own' ? `
+        // Ivy on the far end of the nave, past the potted trees.
+        float ivy=smoothstep(100.,104.,vWP.x)*arF(vWP.x);
+        outgoingLight*=1.+woods*ivy*vec3(.58,.22,-.46);
+        outgoingLight+=woods*ivy*vec3(.142,.088,.013)*lit;` : `
+        float distant=smoothstep(8.,14.,-vWP.z);
+        float high=smoothstep(4.,9.,vWP.y);
+        float bloom=smoothstep(.01,.12,diffuseColor.r-diffuseColor.g);
+        // Let sky-facing clusters catch light above the dark middle row.
+        float tips=smoothstep(.077,.163,outgoingLight.g)*(.24+.76*crown);
+        vec3 sun=vec3(.81,.68,.30)*high*tips;
+        vec3 shade=outgoingLight*vec3(.81,.76,.27)*(.72+.28*lit);
+        shade+=vec3(.001,.009,.002)*(1.-lit);
+        vec3 depth=mix(shade*.79+sun*.46,shade*.74+sun,distant);
+        vec3 blush=outgoingLight*vec3(1.82,1.45,1.18)+vec3(.204,.129,.107)*crown;
+        vec3 foliage=mix(mix(shade,depth,high),blush,bloom);
+        outgoingLight=mix(outgoingLight,foliage,woods*smoothstep(1.1,2.4,vWP.y));`}
+      }
       float spring=arS(vWP.x);
-      outgoingLight*=mix(vec3(1.),vec3(.948,.988,1.175),spring);
+      outgoingLight*=mix(vec3(1.),vec3(1.145,1.18,1.095),spring);
       outgoingLight*=1./(1.+.26*max(0.,max(outgoingLight.g,outgoingLight.r)-.39));}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
   m.customProgramCacheKey = () => 'leaf' + tag + still; return m;

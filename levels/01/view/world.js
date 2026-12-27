@@ -24,7 +24,7 @@ export function groundAt(x, z) {
 // The plant lights are baked into the material as pools. The nearest
 // ones can also cast light on figures through the existing lamp slots.
 const gardenLight = `
-uniform float uGrove,uHouse,uDay;
+uniform float uGrove,uHouse,uDay,uCrownFill;uniform vec4 uRoots;
 vec3 poolAt(vec2 p){
   if(uHouse>0.){
     vec2 d=(p-vec2(uHouse,-5.7))*vec2(.51,.28);
@@ -130,12 +130,22 @@ export function makeWorld(scene, sky) {
         outgoingLight+=dry*uLocal.x*arF(q.x+11.)*vec3(.026,.049,.092);
         outgoingLight+=uClearing*r*vec3(.17,.067,.34)*violet(vW);
       }
-      // Diffuse light on the spring lawn keeps the fighter silhouettes clear.
+      // Brown earth in the wood. Keep the tiled floor under the glass untouched.
+      outgoingLight*=1.-r*arG(q.x)*max(uLocal.z,uCrownFill)*vec3(.49,.53,.62);
+      // The spring lawn retains its cast shadows and a little warm reflected light.
       float spring=arS(q.x);
       if(spring>0.){
         float lawn=smoothstep(1.1,2.4,-q.y)*(1.-smoothstep(10.,32.,-q.y));
-        vec3 meadow=outgoingLight*vec3(.78,1.08,.72);
-        outgoingLight=mix(outgoingLight,mix(meadow,vec3(.037,.063,.022)+.14*gc,lawn*.90),spring);
+        vec3 meadow=outgoingLight*mix(vec3(.78,1.08,.72),vec3(1.21,1.18,1.15),r);
+        meadow=mix(meadow,vec3(.037,.063,.022)+.14*gc,lawn*.68);
+        vec2 dx=q.x-uRoots.xz;
+        float contact=max(exp2(-dx.x*dx.x-3.*uRoots.y),exp2(-dx.y*dx.y-3.*uRoots.w));
+        vec2 centre=vec2((dx.x+dx.y)*.5,q.y+1.);
+        float shade=exp2(-dot(centre*centre,vec2(.047,.16)));
+        meadow*=1.-.20*shade-.28*contact*exp2(-q.y*q.y);
+        meadow+=r*shade*vec3(.083,.059,.046);
+        meadow+=vec3(.055,.014,.006)*contact*exp2(-.5*q.y*q.y);
+        outgoingLight=mix(outgoingLight,meadow,spring);
       }
       outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),aw*(.82*r+.47*cliff));
       outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-aw));
@@ -151,11 +161,24 @@ export function makeWorld(scene, sky) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${gardenLight}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       float gx=mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam;vec2 gq=vec2(gx,spot.y);float gi=inTown(gx);
       float keep=(1.-smoothstep(.0,.25,road(gq,gi)))*mix(1.,.55,gi);keep*=mix(.5,1.45,vn(gq*.22+5.))*mix(.6,1.25,vn(gq*1.3))*(1.-smoothstep(29.,37.,abs(gx-uCam)));keep*=(1.-arW(gx+(vn(gq)-.5)*4.)*(1.-.45*step(.80,vn(gq*1.1+9.))))*(1.-smoothstep(.05,.25,arF(gx))*step(gq.y,-1.7))*(1.-arP(gx)*step(gq.y,-1.5))*(1.+.25*arN(gx))*(1.+arL(gx)*(.35+.55*step(gq.y,-1.7)*vn(gq*.3+vec2(uTime*.25*uWind,0.))));
+      // Spring grass reaches the roots along the back edge of the road.
+      float petals=0.,reach=0.;
+      if(spot.y<0. && warmSeason()){
+        float season=arS(gx);
+        float verge=smoothstep(-3.,-1.3,spot.y)*season;
+        keep=max(keep,verge*(.87+.42*fract(spot.w*9.)));
+        keep*=1.+.45*verge;
+        reach=.77*smoothstep(-2.2,-1.28,spot.y)*season;
+        // Scattered pale flower heads stay with the meadow as the boss walks.
+        petals=season*smoothstep(.46,.69,vn(gq*1.6))*step(.39,fract(spot.w*3.1))*(1.-smoothstep(-2.2,-1.62,spot.y));
+        keep+=.53*petals;
+      }
       float c=cos(spot.w*.5-1.5),n2=sin(spot.w*.5-1.5);if(keep<.34)keep=0.;keep*=.81;float hh=spot.z*keep,lean=(fract(spot.w*3.7)-.5)*1.1;transformed=vec3(position.x*c,position.y*hh,position.x*n2);
       float bend=position.y*position.y;float gust=vn(vec2(gx*.16-uTime*.8,spot.y*.2))-.4;
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
-      vT=position.y;vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);`);
+      transformed.z+=reach;
+      vT=position.y;vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);vG=mix(vG,vec3(1.16,.60,.77),petals*smoothstep(.16,.76,vT));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay,uClearing;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay+vT*uLocal.x*vec3(.004,.016,.022);\n      outgoingLight+=uClearing*(vec3(.008,.051,-.008)+vT*vec3(.075,.116,.001));\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); // Far grass is only a few pixels high. It needs a tip but no bend joint.

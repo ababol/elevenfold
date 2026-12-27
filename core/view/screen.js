@@ -81,7 +81,8 @@ export class Screen {
         // beyond the spring lawn, while the dome and fighters are near.
         if(spring>0. && apart_.x>0.){
           float distant=rest>.5 ? step(.99999,sceneZ) : smoothstep(apart_.x+12.,apart_.x+18.,d);
-          vec3 soft=c*.885+vec3(.038,.039,.044)-.086*l;
+          vec3 soft=c*.845+vec3(.025,.028,.031)-.043*l;
+          soft+=vec3(.090,.091,.087)*smoothstep(.46,.69,l);
           c=mix(c,soft,spring*distant*smoothstep(.035,.16,l));
         }
         // Preserve dark chroma and lift the centre of the playing lane.

@@ -40,9 +40,16 @@ export function flat(f, geometries = []) {
           // where the broad lacquer highlight catches the sky.
           float petal=smoothstep(6.,8.,vP.y)*smoothstep(.12,.49,diffuseColor.r-diffuseColor.g);
           float direct=reflectedLight.directDiffuse.r/max(.01,diffuseColor.r);
-          gl_FragColor.rgb*=1.-petal*vec3(.68,.82,.60)*(1.-smoothstep(.04,.64,direct));
+          gl_FragColor.rgb*=1.-petal*vec3(.64,.74,.54)*(1.-smoothstep(.04,.64,direct));
+          // Warm bounce under the table and reflected sky on the far petals.
+          float high=smoothstep(7.,13.,vP.y), back=smoothstep(0.,4.,-vP.z);
+          float ground=1.-smoothstep(.02,1.26,cameraPosition.y-dot(vViewPosition,viewMatrix[1].xyz));
+          vec3 pink=vec3(.61,.39,.45);
+          vec3 reflected=vec3(.061,.010,.011)*(.35+.65*smoothstep(.007,.088,peak))*(1.-smoothstep(.025,.35,peak));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb+reflected,pink,.004+.016*high+.008*back);
+          gl_FragColor.rgb*=1.-ground*vec3(.56,.63,.61);
         }
-        if (ki == 13) { float lit = 1.; if (uSleep.x > 0.) lit = max(1. - uSleep.x, smoothstep(0., .06, uSleep.y * 1.06 - ch(floor(vP * vec3(.8, .55, .8)) + 3.))); gl_FragColor.rgb = mix(vec3(.055, .085, .13) + gl_FragColor.rgb * .10, mix(gl_FragColor.rgb, diffuseColor.rgb * 1.65, .9), lit); } if (ki == 14) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.9, .10, .42) * (.8 + .2 * sin(uTime2 * 24.)), uHot);
+        if (ki == 13) { float lit = 1.; if (uSleep.x > 0.) lit = max(1. - uSleep.x, smoothstep(0., .06, uSleep.y * 1.06 - ch(floor(vP * vec3(.8, .55, .8)) + 3.))); gl_FragColor.rgb = mix(vec3(.055, .085, .13) + gl_FragColor.rgb * .10, mix(gl_FragColor.rgb, diffuseColor.rgb * mix(vec3(1.65),vec3(1.32,1.385,1.65),uPetals)+uPetals*vec3(.036,.024,.089), .9), lit); } if (ki == 14) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.9, .10, .42) * (.8 + .2 * sin(uTime2 * 24.)), uHot);
         if (uSleep.x > 0.) { vec3 upV = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float n = cn(vP * 1.6) * .3 + cn(vP * 5.) * .1, drift = 1. - smoothstep(.0, .5, vP.y - 2.7 - n * 3.), cap = smoothstep(.04, .34, dot(normal, upV) + (n - .2) * 1.9 - .05); float s = max(cap, drift) * smoothstep(0., .25, uSleep.x - n * .8 * (1. - uSleep.x)); if (ki != 13 || cap > .5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.80, .88, .97) * (.35 + .65 * clamp(dot(gl_FragColor.rgb, vec3(.6)) + .45, 0., 1.)), s); }
         ${SURFACES.drawn.shine || ''}if (crack > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(2.1, .62, .12) * (.75 + .25 * sin(uTime2 * 3. + vP.y * 1.7)), crack); gl_FragColor.rgb = mix(gl_FragColor.rgb, uFlash.rgb, uFlash.a); if (vQ > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, min(1., dot(gl_FragColor.rgb, vec3(.21, .72, .07))) * vec3(.60, .49, .31), vQ);
         if (uSeason.x != 0.) {
@@ -76,6 +83,7 @@ export function flat(f, geometries = []) {
             gl_FragColor.rgb *= uSeason.z;
         }`); };
     m.customProgramCacheKey = () => 'foeflat'; o.castShadow = o.receiveShadow = true; o.userData.ink = {tone: 1, back: .006, first: 'objectNormal = _sn;', behind: f.behind}; }
-  const look = new Look(f.root, {level: LEVEL}); look.U.uInk.value.set(LEVEL.colour); for (const [ink] of look.hulls) { ink.material.color.set(LEVEL.colour); ink.layers.set(1); }
+  const level = U.uPetals.value ? {...LEVEL, line: .20, colour: '#673729'} : LEVEL;
+  const look = new Look(f.root, {level}); look.U.uInk.value.set(level.colour); for (const [ink] of look.hulls) { ink.material.color.set(level.colour); ink.layers.set(1); }
   f.look = look; f.lit = (camera, renderer, at, light, height = 1.7) => { U.uTime2.value += .016; look.update(camera, renderer, height, at, light); }; return f;
 }
