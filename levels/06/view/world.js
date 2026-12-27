@@ -13,7 +13,7 @@ import {createBambooFall} from '../fishing/bamboo-fall.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
-export const LAND = {from: -90, to: 340, water: -0.9, bank: 1.45, soil: 0.39}, EDGE = -2.0, BED = -2.6; // bank: where those who fish stand, at the front of the boats. soil: how high the farm's bed lies. EDGE: where the quay ends and the water begins, behind the boats
+export const LAND = {from: -138, to: 340, water: -0.9, bank: 1.45, soil: 0.39}, EDGE = -2.0, BED = -2.6; // bank: where those who fish stand, at the front of the boats. soil: how high the farm's bed lies. EDGE: where the quay ends and the water begins, behind the boats
 export const NATURE = [];
 const own = {}, FIXED = {joints: false}, TREES = ['bamboo-a', 'bamboo-b'];
 export async function loadLand(onPart) {
@@ -22,7 +22,7 @@ export async function loadLand(onPart) {
 }
 
 /* ---------- where the road's boats lie: one every 10 m with a gangway between, and in the boss's basin so that a raft covers each place where it comes up ---------- */
-const RAFTS = HOLES.map(x => x * S), BOATS = []; for (let x = -46.5; x <= RAFTS[0] - 15; x += 10) BOATS.push(x); BOATS.push(...[-1, 0, 1, 2].map(i => i < 0 ? RAFTS[0] - 6.25 : i > 1 ? RAFTS[2] + 6.25 : (RAFTS[i] + RAFTS[i + 1]) / 2)); BOATS.push(...[16.3, 26.3, 36.3].map(d => RAFTS[2] + d)); // the last ones lie beyond the end of the road
+const RAFTS = HOLES.map(x => x * S), BOATS = []; for (let x = -106.5; x <= RAFTS[0] - 15; x += 10) BOATS.push(x); BOATS.push(...[-1, 0, 1, 2].map(i => i < 0 ? RAFTS[0] - 6.25 : i > 1 ? RAFTS[2] + 6.25 : (RAFTS[i] + RAFTS[i + 1]) / 2)); BOATS.push(...[16.3, 26.3, 36.3].map(d => RAFTS[2] + d)); // the last ones lie beyond the end of the road
 const GANGS = BOATS.slice(1).map((x, i) => [(x + BOATS[i]) / 2, x - BOATS[i]]).filter(([x]) => !RAFTS.some(r => Math.abs(r - x) < 2.5));
 const SEA = WORLD.max * S - 2, basin = x => BASINS.some(([a, b]) => x > a * S && x < b * S) || x > SEA; // open water behind the road
 const grove = x => GROVES.some(([a, b]) => x > a * S - 1 && x < b * S + 1);
@@ -83,7 +83,7 @@ export function makeWorld(scene, sky) {
   /* ---------- the road: boats, gangways, fire baskets, the birds' posts ---------- */
   const alongRoad = (list, make, r = 46) => { for (let i = 0; i < list.length; i += 5) { const part = list.slice(i, i + 5), o = {}; for (const e of part) { const [name, q] = make(e, i + part.indexOf(e)); put(o, name, q); } const cx = part.reduce((v, e) => v + (e[0] ?? e), 0) / part.length; plant(o, cx, {r, shadow: true, fades: true}); } };
   alongRoad(BOATS, (x, i) => [i % 2 ? 'boat-b' : 'boat-a', {x, z: 0}]); alongRoad(GANGS, ([x, d]) => ['gang', {x, z: 0, y: 0.02}]);
-  alongRoad(BOATS.filter((_, i) => i % 2), (x, i) => { lights.push([x + 3.4, 1.4, -1.3, '#ff8a3a', 1]); return ['fire-basket', {x: x + 2.9, y: 0, z: -1.75}]; }); W.fires = lights.filter(l => l[4] === 1).map(l => [l[0], l[2]]);
+  alongRoad(BOATS.filter((x, i) => i % 2 && Math.abs(x + 2.9 - X(HALL.at)) > 8 /* none before the music hall */), (x, i) => { lights.push([x + 3.4, 1.4, -1.3, '#ff8a3a', 1]); return ['fire-basket', {x: x + 2.9, y: 0, z: -1.75}]; }); W.fires = lights.filter(l => l[4] === 1).map(l => [l[0], l[2]]);
   alongRoad(LEVEL.perches.map(x => x * S), x => ['perch', {x, y: 0, z: PERCH_Z}]);
   // The rafts over the three places where the boss comes up: they tip into the water and float back.
   const rafts = RAFTS.map(x => { const g = new T.Group(), halves = [-1, 1].map(d => { const h = new T.Group(), m = still('gang'); m.scale.set(0.96, 1, 1.05); m.position.x = -d * 0; h.add(m); h.position.x = d * 1.13; g.add(h); return h; }); g.position.x = x; scene.add(g); return {g, halves, x, k: 0}; });
@@ -92,7 +92,7 @@ export function makeWorld(scene, sky) {
   /* ---------- the canal: black water from the far bank to the camera, on layer 1: the mirror leaves it out ---------- */
   const NEAR = 17, FAR = -42, canal = W.canal = createLiquid(T, {preset: 'silver', x: (LAND.from + LAND.to) / 2, length: LAND.to - LAND.from, farZ: FAR, nearZ: NEAR, y: LAND.water, own: false, most: [1100, 720]}); canal.uniforms.style.value.set(0.98, 0.8, 0.72, 0); canal.mesh.renderOrder = 3; canal.mesh.layers.set(1); scene.add(canal.mesh); W.mirror = (renderer, c) => canal.mesh.visible && canal.mirror(renderer, scene, c);
   let drop = 1; W.wet = (dt, x) => { canal.update(dt); if ((drop -= dt) < 0) { drop = 0.7 + Math.random() * 1.5; canal.ripple(x + (Math.random() - 0.5) * 24, 3 + Math.random() * 6, 0.2 + Math.random() * 0.3); } };
-  const marks = W.marks = []; if (M['way-in']) { const g = still('way-in'); g.position.set(-31, LAND.water, 0); scene.add(g); marks.push({g, x: -31}); }
+  const marks = W.marks = []; if (M['way-in']) { const g = still('way-in'); g.position.set(-54.2, LAND.water, 0); scene.add(g); marks.push({g, x: -54.2}); }
 
   /* ---------- bamboo that can be cut stands behind the road. Inside the town it moves behind the wall ---------- */
   const D = new T.Object3D(), kindOf = o => TREES[/teal|pink/.test(o.kind) ? 1 : 0], road = {}; for (const k of TREES.flatMap(k => [k, k + '-stump'])) { road[k] = many(k, [], 0, {max: 90, shadow: true, wide: true, solid: /stump/.test(k) ? undefined : plantMat}); scene.add(road[k]); }

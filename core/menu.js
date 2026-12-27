@@ -37,6 +37,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   let audio, music, playing = null, wanted = false, sleep, since = 0; // playing: {n: with how many musicians, source, gain}
   // Where the song is, in beats: 90 a minute, 4 to a bar, 48 bars. null while it can't be heard. Sella plays along with it on the title screen.
   window.menuBeat = () => audio && playing && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % playing.source.loopEnd * 1.5 : null;
+  window.menuSong = n => playing?.n === n ? playing.source.buffer : null; // the band in the music hall plays the same recording (main.js): 45 MB in memory, once is enough
   const load = n => { const f = {n, data: fetch(MENU_MUSIC.file(n)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })}; f.data.catch(e => console.error('Menu music did not load', e)); return f; };
   let file = load(musicians());
   function setUp() {

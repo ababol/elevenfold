@@ -42,7 +42,7 @@ TUNE.boss = {
   losesYou: 6}; // seconds you can be far away before it gives up and heals
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 10, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
+const LEVEL = {number: 10, hall: true, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
   elite: {name: 'The Bookend Lion', model: true, like: 'press', hw: 33, h: 66}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [4, 3, 3],
   way: 'Step into the open book', wake: 'Wake the griffin with the Eye', done: 'The tenth floor of the castle comes next.', leaving: ['The book is open', 'The next floor is waiting'],

@@ -10,8 +10,8 @@ function resetFolk() {
   folk.push(newFolk('builder', 90));
   const kinds = ['tree-oak', 'tree-teal', 'tree-oak', 'tree-gold', 'tree-oak', 'tree-pink', 'tree-teal', 'tree-gold']; trees = [];
   const taken = [...RIFTS, CAMP, CAMP + 80, ...[-40, 0, 40].map(d => LEVEL.merchant + d), ...LINES.flatMap(x => [x, -x])];
-  for (let i = 0; i < (WORLD.max - WORLD.min + 120) / 86; i++) {
-    const x = Math.round(WORLD.min - 60 + i * 86 + noise(i, 21) * 46);
+  for (let i = 0; i < (WORLD.max - START + 120) / 86; i++) {
+    const x = Math.round(START - 60 + i * 86 + noise(i, 21) * 46);
     // Twice as many trees to cut in the forest, next to none on the plain.
     for (const [at, n] of within(WOODS, x) ? [[x, i], [x + 43, i + 500]] : [[x, i]])
       if (noise(n, 22) >= (within(PLAINS, at) ? 0.85 : 0.16) && !taken.some(q => Math.abs(q - at) < 46) && !within(LEVEL.vistas, at)) trees.push({x: at, kind: kinds[n % 8], up: Math.round(noise(n, 9) * 6), cut: 0});

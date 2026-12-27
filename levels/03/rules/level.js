@@ -43,7 +43,7 @@ TUNE.boss = {
   waveSpeed: 280, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, topTime: 4, calls: [14, 11, 9], guards: [1, 2, 3], losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Gate Rook',
+const LEVEL = {number: 3, hall: true, name: 'The Breathing Wood', boss: 'The Gate Rook',
   elite: {name: 'The Bellows Bear', model: true, like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2],
   way: 'Step into the open nest', wake: 'Wake the Gate Rook with the Eye', how: 'When it bends down to breathe in, shoot low, under its wings', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],

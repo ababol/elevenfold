@@ -11,7 +11,7 @@ import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
-export const LAND = {from: -90, to: 330, water: -0.72};
+export const LAND = {from: -138, to: 330, water: -0.72};
 export const NATURE = [];
 const own = {};
 export const LIGHTS = 34; // metres from one shaft of light to the next
@@ -107,8 +107,8 @@ export function makeWorld(scene, sky) {
   for (const [x, z, s, t, r] of [[-26, -13, 1, 0.2, 0.05], [98, -12.5, 0.95, -0.2, 0.08], [151, -12, 1.1, 0.25, 0.1], [166, -13.5, 1.3, 3.0, -0.07], [182, -12.2, 1.05, 0.3, -0.12], [262, -14, 1.2, -0.15, 0.05], [289, -13.5, 1.1, 2.9, 0.07]]) mark('wreck', x, z, {s: s * 0.88, turn: t, tilt: r, sink: 1.4 * s, wild: true});
   for (const [x, z, t, s] of [[66, -5.4, 0.1, 0.9], [131, -6, 0.3, 1], [154, -6.4, -0.2, 0.95], [173, -5.8, 0.35, 1.05], [187, -5.6, -0.2, 0.85], [240, -6, 0.15, 1], [292, -5.8, 0.25, 0.95]]) mark('mast', x, z, {s, turn: t, sink: 0.15, wild: true});
   for (let i = 0; i < 17; i++) { const x = -34 + i * 20 + rnd(i, 90) * 9; mark('ribs', x, i % 3 ? -3.1 - rnd(i, 91) * 1.2 : -7.5, {s: 0.75 + rnd(i, 92) * 0.55, turn: (rnd(i, 93) - 0.5) * 0.7, sink: 0.36, wild: true}); }
-  mark('way-in', -30.8, 0); // the cargo hatch of the wreck above the floor below, where Sella came in
-  for (const [x, z, t, k] of [[-40, -1, 1.57, 2.2], [-43, -9, 1.2, 2.6], [-47, 5, 1.7, 2.2], [304, -7, -1.3, 2.4], [310, 2, -1.6, 2.2], [299, -20, -0.6, 2.8]]) mark('reef-a', x, z, {turn: t, s: k * 0.55, sink: 1.2});
+  mark('way-in', -54, 0); // the cargo hatch of the wreck above the floor below, where Sella came in
+  for (const [x, z, t, k] of [[-63.2, -1, 1.57, 2.2], [-66.2, -9, 1.2, 2.6], [-70.2, 5, 1.7, 2.2], [304, -7, -1.3, 2.4], [310, 2, -1.6, 2.2], [299, -20, -0.6, 2.8]]) mark('reef-a', x, z, {turn: t, s: k * 0.55, sink: 1.2});
 
   /* ---------- kelp that can be cut stands along the road. Inside the town it moves behind its wall ---------- */
   const D = new T.Object3D(), kindOf = o => KELP[/teal|pink/.test(o.kind) ? 1 : 0], road = {}; for (const k of KELP.flatMap(k => [k, k + '-stump'])) { road[k] = many(k, [], 0, {max: 90, shadow: true, wide: true, solid: soft}); scene.add(road[k]); }
