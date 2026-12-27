@@ -7,7 +7,7 @@ const BAND = ['guitar', 'accordion', 'flute', 'hand drums', 'handpan', 'koto', '
 const MATE = {near: 58, waits: 2.2, before: 84, solo: 21.3, clear: 3.6}; // near: how close she has to come. waits: seconds after the boss fell before the cage can open. before: how far before the gate they sit. solo: how long music/freed-NN.mp3 is. clear: seconds the army leaves them the road before it walks on
 let mate = null;
 window.band = {
-  key: `elevenfold-band-${String(LEVEL.number).padStart(2, '0')}`, here: false, // here: freed while this page is open, for a browser that keeps nothing
+  key: `elevenfold-band-${LEVEL.key || String(LEVEL.number).padStart(2, '0')}`, here: false, // here: freed while this page is open, for a browser that keeps nothing
   get own() { try { return this.here || localStorage.getItem(this.key) === '1'; } catch { return this.here; } },
   keep() { this.here = true; try { localStorage.setItem(this.key, '1'); } catch {} },
   /** the levels whose musicians are free. Who stands on level 5 has freed the first four: there is no other way here */

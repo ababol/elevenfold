@@ -29,7 +29,7 @@
   // While the boss changes its shape nobody can hit it: that time doesn't count.
   const CHANGES = ['roam', 'fallen', 'roar', 'break', 'storm', 'burst', 'rise', 'hoist', 'swallow', 'pour', 'enter', 'drink', 'turnHall', 'lampsOut', 'ram', 'grow', 'change', 'reel'];
   // What has been said is kept in the browser. Without storage (private window) it holds until the page is closed.
-  const LV = typeof LEVEL === 'undefined' ? 1 : LEVEL.number || 1, KEY = 'elevenfold-tips-' + LV, said = new Set(); try { for (const id of JSON.parse(localStorage.getItem(KEY)) || []) said.add(id); } catch {}
+  const LV = typeof LEVEL === 'undefined' ? 1 : LEVEL.key || LEVEL.number || 1, KEY = 'elevenfold-tips-' + LV, said = new Set(); try { for (const id of JSON.parse(localStorage.getItem(KEY)) || []) said.add(id); } catch {}
   const keepTip = id => { if (said.has(id)) return; said.add(id); try { localStorage.setItem(KEY, JSON.stringify([...said])); } catch {} };
   const forgetTips = () => { said.clear(); try { localStorage.removeItem(KEY); } catch {} };
   const byHerself = () => globalThis.document?.documentElement?.dataset?.controls === 'touch' && globalThis.controls?.simple; // she aims and shoots, the player only moves

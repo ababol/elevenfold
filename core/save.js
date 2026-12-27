@@ -5,7 +5,7 @@
 // - so it also goes online, where only this player can read it, and where their other devices find it (cloud.js).
 // Not saved: a game for two, and scenes of the developer menu. A saved game stays as it was while you try those.
 import {openStore, place, personalLink, mailLink, ANY, OURS} from './cloud.js';
-const N = LEVEL.number, KEY = `elevenfold-save-${String(N).padStart(2, '0')}${place}`, LOST = 'elevenfold-lost', EVERY = 5; // seconds between two saves in this browser
+const N = LEVEL.number, KEY = `elevenfold-save-${LEVEL.key || String(N).padStart(2, '0')}${place}`, LOST = 'elevenfold-lost', EVERY = 5; // seconds between two saves in this browser
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), wait = s => new Promise(ok => setTimeout(ok, s * 1000));
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 const parse = t => { try { const r = JSON.parse(t); return r && r.at && r.trail ? r : null; } catch { return null; } };

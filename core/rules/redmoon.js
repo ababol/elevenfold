@@ -12,7 +12,7 @@ const ELITE = {name: 'The elite', hp: 10, least: 24, soldiers: 4, hide: 0.25, //
   fall: 1.5, drop: 0.9, z: 0}; // the piece flies out so long after its last blow. z: metres it stands nearer to you than everybody else
 Object.assign(ELITE, LEVEL.elite); Object.assign(RED, LEVEL.red); // a level may change any of these numbers
 Object.defineProperty(MOBS, 'elite', {value: {...ELITE, does: 'elite'}, enumerable: false}); // not in the lists the levels make of their own monsters
-const BIG = ATTACKS[String(LEVEL.number).padStart(2, '0')], METRE = 20; // its big attack counts in metres
+const BIG = ATTACKS[LEVEL.key || String(LEVEL.number).padStart(2, '0')], METRE = 20; // its big attack counts in metres
 const [BIG_HITS, BIG_FAR] = (() => { const s = {at: BIG.lock.map(() => BIG.reach[1])}; let hits = 0, far = 0; for (let t = 0; t < BIG.until; t += STEP) for (const d of BIG.danger(t, s)) { hits ||= t; far = Math.max(far, d.z + d.r); } return [hits, far]; })(); // so long it winds up, so many metres it reaches
 let downedElites = []; // the ones that fall: {x, y, face, age}
 

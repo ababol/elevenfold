@@ -7,7 +7,7 @@ const MARCH = {riders: 2, others: 18, weighs: 0.6, // weighs: how much the days 
 // came: {level: the level they left, day, rider, knight, kip}, or null. march: who goes, chosen when the boss falls: {day: the first day of the next level, rider, knight, kip: how many, through: how many are gone}
 let came = null, march = null;
 // What players read (Arnaud, 2026-12-27): level 1 is the ground floor, levels 2 to 12 are the castle's floors 1 to 11. Folders, addresses and saved games keep the numbers 1 to 12.
-const floorName = n => n === 1 ? 'ground floor' : `floor ${n - 1}`;
+const floorName = n => n === LEVEL.number && LEVEL.called ? LEVEL.called : n === 1 ? 'ground floor' : `floor ${n - 1}`;
 const dayHere = () => clock.day - clock.from; // days in this level
 const hard = () => dayHere() + clock.more; // the day the monsters go by: every day makes them stronger, and the days of the levels before count too
 const comesAlong = m => m && [m.rider && `${m.rider} mounted knight${m.rider > 1 ? 's' : ''}`, m.knight && `${m.knight} knight${m.knight > 1 ? 's' : ''}`, m.kip && `${m.kip} archer${m.kip > 1 ? 's' : ''}`].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
