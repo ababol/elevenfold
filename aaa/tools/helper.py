@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel','fit') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     if k=='tone': return 'contrast in out/phone (from the last shots phone), today > round 8 > now\n'+run([PY,T+'/tone.py',H+'/out/phone',H+'/round8/phone'],60,9000)
     if k=='blend': return 'buildings and shadows in out/phone (from the last shots phone), today > now\n'+run([PY,T+'/blend.py',H+'/out/phone'],60,9000)
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
@@ -44,7 +44,7 @@ def work(a):
         r=''
         for d,ph in (('phone',True),('computer',False)): r+=shots(b,ph,'title',f'{H}/out/title-{d}')+run([PY,T+'/same.py',f'{H}/round7/{d}/b_title.png',f'{H}/out/title-{d}/b_title.png'],60)
         return r
-    if k=='feel':  # shade inside the plants (forest film), boss against its background, light from the greenhouse on the title
+    if k in ('feel','fit'):  # shade inside the plants (forest film), boss against its background, light from the greenhouse on the title
         d=H+'/out/feel'; r=run(['node',T+'/shoot.js',b,d,'1311x603','boss2@2,title'],200,PHONE='1')+run(['node',T+'/film.js',b,d+'/film','1180x542','forest'],120,PHONE='1')
         r+=run([PY,'-c',"""import sys
 from PIL import Image
@@ -55,6 +55,17 @@ for n in ('boss2_2','title'):
     a=Image.open(f'{t}/{n}-today.jpg').convert('RGB'); b=Image.open(f'{d}/b_{n}.png').convert('RGB'); a.save(f'{d}/{n}-today.jpg',quality=92); b.save(f'{d}/{n}-astra.jpg',quality=92); pair(a,b,'pair-'+n)
 for k in (36,54,90): pair(Image.open(f'{f}/forest/%04d.jpg'%k),Image.open(f'{d}/film/forest/%04d.jpg'%k),'pair-forest-%d'%k)
 """,d,R+'/aaa/shots/round9/page',H+'/before-films'],60)
+        if k=='fit':  # does the boss sit in the picture, is the forest warm and deep
+            r+=run([PY,'-c',"""import sys
+from PIL import Image
+d,f=sys.argv[1:3]
+for v,x in (('today',f+'/forest/0054.jpg'),('astra',d+'/film/forest/0054.jpg')): Image.open(x).convert('RGB').resize((1311,603),Image.LANCZOS).save(f'{d}/forest_2-{v}.jpg',quality=92)
+o=Image.new('RGB',(1640,1560))
+for r,v in enumerate(('today','astra')):
+    im=Image.open(f'{d}/boss2_2-{v}.jpg'); o.paste(im.crop((560,10,1110,510)).resize((858,780),Image.LANCZOS),(0,r*780)); o.paste(im.crop((400,330,900,510)).resize((770,277),Image.LANCZOS),(866,r*780)); o.paste(im.crop((700,380,950,510)).resize((770,400),Image.LANCZOS),(866,r*780+290))
+o.save(d+'/boss-close.jpg',quality=92)
+""",d,H+'/before-films'],60)+run([PY,T+'/fit.py',d],60,9000)
+            return r+run([PY,T+'/feel.py',d,d+'/film',H+'/before-films'],60,9000)+'today above, now below: out/feel/boss-close.jpg pair-boss2_2.jpg pair-forest-54.jpg pair-forest-36.jpg'
         return r+run([PY,T+'/feel.py',d,d+'/film',H+'/before-films'],60,9000)+'today above, now below: out/feel/pair-boss2_2.jpg pair-title.jpg pair-forest-36.jpg pair-forest-54.jpg pair-forest-90.jpg'
     if k=='contrast':  # light levels by part of the picture, at the size of the comparison page
         d=H+'/out/page'; r=run(['node',T+'/shoot.js',b,d,'1311x603','rift1@1,day4@2,flood@1,night4@3'],200,PHONE='1')
