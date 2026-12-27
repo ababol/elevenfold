@@ -179,7 +179,7 @@ const FEEL = {
   clash: {rank: 1, beats: [[0, 0.55, 45]]}, parry: {rank: 2, beats: [[0.15, 0.7, 70]]}, core: {rank: 3, beats: [[0.3, 0.8, 90]]}, hurt: {rank: 5, beats: [[0.9, 0.6, 170]]}, wall: {rank: 4, beats: [[0.7, 0.3, 110], [0, 0, 90], [0.7, 0.3, 110]]},
   charge: {rank: 2, beats: [[0.12, 0, 400], [0.22, 0.04, 400], [0.34, 0.1, 400]]}, beam: {rank: 4, beats: [[0.9, 0.5, 160], [0.25, 0.1, 350]]},
   enter: {rank: 6, menu: true, beats: [[0.06, 0, 300], [0.12, 0.02, 400], [0.22, 0.08, 300], [0.4, 0.2, 200], [0.6, 0.3, 400], [0.9, 0.5, 250], [0.4, 0.15, 350], [0.2, 0.05, 400]]}, // pressing Play: it grows with the portal's sound, and is strongest when the garden appears (1.6 s). menu: it begins while the menu is still there
-  slam: {rank: 4, beats: [[0.85, 0.2, 260]]}, wake: {rank: 6, beats: [[0.4, 0.1, 500], [0.9, 0.3, 700]]}, fall: {rank: 7, beats: [[1, 0.6, 400], [0.7, 0.3, 500], [0.35, 0.1, 600]]},
+  slam: {rank: 4, beats: [[0.85, 0.2, 260]]}, wake: {rank: 6, beats: [[0.4, 0.1, 500], [0.9, 0.3, 700]]}, free: {rank: 6, beats: [[0.5, 0.4, 160], [0.15, 0.1, 500]]}, fall: {rank: 7, beats: [[1, 0.6, 400], [0.7, 0.3, 500], [0.35, 0.1, 600]]},
 };
 let shakes = keep.get('vibration', true), playing = {rank: 0, until: 0, timer: 0};
 const motorOf = q => { const m = q?.vibrationActuator; return m?.playEffect && (!m.effects || [...m.effects].includes('dual-rumble')) ? m : q?.hapticActuators?.[0]?.pulse ? q.hapticActuators[0] : null; }, motor = () => { const list = pads(); return motorOf(list.find(q => q.index === poll.pad) || list[0]); };

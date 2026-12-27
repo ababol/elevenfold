@@ -69,6 +69,19 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the level before".
 
+## The band
+
+The story, approved by Arnaud on 27 December 2026: twelve musicians carried a small flame, the gift to make things, to give it to everyone. The Keepers of the castle were afraid of that and locked them up, one on each level. Once a level's boss has fallen, its musician sits on the way to the gate in a cage of light. Come near, and the cage opens, their flame is lit and they play again. From then on the song of the menu plays with them.
+
+- `core/rules/band.js`: who plays what (`BAND`), and `mate`, the musician of this level. `window.band.joined()` lists the levels whose musicians are free, for the menu and the title. `core/view/band.js` draws the cage, the flame and the notes.
+- The army leaves the musician the road for `MATE.clear` seconds before it walks on through the gate (`core/rules/march.js`).
+- `LEVEL.mateAt()`: where they wait, for a level whose way to the gate is no ordinary road. Without it: `MATE.before` in front of the gate.
+- `LEVEL.traitor` (level 12 only): what the last one says, who let the Keepers in. No cage, and coming near is not enough. Whoever stops and gives them a flame (E) takes them along; whoever walks past goes up without them. There is no menu and no hint for this choice, and nothing outside the game may give it away.
+- The figure is a stand-in, one of the wanderers, until Arnaud has picked the twelve.
+- Paradise in level 12 (`levels/12/view/page.js`): with the voice there is an empty page to the left of the stage. The eight directions of the arrow keys play eight notes that fit the song everywhere. The four bars you play there become the tune the band plays, in paradise and in the menu, kept as `elevenfold-tune` in the browser. Without the voice the microphone on the stage stays empty and there is no page.
+
+The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of levels 1 to NN, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`.
+
 ## The saved game
 
 `core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
