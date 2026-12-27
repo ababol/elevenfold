@@ -7,9 +7,22 @@
 //     faces   which way the light sees them, as in the blades' own normals
 //   sheet.part(mesh, spots)       one mesh of blades, [x, z, height, chance] each; gives its geometry the attribute `nr`
 //   sheet.vertex, sheet.uniforms  for the material in the picture: vec4 bladeOf() = finished colour, held
+//   bunch(blade, spots)           the geometry for one mesh of blades: all of them in one shape
 //   paintBlades(renderer, camera) before each picture of the world (screen.js and the travel portal's little picture)
 import * as T from 'three';
 const WIDE = 512, HIGH = 256, EVERY = 4, all = [];
+const each = (a, size, corners) => { const to = new a.constructor(a.length * corners), n = a.length / size; for (let i = 0; i < n; i++) for (let c = 0; c < corners; c++) for (let k = 0; k < size; k++) to[(i * corners + c) * size + k] = a[i * size + k]; return to; }; // every number of a blade once for each of its corners
+// A blade as an instance is one or two triangles, and a chip starts anew for each instance: levels 1 and 2 drew 14,000 to 25,000 of them a picture and were the only ones whose last boss was slow without many triangles (27 December 2026). So a mesh of blades is one plain shape.
+// spots as for part(). instanceCount still says how many of the blades are drawn.
+export function instances(blade, spots) { // computers: each blade an instance, with more corners
+  const g = new T.InstancedBufferGeometry(); g.index = blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; return g;
+}
+export function bunch(blade, spots) {
+  const g = new T.BufferGeometry(), {position: P, normal: N} = blade.attributes, corners = P.count, one = blade.index.count, n = spots.length / 4, I = new (n * corners > 65535 ? Uint32Array : Uint16Array)(n * one), at = new Uint16Array(n * corners * 2), up = new Int8Array(n * corners * 4);
+  for (let i = 0; i < n; i++) { for (let k = 0; k < one; k++) I[i * one + k] = i * corners + blade.index.getX(k); for (let c = 0; c < corners; c++) { const v = i * corners + c; at[v * 2] = T.DataUtils.toHalfFloat(P.getX(c)); at[v * 2 + 1] = T.DataUtils.toHalfFloat(P.getY(c)); up[v * 4] = N.getX(c) * 127; up[v * 4 + 1] = N.getY(c) * 127; up[v * 4 + 2] = N.getZ(c) * 127; } }
+  g.setIndex(new T.BufferAttribute(I, 1)); g.setAttribute('position', new T.Float16BufferAttribute(at, 2)); g.setAttribute('normal', new T.BufferAttribute(up, 4, true)); g.setAttribute('spot', new T.BufferAttribute(each(new Float32Array(spots), 4, corners), 4)); g.userData.corners = corners;
+  Object.defineProperty(g, 'instanceCount', {get: () => g.drawRange.count / one, set: k => g.setDrawRange(0, k * one)}); g.instanceCount = n; return g;
+}
 export function bladeSheet({scene, uniforms, lit, head, body, faces = [0, 1, 0]}) {
   const target = new T.WebGLRenderTarget(WIDE, HIGH, {type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false}), parts = [], stage = new T.Scene(), lamps = []; stage.matrixWorldAutoUpdate = false; let total = 0, now = 0, cam = 1e9, known = false;
   const names = [...new Set([...(head + body).matchAll(/\bu[A-Z]\w*/g)].map(m => m[0]))].filter(k => uniforms[k] && !/^(uCam|uTime|uWind)$/.test(k)), was = [];
@@ -24,7 +37,7 @@ export function bladeSheet({scene, uniforms, lit, head, body, faces = [0, 1, 0]}
   const sheet = {target, painted: 0, uniforms: {uBlades: {value: target.texture}}, vertex: `attribute float nr;uniform highp sampler2D uBlades;vec4 bladeOf(){int i=int(nr+.5);return texelFetch(uBlades,ivec2(i%${WIDE},i/${WIDE}),0);}`,
     part(mesh, spots) {
       const n = spots.length / 4, nr = Float32Array.from({length: n}, (_, i) => total + i), g = new T.BufferGeometry(), b = new T.InterleavedBuffer(new Float32Array(spots), 4); total += n; if (total > WIDE * HIGH) throw Error('blades: too many');
-      g.setAttribute('position', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('spot', new T.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('nr', new T.BufferAttribute(nr, 1)); mesh.geometry.setAttribute('nr', new T.InstancedBufferAttribute(nr, 1));
+      g.setAttribute('position', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('spot', new T.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('nr', new T.BufferAttribute(nr, 1)); mesh.geometry.setAttribute('nr', new T.BufferAttribute(each(nr, 1, mesh.geometry.userData.corners), 1));
       const points = new T.Points(g, lit); points.frustumCulled = false; points.matrixAutoUpdate = false; points.receiveShadow = true; parts.push({mesh, points, last: -1e9});
     },
     paint(r, camera) {
