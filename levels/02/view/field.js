@@ -7,7 +7,7 @@ import {bladeSheet,bunch} from './blades.js';
 import {rnd} from './kit.js';
 
 export const today = new URLSearchParams(location.search).get('field') === 'today';
-export const crossing = [[36,54],[187,211]];
+export const crossing = [[36,54],[62,85]];
 export function margin(x){
   let d=-Infinity;
   for(const [a,b] of crossing)d=Math.max(d,Math.min(x-a,b-x));
@@ -87,6 +87,10 @@ function crop(scene, atlas, common) {
       grain=(vec2(mod(tile,4.),2.-floor(tile*.25))+vec2(.5+position.x*sign(k-.5),y*mix(1.,.15,cut))*.96+.02)*vec2(.25,1./3.);
       // A dense stem bed at the planks, absent on the irregular overhanging lip.
       rootMat=((tile>=2.&&tile<4.)||tile>=10.)&&z< -1.96?1.-y*(2.85+1.75*k):0.;
+      if(tile>=12.){
+        grain=vec2((tile-12.+.5+position.x*sign(k-.5)*.96)*.125,(78.+237.*y)/960.);
+        rootMat=0.;
+      }
       height_=y;
       bias_=${PHONE?'mix(-.18,-.045,smoothstep(2.,16.,-z))':'-.28'};
       float bankEdge=${boundary};
@@ -111,7 +115,7 @@ function crop(scene, atlas, common) {
       float clear=0.;
       if(z<1.96 && z>-38. && spot.w<1.)
         clear=texture2D(clearings,vec2((q.x+96.)/384.,(z+38.)/40.)).r;
-      float wall=0., lip=0., curl=0., niche=0., flash=0., sweep=0., depth=0.;
+      float wall=0., niche=0., flash=0., sweep=0., depth=0.;
       if(stand){
         // Displace from the roots, bending away on each side of the wake.
         float edgeGrow=smoothstep(-1.6,2.1,bankEdge+ragged*1.6+.47*sin(z*1.61));
@@ -119,28 +123,22 @@ function crop(scene, atlas, common) {
 
         vec2 d=q-uPlayer.xz;
         d.x-=gait.x*.53;
-        // Ears closing over the cloak catch the sun immediately behind the shoulder.
-        curl=(1.-smoothstep(.48,1.,abs(d.x+.92*gait.x)))*(1.-smoothstep(.63,1.19,abs(d.y+1.08)));
-        float contact=(1.-smoothstep(.12,1.,uPlayer.y))*gait.w;
-        float radius=length((d+vec2(0.,.37))*vec2(.91,1.07));
-        wall=contact*(1.-smoothstep(.76,1.53,abs(d.x+.16*gait.x)))*
-          (1.-smoothstep(.34,.83,abs(d.y+1.54)));
-        curl*=contact*(.63+.37*k)*(1.-wall);
-        float front=(1.-smoothstep(.92,1.86,abs(d.x+.35*gait.x)))*
-          smoothstep(-.63,-.12,d.y)*(1.-smoothstep(1.84,2.84,d.y))*contact;
-        float part=contact*(1.-smoothstep(.55,1.27+.29*k+.12*g,radius));
-        niche=contact*(1.-smoothstep(1.32,2.04,radius));
-        lip=smoothstep(.04,.64,fringe)*(1.-smoothstep(-.46,.07,z))*(1.-niche);
-        // Strength encodes age. The damped response gives lean and speed
-        // continuously without integrating another texture each frame.
-        float age=(1.-track.r)*7.5;
-        float wake=smoothstep(.10,.74,track.r);
-        float release=max(0.,age-.19);
-        // As the stalk regains height it swings through upright, twice.
-        float rebound=max(0.,age-3.85-.73*k);
-        float pitch=cos(rebound*7.9)*exp(-1.68*rebound);
-        float rock=sin(release*(7.6+1.5*k))*exp(-release*1.42)*wake;
-        float stroke=part*(gait.y+.24*gait.z);
+        float contact=(1.-smoothstep(.10,.99,uPlayer.y))*gait.w;
+        float radius=length((d+vec2(0.,.26))*vec2(.88,1.04));
+        float part=contact*(1.-smoothstep(.46,1.46,radius));
+        // Light reaches the heads above the pocket. The same stems stay in the
+        // ground, and the back rank is exposed by folding the nearer ranks.
+        wall=contact*(1.-smoothstep(.65,1.62,abs(d.x)))*(1.-smoothstep(.65,2.44,abs(d.y+1.25)));
+        float front=contact*(1.-smoothstep(.61,1.72,abs(d.x+.38*gait.x)))*
+          smoothstep(-.63,-.16,d.y)*(1.-smoothstep(2.,3.1,d.y));
+        niche=contact*(1.-smoothstep(1.05,2.07,radius));
+        // G carries signed deflection from the travelling springs. R holds
+        // the narrow crease long after the shoulders have sprung back.
+        float wake=smoothstep(.15,.83,track.r);
+        float rock=(track.g*255.-128.)/110.*smoothstep(.0,.08,track.r);
+        float speed=min(1.,abs(gait.y));
+        float bowWave=contact*smoothstep(-.4,.63,d.x*gait.x)*
+          (1.-smoothstep(.65,1.66,d.x*gait.x))*(1.-smoothstep(.37,1.41,abs(d.y)));
         vec2 delta=q-burst.xy;
         float t=burst.z, along=delta.x*burst.w;
         float dist=length(delta);
@@ -152,38 +150,38 @@ function crop(scene, atlas, common) {
         flash*=1.-.85*front;
         // Spray clears the bow even when the landing ring crosses the rear of the pocket.
         flash*=1.-niche*(1.-smoothstep(.75,1.36,abs(d.x+.53*gait.x)));
-        press=max(max(wake*.76,part),max(fringe,flash));
-        float sideDir=(track.g-.5)*2.;
-        // In a grazing view several depths project onto the same few pixels.
-        // Let the broad lighting wave carry the wind there.
-        float overhead=smoothstep(.094,.253,modelViewMatrix[1].z);
-        lip*=mix(.42,1.,overhead);
-        lean=.13+mix(${PHONE?'.026':'.05'},.185,overhead)*g+(k-.5)*.49;
-        sweep=.7*sideDir*wake+.27*stroke+.27*rock*sideDir;
-        depth=(track.b-.5)*1.46*wake+.15*(k-.5)+.28*rock;
-        sweep*=pitch*mix(.56,1.,overhead); depth*=pitch;
-        lean*=1.-.78*niche;
-        sweep*=1.-.8*wall;
+        float crease=wake*(.76+.18*k);
+        press=max(max(crease,part),max(fringe,flash));
+        float outer=smoothstep(.33,3.,z);
+        lean=(.12+.09*outer+(.24+.20*outer)*g+(k-.5)*.16)*(1.-.92*wall);
+        sweep=rock*(.77+.34*k)*(1.-.63*wall)+bowWave*(.32+.34*speed)*gait.x;
+        depth=.37*rock*clamp(z*2.,-1.,1.)+.1*(k-.5);
         sweep+=flash*(burst.w+delta.x/(dist+.01))*.88;
         depth+=flash*delta.y/(dist+.01);
-        h*=1.-.78*press;
-        // Part the crown, keeping the tall shaded stems on the far side upright.
-        h=mix(h,1.78+.36*k,wall);
-        h+=lip*(.94+.34*k)*(1.-wall);
-        h+=curl*.55*(1.-flash);
-        h+=flash*(.27+.85*k)*(1.-wall);
-        // Keep the landing spray separate from the face.
-        h*=1.-.33*flash*front;
-        h*=1.-.22*fringe*smoothstep(.15,.83,z);
+        // Keep the outside shoulders up. No changes of tile or of opacity.
+        h*=1.-.62*press;
+        h+=fringe*(1.-part)*(.025+.065*k);
+        h+=flash*(.24+.52*k);
         sweep+=flash*burst.w*(.14+.68*k);
-        h+=.15*rock*(1.-part)+.28*wake*(1.-pitch);
-        h=mix(h,min(h,.69+.33*d.y+.17*k),front);
-        sweep+=front*(.48*clamp(d.x*3.,-1.,1.)+.18*gait.z);
+        h*=1.-.21*rock*rock-.19*bowWave;
+        // The roots at the near shoulder bow too. Follow the slowly
+        // releasing centre of the track, while their tips swing freely.
+        float trail=0.;
+        if(z>-.18&&z<5.4&&abs(q.x-trackCentre)<${trackWidth/2-.15})
+          trail=texture2D(tracks,vec2(.5+(q.x-trackCentre)/${trackWidth}.,.5)).r;
+        float shoulder=smoothstep(.22,.74,trail)*smoothstep(-.18,.54,z)*
+          (1.-smoothstep(3.41,5.4,z))*(1.-flash);
+        h=mix(h,min(h,.45+.192*z+.27*k),shoulder);
+        h=mix(h,.79+.21*d.y+.16*k,front*(1.-flash));
+        sweep+=front*(.32*clamp(d.x*2.,-1.,1.)+.12*gait.z);
         depth+=front*.16;
-        // The near rim should brush the hips even in a trough between waves.
-        h=max(h,front*(.72+.28*d.y+.15*k)*(1.-max(flash,fringe)));
+        // Merchandise stands behind the player. Keep only the heads below
+        // the shelf line, and let the stems fill the foreground beyond it.
+        float stall=(1.-smoothstep(2.07,3.08,abs(q.x-${MERCHANT.x/20})))*
+          (1.-smoothstep(2.3,4.58,z));
+        h=mix(h,min(h,.45+.27*max(z,0.)),stall);
         h*=edgeGrow;
-        bias_+=.18+.31*press+${PHONE?'.46':'.22'}*(1.-overhead);
+        bias_=-.42;
       }else{
         if(z>1.96)press*=.13;
         lean=mix(lean,(track.g-.5)*1.75,press);
@@ -200,10 +198,8 @@ function crop(scene, atlas, common) {
       lean*=1.-.91*cut;
       // Keep short folded heads in the shade and taper their breadth with their height.
       float folded=(1.-cut)*(1.-smoothstep(.12,.56,h*(1.-.79*press)));
-      if(stand&&h<.044){
-        gl_Position=vec4(2.,2.,2.,1.);
-        return;
-      }
+      
+      if(stand) folded=0.;
       float bow=y*(.45+.55*y);
       // The outside roots overhang the slope by different amounts.
       vec3 transformed=vec3(q.x,floorAt(z)-town*.8-press*.045-clear*.21,z);
@@ -213,14 +209,14 @@ function crop(scene, atlas, common) {
         transformed.z+=.046+.082*lip;
         transformed.y+=.024*sin(position.x*3.1+k*17.)*(1.-y)-.009-.025*lip*lip;
       }
-      transformed+=vec3(bow*h*lean,h*y*(1.-.27*lean*lean)*(stand?1.:1.-.79*press),h*bow*(.08*sin(k*77.)+press*(track.b-.5)));
+      transformed+=vec3(bow*h*lean,h*y*(1.-.27*lean*lean)*(stand?1.:1.-.79*press),h*bow*(.08*sin(k*77.)+(stand?0.:press*(track.b-.5))));
       // Keep the sheaves broadside even at a quarter turn.
       vec2 across=vec2(modelViewMatrix[0].x,modelViewMatrix[2].x);
       transformed.xz+=position.x*card.x*(1.-.42*folded)*across;
       if(stand){
         transformed.y+=z>1.95?.205:0.;
         transformed.xz+=bow*vec2(sweep,depth);
-        transformed.z+=position.x*(k-.5)*1.26;
+        transformed.z+=position.x*(k-.5)*.32;
         transformed.y+=.14*(k-.5)*position.x;
       }
       if(spot.w>1.){
@@ -327,34 +323,23 @@ function crop(scene, atlas, common) {
         foot=mix(foot,tip,.8*slope);
       }
       if(stand){
-        // Expose red-brown stalks below a narrow sunlit rim.
-        float shadeIn=max(niche,press)*(1.-curl);
-        tip*=(1.-.69*press)*(1.+.29*g);
-        foot=mix(foot,vec3(.135,.045,.014)*light,shadeIn);
-        height_=y-.05-.59*shadeIn;
-        tip*=1.+.38*shadeIn;
-        // A standing wall remains behind the bent tips.
-        foot*=1.-.32*niche;
-        height_=mix(height_,(y-.72+.069*k)*2.6,wall);
-        height_+=curl*.65;
-        // Lit ends on the far lip are picked out against the body and the furrow.
-
-        height_+=.75*lip;
-        tip=mix(tip,vec3(1.85,1.71,.89)*(light+sun*.25),lip);
-        foot=mix(foot,tip,.48*lip);
-        tip=mix(tip,vec3(1.22,.96,.46)*light,curl);
-        foot*=1.-.17*shadeIn;
-        // A few whole heads lie across the hollow and glint through the shade.
-        height_+=press*smoothstep(.72,.96,k)*.52*(1.-wall);
-        height_+=.44*flash*(1.-wall);
-        tip=mix(tip,vec3(1.67,1.41,.88)*light,flash*(.62+.38*k)*(1.-wall));
+        float shadeIn=max(wall,.89*press);
+        // Stem and head retain the local light and the grain of the painting.
+        vec3 amber=vec3(.172,.105,.069)*light*(.74+.46*k);
+        foot=mix(foot,amber,shadeIn);
+        tip=mix(tip,tip*vec3(.69,.58,.47),shadeIn);
+        float nearHeads=smoothstep(.3,2.4,z)*(1.-shadeIn);
+        tip*=mix(vec3(1.),vec3(1.02,1.,.84),nearHeads*(1.-uNight));
+        height_=y-.09-.209*nearHeads-shadeIn*(.56+.08*k);
+        height_+=flash*.42;
+        tip=mix(tip,vec3(1.55,1.34,.74)*light,flash*(.64+.35*k));
         // Turn the width of streaming sheaves across their new direction.
         transformed.y+=position.x*flash*(k-.5)*.81;
         // A flung head can travel further than its root. Bend it below the
         // bow as it passes in front, even on the opposite side of the ring.
         vec3 local=transformed-uPlayer;
         float brush=(1.-smoothstep(.72,1.22,abs(local.x)))*smoothstep(-.4,-.08,local.z);
-        transformed.y-=brush*max(0.,local.y-(.62+.31*local.z));
+        transformed.y-=brush*max(0.,local.y-(.74+.20*local.z));
         // Freshly knocked stalks show their dark undersides at a hit.
         vec2 struck=impactShade.zw*(1.-smoothstep(vec2(1.13),vec2(2.45),abs(q.xx-impactShade.xy)));
         float knocked=max(struck.x,struck.y)*(1.-smoothstep(-.55,.18,z));
@@ -446,8 +431,8 @@ function clearings(W){
       }
     }
   }
-  clear(CAMP/20+2.32,-1.4,6.12,4.07);
-  clear(MERCHANT.x/20,-2,3.58,2.82);
+  clear(CAMP/20+1.65,-2.62,5.13,3.04);
+  clear(MERCHANT.x/20,-2.45,2.52,1.91);
   for(const x of FARMS)if(margin(x/20)>-3)clear(x/20,-4.4,1.53,.81);
   for(const x of TOWERS)if(margin(x/20)>-2)clear(x/20,-3.3,.96,.75);
   for(const x of RIFTS)clear(x/20,-1.9,2.36,2);
@@ -507,14 +492,18 @@ export function plant(W,scene,common){
       seed+=54*(PHONE?5:9);
       let id=70000;
       for(const [a,b] of crossing){
-        for(let z=-1.98;z<9.3;z+=PHONE?.55:.41){
-          for(let x=a-1.6;x<b+1.6;x+=PHONE?.65:.49){
-            const i=id++, loose=rnd(i,7)<.28;
-            const size=.87+.26*rnd(i,3);
+        for(let z=-2.12;z<9.3;){
+          const stems=z<2.35;
+          const step=stems?(PHONE?.33:.24):(PHONE?.61:.46);
+          for(let x=a-1.6;x<b+1.6;x+=step){
+            const i=id++, size=.9+.2*rnd(i,3);
             // Negative seeds distinguish fixed plants from the wrapping banks.
-            rows.push([x+.43*rnd(i,1),z+.34*rnd(i,2),(loose?1.67:1.42)*size,rnd(i,4)-1,
-              (PHONE?1.31:1.04)*size,(loose?(i%3?10:6):2)+i%2,0]);
+            rows.push([x+.91*step*rnd(i,1),z+.9*step*rnd(i,2),
+              (stems?1.83:1.63)*size,rnd(i,4)-1,
+              (stems?(PHONE?.59:.46):(PHONE?.96:.77))*size,
+              12+Math.floor(4*rnd(i,5)),0]);
           }
+          z+=stems?(PHONE?.34:.27):(PHONE?.55:.41);
         }
       }
     }
@@ -659,6 +648,13 @@ function tracks(uniforms,W){
   uniforms.tracks={value:texture};
   // Avoid a texture transfer when all the prints are stationary and the trails have closed.
   const pixels=new Uint32Array(data.buffer), last=PHONE?new Uint32Array(pixels.length):null;
+  // Integrate in world cells. RGBA8 carries only the deflection needed by
+  // the shader. Full precision speed stays here, including on the phone.
+  const neutral=new Uint32Array(new Uint8Array([0,128,128,0]).buffer)[0];
+  pixels.fill(neutral);
+  const angle=new Float32Array(pixels.length), velocity=new Float32Array(pixels.length);
+  const drive=new Float32Array(pixels.length);
+  let stride=0;
   let decay=0, elapsed=0, empty=true;
   function stamp(x,z,rx,rz,force,dir=0,live=false){
     if(Math.abs(x-centre.value)>trackWidth/2+rx||Math.abs(z)>6+rz)return;
@@ -673,11 +669,13 @@ function tracks(uniforms,W){
         const t=Math.min(1,(1-dx*dx-dz*dz)*1.56);
         if(t<=0)continue;
         const v=Math.round(255*force*t*t*(3-2*t));
+        const cell=a>>2;
+        const bend=dir*v/255;
+        if(Math.abs(bend)>Math.abs(drive[cell]))drive[cell]=bend;
         if(live)data[a+3]=Math.max(data[a+3],v);
-        if(v>=data[a]){
+        if(v>0&&v>=data[a]){
           empty=false;
           data[a]=v;
-          data[a+1]=128+Math.max(-125,Math.min(125,dx*190+dir*56));
           data[a+2]=128+Math.max(-125,Math.min(125,dz*220));
         }
       }
@@ -688,7 +686,7 @@ function tracks(uniforms,W){
     if(stage.on&&stage.lift>.02){
       if(centre.value!==-1024){
         centre.value=-1024;
-        data.fill(0);
+        pixels.fill(neutral);angle.fill(0);velocity.fill(0);
         last?.fill(0);
         empty=true;
         texture.needsUpdate=true;
@@ -707,13 +705,18 @@ function tracks(uniforms,W){
     const dx=Math.round((shared.uCam.value-centre.value)*cells);
     centre.value+=dx/cells;
     if(dx&&!empty){
-      if(Math.abs(dx)>=width){data.fill(0);empty=true;}
-      else for(let j=0;j<height;j++){
-        const a=j*width*4,b=a+width*4;
-        if(dx>0){data.copyWithin(a,a+dx*4,b);data.fill(0,b-dx*4,b);}
-        else {data.copyWithin(a-dx*4,a,b+dx*4);data.fill(0,a,a-dx*4);}
+      for(const row of [pixels,angle,velocity]){
+        const blank=row===pixels?neutral:0;
+        if(Math.abs(dx)>=width)row.fill(blank);
+        else for(let j=0;j<height;j++){
+          const a=j*width,b=a+width;
+          if(dx>0){row.copyWithin(a,a+dx,b);row.fill(blank,b-dx,b);}
+          else {row.copyWithin(a-dx,a,b+dx);row.fill(blank,a,a-dx);}
+        }
       }
+      if(Math.abs(dx)>=width)empty=true;
     }
+    drive.fill(0);
     decay+=dt*34;
     const drop=Math.floor(decay);
     decay-=drop;
@@ -736,8 +739,21 @@ function tracks(uniforms,W){
       W.throwStraw(hero.x,hero.z,margin(hero.x)>-1?22:8,dir);
     }
     airborne=!p.ground;dodging=p.dodge>0;
-    if(nearby&&margin(hero.x)>-2&&hero.y<.52)
-      stamp(hero.x+.32*gait.x,hero.z-.13,1.04,1.66,.88+.12*Math.min(1,Math.abs(gait.y)*2),gait.y);
+    if(nearby&&margin(hero.x)>-2&&hero.y<.52){
+      const speed=Math.min(1,Math.abs(gait.y)), pace=Math.min(1,speed*3);
+      const touch=1-T.MathUtils.smoothstep(hero.y,0,.52);
+      const push=gait.x*(.47+.48*speed)*pace+.12*gait.z;
+      stamp(hero.x+.29*gait.x,hero.z-.12,1.05,1.08,(.94+.06*speed)*touch,push);
+      // A broad light brush excites both rims, leaving the centre pressed.
+      stamp(hero.x+.36*gait.x,hero.z,1.03,2.13,.37*touch,push*2.66);
+      if(p.ground){
+        stride+=dt*Math.abs(p.vx)/20;
+        if(stride>=3.55){
+          stride-=3.55;
+          W.throwStraw(hero.x,hero.z,speed>.82?6:3,-gait.x*.57);
+        }
+      }
+    }
     impacts.z*=Math.exp(-dt*12);
     impacts.w*=Math.exp(-dt*12);
     // As the camera climbs we see both sides of passing soldiers.
@@ -762,11 +778,11 @@ function tracks(uniforms,W){
         for(let l=1;l<Math.abs(end-x)+.65;l+=1.2)stamp(x+Math.sign(end-x)*l,.81,1.67,1.98,1,0,true);
       }
       if(heavy||calf)stamp(x,z+.46,heavy?3.5:2.13,heavy?3.43:2.7,1,who.face||0,true);
-      else stamp(x,z+1.23-.77*overhead,1.56-.33*overhead,1.44+.66*overhead,
+      else stamp(x,z+.83-.39*overhead,1.29-.13*overhead,1.34+.31*overhead,
         .85+.15*overhead,(.35+.65*overhead)*(who.face||0),true);
       // Even at the low angle from the road, clear the line to a distant soldier.
-      if(!heavy&&margin(x)>-1)stamp(x,1.42-.14*overhead,calf?1.81:1.52-.39*overhead,
-        calf?2.36:1.85+.11*overhead,.94+.03*overhead,(.33+.67*overhead)*(who.face||0),true);
+      if(!heavy&&margin(x)>-1)stamp(x,1.42-.14*overhead,calf?1.81:1.34-.26*overhead,
+        calf?2.36:1.63,calf?.97:.81,(.33+.67*overhead)*(who.face||0),true);
       if(calf)stamp(x+who.face*1.35,z,.88,1.18,.67+.14*Math.sin(shared.uTime.value*22),who.face);
     }
     if(boss.mode!=='fallen'&&!stage.on&&margin(boss.x/20)>0)
@@ -777,11 +793,31 @@ function tracks(uniforms,W){
         if(margin(x)>-1)stamp(x,.45,1.75,3.8,1,0,true);
     }
     for(const c of coins)stamp(c.x/20,.94,1.25,2.6,1,0,true);
-    for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1,0,true);
+    for(const c of chests)if(c.y>=300)stamp(c.x/20,.62,1.21,2.74,1,0,true);
     for(const a of arrows)if(a.mode==='fly'&&a.y>265&&margin(a.x/20)>0)
       stamp(a.x/20,0,.92,.46,.51,Math.sign(a.vx));
     else if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
     for(const a of fallen){stamp(a.x/20,0,1,3,1);impact(a,0);}
+    // A passing foot loads a stem quickly. Free response is analytic, so
+    // overshoot and damping stay the same at different frame rates.
+    if(!empty){
+      const load=1-Math.exp(-dt*26);
+      const w=10.4, loss=1.82, e=Math.exp(-loss*dt);
+      const cs=e*Math.cos(w*dt), sn=e*Math.sin(w*dt)/w;
+      for(let j=0;j<angle.length;j++){
+        const a=angle[j], v=velocity[j], d=drive[j];
+        if(!(a||v||d))continue;
+        if(d && (a*d<=0 || Math.abs(d)>Math.abs(a))){
+          angle[j]=a+(d-a)*load;
+          velocity[j]=0;
+        }else{
+          angle[j]=a*cs+(v+loss*a)*sn;
+          velocity[j]=v*cs-((w*w+loss*loss)*a+loss*v)*sn;
+          if(Math.abs(a)+Math.abs(v)*.1<.003 && !d)angle[j]=velocity[j]=0;
+        }
+        data[j*4+1]=Math.round(128+110*angle[j]);
+      }
+    }
     // Skip the scan and upload until the first contact. Always upload a cleared map.
     if(empty&&Math.abs(dx)<width){W.airborne();return;}
     if(!last)texture.needsUpdate=true;

@@ -112,6 +112,37 @@ for n in range(4):
             x=46+j*54+r(-29,27)
             stalk(x,r(127,219),r(-43,46),r(1.87,2.31),r(182,251))
     atlas.paste(im.resize((W,W),Image.Resampling.LANCZOS),(W*n,W*2))
+# Four small bundles for the crossing fit over the two stubble tiles.
+# Irregular crowns keep the ears distinct against neighbouring rows.
+rng=Random(471)
+for n in range(4):
+    im=Image.new("RGBA",(160*S,244*S))
+    d=ImageDraw.Draw(im)
+    for j in range(5):
+        x=25+j*27+rng.uniform(-7,7)
+        y=rng.uniform(66,108) if j!=2 else 60
+        root=x+rng.uniform(-17,17)
+        v=rng.uniform(110,220)
+        def stem(t):
+            return root+(x-root)*t*t,247+(y-247)*t
+        for i in range(12):
+            line(stem(i/12),stem((i+1)/12),rng.uniform(5,7),v*(.54+.031*i))
+        a,b=stem(.44)
+        side=1 if j<2 else -1
+        hull([(a,b),(a+side*15,b-23),(a+side*32,b-40),(a+side*12,b-13)],v*.58)
+        # One rachis, two rows of glumes and short silky awns.
+        color=rng.uniform(175,250)
+        for i in range(7):
+            lean=(n-1.5)*.49+(x-root)*.064
+            line((x,y),(x+lean,y-6),5,color*.6)
+            for sign in (-1,1):
+                w=sign*(10-i*.65)
+                tone=color*(1 if sign<0 else .7)*rng.uniform(.8,1.08)
+                line((x+w*.61,y-5),(x+w*1.35+lean*2,y-rng.uniform(13,25)),1.6,tone*.9)
+                hull([(x,y+3),(x+w,y-2),(x+w*.78+lean,y-9),(x,y-6)],tone)
+                line((x,y+1),(x+w*.78+lean,y-9),2.3,tone*1.35)
+            x,y=x+lean,y-5
+    atlas.paste(im.resize((160,244),Image.Resampling.LANCZOS),(160*n,640))
 # Keep the coverage in the mip chain so fine hairs don't turn into black edges.
 publish(Image.frombytes('RGBA',atlas.size,atlas.convert('RGBa').tobytes()),'ears')
 im=Image.new("L",(512,512),50)
