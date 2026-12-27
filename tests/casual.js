@@ -1,7 +1,7 @@
 // Do the hints for phones really win the fight?   node tests/casual.js build/NN [seconds=90] [seeds=4] [log=1]
 // A beginner on a phone, in the rules, without a picture. Sella aims and shoots by herself (assist in controls/controls.js); the player only does what the elf says on a phone (`touch` in core/elf/boss-hints.js): stands there, or jumps. It doesn't dodge and can't die, so this tells whether the words are right, not how hard the fight is: that is tests/boss.js simple=1.
 'use strict';
-const fs = require('fs'), vm = require('vm'), path = require('path'), [, , DIR, ...rest] = process.argv, O = Object.fromEntries(rest.map(a => a.split('='))), read = f => fs.readFileSync(path.join(DIR, f), 'utf8'), LV = +path.basename(path.resolve(DIR));
+const fs = require('fs'), vm = require('vm'), path = require('path'), [, , DIR, ...rest] = process.argv, O = Object.fromEntries(rest.map(a => a.split('='))), read = f => fs.readFileSync(path.join(DIR, f), 'utf8'), LV = +path.basename(path.resolve(DIR)) || path.basename(path.resolve(DIR));
 const rules = [...read('index.html').matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => read(m[1])).join('\n'), controls = read('controls/controls.js'), assist = controls.slice(controls.indexOf('const assist = (() => {'), controls.indexOf('/* assist: end */'));
 let seed = 1; const random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, M = Object.create(null); for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k]; M.random = random;
 const g = {console, Math: M, Date, matchMedia: () => ({matches: true}), setTimeout: () => 0, performance, navigator: {}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}}, document: {addEventListener() {}}, addEventListener() {}, panel() {}, won() {}, throughPortal() {}, keyName: k => k}; g.window = g.globalThis = g; vm.createContext(g);
@@ -21,7 +21,8 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
     9: [near(200), near(200), near(110)],
     10: [near(220), near(220), near(180)],
     11: [near(320), near(320), near(320)],
-    12: [near(130), near(130), near(180)]}[${LV}];
+    12: [near(130), near(130), near(180)],
+    sky: [near(170), near(320), near(170, 2)]}['${LV}'];
   window.go = (part, sec) => {
     devJump('boss' + part); if (boss.mode === 'roam') { boss.lit = 1; wakeBoss(); } units = []; p.x = boss.x - 250; stats.time = 0; const [at, jumps] = DO[part - 1], log = []; let t = 0, n = 0, jumped = 0, dry = 0, hits = 0, last = boss.hits, lost = 0;
     const over = () => gate || boss.phase !== part || boss.mode === 'fallen';
