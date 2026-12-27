@@ -59,36 +59,108 @@ export function cloth(job, dyed = false) { // the painted linen, as a canvas
 const wood = new T.MeshStandardMaterial({color: '#6b5038', roughness: 0.85}), brass = new T.MeshStandardMaterial({color: '#c99a4a', roughness: 0.4, metalness: 0.7}), all = [];
 const rod = (r, l, m) => { const o = new T.Mesh(new T.CylinderGeometry(r * 0.88, r, l, 10), m); o.castShadow = o.receiveShadow = true; return o; };
 const ribbon = new T.ShapeGeometry(new T.Shape([[-0.105, 0], [0.105, 0], [0.105, -0.58], [0, -0.45], [-0.105, -0.58]].map(q => new T.Vector2(...q))));
+// The visible cloth and its shadow use the same positions. A roll rocks in
+// place between the loops. Its depth is a sine and its slope shades the linen.
+function hangLinen(s, seed) {
+  s.uniforms.uTime = shared.uTime;
+  s.uniforms.uWind = shared.uWind;
+  s.uniforms.uLinenSeed = {value: seed};
+  s.vertexShader = `uniform float uTime, uWind, uLinenSeed;
+    varying float vRoll;\n` + s.vertexShader
+    .replace('#include <uv_vertex>', `#include <uv_vertex>
+      float drop = 1. - uv.y;
+      float bend = position.x * 7. + uLinenSeed;
+      float rhythm = .94 + .075 * sin(uLinenSeed);
+      float breeze = uWind * smoothstep(0.,2.,uTime) * drop;
+      float sway = breeze * sin(uTime * rhythm + uLinenSeed);
+      float roll = uv.x * 26. + uv.y * 1.6 + sway * (2.12 + .22 * sin(bend));
+      vRoll = cos(roll);`)
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      objectNormal.x -= .154 * (.5 + drop) * cos(bend);
+      objectNormal.y += .012 * sin(bend);`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.z += .022 * (.5 + drop) * sin(bend) + .010 * sin(roll);
+      transformed.z += .016 * drop * sway;
+      transformed.x += .018 * drop * sway;
+      // Tuck just the fixed row of loops behind the crossbar.
+      if (drop == 0.) transformed.z = .004;`);
+}
+
+// Let dark linen pick up the sky, with warm highlights from the actual lamps.
+// The reflection pass uses these same scene weights.
+function linenLight(s) {
+  const {uFine, uFrost, uNight, uGarden, uBlood} = shared;
+  Object.assign(s.uniforms, {uFine, uFrost, uNight, uGarden, uBlood});
+  s.fragmentShader = ('uniform float uFine, uFrost, uNight, uGarden, uBlood;\n' + s.fragmentShader)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec3 fill = mix(vec3(1.04,.535,1.02), vec3(.16,.317,.84), smoothstep(.45,1.,uNight));
+      fill = mix(fill, vec3(.125,.316,.428), uGarden);
+      fill = mix(fill, vec3(.78,.149,.27), uBlood);
+      // Bring up the sky fill as the cached reflection fades out.
+      fill *= 1. + 5. * (1. - uFine) * (1. - uFine);
+      totalEmissiveRadiance = uFine * mix(diffuseColor.rgb * fill, totalEmissiveRadiance, uFrost);`)
+    .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      // The sky probe updates in steps. At dusk let the continuous hemisphere
+      // light shade the linen instead, retaining the probe in day and snow.
+      float probeWeight = 1. - smoothstep(0., .6, uFine) * (1. - uFrost);
+      iblIrradiance *= probeWeight;
+      radiance *= probeWeight;`);
+}
+
 export function banner(job, dyed = false) {
   const g = new T.Group(), pole = rod(0.05, TOP + 0.24, wood), bar = rod(0.032, WIDE + 0.3, wood), tip = new T.Mesh(new T.SphereGeometry(0.075, 12, 8), brass); pole.position.y = (TOP + 0.24) / 2; bar.rotation.z = Math.PI / 2; bar.position.set(WIDE / 2 + 0.02, TOP + 0.02, 0.06); tip.position.y = TOP + 0.28;
   const map = new T.CanvasTexture(cloth(job, dyed)); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-  const q = new T.PlaneGeometry(WIDE, HIGH, 14, 22); q.translate(WIDE / 2 + 0.09, TOP - HIGH / 2 + 0.04, 0.07); const m = new T.Mesh(q, new T.MeshStandardMaterial({map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.95, emissive: '#ffd9a0', emissiveMap: map, emissiveIntensity: 0})); m.castShadow = m.receiveShadow = true;
-  if (FINE) m.material.onBeforeCompile=s=>{
-    s.uniforms.linen=shared.uFinish;
-    s.fragmentShader=s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray;uniform sampler2DArray linen;`)
-      .replace('#include <normal_fragment_maps>',`
-      vec4 weave=texture(linen,vec3(vMapUv*vec2(.6,1.),8.));
-      normal=normalize(normal+vec3(weave.rg-.5,0.));
-      // Roll in the loose linen between its five suspension loops.
-      float fold=cos(vMapUv.x*26.+vMapUv.y*1.6);
-      diffuseColor.rgb*=1.+.105*fold+1.18*(weave.b-.5);
-      roughnessFactor=weave.a;`)
-      .replace('#include <opaque_fragment>',`
-      outgoingLight*=vec3(1.11,1.08,1.02)*(.97+.059*fold);
-      #include <opaque_fragment>`);
-  };
-  g.add(pole, bar, tip, m); const b = {m, q, rest: q.attributes.position.array.slice(), seed: all.length * 1.7}; all.push(b); g.userData.banner = b; move(b, 0);
+  // More samples across the folds, the same triangle count.
+  const seed = all.length * 1.7;
+  const q = new T.PlaneGeometry(WIDE, HIGH, FINE ? 28 : 14, FINE ? 11 : 22); q.translate(WIDE / 2 + 0.09, TOP - HIGH / 2 + 0.04, 0.07); const m = new T.Mesh(q, new T.MeshStandardMaterial({map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.95, emissive: '#ffd9a0', emissiveMap: map, emissiveIntensity: 0})); m.castShadow = m.receiveShadow = true;
+  if (FINE) {
+    m.customDepthMaterial = new T.MeshDepthMaterial({depthPacking: T.RGBADepthPacking});
+    m.customDepthMaterial.onBeforeCompile = s => hangLinen(s, seed);
+    m.material.onBeforeCompile = s => {
+      hangLinen(s, seed);
+      linenLight(s);
+      s.uniforms.linen=shared.uFinish;
+      s.fragmentShader=s.fragmentShader.replace('#include <common>', `#include <common>
+        precision highp sampler2DArray;uniform sampler2DArray linen;varying float vRoll;`)
+        .replace('#include <normal_fragment_maps>',`
+        vec4 weave=texture(linen,vec3(vMapUv*vec2(.6,1.),8.));
+        normal=normalize(normal+vec3(weave.rg-.5,0.));
+        // Roll in the loose linen between its five suspension loops.
+        float fold=vRoll;
+        diffuseColor.rgb*=1.+.105*fold+1.18*(weave.b-.5);
+        roughnessFactor=weave.a;`)
+        .replace('#include <opaque_fragment>',`
+        // Modulate the light that reaches the cloth, so cast shadows keep their depth.
+        vec3 daylight=vec3(1.02,1.02,1.045)*(1.+.018*fold);
+        vec3 evening=vec3(1.11,1.08,1.02)*(.97+.059*fold);
+        outgoingLight*=mix(daylight,evening,uFine);
+        // A street lamp can hit the cloth directly. Keep the weave in the highlights.
+        vec3 direct = reflectedLight.directDiffuse;
+        float lamp = smoothstep(.08,.38,direct.r-direct.b) * uFine * (1.-uFrost);
+        outgoingLight *= mix(vec3(1.), vec3(.805,.87,.55)*(1.+.136*fold),lamp);
+        #include <opaque_fragment>`);
+    };
+  }
+  g.add(pole, bar, tip, m); const b = {m, q, rest: FINE ? null : q.attributes.position.array.slice(), seed}; all.push(b); g.userData.banner = b; if (!FINE) move(b, 0);
   // One small flag in the colour of the job for everyone who is paid for and still has to come: paid(n, seconds). It swings in when you pay and stays at least 1.5 s; one alone is the biggest
   const cord = rod(0.014, WIDE, wood), low = TOP - HIGH - 0.2, dye = new T.MeshStandardMaterial({color: DYE[job], side: T.DoubleSide, roughness: 0.9, emissive: DYE[job], emissiveIntensity: 0.12}); cord.rotation.z = Math.PI / 2; cord.position.set(WIDE / 2 + 0.05, low, 0.07); g.add(cord);
   b.ribbons = [0, 1, 2, 3].map(i => { const r = new T.Mesh(ribbon, dye); r.position.set(0.24 + i * 0.25, low, 0.08); r.castShadow = true; g.add(r); return r; }); let shown = 0, came = -9; g.userData.paid = (n, t = 0) => {
     n = Math.min(4, n); if (t < came) came = -9; if (n > shown) came = t; if (n >= shown || t - came > 1.5) shown = n; // t starts again with a new game
-    cord.visible = shown > 0; const size = [1, 1.75, 1.4, 1.15, 1][shown], gap = WIDE / Math.max(1, shown), age = Math.max(0, t - came), pop = age < 0.9 ? 1 + 0.55 * Math.exp(-age * 5) * Math.cos(age * 14) : 1;
-    b.ribbons.forEach((r, i) => { r.visible = i < shown; const last = i === shown - 1; r.position.x = 0.05 + gap * (i + 0.5); r.scale.setScalar(size * (last ? pop : 1)); r.rotation.y = 0.18 * Math.sin(t * 1.6 + i * 1.3 + b.seed); r.rotation.z = last && age < 1.6 ? 0.35 * Math.exp(-age * 2.4) * Math.sin(age * 11) : 0; });
+    cord.visible = shown > 0; const size = [1, 1.75, 1.4, 1.15, 1][shown], gap = WIDE / Math.max(1, shown), age = Math.max(0, t - came), still = FINE && !shared.uWind.value, pop = !still && age < 0.9 ? 1 + 0.55 * Math.exp(-age * 5) * Math.cos(age * 14) : 1;
+    b.ribbons.forEach((r, i) => { r.visible = i < shown; const last = i === shown - 1; r.position.x = 0.05 + gap * (i + 0.5); r.scale.setScalar(size * (last ? pop : 1)); r.rotation.y = still ? 0 : 0.18 * Math.sin(t * 1.6 + i * 1.3 + b.seed); r.rotation.z = !still && last && age < 1.6 ? 0.35 * Math.exp(-age * 2.4) * Math.sin(age * 11) : 0; });
   }; g.userData.paid(0); return g;
 }
-function move(b, t) { // hangs from the bar: still at the top, a slow lift at the foot
+// Other levels keep their original cloth.
+function move(b, t) {
   const p = b.q.attributes.position; for (let i = 0; i < p.count; i++) { const x = b.rest[i * 3], y = b.rest[i * 3 + 1], d = (TOP - y) / HIGH; p.setZ(i, b.rest[i * 3 + 2] + Math.sin(x * 7 + b.seed) * 0.022 * (0.5 + d) + d * d * 0.09 * Math.sin(t * 0.8 + b.seed + x * 0.6)); } p.needsUpdate = true; if (!PHONE || (b.turn = (b.turn || 0) + 1) % 3 === 1) b.q.computeVertexNormals();
 }
-let turn = 0; // phones: the cloth moves in every second picture, half of the banners in each
-export function swayBanners(t, night = 0) { turn++; for (const b of all) { if (!b.m.parent?.visible) continue; if (!PHONE || (turn + all.indexOf(b)) % 2 === 0) move(b, t); b.ribbons.forEach((r, i) => { r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); }); b.m.material.emissiveIntensity = FINE ? .48+.11*night : 0.34 * night; } }
+let turn = 0; // Legacy phone path alternates between two groups of banners.
+export function swayBanners(t, night = 0) {
+  if (!FINE) turn++;
+  for (const b of all) {
+    if (!b.m.parent?.visible) continue;
+    if (!FINE && (!PHONE || (turn + all.indexOf(b)) % 2 === 0)) move(b, t);
+    b.ribbons.forEach((r, i) => { if (r.visible) r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); });
+    b.m.material.emissiveIntensity = FINE ? .48 + .11 * night : .34 * night;
+  }
+}

@@ -40,3 +40,10 @@ Build for a private page (at most 512 files): `python3 aaa/tools/pack-mix.py BUI
 - Arnaud saw weaker shadows on trees and stone in the portal film of the mix. True, but only in the film: all scenes were filmed in one page with the clock set back each time, so the light of the night scenes stayed in the next ones. The mix kept another night than today's game.
 - Now every scene has a page of its own (`aaa/tools/film.js`). Same picture in both games (SSIM, 1 = equal): portal 1.0000, boss 1.0000, flooded garden 0.9994, town 0.998, forest 0.965 (ripples in the water only).
 - In play, night, then night garden, then portal, with the clock running on: 0.9996. The old light does not stay. No code of the game was changed.
+
+## The flags (rounds 20 to 23 by Astra, 27 December)
+- Arnaud: "the flag also could be a bit darker like the today version, but i like the fact it's slightly corrugated"; folds moving with the wind: "Really slightly".
+- By day as dark as today's: knight 132.5 > 132.0, healer 134.6 > 133.6, forest 121.7 > 121.4 (main > mix, mean light 0 to 255). Shadows lie on the cloth again. Dusk 84, night 90, red moon 75, night garden 80: the cloth takes the colour of the light around it.
+- The folds drift 4.3 pixels of a 2880 wide screen and back in 6 to 7 seconds, in the shader, still at the bar. No measurable extra time on a simulated phone.
+- New: `big/` day4_2, forest_2, flood_1, garden_1, winter_1; `film/` day4, forest, flood, night4, garden, winter, and `film/flags.mp4` (close to one flag, six seconds by day, six at night; `aaa/tools/flags.js`). Only the flags, their shadows and mirror images changed.
+- Beside a street lamp the cloth must be watched in a close-up: once it had turned pink, which no wide picture showed.
