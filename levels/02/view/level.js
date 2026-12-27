@@ -1,7 +1,6 @@
 // What only level 2 has in its picture: its land and monsters (Astra's single models), Old Barley and the Great Threshing, the red zones, the canal and the round wall of the castle around it all.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
-import {shared} from './mat.js';
 import {S, X, Y, clamp01, lerp, smooth} from './kit.js';
 import {MAT, have, still as model} from './models.js';
 import {loadLand, loadBase, loadBoss, SAILS} from './world.js';
@@ -23,6 +22,7 @@ export function createLevel(o) {
   const {scene, camera, screen, W, focus, land, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o;
   const zones = makeZones(scene), fight = makeThreshing({scene, halo: o.halo, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far, W.woods]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
   W.mirror = (renderer, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(renderer, scene, c); };
+  W.fieldAir?.(screen.last.uniforms,sky3.u.red);
   let bull = null, sails = null; const body = () => { const g = barley(); scene.add(g.root); return g; };
   return {
     boss(dt) {
@@ -39,12 +39,9 @@ export function createLevel(o) {
     things(dt, now) { if (sails) sails.rotation.z = -now * 0.35; },
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
-    // Keep the depth veil past the standing grain, even as the hour changes.
+    // A little more of the original sky light reaches the most distant props.
     staged() {
-      if (!W.tracks) return;
-      const veil = screen.last.uniforms.apart_.value;
-      veil.x = Math.max(veil.x, camera.position.z + (stage.on ? 110 : 72));
-      veil.y *= .14 + .86 * smooth(0, .64, shared.uNight.value);
+      if (W.fieldAir) screen.last.uniforms.apart_.value.y *= 1 + .046 * (1 - sky3.u.night.value);
     },
     late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
