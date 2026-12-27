@@ -33,7 +33,7 @@ const ARROWS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['Ar
 const shoot = (oct, who) => { drop(who); for (const code of ARROWS[oct]) down(code, who); };
 const facing = () => { try { if (rule() === 'paradise') return 0; } catch {} return (her()?.face ?? 1) < 0 ? 4 : 0; };
 function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; if (both()) window.coopKey('d'); else q.drop = 0.18; return true; } // down through a ledge
-const usable = () => { if (rule() !== 'play') return true; try { return !!spot(); } catch { return true; } };
+const usable = () => { if (rule() !== 'play') return true; try { return !!spot() || atExit(); } catch { return true; } };
 
 /* ---------- a phone is always played sideways (Arnaud, 25 and 26 December 2026) ---------- */
 // Held upright, the page is drawn turned a quarter at once, its top at the right edge of the phone, with a small picture on top that asks to turn the phone (Arnaud: "Can we not still display the game behind but force it
@@ -127,7 +127,7 @@ const LONG = {ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '�
 const marks = keep.get('marks', {}); // what the keys that aren't letters write on your keyboard, once you have chosen them
 function label(code, short) { return (short && SHORT[code]) || (/^Key/.test(code) ? !chosen && seen[code] || letterIn(layout(), code) || code.slice(3) : marks[code] || LONG[code] || code.replace(/^(Digit|Numpad)/, '')); }
 
-const ACTIONS = [['KeyA', 'Move left'], ['KeyD', 'Move right'], ['KeyW', 'Jump, and again in the air'], ['KeyS', 'Catch or parry'], ['Space', 'Dodge (or tap a direction twice)'], ['KeyE', 'Build, recruit, pick up. Hold it at a building to see your town'], ['ArrowUp', 'Aim and shoot up'], ['ArrowLeft', 'Aim and shoot left'], ['ArrowDown', 'Aim and shoot down'], ['ArrowRight', 'Aim and shoot right'], ['KeyC', 'Change the camera']];
+const ACTIONS = [['KeyA', 'Move left'], ['KeyD', 'Move right'], ['KeyW', 'Jump, and again in the air'], ['KeyS', 'Catch or parry'], ['Space', 'Dodge (or tap a direction twice)'], ['KeyE', 'Build, recruit, pick up. Hold it at a building to see your town, at the way out to leave'], ['ArrowUp', 'Aim and shoot up'], ['ArrowLeft', 'Aim and shoot left'], ['ArrowDown', 'Aim and shoot down'], ['ArrowRight', 'Aim and shoot right'], ['KeyC', 'Change the camera']];
 const SAME = Object.fromEntries(ACTIONS.map(([c]) => [c, c]));
 const PRESETS = [
   {name: 'Left hand moves', binds: {}},
@@ -305,7 +305,7 @@ function build() {
   for (const n of ['pointercancel', 'lostpointercapture']) on(bow, n, e => { if (e.pointerId === aim?.id) endAim(); });
 }
 const loose = {timer: 0};
-// Simple: what the big button does now. pay: hold it and one coin after the other goes in. take: once. use: the same, in paradise. show: something is missing here; hold it and see where to get it. A monster close by: always jump.
+// Simple: what the big button does now. pay: hold it and one coin after the other goes in. take: once. use: the same, in paradise. show: something is missing here; hold it and see where to get it. leave: the way out; hold it to leave the level. A monster close by: always jump.
 let big = null, wipe = null, does = 'jump', changed = -999, saidBefore = 'jump';
 // Buying forgives a finger that comes early or late (Arnaud, 26 December 2026, from an iPhone: "sometimes i want to buy stuff on iphone but i jump mistakely"). Running, she is past a building in 0.3 seconds. So by touch:
 // the place where you can buy is wider (WIDE), and a little wider still once you are in it (KEPT); the button stays on paying for a moment after you left it; she stands still while you pay; and one tap too many after buying does nothing.
@@ -328,10 +328,10 @@ function offer() {
   const q = her(); if (rule() !== 'play' || !q?.ground) return 'jump';
   try {
     if (fighting()) return 'jump'; if (pay) return 'pay';
-    const s = spot(); if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
+    const s = spot(); if (!s?.act && atExit()) return 'leave'; if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
   } catch { return 'jump'; }
 }
-const WORDS = {jump: 'Jump', pay: 'Hold to pay', take: 'Take', use: 'Use', show: 'Hold to see'};
+const WORDS = {jump: 'Jump', pay: 'Hold to pay', take: 'Take', use: 'Use', show: 'Hold to see', leave: 'Hold to leave'};
 function offers(t) {
   let now = 0; try { now = pay ? pay.coins.length >= pay.cost ? 2 : 1 : 0; } catch {} if (paid === 2 && !now) spentAt = t; paid = now; // 1 some coins are in, 2 all of them
   if (big) { if (big.what === 'jump' || big.done || !fighting()) return; big.done = true; drop('finger big'); } const next = offer(); if (next === does) { leaving = 0; return; } // a monster comes while a finger pays: no more coins, and the button jumps again
@@ -340,16 +340,16 @@ function offers(t) {
 function bigButton(b, zone, on) {
   b.querySelector('small').textContent = knows('KeyW') ? '' : WORDS.jump;
   on(b, 'pointerdown', e => {
-    e.preventDefault(); if (big) return; try { b.setPointerCapture(e.pointerId); } catch {} const t = performance.now(), early = t - changed < 180 && !fighting(), what = does === 'jump' ? early && saidBefore === 'pay' ? 'pay' : 'jump' : t - spentAt < SPENT && !paid ? 'none' : early && does === 'show' ? 'jump' : does; // it changed just under the finger: paying wins. none: one tap too many after buying
-    big = {id: e.pointerId, what, at: t, next: t + 260, ...spotOf(e)}; b.classList.add('on'); if (what === 'jump') { used('KeyW'); down('KeyW', 'finger big'); } else if (what === 'show') down('KeyE', 'finger big'); else if (what !== 'none') coinIn(); standStill(t);
+    e.preventDefault(); if (big) return; try { b.setPointerCapture(e.pointerId); } catch {} const t = performance.now(), early = t - changed < 180 && !fighting(), what = does === 'jump' ? early && saidBefore === 'pay' ? 'pay' : 'jump' : t - spentAt < SPENT && !paid ? 'none' : early && /show|leave/.test(does) ? 'jump' : does; // it changed just under the finger: paying wins. none: one tap too many after buying
+    big = {id: e.pointerId, what, at: t, next: t + 260, ...spotOf(e)}; b.classList.add('on'); if (what === 'jump') { used('KeyW'); leap('finger big'); } else if (/show|leave/.test(what)) down('KeyE', 'finger big'); else if (what !== 'none') coinIn(); standStill(t);
   });
-  on(b, 'pointermove', e => { if (e.pointerId === big?.id && !big.swiped && performance.now() - big.at < 260) { const at = spotOf(e), x = at.x - big.x, y = at.y - big.y; if (Math.abs(x) > 44 && Math.abs(x) > 1.3 * Math.abs(y)) { big.swiped = big.done = true; standStill(performance.now()); swipe(x); } else if (big.what !== 'jump' && y < -44) { big.swiped = big.done = true; standStill(performance.now()); drop('finger big'); down('KeyW', 'finger big'); } } }); // a quick swipe on it still dodges, and up it still jumps
+  on(b, 'pointermove', e => { if (e.pointerId === big?.id && !big.swiped && performance.now() - big.at < 260) { const at = spotOf(e), x = at.x - big.x, y = at.y - big.y; if (Math.abs(x) > 44 && Math.abs(x) > 1.3 * Math.abs(y)) { big.swiped = big.done = true; standStill(performance.now()); swipe(x); } else if (big.what !== 'jump' && y < -44) { big.swiped = big.done = true; standStill(performance.now()); drop('finger big'); leap('finger big'); } } }); // a quick swipe on it still dodges, and up it still jumps
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(b, n, e => { if (e.pointerId === big?.id) endBig(); });
   // Anywhere else on the right: a swipe to the side dodges, up jumps, down drops from a ledge.
   on(zone, 'pointerdown', e => { e.preventDefault(); if (wipe) return; try { zone.setPointerCapture(e.pointerId); } catch {} wipe = {id: e.pointerId, path: [{t: performance.now(), ...spotOf(e)}], done: false}; });
   on(zone, 'pointermove', e => {
     if (e.pointerId !== wipe?.id || wipe.done) return; const at = spotOf(e), t = performance.now(); wipe.path = wipe.path.filter(q => t - q.t < 220); wipe.path.push({t, ...at}); const x = at.x - wipe.path[0].x, y = at.y - wipe.path[0].y; if (Math.hypot(x, y) < 26) return; wipe.done = true;
-    if (Math.abs(x) >= Math.abs(y)) swipe(x); else if (y < 0) down('KeyW', 'wipe'); else dropDown();
+    if (Math.abs(x) >= Math.abs(y)) swipe(x); else if (y < 0) leap('wipe'); else dropDown();
   });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(zone, n, e => { if (e.pointerId === wipe?.id) endWipe(); });
 }
@@ -359,11 +359,18 @@ function coinIn() { coinAt = performance.now(); tap('KeyE'); if (big.what === 't
 function payOn(t) { if (!big || big.what !== 'pay' || big.done || t < big.next) return; big.next = t + 130; try { if (!pay) big.done = true; else if (pay.coins.length < pay.cost && run.coins) coinIn(); } catch { big.done = true; } } // pay is empty again: bought, or no coin to begin with
 // She stands still while a finger pays, and half a second after each coin, so that tapping coin by coin works while the other thumb still walks.
 function standStill(t) {
-  let on = false; try { on = !!big && big.what === 'pay' && !big.done || !!pay && pay.coins.length < pay.cost && t - coinAt < 500 && !big?.swiped; } catch {} if (on && (fighting() || !her()?.ground)) on = false;
+  let on = false; try { on = !!big && /pay|leave/.test(big.what) && !big.done || !!pay && pay.coins.length < pay.cost && t - coinAt < 500 && !big?.swiped; } catch {} if (on && (fighting() || !her()?.ground)) on = false;
   if (on !== stands) { stands = on; walk(on ? 0 : thumb?.dir || 0, 'thumb'); }
 }
-function endBig() { big = null; drop('finger big'); pad?.querySelector('.big').classList.remove('on'); }
-function endWipe() { wipe = null; drop('wipe'); }
+function endBig() { big = null; land('finger big'); pad?.querySelector('.big').classList.remove('on'); }
+function endWipe() { wipe = null; land('wipe'); }
+// How long a jump is held says how high it goes. A finger only taps, about a tenth of a second, and that is too low for a boss's weak spot (level 4, parts 2 and 3: a player who taps never got there). So in a boss fight a tap jumps as high as a held button.
+const HIGH = 200; let leapt = {at: 0, who: '', timer: 0}; // milliseconds
+function leap(who) { if (leapt.timer) { clearTimeout(leapt.timer); drop(leapt.who); } leapt = {at: performance.now(), who, timer: 0}; down('KeyW', who); }
+function land(who) {
+  const left = HIGH - (performance.now() - leapt.at); let boss = false; try { boss = awake(); } catch {} // a level whose rules look different
+  if (!boss || leapt.who !== who || left <= 0 || !downs.get('KeyW')?.has(who)) return drop(who); if (!leapt.timer) leapt.timer = setTimeout(() => { leapt.timer = 0; drop(who); }, left);
+}
 function endWalk() { thumb = null; walk(0, 'thumb'); pad?.querySelector('.walk').classList.remove('on'); }
 function endAim() { aim = null; pad?.querySelector('[data-code=Arrow]').classList.remove('on', 'drag'); }
 function lift() { if (thumb) endWalk(); if (aim) endAim(); if (big) endBig(); if (wipe) endWipe(); drop('bow'); for (const c in ICONS) drop('finger ' + c); }
@@ -404,24 +411,26 @@ addEventListener('contextmenu', e => { if (device === 'touch' && place() === 'pl
 let looked = 0, there = 0;
 function touchLook(t) {
   if (device === 'touch' && !pad && el('game')) build(); if (!pad) return; if (root.dataset.touch !== (simple ? 'simple' : 'buttons')) root.dataset.touch = simple ? 'simple' : 'buttons'; const on = device === 'touch' && place() === 'play'; if (pad.hidden === on) { pad.hidden = !on; if (!on) lift(); }
-  fillLook(); if (!both()) assist.ease(on); if (!on) return; if (simple) { offers(t); payOn(t); standStill(t); try { if (rule() === 'play') assist.shoot(); } catch (e) { if (!touchLook.told) console.warn('She can\'t shoot by herself here', touchLook.told = e); } return; } if (t - looked < 100) return; looked = t; if (usable()) there = t; pad.querySelector('[data-code=KeyE]').hidden = t - there > 500; // it stays a moment, so that it doesn't blink between two coins
+  fillLook(); if (!both()) assist.ease(on, on && simple); if (!on) return; if (simple) { offers(t); payOn(t); standStill(t); try { if (rule() === 'play') assist.shoot(); } catch (e) { if (!touchLook.told) console.warn('She can\'t shoot by herself here', touchLook.told = e); } return; } if (t - looked < 100) return; looked = t; if (usable()) there = t; pad.querySelector('[data-code=KeyE]').hidden = t - there > 500; // it stays a moment, so that it doesn't blink between two coins
   pad.querySelector('[data-code=Arrow]').classList.toggle('empty', rule() === 'play' && her()?.arrows === 0);
 }
 
 /* ---------- simple play on a phone: she shoots by herself, and enemies are a little slower (Arnaud, 25 December 2026: "much more simple, maybe with less control and more assist") ---------- */
 // Only the rules are used here (rules/game.js of a level), never the page: tools/simple-bot.js runs this part without a browser.
 const assist = (() => {
-  const PACE = 0.6, CORE = 0.5, FAR = 290, HUNT = 210; // seconds between two arrows (by hand 0.1 is possible), and at a boss's weak spot; how far she shoots at enemies and at animals
+  const PACE = 0.6, CORE = 0.5, FAR = 290, HUNT = 210, HOME = 1.5; // seconds between two arrows (by hand 0.1 is possible), and at a boss's weak spot; how far she shoots at enemies and at animals; seconds a missed arrow lies there in a boss fight
   let last = -9, eased = false, was = [];
   const slower = 1.25, softer = 0.85, WARNS = ['slamWarn', 'wallWarn', 'callWarn', 'rockWarn', 'fireWarn'];
   // Longer warnings before a blow, slower shots and waves. Put back as soon as somebody plays with keys or a controller.
-  function ease(on) {
+  // own: she chooses the shots herself (the simple controls, one player).
+  function ease(on, own = false) {
     try {
       if (on !== eased) {
         eased = on; if (!on) { for (const [o, k, v] of was) o[k] = v; was = []; }
         else { const set = (o, k, by) => { if (typeof o?.[k] === 'number') { was.push([o, k, o[k]]); o[k] *= by; } else if (Array.isArray(o?.[k])) { was.push([o, k, o[k]]); o[k] = o[k].map(v => v * by); } }; for (const m of Object.values(MOBS)) set(m, 'warn', slower); for (const k of LEVEL.warns || WARNS) set(TUNE.boss, k, slower); set(TUNE.boss, 'waveSpeed', softer); }
       }
       if (on) for (const s of shots) if (!s.ally && !s.eased) { s.eased = true; if (!s.g) { s.vx *= softer; s.vy *= softer; } }
+      if (own && awake()) for (const a of arrows) if (a.mode === 'stuck' && !a.ghost && a.age > HOME && !LEVEL.keeps?.(a)) comeBack(a); // she chose the shot, not the player: in a boss fight one that missed flies back by itself, so she isn't out of arrows when the boss opens. The steps in a boss are planted, not stuck: they stay
     } catch {}
   }
   const fast = () => TUNE.arrowSpeed * (K.speed || 1), late = () => 0.25 + (K.flat || 0); // an arrow flies straight for so long, then it falls
@@ -437,7 +446,7 @@ const assist = (() => {
     return null;
   }
   function atAnimals() { if (p.arrows < 3 || typeof beasts === 'undefined') return null; for (const a of beasts) if (!a.dead && !a.away && Math.abs(a.x - p.x) < HUNT) { const g = angleTo(a, BEASTS[a.kind].h); if (free(g, a)) return g; } return null; }
-  // A level says itself where she should aim at its boss: LEVEL.aim({fly, angleTo, free}) gives an angle, or null when nothing is worth an arrow now. LEVEL.warns: which times in TUNE.boss are warnings.
+  // A level says itself where she should aim at its boss: LEVEL.aim({fly, angleTo, free}) gives an angle, or null when nothing is worth an arrow now. LEVEL.warns: which times in TUNE.boss are warnings. LEVEL.pace: seconds between two arrows at it (CORE).
   // The boss of level 1: its core opens only from above. Below, she shoots the next step to climb into its stone; above, the core.
   function atCore() {
     if (boss.shut > 0 || p.y - 20 > boss.y - GOLEM.top - 2) return null; const cx = boss.x + GOLEM.coreX, y0 = p.y - 20;
@@ -460,7 +469,7 @@ const assist = (() => {
   const calm = () => { try { return !!(trip || guide) || !!gate; } catch { return false; } };
   // Called again and again while playing: one arrow when it is time and there is something worth it.
   function shoot() {
-    if (now < last) last = -9; if (!p.arrows || p.cooldown > 0 || p.catching > 0 || p.dodge > 0 || p.thrown > 0 || p.aim || now - last < CORE || calm()) return false; let a = null;
+    if (now < last) last = -9; if (!p.arrows || p.cooldown > 0 || p.catching > 0 || p.dodge > 0 || p.thrown > 0 || p.aim || now - last < (LEVEL.pace || CORE) || calm()) return false; let a = null;
     const big = typeof awake === 'function' && awake() && boss.mode !== 'turn' && (LEVEL.aim || typeof GOLEM === 'object' && typeof fistAt === 'function'); if (big) a = LEVEL.aim ? LEVEL.aim({fly, angleTo, free}) : atCore();
     if (a === null) { if (now - last < PACE) return false; a = atEnemies(big ? 130 : FAR); if (a === null && big) a = (LEVEL.aim ? null : atStone()) ?? atEnemies(FAR); if (a === null && !big) a = atAnimals(); }
     if (a === null) return false; last = now; const x = Math.cos(a), y = Math.sin(a), look = Math.abs(x) > 0.05 ? Math.sign(x) : p.face; if (typeof two === 'object' && two.on) globalThis.coopKey(`s ${x} ${y} ${look}`); else { globalThis.shoot({x, y}); p.face = look; } return true;
@@ -488,13 +497,13 @@ function paint(focus) {
   } else {
     const way2 = (on, name, id) => `<button class="pick${on ? ' on' : ''}" aria-pressed="${on}" data-is="touch${id}" data-touch="${id}">${name}</button>`;
     body = `<p class="row"><span>Buttons</span>${way2(simple, 'Simple', 'simple')}${way2(!simple, 'All buttons', 'buttons')}</p>` + (simple
-      ? rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('KeyW'), 'The big button: jump, and again in the air'], [icon('KeyE'), 'Next to something to build or buy, it pays. Hold it to put in all the coins'], ['Swipe right side', 'Dodge left or right. Just before a shot hits you: catch it'], ['Shooting', `Sella shoots by herself. ${LEVEL.aims || 'At a boss she shoots steps to climb, then its weak spot'}`]])
+      ? rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('KeyW'), 'The big button: jump, and again in the air'], [icon('KeyE'), 'Next to something to build or buy, it pays. Hold it to put in all the coins. At the way out, hold it to leave'], ['Swipe right side', 'Dodge left or right. Just before a shot hits you: catch it'], ['Shooting', `Sella shoots by herself. ${LEVEL.aims || 'At a boss she shoots steps to climb, then its weak spot'}`]])
       : rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('Arrow'), 'Tap: shoots the nearest enemy. To aim yourself, drag and let go'], [icon('KeyW'), 'Jump, and again in the air'], [icon('Space'), 'Dodge. Catches a shot that is about to hit you'], [icon('KeyE'), 'Shows up where you can build, recruit or pick up']]));
   }
   box.innerHTML = `<p class="row tabs">${TABS.map(([id, name]) => `<button class="pick${id === tab ? ' on' : ''}" aria-pressed="${id === tab}" data-is="tab${id}" data-tab="${id}">${name}</button>`).join('')}</p>${body}`;
   const to = focus || had; if (to) box.querySelector(`[data-is="${to}"]`)?.focus({preventScroll: true});
 }
-const does_use = () => 'Build, recruit, pick up. Hold it at a building to see your town', icon = c => `<kbd class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[c]}</svg></kbd>`;
+const does_use = () => 'Build, recruit, pick up. Hold it at a building to see your town, at the way out to leave', icon = c => `<kbd class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[c]}</svg></kbd>`;
 const note = text => { const n = sheetOf()?.querySelector('.tell'); if (n) n.textContent = text; };
 function clicked(e) {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

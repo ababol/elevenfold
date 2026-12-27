@@ -1,4 +1,5 @@
 // The title and pause menu of the garden level, without its old pixel look. Two entries: Play or Resume, and Commands. Each title screen dresses it with its own logo, mark and title.css.
+import {createBandstand} from './bandstand/bandstand.js';
 const COMMANDS = [
   {keys: ['KeyA', 'KeyD'], does: 'Move left and right'},
   {keys: ['KeyA', 'KeyA'], or: ['KeyD', 'KeyD'], does: 'Tap twice to dodge'},
@@ -6,7 +7,7 @@ const COMMANDS = [
   {keys: ['KeyS'], does: 'Catch or parry'},
   {arrows: true, does: 'Aim and shoot, two at once for diagonals'},
   {keys: ['KeyE'], does: 'Build, recruit, pick up gear'},
-  {keys: ['KeyE'], hold: true, does: 'At a building: see your town and what to do next'},
+  {keys: ['KeyE'], hold: true, does: 'At a building: see your town and what to do next. At the way out: leave the level'},
   {keys: ['KeyC'], does: 'Change the camera'},
   {keys: ['Escape'], does: 'Pause'},
 ];
@@ -23,12 +24,14 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   root.innerHTML = `<h1 class="logo" aria-label="ElevenFold">${logo}</h1>
     <div class="view" data-view="start"><button class="start">Press any key</button></div>
     <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="anew" hidden>${mark}<span>New game</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="kept" hidden></p><button class="elsewhere" data-do="link" hidden>Continue on another device</button><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
+    <figure class="bandstand" hidden><canvas aria-hidden="true"></canvas><figcaption></figcaption></figure>
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
     <div class="view" data-view="dev"><section class="sheet" aria-label="Developer"><h2>Developer</h2>${[...new Set(jumps.map(j => j.group))].map(g => jumpRow(g, jumps.filter(j => j.group === g))).join('')}${jumpRow('Right now', helps)}<button class="back">Back</button></section></div>
     <div class="view" data-view="card"><section class="sheet" aria-live="polite"></section></div>
     <button class="dev-open" data-do="dev">Developer</button>
     <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
   const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open')], devSpots = [...root.querySelectorAll('[data-view=dev] button')];
+  const bandstand = createBandstand($('.bandstand')); // who of the band is free, beside the entries of the pause menu
   let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false;
   try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -76,7 +79,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
 
   /* ---------- screens ---------- */
   function show(next) {
-    view = next; root.dataset.view = next; for (const v of root.querySelectorAll('.view')) v.hidden = v.dataset.view !== next;
+    view = next; root.dataset.view = next; for (const v of root.querySelectorAll('.view')) v.hidden = v.dataset.view !== next; bandstand.show(mode === 'pause' && next === 'main');
     if (next === 'main') choose(chosen, true); else if (next === 'commands') $('[data-view=commands] .back').focus({preventScroll: true}); else if (next === 'dev') { $('[data-view=dev] .sheet').scrollTop = 0; devSpots[0].focus({preventScroll: true}); } else if (next === 'card') ($('.link') ? $('.view[data-view=card] .go') : spots2[0])?.focus({preventScroll: true}); else root.focus({preventScroll: true});
   }
   function choose(i, quiet) {
@@ -162,7 +165,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
-    close() { mode = null; root.hidden = true; wanted = false; mix(); document.activeElement?.blur(); }, refresh,
+    close() { mode = null; root.hidden = true; bandstand.show(false); wanted = false; mix(); document.activeElement?.blur(); }, refresh,
   };
   return api;
 }

@@ -1,8 +1,6 @@
-// How the Gate Rook and its wood change in the second and third part of the fight (models by Astra; the rules are in rules/breath.js).
-//   phase 2: its armour opens on a giant bellows, the trees bow towards it, slabs of the road float on columns of wind
-//   phase 3: a tree grows as its broken wing, and the trunks close over the road like the ribs of a breathing chest
-import {firstBreath, changing} from './change.js';
-import {branch, wood} from './bough.js';
+// What the wood does in the second and third part of the fight against the Root Hydra (models by Astra; the rules are in rules/breath.js).
+//   part 2: the trees bow towards it, slabs of the road float on columns of wind
+//   part 3: the trunks close over the road like the ribs of a breathing chest
 import * as T from 'three';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {M, figure} from './models.js';
@@ -11,107 +9,15 @@ import {loadGlb} from './glb.js';
 import {X, Y, S, rnd, clamp01, lerp, smooth} from './kit.js';
 
 const {sin, cos, PI, abs, exp, min, max} = Math, soft = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
-const FILES = ['rook-chest', 'rook-treewing', 'slab-a', 'slab-b', 'slab-c'], v1 = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+const FILES = ['slab-a', 'slab-b', 'slab-c'], v1 = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
 export async function loadPhases() {
-  await loadGlb({...Object.fromEntries(FILES.map(n => [n, {url: `wood/${n}.glb`, kinds: {'*': 'enamel'}}])), 'lung-rib': {url: 'wood/lung-rib.glb', kinds: {'*': 'bark'}}, 'lung-fold': {url: 'wood/lung-fold.glb', joints: false}});
+  await loadGlb({...Object.fromEntries(FILES.map(n => [n, {url: `wood/${n}.glb`, kinds: {'*': 'enamel'}}])), 'lung-rib': {url: 'wood/lung-rib.glb', kinds: {'*': 'bark'}}, 'lung-fold': {url: 'wood/lung-fold.glb', joints: false, exact: true}});
   for (const n of FILES) prepare(M[n]);
 }
-let resetPose=false;
-export const SIZE = 1.14; // how much it grows with the first change
+export const changing = b => b.phase > 1 && b.mode === 'roar'; // the hydra goes into its next part
+const firstBreath = t => smooth(.55, 2.85, t) + .53 * smooth(1.9, 3.1, t) * (1 - smooth(3.3, 4.2, t)); // the wood bends along with the first change
 const follow = (a, b, rate, dt) => a + (b - a) * (1 - exp(-rate * dt));
 
-/* ---------- the bird ---------- */
-const H=1/240, DRAW=11, PUSH=43, RECOIL=.052;
-const PETALS = [0, 1, 2, 3, 4, 5].map(i => i * PI / 3), BRACES = Array.from({length: 10}, (_, i) => (i + 0.5) * PI / 5), across = a => v1.set(-sin(a), cos(a), 0);
-export function dress(f) { // called once for the rook: hangs the new parts on its joints
-  const chest = flat(figure('rook-chest'), M['rook-chest'].solid), wing = flat(figure('rook-treewing'), M['rook-treewing'].solid), g = {chest, wing, open: 0, fill: 0.3, grown: 0, size: 1, tree: 0, branch: branch(wing), z: f.J.turbine.position.z, air:new Float64Array(17), speed:new Float64Array(17), elapsed:0, blow:0, spare:0, left:0};
-  g.ribs=BRACES.map((_,i)=>chest.J['rib'+i]);
-  g.petals=PETALS.map((_,i)=>chest.J['petal'+i]);
-  chest.behind.value = f.behind.value; /* pressed into the space behind the road with the rook itself */
-  f.J.body.add(chest.root); f.J.wingR1.add(wing.root); wing.root.position.copy(f.J.wingR2.position); chest.root.visible = wing.root.visible = false; f.grow = g; return g;
-}
-// Before the legs are placed: the heavy chest keeps it upright.
-export function carry(f, b, dt) {
-  const g = f.grow, o = f.life; if (!g) return 0; const fallen = b.mode === 'fallen', p2 = b.phase > 1 && !(fallen && b.crumble < 0.4);
-  g.snap = g.rook !== b || resetPose; g.rook=b;
-  if (g.snap && p2) {
-    g.grown=1; g.tree=b.arm?0:1;
-    o.state.vx=o.state.vy=0;
-    o.motion.reset(o.state);
-    o.height=o.base+o.motion.body.y;
-    o.pitch=o.motion.body.pitch;
-    o.roll=o.motion.body.roll;
-    o.yaw=null; o.shift=0;
-  }
-  g.grown = p2 ? min(1, g.grown + dt / 1.5) : 0; g.size = 1 + (SIZE - 1) * soft(g.grown); if (!p2) { g.open = 0; return 0; }
-  const w = soft(g.grown), cap = 0.3, was = o.pitch; if (o.pitch > cap) o.pitch = lerp(o.pitch, cap + (o.pitch - cap) * 0.12, w); if (!fallen) o.height = lerp(o.height, max(o.height, 2.62), w); g.tilt = was - o.pitch; return w;
-}
-export function grow(f, b, now, dt) {
-  const g = f.grow; if (!g) return; const J = f.J, on = b.phase > 1 && g.grown > 0, w = soft(g.grown); g.chest.root.visible = on; if (!on) { J.turbine.position.z = g.z; g.wing.root.visible = false; g.tree = 0; g.branch.active=false; g.started=false; return; }
-  g.chest.hurt.value=f.hurt.value*.5;
-  g.chest.flash.copy(f.flash);
-  g.wing.flash.copy(f.flash);
-  J.plate0.scale.setScalar(.0001);
-  J.plate1.scale.setScalar(.0001);
-  J.plate2.scale.setScalar(.0001);
-  const air=b.mode==='fly'||b.mode==='hop';
-  const breath=b.mode==='breathe', draw=b.mode==='stoop', wind=b.mode==='beatWarn';
-  const cock=b.mode==='stabWarn', stab=b.stabbed>0;
-  const blow=stab?1:b.slammed>0&&!draw?-1:0;
-  const held=breath||wind&&b.full;
-  const want=b.mode==='fallen'?0:held?1:draw?.41+.59*smooth(.04,.77,TUNE.boss.stoop-b.t):
-    cock?.34-.4*smooth(.04,.63,TUNE.boss.stabWarn-b.t):wind?.43+.62*smooth(.02,.68,TUNE.boss.beatWarn-b.t):
-    air?.06:b.mode==='roar'?.7+.23*sin(now*17):.37+.22*sin(now*1.6);
-  // One pressure spring and two rings. Start at the top and work
-  // round to the underside. The covers lag the braces on the draw.
-  const A=g.air, V=g.speed;
-  if(g.snap || !g.started) {
-    A.fill(want); V.fill(0); g.spare=0; g.started=true;
-    g.elapsed=0; g.blow=0; g.left=0;
-  }
-  if(blow!==g.blow) {
-    g.blow=blow;
-    g.elapsed=blow?-min(dt,max(0,g.left)):0;
-  }
-  g.spare+=dt;
-  while(g.spare>=H-1e-10){
-    g.spare-=H;
-    g.elapsed+=H;
-    for(let i=0;i<17;i++){
-      const cover=i>10, order=cover?abs(i-12.5):abs(i-3);
-      const firing=blow&&g.elapsed>=(i===0?0:cover?.008+.008*order:.004*order);
-      const target=firing?(stab?1.12:-.055):blow?A[i]:i===0?want:cover?A[1+Math.round((i-11)*10/6)]:A[0];
-      const rate=firing?PUSH+(cover?10:0):i===0?DRAW:cover?23-order*2:34-order*3.4;
-      V[i]+=H*((target-A[i])*rate*rate-2*rate*(firing?.56:.79)*V[i]);
-      A[i]+=V[i]*H;
-    }
-  }
-  g.left=b.t;
-  const full=smooth(.82,1,A[0]), flutter=.017*full*sin(now*38);
-  const fill=g.fill=max(-.17,min(1.24,A[0]+flutter));
-  const C=g.chest.J, s=.55+.45*w, depth=.73+.27*fill;
-  C.bellows.scale.set((.94+.09*fill)*s,(.94+.09*fill)*s,depth*(.35+.65*w));
-  J.turbine.position.z=lerp(g.z,3.55*depth,w);
-  g.open=fill;
-  for(let i=0;i<10;i++) {
-    const spring=A[1+i]+.024*full*sin(now*37-i);
-    g.ribs[i].quaternion.setFromAxisAngle(across(BRACES[i]),.083*spring);
-  }
-  for(let i=0;i<6;i++) {
-    const cap=i>3?.075:i===2?lerp(1.26,.35,smooth(0,.35,g.tree)):1.26;
-    const flap=clamp01(.22+.78*A[11+i])+.022*full*sin(now*36-i);
-    g.petals[i].quaternion.setFromAxisAngle(across(PETALS[i]),cap*w*flap);
-  }
-  // The talons have already been planted. Translate only a few cm
-  // along the beak, and let the neck take the rest of the impulse.
-  const recoil=RECOIL*w*(breath?0:draw?smooth(0,.2,b.t):1)*
-    (blow?1.17*exp(-7*g.elapsed)*sin(27*g.elapsed):cock?-smooth(.03,.41,TUNE.boss.stabWarn-b.t):-.75*fill);
-  J.body.position.z+=recoil;
-  J.neck.rotateX((g.tilt||0)*.62+recoil*.73);
-  J.head.rotateX((g.tilt||0)*.3-recoil*.44);
-  if (J.wingL1) J.wingL1.rotateZ(0.16 * w * (air ? 0 : 1)); // clear of the chest
-  wood(f, g, b, now, dt);
-}
 /* ---------- the wood round the fight ---------- */
 const DEG=PI/180, BREAK=5.8, ROCK=1.84, DIP=.034, DRIFT=.04;
 const PAIR_DELAY=.142, SIDE_DELAY=.109, WAVE=.5, SKIN_LAG=.143;
@@ -296,7 +202,6 @@ export function createPhases({scene, shared, halo, wood}) {
     update(dt, x, snap) {
       const b=boss, p2=awake()&&b.phase>1&&b.mode!=='fallen', p3=p2&&b.phase===3;
       snap=!!snap||b!==lastBoss||b.phase<lastPhase;
-      resetPose=snap;
       lastBoss=b; lastPhase=b.phase; frame++;
       const old=full, target=p3?.5+.5*lung:0;
       const closing=changing(b)&&p3;

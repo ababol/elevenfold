@@ -35,7 +35,7 @@ const ADD = {transparent: true, depthWrite: false, side: T.DoubleSide, blending:
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, land, still, shared, crowd, halo, beamMat, trail, seen, behindRoad, lampOff, quality3, sun, sky, mixed} = o;
-  toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); const pages3 = makePages(scene);
+  toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); W.uncovered = () => { screen.fresh = true; }; /* the far land is drawn anew at once */ const pages3 = makePages(scene);
   W.mirror = (r, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(r, scene, c); };
 
   /* ---------- quills, paper cranes, gusts, portals ---------- */

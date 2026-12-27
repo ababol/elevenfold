@@ -1,7 +1,7 @@
 // Phones and tablets: small people, monsters and animals become live stickers. In a boss fight a soldier is a finger's width high on the screen, but 30 of them took two thirds of all drawing: 8,000 triangles each, drawn again as line, shadow and mirror image
 // (Arnaud's recording of 26 December 2026, the boss's last part). So each is really drawn only now and then, into a small picture of its own, exactly as the camera sees it, and stands in the world as that picture, on a card that faces the camera.
 // The card moves in every picture; the pose changes 10 to 30 times a second, as in a drawn film. Whoever is too large for a card, new, or finds no place is drawn as always.
-//   const stickers = createStickers({renderer, scene, camera, sun, lights});
+//   const stickers = createStickers({renderer, scene, camera, sun, lights, size});   size(v): how many points the scene is drawn with
 //   stickers.slow(actor)               its update() then runs only when its turn comes, for all the time it missed
 //   stickers.plan(dt, n)               before anybody moves: who gets a new picture now (n of them, 0: no stickers at all)
 //   stickers.shoot(actors, bones)      right before the picture: takes the new ones and puts all others away; stickers.done() brings them back
@@ -9,7 +9,7 @@ import * as T from 'three';
 import {reachOf} from './models.js';
 const LINE = 0.8, INK = 'vec3(.033,.019,.024)'; // the drawn line round them, in points: worked out from the picture. As shapes of its own behind each part it was a third of the drawing
 const CELL = 160, ACROSS = 12, DOWN = 6, SHEET = [4, 2], SHOTS = SHEET[0] * SHEET[1], PAD = 3, FIRST_LAYER = 8; // the album holds 72 pictures of 160 points; up to 8 are taken at once
-export function createStickers({renderer, scene, camera, sun, lights}) {
+export function createStickers({renderer, scene, camera, sun, lights, size: points}) {
   const half = {type: T.HalfFloatType, generateMipmaps: false}, album = new T.WebGLRenderTarget(CELL * ACROSS, CELL * DOWN, {...half, depthBuffer: false}), sheet = new T.WebGLRenderTarget(CELL * SHEET[0], CELL * SHEET[1], {...half, samples: 4});
   const eyes = new T.ArrayCamera(Array.from({length: SHOTS}, (_, i) => { const c = new T.PerspectiveCamera(); c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; c.layers.set(FIRST_LAYER + i); c.viewport = new T.Vector4(i % SHEET[0] * CELL, Math.floor(i / SHEET[0]) * CELL, CELL, CELL); return c; })); eyes.matrixAutoUpdate = eyes.matrixWorldAutoUpdate = false; eyes.layers.mask = 0; for (let i = 0; i < SHOTS; i++) eyes.layers.enable(FIRST_LAYER + i);
   const booth = new T.Scene(); booth.matrixWorldAutoUpdate = false; // the light of the level, and only those who have their picture taken
@@ -26,10 +26,10 @@ export function createStickers({renderer, scene, camera, sun, lights}) {
   /* ---------- who is next ---------- */
   const V = new T.Vector3(), W = new T.Vector3(), S = new T.Vector3(), crop = new T.Matrix4(), size = new T.Vector2(); let away = [], on = false;
   const drop = a => { const c = cards.get(a); if (c) { free.push(c.cell); cards.delete(a); } a.card = null; }, small = a => a.small && a.root.visible;
-  function plan(dt, n) {
+  function plan(dt, n, rest) { // rest: nobody new in this picture
     on = n > 0; if (!on) { for (const a of [...cards.keys()]) drop(a); return; } const l = [];
     for (const c of cards.values()) { c.age += dt; const a = c.actor; c.due = false; l.push([(a.flash?.w > 0.12) !== c.lit ? 1e9 : c.age * (a.quick || 1) * (c.still ? 0.55 : 1), c]); } // who begins or stops flashing goes first; who stands still can wait
-    l.sort((a, b) => b[0] - a[0]); for (const [, c] of l.slice(0, n)) c.due = true;
+    l.sort((a, b) => b[0] - a[0]); for (const [, c] of l.slice(0, rest ? 0 : n)) c.due = true;
   }
   // Not posed this time? The time it missed is handed over at the next turn: a.owed
   const slow = a => { const move = a.update; a.small = true; a.update = (dt, ...more) => { if (!waits(a, dt)) move.call(a, paid(a), ...more); }; return a; };
@@ -42,7 +42,7 @@ export function createStickers({renderer, scene, camera, sun, lights}) {
   }
   const listen = a => { a.meshes3 = []; a.parts3 = []; a.hulls3 = []; a.root.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints) { (o.userData.hull ? a.hulls3 : a.parts3).push(o); if (o.isMesh && !o.userData.noInk) a.meshes3.push(o); } }); };
   function shoot(actors, sendBones) {
-    away = []; if (!on) return; renderer.getDrawingBufferSize(size); const shots = [], E = camera.matrixWorld.elements; U.right.value.setFromMatrixColumn(camera.matrixWorld, 0); U.up.value.setFromMatrixColumn(camera.matrixWorld, 1); U.eye.value.setFromMatrixPosition(camera.matrixWorld);
+    away = []; if (!on) return; points(size); const shots = [], E = camera.matrixWorld.elements; U.right.value.setFromMatrixColumn(camera.matrixWorld, 0); U.up.value.setFromMatrixColumn(camera.matrixWorld, 1); U.eye.value.setFromMatrixPosition(camera.matrixWorld);
     const s = W.copy(sun.position).sub(sun.target.position); U.side.value.set(s.z, 0, -s.x).normalize(); if (U.side.value.dot(U.right.value) < 0) U.side.value.negate(); booth.children.length = 0; for (const a of [...cards.keys()]) if (!a.used) drop(a);
     for (const a of [...actors].sort((a, b) => !!a.card - !!b.card)) { // whoever has none yet goes first
       if (!small(a)) { if (a.card) drop(a); continue; } let c = a.card; if (c && !c.due) continue; if (shots.length >= SHOTS || !c && !free.length) { if (c) c.due = false; continue; }

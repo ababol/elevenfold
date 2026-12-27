@@ -58,7 +58,7 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
       made.frame(dt, clock); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); shared.uCam.value = c.focus;
       const k = c.castle, castle = W.castle; castle.position.set(k.x, k.y + (still ? 0 : Math.sin(clock / 2.6) * (k.bob ?? 1)), k.z); castle.rotation.set(0, k.turn || 0, 0); castle.scale.setScalar(k.size || 1); castle.userData.hazeAmount.value = k.haze ?? 0.16; castle.userData.relod(0);
       if (n % 20 === 1) W.update(c.focus, () => false, Math.min(.94, quality.near), quality.coarse, 1); for (const m of c.off) m.g.visible = false;
-      W.motes.material.uniforms.high.value = renderer.domElement.height; W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8);
+      W.motes.material.uniforms.high.value = screen.h; W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8);
       sella.root.position.copy(c.at); sella.z = 0; sella.update(dt, {time: t, face: 1, ...c.pose}); c.after?.(sella, dt, clock);
       const now = light(); camera.updateMatrixWorld(); sella.lit(camera, renderer, V.copy(c.at).setY(c.at.y + 0.9), now); screen.apart(camera, 0, now); made.last?.(screen);
       for (const b of blades) {

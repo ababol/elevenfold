@@ -8,9 +8,11 @@
 #board button{min-height:48px;padding:0 20px;border-radius:8px;font:700 19px Garden,system-ui,sans-serif}
 #bsave,#bjoin{background:#ffd76a;color:#2b1650}
 #bskip,#bstay{color:#ffd3e2}
+#board #bver{position:absolute;right:28px;top:26px;margin:0;font-size:15px}#board #bver[hidden]{display:none}#bver select{min-height:40px;margin-left:6px;padding:0 6px;border:2px solid #b9a4e8;border-radius:8px;background:#1b0d36;color:#fff3df;font:700 16px Garden,system-ui,sans-serif}
 #board .ask{display:none}#board .ask button{margin-top:14px}#board small{display:block;margin-top:12px;font-size:14px;color:#cdbbf0}
-#board[data-mode=name] .ask{display:block}#board[data-mode=name] :is(#blist,.go),#board[data-mode=ask] #blist{display:none}
+#board[data-mode=name] .ask{display:block}#board[data-mode=name] :is(#bver,#blist,.go),#board[data-mode=ask] :is(#bver,#blist){display:none}
 #blist{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:2px}
-#blist li{display:grid;grid-template-columns:28px 1fr auto auto 64px;gap:10px;align-items:baseline;padding:6px 10px;border-radius:7px;font-variant-numeric:tabular-nums}
+#blist li{display:grid;grid-template-columns:28px 1fr auto auto 64px;gap:0 10px;align-items:baseline;padding:6px 10px;border-radius:7px;font-variant-numeric:tabular-nums}
 #blist .n{color:#ffd76a;font-weight:800}#blist .who{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#blist :is(.day,.deaths){color:#cdbbf0;text-align:right}#blist .time{text-align:right;font-weight:700}
-#blist .me{background:#ffd76a33}
+#blist .on{grid-column:2/-1;font-size:13px;line-height:1.2;color:#cdbbf0}#blist .me{background:#ffd76a33}
+#board .go{position:sticky;bottom:-24px;margin:0 0 -24px;padding:8px 0 24px;background:#2b1650} /* a long list scrolls behind the button, also on a phone */

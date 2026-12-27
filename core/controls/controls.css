@@ -83,7 +83,7 @@ html[data-touch=simple] #touch :is([data-code=Arrow],[data-code=KeyW],[data-code
 #touch .big[data-does=jump] .use,#touch .big:not([data-does=jump]) .jump{display:none}
 #touch .big:not([data-does=jump]){opacity:1;border:2px solid #ffd24a80;color:#ffd24a;background:none;box-shadow:none} /* only the symbol is yellow, so the world behind stays in view (Arnaud, 26 December 2026) */
 #touch .big .use{overflow:visible;stroke:#13202c;stroke-width:3;stroke-linejoin:round;paint-order:stroke} /* a dark edge, to read it on light grass and at night */
-#touch .big:is([data-does=pay],[data-does=take]) small{color:#ffe9a8}
+#touch .big:is([data-does=pay],[data-does=take],[data-does=leave]) small{color:#ffe9a8}
 #touch .big::before{content:"";position:absolute;inset:-12px;border-radius:50%}
 #touch .big:not([data-does=jump])::before{inset:-34px} /* a finger beside it counts too */
 #touch .big:not([data-does=jump]).on{background:#ffd24a26;border-color:#ffd24a;transform:scale(.95)}

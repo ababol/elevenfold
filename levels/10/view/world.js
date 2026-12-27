@@ -14,7 +14,7 @@ export const LAND = {from: -140, to: 340, water: -0.32, twin: 0}; // nobody fish
 export const NATURE = [];
 // What the materials of Astra's library are made of; names that start with "glow" shine.
 export const SURFACES = {'glow*': 'ember', 'rosewood*': 'wood', 'ash*': 'wood', 'ebony*': 'wood', 'antique*': 'brass', 'ormolu*': 'brass', 'spine*': 'cloth', 'vellum*': 'plaster', 'lacquer*': 'enamel', 'satin*': 'cloth', 'warp*': 'cloth', 'brocade*': 'cloth', 'mulberry*': 'cloth', 'dye*': 'cloth', 'leaf*': 'leafy', 'paper*': 'plaster'};
-const lib = (name, o = {}) => ({url: `silk/${name}.glb`, joints: false, kinds: SURFACES, ...o}), SMALL = ['small-a', 'small-b'];
+const lib = (name, o = {}) => ({url: `silk/${name}.glb`, joints: false, kinds: SURFACES, exact: name === 'page' || undefined /* waves in the wind */, loose: name === 'ceiling' ? 0.08 : 0 /* far above everybody */, ...o}), SMALL = ['small-a', 'small-b'];
 export async function loadLand(onPart) {
   await loadGlb({...Object.fromEntries(['gallery', 'gallery-far', 'ceiling', 'page', 'rent-a', 'rent-b', 'rent-c', 'vine', 'desks', 'stair', 'lamp-table', 'way-in', 'bank', 'bank-near'].map(n => [n, lib(n)])), lamp: lib('lamp', {size: 1.12}), wheel: lib('wheel', {joints: true}), ...Object.fromEntries([60, 45, 35].map((w, i) => [`ledge-${i}`, lib(`shelf-${w}`)])), /* hanging shelves to stand on (rules: RUINS) */ 'small-a': lib('small-a', {joints: true}), 'small-b': lib('small-b', {joints: true}), feather: lib('feather')}, '', onPart);
   for (const k of SMALL) split(k, 'trunk', k + '-top', k + '-stump'); 
@@ -137,10 +137,11 @@ export function makeWorld(scene, sky) {
 
   W.castle = new T.Group(); W.castle.userData = {haze: {value: new T.Color()}, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // no floating castle: we are inside it
   // The great silk or the paper hall covers what stands behind the road: then it isn't drawn.
-  let hushed = false; W.hush = on => { if (on === hushed) return; hushed = on; for (const k in road) road[k].visible = !on; for (const m of shafts) m.visible = !on; for (const m of sheets) m.visible = !on; };
+  const BOX = new T.Box3(), covered = g => { g.updateMatrixWorld(true); BOX.setFromObject(g); return BOX.min.x > 247 && BOX.max.z < -9; }; // wholly behind them, from wherever the road can be seen: they hang from x 236 on, at z -8.75 and nearer
+  let hushed = false; W.hush = on => { if (on === hushed) return; hushed = on; for (const k in road) road[k].visible = !on; for (const m of shafts) m.visible = !on; for (const m of sheets) m.visible = !on; for (const o of [...chunks, ...marks]) { o.under ??= covered(o.g); if (o.under) o.g.visible = !on; } if (!on) W.uncovered?.(); };
   W.update = (x, hidden, near = 1, coarse = 0, behind = 0, more = 0) => {
-    for (const c of chunks) { const d = Math.abs(c.x - x); c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r + behind * 40 + more) && !(c.wild && hidden(c.x)); }
-    for (const m of marks) { const d = Math.abs(m.x - x); m.g.visible = d < m.r + more && !(m.wild && hidden(m.x)); }
+    for (const c of chunks) { const d = Math.abs(c.x - x); c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r + behind * 40 + more) && !(c.wild && hidden(c.x)) && !(hushed && c.under); }
+    for (const m of marks) { const d = Math.abs(m.x - x); m.g.visible = d < m.r + more && !(m.wild && hidden(m.x)) && !(hushed && m.under); }
   };
   return W;
 }

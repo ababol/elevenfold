@@ -102,7 +102,7 @@ export function createCoop({menu, begun, over, alone, resume}) {
   const api = {
     jump: '', seed: null, open, frame, leave, get on() { return playing(); }, get shared() { return mode === 'shared'; }, get mode() { return mode; }, get sync() { return sync; }, get line() { return line; }, get waits() { return waits(); },
     /** a key of the game goes down or up. True when it was one of ours */
-    press(code) { const [i, k] = whose(code); if (!two.KEYS.includes(k)) return false; if (state === 'ending') put(i, '='); if (!downs[i].has(k)) { downs[i].add(k); put(i, '+' + k); } return true; },
+    press(code) { const [i, k] = whose(code); if (!two.KEYS.includes(k)) return false; if (!downs[i].has(k)) { if (state === 'ending') put(i, '='); downs[i].add(k); put(i, '+' + k); } return true; },
     release(code) { const [i, k] = whose(code); if (downs[i].delete(k)) put(i, '-' + k); },
     letGo() { for (const i of [0, 1]) { for (const k of downs[i]) put(i, '-' + k); downs[i].clear(); } },
     more: e => put(me, e), // what a finger does besides keys: controls.js

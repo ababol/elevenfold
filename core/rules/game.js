@@ -206,7 +206,7 @@ function stepGuide(dt) {
 const atBuilding = s => !!s && !awake() && !gate && !s.tree && !s.bag && !s.ware && (!!s.lock || inTown(s.x));
 function use() {
   const s = spot(); if (!s?.act) { if (atBuilding(s)) hold = {t: 0, what: s.lock || 'hall', free: !s.lock}; return; }
-  if (!s.cost) return s.act();
+  p.leave = -1; if (!s.cost) return s.act();
   if (atBuilding(s)) hold = {t: -0.25, what: s.need || 'hall', free: true}; // held on while paying: the coins come back and you see the fortress
   if (pay && !isPaid(s)) giveBack(); if (pay?.coins.length >= s.cost) return; // the last coin is on its way
   if (!run.coins) { sfx.short(); short = now; return; }
@@ -436,7 +436,7 @@ function stepPlayer(dt) {
   if (!held.has('KeyW') && p.vy < -TUNE.jumpCut && !p.bounce) p.vy = -TUNE.jumpCut;
   if (p.vy >= 0) p.bounce = false;
   if (gate?.lift) liftUp(dt); else { const wind = eliteWind(p.x); p.vx += wind; fall(p, dt, 5); p.vx -= wind; }
-  LEVEL.player?.(dt);
+  LEVEL.player?.(dt); stepLeave(dt);
   // An open rift is a wall for everyone on your side.
   for (const r of rifts) if (r.open && Math.abs(p.x) > Math.abs(r.x) - 34 && p.x * r.x > 0) { p.x = r.x - Math.sign(r.x) * 34; p.vx = 0; if (now - (r.told || -9) > 4) { r.told = now; say(r.x, 206, 'Close the rift to pass', '#cf9bff'); } }
   if (p.ground) { p.coyote = TUNE.coyote; p.jumps = 1 + K.jumps; p.airDodge = 1 + K.airDodges; p.run += Math.abs(p.vx) * dt; }

@@ -30,9 +30,11 @@ const DRAW = [
       for (const y of [0.4, 2.3]) b.add(box(), '#d9a441', s * 0.12, y, 0.42, [0.022, 0.08, 0.84], K('brass')); b.add(ring(0.16, 14), '#f0c25a', s * 0.15, 1.16, w - 0.24, [0.12, 0.12, 0.12], {...K('gold'), ry: Math.PI / 2}); }
   }];
 // A level can bring its own door: {geometry, at: [x, y, z] of the hinge}, or say where these stand and how large they are in its own walls: {place: {x, z, w, h}}
-export const setDoor = (level, {geometry, at, place}) => { if (place) PLACE[level] = place; else { made[level] = geometry; own[level] = at; } };
+export const setDoor = (level, {geometry, at, place}) => { if (place) { PLACE[level] = place; delete made[level]; } else { made[level] = geometry; own[level] = at; } };
 const own = [], hinge = level => own[level] || [PLACE[level].x, 0, PLACE[level].z];
 function leafOf(level) { return made[level] ||= (() => { const b = new Build(), q = PLACE[level]; DRAW[level](b, q.w, q.h); const g = b.done(), n = b.glow.length, kj = new Float32Array(n * 4); b.glow.forEach((k, i) => { kj[i * 4] = k; }); g.setAttribute('_kj', new T.BufferAttribute(kj, 4)); g.deleteAttribute('glow'); return g; })(); }
+// The doors of all four levels of walls, and one of them damaged (`worn`: its material), to be prepared before they are first seen: made during play, each is a short stop.
+export function doors(worn) { const g = new T.Group(), add = (i, m) => { const d = new T.Mesh(leafOf(i), m); d.castShadow = d.receiveShadow = true; g.add(d); }; for (const i of PLACE.keys()) add(i, mats().solid); add(0, worn); return g; }
 // slot: the place of a wall in view.js. Turns its door a little further each picture.
 export function turnDoor(slot, dt, still) {
   const w = slot.wall, mat = slot.model?.children.find(m => m.name === 'solid')?.material || mats().solid, level = typeof slot.level === 'number' ? slot.level : -1; let d = slot.door; if (!w || !slot.m.visible || level < 0) { if (d) d.visible = false; return; }

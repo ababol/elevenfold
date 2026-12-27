@@ -5,7 +5,7 @@
 import * as T from 'three';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
-import {M} from './models.js';
+import {M, lighten} from './models.js';
 import {KINDS} from './mat.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), KIND = Object.fromEntries(KINDS.map((k, i) => [k[0], i]));
 const WORDS = [[/^glow\b/i, 'ember'], [/brass|gold/i, 'brass'], [/iron|steel|bronze|metal|copper/i, 'iron'], [/oak|wood|larch|plank|timber|board|^ash$|^heart/i, 'wood'], [/bark|trunk/i, 'bark'], [/roof|tile/i, 'tile'], [/plaster|flour|chalk|lime\b/i, 'plaster'], [/stone|granite|marble|flint/i, 'stone'], [/cloth|flax|canvas|web|linen|strap|harness|felt|mane|coat|fur/i, 'cloth'], [/glass/i, 'pane'], [/leaf|leaves|straw|wheat|awn|foliage/i, 'leafy']];
@@ -23,7 +23,7 @@ export function split(name, joint) {
   const q = new T.BufferGeometry(), map = new Map(), idx = go.map(v => map.get(v) ?? (map.set(v, map.size), map.size - 1)), w = m.joints[at].world; for (const k of ['position', 'normal', 'color', '_kj']) { const a = g.attributes[k], d = new Float32Array(map.size * a.itemSize); for (const [v, n] of map) for (let c = 0; c < a.itemSize; c++) d[n * a.itemSize + c] = a.array[v * a.itemSize + c] - (k === 'position' ? w[c] : 0); q.setAttribute(k, new T.BufferAttribute(d, a.itemSize)); }
   q.setIndex(idx); q.computeBoundingSphere(); g.setIndex(stay); return {geometry: q, at: w};
 }
-export function convert(name, scene, {size = 1, turn = 0, tint, kinds, hot = [], bright = 1, wash, joints: keep = true, node = q => !(q.isMesh && q.parent?.isGroup && q.parent !== scene)} = {}) {
+export function convert(name, scene, {exact, loose, size = 1, turn = 0, tint, kinds, hot = [], bright = 1, wash, joints: keep = true, node = q => !(q.isMesh && q.parent?.isGroup && q.parent !== scene)} = {}) {
   const top = new T.Group(); top.scale.setScalar(size); top.rotation.y = turn; top.add(scene); top.updateMatrixWorld(true);
   const joints = [{name: 'base', parent: null, at: [0, 0, 0], world: [0, 0, 0]}], of = new Map(), used = new Set(['base']), P = new T.Vector3();
   (function walk(o, parent) { let at = parent; const holds = o !== scene && o.name && node(o); // the pieces of one part with many materials belong to that part
@@ -38,5 +38,5 @@ export function convert(name, scene, {size = 1, turn = 0, tint, kinds, hot = [],
       for (let i = 0; i < a.position.count; i++) { P.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld).toArray(pos, (v + i) * 3); P.fromBufferAttribute(a.normal, i).applyMatrix3(N3).normalize().toArray(nor, (v + i) * 3); const q = !glow && a.color; col.set([c.r * (q ? a.color.getX(i) : 1), c.g * (q ? a.color.getY(i) : 1), c.b * (q ? a.color.getZ(i) : 1)], (v + i) * 3); kj[(v + i) * 2] = kind; kj[(v + i) * 2 + 1] = joint; si[(v + i) * 4] = joint; sw[(v + i) * 4] = 255; }
       for (let i = 0; i < count; i++) idx[e++] = v + (g.index ? g.index.getX(from + i) : from + i); v += a.position.count; }
     const q = new T.BufferGeometry(); for (const [k, d, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['_kj', kj, 2]]) q.setAttribute(k, new T.BufferAttribute(d, n)); q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); q.setIndex(new T.BufferAttribute(idx, 1)); q.computeBoundingBox(); q.computeBoundingSphere(); out[part].push(q); }
-  return out;
+  return lighten(out, exact, loose);
 }

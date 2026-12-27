@@ -1,7 +1,7 @@
 // Only openTitle uses these materials. Keep the level's textures and render targets.
 import * as T from 'three';
 import {PHONE} from '../view/mat.js';
-import {EDGES} from '../view/screen.js';
+import {EDGES, FINER} from '../view/screen.js';
 
 export function moonlight(s, mat, amount) {
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -30,6 +30,7 @@ export function moonlight(s, mat, amount) {
     outgoingLight*=vec3(.72,.76,.93);
     outgoingLight+=vec3(.085,.15,.28)*sheen*smoothstep(-.25,.72,dot(normal,uKey));
   vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.02, .94, edge) * cloth * uRim * ${(.5 * amount).toFixed(3)};
+  outgoingLight = max(outgoingLight, 0.);
   float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1., (most < 1.1 ? most : 1.1 + .35 * (1. - exp(-(most - 1.1) / .35))) / max(most, 1e-3)); /* never so bright that the glow of the level washes out her eyes */ }
   // Finish here so the garden wrapper cannot put the weave back on top.
   ${mat.customProgramCacheKey().includes('-garden')?`
@@ -100,9 +101,10 @@ export function grade(screen) {
         float R=.64-c.z*.009,rot=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,sum=0.;for(int i=0;i<${PHONE?6:8};i++){float k=(float(i)+.5)/${PHONE?6:8}.,a=rot+float(i)*2.39996;vec2 o=vec2(cos(a),sin(a))*(.09+k*k)*R/(-c.z)/cam*.5;vec3 q=at(centre+o)-c;float l=length(q);sum+=max(0.,dot(q,n)/(l+.0001)-.085)*(1.-smoothstep(R*.14,R*1.65,l));}
         gl_FragColor=vec4(vec3(clamp(1.-sum*${PHONE?'.43':'.36'},0.,1.)),1.);}`);
   screen.last = pass(last, `varying vec2 v;uniform sampler2D t,depth,b1,b2,ao;
-      uniform vec2 px,apx; uniform float near,far,white,sat,exposure,shade,edges;uniform vec3 tint;
+      uniform vec2 px,apx; uniform float near,far,white,sat,exposure,shade,edges,finer;uniform vec3 tint;
       float lin(float z){z=z*2.-1.;return 2.*near*far/(far+near-z*(far-near));}
       ${EDGES}
+      ${FINER}
       vec3 film(vec3 c){
         // Compress peak luminance as a unit so the shoulder preserves flower colours.
         c=max(c,vec3(0.)); c*= (c+.007)/(c+.062);
@@ -110,7 +112,7 @@ export function grade(screen) {
         float h=max(p-.55,0.), roll=.55+.45*h/(h+.57);
         return mix(c*min(1.,roll/p),vec3(roll),.10*h/(h+3.));
       }
-      void main(){vec3 c=texture2D(t,v).rgb;if(edges>0.)c=smoother(c);if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb; // a pixel without a number (NaN) would be a black dot with a glow around it
+      void main(){vec3 c=texture2D(t,v).rgb;if(finer>0.)c=larger(px,v);if(edges>0.)c=smoother(c,v);if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb; // a pixel without a number (NaN) would be a black dot with a glow around it
         ${PHONE?'':`vec3 crossMean=.25*(texture2D(t,v+vec2(px.x,0)).rgb+texture2D(t,v-vec2(px.x,0)).rgb+texture2D(t,v+vec2(0,px.y)).rgb+texture2D(t,v-vec2(0,px.y)).rgb);
         c+=clamp((c-crossMean)*.23,-c*.18,c*.22);`}
         float sceneZ=texture2D(depth,v).r;float d=lin(sceneZ);

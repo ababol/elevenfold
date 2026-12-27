@@ -1,7 +1,7 @@
 // Paradise: after the last boss a party instead of a score (Arnaud, 2026-12-24), with the board of names, the credits on the TV and their songs. The place itself is in paradise.js; nothing there is a game any more.
 // The rules say so with state 'paradise' (LEVEL.ending in rules/turn.js calls window.paradise). This file opens it, listens to the keys there, and closes it when a new run starts.
 //   const party = makeParty({...what createLevel gets}, lightAt);   party.paint(dt): true if it has drawn the picture   party.hud(pen, tools)
-import {createBoard, nameOf} from '../board.js';
+import {createBoard, nameOf, playedOn, versionsOf} from '../board.js';
 import {openParadise, clockOf} from './paradise.js';
 import {sing} from '../orbit-sounds.js';
 import {views, rest, calmly} from './view.js';
@@ -9,7 +9,7 @@ import {createWarm} from './warm.js';
 import {createPage, tune} from './page.js';
 const el = id => document.getElementById(id), SHEET = `<form id="board" hidden autocomplete="off"><h2 id="btitle"></h2><p id="btext"></p>
   <div class="ask"><label for="bname">Your name</label><input id="bname" maxlength="16" spellcheck="false"><button id="bsave">Put it on the board</button><button id="bskip" type="button">Skip</button><small>Everyone who can open this game sees the board.</small></div>
-  <ol id="blist"></ol>
+  <label id="bver">Version <select></select></label><ol id="blist"></ol>
   <div class="go"><button id="bjoin" type="button">Join the party</button><button id="bstay" type="button">Stay</button></div></form>`;
 export function makeParty({scene, camera, renderer, screen, sky3, lights, still}, lightAt) {
   el('game').insertAdjacentHTML('beforeend', SHEET); const sheet = el('board'), board = createBoard(), run3 = {}; let party = null, world = null, mine = null, lastName = '', opening = false, n = 0;
@@ -30,7 +30,9 @@ export function makeParty({scene, camera, renderer, screen, sky3, lights, still}
   window.paradise.near = () => here() && sheet.hidden && !party.page?.on && !!party.near; // for the big button of a phone (controls.js)
   function leave() { if (!party) return; party.end(); party = world = null; stopSong(); closeSheet(); views.snap = views.fresh = true; }
   /* ---------- the sheet: your name, the board, a question ---------- */
-  const listOf = () => { const real = board.rows.filter(r => !r.test), top = board.rows.slice(0, 10), i = board.rows.findIndex(r => r.id === mine); el('blist').replaceChildren(...(i > 9 ? [...top.slice(0, 9), board.rows[i]] : top).map(r => { const li = document.createElement('li'), put = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; li.append(e); }; put('n', r.test ? '' : real.indexOf(r) + 1); put('who', r.name); put('deaths', r.test ? 'test' : r.deaths === null ? '' : r.deaths === 1 ? '1 death' : `${r.deaths} deaths`); put('day', r.day === 1 ? '1 day' : `${r.day} days`); put('time', clockOf(r.time)); if (r.id === mine) li.className = 'me'; return li; })); };
+  const pick = el('bver').querySelector('select'); pick.onchange = () => listOf();
+  const versions = () => { const all = versionsOf(board.rows), was = pick.value; pick.replaceChildren(new Option('All', ''), ...all.map(v => new Option(v, v))); pick.value = all.includes(was) ? was : ''; el('bver').hidden = !(all.length > 1 || all.length && board.rows.some(r => !r.version)); }; // a choice only once there is one
+  const listOf = () => { versions(); const rows = pick.value ? board.rows.filter(r => r.version === pick.value) : board.rows, real = rows.filter(r => !r.test), top = rows.slice(0, 10), i = rows.findIndex(r => r.id === mine); el('blist').replaceChildren(...(i > 9 ? [...top.slice(0, 9), rows[i]] : top).map(r => { const li = document.createElement('li'), put = (c, t) => { const e = document.createElement('span'); e.className = c; e.textContent = t; li.append(e); }; put('n', r.test ? '' : real.indexOf(r) + 1); put('who', r.name); put('deaths', r.test ? 'test' : r.deaths === null ? '' : r.deaths === 1 ? '1 death' : `${r.deaths} deaths`); put('day', r.day === 1 ? '1 day' : `${r.day} days`); put('time', clockOf(r.time)); if (r.device || r.version) put('on', [r.device, r.version && `version ${r.version}`].filter(Boolean).join(', ')); if (r.id === mine) li.className = 'me'; return li; })); };
   function openSheet(mode, title, text) { sheet.dataset.mode = mode; el('btitle').textContent = title; el('btext').textContent = text; sheet.hidden = false; if (party) party.busy = true; held.clear(); }
   function closeSheet() { sheet.hidden = true; if (party) party.busy = false; if (sheet.contains(document.activeElement)) document.activeElement.blur(); }
   function askName() { if (!party) return; openSheet('name', 'You reached paradise', `${run3.deaths === 1 ? '1 death' : run3.deaths ? `${run3.deaths} deaths` : 'You never died'}, ${run3.day} day${run3.day === 1 ? '' : 's'}, ${clockOf(run3.time)}, ${run3.kills} monsters beaten.${run3.test ? ' You used the developer menu, so this counts as a test run.' : ''}`); el('bname').value = lastName; el('bname').focus({preventScroll: true}); }
@@ -38,7 +40,7 @@ export function makeParty({scene, camera, renderer, screen, sky3, lights, still}
   function ask(title, text, yes, act) { openSheet('ask', title, text); el('bjoin').textContent = yes; el('bjoin').onclick = () => { closeSheet(); act(); }; el('bstay').hidden = false; el('bstay').focus({preventScroll: true}); }
   el('bstay').onclick = closeSheet; el('bskip').onclick = () => showBoard();
   sheet.addEventListener('submit', async e => {
-    e.preventDefault(); if (sheet.dataset.mode !== 'name') return; const name = nameOf(el('bname').value); if (!name) { el('bname').focus(); return; } lastName = name; el('bsave').disabled = true; const done = board.add({...run3, name}); mine = board.rows.find(r => r.name === name && r.time === Math.round(run3.time))?.id; const {id, saved} = await done;
+    e.preventDefault(); if (sheet.dataset.mode !== 'name') return; const name = nameOf(el('bname').value); if (!name) { el('bname').focus(); return; } lastName = name; el('bsave').disabled = true; const done = board.add({...run3, name, ...playedOn()}); mine = board.rows.find(r => r.name === name && r.time === Math.round(run3.time))?.id; const {id, saved} = await done;
     mine = id; el('bsave').disabled = false; party?.writeBoard(board.rows, mine); sing('party-cheer'); party?.fire(party.me.x + 1, 1.5, -1, 1.2); if (party) showBoard(saved ? '' : 'Your name could not be saved. It stands here until you close the page.');
   });
   /* ---------- keys. The shared main.js leaves them alone while the state is 'paradise' ---------- */
