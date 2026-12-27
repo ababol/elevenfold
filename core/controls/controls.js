@@ -341,15 +341,15 @@ function bigButton(b, zone, on) {
   b.querySelector('small').textContent = knows('KeyW') ? '' : WORDS.jump;
   on(b, 'pointerdown', e => {
     e.preventDefault(); if (big) return; try { b.setPointerCapture(e.pointerId); } catch {} const t = performance.now(), early = t - changed < 180 && !fighting(), what = does === 'jump' ? early && saidBefore === 'pay' ? 'pay' : 'jump' : t - spentAt < SPENT && !paid ? 'none' : early && /show|leave/.test(does) ? 'jump' : does; // it changed just under the finger: paying wins. none: one tap too many after buying
-    big = {id: e.pointerId, what, at: t, next: t + 260, ...spotOf(e)}; b.classList.add('on'); if (what === 'jump') { used('KeyW'); down('KeyW', 'finger big'); } else if (/show|leave/.test(what)) down('KeyE', 'finger big'); else if (what !== 'none') coinIn(); standStill(t);
+    big = {id: e.pointerId, what, at: t, next: t + 260, ...spotOf(e)}; b.classList.add('on'); if (what === 'jump') { used('KeyW'); leap('finger big'); } else if (/show|leave/.test(what)) down('KeyE', 'finger big'); else if (what !== 'none') coinIn(); standStill(t);
   });
-  on(b, 'pointermove', e => { if (e.pointerId === big?.id && !big.swiped && performance.now() - big.at < 260) { const at = spotOf(e), x = at.x - big.x, y = at.y - big.y; if (Math.abs(x) > 44 && Math.abs(x) > 1.3 * Math.abs(y)) { big.swiped = big.done = true; standStill(performance.now()); swipe(x); } else if (big.what !== 'jump' && y < -44) { big.swiped = big.done = true; standStill(performance.now()); drop('finger big'); down('KeyW', 'finger big'); } } }); // a quick swipe on it still dodges, and up it still jumps
+  on(b, 'pointermove', e => { if (e.pointerId === big?.id && !big.swiped && performance.now() - big.at < 260) { const at = spotOf(e), x = at.x - big.x, y = at.y - big.y; if (Math.abs(x) > 44 && Math.abs(x) > 1.3 * Math.abs(y)) { big.swiped = big.done = true; standStill(performance.now()); swipe(x); } else if (big.what !== 'jump' && y < -44) { big.swiped = big.done = true; standStill(performance.now()); drop('finger big'); leap('finger big'); } } }); // a quick swipe on it still dodges, and up it still jumps
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(b, n, e => { if (e.pointerId === big?.id) endBig(); });
   // Anywhere else on the right: a swipe to the side dodges, up jumps, down drops from a ledge.
   on(zone, 'pointerdown', e => { e.preventDefault(); if (wipe) return; try { zone.setPointerCapture(e.pointerId); } catch {} wipe = {id: e.pointerId, path: [{t: performance.now(), ...spotOf(e)}], done: false}; });
   on(zone, 'pointermove', e => {
     if (e.pointerId !== wipe?.id || wipe.done) return; const at = spotOf(e), t = performance.now(); wipe.path = wipe.path.filter(q => t - q.t < 220); wipe.path.push({t, ...at}); const x = at.x - wipe.path[0].x, y = at.y - wipe.path[0].y; if (Math.hypot(x, y) < 26) return; wipe.done = true;
-    if (Math.abs(x) >= Math.abs(y)) swipe(x); else if (y < 0) down('KeyW', 'wipe'); else dropDown();
+    if (Math.abs(x) >= Math.abs(y)) swipe(x); else if (y < 0) leap('wipe'); else dropDown();
   });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(zone, n, e => { if (e.pointerId === wipe?.id) endWipe(); });
 }
@@ -362,8 +362,15 @@ function standStill(t) {
   let on = false; try { on = !!big && /pay|leave/.test(big.what) && !big.done || !!pay && pay.coins.length < pay.cost && t - coinAt < 500 && !big?.swiped; } catch {} if (on && (fighting() || !her()?.ground)) on = false;
   if (on !== stands) { stands = on; walk(on ? 0 : thumb?.dir || 0, 'thumb'); }
 }
-function endBig() { big = null; drop('finger big'); pad?.querySelector('.big').classList.remove('on'); }
-function endWipe() { wipe = null; drop('wipe'); }
+function endBig() { big = null; land('finger big'); pad?.querySelector('.big').classList.remove('on'); }
+function endWipe() { wipe = null; land('wipe'); }
+// How long a jump is held says how high it goes. A finger only taps, about a tenth of a second, and that is too low for a boss's weak spot (level 4, parts 2 and 3: a player who taps never got there). So in a boss fight a tap jumps as high as a held button.
+const HIGH = 200; let leapt = {at: 0, who: '', timer: 0}; // milliseconds
+function leap(who) { if (leapt.timer) { clearTimeout(leapt.timer); drop(leapt.who); } leapt = {at: performance.now(), who, timer: 0}; down('KeyW', who); }
+function land(who) {
+  const left = HIGH - (performance.now() - leapt.at); let boss = false; try { boss = awake(); } catch {} // a level whose rules look different
+  if (!boss || leapt.who !== who || left <= 0 || !downs.get('KeyW')?.has(who)) return drop(who); if (!leapt.timer) leapt.timer = setTimeout(() => { leapt.timer = 0; drop(who); }, left);
+}
 function endWalk() { thumb = null; walk(0, 'thumb'); pad?.querySelector('.walk').classList.remove('on'); }
 function endAim() { aim = null; pad?.querySelector('[data-code=Arrow]').classList.remove('on', 'drag'); }
 function lift() { if (thumb) endWalk(); if (aim) endAim(); if (big) endBig(); if (wipe) endWipe(); drop('bow'); for (const c in ICONS) drop('finger ' + c); }
@@ -404,24 +411,26 @@ addEventListener('contextmenu', e => { if (device === 'touch' && place() === 'pl
 let looked = 0, there = 0;
 function touchLook(t) {
   if (device === 'touch' && !pad && el('game')) build(); if (!pad) return; if (root.dataset.touch !== (simple ? 'simple' : 'buttons')) root.dataset.touch = simple ? 'simple' : 'buttons'; const on = device === 'touch' && place() === 'play'; if (pad.hidden === on) { pad.hidden = !on; if (!on) lift(); }
-  fillLook(); if (!both()) assist.ease(on); if (!on) return; if (simple) { offers(t); payOn(t); standStill(t); try { if (rule() === 'play') assist.shoot(); } catch (e) { if (!touchLook.told) console.warn('She can\'t shoot by herself here', touchLook.told = e); } return; } if (t - looked < 100) return; looked = t; if (usable()) there = t; pad.querySelector('[data-code=KeyE]').hidden = t - there > 500; // it stays a moment, so that it doesn't blink between two coins
+  fillLook(); if (!both()) assist.ease(on, on && simple); if (!on) return; if (simple) { offers(t); payOn(t); standStill(t); try { if (rule() === 'play') assist.shoot(); } catch (e) { if (!touchLook.told) console.warn('She can\'t shoot by herself here', touchLook.told = e); } return; } if (t - looked < 100) return; looked = t; if (usable()) there = t; pad.querySelector('[data-code=KeyE]').hidden = t - there > 500; // it stays a moment, so that it doesn't blink between two coins
   pad.querySelector('[data-code=Arrow]').classList.toggle('empty', rule() === 'play' && her()?.arrows === 0);
 }
 
 /* ---------- simple play on a phone: she shoots by herself, and enemies are a little slower (Arnaud, 25 December 2026: "much more simple, maybe with less control and more assist") ---------- */
 // Only the rules are used here (rules/game.js of a level), never the page: tools/simple-bot.js runs this part without a browser.
 const assist = (() => {
-  const PACE = 0.6, CORE = 0.5, FAR = 290, HUNT = 210; // seconds between two arrows (by hand 0.1 is possible), and at a boss's weak spot; how far she shoots at enemies and at animals
+  const PACE = 0.6, CORE = 0.5, FAR = 290, HUNT = 210, HOME = 1.5; // seconds between two arrows (by hand 0.1 is possible), and at a boss's weak spot; how far she shoots at enemies and at animals; seconds a missed arrow lies there in a boss fight
   let last = -9, eased = false, was = [];
   const slower = 1.25, softer = 0.85, WARNS = ['slamWarn', 'wallWarn', 'callWarn', 'rockWarn', 'fireWarn'];
   // Longer warnings before a blow, slower shots and waves. Put back as soon as somebody plays with keys or a controller.
-  function ease(on) {
+  // own: she chooses the shots herself (the simple controls, one player).
+  function ease(on, own = false) {
     try {
       if (on !== eased) {
         eased = on; if (!on) { for (const [o, k, v] of was) o[k] = v; was = []; }
         else { const set = (o, k, by) => { if (typeof o?.[k] === 'number') { was.push([o, k, o[k]]); o[k] *= by; } else if (Array.isArray(o?.[k])) { was.push([o, k, o[k]]); o[k] = o[k].map(v => v * by); } }; for (const m of Object.values(MOBS)) set(m, 'warn', slower); for (const k of LEVEL.warns || WARNS) set(TUNE.boss, k, slower); set(TUNE.boss, 'waveSpeed', softer); }
       }
       if (on) for (const s of shots) if (!s.ally && !s.eased) { s.eased = true; if (!s.g) { s.vx *= softer; s.vy *= softer; } }
+      if (own && awake()) for (const a of arrows) if (a.mode === 'stuck' && !a.ghost && a.age > HOME && !LEVEL.keeps?.(a)) comeBack(a); // she chose the shot, not the player: in a boss fight one that missed flies back by itself, so she isn't out of arrows when the boss opens. The steps in a boss are planted, not stuck: they stay
     } catch {}
   }
   const fast = () => TUNE.arrowSpeed * (K.speed || 1), late = () => 0.25 + (K.flat || 0); // an arrow flies straight for so long, then it falls
