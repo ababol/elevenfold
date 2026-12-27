@@ -37,7 +37,7 @@ export function bladeSheet({scene, uniforms, lit, head, body, faces = [0, 1, 0]}
   const sheet = {target, painted: 0, uniforms: {uBlades: {value: target.texture}}, vertex: `attribute float nr;uniform highp sampler2D uBlades;vec4 bladeOf(){int i=int(nr+.5);return texelFetch(uBlades,ivec2(i%${WIDE},i/${WIDE}),0);}`,
     part(mesh, spots) {
       const n = spots.length / 4, nr = Float32Array.from({length: n}, (_, i) => total + i), g = new T.BufferGeometry(), b = new T.InterleavedBuffer(new Float32Array(spots), 4); total += n; if (total > WIDE * HIGH) throw Error('blades: too many');
-      g.setAttribute('position', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('spot', new T.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('nr', new T.BufferAttribute(nr, 1)); mesh.geometry.setAttribute('nr', new T.BufferAttribute(each(nr, 1, mesh.geometry.userData.corners), 1));
+      g.setAttribute('position', new T.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('spot', new T.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('nr', new T.BufferAttribute(nr, 1)); const corners = mesh.geometry.userData.corners; mesh.geometry.setAttribute('nr', corners ? new T.BufferAttribute(each(nr, 1, corners), 1) : new T.InstancedBufferAttribute(nr, 1)); /* blades that are instances have one number each */
       const points = new T.Points(g, lit); points.frustumCulled = false; points.matrixAutoUpdate = false; points.receiveShadow = true; parts.push({mesh, points, last: -1e9});
     },
     paint(r, camera) {

@@ -23,8 +23,8 @@ def errors(l): return '\n'.join(sorted({y for x in l for y in x.split('\n') if y
 def halves(l): return [x for x in (l[::2],l[1::2]) if x]
 def stamp(names,size): return json.dumps([[json.load(open(T+'/scenes.json'))[n] for n in names],size])
 def work(a):
-    k=a[0]; rest=a[1:]; phone='phone' in rest; S=json.load(open(T+'/scenes.json')); L=[x for x in rest if x!='phone']
-    if k not in ('shots','big','film','calm','switch','read','time','rules','count') or any(x not in S for x in L): return 'order not understood: '+' '.join(a)[:200]
+    k=a[0]; rest=a[1:]; phone='phone' in rest; S=json.load(open(T+'/scenes.json')); num=[x for x in rest if re.fullmatch(r'\d+(\.\d+)?',x)]; L=[x for x in rest if x!='phone' and x not in num]
+    if k not in ('shots','big','film','strip','calm','switch','read','time','rules','count') or any(x not in S for x in L): return 'order not understood: '+' '.join(a)[:200]
     s=run(['node','tools/build.js','02','--out',H+'/now'],90)
     if not os.path.exists(NEW+'/index.html') or 'Error' in s: return 'THE LEVEL DOES NOT BUILD\n'+s
     g='phone' if phone else 'computer'; e={'PHONE':'1'} if phone else {}
@@ -42,6 +42,11 @@ def work(a):
         def one(v,t): shutil.rmtree(f'{d}{t}{w}/{n}',ignore_errors=True); return run(['node',T+'/film.js',v,f'{d}{t}{w}','1280x590' if k=='calm' else '1180x542',n,*o],280,**e)
         r=errors(two([lambda:one(OLD,'today'),lambda:one(NEW,'now')])); A,B=f'{d}today{w}/{n}',f'{d}now{w}/{n}'
         return r+'\n'+(run([PY,T+'/pictures.py','flicker',A,B],100) if k=='calm' else run([PY,T+'/pictures.py','moments',A,B,f'{d}{n}{w}.jpg'],100)+f'12 moments, today left, now right: out/film-{n}{w}.jpg; single pictures: out/film-now{w}/{n}/0000.jpg and so on')
+    if k=='strip':
+        n=L[0] if L else 'walk'; at=float(num[0]) if num else 0; sec=min(20,float(num[1])) if len(num)>1 else 12; w='-phone' if phone else ''; d=f'{H}/out/strip{w}'; shutil.rmtree(f'{d}/{n}',ignore_errors=True)
+        r=run(['node',T+'/film.js',NEW,d,'844x390' if phone else '1600x736',n,str(sec),'60'],580,**e)
+        for f in glob.glob(f'{d}/{n}*-from*.jpg'): os.remove(f)
+        return r+run([PY,T+'/strip.py',f'{d}/{n}',str(at),H+'/ref',f'{d}/{n}'],200)
     if k=='switch':
         L=['tents','herd','boss1']; r=two([lambda:run(['node',T+'/shoot.js',OLD,H+'/out/switch-old','1280x590',','.join(L)],280),lambda:run(['node',T+'/shoot.js',NEW,H+'/out/switch-new','1280x590',','.join(L)],280,FIELD='today')])
         return errors(r)+'\n'+run([PY,'-c',"import sys\nimport numpy as np\nfrom PIL import Image\nfor n in sys.argv[3:]:\n a,b=(np.asarray(Image.open(f'{d}/{n}.png').convert('RGB')).astype(int) for d in sys.argv[1:3]); d=abs(a-b).max(2); print(n,'points that differ by more than 8: %.2f %%'%(100*(d>8).mean()))",H+'/out/switch-old',H+'/out/switch-new',*L],60)

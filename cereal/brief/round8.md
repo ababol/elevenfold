@@ -1,4 +1,4 @@
-pictures: ref/walk-away-1s.jpg ref/walk-side-10s.jpg ref/r01-4s.jpg out/big/wade-now.jpg
+pictures: out/strip/wade-from0-side.jpg ref/walk-away-1s.jpg ref/walk-side-10s.jpg ref/r01-4s.jpg out/big/wade-now.jpg
 
 # Round 8: Sella walks THROUGH the field
 
@@ -40,3 +40,21 @@ The two strips are cut from the video, 6 pictures a second, read row by row. `re
 New scenes for `scenes.json` and `film.js`: `walk` (in from the road, 8 seconds through the long stretch, stop 2 seconds, turn, walk back over her own furrow), `rush` (run, dodge, jump, land), `meet` (yearlings and a bull come through the wheat, arrows), all 60 pictures a second in the film. Cut strips of them, 6 pictures a second, same crop as the reference strips, and lay them side by side with those. Be strict: is she IN the field? Is there a dark hollow with a bright fringe? Do the ears swing after she has passed? Would one walk to and fro only for the pleasure of it? At least six rounds of looking and repairing; do not stop when it is only better than before.
 
 At the end complete `cereal/NOTES.md` (what the springs do, the numbers one can turn, cost on computer and phone, what is still weaker than the video) and answer in at most 12 lines.
+
+
+## Added on the Mac before the start
+**The join with the newer main broke two things; both are repaired, keep the repairs.** (1) `sheet.part` in `core/view/blades.js` now gives instanced cards one number each; without that all wheat had vanished. (2) `slimRoof` thins each set of points once, because `inside.js` now cuts the roof into blocks that share their points. After that: all scenes look like round 7, rules the same, 494 files, 0.6 to 2.6 ms faster than today's build. `before/02` is now built from the newest main, and all of today's pictures are made anew when you order them.
+
+**A cost on the phone that is still open.** The new main draws the old stalks on phones as ONE plain shape (`bunch` in `core/view/blades.js`; its comment says why: the real iPhone starts anew for every instance, 14,000 to 25,000 small ones made the last boss slow). Your cards are still small instances. For the phone, bake them the same way, and the new near wheat too, from the start.
+
+**A new order for looking: `./look.sh strip [phone] NAME [FROM] [SECONDS]`.** Films the new build at 60 a second, 1600 wide, and lays 3 seconds from second FROM beside the video's strips, in the same crop: `out/strip/NAME-fromFROM-side.jpg` and `-away.jpg`, ours left, the video right. The first picture here is round 7 seen that way: it shows the whole distance in one look. The takes are in `cereal/tools/film.js` (`TAKE`), the scenes in `scenes.json`; both are yours to extend, the helper reads them each time. Judge every round of repairs with this sheet at full size, and also with single pictures out of `out/strip/NAME/`.
+
+**What I read out of the two strips, beyond the list above:**
+- The hollow does not sit evenly round the figure. It lies AHEAD of it, on the side it faces and behind it in depth: about one body width of dark standing stalks in front of the face. Directly behind the back the wheat already leans in again and touches the cloak. When the figure turns, the hollow swings over to the new side within a few tenths of a second.
+- The rim is never a clean oval. Single ears stick out over the dark, at different heights, and each moves for itself. A smooth soft edge would look like a mask.
+- The inside is not black: warm red brown (about #5a3216), with upright strokes, a little lighter towards the top. Then, without a transition, the bright ears.
+- Bright and dark lie in broad patches over the whole field and travel with the wind. In the bright ones the ears lie over and one sees their pale side; in the dark ones one looks between the stalks.
+- A blow: for about half a second whole tufts stream away, pale, nearly pinkish white, twice as long as the standing ears, and there is dark ground with lying ears in a ring round the figure. After it, chaff hangs in the air for one or two seconds.
+- In the video the figure is a quarter of the height of the crop, with us a sixth. Coming closer helps, but whoever plays must see monsters as early as today: no more than what still keeps the picture's width ahead of her. Take the lower view of the field from tilt and height first.
+
+**The most common way to fail this round** is a lane that has only become narrower. The test: hide Sella in a picture of `walk`; nothing about the wheat may show where the road runs, except her own hollow and furrow.

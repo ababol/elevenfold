@@ -781,9 +781,12 @@ export function distance(scene,sky,vault,W){
 // The vault has a separate iron mesh, with ribs every ten degrees. Keep the
 // centre lines of the hoops and arches, reducing only their cross sections.
 function slimRoof(group) {
+  const done=new Set(); // inside.js cuts the iron into blocks that share their points
   group.traverse(o=>{
     if(!o.isMesh)return;
     const pos=o.geometry.attributes.position;
+    if(done.has(pos))return;
+    done.add(pos);
     if(pos.getY(0)*784<130)return;
     for(let i=1;i<pos.count;i++)if(pos.getY(i)*784<130)return;
     const step=Math.PI/18;
