@@ -1,0 +1,7 @@
+repo/
+shots/
+orders/*
+out/
+kit/out/
+runs/title-*
+__pycache__/
