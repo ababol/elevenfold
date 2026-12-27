@@ -52,7 +52,7 @@ function lighter(g, far, how, held) {
 const fine = new WeakMap(), OWN = /^(eye|gate|guide|rift)-/, fits = [], count = q => (q?.index?.count || 0) / 3;
 function fitted(root, src, meshes, least, free = true) {
   let now = least, wish = 0; const L = src.solid, put = () => { const n = Math.max(least, wish); if (n === now) return; for (const m of meshes) { const l = src[m.name], was = l?.[Math.min(now, l.length - 1)]; if (was && m.geometry === was) m.geometry = l[Math.min(n, l.length - 1)]; /* a level that gave it a shape of its own keeps it */ } now = n; };
-  if (PHONE && L?.length > 1 && count(L[0]) > 800) fits.push((camera, h) => { if (!free || !root.visible || !root.parent) return; const e = root.matrixWorld.elements, c = camera.matrixWorld.elements; L[0].boundingSphere || L[0].computeBoundingSphere();
+  if (PHONE && L?.length > 1 && count(L[0]) > 800 && src.name !== 'castle' /* all small windows, and rarely drawn: a part of the far land */) fits.push((camera, h) => { if (!free || !root.visible || !root.parent) return; const e = root.matrixWorld.elements, c = camera.matrixWorld.elements; L[0].boundingSphere || L[0].computeBoundingSphere();
     const size = 2 * L[0].boundingSphere.radius * Math.hypot(e[0], e[1], e[2]) * camera.projectionMatrix.elements[5] * h / 2 / Math.max(1, Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])), room = Math.max(800, size * size * 0.08); let n = 0; while (n < L.length - 1 && count(L[n]) > (n < wish ? room * 0.8 : room)) n++; if (n !== wish) { wish = n; put(); } });
   return n => { free = true; least = n; put(); };
 }
