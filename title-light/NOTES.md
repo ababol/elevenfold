@@ -25,3 +25,11 @@ Main's detail texture and antialiasing leave slightly different grain in the soi
 - Films in `out/` include `wideFinal.jpg`, `portrait.jpg`, `pairFinal.jpg` (26 and 47 s), `pairC.jpg` (78 and 122 s), `tallFinal.jpg`, `phoneC.jpg`, `phoneFinal.jpg` and the 19 frames in `leaveC.jpg`. The flight passes through warm glass into white, then the ordinary garden. The film helper uses KEEP, so it skips the normal arrival fade.
 - Final `sh look.sh same` on the unchanged build reported `NOTHING ELSE CHANGED`. Level 1 desktop and phone each had 59 same and 0 different. Level 2 desktop had 57 same and 0 different. The helper used its area comparison for moving details in level 2, with a largest whole-picture shift of 2.82 out of 255. This is the helper's tolerance test, not a byte-for-byte guarantee. Levels 3–12 were checked by code path only.
 - Earlier runs were inconsistent. Two flagged different level 2 frames just beyond the area threshold. Others showed different positions or enemy counts, and one timed out starting three phone pages. A wide capture during overlapping tests was white. Repeating the same shot gave the normal title in `wideFinal.jpg`. The cause of the one white capture is unconfirmed. No test or tolerance was changed to obtain the passing run.
+
+## Joined with the music notes, checked again (27 December)
+
+- `sh look.sh check`: exit 0, 212 notes, 0 ms, none over a face, the menu or the moon. Level 1 has 507 files.
+- `sh look.sh speed`: computer 7.9 to 8.3 ms (5 % more), 266 to 250 drawing orders; phone path on the Mac 5.8 to 5.1 ms (12 % less), 168 to 165 orders. No real phone was timed.
+- Level 1 is the same as before in 59 of 59 scenes, computer and phone, also right after a whole title evening and the way through the door (low and best quality).
+- The comparison is only as steady as the level itself: levels 10 and 11 differ from themselves by more than from the new build, most of all when the Mac is busy. The lines changed in core/view (ink, screen, sky) do nothing unless the title asks for them.
+- Twice in some sixty films the whole title came out in the white of the door, although nobody had pressed Play, both times with other browsers running beside it. Not reproduced in more than 25 further films and starts, under the same load too. tests/title.js now reports what the page held when that happens.
