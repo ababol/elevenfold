@@ -1,5 +1,7 @@
 // Night Meridian: the colours of its sky at each hour, and the places and moments that change them. There are none of level 1's gardens here; this file says so in the words the shared view and materials ask for.
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const RED_HIGH = 0.121; // leave a little sky above the bright rim
+export const PALE = true; // even by day the moon is out
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arL', 'arP'].map(n => `float ${n}(float x){return 0.;}`).join('') + '\n';
 export const MODELS = [], glows = () => {}, plantAreas = () => ({halls: [], tear() {}, update() {}});
 // Colours of an hour: top, middle, horizon, cloud, moon, its strength, light from above, from below, both, haze, exposure.

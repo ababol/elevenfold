@@ -10,7 +10,7 @@ import {loadGlb} from './glb.js';
 import {LOOK} from './areas.js';
 import {FILES, pair} from './art.js';
 
-export const LAND = {from: -44, to: 317, water: -0.42, cast: 4.9}; // cast: how far out anglers throw (view/pastimes.js)
+export const LAND = {from: -44 - 31 * Math.PI / 2 /* one piece of the rim more */, to: 317, water: -0.42, cast: 4.9}; // cast: how far out anglers throw (view/pastimes.js)
 export const NATURE = ['rock-a', 'rock-b'];
 export const SPOUTS = []; // no water falls into this canal
 export const CANAL = {from: 2.05, to: 15.5, water: -0.32, bed: -1.7};
@@ -24,7 +24,7 @@ export async function loadLand(onPart) {
 /* ---------- terraces behind the road: where the town reaches, and at the camp ---------- */
 const CAMP_END = [1080, 1400];
 export const PIECES = (() => {
-  const stops = [...new Set([-700, ...LINES, ...CAMP_END])].sort((a, b) => a - b), out = [];
+  const stops = [...new Set([-1180, -700, ...LINES, ...CAMP_END])].sort((a, b) => a - b), out = [];
   for (let i = 0; i < stops.length - 1; i++) { const a = stops[i], b = stops[i + 1], n = Math.max(1, Math.round((b - a) / 240)), camp = a >= CAMP_END[0] && b <= CAMP_END[1]; for (let k = 0; k < n; k++) out.push({a: lerp(a, b, k / n), b: lerp(a, b, (k + 1) / n), camp, line: LINES.findIndex(l => b <= l), flat: camp || b <= LINES[0] ? 1 : 0}); }
   return out;
 })();

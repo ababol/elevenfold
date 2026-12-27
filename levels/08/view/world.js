@@ -11,7 +11,7 @@ import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
-export const LAND = {from: -90, to: 330, water: -0.72};
+export const LAND = {from: -138, to: 330, water: -0.72};
 export const NATURE = [];
 const own = {};
 export const LIGHTS = 34; // metres from one shaft of light to the next
@@ -107,8 +107,8 @@ export function makeWorld(scene, sky) {
   for (const [x, z, s, t, r] of [[-26, -13, 1, 0.2, 0.05], [98, -12.5, 0.95, -0.2, 0.08], [151, -12, 1.1, 0.25, 0.1], [166, -13.5, 1.3, 3.0, -0.07], [182, -12.2, 1.05, 0.3, -0.12], [262, -14, 1.2, -0.15, 0.05], [289, -13.5, 1.1, 2.9, 0.07]]) mark('wreck', x, z, {s: s * 0.88, turn: t, tilt: r, sink: 1.4 * s, wild: true});
   for (const [x, z, t, s] of [[66, -5.4, 0.1, 0.9], [131, -6, 0.3, 1], [154, -6.4, -0.2, 0.95], [173, -5.8, 0.35, 1.05], [187, -5.6, -0.2, 0.85], [240, -6, 0.15, 1], [292, -5.8, 0.25, 0.95]]) mark('mast', x, z, {s, turn: t, sink: 0.15, wild: true});
   for (let i = 0; i < 17; i++) { const x = -34 + i * 20 + rnd(i, 90) * 9; mark('ribs', x, i % 3 ? -3.1 - rnd(i, 91) * 1.2 : -7.5, {s: 0.75 + rnd(i, 92) * 0.55, turn: (rnd(i, 93) - 0.5) * 0.7, sink: 0.36, wild: true}); }
-  mark('way-in', -30.8, 0); // the cargo hatch of the wreck above the floor below, where Sella came in
-  for (const [x, z, t, k] of [[-40, -1, 1.57, 2.2], [-43, -9, 1.2, 2.6], [-47, 5, 1.7, 2.2], [304, -7, -1.3, 2.4], [310, 2, -1.6, 2.2], [299, -20, -0.6, 2.8]]) mark('reef-a', x, z, {turn: t, s: k * 0.55, sink: 1.2});
+  mark('way-in', -54, 0); // the cargo hatch of the wreck above the floor below, where Sella came in
+  for (const [x, z, t, k] of [[-63.2, -1, 1.57, 2.2], [-66.2, -9, 1.2, 2.6], [-70.2, 5, 1.7, 2.2], [304, -7, -1.3, 2.4], [310, 2, -1.6, 2.2], [299, -20, -0.6, 2.8]]) mark('reef-a', x, z, {turn: t, s: k * 0.55, sink: 1.2});
 
   /* ---------- kelp that can be cut stands along the road. Inside the town it moves behind its wall ---------- */
   const D = new T.Object3D(), kindOf = o => KELP[/teal|pink/.test(o.kind) ? 1 : 0], road = {}; for (const k of KELP.flatMap(k => [k, k + '-stump'])) { road[k] = many(k, [], 0, {max: 90, shadow: true, wide: true, solid: soft}); scene.add(road[k]); }
@@ -123,8 +123,16 @@ export function makeWorld(scene, sky) {
   const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}', ADD = {blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};
   const shaftU = {uTime: shared.uTime, c: {value: new T.Color(C.shaft)}, a: {value: 1}}, shaftMat = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, ...ADD, uniforms: shaftU, vertexShader: 'varying vec2 u;varying float k;void main(){u=uv;k=modelMatrix[3].x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uTime,a;uniform vec3 c;varying vec2 u;varying float k;${NOISE}void main(){float e=smoothstep(0.,.3,u.x)*smoothstep(1.,.7,u.x);float rib=.62+.5*n(vec2(u.x*6.+k,uTime*.16));gl_FragColor=vec4(c,e*rib*smoothstep(0.,.35,u.y)*smoothstep(1.,.8,u.y)*(.85+.15*sin(uTime*.31+k))*a);}`});
   const shafts = []; for (let g = 0; g < 2; g++) for (const [dx, w] of [[0, 4.6], [1.9, 0.5], [-2.1, 0.8], [0.8, 1.5]]) { const m = new T.Mesh(new T.PlaneGeometry(w, 30), shaftMat); m.userData = {at: LIGHTS * (g + 0.5) + dx, z: -8.6 + dx * 0.3}; m.rotation.z = 0.4; m.renderOrder = 4; m.layers.set(1); m.frustumCulled = false; scene.add(m); shafts.push(m); }
-  // light: direction of the sun, how strong it is by day (0 to 1), colour of the distance
-  W.air = (x, dir, day) => { shaftU.a.value = 0.05 + 0.26 * day; for (const m of shafts) { const u = m.userData, L = LIGHTS * 2, k = Math.round((x - u.at) / L); m.position.set(u.at + k * L - 3, 8, u.z); } };
+  const gold = new T.Color('#ffb842'), blood = new T.Color('#ff2915');
+  W.air = (x, n, day) => {
+    const sun = n.shaft ?? 1, red = n.red || 0, warm = n.warm || 0;
+    shaftU.c.value.set(C.shaft).lerp(gold, warm).lerp(blood, 1 - sun);
+    shaftU.a.value = (0.05 + 0.26 * day) * sun + 0.36 * red;
+    for (const m of shafts) {
+      const u = m.userData, L = LIGHTS * 2, k = Math.round((x - u.at) / L);
+      m.position.set(u.at + k * L - 3, 8, u.z); m.rotation.z = 0.4 * sun - 0.46 * (n.rise || 0);
+    }
+  };
   { const N = 210, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.3 + rnd(i, 2) * 8, -12 + rnd(i, 3) * 13], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
     W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {uTime: shared.uTime, uCam: shared.uCam, uNight: shared.uNight, high: {value: 720}}, vertexShader: 'uniform float uTime,uCam,uNight,high;varying float a,ring;void main(){vec3 p=position;float k=p.x*7.3;ring=step(.66,fract(k*3.7));p.x=mod(p.x+uTime*.12*(1.-ring)+sin(uTime*mix(.3,1.4,ring)+k)*mix(.5,.12,ring)-uCam+25.,50.)-25.+uCam;p.y=mod(p.y+uTime*mix(-.05,.55+.3*fract(k),ring),8.4)+sin(uTime*.4+k)*.2*(1.-ring);vec4 m=modelViewMatrix*vec4(p,1.);a=mix(.35+.65*smoothstep(.0,.9,sin(uTime*.9+k*3.)*.5+.5),.75,ring)*(1.-smoothstep(20.,25.,abs(p.x-uCam)))*smoothstep(8.4,7.4,p.y);gl_Position=projectionMatrix*m;gl_PointSize=mix(mix(.045,.075,uNight),.10+.12*fract(k*1.9),ring)*(.6+.8*fract(k))*high/-m.z*1.6;}',
       fragmentShader: 'varying float a,ring;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float dot_=1.-smoothstep(.2,1.,d),rim=smoothstep(.55,.85,d)*smoothstep(1.,.9,d)+.9*(1.-smoothstep(.0,.2,length(gl_PointCoord-vec2(.36,.32))));gl_FragColor=vec4(mix(vec3(.45,.95,1.1),vec3(.62,.86,1.15),ring),a*mix(dot_,rim*.75,ring));}'})); W.motes.frustumCulled = false; W.motes.renderOrder = 5; W.motes.layers.set(1); scene.add(W.motes); }

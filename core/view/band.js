@@ -23,14 +23,16 @@ export const H = {
 };
 const kept = []; // the pose they hold in the cage, joint by joint
 /** The level's own musician: locked up, playing, and the first second in between, where one pose melts into the other. Without locked() they hold still with their instrument until they are free. */
-export function ownPose({play, locked}, m, now) {
-  const free = m.free ?? 0, b = free * BEAT, lit = ease(free / 0.6), k = locked ? ease(free / 0.9) : 1;
+export function ownPose({play, locked, walk, STEP = 1.6}, m, now) {
+  const free = m.free ?? 0, b = free * BEAT, lit = ease(free / 0.6), k = locked ? ease(free / 0.9) : 1, runs = walk ? ease(m.walk || 0) : 0; // walk(J, b, H): on the way, b counts pairs of steps, STEP metres each
   const home = f => { for (const j of f.joints) { const J = f.J[j.name]; J.position.fromArray(j.at); J.rotation.set(0, 0, 0); J.scale.setScalar(1); } };
   return {time: now, wind: 1, pose(f) {
-    if (k < 1) { home(f); locked(f.J, now * BEAT * 0.5, H); f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i] ||= {p: J.position.clone(), q: J.quaternion.clone(), s: J.scale.clone()}; o.p.copy(J.position); o.q.copy(J.quaternion); o.s.copy(J.scale); }); }
-    if (k > 0) { home(f); play(f.J, b, H); if (k < 1) f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i]; J.position.lerp(o.p, 1 - k); J.quaternion.slerp(o.q, 1 - k); J.scale.lerp(o.s, 1 - k); }); }
+    const keep = () => f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i] ||= {p: J.position.clone(), q: J.quaternion.clone(), s: J.scale.clone()}; o.p.copy(J.position); o.q.copy(J.quaternion); o.s.copy(J.scale); }), melt = part => f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i]; J.position.lerp(o.p, part); J.quaternion.slerp(o.q, part); J.scale.lerp(o.s, part); }); // melt: this part of the pose that was kept
+    if (k < 1) { home(f); locked(f.J, now * BEAT * 0.5, H); keep(); }
+    if (k > 0 && runs < 1) { home(f); play(f.J, b, H); if (k < 1) melt(1 - k); }
+    if (runs > 0) { if (runs < 1) keep(); home(f); walk(f.J, (m.way || 0) / STEP, H); if (runs < 1) melt(1 - runs); }
     if (f.J.flame) { const w = Math.sin(now * 4.7) * 0.5 + Math.sin(now * 11 + 1) * 0.3; f.J.flame.scale.set(1 + w * 0.05, 1 + w * 0.12, 1 + w * 0.05).multiplyScalar(Math.max(0.001, lit)); f.J.flame.rotation.z = w * 0.07; }
-    f.root.rotation.y = LEVEL.traitor ? -2.5 * (1 - ease(free / 0.9)) : 0; // the last one looks away until she gets the flame
+    f.root.rotation.y = LEVEL.traitor ? -2.5 * (1 - ease(free / 0.9)) : 1.45 * runs; // the last one looks away until she gets the flame
   }};
 }
 
@@ -49,9 +51,9 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 
     /** where a lamp should shine: [metres to the side, up, behind the road, colour, strength], or null */
     lamp: m => !m ? null : m.free === null ? [0, 1.2, BACK + 0.5, '#8fa8ff', LEVEL.traitor ? 0.35 : 0.7] : [0.5, 1.4, BACK + 1.1, '#ffb65c', 0.8 * ease(m.free)],
     back: BACK,
-    /** m: the musician of the rules (mate), at: [x, y] in metres, a: the figure, posed already */
+    /** m: the musician of the rules (mate), at: [x, y] in metres, or [x, y, z] when they are not in their place behind the road, a: the figure, posed already */
     show(m, at, a, dt, now) {
-      root.visible = !!m; if (!m) return; root.position.set(at[0], at[1], BACK); const free = m.free ?? -1, open = ease(free / 0.9), t = now * 0.6;
+      root.visible = !!m; if (!m) return; root.position.set(at[0], at[1], at[2] ?? BACK); const free = m.free ?? -1, open = ease(free / 0.9), t = now * 0.6;
       cage.visible = free < 0.95 && !LEVEL.traitor; if (cage.visible) { cold.opacity = (0.55 + 0.2 * Math.sin(now * 2.1)) * (1 - open) * clamp01(m.age * 1.2); veil.material.uniforms.a.value = 0.42 * (1 - open) * clamp01(m.age); chill.material.opacity = 0.3 * (1 - open) * clamp01(m.age); cage.rotation.y = still ? 0 : t * 0.25; bars.forEach((b, i) => { const k = 1 + open * (0.9 + (i % 3) * 0.4), q = i / BARS * 6.2832; b.position.set(Math.sin(q) * WIDE * k, HIGH / 2 + open * 0.5, Math.cos(q) * WIDE * k); b.rotation.z = -Math.sin(q) * open * 0.8; b.rotation.x = Math.cos(q) * open * 0.8; }); rings.forEach((r, i) => r.scale.setScalar(1 + open * (i ? 0.7 : 1.6))); veil.scale.set(1 + open * 0.6, 1, 1 + open * 0.6); }
       light.visible = free >= 0; if (!light.visible) return; const lit = ease(free / 0.6), J = a?.J?.flame;
       if (J) root.worldToLocal(J.getWorldPosition(hand)); else hand.set(0.46, 1.12 + 0.03 * Math.sin(now * 1.7), 0.2); // the stand-in has no lamp: the flame floats beside their hand
@@ -63,3 +65,29 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 
 }
 /** The stand-in while they are locked up (sitting, head down) and once they are free: up, a cheer, then swaying on the beat with their lamp. */
 export const matePose = (m, now) => m.free === null ? {mode: 'sit', time: now * 0.5, seed: 0.3, face: LEVEL.traitor ? -1 : 1, yaw: LEVEL.traitor ? -2.5 : undefined} : m.free < 1.9 ? {mode: 'cheer', time: now, seed: 0.2, face: 1} : {mode: 'talk', says: 1, time: m.free * BEAT * 3.1416 / 2.1, seed: 0, yaw: 0.28 * Math.sin(m.free * BEAT * 1.5708)};
+
+/** Fetches the musicians of a build's band (loadBand() in people.js) and hands the pictures of these ones to the graphics card one by one, so that nothing stops when they are first seen. Gives {level: {play, locked}}. */
+export async function bringBand({renderer, newPerson, loadBand}, levels) {
+  const all = await loadBand(), seen = new Set(), pause = () => new Promise(ok => setTimeout(ok, 30));
+  for (const n of levels) { const a = all?.[n] && newPerson(`mate-${n}`); a?.root.traverse(m => { for (const k of ['map', 'normalMap']) if (m.material?.[k]) seen.add(m.material[k]); }); await pause(); }
+  for (const t of seen) { renderer.initTexture(t); await pause(); } return all;
+}
+
+/** The band in the music hall: everybody who was free when you came to this level plays in their seat (rules/hall.js, view/hall.js). They keep to the song you hear (main.js: hallBeat). While the band is silent they come to rest with their instrument in their hands. */
+export function createHallBand({actor, move, renderer, newPerson, loadBand, lightReady}) {
+  const make = name => newPerson(name, false, true); // 55,000 triangles each, and they are never large on the screen here
+  let all = null, busy = false, beat = 0, pace = 0; const keys = Array.from({length: 13}, (_, n) => ({n}));
+  return {
+    /** where they are in the song, in beats: the petals of the hall breathe with it */
+    get beat() { return beat; },
+    /** players: the levels whose musicians sit there. Called once everything the level itself needs has come */
+    bring(players) { if (busy) return; busy = true; lightReady().then(() => bringBand({renderer, newPerson: make, loadBand}, players)).then(m => { all = m; }).catch(e => { console.warn('Band missing', e); setTimeout(() => { busy = false; }, 20000); }); },
+    /** seat(n): {x, y, z, turn} in metres, plays: false while the band is silent */
+    show(players, seat, plays, dt, now) {
+      if (!all) return this.bring(players);
+      pace += ((plays ? 1 : 0) - pace) * Math.min(1, dt * 2.5); beat += dt * BEAT * pace; const heard = plays && window.hallBeat?.();
+      if (heard != null && heard !== false) { const off = ((heard - beat) % 192 + 288) % 192 - 96; beat += Math.abs(off) > 2 ? off : off * Math.min(1, dt * 3); } // 192 beats: the whole song
+      for (const n of players) { const s = all[n] && seat(n), a = s && actor(keys[n], `mate-${n}`, () => make(`mate-${n}`)); if (!a) continue; a.root.position.set(s.x, s.y, s.z); a.root.rotation.y = s.turn || 0; const o = ownPose(all[n], {free: 128 + beat / BEAT}, now), pose = o.pose; o.pose = f => { pose(f); f.root.rotation.y = s.turn || 0; }; move(a, o, dt); }
+    },
+  };
+}

@@ -41,7 +41,7 @@ Object.assign(TUNE, {riftHp: [2, 2]}); // how many beams each portal takes
 Object.defineProperty(TUNE, 'gravity', {get: () => other?.round ? 720 : 900}); // she is lighter on the dragon's little planet
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 12, close: 50 /* the low platforms float 66 above the road */, id: 'orbit', name: 'Night Meridian', boss: 'The Long Comet',
+const LEVEL = {number: 12, hall: true, close: 50 /* the low platforms float 66 above the road */, id: 'orbit', name: 'Night Meridian', boss: 'The Long Comet',
   elite: {name: 'The Eclipse Warden', model: true, like: 'beetle', hw: 20, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 3, 4], // for each form of the dragon
   dry: true, wet: [0, 7000], // wet: hares and deer stay on the bridge, there is no meadow behind it
@@ -73,7 +73,7 @@ const LEVEL = {number: 12, close: 50 /* the low platforms float 66 above the roa
     {group: 'Fights', id: 'boss2', name: 'Boss, second part', day: 8, town: 5, rifts: 2, x: 5250, army: true, more: () => devBoss(2)},
     {group: 'Fights', id: 'boss3', name: 'Boss, last part', day: 8, town: 5, rifts: 2, x: 5250, army: true, more: () => devBoss(3)},
     {group: 'Fights', id: 'ending', name: 'After the boss', day: 8, town: 5, rifts: 2, x: 5250, more: () => { calmBoss(); boss.phase = 3; boss.vx = -90; bossFalls(); mobs = []; }},
-    {group: 'Fights', id: 'paradise', name: 'Paradise with the voice', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: 30}; window.paradise?.(); }}, {group: 'Fights', id: 'paradise11', name: 'Paradise without the voice', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: null}; window.paradise?.(); }}, // the party at the top (view/party.js)
+    {group: 'Fights', id: 'band', name: 'The whole band on stage', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: 30}; window.paradise?.({band: true}); }}, {group: 'Fights', id: 'paradise', name: 'Paradise with the voice', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: 30}; window.paradise?.(); }}, {group: 'Fights', id: 'paradise11', name: 'Paradise without the voice', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: null}; window.paradise?.(); }}, // the party at the top (view/party.js)
   ],
 };
 // The warnings last as long as the dragon's movements before them: the same seconds as TELL in view/dragon-tells.js. Two hits in one pass for who is really quick (Arnaud, 2026-12-24): the first makes it reel, so for `reel` seconds the head goes through the ring slowly.

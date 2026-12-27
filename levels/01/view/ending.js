@@ -7,7 +7,9 @@ import {change} from './ending/portchange.js';
 import * as SHIP from './ending/zeppelin.js';
 import * as FILM from './ending/film.js';
 import {hum} from './ending/voice.js';
-import {onTheWay} from './ending/crew.js';
+import {onTheWay, left, lift, BAND as BAND3, GUEST as GUEST3} from './ending/crew.js';
+import {newPerson, loadBand} from './people.js';
+import {ownPose, bringBand} from './band.js';
 import {X as metres, S} from './kit.js';
 export const FILES = ['port', 'zeppelin', 'quay'], NEEDED = ['port', 'zeppelin'];
 const V = new T.Vector3(), clamp01 = v => Math.max(0, Math.min(1, v));
@@ -17,10 +19,17 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   const root = new T.Group(), port = figure('port'), ship = figure('zeppelin'), quay = have('quay') ? figure('quay') : null, hold = new T.Group(); root.visible = false; scene.add(root); root.add(port.root, hold); hold.rotation.order = 'YXZ'; hold.add(ship.root); const shore = new T.Group(); if (quay) { shore.add(quay.root); root.add(shore); shore.visible = false; } for (const m of [...port.meshes, ...ship.meshes, ...(quay?.meshes || [])]) if (m.material.uniforms2?.uArea) m.material.uniforms2.uArea.value = 0; // its flowers keep their own colours in every season
   const rests = f => { const rest = Object.fromEntries(f.joints.map(j => [j.name, {at: [...j.at]}])); return {rest, reset() { for (const n in rest) { const j = f.J[n]; j.position.set(...rest[n].at); j.rotation.set(0, 0, 0); j.scale.setScalar(1); } }}; }, portRest = rests(port), shipRest = rests(ship), quayRest = quay && rests(quay);
   const portLight = PORT3.makeLight?.(T, {shared}), shipAir = SHIP.makeAir?.(T, {shared}), sky = FILM.makeSky?.(T, {shared}); if (portLight) port.root.add(portLight.group); if (shipAir) hold.add(shipAir.group); if (sky) root.add(sky.group);
-  let f = null, at = -1, hid = null, busy = false;
+  let f = null, at = -1, hid = null, busy = false, turned = null;
   const flying = () => state === 'ending' || state === 'won', o = () => ({T, still, aspect: camera.aspect, from: (air?.from ?? 0) * S - root.position.x, dock: SHIP.DOCK, door: SHIP.DOOR, rail: SHIP.RAIL, time: now});
   const film = () => { const t = state === 'won' ? PORT.going + PORT.rest + won3 : ending; if (t !== at || !f) { at = t; f = FILM.going(t, o()); } return f; }; let won3 = 0, wide = false;
   const shipAt = s => { hold.position.set(s.x, s.y, s.z); hold.rotation.set(s.pitch || 0, s.yaw || 0, s.roll || 0); hold.visible = true; shipRest.reset(); SHIP.pose(ship.J, {t: now, power: 0, speed: 0, rudder: 0, climb: 0, door: 0, ropes: 0, ...s, rest: shipRest.rest, still}); ship.lod(0); hold.updateMatrixWorld(true); };
+  const comes = () => ({door: clamp01((air.t - PORT.coming) / PORT.door), ...FILM.coming(air.t, o())}); // the ship on its way down and at the port
+  // Who is free on the other levels plays on the ship already when it comes (view/ending/crew.js: BAND). Their models are fetched once somebody is, and their pictures go to the graphics card one by one, so that the ship can come without a stop.
+  let mates = null, asked = false, who = [], looked = -9, beat3 = null; // beat3: seconds from the clock to the song of the one who was freed here
+  async function fetchMates() {
+    if (asked || !NAMES.band || !who.length) return; asked = true;
+    try { mates = await bringBand({renderer, newPerson, loadBand}, Object.keys(BAND3)); } catch (e) { console.warn('Band missing', e); setTimeout(() => { asked = false; }, 5000); }
+  }
   // What stands at the castle's door: the landing place and the wings of the door (models/quay.glb), in the castle's own frame. FILM.quay moves it.
   const shoreAt = f => { const c = f?.castle; shore.visible = !!(quay && f?.above && c); if (!shore.visible) return; shore.position.set(c.x, c.y, c.z); shore.rotation.y = c.yaw || 0; shore.scale.setScalar(c.scale || 1); quayRest.reset(); FILM.quay?.(quay.J, {...f, now, rest: quayRest.rest, still}); quay.lod(0); };
   // Above the clouds only the ship, Sella and the castle are left of the level.
@@ -31,11 +40,22 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   return {
     get film() { return flying(); }, get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
     ship: hold, port: port.root, root, get now() { return f; }, fly() { shipAt({x: hold.position.x, y: hold.position.y, z: hold.position.z, yaw: hold.rotation.y, power: 1, speed: 1}); }, // for close-ups
+    // The musician on the gangway and aboard (rules/port.js: LEVEL.guest): where they are, in the world, or null while they are on the road.
+    guest(m) {
+      if (!gate || m.aboard === undefined) { turned = null; return null; } if (!flying()) root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true);
+      const s = onTheWay({t: m.aboard, x: m.from, aside: GUEST3.aside, guest: true, n: 0}, (gate.x - boss.x) * S, (m.from - boss.x) * S, SHIP.DOOR, SHIP.DOCK), on = s.on === 'ship'; V.set(s.x, s.y, s.z); (on ? hold : root).localToWorld(V); const yaw = (on ? hold.rotation.y : 0) + s.yaw;
+      turned ??= Math.PI / 2; turned += Math.atan2(Math.sin(yaw - turned), Math.cos(yaw - turned)) * 0.15; return {x: V.x, y: V.y, z: V.z, yaw: turned};
+    },
     // The soldiers on the gangway and aboard (rules/port.js: crew). They stay on the ship for the whole flight.
     crew(draw, dt, now) {
-      if (!gate || !crew.length) return; if (!flying()) root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true);
+      if (Math.abs(now - looked) > 2) { looked = now; who = (window.band?.everybody?.() || []).filter(n => BAND3[n]); fetchMates(); } // not for every picture: it reads what the browser keeps
+      if (!gate || !air) { beat3 = null; return; } if (!flying()) { root.position.set(metres(boss.x), 0, 0); shipAt(comes()); } root.updateMatrixWorld(true); const aboard = who.filter(n => mates?.[n]); beat3 ??= (mate?.free ?? now) - now; const free = left(aboard);
+      for (const n of aboard) {
+        const [x, z, yaw] = BAND3[n], a = draw.actor(BAND3[n], `mate-${n}`, () => newPerson(`mate-${n}`)); if (!a) continue; hold.localToWorld(a.root.position.set(x, lift(z), z)); a.root.userData.friend = true;
+        draw.move(a, ownPose(mates[n], {free: now + beat3 + 8}, now), dt); a.root.rotation.y = hold.rotation.y + yaw;
+      }
       for (const c of crew) {
-        const s = onTheWay(c, (gate.x - boss.x) * S, (c.x - boss.x) * S, SHIP.DOOR, SHIP.DOCK), u = c.u; V.set(s.x, s.y, s.z); (s.on === 'ship' ? hold : root).localToWorld(V); u.seed ??= 0.5;
+        const s = onTheWay(c, (gate.x - boss.x) * S, (c.x - boss.x) * S, SHIP.DOOR, SHIP.DOCK, free), u = c.u; V.set(s.x, s.y, s.z); (s.on === 'ship' ? hold : root).localToWorld(V); u.seed ??= 0.5;
         const yaw = (s.on === 'ship' ? hold.rotation.y : 0) + s.yaw; if (u.kind === 'rider') { u.at3 ||= new T.Vector3(); u.at3.copy(V); u.at3.yaw = c.yaw = c.yaw === undefined ? yaw : c.yaw + Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw)) * (1 - Math.exp(-dt * 7)); u.mode = s.walks ? 'go' : 'stand'; u.run = s.run / S; const a = draw.rider(u, dt, now); if (a) a.root.userData.friend = true; continue; }
         const a = draw.someone(u, draw.who(u), u.look); if (!a) continue; a.root.position.copy(V); a.root.userData.friend = true; if (Math.abs(yaw - a.yaw) > Math.PI) a.yaw += Math.round((yaw - a.yaw) / (2 * Math.PI)) * 2 * Math.PI; draw.move(a, {mode: s.walks ? 'run' : 'stand', run: s.run / S, speed: 120, time: now, seed: u.seed, face: 1, yaw}, dt);
       }
@@ -60,7 +80,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
       if (!flying()) { won3 = 0; f = null; at = -1; hide(false); } else if (state === 'won') { won3 += dt; at = PORT.going + PORT.rest + won3; f = FILM.going(at, o()); }
       if (!gate) { if (busy) { busy = false; change(null, null, 0, now); root.visible = false; } return; } busy = true; root.visible = true; root.position.set(metres(boss.x), 0, 0);
       const k = clamp01(portGrown()), rise = portRise(); portRest.reset(); PORT3.pose(port.J, {k, rise, t: now, docked: air ? clamp01((air.t - PORT.coming) / 1.2) * (flying() ? clamp01(1 - ending / 5) : 1) : 0, rest: portRest.rest, still}); port.root.visible = k > 0; portLight?.update(now, k, {rise}); change(golem, port, k, now);
-      if (flying()) { shipAt(f.ship); shoreAt(f); } else if (air) shipAt({door: clamp01((air.t - PORT.coming) / PORT.door), ...FILM.coming(air.t, o())}); else hold.visible = false;
+      if (flying()) { shipAt(f.ship); shoreAt(f); } else if (air) shipAt(comes()); else hold.visible = false;
       hum.on = hold.visible; if (hold.visible) { const s = flying() ? f.ship : FILM.coming(air.t, o()); hum.power = clamp01(s.power || 0); hum.speed = clamp01(s.speed || 0); hum.far = flying() ? Math.max(0, camera.position.distanceTo(V.setFromMatrixPosition(hold.matrixWorld)) - 22) : Math.hypot(s.x - SHIP.DOCK.x, s.y - SHIP.DOCK.y, s.z - SHIP.DOCK.z); hum.high = flying() ? clamp01((s.y - 5) / 40) : 0; }
       hide(flying() && f.above, hero); if (hold.visible) shipAir?.update(now, flying() ? f.ship : FILM.coming(air.t, o()), camera); sky?.update(now, dt, flying() ? f : null, camera);
     },

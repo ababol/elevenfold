@@ -37,17 +37,18 @@ const BEST = 1, LUCK = [[0.15, 0, 0], [0.2, 0, 0], [0.25, 0, 0]];
 const DROP = {chick: 0, needle: 0.006, kite: 0.006, hen: 0.02, hammer: 0.02, tough: 0.02, night: 0.3};
 TUNE.riftHp = [2, 2];
 TUNE.boss = {
-  regrow: 1, // seconds until a head that was shot off is back: all three have to be off within this time (Arnaud, 2026-12-27: "after a sec"). THE number to change if the fight is too hard or too easy
+  regrow: 3, // seconds until a head that was shot off is back: all three have to be off within this time (Arnaud, 2026-12-27: first "after a sec", then after playing "a bit hard, there should be maybe a long timer"). THE number to change if the fight is too hard or too easy
   change: [0, 0, 4.4, 4.8], nest: 4.65, reel: 2.3, // seconds: into part 2 and 3, until the way out stands, staggering without a head
-  gap: [1, 0.7, 0.55], stoop: 0.95, breath: [3.2, 2.9, 2.7], walk: [52, 70, 60], // per part: pause between attacks, how long the heads hold still, how fast it walks
-  beatWarn: 1, biteWarn: 0.8, biteEvery: 0.46, rainWarn: 1, hopWarn: 0.6, hop: 1.15, sweepWarn: 1.1, sweep: 1.05, sweepReach: 235, sweepHigh: 40, stay: 1.25,
-  flinch: 0.3, waveSpeed: 280, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, calls: [14, 11, 9], guards: [1, 2, 3], losesYou: 6};
+  gap: [1.4, 1.15, 1], stoop: 0.95, breath: [3.6, 3.4, 3.2], walk: [52, 66, 60], hurry: 135, // per part: pause between attacks, how long the heads hold still, how fast it walks; hurry: while she is far away
+  beatWarn: 1.1, biteWarn: 1.05, biteEvery: 0.72, aimed: 0.42, rainWarn: 1.1, sweepWarn: 1.45, sweep: 1.4, sweepReach: 235, sweepHigh: 32, stay: 1.25, // warnings are long since Arnaud found it "a bit hard to dodge" (2026-12-27). aimed: seconds before a bite or the beam lands from which on its place no longer moves
+  beamWarn: 1.5, beam: [1.5, 1.8, 2.1], beamSpeed: [70, 85, 100], beamWide: 15, // the beam of light: seconds of warning, how long it shines, how fast it follows her along the road (she runs much faster), half its width
+  flinch: 0.3, waveSpeed: 225, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, calls: [16, 14, 12], guards: [1, 1, 2], losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Root Hydra',
+const LEVEL = {number: 3, hall: true, name: 'The Breathing Wood', boss: 'The Root Hydra',
   elite: {name: 'The Bellows Bear', model: true, like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2], // how often all three heads have to come off at the same time
-  way: 'Step through the woven gate', wake: 'Wake the Root Hydra with the Eye', how: 'Shoot off all three heads within a second, or they grow back', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
+  way: 'Step through the woven gate', wake: 'Wake the Root Hydra with the Eye', how: 'Shoot off all three heads before the first one has grown back', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1480, dry: true,

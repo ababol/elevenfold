@@ -25,6 +25,11 @@ export function lean() {
 			if ( material.roughness > 0.5 ) reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor ); else
 		#endif
 		${call} }` + C[k].slice(at + call.length);
+  // The same goes for the sun on rough walls, wood, bark and leaves: only light, no highlight.
+  change('lights_physical_pars_fragment', 'reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', `if ( material.roughness < 0.6 ) reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );`);
+  // A lamp that is out (all of them by day), or too far away to reach this point, is left at once.
+  change('lights_pars_begin', 'vec3 lVector = pointLight.position - geometryPosition;', `vec3 lVector = pointLight.position - geometryPosition;
+		if ( pointLight.color == vec3( 0.0 ) || pointLight.distance > 0.0 && dot( lVector, lVector ) >= pointLight.distance * pointLight.distance ) { light.direction = vec3( 0.0, 1.0, 0.0 ); light.color = vec3( 0.0 ); light.visible = false; return; }`);
   // The sun's shadow is looked up once; the light through a leaf (mat.js) uses it again: sunShade
   change('shadowmap_pars_fragment', '#if NUM_DIR_LIGHT_SHADOWS > 0', 'float sunShade = 1.0;\n#if NUM_DIR_LIGHT_SHADOWS > 0');
   const was = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;'; change(k, was, was.replace('directLight.color *= ', 'sunShade = ') + '\n\t\tdirectLight.color *= sunShade;');

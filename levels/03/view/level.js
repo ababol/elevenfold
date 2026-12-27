@@ -11,6 +11,7 @@ import {file as foeFile} from './foes.js';
 import {loadHydra, createHydra, frame} from './hydra.js'; // the boss: everything one sees of it
 import {loadPhases, createPhases} from './lung.js';
 import {makeDrafts} from './draft.js';
+import {makeDangers} from './danger.js';
 import {grate3, vents} from './grate.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {openTitle} from './grate-title.js';
@@ -42,7 +43,7 @@ export function createLevel(o) {
     air.rotation.x = Math.PI / 2; air.position.y = 0.6; g.add(air); g.userData.f = [0, 1, 2, 3, 4].map(() => { const m = new T.Mesh(M.feather.solid[0], down); m.scale.setScalar(1.4); g.add(m); return m; }); return g;
   }, 10);
   const quills3 = crowd(() => { const g = new T.Group(), m = new T.Mesh(M.feather.solid[0], steel); m.scale.set(4.6, 4.2, 4.6); g.add(m, halo('#ff9a4a', 1.5)); return g; }, 18), scaffolds = crowd(() => model('scaffold'), 6); // thorns that rain from the Root Hydra; the stage archers stand on behind a palisade
-  const wind3 = makeDrafts(scene, {feather: M.feather.solid[0], uTime: shared.uTime, tint: '#dff6ff', grate: grate3});
+  const dangers3 = makeDangers(scene, crowd, {uTime: shared.uTime}), wind3 = makeDrafts(scene, {feather: M.feather.solid[0], uTime: shared.uTime, tint: '#dff6ff', grate: grate3});
   return {
     view: frame,
     ahead() { if (have('lung-fold')) phases ||= createPhases({scene, shared, halo, wood: W.sway}); }, // what the fight itself brings, made during the title screen (computers)
@@ -57,7 +58,7 @@ export function createLevel(o) {
     dressed(slot, level) { if (slot.kind !== 'hall') return; vane = null; const part = M['vane-' + level]; if (!part) return; vane = model('vane-' + level); vane.position.set(...part.pivot); slot.model.add(vane); },
     rifts(open) { rifts3(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(f.axis, still ? 0 : now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     things(dt, now) {
-      const list = l => l.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; wind3.update(drafts, focus.x, dt, clamp01(clock.light - 1));
+      const list = l => l.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; wind3.update(drafts, focus.x, dt, clamp01(clock.light - 1)); dangers3(dangers());
       waves3(list(waves), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
       quills3(list([...rocks.filter(r => r.feather), ...stuck()]), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.children[0].rotation.set(0, r.stuck ? r.x : now * 9, Math.PI + Math.atan2(r.vx, Math.max(1, r.vy)) + (r.shake ? 0.12 * Math.sin(now * 60) : 0)); });
       scaffolds(town.walls.filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1 && seen(w.x)), (m, w) => m.position.set(X(w.x - 24), 0, -2.2));
@@ -67,7 +68,7 @@ export function createLevel(o) {
     sky(n, L) {
       const fog = i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], thick[k]), OPEN[i]), shut = phases?.shut || 0; scene.fog.near = fog(0); scene.fog.far = fog(1); if (shut) { const {full} = phases; sun.intensity *= 1 - 0.42 * shut * (1 - full * 0.35); sky.intensity *= 1 - 0.3 * shut * (1 - full * 0.3); } // the trunks close over the road
       const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from)));
-      W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
+      W.air(focus.x, n.light, ((n.shaft ?? 1) + 3 * (n.red || 0)) * clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
     },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.wet(dt, focus.x); },

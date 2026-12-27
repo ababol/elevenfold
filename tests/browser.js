@@ -13,6 +13,7 @@ exports.open = async (folder, {size = '960x540', sounds = false, before = null} 
     window.CLOCK = null; const real = performance.now.bind(performance), day = Date.now(); performance.now = () => CLOCK ?? real(); Date.now = () => CLOCK === null ? day : day + CLOCK;
     try { localStorage.setItem('elevenfold-no-opening', '1'); } catch {}
   });
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'getGamepads', {value: () => [], configurable: true, writable: true}); }); // whoever plays on this computer keeps their controller: its buttons don't reach the test, and the test never shakes it
   if (before) await page.addInitScript(before);
   if (sounds) await page.addInitScript(() => { // a made up audio device that writes down what is played, how loud and how fast
     window.HEARD = []; const say = (...x) => HEARD.push(x.map(v => typeof v === 'number' ? +v.toFixed(4) : v).join(' ')); let n = 0;

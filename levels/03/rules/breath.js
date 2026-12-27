@@ -2,7 +2,7 @@
 // 2: THE WOOD BREATHES IN. Slabs of the road float on columns of wind and rise and sink with the breath. They carry her, keep her off the road when the gust runs along it, and catch the feathers that fall on them.
 // 3: INSIDE THE LUNG. The trunks close over the road like ribs and the whole place breathes: in, and the wind pulls her towards the hydra and the thorns out of the road; out, and it blows her away.
 const SLABS = {low: 46, step: 26, bob: 13, rise: 2.2, sink: 1.6};
-const LUNG = {time: 5.2, pull: 84}; // one breath in and out, seconds; how hard it pulls, px a second
+const LUNG = {time: 5.2, pull: 46}; // one breath in and out, seconds; how hard it pulls, px a second
 let slabs = [], quills = [], lung = 0; // lung: -1 blowing out ... 1 drawing in
 function roadLayout() { // around the rook's own grates, never over one: arrows go up there
   const wide = [64, 84, 64, 84, 64], at = [NESTS[0] - 240, NESTS[0] - 122, ...NESTS.slice(1).map((x, i) => (x + NESTS[i]) / 2), NESTS.at(-1) + 118]; return at.filter(x => x < WORLD.max - 50).map((x, n) => ({x: x - wide[n] / 2, w: wide[n], n, up: 0, y: GROUND_Y, slab: true}));

@@ -10,7 +10,7 @@ import {loadGlb} from './glb.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
-export const LAND = {from: -90, to: 299, water: -0.32, cast: 5.75, twin: 0, twinFrom: 1e5, twinTo: 1e5};
+export const LAND = {from: -138, to: 299, water: -0.32, cast: 5.75, twin: 0, twinFrom: 1e5, twinTo: 1e5};
 export const NATURE = ['rock-a', 'rock-b', 'rock-c', 'cliff-a'];
 // The beech is drawn by a material of its own (hedgeMat): the kinds only tell leaves (leafy) from bark; the leaves with a bright copper colour are the ones that catch the sun.
 const HEDGE = {kinds: {'*': 'leafy'}, joints: false}, BEECH = {kinds: {'satin bark': 'bark', 'leaf*': 'leafy'}};
@@ -92,7 +92,7 @@ export function makeWorld(scene, sky) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone,vUp;uniform vec3 uSunDir,uSunCol;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.8,1.35,vTone)*mix(.55,1.2,smoothstep(.0,.22,vUp));')
       .replace('#include <opaque_fragment>', '{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),2.);outgoingLight+=diffuseColor.rgb*uSunCol*(.10+.6*back)*smoothstep(.05,.3,vUp);}\n#include <opaque_fragment>'); }); const plantMat = grassMat;
   const HEDGES = ['hedge-a', 'hedge-b'], WIDE = 10; // one module of the hedge: ten metres, with one arch cut through it
-  const row = (z, wide, tall, lod, r, shadow, wild, shift = 0, full = 1) => { const step = WIDE * wide; let i = 0; for (let x = LAND.from; x < LAND.to; x += step, i++) { const o = {}, n = HEDGES[Math.floor(rnd(i, z) * 2)], g = weigh('glade', x + step / 2); if (rnd(i, z + 9) > full || wild && Object.values(PLACES).some(([a, b]) => x + step / 2 > a && x + step / 2 < b)) continue; put(o, n, {x: x + step / 2 + shift, z: z - g * 3.4, y: -0.1, s: wide * (1 + 0), tall: tall / wide * (1 + g * 0.75), turn: rnd(i, z + 3) < 0.5 ? 0 : Math.PI}); plant(o, x + step / 2, {lod, r, shadow, wild, solid: hedgeMat}); } };
+  const row = (z, wide, tall, lod, r, shadow, wild, shift = 0, full = 1) => { const step = WIDE * wide; for (let i = Math.ceil((LAND.from + 90) / step), x; (x = i * step - 90) < LAND.to; i++) { /* counted from -90, where the land began before the music hall: so every hedge keeps its look */ const o = {}, n = HEDGES[Math.floor(rnd(i, z) * 2)], g = weigh('glade', x + step / 2); if (rnd(i, z + 9) > full || wild && Object.values(PLACES).some(([a, b]) => x + step / 2 > a && x + step / 2 < b)) continue; put(o, n, {x: x + step / 2 + shift, z: z - g * 3.4, y: -0.1, s: wide * (1 + 0), tall: tall / wide * (1 + g * 0.75), turn: rnd(i, z + 3) < 0.5 ? 0 : Math.PI}); plant(o, x + step / 2, {lod, r, shadow, wild, solid: hedgeMat}); } };
   const FRONT = 14.3; // metres of one piece of the front hedge
   row(-10.6, FRONT / WIDE, 1.14, 0, 44, true, true); row(-26, 1.6, 1.35, 1, 66, true, false, 5, 0.42); row(-46, 1.9, 1.7, 2, 96, false, false, 2, 0.5); // the far rows have gaps: through the arches you see the sky
   for (let cx = LAND.from; cx < LAND.to; cx += 24) { // clipped cones and tents between the hedges
@@ -128,8 +128,8 @@ export function makeWorld(scene, sky) {
   { const o = {}; for (const d of [5.4, 9, 12.6]) for (const k of [-1, 1]) put(o, 'spire', {x: 159.8 + k * d, z: -11.4 - (d - 5) * 0.25, y: -0.1, s: 0.8, tall: 0.95, turn: d}); for (const d of [3.4, 7.2, 11]) for (const k of [-1, 1]) put(o, 'spire', {x: 159.8 + k * d, z: -19.5, y: -0.1, s: 1.1, tall: 1.5, turn: d + 1});
     for (const [a, b] of Object.values(PLACES)) for (const [x, k] of [[a, 1], [b, -1]]) { put(o, 'spire', {x: x + k * 0.6, z: -10.5, y: -0.1, s: 1.55, tall: 2.12, turn: k}); put(o, 'spire', {x: x + k * 3.6, z: -9.6, y: -0.1, s: 0.8, tall: 1, turn: 2}); } // tall cones close the cut ends of the hedge
     for (const e of o.spire) plant({spire: [e]}, e.x, {shadow: true, r: 60, solid: hedgeMat}); }
-  mark('way-in', -30.8, 0); // the hunting tent Sella came through, out of the kennels
-  const ends = {}; for (const [x, z, t] of [[-36, 3, 1.57], [-36, -7, 1.57], [-37, 13, 1.57], [279, 4, 1.57], [279, -7, 1.57], [280, 14, 1.57]]) put(ends, 'hedge-a', {x, z, y: -0.1, s: 1.1, tall: 1.1, turn: t}); for (const e of ends['hedge-a']) plant({'hedge-a': [e]}, e.x, {r: 60, shadow: true, solid: hedgeMat});
+  mark('way-in', -54, 0); // the hunting tent Sella came through, out of the kennels
+  const ends = {}; for (const [x, z, t] of [[-59.2, 3, 1.57], [-59.2, -7, 1.57], [-60.2, 13, 1.57], [279, 4, 1.57], [279, -7, 1.57], [280, 14, 1.57]]) put(ends, 'hedge-a', {x, z, y: -0.1, s: 1.1, tall: 1.1, turn: t}); for (const e of ends['hedge-a']) plant({'hedge-a': [e]}, e.x, {r: 60, shadow: true, solid: hedgeMat});
 
   /* ---------- trees that can be cut stand along the road. Inside the town they move behind its wall ---------- */
   const D = new T.Object3D(), kindOf = o => SMALL[/teal|pink/.test(o.kind) ? 1 : 0], road = {}; for (const k of SMALL.flatMap(k => [k, k + '-stump'])) { road[k] = many(k, [], 0, {max: 90, shadow: true, wide: true, solid: treeMat}); scene.add(road[k]); }
@@ -153,7 +153,7 @@ export function makeWorld(scene, sky) {
   W.castle = new T.Group(); W.castle.userData = {haze: {value: new T.Color()}, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // no floating castle: we are inside it
   // Where the front hedge stops for the town, a tall clipped cone closes its cut end, with a small one beside it.
   const posts = [0, 1].map(k => { const g = new T.Group(); for (const [dx, z, s, tall] of [[0, -10.5, 1.55, 2.12], [k ? -3 : 3, -9.6, 0.8, 1.0]]) { const m = still('spire', 0, {solid: hedgeMat}); m.position.set(dx, -0.1, z); m.scale.set(s, tall, s); g.add(m); } scene.add(g); return g; });
-  const close = hidden => { const at = i => LAND.from + i * FRONT, off = i => hidden(at(i + 0.5)), n = Math.ceil((LAND.to - LAND.from) / FRONT); let a = 0; while (a < n && !off(a)) a++; let b = a; while (b < n && off(b)) b++; posts.forEach((g, k) => { g.visible = a < n; g.position.x = at(k ? b : a); }); };
+  const close = hidden => { const at = i => i * FRONT - 90, off = i => hidden(at(i + 0.5)), n = Math.ceil((LAND.to + 90) / FRONT); let a = Math.ceil((LAND.from + 90) / FRONT); while (a < n && !off(a)) a++; let b = a; while (b < n && off(b)) b++; posts.forEach((g, k) => { g.visible = a < n; g.position.x = at(k ? b : a); }); };
   W.update = (x, hidden, near = 1, coarse = 0, behind = 0) => { close(hidden);
     for (const c of chunks) { const d = Math.abs(c.x - x); c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r) && !(c.wild && hidden(c.x)); }
     for (const m of marks) { const d = Math.abs(m.x - x); m.g.visible = d < 90 && !(m.wild && hidden(m.x)); relod(m.g, (d < 40 ? 0 : 1) + coarse); }

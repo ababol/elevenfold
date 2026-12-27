@@ -16,9 +16,10 @@ const JUMPS = [
   {group: 'Days', id: 'day6', name: 'Day 5', day: 5, town: 3, x: 60},
   {group: 'Days', id: 'day8', name: 'Day 7', day: 7, town: 4, rifts: 1, x: 60},
   ...LEVEL.nights, // group 'Nights'
-  {group: 'Nights', id: 'red', name: 'Red moon', day: 4, part: 'dusk', t: 6, town: 3, rifts: 1, x: LINES[2] - 130, more: () => { callRedMoon(rifts[0]); }},
+  {group: 'Nights', id: 'red', name: 'Red moon', day: 4, t: 30, town: 3, rifts: 1, x: LINES[2] - 130, more: () => { callRedMoon(rifts[0]); }},
   {group: 'Places', id: 'camp', name: 'Camp', day: 2, town: 1, x: CAMP - 70},
   {group: 'Places', id: 'merchant', name: 'Merchant', day: 2, town: 1, x: MERCHANT.x - 90},
+  ...(HALL ? [{group: 'Places', id: 'hall', name: 'Music hall', day: 2, town: 1, x: HALL.at + 120}] : []),
   ...LEVEL.places, // group 'Places', one for every land of the level
   {group: 'Places', id: 'ways', name: 'Travel portals', day: 8, town: 5, rifts: 2, x: 108},
   {group: 'Fights', id: 'rift1', name: 'Portal 1', day: 5, town: 3, x: RIFTS[0] - 350, army: true},

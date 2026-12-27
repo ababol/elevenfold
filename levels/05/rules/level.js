@@ -38,7 +38,7 @@ const DROP = {crab: 0.006, hound: 0.012, kite: 0.012, turtle: 0.04, spitter: 0.0
 Object.assign(TUNE, {riftHp: [2, 2]});
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 5, id: 'tide', name: 'Pearl Lowlands', boss: 'the Net Kraken',
+const LEVEL = {number: 5, hall: true, id: 'tide', name: 'Pearl Lowlands', boss: 'the Net Kraken',
   elite: {name: 'The Pearl Admiral', model: true, like: 'turtle', hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   dry: true, // nobody fishes: the sea is where the monsters come from

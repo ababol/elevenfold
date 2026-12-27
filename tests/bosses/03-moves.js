@@ -7,8 +7,7 @@ MOVES = {
   bite: () => readyBite(),
   gust: gives('beatWarn', TUNE.boss.beatWarn),
   rain: gives('rainWarn', TUNE.boss.rainWarn),
-  hop: () => hopTo(boss.x + (p.x > boss.x ? 160 : -160)),
-  over: () => hopTo(p.x + (p.x > boss.x ? 180 : -180)), // over her head to the other side
+  beam: () => readyBeam(),
   sweep: () => Object.assign(boss, {mode: 'sweepWarn', t: TUNE.boss.sweepWarn, sweepDir: Math.sign(p.x - boss.x) || 1, sweeper: p.x > boss.x ? 1 : 0, swing: []}),
   cut: () => { breatheIn(); }, // with shoot=1: one head is shot off and grows back
   all: () => { breatheIn(); }, // with shoot=1: all three, it reels and grows new ones

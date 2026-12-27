@@ -1,5 +1,6 @@
 // Canyon of Twins: its colours, and how light and haze change along the road. (The shared code asks for level 1's gardens by name: they exist here and are zero.)
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const RED_ACROSS = 0.465; // in the cleft between the rocks
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arL', 'arP'].map(n => `float ${n}(float x){return 0.;}`).join('') + '\n';
 // Colours of an hour: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, haze, exposure
 export const LOOK = {

@@ -11,7 +11,7 @@ import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
-export const LAND = {from: -90, to: 330, water: -0.72, cast: 4.9};
+export const LAND = {from: -138, to: 330, water: -0.72, cast: 4.9};
 export const NATURE = ['rock-a', 'rock-b', 'rock-c', 'cliff-a'];
 const own = {still: false}, FERN = {kinds: {'*': 'leafy'}, joints: false}, BARK = {tint: {'wet bark': C.bark}, kinds: {'wet bark': 'bark', cambium: 'bark', lichen: 'bark'}, joints: false};
 const SMALL = ['small-a', 'small-b'];
@@ -121,7 +121,7 @@ export function makeWorld(scene, sky) {
   /* ---------- landmarks: bellows towers that breathe behind the trees, rocks where the road begins ---------- */
   const marks = W.marks = [], mark = (name, x, z, o = {}) => { const g = still(name, 1); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); scene.add(g); marks.push({g, x, wild: !!o.wild}); return g; };
   for (const [x, z, s, t] of [[-24, -17, 1.1, 0.2], [44, -18, 1.25, -0.3], [96, -17, 1.1, 0.4], [152, -18.5, 1.35, 0.1], [198, -17, 1.15, -0.4], [232, -18, 1.3, 0.3], [267, -23, 1.7, -0.1]]) mark('pump', x, z, {s, turn: t, sink: 0.3});
-  for (const [x, z, t, k] of [[-38.5, -0.5, 1.57, 1.25], [-41, -9, 1.2, 1.5], [-46, 4, 1.7, 1.3]]) mark('cliff-a', x, z, {turn: t, s: k, sink: 0.5}); mark('way-in', -30.8, 0); // the gate of the floor below, where Sella came in
+  for (const [x, z, t, k] of [[-61.7, -0.5, 1.57, 1.25], [-64.2, -9, 1.2, 1.5], [-69.2, 4, 1.7, 1.3]]) mark('cliff-a', x, z, {turn: t, s: k, sink: 0.5}); mark('way-in', -54, 0); // the gate of the floor below, where Sella came in
   for (const [x, z, t, k] of [[293, -7, -1.3, 1.4], [298, 2, -1.6, 1.3], [288, -20, -0.6, 1.7]]) mark('cliff-a', x, z, {turn: t, s: k, sink: 0.5});
 
   // Every stretch of the road has a place of its own, so none is only trees (x in m): fallen giants, the yard of the small bellows, the fern glade

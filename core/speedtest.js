@@ -4,8 +4,10 @@
 //   fps: pictures a second; low: the worst second; step: how simple the picture was, 0 to 2, s: the steady 30; ours: our own code in a picture, in ms; phone: how long a fixed little job takes, so it shows when the phone slows itself down.
 // ?speed=why: the walk again and again with one thing changed, always with the same simple picture, to see what holds the pictures back once the phone has slowed itself down (tests of 27 December 2026: 46 pictures a second, though one picture takes 6 ms of a quick phone). Each line stands there twice, because the phone changes its speed by itself.
 //   finger: with a finger that moves on the screen, as in a real game. 1/4 points: less for the graphics chip. not drawn: our code alone. double: every picture is drawn twice; if that is quicker, the phone only slows down because it has little to do. late: how many of 100 pictures came more than 25 ms after the one before; beat: the middle time between two, in ms.
+// ?speed=gpu: what each point costs the graphics chip once the phone has slowed itself down (?speed=why, 27 December 2026: 46 pictures a second there, 58 with a quarter of the points). At the glasshouse every picture is drawn twice, so that the chip is always behind and the pace shows what it needs for one, in ms. Every fourth line is the picture as it is.
 //   ms: 3 or more pictures (`many`, as many as take about 45 ms) are drawn for each one the screen shows, so the pace of the screen doesn't hide what there is to spare, and nothing waits for the graphics chip, which would let it doze. +: more than with everything, measured before and after.
 // The clock of Safari has steps of 1 ms: a job of less than about 3 ms can't be timed, and its best time is never taken for less than 2 (the first version called a cold phone slow for this reason).
+import * as T from 'three';
 import {debug as Q, draw3, views, quality} from './view/view.js';
 import {drawHud} from './view/hud.js';
 
@@ -34,6 +36,30 @@ async function measure(seconds, move = stroll) { // ms for one picture
 const enough = async (quick, move) => { many = 3; for (const s of [1.2, 0.8]) many = Math.min(16, Math.max(many, Math.ceil(45 / await measure(s * quick, move)))); }; // twice: the first time a quick device shows only the pace of its screen
 const ours = PARTS.at(-1)[1];
 
+/* ---------- the graphics chip ---------- */
+// Other drawing programs for a while: change(source of one that works out a surface) answers the new source.
+const shaders = (key, change) => () => {
+  const l = new Set(); Q.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) l.add(m); }); const back = [...l].map(m => { const own = m.onBeforeCompile, name = m.customProgramCacheKey, was = [Object.hasOwn(m, 'onBeforeCompile'), Object.hasOwn(m, 'customProgramCacheKey')]; m.onBeforeCompile = function (s, r) { own.call(m, s, r); s.fragmentShader = change(s.fragmentShader); }; m.customProgramCacheKey = () => key + name.call(m); m.needsUpdate = true; return () => { if (was[0]) m.onBeforeCompile = own; else delete m.onBeforeCompile; if (was[1]) m.customProgramCacheKey = name; else delete m.customProgramCacheKey; m.needsUpdate = true; }; }); return () => back.forEach(f => f());
+};
+const C = T.ShaderChunk, chunk = (name, change) => s => s.replace(`#include <${name}>`, change(C[name])), plainPass = () => { const was = S.last; S.last = new T.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: was.uniforms, vertexShader: was.vertexShader, fragmentShader: 'varying vec2 v;uniform sampler2D t;uniform float exposure;void main(){gl_FragColor=vec4(sqrt(min(texture2D(t,v).rgb*exposure,1.)),1.);}'}); return () => { S.last.dispose(); S.last = was; }; };
+const GPU = [
+  ['edges half', edges(2)], ['edges raw', edges(0)], ['small numbers', () => { const t = S.main.texture, was = [t.type, t.format], set = l => { [t.type, t.format] = l; S.main.dispose(); }; set([T.UnsignedInt101111Type, T.RGBFormat]); return () => set(was); }],
+  ['2/3 of points', smaller(0.816)], ['1/4 of points', smaller(0.5)], ['one plain colour', () => { const m = new T.MeshBasicMaterial({color: '#7a8f80'}); Q.scene.overrideMaterial = m; return () => { Q.scene.overrideMaterial = null; m.dispose(); }; }],
+  ['matt light', shaders('matt', s => chunk('lights_fragment_maps', c => c.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', ''))(chunk('lights_physical_pars_fragment', c => c.replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', ''))(s)))], ['no shadow look', shaders('dark', chunk('lights_fragment_begin', c => c.replace(/sunShade = \([^;]+;/, 'sunShade = 1.0;')))], ['no fine grain', shaders('even', s => s.replace(/vec3 dv=tri\([^;]+;/, 'vec3 dv=vec3(.5);gBump=vec3(0.);'))],
+  ['no lamps', shaders('unlit', chunk('lights_pars_begin', c => c.replace(/void getPointLightInfo\([^{]+\{/, '$& if ( pointLight.color == vec3( 0.0 ) ) { light.direction = vec3( 0.0 ); light.color = vec3( 0.0 ); light.visible = false; return; }')))], ['no holes', shaders('whole', s => s.replace(/if\(n<uFade\)discard;/g, ''))], ['plain last step', plainPass],
+  ['no glow', () => { const was = S.pass; S.pass = function (m, to) { if (m !== S.bright && m !== S.blur) was.call(S, m, to); }; return () => { delete S.pass; }; }], ['no shadows, mirror', both(noShadows, noMirror)], ['no far land', noFar],
+  ['no water', () => hide(o => o === Q.W.water)], ['no grass', () => hide(isGrass)], ['no plants', () => hide(o => o.isInstancedMesh)], ['no buildings', PARTS.find(l => l[0] === 'no buildings')[1]], ['no see-through', () => hide(o => !o.isSkinnedMesh && [].concat(o.material)[0]?.transparent)], ['no bodies', () => hide(o => o.isSkinnedMesh)]
+];
+async function chip(quick, say) { // answers [name, ms for one picture, more than the picture as it is, phone]
+  devJump('day1'); p.x = RUINS; cam = RUINS - VIEW.w / 2; views.snap = true; hour = ['day', 20]; quality.set(quality.most); const rows = []; let base = [];
+  const pace = async seconds => { const one = async (s, calm = 0) => { let t = await next(), n = 0, good = 0; const from = t; while (t - from < s * 1000 || good < calm && t - from < 8000) { const was = t; alive(); stroll(); step(STEP); draw3(1 / 60, false); draw3(0, false); drawHud(true); n += 2; t = await next(); good = t - was < 120 ? good + 1 : 0; } return (t - from) / n; }; await one(1 * quick, quick < 1 ? 0 : 8); /* new drawing programs take a while: until 8 pictures in a row came without a long stop */ return one(seconds * quick); };
+  say('it warms up'); await pace(14); let was = await pace(4); base.push(was); for (let i = 0; i < GPU.length; i += 3) {
+    const part = []; for (const [name, f] of GPU.slice(i, i + 3)) { say(`${rows.length + part.length + 1} of ${GPU.length}, ${name}`); const back = f(); let ms; try { ms = await pace(4); } finally { back?.(); } part.push([name, ms, 0, phone()]); }
+    say('the picture as it is'); const now = await pace(4); for (const r of part) { r[2] = (was + now) / 2; rows.push(r); } base.push(was = now);
+  }
+  return {rows, base};
+}
+
 /* ---------- the scenes ---------- */
 const jump = id => { devJump(id); views.snap = true; }, near = () => { const x = p.x; return t => { p.x = x + Math.sin(t / 1.3) * 60; }; }; // to and fro where the jump puts her
 const walk = () => { devJump('day1'); p.x = CITY; cam = CITY - VIEW.w / 2; views.snap = true; return t => { const way = t / 20 % 2; p.x = CITY + (way < 1 ? way : 2 - way) * (RUINS + 90 - CITY); }; }; // 20 s each way, a little faster than she runs
@@ -50,7 +76,9 @@ export async function speedtest(quick = 1, what = /speed=(\w+)/.exec(location.se
   const start = document.createElement('button'); start.textContent = 'Start the speed test'; start.style.cssText = 'display:block;margin:8px auto 2px;padding:9px 18px;border:0;border-radius:8px;background:#ffc93c;color:#13202c;font:inherit'; say('Hold the phone sideways, without screen recording.\nThe game plays by itself for 3 minutes.'); box.append(start); await new Promise(ok => start.addEventListener('click', ok, {once: true})); try { await navigator.wakeLock?.request('screen'); } catch {} // so that the phone doesn't go to sleep: nobody touches it
   window.save?.leave(); /* a game begun before stays saved as it was */ window.menu.close(); fps.show(false); hour = null; state = 'play'; const L = [], M = [], log = [], timed = [];
   // 1: the game as it is
-  if (!parts) {
+  if (what === 'gpu') {
+    window.auto = false; const {rows, base} = await chip(quick, s => say(please + s)), half = Math.ceil(rows.length / 2), t = table(rows); timed.push(...rows); L.push(`as it is: ${base.map(v => v.toFixed(0)).join(' ')} ms`, '', '                          ms      +  phone', ...t.slice(0, half)); M.push('                          ms      +  phone', ...t.slice(half));
+  } else if (!parts) {
     window.auto = true; const set = quality.set; let n = 0; for (const {name, seconds, begin, lines, finger, how, twice} of scenes) {
       if (why && n === 1) { quality.set(quality.most); quality.set = () => {}; } // from here on the same picture
       box.style.fontSize = finger || n && scenes[n - 1].finger ? '20px' : '13px'; say(finger ? 'NOW: put a finger on the picture\nand keep moving it in small circles.' : n && scenes[n - 1].finger ? 'Let go now. Please leave the phone alone.' : `${please}${why ? '' : 'Step 1 of 2: '}${n + 1} of ${scenes.length}, ${name}${why && !n ? '\nIn 20 seconds it asks for your finger.' : ''}`); n++;
@@ -67,9 +95,9 @@ export async function speedtest(quick = 1, what = /speed=(\w+)/.exec(location.se
   }
   // 2: how long one picture takes
   window.auto = false; quality.set(1); const time = async (name, move) => { say(`${please}Step 2 of 2: ${name}`); await enough(quick, move); const all = await measure(2.4 * quick, move), j = phone(), back = ours(); let code; try { code = await measure(1.6 * quick, move); } finally { back(); } timed.push([name, all, code, j]); };
-  if (why); else if (!parts) {
+  if (why || what === 'gpu'); else if (!parts) {
     walk(); hour = ['day', 20]; await time('ruins', stroll);
-    for (const id of [FIGHTS.at(-1), 'red'].filter(Boolean)) { hour = null; jump(id); const move = near(), t0 = performance.now(); hour = [clock.part, clock.t]; await time(id, () => move((performance.now() - t0) / 1000)); }
+    for (const id of [FIGHTS.at(-1), 'red'].filter(Boolean)) { hour = null; jump(id); if (clock.red) { step(STEP); clock.turn = null; clock.queue = []; } const move = near(), t0 = performance.now(); hour = [clock.part, clock.t]; await time(id, () => move((performance.now() - t0) / 1000)); }
     M.push('one picture, in ms', '', '            all  code  phone', ...timed.map(([n, a, c, j]) => `${n.padEnd(10)}${num(a)} ${num(c)}  ${num(j)}`));
   } else {
     walk(); hour = ['day', 20]; await enough(quick); const rows = []; let before = await measure(2.4 * quick), k = 0;

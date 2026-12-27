@@ -38,7 +38,7 @@ const TUNE = {
 // The Eye on the last wall (Arnaud, 2026-12-25): coins for a beam, how far it sees, seconds to charge, to burn and to rest, what a monster under the beam loses, and how long it needs to wake the house in the snow.
 const EYE = {cost: 3, reach: 480, charge: 1.2, burn: 3, rest: 7, dmg: 2, power: 6, wake: 4.5, high: 150, moves: 1.2, stand: -40};
 const noise = (x, y = 0, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
-const VIEW = {w: 640, h: 360}, GROUND_Y = 312, YARD = 700, LEFT = -545; // LEFT: an invisible wall. The view keeps it at the left edge of the screen, so no one can walk out of sight
+const VIEW = {w: 640, h: 360}, GROUND_Y = 312;
 
 // The base has four levels. Raising the town hall (cost) lifts the hall and the houses, makes room for more people (home = people per house)
 // and unlocks the wall and tower of that level, plus one building that sells a new kind of troop (SHOPS).
