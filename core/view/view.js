@@ -494,8 +494,10 @@ export function draw3(dt, showTitle) {
     const handoff = FINE && clock.light > 1.50 && clock.light < 2;
     const rapid = handoff && (clock.part === 'day' || (clock.light > 1.75 && clock.light < 1.95));
     const interval = rapid ? .04 : .12;
-    backdrop.swift = changing3(dt) || clock.turn != null || (handoff && dt*1.5 >= interval);
-    backdrop.moonrise = handoff && !backdrop.swift && dt*2.5 >= interval;
+    // The boss's change of the far land: every 8 pictures. The red moon: every 4, with half the points. Before, both cost a strip in every picture, for 6 s, just when the fight begins.
+    const change = changing3(dt), red = clock.turn != null; backdrop.sharp = red ? 0.7 : 1;
+    backdrop.swift = red || (handoff && dt*1.5 >= interval);
+    backdrop.moonrise = !backdrop.swift && (change || (handoff && dt*2.5 >= interval));
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
   shared.uTownL.value = X(-edge(-1)); shared.uTownR.value = X(edge(1)); shared.uStage.value = town.stage; shared.uFrom.value = town.from; shared.uSpread.value = X(spreadOf(town));
@@ -518,4 +520,4 @@ export function draw3(dt, showTitle) {
 }
 export const ending3 = () => own3.ending; // for pictures and tests
 export const debug = {get fine() { return shared.uFine.value; }, cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
-if (PHONE) quality.set(0); else { resize(); screen.turns = 2; } addEventListener('resize', resize);
+if (PHONE) quality.set(quality.most); /* one hardly sees the difference, and the change to it while playing was a drop to 33 pictures a second */ else { resize(); screen.turns = 2; } addEventListener('resize', resize);

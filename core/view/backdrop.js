@@ -128,7 +128,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     J.whole = J.lens.clone().multiply(new T.Matrix4().copy(J.turn).invert()); eye.fov = 2 * Math.atan(HIGHER / e[5]) * 180 / Math.PI; eye.aspect = w / h; sort(z);
   }
   function next() { // one strip, and with the last one the new backdrop is on show
-    const r = renderer, J = job, n = J.n++, wide = J.w / STRIPS, s = r.shadowMap.needsUpdate, clear = r.autoClear;
+    api.strips++; const r = renderer, J = job, n = J.n++, wide = J.w / STRIPS, s = r.shadowMap.needsUpdate, clear = r.autoClear;
     eye.matrixWorld.copy(J.turn); eye.matrixWorldInverse.copy(J.turn).invert(); eye.near = J.near; eye.far = J.far; const q = eye.projectionMatrix.copy(J.lens).elements; q[0] *= STRIPS; q[8] = 2 * n + 1 - STRIPS; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     J.at.push(new T.Vector3().setFromMatrixPosition(cam.matrixWorld)); // castle and mountains stand round the camera of this moment
     hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); joints.on = true; kept(J, () => r.render(scene, eye)); joints.on = false; uncut(); show();
@@ -137,13 +137,13 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
   const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate) return cast.apply(this, a); const l = [...hidden]; show(); twins(a[0].length === 1 && a[0][0].isDirectionalLight ? a[0][0] : null, () => cast.apply(this, a)); hide(l); };
-  const api = {parts: true /* false: whole crowds, as before (speedtest.js) */, rear: [] /* always behind the line: mountains */, tiles: [] /* big pieces of ground that lie flat: drawn in parts too */, cut(camera, shadows) { throwing.length = 0; if (on) cut('front', field(camera, line3(camera), 1e9), shadows); }, uncut, every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: twice as often */, sky: null, lights: [] /* sun and sky light */, sharp: 1, drawn: 0, get target() { return whole[shown]; }, get on()  { return on; }, stays,
+  const api = {parts: true /* false: whole crowds, as before (speedtest.js) */, rear: [] /* always behind the line: mountains */, tiles: [] /* big pieces of ground that lie flat: drawn in parts too */, cut(camera, shadows) { throwing.length = 0; if (on) cut('front', field(camera, line3(camera), 1e9), shadows); }, uncut, every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: twice as often */, sky: null, lights: [] /* sun and sky light */, sharp: 1, drawn: 0, strips: 0 /* so many so far */, get target() { return whole[shown]; }, get on()  { return on; }, stays,
     look(camera, metres) { if (cam && cam.far !== full) { cam.far = full; cam.updateProjectionMatrix(); } cam = camera; full = camera.far; on = metres > 0; if (!on) { age = 1e9; job = null; return; } camera.far = camera.position.z + metres; camera.updateProjectionMatrix(); },
-    begin(camera) {
-      if (!on) return; line = camera.far; since++; age++; const every = api.swift ? Math.min(4, api.every) : api.moonrise ? Math.min(8, api.every) : api.every, moved = z => Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - z) > OVER;
+    begin(camera) { // answers whether it has drawn a strip
+      if (!on) return false; const had = api.strips; line = camera.far; since++; age++; const every = api.swift ? Math.min(4, api.every) : api.moonrise ? Math.min(8, api.every) : api.every, moved = z => Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - z) > OVER;
       if (screen.fresh || age > 1e8 || moved(plane) || !fits(camera)) { since = Math.max(since, 1); start(every / 2); while (job) next(); age = 0; } // all at once: the first one, after a jump, or when the parting line has moved (it stands still in the world; where a level moves it, there is a new backdrop)
       else if (age >= every / STRIPS) { age = 0; if (!job || moved(job.z)) start(every * 1.5); next(); }
-      hide(back); sheet.visible = true;
+      hide(back); sheet.visible = true; return api.strips > had;
     },
     end() { if (!on) return; sheet.visible = false; show(); cam.far = full; cam.updateProjectionMatrix(); on = false; }};
   return api;
