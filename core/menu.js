@@ -13,14 +13,14 @@ const COMMANDS = [
 // The menu song grows with the band (rules/band.js): once alone, then with every musician who is free. All versions have the same notes at the same places. loop: length in seconds of the 48 bars; joins: seconds in which a new musician fades in
 const MENU_MUSIC = {file: n => n ? `music/band-${String(n).padStart(2, '0')}.mp3` : 'music/menu.mp3', loop: 128, volume: 0.55, joins: 2.5}, musicians = () => window.band?.joined().length || 0;
 
-export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
+export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'ElevenFold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
   const stop = new AbortController(), opt = {signal: stop.signal};
   const caps = {ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→', Escape: 'Esc'};
   const cap = code => `<kbd data-key="${code}">${caps[code] || code.slice(3)}</kbd>`;
   const row = c => `<dt>${c.arrows ? `<span class="arrows">${['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map(cap).join('')}</span>` : (c.hold ? 'Hold ' : '') + c.keys.map(cap).join('') + (c.or ? ' or ' + c.or.map(cap).join('') : '')}</dt><dd>${c.does}</dd>`;
   const jumpRow = (name, list) => `<div class="jumps"><h3>${name}</h3><div>${list.map(j => `<button data-jump="${j.id}">${j.name}</button>`).join('')}</div></div>`; // only in the pause menu, and apart from the two entries of the player
   root.tabIndex = -1;
-  root.innerHTML = `<h1 class="logo" aria-label="Elevenfold">${logo}</h1>
+  root.innerHTML = `<h1 class="logo" aria-label="ElevenFold">${logo}</h1>
     <div class="view" data-view="start"><button class="start">Press any key</button></div>
     <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="anew" hidden>${mark}<span>New game</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="kept" hidden></p><button class="elsewhere" data-do="link" hidden>Continue on another device</button><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
@@ -101,7 +101,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   function personal() { // the link holds the key to the saved game (cloud.js)
     const send = matchMedia('(pointer: coarse)').matches && navigator.share, url = saved.link, mail = saved.mail, box = api.card(`<h2>Your personal link</h2><p>Open it on your phone, tablet or computer to continue this game there. Keep it to yourself: whoever has it can play your game.</p><input class="link" readonly aria-label="Your personal link"><div class="row"><button class="go">${send ? 'Send it to myself' : 'Copy link'}</button><button>Back</button></div>${mail ? '<div class="row mail"><input type="email" class="link" placeholder="Your email" aria-label="Your email" autocomplete="email" maxlength="200"><button>Email it to me</button></div><p class="told" role="status"></p>' : ''}`, back), [go, away, post] = box.querySelectorAll('button'), [field, to] = box.querySelectorAll('input'); field.value = url; away.onclick = back;
-    go.onclick = async () => { if (send) return void navigator.share({title: 'My Elevenfold game', url}).catch(() => {}); try { await navigator.clipboard.writeText(url); } catch { field.select(); document.execCommand('copy'); } go.textContent = 'Copied'; setTimeout(() => { go.textContent = 'Copy link'; }, 1800); };
+    go.onclick = async () => { if (send) return void navigator.share({title: 'My ElevenFold game', url}).catch(() => {}); try { await navigator.clipboard.writeText(url); } catch { field.select(); document.execCommand('copy'); } go.textContent = 'Copied'; setTimeout(() => { go.textContent = 'Copy link'; }, 1800); };
     if (mail) post.onclick = async () => { const told = box.querySelector('.told'), say = t => { told.textContent = t; }; if (post.disabled) return; if (!to.value.trim() || !to.checkValidity()) { say('Please type your email address.'); return to.focus(); } post.disabled = true; say('Sending.'); try { await mail(to.value); say('Sent. Look in your inbox, and in spam too.'); } catch (e) { post.disabled = false; say(e.status === 429 ? 'That was enough for today. Please copy the link instead.' : e.status === 400 ? 'This address doesn\'t work. Is it written correctly?' : 'It couldn\'t be sent. Please copy the link instead.'); } };
   }
   /** the entries and the line below them, by what is saved */

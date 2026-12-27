@@ -1,4 +1,4 @@
-// Elevenfold, level 10: the Binding Griffin. The hall is a book and the griffin is its reader (Arnaud, 2026-12-24: "boss mechanic/visual could be a bit more crazy").
+// ElevenFold, level 10: the Binding Griffin. The hall is a book and the griffin is its reader (Arnaud, 2026-12-24: "boss mechanic/visual could be a bit more crazy").
 // Phase 1, the reader: two silk pages, claws, quills, leap. Phase 2, the pop-up book: it has turned the whole hall over (mode turnHall). Its page is folded, one arrow opens a hole high and a hole low. It stamps paper towers out of the road (stamp),
 // folds itself flat and slides along the road (blade) and lets paper cranes fly (flock). Phase 3, the shadow play: the lamps are out (mode lampsOut), it is a great shadow behind one sheet of silk. An arrow at its beak tears the silk there, the next one hits.
 // Its claw (claw) and its beak (stab) break through the silk; the beak stays out for a moment and can be hit without a hole. Every attack is announced by the mode before it: xWarn.

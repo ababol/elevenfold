@@ -388,7 +388,7 @@ function fillLook() {
 }
 function homeCard() {
   if (el('homecard')) return; const c = document.createElement('div'); c.id = 'homecard'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Full screen on iPhone');
-  c.innerHTML = '<h2>Full screen on iPhone</h2><p>An iPhone doesn\'t let a web page hide the browser\'s bars. Opened from your Home Screen, the game has none.</p><ol><li>Tap Share. If you don\'t see it, tap ⋯ first.</li><li>Choose “Add to Home Screen”.</li><li>Open Elevenfold from its new icon.</li></ol><button type="button">Close</button>';
+  c.innerHTML = '<h2>Full screen on iPhone</h2><p>An iPhone doesn\'t let a web page hide the browser\'s bars. Opened from your Home Screen, the game has none.</p><ol><li>Tap Share. If you don\'t see it, tap ⋯ first.</li><li>Choose “Add to Home Screen”.</li><li>Open ElevenFold from its new icon.</li></ol><button type="button">Close</button>';
   c.querySelector('button').addEventListener('click', () => c.remove()); document.body.append(c);
 }
 

@@ -1,4 +1,4 @@
-# Elevenfold
+# ElevenFold
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 

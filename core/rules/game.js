@@ -1,4 +1,4 @@
-// Elevenfold: the rules every level shares. x is a body's centre, y its feet. Tuning lives in data.js and in the level's own level.js, drawing in view/.
+// ElevenFold: the rules every level shares. x is a body's centre, y its feet. Tuning lives in data.js and in the level's own level.js, drawing in view/.
 // LEVEL holds what a level changes: numbers, words, and functions this file calls at fixed moments (see README.md). Nothing set = as in level 1.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goal, v - by);

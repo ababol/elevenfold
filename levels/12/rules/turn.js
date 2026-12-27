@@ -1,4 +1,4 @@
-// Elevenfold, level 12: the three forms of the dragon (Arnaud, 2026-12-24: "final level mechanic should be crazy, same the boss should have multiple phase and transform").
+// ElevenFold, level 12: the three forms of the dragon (Arnaud, 2026-12-24: "final level mechanic should be crazy, same the boss should have multiple phase and transform").
 // The Long Comet: glass (rules/orbit.js), then the Sun Lion, which draws the night into burning noon, then the Eclipse, for which the road curls up into a tiny round planet.
 // Only the dragon changes the sky. Jumping through a ring did it too at first; Arnaud, 2026-12-24, 17:42 UTC: "i dont understand the portal thing, like the day night thing wtf". So rings only hold arrows.
 // Loaded after orbit.js. It wraps functions of game.js and orbit.js; the view reads `other`.
