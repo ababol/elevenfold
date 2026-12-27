@@ -429,7 +429,7 @@ const assist = (() => {
     return null;
   }
   function atAnimals() { if (p.arrows < 3 || typeof beasts === 'undefined') return null; for (const a of beasts) if (!a.dead && !a.away && Math.abs(a.x - p.x) < HUNT) { const g = angleTo(a, BEASTS[a.kind].h); if (free(g, a)) return g; } return null; }
-  // A level says itself where she should aim at its boss: LEVEL.aim({fly, angleTo, free}) gives an angle, or null when nothing is worth an arrow now. LEVEL.warns: which times in TUNE.boss are warnings.
+  // A level says itself where she should aim at its boss: LEVEL.aim({fly, angleTo, free}) gives an angle, or null when nothing is worth an arrow now. LEVEL.warns: which times in TUNE.boss are warnings. LEVEL.pace: seconds between two arrows at it (CORE).
   // The boss of level 1: its core opens only from above. Below, she shoots the next step to climb into its stone; above, the core.
   function atCore() {
     if (boss.shut > 0 || p.y - 20 > boss.y - GOLEM.top - 2) return null; const cx = boss.x + GOLEM.coreX, y0 = p.y - 20;
@@ -452,7 +452,7 @@ const assist = (() => {
   const calm = () => { try { return !!(trip || guide) || !!gate; } catch { return false; } };
   // Called again and again while playing: one arrow when it is time and there is something worth it.
   function shoot() {
-    if (now < last) last = -9; if (!p.arrows || p.cooldown > 0 || p.catching > 0 || p.dodge > 0 || p.thrown > 0 || p.aim || now - last < CORE || calm()) return false; let a = null;
+    if (now < last) last = -9; if (!p.arrows || p.cooldown > 0 || p.catching > 0 || p.dodge > 0 || p.thrown > 0 || p.aim || now - last < (LEVEL.pace || CORE) || calm()) return false; let a = null;
     const big = typeof awake === 'function' && awake() && boss.mode !== 'turn' && (LEVEL.aim || typeof GOLEM === 'object' && typeof fistAt === 'function'); if (big) a = LEVEL.aim ? LEVEL.aim({fly, angleTo, free}) : atCore();
     if (a === null) { if (now - last < PACE) return false; a = atEnemies(big ? 130 : FAR); if (a === null && big) a = (LEVEL.aim ? null : atStone()) ?? atEnemies(FAR); if (a === null && !big) a = atAnimals(); }
     if (a === null) return false; last = now; const x = Math.cos(a), y = Math.sin(a), look = Math.abs(x) > 0.05 ? Math.sign(x) : p.face; if (typeof two === 'object' && two.on) globalThis.coopKey(`s ${x} ${y} ${look}`); else { globalThis.shoot({x, y}); p.face = look; } return true;

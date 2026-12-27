@@ -1,0 +1,132 @@
+// The Root Hydra, boss of level 3 (asked by Arnaud, 2026-12-27, instead of the Gate Rook): three heads of living wood on one body.
+// THE RULE OF THE FIGHT, in Arnaud's words: "you have very short time to shoot all of them at the same time, but you need 3 arrows, otherwise head grows back ... after a sec". One arrow takes one head off. A head is back TUNE.boss.regrow seconds after it fell. Only when all three are off at the same time has the hydra lost one of its lives (LEVEL.hits).
+// Any head can be shot at any time. But every few seconds the three breathe in: then they hold still, and each lies in another direction of the bow. Part 1: all in a row in front of her. Part 2: in front, diagonally up, straight up. Part 3: left, right, straight up.
+// boss.heads: [{x, y, cut, stun}], the middle of each head in rules px; cut: seconds until it has grown back, 0 while it is there. The picture hangs the necks on these places (view/hydra.js).
+const GOLEM = {top: 104, half: 46, coreX: 0, aim: 60}, HYDRA = {head: 21, bite: 30, high: 128, mid: BOSS_HOME, gap: 200};
+const HOMES = [[96, 60], [118, 112], [58, 148]], WIDE = [[-128, 74], [128, 82], [14, 176]]; // where the heads sway: in front of the body, and in the last part on both sides of it [how far, how high]
+const OPEN = [ // where they hold still while they breathe in, seen from her: [px in front of her, px above her feet]
+  [[66, 21], [106, 21], [146, 21]],
+  [[112, 21], [96, 114], [0, 138]],
+  [[108, 21], [-108, 21], [0, 138]],
+];
+
+function calmBoss(x = HYDRA.mid) {
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, bites: [], open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0}))};
+  waves = []; rocks = []; flames = []; gate = null; for (const g of drafts) if (g.boss) { g.held = true; g.mode = 'still'; }
+}
+function wakeBoss() {
+  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 170, 'It has seen you!', '#ffb0a0'); boss.mode = 'roar'; boss.t = 1.6; if (!calm) shake = 6;
+}
+function footholds() { return slabs.filter(s => s.up > 0.3); }
+
+/* ---------- the heads ---------- */
+function arrowMeetsBoss(a) {
+  const b = boss; if (['fallen', 'roar', 'reel'].includes(b.mode)) return false; const fall = back => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.lift = null; a.fell = 0; a.vx = back * 95; a.vy = -120; };
+  const h = b.heads.filter(h => !h.cut && Math.hypot(a.x - h.x, a.y - h.y) < HYDRA.head + (b.breathing ? 3 : 0)).sort((q, r) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(a.x - r.x, a.y - r.y))[0];
+  if (h) { fall(Math.sign(p.x - h.x) || 1); cutHead(h); return true; } // the arrow comes back towards her
+  const x = a.x - b.x, up = b.y - a.y; if (b.breathing || a.age < 0.03 || up < 0 || up > GOLEM.top - 26 || Math.abs(x) > GOLEM.half * (1 - up / GOLEM.top * 0.5)) return false; // its trunk: nothing to win there
+  fall(Math.sign(x) || 1); sfx.block(); return true;
+}
+function cutHead(h) {
+  const b = boss, T = TUNE.boss; h.cut = h.long = T.regrow; h.stun = 0; b.cuts = (b.cuts || 0) + 1; b.flash = 0.12; sfx.kill(); hit(0.04, 4); burst(h.x, h.y, ['#bfe9ff', '#fff', '#8fe0b0'], 16, 170); burst(h.x, h.y, ['#7a5b3f', '#4f8f86', '#c98d45'], 12, 140);
+  b.bites = b.bites.filter(q => q.h !== h.i || q.done); if (b.mode === 'sweep' && h.i === b.sweeper) { b.mode = 'idle'; b.t = T.gap[2]; b.swept = 0; }
+  if (b.heads.every(q => q.cut > 0)) allOff();
+}
+function allOff() {
+  const b = boss, T = TUNE.boss; b.hits++; b.flash = 0.35; b.breathing = false; b.shut = 1; b.swept = 0; b.bites = []; sfx.caught(); hit(0.14, 9); burst(b.x, b.y - 80, ['#bfe9ff', '#fff', '#5fc8ff'], 34, 220); window.feel?.('core'); waves = []; rocks = []; quills = [];
+  if (b.hits < LEVEL.hits[b.phase - 1]) { b.mode = 'reel'; b.t = T.reel; for (const h of b.heads) h.cut = h.long = T.reel; return; } // it staggers without a head, then all three grow together
+  b.hits = 0; if (b.phase === 3) return bossFalls();
+  b.lastDraw = b.t; b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.mode = 'roar'; b.t = T.change[b.phase]; b.turn = 0; for (const h of b.heads) h.cut = h.long = b.t - 0.7; // the new heads grow during the change
+  say(b.x, b.y - 170, b.phase === 2 ? 'It pulls its roots out!' : 'It grows around you!', '#ffb0a0');
+}
+function bossFalls() {
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; const b = boss; b.y = GROUND_Y; b.mode = 'fallen'; b.lastDraw = b.t; b.crumble = TUNE.boss.nest; for (const h of b.heads) h.cut = h.long = 99;
+  // The way on is what its three necks weave, right where it stood. The shared rules ask for steps: here they lie deep under the ground.
+  const x = clamp(b.x, LEFT + 130, WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1}));
+  gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 190, y: 120, q: BEST}); dropCoins(x - 170, 130, 12);
+}
+// Where each head wants to be now, and how fast it goes there (per second).
+function headGoal(h) {
+  const b = boss, i = h.i, f = b.face, sway = Math.sin(now * 1.7 + i * 2.1) * 9, nod = Math.sin(now * 2.3 + i * 1.3) * 8, home = b.phase > 2 ? {x: b.x + WIDE[i][0], y: b.y - WIDE[i][1]} : {x: b.x + f * HOMES[i][0], y: b.y - HOMES[i][1] - (b.phase - 1) * 14};
+  if (b.mode === 'stoop' || b.breathing) { const o = b.open, [dx, up] = OPEN[b.phase - 1][i]; return {x: o.x + o.side * dx, y: o.y - up, fast: 7}; }
+  if (b.mode === 'biteWarn' && i < b.bites.length) return {x: b.x + f * (24 - i * 22), y: b.y - 146 - i * 14, fast: 6}; // reared far back: this one will bite
+  if (b.mode === 'bite') { const q = b.bites.find(q => q.h === i); if (q) return q.at > 0 ? {x: q.x - (Math.sign(q.x - b.x) || f) * 70, y: b.y - 150, fast: 9} : {x: q.x, y: b.y - 15, fast: h.stun > 0 || q.at > -0.34 ? 21 : 5}; }
+  if (b.mode === 'beatWarn') return {x: b.x - f * (10 + i * 16) , y: b.y - 96 - i * 26, fast: 5}; // all three drawn back, cheeks full
+  if (b.slammed > 0) return {x: b.x + f * (118 + i * 6), y: b.y - 26 - i * 24, fast: 17};
+  if (b.mode === 'rainWarn') return {x: b.x + (i - 1) * 44, y: b.y - 158 - (i === 1 ? 22 : 0), fast: 5}; // mouths to the sky
+  if (b.mode === 'sweepWarn' && i === b.sweeper) return {x: b.x + b.sweepDir * TUNE.boss.sweepReach, y: b.y - 64, fast: 4};
+  if (b.mode === 'sweep' && i === b.sweeper) return {x: sweepAt(), y: b.y - 14, fast: 40};
+  if (b.mode === 'hop') return {x: b.x + f * (40 + i * 24), y: b.y - 84 - i * 22, fast: 14};
+  return {x: home.x + sway, y: home.y + nod, fast: b.phase > 2 ? 3.4 : 4.4};
+}
+const sweepAt = () => { const b = boss, k = clamp(1 - b.t / TUNE.boss.sweep, 0, 1); return b.x + b.sweepDir * TUNE.boss.sweepReach * (1 - 2 * k); }; // from one side to the other, under its own trunk
+function stepHeads(dt) {
+  for (const h of boss.heads) {
+    h.stun = Math.max(0, h.stun - dt); if (h.cut > 0 && boss.mode !== 'fallen') h.cut = Math.max(0, h.cut - dt);
+    const g = headGoal(h), k = 1 - Math.exp(-g.fast * (h.cut > 0 ? 0.55 : 1) * dt); h.x += (g.x - h.x) * k; h.y += (g.y - h.y) * k;
+  }
+}
+
+/* ---------- what it does ---------- */
+// Every attack is announced by the body alone, long enough to read (Arnaud, 2026-12-24): the modes ending in Warn.
+function gustAlong(both) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; for (const d of both ? [-1, 1] : [boss.face]) waves.push({x: boss.x + d * 46, from: boss.x, d, own: true}); burst(boss.x + boss.face * 90, 300, ['#fff', '#d9e6ea', '#c98d45'], 18, 170); }
+function thornRain() { // thorns out of every mouth that is there, up and down again around her: shoot them, catch one, or step between
+  const n = (boss.heads.filter(h => !h.cut).length || 1) + boss.phase; for (let i = 0; i < n; i++) { const goal = clamp(p.x + (i - (n - 1) / 2) * 62, LEFT, WORLD.max - 10), t = 1.15 + i * 0.09, y = 40; rocks.push({feather: true, own: true, x: goal - boss.face * 40, y, goal, vx: boss.face * 40 / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); }
+}
+function readyBite() { const b = boss, T = TUNE.boss, n = b.phase; b.mode = 'biteWarn'; b.t = T.biteWarn; b.bites = Array.from({length: n}, (_, i) => ({h: i, at: 0.16 + i * T.biteEvery, x: 0, done: false})); }
+function stepBites(dt) { // one head after the other comes down where she stood a moment before
+  const b = boss; for (const q of b.bites) {
+    const h = b.heads[q.h]; q.at -= dt; if (!q.x || q.at > 0.12) q.x = clamp(p.x, b.x - 250, b.x + 250); if (q.at > -0.06 || q.done) continue; q.done = true; if (h.cut) continue; b.stabbed = 0.2; if (!calm) shake = 5; burst(q.x, GROUND_Y - 4, ['#7a5b3f', '#8c93a3', '#d9e6ea'], 12, 130); window.feel?.('slam');
+    each(() => { if (Math.abs(p.x - q.x) > HYDRA.bite || p.y < GROUND_Y - 52) return; if (p.catching <= 0) return p.dodge > 0 ? 0 : hurtPlayer(h.x); window.feel?.('parry'); p.catching = 0; h.stun = 1.4; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); });
+    for (const u of targets()) if (Math.abs(u.x - q.x) < HYDRA.bite) hurtUnit(u);
+  }
+}
+function stepSweep(dt) {
+  const b = boss, at = sweepAt(); if (near(at) && Math.random() < 0.5) burst(at, GROUND_Y - 4, ['#7a5b3f', '#5fb5a8', '#d9e6ea'], 4, 110);
+  each(() => { if (Math.abs(p.x - at) < 30 && p.y > GROUND_Y - TUNE.boss.sweepHigh && p.dodge <= 0) hurtPlayer(at); });
+  for (const u of targets()) if (!b.swing.includes(u) && Math.abs(u.x - at) < 30) { b.swing.push(u); hurtUnit(u); }
+}
+function hopTo(x) { const b = boss; b.mode = 'hopWarn'; b.t = TUNE.boss.hopWarn; b.to = x; b.face = Math.sign(b.to - b.x) || b.face; }
+const landed = () => each(() => { if (Math.abs(p.x - boss.x) < 46 && p.y > GROUND_Y - 60) hurtPlayer(boss.x); });
+function breatheIn() { const b = boss, T = TUNE.boss; b.mode = 'stoop'; b.t = T.stoop; b.long = T.breath[b.phase - 1] + (b.phase === 1 && !b.hits ? 1 : 0); b.open.side = Math.sign(b.x - p.x) || -b.face; } // longer until the first hit, so there is time to understand it
+function stepBoss(dt) {
+  if (!dt) return; const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.slammed = Math.max(0, b.slammed - dt); b.stabbed = Math.max(0, (b.stabbed || 0) - dt); b.t -= dt;
+  if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); return; }
+  if (b.mode === 'fallen') { b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; climbOut(); return; }
+  stepHeads(dt); b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Root Hydra lost sight of you'); return calmBoss(b.x); }
+  if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['chick'], ['chick', 'kite'], ['chick', 'kite', 'needle']][b.phase - 1]), clamp(b.x + (Math.sign(b.x - p.x) || 1) * (190 + i * 90), LINES[LAST] + 60, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#d9e6ea'], 14, 110); } }
+  const gap = p.x - b.x, far = Math.abs(gap), look = () => { if (far > 24) b.face = Math.sign(gap); }, walk = (to, v) => { b.x = clamp(toward(b.x, to, v * dt), HYDRA.mid - 330, WORLD.max - 120); };
+  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.8; } }
+  else if (b.mode === 'reel') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; } }
+  else if (b.mode === 'idle') {
+    look(); b.flinch = Math.max(0, (b.flinch || 0) - dt); if (far > HYDRA.gap + 20 || far < HYDRA.gap - 70) walk(p.x - Math.sign(gap || 1) * HYDRA.gap, T.walk[b.phase - 1]);
+    if (b.t <= 0) { b.turn++; const n = (b.turn - 1) % 4; // attack, breath, attack, breath
+      const side = b.phase === 2 && Math.random() < 0.5 ? -1 : 1, to = clamp(p.x - Math.sign(gap || 1) * side * HYDRA.gap, HYDRA.mid - 330, WORLD.max - 120); if ((far > 330 || n === 2 && b.phase < 3 && Math.random() < 0.6) && Math.abs(to - b.x) > 90) hopTo(to);
+      else if (n % 2) breatheIn();
+      else if (b.phase > 2 && Math.random() < 0.4) { b.mode = 'sweepWarn'; b.t = T.sweepWarn; b.sweepDir = Math.sign(gap) || 1; b.sweeper = b.sweepDir > 0 ? 1 : 0; b.swing = []; }
+      else if (Math.random() < 0.5) readyBite();
+      else if (b.phase > 1 && Math.random() < 0.5) { b.mode = 'rainWarn'; b.t = T.rainWarn; }
+      else { b.mode = 'beatWarn'; b.t = T.beatWarn; } } }
+  else if (b.mode === 'hopWarn') { if (b.t <= 0) { b.mode = 'hop'; b.t = T.hop; b.from = b.x; } }
+  else if (b.mode === 'hop') { const k = clamp(1 - b.t / T.hop, 0, 1); b.x = b.from + (b.to - b.from) * k * k * (3 - 2 * k); b.y = GROUND_Y - Math.sin(k * Math.PI) * 96; if (b.t <= 0) { b.x = b.to; b.y = GROUND_Y; look(); gustAlong(true); landed(); b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
+  else if (b.mode === 'stoop') { const o = b.open; walk(p.x + o.side * HYDRA.gap, 190); if (b.t > 0.22) { o.x = p.x; o.y = p.ground ? p.y : Math.min(GROUND_Y, o.y); } look(); if (b.t <= 0) { b.mode = 'breathe'; b.t = b.long; b.breathing = true; b.shut = 0; } }
+  else if (b.mode === 'breathe') { if (b.t <= 0) { b.breathing = false; b.shut = 1; b.mode = 'beatWarn'; b.t = T.beatWarn; b.full = true; } } // what it drew in comes out again
+  else if (b.mode === 'biteWarn') { look(); if (b.t <= 0) { b.mode = 'bite'; b.t = 0.16 + b.phase * T.biteEvery + 0.5; } }
+  else if (b.mode === 'bite') { stepBites(dt); const held = Math.max(...b.heads.map(h => h.stun)); if (held > 0) b.t = Math.max(b.t, held); if (b.t <= 0) { b.mode = 'idle'; b.bites = []; b.t = T.gap[b.phase - 1]; } }
+  else if (b.mode === 'sweepWarn') { if (b.t <= 0) { b.mode = 'sweep'; b.t = b.swept = T.sweep; window.feel?.('slam'); if (!calm) shake = 8; } }
+  else if (b.mode === 'sweep') { stepSweep(dt); b.swept = Math.max(0, b.t); if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[2]; } }
+  else if (b.mode === 'rainWarn') { if (b.t <= 0) { thornRain(); b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.5; } }
+  else if (b.mode === 'beatWarn') { if (b.t <= 0) { gustAlong(b.phase > 1 && b.full || b.phase === 3); b.full = false; b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
+  b.step += Math.abs(b.x - was);
+}
+function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; for (const h of boss.heads) { const g = headGoal(h); h.x = g.x; h.y = g.y; } } // the developer menu starts a part of the fight
+
+/* ---------- simple phone controls: Sella shoots by herself ---------- */
+Object.assign(LEVEL, {
+  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'hopWarn', 'sweepWarn'], pace: 0.2, // three arrows within a second
+  aim({angleTo}) { // only when she can take all that are left
+    const b = boss, left = b.heads.filter(h => !h.cut); if (!b.breathing || !left.length || b.t < 0.25 && left.length === 3 || p.arrows < left.length) return null;
+    const flies = arrows.filter(a => a.mode === 'fly').length, h = left.sort((q, r) => Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(r.x - p.x, r.y - p.y))[flies % left.length]; return angleTo({x: h.x, y: h.y}, 0); // an arrow that is still on its way has its head already
+  },
+});
+sleepUntilEye(); // only the Eye wakes it, and it never comes to the city

@@ -1,5 +1,5 @@
 // Level 3, The Breathing Wood (picked by Arnaud, 2026-12-24): its places, monsters, nights, loot and words. Read right after the shared rules/data.js. Lengths are pixels, x = 0 is the town hall.
-// The road is 5800 long (Arnaud, 2026-12-25: "shorter ... remove empty area while keeping diversity"). Each stretch between two walls is a place of its own (view/world.js): the town, the fallen giants, the yard of the small bellows, the fern glade, and the clearing of the Gate Rook.
+// The road is 5800 long (Arnaud, 2026-12-25: "shorter ... remove empty area while keeping diversity"). Each stretch between two walls is a place of its own (view/world.js): the town, the fallen giants, the yard of the small bellows, the fern glade, and the clearing of the Root Hydra.
 const WORLD = {min: -600, max: 5800};
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // as in levels 1 and 2, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
 const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
@@ -37,16 +37,17 @@ const BEST = 1, LUCK = [[0.15, 0, 0], [0.2, 0, 0], [0.25, 0, 0]];
 const DROP = {chick: 0, needle: 0.006, kite: 0.006, hen: 0.02, hammer: 0.02, tough: 0.02, night: 0.3};
 TUNE.riftHp = [2, 2];
 TUNE.boss = {
-  change: [0, 0, 4.35, 4.8], breakAt: 1.36, nest: 4.65,
-  gap: [0.88, 0.58, 0.42], arrowHold: [12, 7, 5.5], stoop: 0.9, breath: [2.7, 2.25, 1.95], perBreath: 2, // per part of the fight: pause between attacks, how long an arrow stays in its wings, how long it breathes in. perBreath: hits it takes in one breath
-  beatWarn: 1, stabWarn: 0.8, rainWarn: 1, hopWarn: 0.6, flyWarn: 0.75, diveWarn: 0.7, sweepWarn: 1.15, hop: 1.15, fly: 4.4, flyHigh: 92, sweep: 0.55, sweepReach: 215, sweepHigh: 44, stay: 1.25,
-  waveSpeed: 280, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, topTime: 4, calls: [14, 11, 9], guards: [1, 2, 3], losesYou: 6};
+  regrow: 1, // seconds until a head that was shot off is back: all three have to be off within this time (Arnaud, 2026-12-27: "after a sec"). THE number to change if the fight is too hard or too easy
+  change: [0, 0, 4.4, 4.8], nest: 4.65, reel: 2.3, // seconds: into part 2 and 3, until the way out stands, staggering without a head
+  gap: [1, 0.7, 0.55], stoop: 0.95, breath: [3.2, 2.9, 2.7], walk: [52, 70, 60], // per part: pause between attacks, how long the heads hold still, how fast it walks
+  beatWarn: 1, biteWarn: 0.8, biteEvery: 0.46, rainWarn: 1, hopWarn: 0.6, hop: 1.15, sweepWarn: 1.1, sweep: 1.05, sweepReach: 235, sweepHigh: 40, stay: 1.25,
+  flinch: 0.3, waveSpeed: 280, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, calls: [14, 11, 9], guards: [1, 2, 3], losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Gate Rook',
+const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Root Hydra',
   elite: {name: 'The Bellows Bear', model: true, like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [3, 3, 2],
-  way: 'Step into the open nest', wake: 'Wake the Gate Rook with the Eye', how: 'When it bends down to breathe in, shoot low, under its wings', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
+  hits: [2, 2, 2], // how often all three heads have to come off at the same time
+  way: 'Step through the woven gate', wake: 'Wake the Root Hydra with the Eye', how: 'Shoot off all three heads within a second, or they grow back', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1480, dry: true,
@@ -73,8 +74,8 @@ const LEVEL = {number: 3, name: 'The Breathing Wood', boss: 'The Gate Rook',
     {group: 'Fights', id: 'boss1', name: 'Boss', day: 8, town: 5, rifts: 2, x: LINES[LAST] - 40},
     {group: 'Fights', id: 'boss2', name: 'Boss, second part', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, army: true, more: () => devBoss(2)},
     {group: 'Fights', id: 'boss3', name: 'Boss, last part', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, army: true, more: () => devBoss(3)},
-    {group: 'Fights', id: 'ending', name: 'Way to the next floor', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, more: () => { devBoss(3); boss.hits = LEVEL.hits[2] - 1; hitCore(); p.x = boss.x - 330; mobs = []; }},
+    {group: 'Fights', id: 'ending', name: 'Way to the next floor', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, more: () => { devBoss(3); boss.hits = LEVEL.hits[2] - 1; for (const h of [...boss.heads]) cutHead(h); p.x = boss.x - 330; mobs = []; }},
   ],
 };
-// One grate just outside every wall, where the attackers gather; some more out on the road; three in the clearing of the Gate Rook.
+// One grate just outside every wall, where the attackers gather; some more out on the road; three in the clearing of the Root Hydra.
 LEVEL.grates = [...LINES.map((x, i) => ({x: x + 112, wait: 1 + i * 1.3})), ...[1285, 3060, 3290, 4290, 4505].map((x, i) => ({x, wait: 1 + (i * 2.6) % 6})), ...[5030, 5270, 5520].map(x => ({x, boss: true}))];
