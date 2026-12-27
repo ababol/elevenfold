@@ -13,9 +13,14 @@ const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
 export const detail = {lines: true}; // the drawn lines go when the computer is slow
 export const havePerson = name => files.has(name);
-export const loadPeople = names => Promise.all(names.map(async name => {
-  if (files.has(name)) return; const g = await loader.loadAsync(`people/${name}.glb`), more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); files.set(name, {scene: g.scene, ...more});
-}));
+export const loadPeople = names => Promise.all(names.map(async name => { if (!files.has(name)) await dress(name, await loader.loadAsync(`people/${name}.glb`)); }));
+async function dress(name, g) {
+  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); files.set(name, {scene: g.scene, ...more});
+}
+/** All musicians of the Twelve, in a build that has them (tools/build.js, --band): {level: {play, locked}}. Then newPerson('mate-3') is the one of level 3. Elsewhere null. */
+let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(null) : band ||= Promise.all([import('./mates.js'), fetch('people/band.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })]).then(async ([{AT, MATES}, all]) => {
+  for (const [n, [from, size]] of Object.entries(AT)) if (!files.has(`mate-${n}`)) await dress(`mate-${n}`, await loader.parseAsync(all.slice(from, from + size), 'people/')); return MATES; // one after the other: the page stays awake
+}).catch(e => { band = null; throw e; });
 // How a figure wants to be drawn, and its picture with closed eyes.
 export async function blinkOf(g) {
   const extra = g.parser.json.extras || {}, shut = extra.blink ? await g.parser.getDependency('texture', 1) : null; if (shut) { shut.colorSpace = T.SRGBColorSpace; shut.flipY = false; shut.anisotropy = 8; } return {extra, shut};
