@@ -17,6 +17,7 @@ import {poseLantern, poseInk} from './shape-motion.js';
 import {makeBirds, wetZ} from './bird.js';
 import {woodblock} from './print.js';
 import {openTitle as title} from './title-boat.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {BUILT} from './houses.js';
 
 export const first = () => Promise.all([loadLand(), loadHouses()]);

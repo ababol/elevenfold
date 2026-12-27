@@ -13,6 +13,7 @@ import {rook, poseRook, brokenWing} from './boss.js';
 import {loadPhases, createPhases, dress} from './rook-phases.js';
 import {makeDrafts} from './draft.js';
 import {grate3, vents} from './grate.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {openTitle} from './grate-title.js';
 export {BUILT} from './base.js';
 
