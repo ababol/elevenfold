@@ -25,7 +25,7 @@ const shoo = a => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.
 arrowMeetsBoss = function (a) {
   const b = boss; if (['fallen', 'roar'].includes(b.mode)) return false;
   const e = sunAt(), d = Math.hypot((a.x - e.x) / SUN_R[0], (a.y - e.y) / SUN_R[1][b.phase - 1]);
-  if (b.phase === 1 && !bare() && b.mode !== 'roam' && Math.abs(a.x - b.hand.x) < 30 && Math.abs(a.y - b.hand.y) < 40 && a.age > 0.03) { shoo(a); sfx.block(); if (b.mode === 'rest') say(b.hand.x, b.hand.y - 60, 'Lift his hand with a hill'); return true; } // his palm stops it
+  if (b.phase === 1 && !bare() && b.mode !== 'roam' && !(b.mode === 'rest' && a.vy >= SWELL.steep) && /* straight down between his fingers, into the cloud */ Math.abs(a.x - b.hand.x) < 30 && Math.abs(a.y - b.hand.y) < 40 && a.age > 0.03) { shoo(a); sfx.block(); if (b.mode === 'rest') say(b.hand.x, b.hand.y - 60, 'Lift his hand with a hill'); return true; } // his palm stops it
   if (d < 1) { const open = bare(); shoo(a); if (open) hitCore(); else { sfx.block(); burst(e.x, e.y, ['#fff', '#d8ccf4'], 8, 70); } return true; } // closed: it sinks into the beard
   return false; // he sits behind the road: everything else flies past him
 };
