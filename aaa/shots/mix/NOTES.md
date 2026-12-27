@@ -25,4 +25,13 @@ Build for a private page (at most 512 files): `python3 aaa/tools/pack-mix.py BUI
 - Rocks and snow slope keep the corners of their models, as in today's game.
 - Name check of the code was skipped (tool not installed).
 - Seen in the ending, on main too: a pale arch hangs in the sky left of the castle.
-- Main has moved on since (d4145d5: sunset and red moon when the first portal falls). Not in these pictures; joined in the next round.
+
+## Round 19: the red moon, joined with main c8b8043
+- New: `big/redmoon-today.jpg`, `big/redmoon-mix.jpg`, `film/redmoon.mp4` (day, portal falls after 1 second, sunset, red moon, walk to the cave). Made again because main changed it: `title` (clean hair and trousers of Sella). The other eight scenes are the same picture as in round 18: 0.000 to 0.014 % of the points differ, snow 0.045 %.
+- Sunset: biggest step of light from one picture to the next, main > mix: 5.2 > 4.2 (middle of the picture). Entering the cave: 8.6 > 10.4 (a cut in both).
+- Simulated phone, ms for one picture, three runs each, main | mix:
+  - full speed: boss 7, 8, 7 | 6.5, 6.5, 7. Sunset 6, 6, 6 | 6.5, 6.5, 6. Red night 5, 5, 5 | 5, 5.5, 5.5
+  - slowed: boss 36.5, 36, 34 | 37.5, 37, 35.5. Sunset 28, 29.5, 28 | 29, 28.5, 29. Red night 27, 26, 28 | 26.5, 27, 27.5
+  (the boss is heavier here than in the table above: another, fuller moment of the fight)
+- Not looked at: the snow garden deep inside under the red moon (Astra saw its entrance only). The pond behind the town is nearly black in the red night.
+- Take every still in a page of its own. In one page the light of the scene before stays, and a red moon stays white.
