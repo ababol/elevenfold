@@ -73,7 +73,7 @@ export function makeWorld(scene, sky) {
     const round = PHONE ? stalkSheet(v => v.replace('uniform float uTime,', 'uniform float uStageX,uTime,').replace(`mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam`, 'spot.x+uStageX')) : null;
     const m = stalks('wheatround', v => swap(swap(swap(v.replace('uniform float uTime,', 'uniform float uStageX,uTime,'), `mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam`, 'spot.x+uStageX'), 'smoothstep(34.,39.,abs(gx-uCam))', `smoothstep(64.,72.,length(vec2(spot.x,spot.y-(${middle}.))))`), 'max(0.,-spot.y-8.)*.055', '1.7'), round);
     pies.forEach((spots, i) => { const q = PHONE ? bunch(blade, spots) : instances(blade, spots); const o = new T.Mesh(q, m); round?.part(o, spots); o.userData = {all: spots.length / 4, angle: (i % PIES + 0.5) / PIES * Math.PI * 2}; o.receiveShadow = true; o.frustumCulled = PHONE; if (PHONE) { const B = new T.Box3(), v = new T.Vector3(); for (let k = 0; k < spots.length; k += 4) B.expandByPoint(v.set(spots[k], 0.6, spots[k + 1])); q.home = B.getBoundingSphere(new T.Sphere()); q.home.radius += 2; q.boundingSphere = q.home.clone(); } o.layers.set(1); g.add(o); });
-    g.userData.turn = turn => { for (const o of g.children) { if (PHONE) o.geometry.boundingSphere.center.x = o.geometry.home.center.x + shared.uStageX.value; o.visible = Math.cos(o.userData.angle + turn) < 0.55; } }; return g; // what lies behind the camera is not drawn
+    g.userData.turn = turn => { for (const o of g.children) { if (PHONE) o.geometry.boundingSphere.center.x = o.geometry.home.center.x + shared.uStageX.value; o.visible = Math.cos(o.userData.angle + turn) < (PHONE ? 0.8 : 0.55); } }; return g; // what lies behind the camera is not drawn
   };
 
   /* ---------- the channel ---------- */
