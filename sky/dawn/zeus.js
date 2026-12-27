@@ -5,6 +5,7 @@ export function wake(ctx){
  const torso=node('torso'),neck=node('neck'),heart=node('heart')
  torso.attach(neck)
  for(let name of ['jaw','irisR','beardL','beardR'])neck.attach(node(name))
+ if(node('irisL'))neck.attach(node('irisL'))
  torso.attach(heart)
  for(let side of ['L','R']){
    let prev=torso

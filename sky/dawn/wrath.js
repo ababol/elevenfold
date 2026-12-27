@@ -1,28 +1,29 @@
 import * as T from 'three'
+import {cape} from './cape.js'
 import {wake,mane} from './zeus.js'
 import {dawn,bank,shafts} from './air.js'
 import {field} from './cloud.js'
 import {orchard,flowers,verge} from './garden.js'
 import {ease as E,lightningTree,impact,flight,strikeLight} from './bolt.js'
 const V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion(),{sin,cos}=Math
-const trees=[[-5.28,10.06,-8.32,.68],[9.2,9.78,-8.95,.77]]
+const trees=[[-5.18,12.85,-9.41,.84],[8.92,12.76,-9.49,.89]]
 const treeProps=trees.map(([x,y,z,s])=>({at:[x,y,z],s,ry:0,m:'own/dawn-bough'}))
 export function tempest(dew){
- return {camera:{pos:[-.25,5.24,26.8],look:[0,5.23,0],fov:44.6},shadow:39,shadowAt:[0,6,-5],still:4.83,
+ return {camera:{pos:[-.25,5.24,26.8],look:[0,5.52,0],fov:42.6},shadow:39,shadowAt:[0,6,-5],still:4.83,
  look:{exposure:.739,sun:{dir:[-.68,.54,.19],power:3.74},fill:{power:1.26}},
- items:[{m:'own/dawn-zeus',at:[0,0,0]},...treeProps],canals:[dew],
+ items:[{m:'own/dawn-risen',at:[0,0,0]},...treeProps],canals:[dew],
  people:[{name:'sella',at:[-8.14,-.12,.16],do:{wind:1.4}}],
  arrows:[{at:[0,0,0],dir:[1,0,0],color:'#ef4414',trail:0},{at:[-7.12,.83,.44],dir:[-.58,-1,0],s:1.23,color:'#fa5e2a',trail:0}],
  extra:wrath}
 }
 function wrath(ctx){
  const {scene,stage,add}=ctx,R=ctx.rnd(103)
- dawn(ctx,-.202,.279,-.59,.334)
+ dawn(ctx,-.232,.25,-.568,.323)
  for(let side of [-1,1]){
   bank(ctx,side*27,.68,-18,27,13,side<0?6:1,.25,.64)
   bank(ctx,side*18,.18,-6,16,6.34,side<0?1:3,.07,.63)
-  for(let i=0;i<18;i++){
-    bank(ctx,side*(12.5+.51*i),-.17+.09*sin(i),2.16,4.27,1.94,i%6+1,0,.68).renderOrder=-400+i
+  for(let i=0;i<6;i++){
+    bank(ctx,side*(12.5+1.52*i),-.17+.09*sin(i),2.16,4.27,1.94,i%6+1,0,.68).renderOrder=-400+i
   }
  }
  const back=bank(ctx,-13,4.93,-20,29,17,5,.02,.28)
@@ -36,21 +37,16 @@ function wrath(ctx){
  const {torso,neck,heart,node,light}=wake(ctx),locks=mane(ctx,neck)
  const lane=field(ctx,{start:-22,end:22,swell:[-8.14,2.74,4.43],left:-7,marks:[[-8.14,.16,.47,1,.29]]})
  verge(ctx,lane,10.72)
- const banks=[],spills=[]
+ const banks=[],falls=[cape(ctx,-1),cape(ctx,1)]
  for(let i=0;i<16;i++){
   const x=i*2.35-16
   banks.push(bank(ctx,x,.72+.58*cos(x),-3.09+R(),5.62+R()*3.32,3.8+R()*1.97,i%6+1,0,.81))
  }
  const hill=[]
- for(let i=0;i<96;i++){
+ for(let i=0;i<31;i++){
    let x=-8.14+(R()-.5)*5.24,z=.56+R()*1.16
    const o=lane.tuft(x,z,.99+R()*2,.46+R()*.38,-.046,.83)
    hill.push([o,o.position.y])
- }
- for(let side of [-1,1])for(let i=0;i<34;i++){
-  const o=bank(ctx,0,0,0,2.3+R()*2.38,1.67+R()*1.23,i%6+1,.04,.96)
-  o.renderOrder=-722
-  spills.push([o,side,i/34,R()-.5,R()])
  }
  const skirt=bank(ctx,-8.32,.42,1.68,6.73,2.38,1,0,.8)
  skirt.renderOrder=-533
@@ -65,14 +61,10 @@ function wrath(ctx){
    o.renderOrder=-715
  }
  for(let [x,y,z] of trees){
-  for(let i=0;i<5;i++){
-   const p=bank(garden,x+(R()-.5)*3,y-.48,z+.65*R(),4+R()*2,1.52+R()*.56,i+1,.04,.93)
-   p.renderOrder=-789
+  for(let i=0;i<15;i++)f.bunch([x+(R()-.5)*3.78,y-.15,z+.95],.59+R()*.63,2)
   }
-  for(let i=0;i<18;i++)f.bunch([x+(R()-.5)*3.78,y+.04,z+2.92],1.13+R()*.75,2)
- }
  f.flush()
- const forks=[[-14.64,11.82,-.67,4.41],[-4.09,7.56,.52,4.29],[6.22,10.71,2.14,4.32],[13.33,7.86,1.24,4.45]].map(([x,h,lean,start],i)=>{
+ const forks=[[-14.09,11.82,-.67,4.41],[-4.09,7.56,.52,4.29],[6.22,10.71,2.14,4.32],[13.33,7.86,1.24,4.45]].map(([x,h,lean,start],i)=>{
   const root=[x,.05,.33]
   const tree=lightningTree(ctx,root,h,lean,i+73),hit=impact(ctx,root,.95)
   const lamp=add(new T.PointLight('#ffdf9a',0,14))
@@ -89,7 +81,7 @@ function wrath(ctx){
  const spark=strikeLight(ctx,-5,4,1.8)
  spark.target.position.set(-8,3,0)
  const hero=stage.actors[0]
- const arrow=flight(ctx,[-7.61,5.42,.25],[1.84,7.12,-4.88],6.39,7.05,1.97)
+ const arrow=flight(ctx,[-7.61,5.42,.25],[1.84,7.52,-4.88],6.39,7.05,1.97)
  // Interpolate bone directions in torso space. Keep the palms independent
  // of the rotation of the forearms as he opens his hands.
  const arms=['L','R'].map((side,i)=>{
@@ -97,14 +89,22 @@ function wrath(ctx){
   const [upper,lower,hand,digits]=['shoulder','elbow','wrist','fingers'].map(n=>node(n+side))
   const bind=[upper,lower,hand,digits].map(b=>b.quaternion.clone())
   return (q,draw,laugh,recoil,rest)=>{
-   const a=Q().setFromUnitVectors(lower.position.clone().normalize(),V(sign*(2.55+1.42*laugh),-3.4+1.8*laugh+1.47*rest,1.86).normalize())
-   const b=Q().setFromUnitVectors(hand.position.clone().normalize(),V(sign*(1.71+1.36*laugh-1.6*draw),-1.1+3.08*laugh+draw+2.64*rest,4.28).normalize())
+   const a=Q().setFromUnitVectors(lower.position.clone().normalize(),V(sign*(2.96+1.32*laugh),-3.4+1.4*laugh+1.27*rest,2.71).normalize())
+   const b=Q().setFromUnitVectors(hand.position.clone().normalize(),V(sign*(1.71+1.05*laugh-1.6*draw),-1.1+3.08*laugh+draw+2.64*rest,4.54).normalize())
    const palm=Q().setFromEuler(new T.Euler(-.17-1.53*laugh+.11*recoil-.32*rest,sign*(.34-.55*laugh),sign*(.27-.88*laugh),'ZXY'))
    upper.quaternion.copy(bind[0]).slerp(a,q)
    lower.quaternion.copy(bind[1]).slerp(a.invert().multiply(b),q)
    hand.quaternion.copy(bind[2]).slerp(b.invert().multiply(palm),q)
    digits.rotation.x=.45+.46*draw-1.02*laugh
   }
+ })
+ // Lift the cheeks as the lids close, arching both eyes over the smile.
+ const lids=[]
+ for(const side of ['L','R'])node('iris'+side).traverse(o=>{
+   if(!o.isMesh)return
+   o.geometry=o.geometry.clone()
+   let p=o.geometry.attributes.position
+   lids.push([p,p.array.slice()])
  })
  const jaw=node('jaw')
  const mouth=new T.Mesh(new T.SphereGeometry(1,24,16),new T.MeshStandardMaterial({color:'#48202e'}))
@@ -113,16 +113,25 @@ function wrath(ctx){
  const teeth=new T.Mesh(new T.SphereGeometry(1,24,16),new T.MeshStandardMaterial({color:'#fff1d2'}))
  teeth.position.set(0,-1.127,2.239)
  neck.add(teeth)
+ // Raise the corners under the moustache as the jaw drops.
+ for(const part of [mouth,teeth]){
+   const a=part.geometry.attributes.position
+   for(let i=0;i<a.count;i++){
+     const x=a.getX(i)
+     a.setY(i,a.getY(i)+(part===teeth ? .85 : .58)*x*x)
+   }
+   part.geometry.computeVertexNormals()
+ }
  stage.tick=(t,dt)=>{
-   const up=E(t,.32,2.74),draw=E(t,2.31,3.54)*(1-E(t,3.95,4.38))
+   const up=E(t,.62,2.74),draw=E(t,2.31,3.54)*(1-E(t,3.95,4.38))
    const laugh=E(t,3.94,4.4)*(1-E(t,5.19,6.08)),recoil=E(t,7.05,7.24)*(1-E(t,7.32,8.85))
    const shake=laugh*sin((t-4.25)*12.2),burst=E(t,4.02,4.54)*(1-E(t,4.85,5.63))
    const lift=E(t,3.5,4.86),y=4.43*lift
-   torso.position.set(3.43-up*1.59,7.24+5.57*up+.48*draw+.145*shake-.78*recoil,-10.51+.46*up)
-   torso.rotation.set(.022+.046*draw-.051*laugh-.084*recoil,-.065+.065*up,-.09*(1-up)+.018*shake,'YXZ')
+   torso.position.set(3.43-up*1.59,7.24+6.05*up+.48*draw+.145*shake-.78*recoil,-10.51+.46*up)
+   torso.rotation.set(.022+.046*draw-.143*laugh-.084*recoil,-.065+.065*up,-.09*(1-up)+.018*shake,'YXZ')
    neck.position.set(2.1-2.1*up,-.24+.27*up+.21*draw-.22*recoil,2.13)
-   neck.scale.setScalar(1.23-.13*up)
-   neck.rotation.set(.13+.14*up+.11*draw-.545*laugh+.055*shake-.27*recoil,-.39+.11*up+.13*laugh,-.575+.52*up+.054*shake+.11*recoil,'YXZ')
+   neck.scale.setScalar(1.23-.08*up)
+   neck.rotation.set(.13+.14*up+.11*draw-.378*laugh+.055*shake-.27*recoil,-.39+.22*up+.096*laugh,-.575+.52*up+.054*shake+.11*recoil,'YXZ')
    heart.position.set(-2.4*(1-up),-4.85-.92*up,4.01)
    jaw.rotation.x=-.06*draw+.2*laugh+.063*shake
    jaw.position.y=-1.15-.46*laugh-.069*shake
@@ -130,27 +139,34 @@ function wrath(ctx){
    teeth.scale.set(.676*laugh,.104*laugh,.09*laugh)
    mouth.scale.set(.88*laugh,.07+.362*laugh+.056*shake,.095)
    for(let fn of arms)fn(up,draw,laugh,recoil,E(t,5.19,6.08))
-   node('irisR').position.y=.084+.041*laugh
-   node('irisR').position.x=.654+.033*laugh
+   for(let sign of [-1,1]){
+    const eye=node(sign<0?'irisL':'irisR')
+    eye.position.set(sign*.84,.119+.045*laugh,1.69+.103*laugh)
+    eye.scale.y=1-.68*laugh
+    eye.rotation.z=sign*(.016-.16*laugh)
+    eye.rotation.x=.397*laugh
+   }
+   for(let [p,src] of lids){
+    for(let j=0;j<p.count;j++){
+      const x=src[3*j],d=src[3*j+2]
+      p.setY(j,src[3*j+1]+laugh*(.215-1.48*x*x-.12*d))
+    }
+    p.needsUpdate=true
+   }
    torso.updateMatrixWorld(true)
    locks()
    light.position.copy(heart.localToWorld(V(0,0,1.13)))
    light.intensity=18+16*draw+32*burst+91*recoil
-   mantle.position.set(1.59*(1-up),torso.position.y-12.81,0)
-   mantle.scale.setScalar(.7+.3*up)
-   for(let [p,sign,a,w,r] of spills){
-    let u=(a+t*(.21+.047*r))%1
-    p.position.set(torso.position.x+sign*(6.57+w*3.2+2.1*u+.34*sin(9*u)),torso.position.y-2.46-u*u*12.7,-6.63+r*1.68)
-    p.fade.value=up*E(u,0,.12)*(1-E(u,.77,1))*.87
-   }
+   mantle.position.set(1.59*(1-up),torso.position.y-13.29-4.42*(1-up),-1.21*laugh)
+   for(let fall of falls)fall(t,torso,up,laugh)
    for(let b of banks)b.hot.set(.5,.46,burst*2.84*Math.exp(-.4*Math.abs(Math.abs(b.position.x-1.6)-(t-4.07)*16)))
-   for(let [p,h] of hill){p.position.y=h*lift;p.fade.value=lift}
-   skirt.fade.value=lift;skirt.position.y=lift*.72
+   for(let [p,h] of hill){p.position.y=h*lift;p.fade.value=.48*lift}
+   skirt.fade.value=.28*lift;skirt.position.y=lift*.72
    lane.swellTo(lift)
    lane.wave.set((t-4.11)*14,burst*1.56)
    lane.pulse.set(-8,y,.64,.48*lift+.72*burst)
-   rays.material.uniforms.k.value=.22+.31*up+.32*burst
-   fan.material.uniforms.k.value=.07+.14*up+.18*burst
+   rays.material.uniforms.k.value=.13+.22*up+.17*burst
+   fan.material.uniforms.k.value=.046+.045*up+.029*burst
    spark.intensity=26*burst
    halo.intensity=84*up+183*draw+154*burst
    forks.forEach(f=>f(t))
@@ -160,7 +176,7 @@ function wrath(ctx){
    hero.st.drawn=E(t,4.96,6.01)*(1-E(t,6.34,6.45))
    if(!dt){hero.a.rest();for(let i=0;i<15;i++)hero.a.update(.04,hero.st)}
    arrow(t)
-   if(t>=7.05)stage.shafts[0].position.add(light.position).sub(V(1.84,7.12,-4.88))
+   if(t>=7.05)stage.shafts[0].position.add(light.position).sub(V(1.84,7.52,-4.88))
    gold.position.copy(light.position);gold.set(E(t,7.02,7.09)*(1-E(t,7.21,7.73)),E(t,7.28,7.8))
  }
 }

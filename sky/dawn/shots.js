@@ -11,21 +11,21 @@ export const look={shade:'real',tone:'aces',sky:['#609cba','#91cadb','#ffc899'],
  aaa:{image:'sky',environment:.55,air:{strength:.16},curve:{saturation:.95,contrast:1.02}}}
 const dew={kind:'still',deep:'#f5b592',tint:'#ffe9e8',rough:.103,mirror:.37,flow:[.22,0],wave:1.25,glint:.2,y:-.54,area:[-45,-58,45,17]}
 const sleepTrees=[item('bough',14.16,.65,-8.6,1.32),item('bough',-7.37,.91,-3.65,1.27,-.88),item('bough',-6.1,1.43,-12,.88)]
-const arrive={camera:{pos:[1.54,3.69,9.21],look:[3.25,.24,-14],fov:51},shadow:26,
- items:[{...item('sleep',-4.3,6.85,-33,2.07,.86,.54),rx:-.31},...sleepTrees,item('house',12.58,.64,-15.4,1.49,-.41),item('house',-4.37,1.11,-13,.69,.24)],
- lamps:[lamp(10,2,-13,15),lamp(-1,.51,1.5,.36)],
- people:[{name:'sella',at:[-.061,-.133,-1.03],do:{yaw:2.91,wind:1.3}}],
+const arrive={camera:{pos:[1.12,2.44,6.64],look:[2.9,-.22,-14],fov:51},shadow:26,
+ items:[{...item('sleep',-4.3,6.51,-33,2.07,.86,.54),rx:-.31},...sleepTrees,item('house',12.58,.64,-15.4,1.49,-.41),item('house',-4.37,1.11,-13,.69,.24)],
+ lamps:[lamp(10,2,-13,15),lamp(-1,.51,1.5,.13)],
+ people:[{name:'sella',at:[-.061,-.082,-1.03],do:{yaw:2.91,wind:1.3}}],
  canals:[dew],
  extra(ctx){
  dawn(ctx,.268,.095,.117,.244)
  bank(ctx,-15,.4,-21,29,14,4,.09,.86)
  bank(ctx,22,1,-29,26,17,5,.2,.9)
  const marks=[[1.03,-.62,.53,1,.09]]
- const prints=Array.from({length:9},(_,i)=>[1.03-.482*(i+1),-.57+.021*i+.18*(i%2?1:-1)])
+ const prints=Array.from({length:8},(_,i)=>[1.03-.448*(i+1),-.49+.018*i+.259*(i%2?1:-1)])
  const near=field(ctx,{entry:true,start:-5,end:29,right:1.95,marks,prints})
  const far=field(ctx,{entry:true,start:-6,end:34,left:6.67,right:22,far:true})
  meadow(ctx,near,far)
- footsteps(ctx,near,prints).forEach((fn,i)=>fn(1-.018*i,.77+.032*i))
+ footsteps(ctx,near,prints).forEach((fn,i)=>fn(1-.009*i,.71+.02*i))
  mane(ctx,ctx.scene.getObjectByName('sleep'),true)
  for(let i=0;i<14;i++){
    let t=i/14
@@ -36,12 +36,12 @@ const arrive={camera:{pos:[1.54,3.69,9.21],look:[3.25,.24,-14],fov:51},shadow:26
  const shade=bank(ctx,-.54,1.21,-3.5,3.44,2.1,4,.02,.22)
  shade.material.fragmentShader=shade.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*.48+vec3(.014,.02,.059);')
  shade.renderOrder=-598
- for(let i=0;i<16;i++){
-   let x=-2.6+i*.25,[u,y,v]=near.point(x,1.94)
+ for(let i=0;i<5;i++){
+   let x=-2.6+i*.8,[u,y,v]=near.point(x,1.94)
    bank(ctx,u+.11,-.26,v,.89+.51*Math.cos(i),.84+.24*Math.cos(i),1+i%5,0,.79).renderOrder=-478+i
  }
- for(let i=0;i<34;i++){
-  let x=-2.6+i*.43
+ for(let i=0;i<11;i++){
+  let x=-2.6+i*1.32
   near.tuft(x,1.28+.58*Math.sin(i),1.1+.63*Math.cos(i),.48,-.093)
   far.tuft(x,6.85+.22*Math.sin(i),2.18,.54,-.076)
  }

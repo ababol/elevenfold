@@ -1,8 +1,11 @@
-**The Sleeping Hills** is finished. All seven repairs are in, with both films rendered.
+**Dawn is finished.**
 
-[Arrival](pitches/dawn/arrive.jpg) · [Play](pitches/dawn/play.jpg) · [Zeus](pitches/dawn/boss.jpg) · [Wrath](pitches/dawn/wrath.jpg)  
-[Play film · 5.8 s](pitches/dawn/play.mp4) · [Wrath film · 9.2 s](pitches/dawn/wrath.mp4) · [Pitch](pitches/dawn/pitch.json)
+[Arrival](pitches/dawn/arrive.jpg) · [Play](pitches/dawn/play.jpg) · [Boss](pitches/dawn/boss.jpg) · [Wrath](pitches/dawn/wrath.jpg)  
+[Play film · 5.8 s](pitches/dawn/play.mp4) · [Wrath film · 9.2 s](pitches/dawn/wrath.mp4)
 
-**Strongest:** the sleeping face emerging from the meadow, the ram’s soft landing and Zeus laughing as lightning grows upward.  
-**Verified:** all four stills are 1600 × 900. Mean brightness stays between 166 and 171/255.  
-**Still worth improving:** individual footprint flowers are subtle at thumbnail size. Next I’d test two-player visibility and phone performance in the running game.
+The ground now has broad, smooth billows. Sella is closer, with eight glowing footprints behind her. Zeus rises through the clouds, opens both eyes and laughs.
+
+All four stills are 1600 × 900, with mean brightness between 166 and 171. [Five-line ground recipe](pitches/dawn/GROUND.md)
+
+**Strongest:** the sleeping landscape and Zeus's transformation.  
+**Remaining weakness:** lightning partly obscures his cape. I would test that moment on a phone next.
