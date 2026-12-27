@@ -30,6 +30,7 @@ Main's detail texture and antialiasing leave slightly different grain in the soi
 
 - `sh look.sh check`: exit 0, 212 notes, 0 ms, none over a face, the menu or the moon. Level 1 has 507 files.
 - `sh look.sh speed`: computer 7.9 to 8.3 ms (5 % more), 266 to 250 drawing orders; phone path on the Mac 5.8 to 5.1 ms (12 % less), 168 to 165 orders. No real phone was timed.
-- Level 1 is the same as before in 59 of 59 scenes, computer and phone, also right after a whole title evening and the way through the door (low and best quality).
+- Merged with the whole band at the fire and compared with the branch just before: level 1 is identical in 59 of 59 scenes on the computer; as a phone in 57 of 59, the other two (boss1-5, boss1-11) differ in at most 0.4 % of the points, sparks. Also the same right after a whole title evening (computer at low and best quality, phone at low).
+- All twelve at the fire: `tests/title-band.js` finds all thirteen heads free, level 1 has 509 files (limit 510). The titles of levels 2 to 12 open as before.
 - The comparison is only as steady as the level itself: levels 10 and 11 differ from themselves by more than from the new build, most of all when the Mac is busy. The lines changed in core/view (ink, screen, sky) do nothing unless the title asks for them.
 - Twice in some sixty films the whole title came out in the white of the door, although nobody had pressed Play, both times with other browsers running beside it. Not reproduced in more than 25 further films and starts, under the same load too. tests/title.js now reports what the page held when that happens.
