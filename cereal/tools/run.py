@@ -1,4 +1,4 @@
-"""run.py [round2] : one guarded Codex run (gpt-6.3-astra, high, standard speed), allowed to write only in this folder. Prompt = TASK.md; with a name: a further round in the same conversation, from repo/cereal/brief/NAME.md, whose first line may name pictures (\"pictures: out/a.jpg out/b.jpg\", places from this folder). Starts below 92 % of the weekly allowance; stopped at 93 %, when the paid credit balance moves, or after 180 minutes."""
+"""run.py [round2] : one guarded Codex run (model from the variable MODEL, high, standard speed), allowed to write only in this folder. Prompt = TASK.md; with a name: a further round in the same conversation, from repo/cereal/brief/NAME.md, whose first line may name pictures (\"pictures: out/a.jpg out/b.jpg\", places from this folder). Starts below 92 % of the weekly allowance; stopped at 93 %, when the paid credit balance moves, or after 180 minutes."""
 import subprocess,os,time,sys,json,signal,glob
 H=os.path.dirname(os.path.abspath(__file__)); n='cereal'; again=len(sys.argv)>1; k=len(glob.glob(f'{H}/runs/{n}-log*.jsonl'))+1
 def used():
@@ -20,7 +20,7 @@ def used():
 u0=used(); print(time.strftime('%H:%M'),n,'try',k,'before',u0,flush=True)
 if u0[1]>=92: sys.exit('NOT STARTED: allowance')
 os.makedirs(H+'/runs',exist_ok=True)
-b=['-m','gpt-6.3-astra','-c','model_reasoning_effort="high"','-c','service_tier="default"','--skip-git-repo-check','--json','-o',f'{H}/runs/{n}-last{k}.txt']
+b=['-m',os.environ['MODEL'],'-c','model_reasoning_effort="high"','-c','service_tier="default"','--skip-git-repo-check','--json','-o',f'{H}/runs/{n}-last{k}.txt']
 if again:
     p=open(f'{H}/repo/cereal/brief/{sys.argv[1]}.md').read(); first,_,rest=p.partition('\n'); pics=first.split()[1:] if first.startswith('pictures:') else []; p=rest if pics else p
     c=['codex','exec','resume']+b+['-c','sandbox_mode="workspace-write"']+[x for f in pics if os.path.exists(f'{H}/{f}') for x in ('-i',f'{H}/{f}')]+[open(f'{H}/runs/{n}-thread.txt').read().strip(),'-']

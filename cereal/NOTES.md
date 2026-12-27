@@ -36,3 +36,11 @@ All 11 requested ranges hold at all four settings. See `out/round7-wide.csv` for
 - Desktop calm, sky / field / front means 1.22 / 4.27 / 2.31 → 1.17 / 3.91 / 2.12. Worst hundredth 7.3 / 16.3 / 8.9 → 7.6 / 15.2 / 8.9.
 - Timings retained from round 6. M3 Pro town / wade / herd / portal 13.5 / 12.3 / 12.6 / 15.4 → 11.2 / 9.8 / 10.1 / 13.0 ms.
 - Simulated phone portal, finest / fine / simple, 6 / 6.5 / 5.5 → 5 / 5.5 / 5 ms. Slowed portal exceeded 10% at 12.5 / 12.5 / 11.5 → 15 / 14.5 / 13.5 ms. See `out/round6-phone.csv`. No physical iPhone test.
+
+## Final check of round 7, measured apart from the maker's own runs
+- Rules: 400 comparisons and four full games the same. 512 files. `?field=today` 0.00 % in one run, up to 1.6 % in others, only at moving figures, tracks and reflections.
+- Figures (`tools/figures.js`, `figures.py`): light within 1 % of today's in nine of ten scenes, +2.1 % at herd, saturation within 0.6 points.
+- Wheat in wide areas (`tools/wide.py`): red saturation 70 to 81, night 28 to 32, boss fights 57 to 81.
+- Contrast of figures on the computer: eight of eleven scenes at today's or above. Lower in light at yard (64.5 to 59.0), mown (58.4 to 55.3) and boss2 (60.8 to 57.1). Phone area at tents 85 %, mown 88 %, wade 90 % of today's.
+- Time on the computer 0.9 to 2.6 ms a picture less in ten scenes. Simulated phone, two runs: no clear difference, slowed town 6 to 9 % more, slowed portal between -17 and +15 %. Runs of the same build differ by up to 55 %. Not measured on a real iPhone.
+- Film and pictures: `shots/final/`.
