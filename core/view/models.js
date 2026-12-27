@@ -13,7 +13,7 @@ export async function load(names, base = '', onPart = () => {}) {
     g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const [, of, part, n] = o.name.match(/^(shot-)?([a-z]+)(\d)/), m = of ? shot : own, q = o.geometry; q.applyMatrix4(o.matrixWorld);
       if (m.joints.length > 1) { const kj = q.attributes._kj, si = new Uint8Array(kj.count * 4), sw = new Uint8Array(kj.count * 4); for (let i = 0; i < kj.count; i++) { si[i * 4] = Math.round(kj.getY(i)); sw[i * 4] = 255; } q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); }
       q.computeBoundingSphere(); q.computeBoundingBox(); m[part][+n] = q; if (PHONE && part === 'leaf' && m.joints.length < 2) outerFirst(q); });
-    for (const m of [own, shot]) if (m) { for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; }); /* what the water mirrors, view/world.js */ M[m.name] = m; } onPart(name);
+    for (const m of [own, shot]) if (m) { for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; /* what the water mirrors, view/world.js */ q.userData.crown = m.leaf[0]; /* view/backdrop.js */ }); M[m.name] = m; } onPart(name);
   })); return M;
 }
 // three.js wants a ball around everything it draws and works it out, for a body with joints, point by point through all its bones when it is first seen: 7 to 23 ms on a Mac for a boss, in the very picture in which it changes. The ball of its points at rest does as well: nothing with joints is left out by it.

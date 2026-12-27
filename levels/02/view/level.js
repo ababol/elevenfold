@@ -52,3 +52,4 @@ export function createLevel(o) {
     get golem() { return bull; }, get fight() { return fight; },
   };
 }
+export const FAR_LAND = 12; // phones: the gusts run through the wheat up to 12 m behind the road, and in the far picture (view/backdrop.js) they would run in steps

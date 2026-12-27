@@ -36,6 +36,14 @@ export function loadTextures(base = '') {
 }
 const leafMap = {value: null}, leafMats = new Set();
 const common = (m, s) => { Object.assign(s.uniforms, shared, m.uniforms2); };
+// Phones (backdrop.js): a plant belongs wholly to the near picture (whole 1) or to the far land (whole 2), also where its crown reaches over the line between the two. What reaches too far in the one is pressed against its far end; what reaches out of the other, up to 10 m, lies in the thin layer between its near end and the line.
+const WHOLE = v => !PHONE ? v : v.replace('#include <common>', `#include <common>
+      #ifdef USE_INSTANCING
+      attribute float whole;
+      #endif`).replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_INSTANCING
+      if(whole>.5){float w_=gl_Position.w,p2=projectionMatrix[2][2],p3=projectionMatrix[3][2],line_=p3/(p2-1.)/.97;if(whole<1.5)gl_Position.z=min(gl_Position.z,w_*.9998);else if(w_<line_)gl_Position.z=w_*((1.-p2+p3/line_)*max(0.,1.-(line_-w_)*.1)-1.);}
+      #endif`);
 // Leaves and grass bend with the wind: more at the top than at the foot.
 const sway = `{vec3 w0=vec3(0.);
 #ifdef USE_INSTANCING
@@ -58,7 +66,7 @@ export function solid(o = {}) {
       #ifdef USE_INSTANCING
       q_=instanceMatrix*q_;
       #endif
-      vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`);
+      vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`); s.vertexShader = WHOLE(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
@@ -81,7 +89,7 @@ export function solid(o = {}) {
       .replace('#include <emissivemap_fragment>', `float shine=mix(gB.z,gB.w,uNight);if(ki==10)shine*=smoothstep(.35,.7,fract(sin(dot(floor(vP*.55),vec3(12.9,78.2,37.7)))*4375.5));totalEmissiveRadiance+=(ki==10?vec3(1.,.62,.27)*(.35+dot(diffuseColor.rgb,vec3(.5))):ki==12?mix(diffuseColor.rgb,vec3(1.,.66,.3),.6):diffuseColor.rgb)*shine;`)
       .replace('#include <opaque_fragment>', `${SURFACES.still.shine || ''}if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
-  m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
+  m.userData.whole = PHONE; m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
 }
 export function leaves(o = {}) {
   const {tag = '', still = false, patch, ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, map: leafMap.value, alphaTest: 0.42, side: T.DoubleSide, roughness: 0.62, metalness: 0, envMapIntensity: 0.55, ...rest}); leafMats.add(m); m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}, uFade: {value: 0}, uArea: {value: /castle|own/.test(tag) ? 0 : 1}};
@@ -90,7 +98,7 @@ export function leaves(o = {}) {
       #ifdef USE_INSTANCING
       q_=instanceMatrix*q_;
       #endif
-      vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway));
+      vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway)); s.vertexShader = WHOLE(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
       .replace('#include <alphatest_fragment>', `{vec2 px=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));diffuseColor.a*=1.+lod*.28;}
       if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}
@@ -107,7 +115,7 @@ export function leaves(o = {}) {
       #endif
       outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.30;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
-  m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
+  m.userData.whole = PHONE; m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
 }
 export function glass(o = {}) {
   const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = PHONE; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};
