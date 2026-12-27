@@ -58,3 +58,48 @@ export function play(J, b, H) {
     hand.quaternion.copy(q2).invert().multiply(roll)
   }
 }
+
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8)
+  J.chest.position.y -= .032 - .0015 * breath
+  J.chest.rotation.set(.595 - .005 * breath, -.035, .018)
+  J.head.rotation.set(-.413, .052, .281)
+  J.bend.position.y = 0
+
+  // Keep the palms down on the short stretch of strings behind the bridges.
+  // The thumb pick sits higher on the crown of the soundboard.
+  J.pick4.position.y += .014
+  J.pick0.position.y -= .004
+  J.pick1.position.y -= .010
+  const root = J.hips.position.clone().add(J.chest.position)
+  for (const k of ['L', 'R']) {
+    const arm = J['arm'+k], fore = J['fore'+k], hand = J['hand'+k]
+    const left = k === 'L', side = left ? 1 : -1
+    arm.position.x -= side * .016
+    arm.position.y -= .012
+    arm.position.z += .012
+    const shoulder = arm.position.clone().applyQuaternion(J.chest.quaternion).add(root)
+    const wrist = left ? root.clone().set(.125, .2765, .071) : root.clone().set(-.195, .282, .119)
+    const palm = hand.quaternion.clone().setFromEuler(hand.rotation.clone().set(
+      left ? -.335 : -.31, left ? -.57 : .27, left ? -.12 : .078, 'YXZ'
+    ))
+
+    // Solve back from the still hands so only the shoulders rise with the breath.
+    const line = wrist.sub(shoulder)
+    const d = line.length(), a = fore.position.length(), c = hand.position.length()
+    const axis = line.clone().normalize()
+    const mid = (a*a + d*d - c*c) / (2*d)
+    const spin = left ? .705 : -.685
+    const pole = axis.clone().set(left ? .738 : -.566, -.12, left ? -.573 : -.777)
+    pole.addScaledVector(axis, -pole.dot(axis)).normalize()
+    const upper = pole.multiplyScalar(Math.sqrt(Math.max(0, a*a-mid*mid))).addScaledVector(axis, mid)
+    const lower = line.sub(upper)
+    const q1 = palm.clone().setFromUnitVectors(fore.position.clone().normalize(), upper.normalize())
+    const q2 = palm.clone().setFromUnitVectors(hand.position.clone().normalize(), lower.normalize())
+    // A little forearm twist keeps the fingers clear on the way back to play.
+    q2.premultiply(palm.clone().setFromAxisAngle(lower, spin))
+    arm.quaternion.copy(J.chest.quaternion).invert().multiply(q1)
+    fore.quaternion.copy(q1).invert().multiply(q2)
+    hand.quaternion.copy(q2).invert().multiply(palm)
+  }
+}

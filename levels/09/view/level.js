@@ -17,6 +17,7 @@ import {makeExit} from './change.js';
 import {makeWild} from './tide.js';
 import {makeDangers} from './danger.js';
 import './aurora-doors.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {makeSky} from './aurora-sky.js';
 export {openTitle} from './aurora-title.js';
 
