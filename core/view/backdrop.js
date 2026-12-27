@@ -113,6 +113,12 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
       else if (o === api.sky) back.push(o);
       for (const c of o.children) go(c); }; for (const o of scene.children) go(o);
   }
+  // All four strips get the light of the first one: in the evening it changes from picture to picture, and where two strips meet there was a faint upright line in the sky.
+  const get = (o, k) => o[k]?.isColor || o[k]?.isVector3 ? o[k].toArray() : o[k], put = (o, k, v) => { if (Array.isArray(v)) o[k].fromArray(v); else o[k] = v; };
+  function kept(J, work) {
+    const l = [scene.fog && [scene.fog, 'color'], [scene, 'environmentIntensity'], ...Object.entries(api.sky?.material.uniforms || {}).filter(([k, u]) => k !== 't' && (typeof u.value === 'number' || u.value?.isColor || u.value?.isVector3)).map(([, u]) => [u, 'value']), ...api.lights.flatMap(l => ['color', 'groundColor', 'intensity'].filter(k => k in l).map(k => [l, k]))].filter(Boolean), now = l.map(q => get(...q));
+    if (!J.light) { J.light = now; return work(); } l.forEach((q, i) => put(...q, J.light[i])); work(); l.forEach((q, i) => put(...q, now[i]));
+  }
   const fits = c => { for (const d of [line, 400]) for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { V.set((x + c.projectionMatrix.elements[8]) / c.projectionMatrix.elements[0], (y + c.projectionMatrix.elements[9]) / c.projectionMatrix.elements[5], -1).multiplyScalar(d).applyMatrix4(c.matrixWorld); if (d > 300) V.sub(S.setFromMatrixPosition(c.matrixWorld)).add(U.from.value); V.applyMatrix4(U.to.value); if (Math.abs(V.x) > 1.004 || Math.abs(V.y) > 1.004) return false; } return true; };
   let job = null, shown = 0; // job: the backdrop being drawn
   function start(ahead) { // ahead: in how many pictures it will be half way through its time on show. That is where its eye stands
@@ -125,13 +131,13 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     const r = renderer, J = job, n = J.n++, wide = J.w / STRIPS, s = r.shadowMap.needsUpdate, clear = r.autoClear;
     eye.matrixWorld.copy(J.turn); eye.matrixWorldInverse.copy(J.turn).invert(); eye.near = J.near; eye.far = J.far; const q = eye.projectionMatrix.copy(J.lens).elements; q[0] *= STRIPS; q[8] = 2 * n + 1 - STRIPS; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     J.at.push(new T.Vector3().setFromMatrixPosition(cam.matrixWorld)); // castle and mountains stand round the camera of this moment
-    hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); joints.on = true; r.render(scene, eye); joints.on = false; uncut(); show();
+    hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); joints.on = true; kept(J, () => r.render(scene, eye)); joints.on = false; uncut(); show();
     lay.uniforms.ends.value.set(J.near, J.far); J.to.viewport.set(n * wide, 0, wide, J.h); r.autoClear = false; screen.pass(lay, J.to); r.shadowMap.needsUpdate = s; r.autoClear = clear;
     if (J.n < STRIPS) return; shown = 1 - shown; job = null; U.t.value = J.to.texture; U.to.value.copy(J.whole); U.from.value.copy(J.from); J.at.forEach((v, i) => U.at.value[i].copy(v)); U.axis.value.set(0, 0, -1).transformDirection(J.turn); U.ends.value.set(J.near / NEAR, J.far); plane = J.z; api.drawn++;
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
   const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate) return cast.apply(this, a); const l = [...hidden]; show(); twins(a[0].length === 1 && a[0][0].isDirectionalLight ? a[0][0] : null, () => cast.apply(this, a)); hide(l); };
-  const api = {parts: true /* false: whole crowds, as before (speedtest.js) */, rear: [] /* always behind the line: mountains */, tiles: [] /* big pieces of ground that lie flat: drawn in parts too */, cut(camera, shadows) { throwing.length = 0; if (on) cut('front', field(camera, line3(camera), 1e9), shadows); }, uncut, every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: twice as often */, sky: null, sharp: 1, drawn: 0, get target() { return whole[shown]; }, get on()  { return on; }, stays,
+  const api = {parts: true /* false: whole crowds, as before (speedtest.js) */, rear: [] /* always behind the line: mountains */, tiles: [] /* big pieces of ground that lie flat: drawn in parts too */, cut(camera, shadows) { throwing.length = 0; if (on) cut('front', field(camera, line3(camera), 1e9), shadows); }, uncut, every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: twice as often */, sky: null, lights: [] /* sun and sky light */, sharp: 1, drawn: 0, get target() { return whole[shown]; }, get on()  { return on; }, stays,
     look(camera, metres) { if (cam && cam.far !== full) { cam.far = full; cam.updateProjectionMatrix(); } cam = camera; full = camera.far; on = metres > 0; if (!on) { age = 1e9; job = null; return; } camera.far = camera.position.z + metres; camera.updateProjectionMatrix(); },
     begin(camera) {
       if (!on) return; line = camera.far; since++; age++; const every = api.swift ? Math.min(4, api.every) : api.moonrise ? Math.min(8, api.every) : api.every, moved = z => Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - z) > OVER;
