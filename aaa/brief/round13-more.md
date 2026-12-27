@@ -17,3 +17,4 @@
    Aim: beside today's picture nobody should call yours less natural. People as clear as in round 12.
    You may use two more rounds of pictures for this (six in all). `contrast` prints both places.
 5. Point 4 in more detail, with the sunlit colours of trees, stone, hill, lily pads and water: `repo/aaa/brief/round13-daylight.md`. It replaces the contrast aims of rounds 9 and 10 for rift1 and flood. In plain daylight today's picture is the goal, your work only makes it finer. First boss and forest, then this.
+6. Town by day (day4): Arnaud, 02:00 UTC: "flag/icon i pref astra, otherwise i dont have strong opinion". So the banners and their signs stay exactly as in round 12, in the town and wherever else they hang, also when daylight goes back to today's picture. The rest of the town stays as it is in round 12 too, unless the daylight of point 5 reaches it by itself; then small steps only, people as clear as now.
