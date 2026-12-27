@@ -27,13 +27,19 @@ export function rig(ctx,wrath){
  const blue=add(new T.PointLight(0x9ecfff,0,14));blue.position.set(1,12,-2)
  const edge=add(new T.PointLight(0x86cfff,22,10))
  const crown=[]
+ const key=scene.children.find(o=>o.isPointLight&&Math.abs(o.position.x-1.87)<.001)
+ const wrap=wrath?bank(ctx,11.86,5.6,-.68,8.28,5.96,2,0,.18):null
+ const ends=wrath?[-1,1].map((s,i)=>bank(ctx,4.7+s*4.85,12.37,i?1.12:-2.16,i?5.83:6.2,5.23,2+i,0,.31)):[]
  const mane=[-1,1].map((s,i)=>bank(ctx,4.7+s*4.78,8.62,-10.9,6.6,5.22,4+i,.01,.46))
- const mantle=[-1,1].map((s,i)=>bank(ctx,4.7+s*6.01,6.21,i?-3.93:-4.41,11,9,1+i,0,.18))
+ const mantle=[-1,1].map((s,i)=>bank(ctx,4.7+s*6.01,6.21,i?-3.93:-3.63,11,9,1+i,0,.18))
  mantle.forEach(o=>o.visible=wrath)
  // Give the near banks their own depth so screen-space contact shadows
  // don't project a duplicate of the hidden armour onto the vapour.
- for(const o of [robe,...mantle]){
+ for(const o of [robe,...mantle,...ends,...(wrap?[wrap]:[])]){
   o.material.depthWrite=true
+  if(o!==robe)o.material.fragmentShader=o.material.fragmentShader.replace(
+   'smoothstep(.0,.082,min(p.x,1.-p.x))',
+   'smoothstep(.0,.18,min(p.x,1.-p.x)*(.75+.56*v))')
   o.material.fragmentShader=o.material.fragmentShader.replace('if(alpha<.006)','if(alpha*fade<.016)')
  }
  const sky=stage.sky.material.uniforms
@@ -46,8 +52,8 @@ export function rig(ctx,wrath){
  }
  const palm=bank(ctx,-3,3,-2,4.64,3.42,4,0,.099)
  const aim=V(-6.1,.04,.86)
- const strike=bolt(ctx,[0,0,0],[0,-10,0],.088,54,6)
- const splash=impact(ctx,aim.toArray(),1.42)
+ const strike=bolt(ctx,[0,0,0],[0,-10,0],.079,54,0, false, 6)
+ const splash=impact(ctx,aim.toArray(),1.01)
  const spot=strikeLight(ctx,-6,5,2)
  const gold=impact(ctx,[4.28,6.47,-3.49],1.84)
  const fire=wrath?flight(ctx,[-8.63,1.48,.68],[4.28,6.47,-3.49],5.78,6.46,2.1):null
@@ -72,8 +78,26 @@ export function rig(ctx,wrath){
   for(const [o,v] of banks)o.material.uniforms.sun.value=v*(1-.85*g)
   const target=heart.localToWorld(V(0,0,1.33))
   inner.position.copy(target);inner.intensity=3+15*open+89*win
-  blue.intensity=wrath?2+g*21+f*21:0
-  edge.position.copy(contact).add(V(0,.35,1));edge.intensity=charge*24+f*13
+  if(wrath){
+   // Move the existing warm key out of the rising face and turn the
+   // storm light behind his hairline to separate the silhouette.
+   key.position.set(1.87-g*.72,10.8+g*2.54,-5.47+g*6.04)
+   key.intensity=28+g*29
+   blue.position.set(1+g*5.7,12+g*1.1,-2-g*4.68)
+   blue.intensity=2+g*21+f*8
+   wrap.fade.value=E(g,.02,.78)
+   wrap.position.y=4.87+.116*sin(2*t)
+   wrap.position.x=11.69+.34*sin(t*1.6)
+   wrap.hot.set(.41,.6,.16+charge*.42)
+   wrap.rotation.z=.085+.042*sin(t*1.67)
+   ends.forEach((o,i)=>{
+    o.position.x=i?7.66+.21*sin(t):-.73+.28*sin(t)
+    o.position.y=(i?10.89:12.33)+.26*sin(1.66*t)
+    o.fade.value=g*(i?.84:.54)
+    o.hot.set(i?.31:.62,.58,.19+charge*.37)
+   })
+  }else blue.intensity=0
+  edge.position.copy(contact).add(V(0,.35,1));edge.intensity=charge*17+f*10
   halo.position.y=10+2*g
   halo.scale.set(1+1.35*g,1+.74*g,1)
   halo.hot.set(.24+.54*E(t,1,5),.56,.1+charge*.71)
@@ -128,22 +152,22 @@ export function rig(ctx,wrath){
 function wind(neck){
  const power={value:0}
  neck.traverse(o=>{
-  if(!o.isMesh||! /^(rain silver|foam|cloud blue|gold edge|aged bronze)/.test(o.material.name))return
+  if(!o.isMesh||! /^(rain silver|foam|cloud blue)/.test(o.material.name))return
   const m=o.material=o.material.clone()
   m.customProgramCacheKey=()=>'thunderhair'
   m.onBeforeCompile=s=>{
    s.uniforms.squall=power
    s.vertexShader='uniform float squall; varying float rimStorm;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    float tip=smoothstep(1.69,3.55,abs(position.x));
+    float tip=smoothstep(2.29,4.2,abs(position.x));
     float beard=smoothstep(1.37,3.6,-position.y);
-    transformed.x+=squall*(sign(position.x)*tip*(1.82+.74*sin(position.y*3.+position.x*1.61))+beard*1.11);
-    transformed.y+=squall*(tip*(.21+.16*position.y+.8*sin(position.y*2.+abs(position.x)*1.5))+beard*.22);
-    rimStorm=squall*(.21+tip+.38*beard);
+    transformed.x+=squall*(sign(position.x)*tip*(1.38+.23*sin(position.y*3.+position.x*1.61))+beard*.48);
+    transformed.y+=squall*(tip*(.09+.043*position.y+.28*sin(position.y*2.+abs(position.x)*1.5))+beard*.22);
+    rimStorm=squall*(.06+.36*tip+.045*beard);
    `)
    s.fragmentShader='varying float rimStorm;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     float fres=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-    outgoingLight+=rimStorm*vec3(.06,.68,1.18)*(.065+.78*fres*fres);
+    outgoingLight+=rimStorm*vec3(.37,.54,.79)*(.045+.54*pow(fres,3.));
     #include <opaque_fragment>`)
   }
  })

@@ -31,7 +31,7 @@ function group(add){
  return g
 }
 // Generated once. Supply world space endpoints and animate intensity, then bead breakup.
-export function bolt({rnd,add},start,end,width=.07,seed=1,branches=4,warm=false){
+export function bolt({rnd,add},start,end,width=.07,seed=1,branches=4,warm=false,detail=4){
  const g=group(add),R=rnd(seed)
  function trace(a,b,w,n){
    const ps=[a],l=b.distanceTo(a)
@@ -40,7 +40,7 @@ export function bolt({rnd,add},start,end,width=.07,seed=1,branches=4,warm=false)
     const m=u.clone().lerp(v,.5).addScaledVector(V([R()-.5,(R()-.5)*.51,R()-.5]),u.distanceTo(v)*(i===6?.19:.39))
     split(u,m,i-1);split(m,v,i-1)
    }
-   split(a,b,n?6:4)
+   split(a,b,n?6:detail)
    ribbon(g,ps,w,warm)
    for(let j=0;j<n;j++){
      const x=ps[6+Math.floor((j+R())*49/n)]

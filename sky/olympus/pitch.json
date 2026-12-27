@@ -5,7 +5,7 @@
   "place": "Evening sun pours through the broken castle wall onto a road of warm marble above the clouds. A rose horizon fades into slate blue below a wall of indigo cloud.",
   "liquid": {
     "what": "Ambrosia, the golden drink of the gods.",
-    "does": "It spills over the edge of each terrace and catches a second bolt in its ripples."
+    "does": "It spills over the edge of each terrace and mirrors the bolt in its ripples."
   },
   "twist": "Wait until a monster passes under a small blue cloud. Shoot the cloud and lightning hits everything directly below it. The cloud takes time to grow back.",
   "base": "Let the rams gather at the wall before you fire. In pairs, one archer can hold the gate while the other saves a cloud for the next wave.",
@@ -29,8 +29,8 @@
     {"name": "Last sun", "what": "A gap in the clouds lets narrow shafts of sunlight cross the marble."},
     {"name": "Blue cloud", "what": "A blue glow moves through the folds of a cloud before the bolt falls."},
     {"name": "The gate", "what": "Light from the windows warms the stone and turns the canal below to gold."},
-    {"name": "The throw", "what": "The bolt lights Zeus's brow and casts Sella's shadow across the wet road."},
-    {"name": "The opening", "what": "As the bronze feathers part, the sun in his chest appears again in the canal."}
+    {"name": "The throw", "what": "One bolt runs from Zeus's fingertips to the stone beside Sella and lights the road."},
+    {"name": "The opening", "what": "When the bronze feathers open, the light in his chest catches the tips of his beard."}
   ],
   "phone": "Keep the cloud relief in small shared textures and draw fewer layers behind Zeus. Use one shadow light for the strike and a half-size reflection with fewer ripples.",
   "risk": "In a moving camera the small cloud needs enough open sky to stay clear of the king's arm.",
@@ -39,6 +39,6 @@
     "arrive": "Above the golden canal, two eyes open in the storm.",
     "play": "One arrow bursts the cloud over the first ram.",
     "boss": "A small blue cloud drifts towards the king's hand.",
-    "wrath": "Zeus throws the bolt before his bronze feathers open."
+    "wrath": "One bolt hits the road, then the feathers open."
   }
 }

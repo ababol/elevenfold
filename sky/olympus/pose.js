@@ -16,8 +16,8 @@ export function gesture(joint){
   const torso=joint('torso')
   torso.position.set(-.42*g,3.09*g,1.44*g)
   neck.position.set(-.31*g,-.22*rage+.24*g-.38*throwing,2.24+g*1.59)
-  neck.rotation.set(.272+.085*rage+.112*throwing-.39*hit,-.68-.14*g,.049-.13*rage,'YXZ')
-  joint('jaw').rotation.x=.015*Math.sin(t*2)+.087*draw+.094*hit
+  neck.rotation.set(.272+.06*rage+.027*throwing-.275*hit,-.68+.10*g,.049-.13*rage,'YXZ')
+  joint('jaw').rotation.x=.015*Math.sin(t*2)+.087*draw+.014*hit
   chains.forEach(([upper,lower,hand,digits],index)=>{
    const a=lower.position,b=hand.position
    let elbow,wrist,palm
@@ -51,7 +51,7 @@ export function gesture(joint){
    o.position.set(x+.43*d.x,.11+.169*d.y,1.82-.041*d.x*d.x)
    o.scale.setScalar(1-.99*g)
   })
-  if(whites)whites.emissiveIntensity=2.2+6*g
-  return chains[0][3].localToWorld(V(-.3,-1.69,1.96))
+  if(whites)whites.emissiveIntensity=2.2+1.25*g
+  return chains[0][3].localToWorld(V(.43,-1.77,1.98))
  }
 }
