@@ -26,12 +26,26 @@ export const play={
   const rams=scene.children.filter(g=>g.getObjectByName('ram')).map((g,i)=>({
     g,smoke:echo(c,i),step:trot(g),x:g.position.x,r:contact(c,g.position.x,g.position.z,1.43),shock:bolt(c,57+i,.052,1),pop:burst(c,[g.position.x-.64,1.36+i*.31,.91],253+i)
   }))
-  const pools=rams.map(()=>c.add(new c.T.PointLight(0x43cfff,0,4)))
+  const pools=rams.map(()=>c.add(new c.T.PointLight(0x87ceff,0,4)))
+  const glint={value:0}
+  for(const {g} of rams)g.traverse(o=>{
+    if(!o.isMesh||!/burnished copper|flared bronze/.test(o.material.name))return
+    const m=o.material=o.material.clone()
+    m.customProgramCacheKey=()=>'bellLip'
+    m.onBeforeCompile=s=>{
+      s.uniforms.bell=glint
+      s.fragmentShader='uniform float bell;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+        outgoingLight+=vec3(.39,1.61,3.8)*rim*bell;
+        #include <opaque_fragment>`)
+    }
+  })
   const arrow=stage.shafts[0],bow=stage.actors[0].st
   contact(c,-3.23,.28,.677);contact(c,-5.31,.22,.76);contact(c,.85,-.17,.92)
   stage.tick=t=>{
     const f=(a,b)=>ease(t,a,b),shot=f(1.3,1.72),hit=f(2.94,3.03),power=hit*(1-f(3.12,3.62)),charge=f(1.65,2.97)*(1-f(3.17,4.41))
     sky.set(5-4.2*f(1.77,3.09),6.02,2.44,charge*.67+power*.65)
+    glint.value=power
     key.intensity=power*183+charge*6
     bow.drawn=.16+.84*f(.3,1.2)-.84*f(1.27,1.33)
     arrow.visible=t>1.3
@@ -48,11 +62,11 @@ export const play={
       g.rotation.order='YXZ';g.rotation.z=angle
       r.position.x=x+4.74*(1-ease(t,-.6,3.38))+(.52+i*.14)*ease(s,3.03,4)
       g.position.x=r.position.x+size*Math.sin(angle)
-      g.position.y=(.04+.04*Math.cos(20*t+i))*(1-hit)+k*(1.72-i*.51)+(.988*(1-Math.cos(angle))-.121*roll+.13*bounce)*size
+      g.position.y=(.04+.04*Math.cos(20*t+i))*(1-hit)+k*(1.72-i*.51)+(.988*(1-Math.cos(angle))-.099*roll+.13*bounce)*size
       r.scale.setScalar(1-k*.53)
-      const end=g.localToWorld(V([-.53,1.26,.775])).toArray()
+      const end=g.localToWorld(V([-.61,1.336,.749])).toArray()
       smoke(s,end)
-      pop.mesh.position.set(...end);pools[i].position.set(...end);pools[i].intensity=power*10;shock(p,end,ease(s,2.98,3.08)*(1-ease(s,3.14,3.67)),ease(s,3.16,3.54))
+      pop.mesh.position.set(...end);pools[i].position.set(end[0]+.31,end[1]+.62,end[2]-.65);pools[i].intensity=power*1.41;shock(p,end,ease(s,2.98,3.08)*(1-ease(s,3.14,3.67)),ease(s,3.16,3.54))
       pop(.14+j*.72,ease(s,3.02,3.13)*(1-ease(s,3.2,3.64)))
     })
   }

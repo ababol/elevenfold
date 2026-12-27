@@ -51,7 +51,7 @@ export const wrath={
  at('garden',-13.07,0,-1.49,1.2),at('garden',-4.1,0,-1.87),at('garden',11.24,0,-1.87)],
  people:[sella(hero[0],0,hero[2],[1,-.437])],canals:rain,
  arrows:[{at:high,dir:[1,1,0],s:2.22,trail:0,color:'#ff4914'},{at:hero,dir:[1,.42,0],s:2.01,trail:0}],
- lamps:[lamp(-9,1.31,1.18,3),lamp(3,6.6,2.4,16),lamp(4,1.54,.12,48,'#ff9424',10)],
+ lamps:[lamp(-9,1.31,1.18,3),lamp(3,6.6,2.4,16),lamp(4,1.54,.12,48,'#ffe781',10)],
  async extra(c){
   const sky=await clouds(c,'wrath'),{stage,add,T}=c
   const king=pose(c),{get,root,body,point,grip}=king
@@ -68,7 +68,7 @@ export const wrath={
   stage.tick=seconds=>{
     const t=seconds-4+.59*ease(seconds,8.46,8.98)+1.27*ease(seconds,9.41,10)
     const form=ease(seconds,4.87,6.31)
-    if(pool)pool.intensity=48*form
+    if(pool)pool.intensity=34*form
     melt.z=form
     if(seconds<4.03){
       actor.st.drawn=.16;leap(seconds)
@@ -99,6 +99,7 @@ export const wrath={
     get('shoulder1').rotation.set(.18-.55*draw,.142-.48*draw,-1.11+1.03*draw)
     get('elbow1').rotation.set(.52-.12*draw,-1.33+.67*draw,.53*draw)
     const p=grip(-1),q=grip(1),clasp=point('clasp',[0,0,.112])
+    melt.pin.set(...clasp)
     leap(seconds);bow(p,q,wind,form)
     string(q,p,wind*.87*(1-f(4.01,4.21)))
     strike(p,high,snap,f(4.19,4.61))
@@ -107,7 +108,7 @@ export const wrath={
     sky.set(5.22-10.95*f(3.21,4.19),8.28,4.27,wind*.43+snap*.54)
     light.intensity=229*burn+16*wind
     blue.position.set(p[0],p[1],p[2]+1.54);blue.intensity=wind*26+burn*61
-    heart.position.set(clasp[0],clasp[1],clasp[2]+.83);heart.intensity=14*wake+34*injury
+    heart.position.set(clasp[0],clasp[1],clasp[2]+.83);heart.intensity=3*wake+11*injury
     actor.st.drawn=.16+.84*(f(4.59,5.39)-f(5.44,5.49))
     returning.visible=t>5.47&&t<6.85
     const d=V(clasp).sub(V(hero)).normalize()

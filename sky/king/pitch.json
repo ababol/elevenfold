@@ -61,11 +61,11 @@
     },
     {
       "name": "The fork",
-      "what": "The bolt throws a sharp shadow across wet marble and turns the rams’ horns blue."
+      "what": "The bolt casts a sharp shadow on wet marble and lights the edges of the copper horns blue."
     },
     {
       "name": "Gold rain",
-      "what": "Gold runs down his cloak and falls into its own reflection."
+      "what": "His cloak breaks into drops of gold that shine again in the canal."
     }
   ],
   "phone": "Reuse small cloud textures and draw the reflection at half size. Keep one shadow light, use fewer wing feathers and draw one drop in four.",

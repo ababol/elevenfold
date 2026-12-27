@@ -14,14 +14,25 @@ export function flight(c,king){
   m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{dissolve:phase,banking:glide})
    s.vertexShader='varying vec3 plume;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nplume=position;')
-   s.fragmentShader='varying vec3 plume;uniform float dissolve,banking;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   s.fragmentShader=`varying vec3 plume;uniform float dissolve,banking;
+    float quillHash(vec2 p){
+      vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
+    }
+    float quillNoise(vec2 p){
+      vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+      return mix(mix(quillHash(i),quillHash(i+vec2(1,0)),u.x),mix(quillHash(i+vec2(0,1)),quillHash(i+1.),u.x),u.y);
+    }
+    `+s.fragmentShader.replace('#include <opaque_fragment>',`
     float outer=smoothstep(3.,11.,abs(plume.x));
     float edgeLight=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
     outgoingLight+=outer*(vec3(.21,.36,.48)*(.2+edgeLight)+vec3(1.,.51,.21)*smoothstep(.72,1.,outer)*(.4+edgeLight)*banking);
-    float grain=fract(sin(floor((plume.x+plume.z*.23)*23.)*49.275)*9021.);
-    float fade=dissolve*1.65+.42*outer+.28*grain-.93;
-    if(fade>0.)discard;
-    outgoingLight+=vec3(2.6,1.05,.15)*smoothstep(-.19,0.,fade);
+    if(dissolve>0.){
+      vec2 q=plume.xy+vec2(.48,-.39)*plume.z;
+      float grain=.32*quillNoise(q*2.7)+.4*quillNoise(q*vec2(10.3,8.2))+.28*quillNoise(q*vec2(26.,18.));
+      float fade=dissolve*1.41+.38*outer+.69*(grain-.5)-.763;
+      if(fade>0.)discard;
+      outgoingLight+=vec3(3.21,1.71,.29)*smoothstep(-.156,0.,fade);
+    }
     #include <opaque_fragment>`)
   }
  })
