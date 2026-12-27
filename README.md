@@ -68,6 +68,7 @@ By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight st
 
 - A level switches it on with `export const FINE = true` in its `view/areas.js`, next to `EVENING` (the colours of its moody places) and `gardenMix(x)` (0 to 1: how much of the look a place has by day). A level without it draws exactly as before, with the same programs.
 - `shared.uFine` is how much of it there is now: 0 by day and all through the boss fight, 1 at night and in the moody places, softly in between. At 0 the old picture comes out, point for point. `uEmber` is dusk, `uFrost` snow, `uGarden` the night garden, `uBlood` the red moon.
+- Its pictures are in `tex/evening.png`: three skies and the finish of the surfaces in one file, because a private page holds 512 files.
 - The surfaces are in `mat.js` and `ink.js`, the light and sky in `sky.js`, the last touch in `screen.js`, the flags in `recruit-banners.js` (as dark as before, with folds that move very slightly: Arnaud's words).
 - Phones leave it out when the programs are built, until a real iPhone shows that it has the time. `?look=new` in the address switches it on there; `?speed&look=new` times it.
 

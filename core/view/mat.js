@@ -48,13 +48,11 @@ vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){vec3 w=pow(abs(n)
 export function loadTextures(base = '') {
   const get = async (url) => createImageBitmap(await (await fetch(base + url)).blob(), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
   const layers = (im,slot) => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; slot.value = t; };
-  const extra = !FINE ? [] : [get('tex/finish.png').then(im=>layers(im,shared.uFinish)),
-    ...Object.keys(probes).map(async name=>{
-    // RGBE's exponent is data. Never let a canvas premultiply or interpolate it.
-    const t = new T.Texture(await get('tex/' + name + '.png'));
-    t.flipY = t.generateMipmaps = false; t.minFilter = t.magFilter = T.NearestFilter;
-    t.wrapS = T.RepeatWrapping; t.needsUpdate = true; probes[name].value = t;
-    })];
+  // tex/evening.png holds four pictures in one file: three skies (RGBE, 512 x 256 each: park, sunset, sky), and to their right the finish of the surfaces, 80 wide. Each is cut straight out of the file, because RGBE's
+  // exponent is data: a canvas would multiply it into the colours.
+  const cut = async (...at) => createImageBitmap(await sheet, ...at, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}), sheet = FINE && fetch(base + 'tex/evening.png').then(r => r.blob());
+  const extra = !FINE ? [] : [cut(512, 0, 80, 960).then(im => layers(im, shared.uFinish)), ...Object.entries(probes).map(async ([name, slot]) => {
+    const t = new T.Texture(await (name === 'night' ? get('tex/night.png') /* the title screen has it too */ : cut(0, 256 * ['park', 'sunset', 'sky'].indexOf(name), 512, 256))); t.flipY = t.generateMipmaps = false; t.minFilter = t.magFilter = T.NearestFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; slot.value = t; })];
   return Promise.all([...extra,get('tex/detail.png').then(im=>layers(im,shared.uDetail)),
     get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
 }
