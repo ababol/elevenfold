@@ -24,12 +24,7 @@ export function groundAt(x, z) {
   const pool = weigh('flood', real) * (z > -12 ? 1 - site(real) * smooth(-10.5, -8, z) : 1) * smooth(-1.75, -2.5, z + 0.18 * Math.sin(x * 0.9)) * (1 - smooth(-25, -32, z)), dry = Math.max(-3, hills) * (z < 0 ? 1 : 0) + bank + far + hill(real, z) - (inPassage(real, z, 0) && z < -2 ? 0.14 : 0); return dry + (-1.1 - 0.12 * Math.sin(x * 0.7 + z) - dry) * pool;
 }
 const gardenLight = `
-uniform float uHouse;
 vec3 poolAt(vec2 p){
-  if(uHouse>0.){
-    vec2 d=(p-vec2(uHouse,-5.7))*vec2(.51,.28);
-    return vec3(1.,.345,.066)*exp2(-.43*dot(d,d));
-  }
   float glow=0.;
   if(arN(p.x)>.01){
     ${GLOWS.map(([x,,z,,,reach])=>`{vec2 d=p-vec2(${x.toFixed(2)},${z.toFixed(2)});glow+=exp2(-dot(d,d)*${(20/reach**2).toFixed(3)});}`).join('')}
@@ -101,23 +96,26 @@ export function makeWorld(scene, sky) {
             outgoingLight*=mix(vec3(1.),mix(vec3(1.03,1.,.96),vec3(1.15,1.02,.87),sunlit),snow);
             outgoingLight+=snow*(vec3(.097,.084,.055)*(1.-sunlit)+vec3(.29,.28,.24)*crest*sunlit);
           }
-          outgoingLight+=gc*uSunCol*fleck*.23*(1.-snow)*(1.-arN(pos.x));
-          if(uLocal.x>.01 && uHouse==0.){
+          outgoingLight+=gc*groundSun*fleck*.23*(1.-snow)*(1.-arN(pos.x));
+          if(uLocal.x>.01){
             outgoingLight-=totalSpecular*.12*uEmber;
             outgoingLight*=mix(vec3(1.),vec3(.53,.58,.82),uEmber);
             outgoingLight+=vec3(1.,.58,.22)*(.15+gc)*warmSpill(vW)*uLocal.x*1.85;
           }
-          outgoingLight+=poolAt(pos)*(.071+.86*gc);
+          // Soft skylight reaches the vertical earth and the stone courses.
+          float bankSide=smoothstep(2.15,3.2,pos.y)*smoothstep(.0,.22,-vW.y);
+          outgoingLight+=bankSide*uLocal.x*(.12+gc)*mix(vec3(.123,.077,.083),vec3(.045,.088,.14),uLocal.y);
+          vec3 glow=poolAt(pos);
+          outgoingLight+=glow*(.071+.86*gc);
           outgoingLight*=1.-.24*lane*(1.-snow);
-          if(uHouse==0.){
-            outgoingLight+=(1.-smoothstep(2.2,3.55,pos.y))*(uLocal.x*vec3(.018,.026,.037)+poolAt(pos)*lane*.19);
-          }
+          outgoingLight+=(1.-smoothstep(2.2,3.55,pos.y))*(uLocal.x*vec3(.018,.026,.037)+glow*lane*.19);
           outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),snow*(.82*lane+.47*smoothstep(-.10,-.32,vW.y)));
           outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-snow));
           outgoingLight=mix(original,outgoingLight,uFine);
         }
         #include <opaque_fragment>`);
-      s.fragmentShader=s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunCol;uniform float uFine;'+poolsGLSL).replace('void main()',gardenLight+'\nvoid main()');
+      s.uniforms.groundSun=shared.uSunCol;
+      s.fragmentShader=s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 groundSun;uniform float uFine;'+poolsGLSL).replace('void main()',gardenLight+'\nvoid main()');
     }
   })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; sheet?.use(ground); scene.add(ground);
 

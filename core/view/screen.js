@@ -138,7 +138,7 @@ export class Screen {
   // Seen from the side, everything behind the road steps back a little, so that people and enemies stand out. from = distance of the road, 0 = off
   apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much : 0); L.air.value.copy(now.fog).multiplyScalar(0.62);
     if(!FINE || !shared.uFine.value)return;
-    L.openNight.value=shared.uHouse.value ? 0 : now.night*(1-Math.max(shared.uGarden.value,shared.uFrost.value));
+    L.openNight.value=now.night*(1-Math.max(shared.uGarden.value,shared.uFrost.value));
     L.air.value.lerp(L.scatter.value.copy(now.fog).lerp(now.hemi[0],.48).multiplyScalar(.53),shared.uFine.value);
     const e=camera.matrixWorld.elements;
     L.canopy.value.set(camera.position.x,2/camera.projectionMatrix.elements[0],now.light.x/Math.max(.4,now.light.y),now.forest||0);

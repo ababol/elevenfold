@@ -54,8 +54,8 @@ export class Look {
           metalnessFactor=mix(metalnessFactor,trim,uFine);
           roughnessFactor=mix(roughnessFactor,mix(mix(roughnessFactor,.56,hide),.32,trim),uFine);`}
         }`);
-        Object.assign(s.uniforms,{uFine:shared.uFine,uHouse:shared.uHouse,uEmber:shared.uEmber,uGarden:shared.uGarden,uFrost:shared.uFrost,uLocal:shared.uLocal});
-        s.fragmentShader='uniform float uFine,uHouse,uEmber,uGarden,uFrost; uniform vec2 uLocal;\n'+s.fragmentShader;
+        Object.assign(s.uniforms,{uFine:shared.uFine,uEmber:shared.uEmber,uGarden:shared.uGarden,uFrost:shared.uFrost,uLocal:shared.uLocal});
+        s.fragmentShader='uniform float uFine,uEmber,uGarden,uFrost; uniform vec2 uLocal;\n'+s.fragmentShader;
       }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTone, uRim, uSunLum, uFill, uSoft; uniform vec3 uKey, uRimC;').replace('#include <opaque_fragment>', `{ vec3 W = vec3(.2126, .7152, .0722), A = max(diffuseColor.rgb, vec3(.002)) * RECIPROCAL_PI; float t = uTone * ${amount.toFixed(2)};
       ${FINE ? 't*=1.-.62*uFine;' : ''}// what falls on her, in two clear steps: shade, light, and a little highlight. Its colour stays that of the sun, the moon or the lamp
@@ -71,17 +71,11 @@ export class Look {
       outgoingLight=source;
       float silk=${mat.name==='face'?'0.':'1.'};
       float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-      float cloth=uHouse>0. ? smoothstep(.015,.36,dot(diffuseColor.rgb,W)) : 1.;
-      sheen*=.08+.92*cloth;
       outgoingLight += diffuseColor.rgb * vec3(1.13,1.025,.92) * (uFill*${mat.name==='face'?'1.36':'1.92'}+${mat.name==='foe'?'.11':'.195'}+.11*silk*sheen)+uRimC*sheen*${mat.name==='foe'?'.125':'.095'}; // as the townspeople have it, so her face is never black
       ${mat.name==='face'?`
       // A warm diffuse wrap softens the cheek in a backlit pose.
       outgoingLight=outgoingLight*.86+diffuseColor.rgb*vec3(.385,.259,.175);`:''}
-      if(uHouse>0.){
-        outgoingLight*=vec3(.72,.76,.93);
-        outgoingLight+=vec3(.085,.15,.28)*sheen*smoothstep(-.25,.72,dot(normal,uKey));
-      }
-      outgoingLight+=vec3(.76,.19,.04)*uEmber*sheen; vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.02, .94, edge) * cloth * uRim * ${(.5 * amount).toFixed(3)}; // Preserve dark dyed folds against sunlit walls. Give light cloth
+      outgoingLight+=vec3(.76,.19,.04)*uEmber*sheen; vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.02, .94, edge) * uRim * ${(.5 * amount).toFixed(3)}; // Preserve dark dyed folds against sunlit walls. Give light cloth
       // and faces the stronger sky fill they had in the original garden.
       float keyValue=dot(outgoingLight,W);
       // Keep folds legible against bright snow without darkening skin or metal highlights.

@@ -12,9 +12,8 @@ source, dest = (Path(arg).resolve() for arg in sys.argv[1:])
 if dest.exists() or source in dest.parents:
     raise SystemExit('Choose a new folder outside the source build')
 files = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()}
-# The loader uses neither of these optional views on level one. The gate
-# and eye variants, by contrast, are imported at runtime and must all stay.
-unused = {'view/temporal.js', 'view/nearest.js'}
+# Level one skips nearest.js. The gate and eye variants load at runtime.
+unused = {'view/nearest.js'}
 inline = {'view/level.js': ['mate.js'], 'view/view.js': ['friend.js'],
           'view/siege.js': ['siege/stone-shot.js', 'siege/fire-shot.js']}
 scripts = {f: (source / f).read_text() for f in files if f.endswith('.js') and not f.startswith('vendor/')}

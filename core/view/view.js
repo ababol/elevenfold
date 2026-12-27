@@ -421,9 +421,7 @@ export function resize() { const b = canvas.parentElement, w = b.clientWidth || 
 let night = null, opening = null, arrive = 0;
 export const titleReady = () => OWN.IN_FRONT ? Promise.resolve() : opening ||= (OWN.openTitle || openTitle)({scene, camera, renderer, screen, sun, hemi: sky, sky: sky3, lamps: lights, W, land, water, mixed, still, quality: quality3, light(x, L = 0.1, at = {sun: 0.13, moon: 0}) { focus.set(x, 3, 0); Object.assign(path, at); views.fresh ||= frameNo++ % 6 === 0; light(L); return hourNow; } /* a level's own title: its light at x, in the morning or at another hour (L: 0 day, 1 dusk, 2 night; at: how far sun and moon are on their way) */}).then(n => { night = n; });
 export const titleOn = (event, i) => night?.on(event, i);
-// Begin with a fresh play frame, then a reflection. A variable number of
-// menu frames otherwise changes the age of the mirror and shadow map.
-function endTitle() { if (!night) return; night.end(); if(FINE) screen.turn=screen.turns-1; night = opening = null; for (const o of aside.splice(0)) o.visible = true; views.snap = views.fresh = true; lastTrees = ''; seenAt = 1e9; arrive = window.KEEP ? 0 : 1; }
+function endTitle() { if (!night) return; night.end(); night = opening = null; for (const o of aside.splice(0)) o.visible = true; views.snap = views.fresh = true; lastTrees = ''; seenAt = 1e9; arrive = window.KEEP ? 0 : 1; }
 // What a travel portal shows: a small picture of the place at the other end, really drawn there. Taken when the portal comes on the screen, and again from time to time while you stand near it, so that you see an attack on the wall before you go.
 const LOOKS = {w: PHONE ? 256 : 512, h: PHONE ? 316 : 632, high: 7.2, every: PHONE ? 15 : 4}, looks = {}, other = new T.PerspectiveCamera(20, LOOKS.w / LOOKS.h, 0.5, 900); let lookAge = 0;
 function lookThrough(dt) {
@@ -442,14 +440,16 @@ function lookThrough(dt) {
 }
 let unlit = 0; // phones: hour of the day, haze and lamps move on in every third picture. Each new colour has to go to 20 drawing programs
 export function draw3(dt, showTitle) {
-  dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; titleReady(); night?.draw(dt); return; }
+  dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
-    // Only the last glint at moonrise and the reverse sweep at dawn
-    // need every frame. Elsewhere in the handoff redraw one strip in two.
+    // Four strips make one backdrop. Catch the steep part of the sunset
+    // fade before the warm horizon disappears, then ease back at full night.
     const handoff = FINE && clock.light > 1.50 && clock.light < 2;
-    backdrop.swift = changing3(dt) || (handoff && (clock.part === 'day' || clock.light > 1.87));
-    backdrop.moonrise = handoff && !backdrop.swift;
+    const rapid = handoff && (clock.part === 'day' || (clock.light > 1.75 && clock.light < 1.95));
+    const interval = rapid ? .04 : .12;
+    backdrop.swift = changing3(dt) || (handoff && dt*1.5 >= interval);
+    backdrop.moonrise = handoff && !backdrop.swift && dt*2.5 >= interval;
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
   shared.uTownL.value = X(-edge(-1)); shared.uTownR.value = X(edge(1)); shared.uStage.value = town.stage; shared.uFrom.value = town.from; shared.uSpread.value = X(spreadOf(town));

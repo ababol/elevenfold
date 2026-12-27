@@ -25,7 +25,7 @@ float warmSpill(vec3 p){
   return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
 }`;
 export const probes = {park:{}, sunset:{}, night:{}, sky:{}};
-export const shared = {uFine:{value:0}, uFinish:{value:null}, uHouse:{value:0}, uEmber:{value:0},
+export const shared = {uFine:{value:0}, uFinish:{value:null}, uEmber:{value:0},
   uFrost:{value:0}, uGarden:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)},
   uLocal:{value:new T.Vector2()},
   uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
@@ -91,22 +91,29 @@ export function solid(o = {}) {
       #endif
       vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`); s.vertexShader = WHOLE(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      ${FINE ? poolsGLSL+'uniform float uFine,uHouse;uniform highp sampler2DArray uFinish;\n      ' : ''}precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
+      ${FINE ? poolsGLSL+'uniform float uFine;uniform highp sampler2DArray uFinish;\n      ' : ''}precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
       float ch(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
       float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      int ki=int(vK+.5);gA=KA[ki];gB=KB[ki];vec3 ${FINE ? 'dv;if(uFine<1.){' : ''}dv=tri(uDetail,vP*gA.y*${f(detail)},normalize(vN0),gA.x,gBump);${FINE ? '}' : ''}${FINE ? `
+      int ki=int(vK+.5);gA=KA[ki];gB=KB[ki];vec3 ${FINE ? 'dv;if(uFine<1.){' : ''}dv=tri(uDetail,vP*gA.y*${f(detail)},normalize(vN0),gA.x,gBump);${FINE ? `}
       if(uFine>0.){
-        vec3 slope;
-        vec3 finish=tri(uFinish,vP*gA.y*${f(detail)},normalize(vN0),gA.x,slope);
-        // Broader stone and tile tones under the cool sky. Keep the title material.
-        if(ki==8||ki==16||ki==21||ki==22){
-          finish=vec3(.5);
-          slope=vec3(0.);
-        }else if(uHouse==0. && (ki==3||ki==4||ki==6)){
-          finish=mix(finish,vec3(.5),.31);
-          slope*=.72;
+        vec3 slope=vec3(0.),finish=vec3(.5);
+        // Keep the full-size rock relief on the mushroom cave. The normal
+        // map is already available in the level's ordinary material array.
+        if(ki==8){
+          float cave=arN(vWP.x);
+          if(cave>0.){
+            vec3 stone=tri(uDetail,vP*gA.y*${f(detail)},normalize(vN0),gA.x,slope);
+            finish=mix(finish,stone,cave);
+            slope*=.81*cave;
+          }
+        }else if(ki!=16 && ki!=21 && ki!=22){
+          finish=tri(uFinish,vP*gA.y*${f(detail)},normalize(vN0),gA.x,slope);
+          if(ki==3||ki==4||ki==6){
+            finish=mix(finish,vec3(.5),.31);
+            slope*=.72;
+          }
         }
         if(uFine>=1.){dv=finish;gBump=slope;}
         else{dv=mix(dv,finish,uFine);gBump=mix(gBump,slope,uFine);}
@@ -134,26 +141,6 @@ export function solid(o = {}) {
       if(ki==6)outgoingLight+=diffuseColor.rgb*vec3(.27,.44,.26)*bounce;
       if(ki==3||ki==4||ki==9)outgoingLight+=diffuseColor.rgb*vec3(.44,.357,.22)*bounce;
       float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
-      if(uHouse>0.){
-        float silver=smoothstep(-.2,.88,normal.y-.58*normal.x);
-        outgoingLight+=vec3(.033,.098,.205)*silver*(.12+.78*grazing)*(.12+diffuseColor.g);
-        if(vWP.y<1.6 && vWP.z>-6.){
-          outgoingLight*=mix(vec3(1.),vec3(.5,.71,.83),smoothstep(.16,.59,outgoingLight.g));
-        }
-        if(ki==2||ki==1){
-          // A band of sky reflected across the hammered fire bowl.
-          float skyBand=normal.x+.54-.35*normal.y;
-          outgoingLight+=vec3(.16,.27,.39)*(.12+exp(-51.*skyBand*skyBand)*.85+.68*grazing);
-          outgoingLight+=vec3(.39,.17,.047)*pow(max(0.,normal.x),5.);
-        }
-        vec2 lamp=vWP.xz-vec2(uHouse,-6.);
-        outgoingLight+=vec3(.54,.18,.04)*exp2(-.086*dot(lamp,lamp)-.26*vWP.y*vWP.y)
-          *(.12+diffuseColor.g)*(.12+max(0.,-normal.x));
-        if(vWP.z>1. && vWP.y<1.3){
-          float pool=1.-smoothstep(.6,2.,abs(lamp.x+3.68));
-          outgoingLight+=pool*vec3(.17,.089,.092)*(.28+max(0.,vUp));
-        }
-      }
       if(ki==15){
         outgoingLight-=totalSpecular*.88;
         float soft=smoothstep(.33,1.16,outgoingLight.g);
@@ -167,6 +154,13 @@ export function solid(o = {}) {
         outgoingLight+=soak*diffuseColor.rgb*vec3(.16,.29,.26);
         if(ki==15)outgoingLight+=soak*diffuseColor.rgb*vec3(.20,.25,.16);
         outgoingLight=mix(outgoingLight,vec3(.30,.39,.5),.64*arW(vWP.x));
+        // The large flooded-garden pads are solid meshes, unlike the little shore lilies.
+        if(vWP.z>4.5 && vWP.y<-.46 && uLocal.x>0.){
+          float green=smoothstep(.0,.06,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
+          float value=dot(outgoingLight,vec3(.2,.7,.1));
+          vec3 moonPad=vec3(.002,.009,.017)+value*vec3(.11,.40,.48);
+          outgoingLight=mix(outgoingLight,mix(outgoingLight*vec3(.76,.60,.69),moonPad,uLocal.y),green*uLocal.x);
+        }
       }
       if(diffuseColor.g>diffuseColor.b*1.7 && diffuseColor.g>.75*diffuseColor.r){
         outgoingLight*=mix(vec3(1.),vec3(.46,.56,.52),smoothstep(.36,.96,outgoingLight.g));
@@ -191,7 +185,7 @@ export function solid(o = {}) {
           outgoingLight/=1.+uEmber*max(0.,outgoingLight.b-.11)*4.;
         }
       }
-      if(uHouse==0. && uArea>.5 && vWP.z<2.8 && vWP.y<12.){
+      if(uArea>.5 && vWP.z<2.8 && vWP.y<12.){
         float lit=uLocal.x;
         // A little more air between the road and the long garden wall.
         float farWall=smoothstep(3.,10.,-vWP.z);
@@ -227,6 +221,8 @@ export function solid(o = {}) {
         float fruit=smoothstep(.03,.24,diffuseColor.r-diffuseColor.g);
         outgoingLight+=uLocal.x*(diffuseColor.rgb*(vec3(.115,.19,.235)+fruit*vec3(.50,.29,.12))
           +vec3(.002,.009,.019))*(.68+.54*max(vUp,0.));
+        vec3 cool=mix(vec3(.72,.60,.76),vec3(.38,.54,.88),uLocal.y);
+        outgoingLight*=mix(vec3(1.),cool,uLocal.x*(1.-fruit));
       }
       if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
       if(ki==21||gSnow>.1){
@@ -248,7 +244,7 @@ export function leaves(o = {}) {
       #endif
       vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway)); s.vertexShader = WHOLE(s.vertexShader);
     if(FINE)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',T.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )','texture2D( map, vMapUv, .94*uGarden*uFine )'));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (FINE ? poolsGLSL+'uniform float uFine,uHouse,uGarden;' : '') + 'uniform float uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (FINE ? poolsGLSL+'uniform float uFine,uGarden;' : '') + 'uniform float uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
       .replace('#include <alphatest_fragment>', `{vec2 px=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));diffuseColor.a*=1.+lod*.28;}
       if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}
       #include <alphatest_fragment>
@@ -273,26 +269,6 @@ export function leaves(o = {}) {
       float leafUp=dot(normal,viewMatrix[1].xyz);
       float crown=smoothstep(-.4,.87,leafUp);
       outgoingLight*=mix(vec3(.60,.71,.88),vec3(1.12,1.13,1.035),crown);
-      if(uHouse>0.){
-        outgoingLight*=.73;
-        float silver=smoothstep(.27,.96,leafUp-.38*normal.x);
-        outgoingLight+=vec3(.043,.115,.26)*silver*silver*crown*(.16+1.-abs(normal.z))*(.2+diffuseColor.g);
-        if(vWP.y<1.5 && vWP.z>-6.){
-          // Low foreground tufts have shaded roots and translucent tips.
-          float tip=vWP.z>1.?smoothstep(.18,.37,vWP.y):smoothstep(.49,.81,vWP.y);
-          outgoingLight*=mix(vec3(.12,.36,.33),vec3(.47,.67,.77),tip);
-        }
-        vec2 spill=vWP.xz-vec2(uHouse,-6.);
-        float low=1.-smoothstep(1.18,1.65,vWP.y);
-        float garden=low*(1.-smoothstep(3.,4.7,abs(spill.x)))*smoothstep(-2.,.4,spill.y);
-        float wash=exp2(-.115*dot(spill,spill)-.4*vWP.y*vWP.y);
-        vec3 amber=vec3(.245,.105,.032)*wash*(.23+crown)*(.09+diffuseColor.g*1.45);
-        float green=smoothstep(-.01,.047,diffuseColor.g-diffuseColor.b);
-        vec3 pigment=mix(vec3(.127,.045,.138),vec3(.004,.064,.021),green);
-        outgoingLight+=mix(amber,pigment*(.28+crown)*(.24+wash)+amber*.16,garden);
-        float bank=smoothstep(1.2,2.,vWP.z)*(1.-smoothstep(1.,2.,abs(spill.x+3.73)));
-        outgoingLight+=bank*low*vec3(.18,.16,.022)*smoothstep(.0,.38,vWP.y);
-      }
       outgoingLight+=scatter*crown*crown*vec3(.29,.215,.08);
       // Ground cover and crown occlusion share the same forest boundary.
       float wood=arG(vWP.x);
@@ -305,15 +281,18 @@ export function leaves(o = {}) {
         outgoingLight=base+scatter*thin*.30;
         if(vWP.y<-.46){
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.78,1.2,.82)+vec3(.008,.054,.037),blue);
+          // Sky in the waxy pads. Preserve the flowers and the frozen canal.
           float blossom=smoothstep(.12,.48,diffuseColor.b-diffuseColor.g);
+          vec3 pad=outgoingLight*vec3(.64,.60,.59)+vec3(.002,.006,.012);
+          vec3 moonPad=vec3(.003,.012,.020)+dot(outgoingLight,vec3(.2,.7,.1))*vec3(.05,.18,.22);
+          outgoingLight=mix(outgoingLight,mix(pad,moonPad,uLocal.y),uLocal.x*(1.-blossom));
           outgoingLight+=blossom*vec3(.15,.128,.21);
           outgoingLight=mix(outgoingLight,vec3(.28,.45,.57)+diffuseColor.rgb*.32,ice*.83);
         }
-      }else if(uHouse==0.){
+      }else{
         // Keep the painted variation within each tuft. Avoid grazing highlights
         // on individual leaf cards, whose normals turn abruptly at their seams.
         float high=smoothstep(.6,5.5,vWP.y);
-        float facing=smoothstep(-.8,1.,leafUp*.55-normal.x*.46);
         float green=smoothstep(-.013,.028,diffuseColor.g-max(diffuseColor.r*.9,diffuseColor.b));
         vec3 pigment=diffuseColor.rgb;
         if(uGarden>0.){
@@ -322,12 +301,19 @@ export function leaves(o = {}) {
           outgoingLight=mix(outgoingLight,cool,uGarden*.55);
         }
         if(uLocal.x>0.){
-          vec3 moon=vec3(.002,.007,.013)+pigment*vec3(.06,.13,.11);
-          vec3 shade=(base-totalSpecular)*vec3(.43,.58,.64)+moon;
-          shade+=pigment*mix(vec3(.32,.23,.38),vec3(.075,.11,.08),green);
-          shade+=vec3(.126,.055,.021)*facing*facing*high;
-          outgoingLight=mix(outgoingLight,shade,uEmber);
-          outgoingLight+=uLocal.x*(moon*(.65+.32*crown)+vec3(.23,.115,.033)*warmSpill(vWP)*(.15+pigment));
+          // Only the sun-facing tops receive orange. Use broad diffuse
+          // lighting in the hollows, losing red as the moon takes over.
+          float dark=smoothstep(.22,.96,uLocal.y);
+          vec3 light=base-totalSpecular;
+          vec3 shade=light*vec3(.46,.51,.51)+pigment*vec3(.16,.19,.104)+vec3(.010,.009,.017);
+          float sunward=smoothstep(-.25,.84,dot(normal,sv)+.23*leafUp);
+          shade+=vec3(.062,.025,.009)*sunward*sunward*high;
+          vec3 moon=light*vec3(.38,.49,.68)+pigment*vec3(.032,.077,.105)+vec3(.002,.007,.015);
+          moon+=vec3(.004,.012,.022)*crown*high;
+          vec3 twilight=mix(shade,moon,dark);
+          outgoingLight=mix(outgoingLight,twilight,green*uLocal.x);
+          outgoingLight+=uLocal.x*(vec3(.23,.115,.033)*warmSpill(vWP)*(.15+pigment));
+          outgoingLight+=uLocal.x*(1.-green)*pigment*vec3(.21,.12,.19);
         }
       }
       outgoingLight=mix(base+diffuseColor.rgb*vec3(1.,1.02,.5)*uSunCol*thin*.30,outgoingLight,uFine);
