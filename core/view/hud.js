@@ -16,7 +16,7 @@ function arrow(x, y, on) { g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = UI.dar
 // Only while you stand at something you can use: the key and its price. Gear also says what it does, in one line.
 function prompt() {
   if (p.down) return; const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? standAt(s.x)) - 58, 0); if (!q) return;
-  const words = s.bag ? LOOT[s.bag.slot][s.bag.i][1] : ''; g.font = `800 11px ${FONT}`; const w = 15 + (words ? g.measureText(words).width + 6 : 0), x = clamp(q[0], w / 2 + 10, W - w / 2 - 10) - w / 2, y = q[1];
+  const words = s.bag ? LOOT[s.bag.slot][s.bag.i][1] : s.tell || ''; g.font = `800 11px ${FONT}`; const w = 15 + (words ? g.measureText(words).width + 6 : 0), x = clamp(q[0], w / 2 + 10, W - w / 2 - 10) - w / 2, y = q[1];
   round(x, y - 11.5, 15, 15, 3, UI.ivory), text(useKey(), x + 7.5, y, 11, 'center', '#14363a', false);
   if (words) text(words, x + 21, y, 11);
 }
@@ -62,6 +62,11 @@ function guided() {
 function travel() { const v = tripVeil(); if (v > 0) { g.fillStyle = `rgba(255,246,218,${v})`; g.fillRect(0, 0, W, HIGH); } }
 // A heart above the priest while you are hurt; close to them the price takes its place.
 function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (q) badge(...q, 'heart', false, 1.2); }
+// The musician (rules/band.js): one line above them once they are free. The last one says what they did while she stands near.
+function musician() {
+  if (!mate || !/^(play|ending)$/.test(state)) return; const free = mate.free, [words, a] = free !== null ? [`${window.band.says(LEVEL.traitor ? 'sing' : 'play')} again`, clamp(Math.min((free - 0.3) * 3, (4.4 - free) * 1.5), 0, 1)] : LEVEL.traitor && Math.abs(p.x - mate.x) < 130 ? [LEVEL.traitor, clamp((mate.said || 0) * 2, 0, 1)] : ['', 0];
+  const q = a > 0 && at(mate.x, standAt(mate.x) - 86, -1.35); if (!q) return; g.globalAlpha = a; g.font = `800 12px ${FONT}`; const w = g.measureText(words).width / 2; text(words, clamp(q[0], w + 10, W - w - 10), clamp(q[1], 60, HIGH - 40), 12, 'center', free === null ? '#dfe6ff' : '#ffe9b0'); g.globalAlpha = 1;
+}
 // Above an open portal: the Eye breaks it (Arnaud, 2026-12-25). The cross goes once the Eye is near enough, on a wall that stands. Below the icon, the life of the portal once it is hurt: one part for each beam.
 function portals() {
   for (const r of rifts) { if (!r.open || Math.abs(r.x - p.x) > 460) continue; const q = at(r.x, floorAt(r.x) - 176, -1); if (!q) continue; const x = q[0], y = clamp(q[1], 62, HIGH - 60); badge(x, y, 'eye', !orbSees(r.x), 1.35); if (r.hp < r.max) lifeBar(x, y + 22, 56, 4.5, r.max, r.hp / r.max, r.hp / r.max); }
@@ -170,5 +175,5 @@ export function drawHud(show) {
   priceSigns.length = 0;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); if (!show) return; g.setTransform(k, 0, 0, k, 0, 0);
   if (OWN.hud?.(pen, {round, text, UI, FONT, clamp})) return; if (state === 'ending') { if (LEVEL.leaving && ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text(LEVEL.leaving[0], 44, 160, 24); text(LEVEL.leaving[1], 44, 184, 15); g.globalAlpha = 1; } return; }
-  if (state === 'won') return; if (!oneScreen()) wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); enemyLives(); bossLife(); } if (oneScreen()) { two.show(1); prompt(); two.show(0); } prompt(); corners(); if (two.on) friend(); newDay();
+  if (state === 'won') return; if (!oneScreen()) wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); musician(); enemyLives(); bossLife(); } if (oneScreen()) { two.show(1); prompt(); two.show(0); } prompt(); corners(); if (two.on) friend(); newDay();
 }

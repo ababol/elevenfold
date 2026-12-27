@@ -20,7 +20,7 @@ function forget() { if (/^#came-/.test(location.hash)) try { history.replaceStat
 byId('next').addEventListener('click', () => { const t = save.total(); byId('next').href = `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
 function won() {
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
-  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
+  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
 }
 window.won = won;
 function play(how) { // how: 'anew' when the player gives the saved game up
@@ -73,11 +73,20 @@ addEventListener('pointerdown', () => intro.skip());
 // The pause screen says what to do now, and how far the road to the castle is built (goal/goal.js).
 const openPause = () => { goal?.show({say: goalLine(), walls: town.walls.filter(w => w.hp > 0).length, of: LINES.length, boss: gate ? 'beaten' : awake() ? 'awake' : 'asleep'}); menu.open('pause'); };
 function mixMusic() {
-  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state), playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore';
+  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state) && !solo, playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore';
   if (on && playing !== played) { if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
   for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume : 0, audio.currentTime, on ? 0.9 : 0.4);
 }
 
+// The freed musician (rules/band.js) plays: alone, then with everybody who is free. The level's song waits meanwhile.
+let solo = null, soloFile = null; const FREED = `music/freed-${String(LEVEL.number).padStart(2, '0')}.mp3`;
+function hearBand() {
+  if (!mate) { if (solo) { solo.gain.gain.setTargetAtTime(0, audio.currentTime, 0.3); solo.source?.stop(audio.currentTime + 1.5); solo = null; } return; }
+  if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
+  if (mate.free !== null) window.band.keep(); if (solo) { solo.gain.gain.setTargetAtTime(soundOn && !menu.mode && /play|ending|won/.test(state) ? 0.6 : 0, audio.currentTime, 0.1); return; }
+  if (mate.free === null || mate.free > 1.5 || !audio) return; const me = solo = {gain: audio.createGain()}; me.gain.connect(audio.destination); mixMusic();
+  soloFile.then(b => { if (!b || solo !== me) { if (solo === me) solo = null; return; } const s = me.source = audio.createBufferSource(); s.buffer = b; s.connect(me.gain); s.onended = () => { me.gain.disconnect(); if (solo === me) solo = null; }; s.start(); if (window.KEEP) (window.heard ||= {})[FREED] = 1; });
+}
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
 const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
@@ -134,7 +143,7 @@ function frame(t) {
   requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (window.cap && t - last < 1000 / window.cap - 6) return; const begun = performance.now(); window.painted++;
   const dt = (t - last) / 1000; last = t; owed = Math.min(owed + dt, 0.1);
   if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
-  if (!coop.on) save.tick(dt); hear(dt);
+  if (!coop.on) save.tick(dt); hear(dt); hearBand();
   if (!intro.on) follow(dt); // before the drawing: a finer or simpler picture changes the canvas, and a canvas that changes its size is empty until it is drawn
   draw3(dt, menu.mode === 'title'); drawHud(menu.mode !== 'title' && !intro.on); if (menu.mode !== 'title') { drawElf(elf()); intro.draw(pen); } byId('hud').style.opacity = 1 - (views.white || 0);
   if (++ticks % 15 === 0) mixMusic();

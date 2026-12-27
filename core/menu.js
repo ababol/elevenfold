@@ -10,7 +10,8 @@ const COMMANDS = [
   {keys: ['KeyC'], does: 'Change the camera'},
   {keys: ['Escape'], does: 'Pause'},
 ];
-const MENU_MUSIC = {file: 'music/menu.mp3', loop: 128, volume: 0.55}; // loop: length in seconds of its 48 bars
+// The menu song grows with the band (rules/band.js): once alone, then with every musician who is free. All versions have the same notes at the same places. loop: length in seconds of the 48 bars; joins: seconds in which a new musician fades in
+const MENU_MUSIC = {file: n => n ? `music/band-${String(n).padStart(2, '0')}.mp3` : 'music/menu.mp3', loop: 128, volume: 0.55, joins: 2.5}, musicians = () => window.band?.joined().length || 0;
 
 export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
   const stop = new AbortController(), opt = {signal: stop.signal};
@@ -33,19 +34,24 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   /* ---------- music and sounds ---------- */
-  let audio, music, buffer, wanted = false, sleep, since = 0;
+  let audio, music, playing = null, wanted = false, sleep, since = 0; // playing: {n: with how many musicians, source, gain}
   // Where the song is, in beats: 90 a minute, 4 to a bar, 48 bars. null while it can't be heard. Sella plays along with it on the title screen.
-  window.menuBeat = () => audio && buffer && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % buffer.loopEnd * 1.5 : null;
-  const file = fetch(MENU_MUSIC.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
-  file.catch(e => console.error('Menu music did not load', e));
+  window.menuBeat = () => audio && playing && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % playing.source.loopEnd * 1.5 : null;
+  const load = n => { const f = {n, data: fetch(MENU_MUSIC.file(n)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })}; f.data.catch(e => console.error('Menu music did not load', e)); return f; };
+  let file = load(musicians());
   function setUp() {
     if (audio) return;
     audio = new (window.AudioContext || window.webkitAudioContext)();
-    music = audio.createGain(); music.gain.value = 0; music.connect(audio.destination);
-    file.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
-      if (!audio || !b) return; // the menu was closed for good meanwhile
-      buffer = audio.createBufferSource(); buffer.buffer = b; buffer.loop = true; buffer.loopEnd = Math.min(MENU_MUSIC.loop, b.duration);
-      buffer.connect(music); buffer.start(); since = audio.currentTime; mix();
+    music = audio.createGain(); music.gain.value = 0; music.connect(audio.destination); sing();
+  }
+  // Starts the song, or lets a new musician join: the fuller song goes on at the very place where the other one is, and takes over.
+  function sing() {
+    const f = file, was = playing; if (!audio || was?.n === f.n) return;
+    f.data.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
+      if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
+      const source = audio.createBufferSource(), gain = audio.createGain(), now = audio.currentTime, t = now + MENU_MUSIC.joins; source.buffer = b; source.loop = true; source.loopEnd = Math.min(MENU_MUSIC.loop, b.duration); source.connect(gain).connect(music);
+      if (was) { gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, t); was.gain.gain.setValueAtTime(1, now); was.gain.gain.linearRampToValueAtTime(0, t); was.source.stop(t); was.source.onended = () => was.gain.disconnect(); } else since = now;
+      source.start(now, was ? (now - since) % source.loopEnd : 0); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); f.data = Promise.resolve(null); mix();
     }).catch(e => console.error('Menu music did not start', e));
   }
   // Fades the music in with the menu and out with the game. It picks up where it left off.
@@ -151,7 +157,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
     open(next) {
       mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; refresh(); if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
-      wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
+      if (musicians() !== file.n) { file = load(musicians()); sing(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
