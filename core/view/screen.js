@@ -42,7 +42,7 @@ export class Screen {
           ray*=.143*sunUV.z*exp(-dot(dir,dir)*3.7);
         }`}
         gl_FragColor=vec4(clamp(1.-sum*${PHONE?'.43':'.36'},0.,1.),ray,0.,1.);}`, {sunUV, depth: {value: null}, px: {value: new T.Vector2()}, cam: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}});
-    this.last = pass(`uniform sampler2D t,depth,b1,b2,ao;uniform vec2 px,apx;uniform float daylight;uniform float near,far,white,sat,exposure,shade,rest;uniform vec3 tint,air,scatter,altitude;uniform vec4 canopy;uniform vec2 apart_;
+    this.last = pass(`uniform sampler2D t,depth,b1,b2,ao;uniform vec2 px,apx;uniform float daylight,spring;uniform float near,far,white,sat,exposure,shade,rest;uniform vec3 tint,air,scatter,altitude;uniform vec4 canopy;uniform vec2 apart_;
       float lin(float z){z=z*2.-1.;return 2.*near*far/(far+near-z*(far-near));}
       vec3 film(vec3 c){
         // Compress peak luminance as a unit so the shoulder preserves flower colours.
@@ -56,7 +56,7 @@ export class Screen {
         c+=clamp((c-crossMean)*.23,-c*.18,c*.22);`}
         float sceneZ=texture2D(depth,v).r;float d=lin(sceneZ);
         if(shade>0.){float s=0.,w=0.;for(int i=0;i<${PHONE?2:4};i++){vec2 o=${PHONE?'vec2(0.,float(i)-.5)*apx':'(vec2(i%2,i/2)-.5)*apx*1.32'};float e=lin(texture2D(depth,v+o).r),k=1./(1.+abs(e-d)*8.);s+=texture2D(ao,v+o).r*k;w+=k;}s/=w;c*=mix(vec3(1.),mix(vec3(.055,.078,.15),vec3(1.),s),shade);}
-        if(apart_.y>0.&&(rest<.5||sceneZ<.99999)){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y;float elevation=altitude.x+d*(altitude.y+altitude.z*(v.y-.5));
+        if(apart_.y>0.&&(rest<.5||sceneZ<.99999)){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d-3.*canopy.w)*smoothstep(500.,120.,d)*apart_.y;float elevation=altitude.x+d*(altitude.y+altitude.z*(v.y-.5));
           float pool=1.-smoothstep(1.,18.,elevation);
           float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
           float extinction=k*.13+mass*(.22+pool*.45);
@@ -71,22 +71,29 @@ export class Screen {
           float x=canopy.x+(v.x-.5)*canopy.y*plane-y*canopy.z;
           float gap=sin(x*.89)+.53*sin(x*2.15+.3)+.23*sin(x*4.85+.22*y);
           float ray=smoothstep(.12,1.75,gap)*canopy.w*smoothstep(1.2,3.8,y)
-                   *smoothstep(apart_.x+2.,apart_.x+6.,d);
-          c+=scatter*vec3(.334,.242,.112)*ray;
+                   *smoothstep(apart_.x+5.,apart_.x+9.,d);
+          c+=scatter*vec3(.19,.132,.052)*ray;
         }
         // Keep glow off the playing plane, including dark outlines.
         float bloom=apart_.x>0.?smoothstep(apart_.x+4.,apart_.x+8.,d):.65;
         c+=bloom*(texture2D(b1,v).rgb*${PHONE?'.055':'.144'}+texture2D(b2,v).rgb*${PHONE?'.19':'.16'});c*=tint*exposure;c=film(c);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,sat+.06*daylight),0.);
+        // Let spring mist settle behind the boss and the fighting lane.
+        if(spring>0. && apart_.x>0.){
+          // Preserve unlit recesses and the sky above the dome.
+          float mist=spring*smoothstep(apart_.x+4.,apart_.x+9.,d);
+          float veil=smoothstep(.02,.16,l)*(1.-smoothstep(.59,.86,l));
+          c=mix(c,.65*c+vec3(.07*l+.065*veil),mist*veil);
+        }
         // Preserve dark chroma and lift the centre of the playing lane.
         c*=.93+.16*smoothstep(.04,.44,l);
         vec2 q=v-vec2(.5,.46);c*=1.048-dot(q,q)*.49;c=mix(c,vec3(1.,.97,.88),white);
         c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
         gl_FragColor=vec4(c,1.);}`,
-      {daylight:{value:0},canopy,sunUV,scatter,altitude,t: {value: null}, depth: {value: null}, b1: {value: null}, b2: {value: null}, ao: {value: null}, px: {value: new T.Vector2()}, apx: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}, white: {value: 0}, rest: {value: 0} /* 1: the far land comes from view/backdrop.js, which has done this already */, sat: {value: 1.06}, exposure: {value: 1}, shade: {value: 1}, tint: {value: new T.Color(1, 1, 1)}, air: {value: new T.Color(1, 1, 1)}, apart_: {value: new T.Vector2()}});
+      {spring:{value:0},daylight:{value:0},canopy,sunUV,scatter,altitude,t: {value: null}, depth: {value: null}, b1: {value: null}, b2: {value: null}, ao: {value: null}, px: {value: new T.Vector2()}, apx: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}, white: {value: 0}, rest: {value: 0} /* 1: the far land comes from view/backdrop.js, which has done this already */, sat: {value: 1.06}, exposure: {value: 1}, shade: {value: 1}, tint: {value: new T.Color(1, 1, 1)}, air: {value: new T.Color(1, 1, 1)}, apart_: {value: new T.Vector2()}});
     this.occ = new T.WebGLRenderTarget(4, 4, {depthBuffer: false}); this.exposure = 1; this.shade = 0.8; this.turns = PHONE ? 6 : 4; this.turn = 0; this.fresh = true; // Desktop staggers shadows only. Phone alternates shadows with the mirror.neither. backdrop: view/backdrop.js. fresh: both in the next one
   }
   // Seen from the side, everything behind the road steps back a little, so that people and enemies stand out. from = distance of the road, 0 = off
-  apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much * (1 - .61 * (now.clearing || 0)) : 0); L.daylight.value=now.day||0; L.air.value.copy(now.fog).lerp(now.hemi[0],.48*(1.-L.daylight.value)).multiplyScalar(.53+.09*L.daylight.value);
+  apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much * (1 - .61 * (now.clearing || 0)) : 0); L.daylight.value=now.day||0; L.spring.value=now.spring||0; L.air.value.copy(now.fog).lerp(now.hemi[0],.48*(1.-L.daylight.value)).multiplyScalar(.53+.09*L.daylight.value);
     const e=camera.matrixWorld.elements;
     L.canopy.value.set(camera.position.x,2/camera.projectionMatrix.elements[0],now.light.x/Math.max(.4,now.light.y),now.forest||0);
     L.altitude.value.set(camera.position.y,-e[9],2*e[5]/camera.projectionMatrix.elements[5]);

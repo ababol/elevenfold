@@ -35,7 +35,7 @@ function lantern(T,opening) {
     s.vertexShader='varying vec3 stepPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstepPos=position;')
     s.fragmentShader='varying vec3 stepPos;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       float lit=exp(-.79*stepPos.x*stepPos.x)*smoothstep(1.4,1.9,stepPos.z);
-      outgoingLight+=vec3(.93,.405,.084)*lit*(.14+.62*stepPos.y+.45*abs(normal.y));
+      outgoingLight+=vec3(1.05,.56,.14)*lit*(.14+.62*stepPos.y+.45*abs(normal.y));
       #include <opaque_fragment>`)
   }
   lathe([[2.56,-.1],[2.56,.135],[2.52,.16],[2.31,.16],[2.31,.28],[2.27,.31],[2.08,.31],[2.08,.43],[2.03,.46],[1.96,.46]],stone)
@@ -86,12 +86,12 @@ function lantern(T,opening) {
         float k=exp(-angle*angle*1.58);
         float centre=exp(-2.2*angle*angle-1.6*(y-.74)*(y-.74));
         vec3 glow=mix(vec3(.29,.084,.028),vec3(1.02,.405,.071),k*.61+.39*n);
-        glow+=vec3(1.7,1.,.34)*centre;
+        glow+=vec3(1.86,1.56,.63)*centre;
         glow*=.73+.41*n;
         if(y>1.92){
           float t=atan((y-2.)/1.53,length(p.xz)*.5)*3.2;
           bars=max(line(fract(u+.5)-.5,.034),line(fract(t+.5)-.5,.046));
-          glow=mix(vec3(.81,.324,.08),vec3(.038,.085,.177),smoothstep(1.83,3.27,y+.45*n-.19));
+          glow=mix(vec3(.611,.271,.082),vec3(.032,.068,.129),smoothstep(1.95,3.06,y+.28*n-.12));
           glow*=.38+.53*k+.38*hash(vec2(floor(u),floor(t)));
           glow+=vec3(.07,.105,.15)*smoothstep(2.8,3.52,y)*n;
         }
@@ -139,9 +139,9 @@ function lantern(T,opening) {
         // inside the thickness of each pane.
         float bevel=exp(-92.*abs(.337-r))+exp(-110.*abs(x-.022));
         float gleam=pow(abs(sin(angle)),5.);
-        glow*=vec3(1.13,.91,.72);
+        glow*=vec3(1.12,1.08,.82);
         glow+=vec3(.48,.215,.042)*bevel*(1.-opening);
-        glow+=vec3(.10,.31,.64)*(gleam*.76+.74*smoothstep(2.56,3.54,y))*(.47+n);
+        glow+=vec3(.19,.109,.029)*gleam*(1.-smoothstep(2.,2.8,y))+vec3(.10,.31,.64)*(.39*smoothstep(3.17,3.54,y))*(.47+n);
         vec3 iron=mix(vec3(.012,.019,.045),vec3(.068,.031,.007),k);
         iron+=vec3(.28,.11,.015)*smoothstep(.76,1.,n)*(1.-opening);
         gl_FragColor=vec4(mix(glow,iron,max(b,bars)),1.);
@@ -359,6 +359,8 @@ export async function setup(c){
       vec2 d=lawnXZ-vec2(uHouse,-5.2);
       float gold=exp2(-.14*dot(d,d));
       float rush=smoothstep(2.86,3.12,lawnXZ.y);
+      float bankLight=1.-smoothstep(1.,2.63,abs(d.x+3.6));
+      outgoingLight+=bankLight*smoothstep(1.,2.4,lawnXZ.y)*vec3(.135,.145,.041)*vT;
       outgoingLight+=rush*tip*(vec3(.067,.181,.235)+vec3(.72,.31,.047)*exp(-.51*(d.x+3.6)*(d.x+3.6)));
       outgoingLight+=tip*(vec3(.018,.07,.155)*(.15+vG.g)+vec3(.94,.39,.066)*gold);
       #include <opaque_fragment>`)
@@ -375,9 +377,12 @@ export async function setup(c){
       // Radiance falls off along the path and picks out the damp edge.
       vec2 path=vW.xz-vec2(uHouse,-5.7);
       float ray=path.x+.42*path.y;
-      float lit=exp(-.69*ray*ray-.18*max(0.,path.y));
+      float lit=exp(-.42*ray*ray-.212*max(0.,path.y));
       float rib=abs(fract(ray*1.04+.5)-.5);
-      outgoingLight+=vec3(.81,.298,.05)*lit*(.42+.58*smoothstep(.02,.135,rib))*(.54+.7*gc);
+      // Broaden the pool toward the steps without changing the shadow beyond Sella.
+      vec3 spill=vec3(.81,.298,.05)*exp(-.69*ray*ray-.18*max(0.,path.y))*(.42+.58*smoothstep(.02,.135,rib));
+      vec3 lantern=vec3(.616,.312,.035)*lit*(.82+.18*smoothstep(.02,.135,rib));
+      outgoingLight+=mix(spill,lantern,smoothstep(-5.95,-4.72,path.x))*(.54+.7*gc);
       float wetBank=smoothstep(2.69,3.15,vW.z);
       outgoingLight*=mix(vec3(1.),vec3(.37,.57,.72),wetBank);
       outgoingLight+=wetBank*vec3(.018,.051,.098)*smoothstep(.32,.84,vn(vec2(vW.x*6.,vW.z*9.-vW.y*17.)));
@@ -438,7 +443,10 @@ export async function setup(c){
         c*=vec3(.8,.85,.96);
         c*=1.-.44*smoothstep(.33,1.23,refl.g)*(1.-facet);
         c+=vec3(.015,.031,.067)*(1.-smoothstep(3.1,3.8,vW.z))*(.12+vn(p*2.7+.065*t));
-        c+=vec3(1.,.43,.074)*pools.x*(.034+.47*facet);
+        c+=vec3(1.,.603,.151)*pools.x*(.035+1.38*facet);
+        // Amber facets scatter through the blue surface below the lantern.
+        c*=1.-vec3(.16,.27,.68)*pools.x*(1.-.5*facet);
+        c.r+=.107*pools.x*refl.r;
         c+=vec3(.64,.82,1.)*pools.y*(.007+.133*facet);
         c+=vec3(1.,.61,.24)*pools.z*(.009+.14*facet);
         gl_FragColor=vec4(c,1.);`)

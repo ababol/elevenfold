@@ -118,7 +118,7 @@ export function solid(o = {}) {
       #endif
       vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uDay,uHouse,uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${poolsGLSL}${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
+      precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uDay,uHouse,uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol,uSunDir;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${poolsGLSL}${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
       float ch(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5);}
       float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
@@ -169,6 +169,10 @@ export function solid(o = {}) {
         vec2 lamp=vWP.xz-vec2(uHouse,-6.);
         outgoingLight+=vec3(.54,.18,.04)*exp2(-.086*dot(lamp,lamp)-.26*vWP.y*vWP.y)
           *(.12+diffuseColor.g)*(.12+max(0.,-normal.x));
+        if(vWP.z>1. && vWP.y<1.3){
+          float pool=1.-smoothstep(.6,2.,abs(lamp.x+3.68));
+          outgoingLight+=pool*vec3(.17,.089,.092)*(.28+max(0.,vUp));
+        }
       }
       if(ki==15){
         outgoingLight-=totalSpecular*.88;
@@ -275,6 +279,22 @@ export function solid(o = {}) {
       // The glasshouse has its own material set and receives no garden-wall light.
       ${tag==='own' ? `
       if(vWP.z<2.8 && vWP.y>-.05){
+        // The tall panes admit a second, front-facing path to the sun.
+        float windowLight=(uDay+uLocal.z)*arF(vWP.x+10.)*(1.-smoothstep(106.,110.,vWP.x));
+        if(windowLight>0.){
+          vec3 beamDir=normalize(mat3(viewMatrix)*vec3(uSunDir.x,.62,.82));
+          float facing=smoothstep(.22,.91,dot(normal,beamDir));
+          if(ki==15){
+            float fruit=smoothstep(.02,.24,diffuseColor.r-diffuseColor.g);
+            vec3 sunlit=mix(vec3(.402,.39,.118)+uClearing*vec3(.401,.40,.17),vec3(.67,.245,.008),fruit);
+            outgoingLight=mix(outgoingLight,outgoingLight*vec3(.53,.61,.41)*(1.-.68*uClearing)+sunlit*smoothstep(.16+.13*uClearing,.96,facing),windowLight);
+          }
+          if(ki==7)outgoingLight*=1.+windowLight*(vec3(1.47,1.14,.75)*facing-.52);
+          if(ki==20||ki==19){
+            float sky=smoothstep(.03,.33,reflectedLight.directDiffuse.g);
+            outgoingLight*=1.+windowLight*(vec3(1.19,.99,.54)*sky-.42);
+          }
+        }
         if(ki<=4||ki==19||ki==20){
           float beam=smoothstep(.035,.38,outgoingLight.g);
           outgoingLight+=uClearing*vec3(.153,.132,.075)*beam + uClearing*vec3(.028,.039,.036)*(1.-beam);
@@ -342,7 +362,15 @@ export function leaves(o = {}) {
           outgoingLight*=mix(vec3(.12,.36,.33),vec3(.47,.67,.77),tip);
         }
         vec2 spill=vWP.xz-vec2(uHouse,-6.);
-        outgoingLight+=vec3(.245,.105,.032)*exp2(-.115*dot(spill,spill)-.4*vWP.y*vWP.y)*(.23+crown)*(.09+diffuseColor.g*1.45);
+        float low=1.-smoothstep(1.18,1.65,vWP.y);
+        float garden=low*(1.-smoothstep(3.,4.7,abs(spill.x)))*smoothstep(-2.,.4,spill.y);
+        float wash=exp2(-.115*dot(spill,spill)-.4*vWP.y*vWP.y);
+        vec3 amber=vec3(.245,.105,.032)*wash*(.23+crown)*(.09+diffuseColor.g*1.45);
+        float green=smoothstep(-.01,.047,diffuseColor.g-diffuseColor.b);
+        vec3 pigment=mix(vec3(.127,.045,.138),vec3(.004,.064,.021),green);
+        outgoingLight+=mix(amber,pigment*(.28+crown)*(.24+wash)+amber*.16,garden);
+        float bank=smoothstep(1.2,2.,vWP.z)*(1.-smoothstep(1.,2.,abs(spill.x+3.73)));
+        outgoingLight+=bank*low*vec3(.18,.16,.022)*smoothstep(.0,.38,vWP.y);
       }
       outgoingLight+=scatter*crown*crown*vec3(.29,.215,.08)*(1.-.78*uDay);
       // Air and leaf sky fill subdue the yellow, backlit crowns.
@@ -428,6 +456,28 @@ export function leaves(o = {}) {
         float nearGlass=1.-smoothstep(4.,13.,-vWP.z);
         vec3 bounce=vec3(.23,.115,.033)*warmSpill(vWP)*(.15+diffuseColor.rgb);
         outgoingLight+=uLocal.x*(skyFill*(.22+.74*crown+.42*nearGlass)+rimLight+bounce);
+      }
+      // Diffuse sky reaches a cluster from above. Suppress the uniform
+      // bounce in its hollow, leaving transmitted sunlight on the tips.
+      float daylight=uDay+uLocal.z;
+      if(daylight>0. && vWP.z<2.8){
+        float open=smoothstep(.07,.37,outgoingLight.g);
+        float facing=smoothstep(-.32,.85,dot(normal,sv));
+        float tuft=open*(.51+.49*facing);
+        float nearLeaf=1.-smoothstep(8.,25.,-vWP.z);
+        float wood=arG(vWP.x);
+        float occlusion=(.44+.56*nearLeaf)*(1.-.24*uDay*(1.-wood))*(1.-smoothstep(.09,.76,tuft));
+        outgoingLight*=1.-daylight*vec3(.73,.65,.82)*occlusion;
+        // The veil of distant trees receives skylight through the canopy.
+        // Compress its highlights more than those of isolated young trees.
+        float wall=wood*(1.-smoothstep(-10.,-5.,vWP.z));
+        outgoingLight=mix(outgoingLight,outgoingLight*.38/(1.+1.4*outgoingLight.g)+vec3(.023,.039,.013),wall*daylight);
+        outgoingLight+=daylight*wood*vec3(.01,.014,.006)*(1.-open);
+        ${tag==='own' ? `
+        // Light skips the recesses between the citrus sprays.
+        float potted=daylight*arF(vWP.x+10.)*(1.-smoothstep(3.,4.,vWP.y));
+        outgoingLight*=1.-potted*vec3(.36,.26,.50);
+        outgoingLight+=potted*vec3(.009,.013,.002)*(1.-open);` : ''}
       }
       float spring=arS(vWP.x);
       outgoingLight*=mix(vec3(1.),vec3(.948,.988,1.175),spring);

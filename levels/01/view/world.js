@@ -41,7 +41,7 @@ ${AREA_GLSL}float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 grassCol(vec2 p){float n=vn(p*.09)*.65+vn(p*.45+7.)*.35;vec3 c=mix(${lin('#54783a')},${lin('#86a349')},smoothstep(.2,.8,n));c=mix(c,${lin('#b0b566')},smoothstep(.62,.95,vn(p*.17+31.))*.5);c=mix(c,${lin('#5d8a5c')},smoothstep(-24.,-70.,p.y)*.6);
  float gf=arG(p.x),gl=arL(p.x);c*=mix(vec3(1.),vec3(.66,.80,.62),gf*smoothstep(3.,-6.,p.y));c=mix(c,mix(${lin('#a9ab52')},${lin('#c9bf72')},n),gl*.55);
- float j=(vn(p*.7)-.5)*3.;c=mix(c,c*vec3(.72,1.05,.62),arF(p.x+j)*.8);c=mix(c,mix(${lin('#123a42')},${lin('#2f7a72')},n),arN(p.x+j)*.9);{float as_=arS(p.x+j),aa=arA(p.x+j);c=mix(c,mix(${lin('#6f9a44')},${lin('#a9c65c')},n),as_*.7);c=mix(c,${lin('#f5b3c4')},as_*smoothstep(.56,.72,vn(p*1.7+3.))*.75);c=mix(c,mix(${lin('#8a5a2c')},${lin('#d2963f')},n),aa*.85);c=mix(c,${lin('#c4431f')},aa*smoothstep(.52,.70,vn(p*1.9+3.))*.8);}return mix(c,mix(${lin('#c4d6e6')},${lin('#f0f5fa')},n),arW(p.x+j)*.97);}
+ float j=(vn(p*.7)-.5)*3.;c=mix(c,c*vec3(.72,1.05,.62),arF(p.x+j)*.8);c=mix(c,mix(${lin('#123a42')},${lin('#2f7a72')},n),arN(p.x+j)*.9);{float as_=arS(p.x+j),aa=arA(p.x+j);c=mix(c,mix(${lin('#6f9a44')},${lin('#a9c65c')},n),as_*.7);c=mix(c,${lin('#f5b3c4')},as_*smoothstep(.56,.72,vn(p*1.7+3.))*.18);c=mix(c,mix(${lin('#8a5a2c')},${lin('#d2963f')},n),aa*.85);c=mix(c,${lin('#c4431f')},aa*smoothstep(.52,.70,vn(p*1.9+3.))*.8);}return mix(c,mix(${lin('#c4d6e6')},${lin('#f0f5fa')},n),arW(p.x+j)*.97);}
 float road(vec2 p,float inside){float w=mix(1.35+vn(vec2(p.x*.35,3.))*.5+(vn(p*2.6)-.5)*.35,1.75,inside);return 1.-smoothstep(w-.1,w+.12,abs(p.y-.1));}
 float inTown(float x){return smoothstep(uTownL-.05,uTownL+.05,x)*(1.-smoothstep(uTownR-.05,uTownR+.05,x));}
 `;
@@ -130,6 +130,8 @@ export function makeWorld(scene, sky) {
         outgoingLight+=dry*uLocal.x*arF(q.x+11.)*vec3(.026,.049,.092);
         outgoingLight+=uClearing*r*vec3(.17,.067,.34)*violet(vW);
       }
+      // Diffuse light on the spring lawn keeps the fighter silhouettes clear.
+      outgoingLight=mix(outgoingLight,vec3(.13,.129,.072)+.18*gc,arS(q.x)*smoothstep(1.1,2.4,-q.y)*.71);
       outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),aw*(.82*r+.47*cliff));
       outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-aw));
       #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.83);');
