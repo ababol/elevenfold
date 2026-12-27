@@ -17,7 +17,7 @@ const STORM = {top: '#21172c', mid: '#281932', low: '#8f4038', cloud: '#603344',
 
 export async function loadThreshing() {
   const look = {kinds: {'glow*': 'ember', '*': 'enamel'}};
-  await loadGlb({'l2-disc': {url: 'plain/threshing-disc.glb', kinds: {'metal*': 'iron', '*': 'stone'}}, roller: {url: 'plain/barley-roller.glb', ...look}, giant: {url: 'plain/barley-giant.glb', ...look}});
+  await loadGlb({'l2-disc': {url: 'plain/threshing-disc.glb', kinds: {'metal*': 'iron', '*': 'stone'}}, roller: {url: 'plain/barley-roller.glb', ...look}, giant: {url: 'plain/barley-giant.glb', loose: 0.12 /* he never comes nearer than 28 m */, ...look}});
   prepare(M.roller); prepare(M.giant);
 }
 
