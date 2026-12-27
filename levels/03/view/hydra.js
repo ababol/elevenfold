@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {X, Y, clamp01, lerp, smooth} from './kit.js';
 import {load, M, figure} from './models.js';
+import {weave, threshold} from './hydra-gate.js';
 import {prepare, flat} from './flat.js';
 
 const {sin, cos, PI, atan2, hypot, exp, max, min, abs} = Math;
@@ -26,8 +27,8 @@ export async function loadHydra() {
       for (const key in g.attributes) outline.setAttribute(key,g.attributes[key]);
       for (let k=0;k<g.index.count;k+=3) {
         const v=g.index.getX(k), j=model.joints[kj.getY(v)].name;
-        if (kj.getX(v)===13 || !(/^(maxilla|jaw|shield|root)/.test(j) ||
-            lod<2 && /^(toe|stock|n0)/.test(j) || !lod && /^(antler|mane|gill)/.test(j))) continue;
+        if (kj.getX(v)===13 || !(/^(jaw|shield)/.test(j) || (lod<2 && j==='maxilla') ||
+            !lod && /^(root|toe|stock|antler|mane|gill)/.test(j))) continue;
         ids.push(v,g.index.getX(k+1),g.index.getX(k+2));
       }
       outline.setIndex(ids);
@@ -39,15 +40,24 @@ function make(name, root) {
   const f = flat(figure(name), M[name].solid);
   f.look.hulls[0][2] = true; // own the reduced ink geometry across LOD changes
   f.outline = f.look.hulls[0][0];
+  const ink=f.outline.material.color, base=ink.clone(), white=new T.Color(1,1,1);
+  f.hit = amount => {
+    f.flash.w=amount;
+    ink.copy(base).lerp(white,amount);
+    f.look.U.uInk.value.copy(ink);
+  };
   f.select = q => { f.lod(q); f.outline.geometry = M[name].outlines[q]; };
   root.add(f.root);
   return f;
 }
 const joints = (J, prefix, count) => Array.from({length: count}, (_, i) => J[prefix + i]);
 function shoot(root, halo) {
-  const f = make(arm, root), J = f.J, light = halo('#56dfff', 3.2);
+  const f = make(arm, root), J = f.J, light = halo('#76dafa', 1.92);
   root.add(light);
-  return {f, J, light, direction:0, tilt:0, gape:0, coil:0, cut:false, age:0, since:0, duration:0, sx:0, sy:0, spin:0, drift:0, shake:0, release:0, rings: joints(J,'n',17), petals: joints(J,'petal',6), chips: joints(J,'chip',10),
+  const puff=halo('#caefff',2.4);
+  root.add(puff);
+  return {f, J, light, puff, pitch:0, yaw:0, opened:0, direction:0, tilt:0, gape:0, coil:0, cut:false, age:0, since:0, duration:0, retreat:0, previousCut:0, sx:0, sy:0, spin:0, drift:0, shake:0, release:0, rings: joints(J,'n',17), petals: joints(J,'petal',6), blooms:joints(J,'bloom',6), sprigs:joints(J,'sprig',6), vines:joints(J,'fern',4), chips: joints(J,'chip',14),
+    centre:new T.Vector3(), startB:new T.Vector3(), startC:new T.Vector3(), startD:new T.Vector3(), transition:0,
     a:new T.Vector3(), b:new T.Vector3(), c:new T.Vector3(), d:new T.Vector3()};
 }
 
@@ -65,28 +75,65 @@ function curve(n, radius) {
     bone.scale.set(radius,hypot(dx,dy,dz)/4,radius);
   }
 }
+function foliage(n,i,growth,time,change,clock) {
+  for (let j=0;j<6;j++) {
+    const k=2+((j*5+i)%13), bone=n.rings[k], sprig=n.sprigs[j];
+    sprig.position.copy(bone.position);
+    const arch=change===4?smooth(1.28,3.99,clock):0;
+    sprig.position.y+=.32*(1-arch);
+    sprig.position.z+=.32;
+    // Unwrap by strand so a flower never spins when it crosses the bottom.
+    const radial=(i===0?1:-1)*PI*(1-k/16*(i===2?2:1.23));
+    const rest=sin(k*4.63)*.87;
+    sprig.rotation.z=lerp(rest,radial,arch);
+    const opening=change===3?smooth(1.06+k*.114,1.93+k*.114,clock):growth;
+    const spread=.71+.33*opening;
+    sprig.scale.set(spread,spread*(.59+.45*opening),spread);
+    const bloom=n.blooms[j];
+    bloom.position.copy(sprig.position).z+=.28;
+    bloom.rotation.copy(sprig.rotation);
+    bloom.scale.setScalar(opening*1.14);
+  }
+  for (let j=0;j<4;j++) {
+    const k=3+j*3, vine=n.vines[j];
+    vine.position.copy(n.rings[k].position);
+    vine.position.z+=.41;
+    vine.rotation.z=.19*sin(time*1.72+k);
+    vine.scale.setScalar((.9+.21*sin(i*7+k))*smooth(.32,1.8,vine.position.y));
+  }
+}
 // A cut has two clocks. Reeling extends the bud timer but must never launch a
 // second copy of a falling head. Its origin stays fixed even during a leap.
 function cutPose(n,b,h,i,reset,dt,dir,bx,by) {
-  const {J,d,light}=n, off=h.cut>0, fallen=b.mode==='fallen';
+  const {J,d,light}=n, fallen=b.mode==='fallen', off=fallen || h.cut>0;
   const elapsed=fallen?4.65-b.crumble:h.long-h.cut;
   if (reset || !n.cut && off) {
     n.sx=X(h.x); n.sy=Y(h.y);
     n.spin=dir>=0?1:-1;
-    n.drift=(b.phase===1 && !i ? 1 : -1)*n.spin*(1.58+.33*i);
+    n.drift=(Math.sign(h.x-p.x)||-n.spin)*(1.36+.38*i);
+    n.pitch=J.head.rotation.z;
+    n.yaw=J.head.rotation.y;
+    n.opened=n.gape;
     n.since=0;
+    n.retreat=0;
     n.age=elapsed;
     n.shake=0;
   } else if (off) {
-    if (h.long!==n.duration) n.since=n.age;
+    if (h.long!==n.duration) {
+      // A third hit can interrupt a bud that was already opening.
+      n.since=n.age;
+      n.retreat=max(0,.46-n.previousCut);
+    }
     n.age=n.since+elapsed;
   }
   n.duration=h.long;
+  n.previousCut=h.cut;
   if (!off && n.cut && !reset) n.shake=.44;
   n.shake=max(0,n.shake-dt);
   n.cut=off;
+  n.puff.material.opacity=0;
   J.tip.scale.setScalar(0);
-  for (let k=0;k<10;k++) n.chips[k].scale.setScalar(0);
+  for (let k=0;k<14;k++) n.chips[k].scale.setScalar(0);
   if (!off) {
     const shake=sin(21*(.44-n.shake))*n.shake;
     J.head.rotation.z+=shake*.69;
@@ -94,63 +141,87 @@ function cutPose(n,b,h,i,reset,dt,dir,bx,by) {
     return;
   }
   const age=n.age, reel=b.mode==='reel'?2.3-b.t:-1;
-  const grow=smooth(.45,0,h.cut), bloom=smooth(.24,0,h.cut);
-  const kick=(1-grow)*smooth(0,.19,age);
+  const change=b.mode==='roar' && b.phase>1;
+  const retract=n.retreat>0 && elapsed<.21;
+  const left=retract?.46-n.retreat*(1-smooth(0,.21,elapsed)):fallen?99:h.cut;
+  const early=change && !retract?(2-i)*.166:0;
+  const grow=smooth(.45+early,.19+early,left), bloom=smooth(.217+early,early*.69,left);
+  const kick=(1-smooth(.39+early,.016+early*.69,left))*smooth(0,.132,age)*
+    (1+.31*sin((age-.06)*27)*exp(-max(0,age-.12)*6));
   const whip=reel<0?0:sin(10*reel-i*1.65)*smooth(0,.22,reel)*smooth(1.76,.18,reel);
-  d.x+=kick*(clamp01(abs(d.x)/4)*-Math.sign(d.x)*1.24+whip*2.7);
-  d.y+=kick*((i===2 ? .35 : 1.16)+.42*sin(age*15)*exp(-age*3)+whip*1.65);
+  d.x+=kick*(-Math.tanh(d.x*.41)*1.33+whip*2.7);
+  d.y+=kick*((d.y>6 ? .65 : 1.45)+.31*sin(age*36)*exp(-age*5)+whip*1.65);
   d.z-=kick*.43;
   J.tip.position.copy(d);
-  J.tip.rotation.set(.95,0,-n.spin*.96,'ZXY');
+  J.tip.rotation.set(1.05-.46*grow,0,-n.spin*(.82+.42*grow),'ZXY');
   J.tip.scale.setScalar(1.29*(1-bloom));
-  J.bud.scale.setScalar(grow*1.68);
+  J.bud.scale.setScalar(grow*1.09);
   for (let k=0;k<6;k++) {
     const petal=n.petals[k], turn=k*PI/3;
-    petal.rotation.set(1.2-1.29*smooth(.45,.23,h.cut)+1.85*bloom,turn,0,'YXZ');
-    petal.scale.setScalar(.20+1.23*grow);
+    const opening=smooth(.266+early-.018*k,.067-.01*k,left);
+    petal.rotation.set(1.35-1.47*smooth(.46+early,.33+early,left)+opening*2,turn,0,'YXZ');
+    petal.scale.setScalar(.19+.93*grow);
   }
-  light.position.copy(d).x+=bx;
-  light.position.y+=by+.1;
-  light.position.z+=.65;
-  light.material.opacity=.19+grow*.27;
+  light.material.opacity=lerp(.27+.16*grow,.215*n.release,bloom);
   // Tumble to the road in under half a second, then break at the point of contact.
-  const flight=.34+.078*clamp01(n.sy/7);
-  const t=clamp01(age/flight), fall=1-smooth(.86,1,t);
+  const flight=.36+.093*clamp01(n.sy/7);
+  const t=clamp01(age/flight), fall=1-smooth(.91,1,t);
   const drift=n.drift;
   if (age<flight) {
-    J.head.position.set(n.sx-bx+drift*t,n.sy-by+4.9*t*(1-t)+(.29-n.sy)*t*t,.54);
-    J.head.rotation.z+=n.spin*t*3.86;
-    J.head.rotation.y+=t*1.22;
+    J.head.position.set(n.sx-bx+drift*t,n.sy-by+4.27*t*(1-t)+(.37-n.sy)*t*t,.54);
+    const spin=smooth(.105,flight+.036,age);
+    J.head.rotation.z=n.pitch-Math.sign(n.drift)*spin*4.48;
+    J.head.rotation.y=n.yaw+.37*spin;
+    J.maxilla.rotation.z=.53*n.opened*(1-smooth(.09,.26,age));
+    J.jaw.rotation.z=-.61*n.opened*(1-smooth(.09,.26,age));
     J.head.scale.multiplyScalar(fall);
     J.wind.scale.setScalar(0);
   } else {
     J.head.position.lerp(d,1-bloom);
     J.head.scale.multiplyScalar(bloom);
+    J.maxilla.rotation.z*=bloom; J.jaw.rotation.z*=bloom;
     J.head.rotation.z+=n.spin*(1-bloom)*.86;
     J.wind.scale.multiplyScalar(bloom);
+    // Keep the new antlers folded against the brow until it clears the petals.
+    J.antler.rotation.z=.64*(1-bloom);
+    J.flower.rotation.z=.45*(1-bloom);
+    J.flower.scale.multiplyScalar(.36+.64*bloom);
   }
-  const burst=(age-flight+.047)/.38;
-  if (burst>=0 && burst<1) for (let k=0;k<10;k++) {
+  const burst=(age-flight+.027)/.43;
+  n.puff.position.set(n.sx+drift,.51,.51);
+  n.puff.material.opacity=smooth(0,.08,burst)*smooth(.46,.13,burst);
+  if (burst>=0 && burst<1) for (let k=0;k<14;k++) {
     const chip=n.chips[k], angle=k*2.4+i;
-    chip.position.set(n.sx-bx+drift+cos(angle)*burst*2.67,
-      .11-by+(3+3.45*abs(sin(k*6.8)))*burst*(1-burst),.4+.68*sin(angle)*burst);
+    chip.position.set(n.sx-bx+drift+cos(angle)*burst*3.47,
+      .11-by+(2+4.87*abs(sin(k*6.8)))*burst*(1-burst),.4+.68*sin(angle)*burst);
     chip.rotation.set(k+burst*11,angle,angle+burst*13);
-    chip.scale.setScalar(1.44*(1-burst*burst));
+    chip.scale.setScalar((1.32+.6*cos(k*8))*(1-burst*burst)*smooth(0,.064,burst));
   }
 }
 function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   const h = b.heads[i], x = X(h.x), y = Y(h.y), p = b.phase, wide = p===3;
   const {J,f,a,d,light} = n, z = .56-i*.21;
+  const {change,clock}=motion;
+  if (change!==n.transition || reset) {
+    n.transition=change;
+    n.startB.copy(n.b); n.startC.copy(n.c); n.startD.copy(d);
+    if(reset) {
+      n.startD.set(x-bx,y-by,z);
+      n.startB.set(0,height+2,-2);
+      n.startC.set(x-bx,y-by+2,-1);
+    }
+  }
+  light.scale.setScalar(1.92);
   f.select(coarse);
   f.root.position.set(bx,by,0);
-  f.flash.w = motion.flash;
+  f.hit(motion.flash);
   const drawing=b.breathing || b.mode==='stoop';
   const reach=n.release=drawing ? (b.breathing?1:smooth(.95,.18,b.t)) : reset?0:n.release*exp(-dt*12);
   let dir = wide ? (i===2 ? face : i===0 ? -1 : 1) : face;
   let pitch = -.15+.1*sin(time*1.53+i*2);
-  const {gust,blow,rain,air,brace,sweep,lean,flinch,sleep,roar,fall,age2,age3}=motion;
+  const {gust,blow,rain,air,brace,sweep,lean,flinch,sleep,roar,age2,age3}=motion;
   const sweeping=i===b.sweeper?sweep:0;
-  let gape=.08+.054*sin(time*2.35+i), coil=0, strike=0;
+  let gape=.08+.054*sin(time*2.35+i), coil=0, strike=0, unroll=0, followThrough=0, recover=0;
   // The other jaws close and tuck in, leaving the striking jaw alone above them.
   const tuck=b.mode==='biteWarn' && i>=p ? smooth(.8,.19,b.t) : 0;
   pitch-=tuck*.59;
@@ -161,11 +232,14 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
     if(q.h!==i) continue;
     const at=b.mode==='biteWarn'?b.t+q.at:q.at;
     coil=(b.mode==='biteWarn'?smooth(.8,.24,b.t):1)*smooth(-.14,.04,at);
-    strike=smooth(.08,-.06,at)*smooth(-.55,-.25,at);
+    strike=smooth(.19,-.02,at)*smooth(-.55,-.25,at);
+    unroll=smooth(.28,.055,at)*smooth(-.29,-.06,at);
+    followThrough=smooth(.01,-.19,at)*smooth(-.56,-.27,at);
+    recover=smooth(-.23,-.37,at)*smooth(-.84,-.43,at);
     dir=lerp(dir,face,max(coil,strike));
     pitch=lerp(pitch,-.6-.32*smooth(.28,.03,at),coil);
-    pitch=lerp(pitch,-.35,strike);
-    gape+=smooth(1,.17,at)*smooth(-.13,-.04,at);
+    pitch=lerp(pitch,-.81+.57*followThrough,strike);
+    gape+=.96*smooth(.92,.24,at)*smooth(-.12,-.056,at);
   }
   if(h.stun>0) {
     pitch=-.34+.32*sin(h.stun*23);
@@ -196,8 +270,8 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   pitch=n.tilt=lerp(n.tilt,pitch,follow);
   coil=n.coil=lerp(n.coil,coil,follow);
   const scale = (.96+.09*(age2+age3))*(1-.055*reach-.17*sleep-.11*strike);
-  const yaw = -PI/2+dir*(1.31-(p===1 ? .59 : .31)*reach-.39*i*strike-.17*i*coil);
-  const mouth=n.gape=lerp(n.gape,lerp(gape,.91,reach),follow);
+  const yaw = -PI/2+dir*(1.31-(p===1 ? .14 : .16)*reach-.39*i*strike-.17*i*coil);
+  const mouth=n.gape=lerp(n.gape,lerp(gape,.82,reach),follow);
   J.gill.scale.set(1+.26*gust,1+1.16*gust,1+.63*gust);
   J.eye.scale.setScalar(1-sleep);
   J.eye.scale.y*=h.stun>0 ? .17 : 1-.93*smooth(.96,1,sin(time*1.72+i*3))*(1-reach);
@@ -208,11 +282,12 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   J.maxilla.rotation.z = .53*mouth;
   J.jaw.rotation.z = -.61*mouth;
   J.wind.scale.setScalar(1.03*reach);
+  J.antler.rotation.z=J.flower.rotation.z=0;
   J.antler.scale.setScalar(age2*(1-.48*coil-.52*strike));
   J.flower.scale.setScalar(age3*(1-.4*coil-.43*strike));
   J.mane.rotation.z = .09*sin(time*2.3+i)+.24*blow-.17*rain;
   light.position.set(x,y,z+.67);
-  light.material.opacity = .4*reach;
+  light.material.opacity = .215*reach;
   const side = lerp(face*(1-i),i===2?0:i===0?-1:1,age3);
   a.set(lean+side*1.1,height+.43,-1.62+(1-i)*.54);
   d.copy(J.head.position);
@@ -220,14 +295,6 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   d.y -= cos(yaw)*sin(pitch*dir)*.57;
   d.z += sin(yaw)*.57;
   cutPose(n,b,h,i,reset,dt,dir,bx,by);
-  if (fall) {
-    d.x=lerp(d.x,i===2?face*1.26:(i===0?-4.1:4.1),fall);
-    d.y=lerp(d.y,.37,fall);
-    d.z=lerp(d.z,-.55,fall);
-    J.tip.position.copy(d);
-    J.tip.scale.multiplyScalar(1-fall);
-    light.material.opacity*=1-fall;
-  }
   const span = abs(a.x-d.x);
   const arch = lerp(lerp(1.55+.24*i,i===2?2.45:3.85,age3),
     wide ? (i===1?9.47:i===0?2.14:1.04) : p===1?4.25-i*1.25:i===2?2.94:1.75,reach);
@@ -238,10 +305,18 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
     n.b.x += reach*face*(wide && i===1 ? 6.05 : p===1 ? 1.54-i*.81 : 1.46);
   }
   // Rear into an S, unroll from its base and let the tip trail the bite.
-  n.b.x+=face*(3.52*coil+2.55*strike+1.4*gust-1.42*blow);
-  n.c.x-=face*(5.36*coil+.85*strike+1.48*gust);
-  n.b.y+=coil*1.64+rain*2.05-1.3*brace;
-  n.c.y-=coil*1.22+rain*3.15+1.14*blow;
+  n.b.x+=face*(3.15*coil-2.7*unroll+3.8*followThrough+1.4*gust-1.42*blow);
+  n.c.x-=face*(4.4*coil-3.1*unroll+1.48*gust+3.17*recover);
+  n.b.y+=coil*1.61+unroll*(2.5+i*.41)-followThrough*2+rain*2.05-1.3*brace;
+  n.c.y+=-coil*.66+unroll*1.36+3.15*strike-4.25*followThrough+recover*2-rain*3.15-1.14*blow;
+  const layer=max(coil,strike,recover);
+  // Long lunges need a bend even when the head is still at shoulder height.
+  const bow=layer*smooth(6,15,span);
+  n.b.y+=bow*3.1;
+  n.c.y-=bow*1.82;
+  n.b.x+=bow*(a.x-d.x)*.155;
+  n.b.z=lerp(n.b.z,-.26-1.76*i,layer);
+  n.c.z=lerp(n.c.z,.46-1.66*i,layer);
   if(sweeping) {
     n.b.y=lerp(n.b.y,.55,sweeping);
     n.c.y=lerp(n.c.y,.72,sweeping);
@@ -255,27 +330,57 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
     n.b.y=lerp(n.b.y,2.68+.19*i,sleep);
     n.c.y=lerp(n.c.y,2.53+.22*i,sleep);
   }
-  if (fall) {
-    n.b.y=lerp(n.b.y,.45,fall);
-    n.c.y=lerp(n.c.y,.29,fall);
-    n.c.x=lerp(n.c.x,d.x*.75,fall);
+  if (change===4) {
+    // Let go of the fighting pose only as the wave reaches each joint.
+    n.b.copy(n.startB); n.c.copy(n.startC); d.copy(n.startD);
+    // Keep the clean cut retracting until the first traveling wave reaches it.
+    const recoil=smooth(0,.21,clock)*smooth(1.05,.26,clock);
+    d.x-=Math.sign(d.x)*1.25*recoil;
+    d.y+=recoil;
+    n.c.y+=.87*recoil;
+  } else if (change) {
+    const spread=change===3, release=smooth(0,.88+i*.07,clock);
+    const stretch=smooth((spread?1.12:1.55)+.13*i,(spread?3.28:2.86)+.14*i,clock);
+    const low=1-stretch, heave=sin(PI*stretch);
+    const side=spread?(i===0?-1:i===1?1:face):face;
+    const search=sin(clock*4.6+i*1.9);
+    const rootX=spread?face*(3.25-i*1.7):face*(5.1-i*1.22);
+    d.x=lerp(n.startD.x,lerp(rootX+.68*search,d.x,stretch)+side*heave*(i===2?.35:2.1),release);
+    d.y=lerp(n.startD.y,lerp(1.02+i*.68+.27*search,d.y,stretch)+heave*(i===2?2.36:1.21),release);
+    d.z=lerp(n.startD.z,lerp(.13-i*.49,d.z,stretch),release);
+    n.b.x=lerp(n.startB.x,n.b.x+heave*side*1.73,release);
+    n.b.y=lerp(n.startB.y,n.b.y-low*.9+heave*1.21,release);
+    n.c.x=lerp(n.startC.x,lerp(rootX-face*1.58,n.c.x,stretch)+heave*side*1.7,release);
+    n.c.y=lerp(n.startC.y,lerp(height+1.22+i*.68,n.c.y,stretch)+heave*2.23,release);
+    n.b.z=lerp(n.startB.z,n.b.z,release);
+    n.c.z=lerp(n.startC.z,n.c.z,release);
   }
-  curve(n,.94+(age2+age3)*.19);
+  if(h.cut && change!==4) {
+    J.tip.position.copy(d);
+    const star=J.tip.scale.x/1.29;
+    light.position.lerp(n.centre.set(bx+d.x,by+d.y+.1,d.z+.65),star);
+  }
+  curve(n,.96+(age2+age3)*.18);
+  if(change===4) weave(n,i,clock,motion.offset,bx);
+  foliage(n,i,age3,time,change,clock);
 }
 export function createHydra({scene,halo,behindRoad}) {
   const root = new T.Group(), body = make('hydra',root), J = body.J;
   const legs = joints(J,'root',4), toes = joints(J,'toe',4), plates = joints(J,'shield',4);
   const arms = Array.from({length:3},()=>shoot(root,halo));
+  const clods=joints(J,'clod',12), shell=joints(J,'shell',4);
+  for(const stone of clods) stone.scale.setScalar(0);
+  J.pool.scale.setScalar(0);
   scene.add(root);
-  const front=new T.Vector2(1,0);
-  const motion={sleep:0,roar:0,fall:0,age2:0,age3:0,gust:0, blow:0, rain:0, air:0, brace:0, sweep:0, impact:0, lean:0, flash:0, flinch:0};
-  let last, time=0, face=0, previousStep=0, previousX=0, travel=0, moving=0, flash=0;
+  const front=new T.Vector2(1,0), stage=new T.Vector2();
+  const motion={offset:0,change:0,clock:0,sleep:0,roar:0,fall:0,age2:0,age3:0,gust:0, blow:0, rain:0, air:0, brace:0, sweep:0, impact:0, lean:0, flash:0, flinch:0};
+  let last, flashAge=.1, previousFlash=0, time=0, face=0, previousStep=0, previousX=0, travel=0, moving=0;
   return {root, lit(one) {
     if (!root.visible) return;
     one(body,2.4,5);
     for(let i=0;i<3;i++) one(arms[i].f,4.2,8.4);
   }, update(b,dt,{near,fresh,coarse}) {
-    root.visible = near && !(b.mode==='fallen' && !b.crumble);
+    root.visible = near;
     if (!root.visible) { last=null; return; }
     const reset=fresh || last!==b;
     last=b;
@@ -283,15 +388,17 @@ export function createHydra({scene,halo,behindRoad}) {
     face=reset ? b.face : lerp(face,b.face,1-exp(-dt*9));
     const bx=X(b.x), by=Y(b.y), p=b.phase, wide=p===3;
     const m=motion, mode=b.mode, follow=reset?1:1-exp(-dt*12);
-    if(reset) { travel=X(b.step)*b.face; moving=0; flash=0; }
+    if(reset) { travel=X(b.step)*b.face; moving=0; }
     else {
       travel+=X(b.step-previousStep)*Math.sign(b.x-previousX);
       if (dt>0) moving=lerp(moving,+(b.step>previousStep),follow);
     }
     previousStep=b.step; previousX=b.x;
     const gait=travel/3.36, bob=moving*cos(gait*PI*4);
-    m.flash=b.flash>flash || reset ? min(.72,b.flash*6) : min(b.flash*6,m.flash*exp(-dt*21));
-    flash=b.flash;
+    // Hit stop holds the rules clock. End the wash on the picture clock.
+    flashAge=reset || b.flash>previousFlash ? .35-b.flash : flashAge+dt;
+    previousFlash=b.flash;
+    m.flash=b.flash?smooth(.103,.057,flashAge):0;
     m.flinch=clamp01((b.flinch||0)/.3);
     m.gust=lerp(m.gust,mode==='beatWarn'?smooth(1,.16,b.t):0,follow);
     m.blow=lerp(m.blow,b.slammed>0?1:0,reset?1:1-exp(-dt*24));
@@ -300,67 +407,117 @@ export function createHydra({scene,halo,behindRoad}) {
     m.brace=lerp(m.brace,mode==='hopWarn'?smooth(.6,.11,b.t):0,follow);
     m.air=clamp01(by/4.8);
     m.impact=max((b.stabbed||0)*5,m.blow);
+    const change=m.change=mode==='fallen'?4:mode==='roar' && p>1?p:0;
+    const clock=m.clock=change===4?4.65-b.crumble:change?(wide?4.8:4.4)-b.t:0;
+    const offset=m.offset=change===4 && gate ? X(gate.x-b.x) : 0;
+    if(change===4) threshold(J,clock,offset);
+    else J.pool.scale.setScalar(0);
+    const pulling=change===2, digging=change===3;
+    const shock=pulling?sin(clock*49)*smooth(.18,.57,clock)*smooth(2.34,1.16,clock):0;
+    const rip=pulling?smooth(.62,2.38,clock):0;
+    const drop=digging?smooth(.21,.91,clock)*smooth(1.85,.94,clock):0;
+    const crack=pulling?smooth(1.38,2.81,clock):0;
+    const breath=pulling?smooth(1.84,3.04,clock)*smooth(4.22,3.24,clock):0;
     const waking=mode==='roar' && p===1;
     const sleep=m.sleep=mode==='roam'?1:waking?smooth(.66,1.56,b.t):0;
-    const fall=m.fall=mode==='fallen'?smooth(4.33,2.14,b.crumble):0;
+    const fall=m.fall=mode==='fallen'?smooth(4.44,2.86,b.crumble):0;
     const roar=m.roar=mode==='roar'?smooth(1,.54,b.t)*smooth(.03,.38,b.t):0;
-    const age2=m.age2=p===1?0:p===2 && mode==='roar'?smooth(4.04,1.42,b.t):1;
-    const age3=m.age3=!wide?0:mode==='roar'?smooth(4.48,1.38,b.t):1;
+    const age2=m.age2=change===4?1:p===1?0:pulling?rip:1;
+    const age3=m.age3=change===4?1:!wide?0:digging?smooth(.34,1.39,clock):1;
     const raised=age2-age3;
-    const inhale=(lerp(sin(time*2.1),sin(time*1.18),sleep)+m.gust*1.7+
+    const inhale=(breath*2.34+lerp(sin(time*2.1),sin(time*1.18),sleep)+m.gust*1.7+
       (b.breathing?1.52*smooth(b.long,0,b.t):0))*(1-fall);
     const reel=b.mode==='reel'?2.3-b.t:0;
     const rock=sin(reel*9)*exp(-reel*1.9);
     const lift=smooth(.12,.5,reel)*smooth(2.27,1.63,reel);
-    const lean=m.lean=rock*1.23+face*(m.blow*.91-m.gust*.69-.33*m.flinch+.58*m.sweep)+.23*moving*sin(gait*2*PI);
-    const height=lerp(1.9+raised*1.63+age3*.55+rock*.56-lift*.64+.12*bob-
+    const lean=m.lean=shock*.15+rock*1.23+face*(m.blow*.91-m.gust*.69-.33*m.flinch+.58*m.sweep)+.23*moving*sin(gait*2*PI);
+    const height=lerp(1.9-.94*drop+.114*shock+.23*breath+raised*1.63+age3*.55+rock*.56-lift*.64+.12*bob-
       (.68+.55*raised)*m.brace+.44*m.rain-.37*m.impact+.09*inhale-.69*sleep+.38*roar,.24,fall);
-    const width=1.13-.25*raised+.26*age3+.14*sleep;
+    const width=1.13-.21*raised+.26*age3+.14*sleep;
     body.root.position.set(bx,by,-1.64);
-    body.select(coarse); body.flash.w=m.flash;
-    J.stock.position.set(lean,height,0);
+    body.select(coarse); body.hit(m.flash);
+    J.stock.position.set(lean+offset*fall,height,0);
     J.stock.rotation.y=face*.19+.036*sin(time*1.6)*(1-fall);
     J.stock.rotation.z=rock*.39-lean*.17;
-    J.stock.scale.set(width,lerp(.93+.2*raised+.45*age3+.04*inhale-.23*sleep,.51,fall),1);
-    J.heart.scale.setScalar(lerp(.4,1+.07*inhale,age2)*(1-fall));
+    J.stock.scale.set(width+.42*fall,lerp(.93+.2*raised+.45*age3+.04*inhale-.23*sleep,.31,fall),1);
+    const open=pulling?crack:age2;
+    J.heart.scale.setScalar(lerp(.4,1+.07*inhale,open)*(1-.26*age3)*(1-.63*fall));
+    for (let k=0;k<12;k++) clods[k].scale.setScalar(0);
     for(let k=0;k<4;k++){
       const sign=k%2?1:-1, z=k<2?1:-1;
-      plates[k].position.x=sign*lerp(-.29,.38,age2);
+      const spread=open*(1-.39*age3);
+      plates[k].position.x=sign*lerp(-.29,.38,spread);
+      plates[k].rotation.z=-sign*(.26*sin(PI*spread)+.09*breath);
+      const cover=digging?smooth(.84+k*.24,2.78+k*.22,clock):age3;
+      const split=(1-cover)*(pulling?smooth(1.38+abs(1.5-k)*.19,2.7,clock):open);
+      shell[k].scale.set(1,1-.9*split,1);
+      shell[k].position.set(0,-1.22*split,.21*cover-.52*split);
+      shell[k].rotation.z=(k-1.5)*.24*sin(PI*split);
       // Diagonal pairs plant for 57% of a stride. Distance runs backwards when backing up.
       const unit=gait+(z*sign>0 ? .5 : 0), phase=unit-Math.floor(unit);
       const swing=clamp01((phase-.57)/.43), up=sin(PI*swing);
       const step=3.36*(.285-phase+smooth(0,1,swing))*moving;
-      const footY=up*.69*moving+(.43-.24*sign*face)*m.air;
-      const x=sign*((1.98+.36*age3-.47*raised)+z*.49-m.air*.68+m.brace*.28)+step;
-      const dx=sign*width*1.15-x+lean+face*.17*z;
+      const beat=clock-.49-((k*3+2)%4)*.358;
+      const tear=pulling?smooth(0,.245,beat)*smooth(.606,.263,beat):0;
+      const plant=digging?smooth(.05,.46,clock)*smooth(.83+k*.043,.47,clock):0;
+      const footY=tear*1.14+shock*.065+plant*.5+up*.69*moving+(.43-.24*sign*face)*m.air;
+      const x=offset*fall+sign*(1.17*fall+tear*.46-plant*.33+(1.98+.36*age3-.47*raised)+z*.49-m.air*.68+m.brace*.28)+step;
+      const dx=sign*width*1.15-x+lean+offset*fall+face*.17*z;
       legs[k].position.set(x,.16+footY,z*.89);
       legs[k].rotation.z=atan2(-dx,height-footY);
       const r=1+.31*age3-.17*raised;
-      legs[k].scale.set(r,hypot(dx,height-footY)*.5,r);
+      legs[k].scale.set(r*(1-.54*fall),hypot(dx,height-footY)*.5,r);
       toes[k].position.set(x,footY,z*.89);
       toes[k].rotation.z=sign*(.34*up*moving-.38*m.air);
-      toes[k].scale.set(r,1,r);
+      toes[k].scale.set(r,1-.42*fall,r);
+      toes[k].rotation.z+=sign*(tear*.48-plant*.21);
+      for (let l=0;l<3;l++) {
+        const u=(pulling?beat:clock-.75-k*.043)-l*.041;
+        if ((!pulling && !digging) || u<0 || u>.6) continue;
+        const stone=clods[k*3+l], t=u/.6;
+        stone.position.set(x+sign*(.41+t*(l+.41)),(2+l*1.55)*t*(1-t),z*.89+.7*t);
+        stone.rotation.set(t*9+l,k,t*14);
+        stone.scale.setScalar((1.55-l*.27)*smooth(0,.09,t)*smooth(1,.48,t));
+      }
     }
-    if (behindRoad) behindRoad(body.behind.value,-5.5,-.4,-3.6);
+    if (behindRoad) {
+      behindRoad(body.behind.value,-5.5,-.4,-3.6);
+      if (pulling || digging) {
+        behindRoad(stage,-5.5,2.67,1.39);
+        body.behind.value.lerp(stage,smooth(.06,.61,clock)*smooth(.04,.77,b.t));
+      }
+    }
     for(let i=0;i<3;i++) {
       const n=arms[i];
       // During intake bring the mouths ahead of the lift slabs. Keep the hero
       // in front when a bite or the sweep crosses the player plane.
       if (behindRoad) n.f.behind.value.copy(body.behind.value).lerp(front, b.breathing?1:
-        mode==='stoop'?smooth(.83,.23,b.t):n.release);
+        mode==='stoop'?smooth(.83,.23,b.t):reset?0:n.release);
       pose(n,b,i,dt,reset,time,bx,by,height,face,coarse,motion);
     }
   }};
 }
 export function frame(view, eye, dt, snap) {
-  const active = boss && boss.mode !== 'fallen' && boss.mode !== 'roam' && !two.on;
-  const k = eye.wood = lerp(eye.wood || 0,+!!active,snap?1:1-exp(-dt*3));
+  const ending=boss?.mode==='fallen';
+  const active = boss && (!ending || boss.crumble>0) && boss.mode !== 'roam' && !two.on;
+  const k = eye.wood = ending ? (!two.on?smooth(0,1.36,boss.crumble):0) : lerp(eye.wood || 0,+!!active,snap?1:1-exp(-dt*3));
   if (k && boss) {
     const x = X(boss.x), distance = abs(x-eye.px);
     const sweep=eye.hydraSweep=lerp(eye.hydraSweep||0,+(boss.mode==='sweepWarn'||boss.mode==='sweep'),snap?1:1-exp(-dt*5));
     view.cx = lerp(view.cx,lerp(eye.px,x,.53+.31*sweep),k);
     view.cy = lerp(view.cy,4.42+Y(boss.y)*.46+eye.py*.13,k);
     view.dist = lerp(view.dist,max(25.4+3*sweep,15+distance*1.21),k);
+    if (ending) {
+      const glide=smooth(4.65,2.93,boss.crumble)*k;
+      view.dist-=glide*4.23;
+      view.cx+=glide*(x-view.cx)*.66;
+    }
+    if(boss.mode==='roar' && boss.phase>1) {
+      const t=(boss.phase===2?4.4:4.8)-boss.t;
+      const glide=smooth(0,1.68,t)*smooth(0,1.51,boss.t);
+      view.dist-=glide*3.11;
+      view.cx+=glide*(x-view.cx)*.41;
+    }
   }
   return view;
 }
