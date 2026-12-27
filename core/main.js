@@ -12,7 +12,7 @@ window.keyName = code => letters[code] || code.slice(3);
 window.panel = (title, body, button) => { byId('panel').hidden = false; byId('next').hidden = true; if (state === 'dead') { save.died(); forget(); } byId('ptitle').textContent = title; byId('ptext').textContent = body; byId('go').textContent = button; byId('panel').dataset.state = state; };
 /* ---------- from level to level (rules/march.js): the day, who comes along and the trail of the journey (save.js) stand behind the # of the next level's address, because every level is a page of its own:
    #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far> ---------- */
-const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && !coop.on ? ` Day ${march.day} begins on the next level.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
+const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && !coop.on ? ` Day ${march.day} begins on the next floor.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
 let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7}))?$/.exec(location.hash), most = (n, k) => Math.min(+n, k);
   if (m && +m[1] === LEVEL.number - 1 && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: +m[1], day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight)}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
 const save = createSave({arrived, two: () => coop.on, changed: () => menu.refresh()});
@@ -20,7 +20,7 @@ function forget() { if (/^#came-/.test(location.hash)) try { history.replaceStat
 byId('next').addEventListener('click', () => { const t = save.total(); byId('next').href = `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
 function won() {
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
-  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
+  panel(`${floorName(LEVEL.number).replace(/^./, c => c.toUpperCase())} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
 }
 window.won = won;
 function play(how) { // how: 'anew' when the player gives the saved game up
@@ -28,7 +28,7 @@ function play(how) { // how: 'anew' when the player gives the saved game up
 function pause() { if (coop.on) return coop.pause(); held.clear(); if (state === 'play') { state = 'paused'; save.keep(true); } }
 function goOn() { // the saved game
   startMusic(); let same = save.load(); if (same) try { draw3(0.016, false); } catch (e) { console.error('The saved game can not be drawn', e); same = false; reset(); }
-  views.snap = true; held.clear(); if (state === 'won') return won(); state = 'play'; byId('panel').hidden = true; if (!same) say(p.x, p.y - 58, 'The game has changed since your save, so this level starts again', '#ffd766');
+  views.snap = true; held.clear(); if (state === 'won') return won(); state = 'play'; byId('panel').hidden = true; if (!same) say(p.x, p.y - 58, 'The game has changed since your save, so this floor starts again', '#ffd766');
 }
 
 /* ---------- music: one song by day, one for night attacks, one while the boss fights you ---------- */
