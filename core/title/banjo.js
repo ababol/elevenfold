@@ -35,16 +35,16 @@ export function newBanjo(T, model) {
     // First close one glove at the base of the neck. The other hand
     // supports the drum once it has cleared the raised knee.
     play(J, d, progress, h, dt, touch) {
-      const smooth = T.MathUtils.smoothstep, k = smooth(progress, .46, 1);
+      const smooth = T.MathUtils.smoothstep, k = smooth(progress, .42, 1);
       root.position.copy(lieAt); root.quaternion.copy(lieQ);
       if (!progress) return;
       time += dt;
       tune(d,h);
-      lap.position.set(-d*.04, .181-.052*h.sink, .22-.048*h.peg);
-      lap.rotation.z = -d*(1.12-.43*h.peg+.26*h.sink);
+      lap.position.set(-d*.04, .181-.052*h.sink-.024*h.peg, .22-.048*h.peg);
+      lap.rotation.z = -d*(1.12+.19*h.peg+.26*h.sink);
       if (!lap.parent) J.chest.add(lap);
       root.position.lerp(lap.getWorldPosition(S), k);
-      root.position.y += .10 * Math.sin(Math.PI * k);
+      root.position.y += .075 * Math.sin(Math.PI * k);
       root.quaternion.slerp(lap.getWorldQuaternion(qi), k);
       for (let n = 1; n <= 4; n++) {
         const o = strings[n-1]; if (!o) continue;
@@ -53,9 +53,9 @@ export function newBanjo(T, model) {
       root.updateMatrixWorld(true);
       const ready = smooth(progress, .72, 1);
       J2.fretA.getWorldPosition(S).lerp(J2.fretB.getWorldPosition(P), h.neck);
-      root.localToWorld(fret.set(0, .145, .012)).lerp(S, ready);
+      root.localToWorld(fret.set(0, .192, .012)).lerp(S, ready);
       if (h.peg) fret.lerp(root.localToWorld(P.set(-d*.037,.415+.019*h.second-.009*h.twist,-.013+.016*h.twist)),h.peg);
-      touch('banjo', d, fret, smooth(progress, 0, .4));
+      touch('banjo', d, fret, smooth(progress, 0, .31));
       J2.strum.localToWorld(S.set(d * h.strum * .065 * ready, 0, .016));
       touch('banjo', -d, S, smooth(progress, .52, .87));
     },

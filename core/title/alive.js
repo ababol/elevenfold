@@ -1,13 +1,13 @@
 import {night} from './night.js';
 // The song is also the clock for hands, feet and the lights on the bank.
 import {glove, workPose} from './pose.js';
-import {NOTES, lips, hands} from './song.js';
+import {NOTES, drumBeat, lips, hands} from './song.js';
 import {props} from './props.js';
 import {newBanjo} from './banjo.js';
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
 const smooth = (t,a,b) => soft((t-a)/(b-a));
 const span = (t,a,b,c,d) => smooth(t,a,b)*(1-smooth(t,c,d));
-const drumNotes = NOTES.filter(n=>n[0]>=64 && n[0]<=78);
+const drumNotes = NOTES.filter(n=>drumBeat(n[0]));
 const sides = [-1,1], names = ['L','R'];
 const EYES = [[[169, 451, 288, 451, 303, 466, 303, 512.5, 195, 512.5, 169, 501], 204], [[480, 451, 599, 451, 599, 501, 573, 512.5, 465, 512.5, 465, 466], 483]]; // the whites in her face picture (768 dots), and where each iris starts
 
@@ -57,9 +57,9 @@ export async function alive(c, base, yaw0) {
     if(gap) mouthOf(gap/24,wide/6);
     else if(smile){
       pen.fillStyle=skinColour;pen.fillRect(300,622,168,54);
-      pen.strokeStyle='#803f34';pen.lineWidth=8;pen.lineCap='round';
-      pen.beginPath();pen.moveTo(348-smile,639-smile);
-      pen.quadraticCurveTo(384,643+smile*2,420+smile,639-smile);
+      pen.strokeStyle='#803f34';pen.lineWidth=11;pen.lineCap='round';
+      pen.beginPath();pen.moveTo(341-smile,639-2*smile);
+      pen.quadraticCurveTo(384,646+smile*3,427+smile,639-2*smile);
       pen.stroke();
     }
     face.needsUpdate=true;
@@ -86,6 +86,13 @@ export async function alive(c, base, yaw0) {
   const inHand = [], laid = new T.Group(); laid.visible = false; group.add(laid);
   c.sella.root.traverse(o => { if (!o.isSkinnedMesh || !['cloth', 'line'].includes(o.material.name)) return; const cut = apart(o.geometry, o.skeleton.bones); if (!cut) return; const own = o.geometry.userData; for (const g of new Set([own.fine || o.geometry, own.light || o.geometry])) { const c = apart(g, o.skeleton.bones); if (c) inHand.push([g, g.index, new T.BufferAttribute(c.rest, 1)]); } // phones: the body for far away too
     const g = new T.BufferGeometry(), m = o.material.clone(); for (const [n, a] of Object.entries(o.geometry.attributes)) if (!n.startsWith('skin')) g.setAttribute(n, a); g.setIndex(new T.BufferAttribute(cut.bow, 1)); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; const b = new T.Mesh(g, m); b.castShadow = b.receiveShadow = true; b.frustumCulled = false; b.position.set(-0.185, -0.65, 0); laid.add(b); });
+  // dress() replaces the cloth before the first layout. Remove the bow
+  // from that copy too, including the outline which shares its index.
+  const unstring=()=>c.sella.root.traverse(o=>{
+    if(!o.isSkinnedMesh || !['cloth','line'].includes(o.material.name))return;
+    const g=o.geometry, cut=apart(g,o.skeleton.bones);
+    if(cut)inHand.push([g,g.index,new T.BufferAttribute(cut.rest,1)]);
+  });
   const layDown = down => { if (laid.visible === down) return; laid.visible = down; for (const [g, all, rest] of inHand) g.setIndex(down ? rest : all); };
 
   /* ---------- the cursor ---------- */
@@ -111,7 +118,7 @@ export async function alive(c, base, yaw0) {
   if (watch) {
     for(const [key,obj] of Object.entries({bow:laid,banjo:banjo.root,left:sticks[0],right:sticks[1],drum}))
       watch[key]={obj,left:new T.Vector3(),right:new T.Vector3()};
-    window.evening=me.inspect={watch,me,base,J,glove,banjo,drum,c,NOTES,lights};
+    window.evening=me.inspect={watch,me,base,J,glove,banjo,drum,camp,c,NOTES,lights};
   }
   const watched=watch && Object.values(watch);
   function touch(key,n,point,k) {
@@ -128,27 +135,41 @@ export async function alive(c, base, yaw0) {
     }
     banjo.reach(J,side,point,eye,k);
   }
-  // The head describes an arc about the glove. At the bottom its wrapping
-  // just touches the tongue. Rest the shafts across the lips between turns.
-  function beaters() {
-    const held=span(t,41.98,42.4,52.25,52.67);
-    const lift=span(t,42.41,42.57,52.1,52.24);
-    for(let i=0;i<2;i++) {
+  // The idle mallet waits just above the slit. Lift from the elbow
+  // first, then open the wrist, letting it rebound after contact.
+  function beaters(){
+    const held=span(t,42.45,42.93,51.08,51.54);
+    const lift=span(t,42.94,43.13,50.89,51.07);
+    for(let i=0;i<2;i++){
       const o=sticks[i], n=2*i-1;
-      let height=.48;
+      let height=.16;
       for(let j=i;j<drumNotes.length;j+=2){
         const note=drumNotes[j], delta=t-note[0]/1.5;
-        if(delta<-.48 || delta>.42)continue;
-        const crest=.54+.46*note[1];
-        height=delta<0 ? crest*soft(-delta/.205)-(crest-.48)*smooth(-delta,.205,.48)
-          : .48*soft(delta/.26)+.22*note[1]*span(delta,0,.16,.16,.42);
+        if(delta<-.62 || delta>.42)continue;
+        const crest=.55+.45*note[1];
+        height=delta<0 ? crest*soft(-delta/.205)-(crest-.16)*smooth(-delta,.205,.62)
+          : .16*soft(delta/.25)+.27*crest*span(delta,0,.135,.135,.42);
       }
-      const rise=height*lift, x=n*(.122+.036*lift), z=-.152-.069*rise;
-      o.position.set(x,.375+.186*rise,z);
-      o.quaternion.setFromUnitVectors(upAxis,dir.set(-n*(.046+.015*lift),.192*rise,.179-.082*rise).normalize());
+      // Open the elbows so the pale shafts read against her waist.
+      const rise=height*lift, dx=.036+.133*lift-.035*rise;
+      const dy=.044*(1-lift)+.174*rise, dz=Math.sqrt(.233**2-dx*dx-dy*dy);
+      o.position.set(n*(.133+.126*lift),.322-.044*(1-lift)+.143*rise,.046-.09*lift-dz-.064*rise);
+      o.quaternion.setFromUnitVectors(upAxis,dir.set(-n*dx,dy,dz).normalize());
       touch(o.name,n,o.getWorldPosition(at),held);
     }
   }
+  // Two short forked branches cradle the neck above the heel of the banjo.
+  const rest=new T.Group(), bark=new T.MeshStandardMaterial({color:0x815438});
+  const branch=new T.CylinderGeometry(.017,.027,1,7);
+  for(const n of sides){
+    const prop=new T.Mesh(branch,bark);
+    prop.position.set(n*.042,.173,0);prop.scale.y=.35;prop.rotation.z=-n*.19;
+    rest.add(prop);
+  }
+  const crossbar=new T.Mesh(branch,bark);
+  crossbar.rotation.z=PI/2;crossbar.scale.set(.84,.158,.84);
+  crossbar.position.set(0,.317,.016);rest.add(crossbar);
+  group.add(rest);
   return {
     me, act(){begun=true;}, begin(){begun=true;},
     layout(cx,half,home){
@@ -157,13 +178,15 @@ export async function alive(c, base, yaw0) {
       if(spot.fire!=null && s===spot.side)return;
       spot.side=s;
       const fire=spot.fire=s<0 ? -2.3 : 3.75, x=spot.seat=fire-s*1.04;
-      camp.position.set(base+fire,0,2.42);
+      camp.position.set(base+fire+s*.112,0,2.42);
       laid.position.set(base+fire-s*.24,.068,1.03);
       laid.rotation.set(.055,PI/2-s*.25,PI/2,'YXZ');
+      if(!laid.visible)unstring();
       layDown(true);
-      banjo.lay(at.set(base+x-s*.744,.138,1.955),lower.setFromEuler(legs.set(-.14,s*.16,s*.21,'YXZ')));
-      drum.position.set(base+x+s*.46,0,2.596);
-      drum.rotation.y=s*.62;
+      banjo.lay(at.set(base+x-s*.49,.133,2.332),lower.setFromEuler(legs.set(-.36,s*.16,-s*.13,'YXZ')));
+      rest.position.set(base+x-s*.454,0,2.216);
+      drum.position.set(base+x+s*.023,0,2.791);
+      drum.rotation.set(.232,s*.035,0);
     },
     update(dt,playing) {
       clock+=dt;
@@ -177,18 +200,18 @@ export async function alive(c, base, yaw0) {
       const s=spot.side, dist=Math.abs(spot.seat-spot.x);
       const walk=first ? clamp((t-.05)/1.94,0,1) : 1;
       const travel=walk+(soft(walk)-walk)*.55;
-      const seated=first ? smooth(t,3.14,3.93) : 1;
+      const seated=first ? smooth(t,3.09,4.59) : 1;
       // Transfer the neck between beats 62 and 64, then back between 78 and 80.
-      const playDrum=span(t,41.96,42.52,52.18,52.55);
+      const playDrum=span(t,42.17,43.12,51,51.79);
       const warm=t>120 ? smooth(t,123.3,125) : first ? 0 : 1-smooth(t,3,5);
       me.warm=warm;
       me.x=spot.x+(spot.seat-spot.x)*travel;
       me.z=2.44-.215*travel;
       me.home=1-smooth(travel,0,.13);
       me.mode=travel===0?'stand':travel<1?'run':!seated?'work':'sit';
-      me.play=span(t,first?4.3:5.25,first?5.68:6.65,41.38,42.33)+span(t,52.44,53.29,121.5,123.2);
-      const turn=s*(1.37-1.49*seated+1.06*playDrum+1.22*warm);
-      me.yaw+=(turn-me.yaw)*(1-Math.exp(-dt*(t>52 && t<53?11:6)))*(begun?1:0);
+      me.play=span(t,first?5.04:5.25,first?7.12:7.33,40.79,42.51)+span(t,51.53,53.23,121.2,123.25);
+      const turn=s*(1.37-1.49*seated+.24*playDrum+1.02*warm);
+      me.yaw+=(turn-me.yaw)*(1-Math.exp(-dt*6))*(begun?1:0);
       if(!first || t>2.65) lit=Math.min(1,lit+dt*1.35);
       heat.value=soft(lit)*(.94+.026*Math.cos(pulse*2*PI));
       flames.visible=lit>0;
@@ -207,7 +230,7 @@ export async function alive(c, base, yaw0) {
         kept.push({o, q:new T.Quaternion(), p:new T.Vector3(), fromQ:new T.Quaternion(), fromP:new T.Vector3(), shownQ:new T.Quaternion(), shownP:new T.Vector3()});
       // Blend the whole base pose through sitting down and getting up.
       if (previous !== me.mode && savedPose) {
-        duration = me.mode==='sit' ? .48 : previous==='sit' ? .38 : .28;
+        duration = me.mode==='sit' ? 1.4 : previous==='sit' ? .38 : .28;
         settle = 0; previous = me.mode;
         for (const b of kept) {
           b.fromQ.copy(b.shownQ); b.fromP.copy(b.shownP);
@@ -230,12 +253,12 @@ export async function alive(c, base, yaw0) {
       const count=span(t,18.19,18.6,20.84,21.24);
       const hush=span(t,72.88,73.28,83.42,83.85), listen=span(t,73.28,75.2,82.33,83.75), quiet=span(t,63.6,65,72.7,74.2);
       const end=span(t,116.36,118.62,120.4,121.88);
-      const tune=span(t,first?5.75:8.1,first?6.6:9.2,first?16.3:12.51,first?17.65:13.6);
-      const phrase=first ? (t<11.2?t:t-5) : t-2.6;
+      const tune=span(t,first?7.16:8.1,first?7.85:9.2,first?16.96:12.51,first?17.98:13.6);
+      const phrase=first ? (t<12.5?t-1.42:t-6.02) : t-2.6;
       const ear=tune*span(phrase,6.81,7.55,9.78,10.8);
       h.peg=tune*span(phrase,7.45,8.33,9,9.7);
       h.twist=span(phrase,8.29,8.7,8.98,9.48)*h.peg;
-      h.second=t>=11.2?1:0;
+      h.second=t>=12.5?1:0;
       h.sink=hush*.76+smooth(t,116.36,118.62);
       const pluck=span(phrase,6.53,6.87,9.57,9.91);
       h.strum+=(1.7*pluck-.85-h.strum)*tune;
@@ -246,15 +269,30 @@ export async function alive(c, base, yaw0) {
       const full=span(t,94,97,113.5,117);
       const sway=Math.sin(pulse*PI/4)*rhythm*(.83+.39*full-.55*quiet);
       h.strum*=1+.17*full;
-      const tip=smooth(me.play,0,.4)*(1-smooth(me.play,.4,.88));
-      const drumming=span(t,41.99,42.37,52.28,52.585);
-      J.chest.rotation.z+=sway*.056-d*(.74*tip+.13*ear);
-      J.chest.rotation.x+=.018*tap*rhythm+.19*drumming+.17*me.warm-.08*listen;
-      J.hips.rotation.z-=d*.28*tip;
-      J.hips.position.x+=d*.151*tip;
-      const crouch=first ? span(t,1.9,2.58,3.11,3.66) : 0;
+      const tip=span(me.play,0,.32,.43,.98);
+      const drumming=span(t,42.24,43.05,51,51.64);
+      const hit=NOTES[h.index-1], ahead=NOTES[h.index];
+      const accent=drumming*Math.max(hit?1-smooth(pulse-hit[0],.025,.4):0,
+        ahead?1-smooth(ahead[0]-pulse,0,.24):0);
+      const breath=listen*Math.sin((t-74)*PI/4.5);
+      J.chest.rotation.z+=sway*.046-d*(.194*tip+.045*ear)+.071*breath;
+      J.chest.rotation.y+=d*.21*tip;
+      J.chest.rotation.x+=.014*tap*rhythm+(.18+.05*accent)*drumming+.17*me.warm-.122*listen-.041*breath;
+      J.hips.rotation.z-=d*.047*tip;
+      J.hips.position.x+=d*.048*tip;
+      const crouch=first ? span(t,1.9,2.58,3.12,4.47) : 0;
       squat(crouch,.395,.87,.088);
-      seat = clamp(seat + (me.mode==='sit' ? 1 : -1)*dt*3.1,0,1);
+      // Take her weight on the outside palm as she folds her legs under.
+      const brace=first?span(t,3.3,4.04,4.5,5.08):0;
+      if(brace){
+        J.hips.position.y+=(.169-J.hips.position.y)*brace;
+        J.hips.rotation.z-=d*.29*brace;
+        const shoulder=d>0?J.armL:J.armR;
+        shoulder.getWorldPosition(at);
+        at.y-=.036*brace;
+        shoulder.position.copy(shoulder.parent.worldToLocal(at));
+      }
+      seat = clamp(seat + (me.mode==='sit' ? 1 : -1)*dt/1.39,0,1);
       const seatedWeight = soft(seat);
       // Split a stride between the two feet. Leave enough bend in the
       // supporting knee to let the other boot pass without digging in.
@@ -264,7 +302,7 @@ export async function alive(c, base, yaw0) {
       seated.copy(J.hips.quaternion).invert();
       for(const n of names){
         const leg=J['leg'+n], shin=J['shin'+n], foot=J['foot'+n];
-        const yaw=-c.sella.root.rotation.y*seatedWeight+(n==='L'?.16:-.16);
+        const yaw=-c.sella.root.rotation.y*seatedWeight+(n==='L'?1:-1)*(.16+.32*seatedWeight);
         // Keep the heel at the lip of the bank as the knee comes up.
         const hip=leg.getWorldPosition(at).y;
         const kick=(n==='R' ? d>0 : d<0) ? .135*rhythm*(1-tap) : 0;
@@ -283,12 +321,8 @@ export async function alive(c, base, yaw0) {
         foot.rotation.set(-shinAngle-kick,0,0);
       }
       // Keep the tails behind the shoulders as the torso folds forward.
-      for (const tail of tails) {
-        const bend=J.chest.rotation.x+J.hips.rotation.x;
-        tail.rotation.x -= clamp(bend*1.05,0,1.56);
-        // Counter the sideways roll into the banjo reach. The tails
-        // both trail to local -x, even when the instrument swaps sides.
-        tail.rotation.z = .10 + .14*smooth(bend,.1,.95) + (d>0 ? .98 : -.64)*tip;
+      for(const tail of tails){
+        tail.rotation.set(-.58-J.chest.rotation.x*.67,.12,.43+.025*Math.sin(clock*1.7));
       }
       J.hips.parent.updateMatrixWorld(true);
       if (seat) for (const n of sides) {
@@ -300,6 +334,10 @@ export async function alive(c, base, yaw0) {
       if(kneel>.0001){
         at.copy(camp.position);at.x-=s*.205;at.y=.27;at.z-=.16;
         touch(null,s,at,kneel);
+      }
+      if(first && t>3 && t<4.96){
+        at.set(base+me.x+d*.315,.051,2.37);
+        touch(null,d,at,span(t,3.05,3.87,4.47,4.95));
       }
       if(me.warm)for(const n of sides){
         const wave=Math.sin(pulse*PI/3+n*.72);
@@ -322,25 +360,25 @@ export async function alive(c, base, yaw0) {
       }
       const down=Math.max(tip,tune,drumming*.78,me.warm,kneel);
       // Her glance sets off a little ahead of each instrument change.
-      const glance=span(t,40.86,41.49,41.76,42.15)+span(t,51.94,52.44,52.71,53.27);
+      const glance=span(t,40.86,41.49,41.76,42.15)+span(t,50.94,51.54,52.17,53.28);
       yaw+=(d*.65-yaw)*glance;
       up+=(-.4-up)*glance;
       yaw+=(d*(tip*.84+ear*.54)-yaw)*down;
       up+=(-.43-up)*down;
-      yaw+=(1.16-yaw)*(listen+end);
-      up+=(.66-up)*(listen+end);
-      yaw = clamp(yaw, -1.35, 1.35); up = clamp(up, -0.6, 0.75); const slow = 1 - Math.exp(-dt * 6), quick = 1 - Math.exp(-dt * 16);
-      head.y += (clamp(yaw * 0.78, -0.95, 0.95) - head.y) * slow; head.x += (clamp(-up * 0.8, -0.5, 0.34) - head.x) * slow; look.x += (clamp((yaw - head.y) * 44, -18, 18) - look.x) * quick; look.y += (clamp(-(up + head.x) * 34, -5, 9) - look.y) * quick;
+      yaw+=(.78-yaw)*(listen+end);
+      up+=(.92-up)*(listen+end);
+      yaw = clamp(yaw, -1.35, 1.35); up = clamp(up, -0.6, .95); const slow = 1 - Math.exp(-dt * 6), quick = 1 - Math.exp(-dt * 16);
+      head.y += (clamp(yaw * 0.78, -0.95, 0.95) - head.y) * slow; head.x += (clamp(-up * 0.8, -.72, 0.34) - head.x) * slow; look.x += (clamp((yaw - head.y) * 44, -18, 18) - look.x) * quick; look.y += (clamp(-(up + head.x) * 34, -5, 9) - look.y) * quick;
 
       const lean=J.chest.rotation.x+J.hips.rotation.x;
-      J.head.rotation.set(head.x-lean*.8+.105*tune*span(phrase,10,10.32,10.34,10.81)+tap*(.21*count+.047*rhythm)+.35*kneel,head.y,
-        -.09*me.home+sway*.062-d*.22*ear-.075*listen);
+      J.head.rotation.set(head.x-lean*.8+.105*tune*span(phrase,10,10.32,10.34,10.81)+tap*(.21*count+.047*rhythm)+.35*kneel+.083*accent,head.y,
+        -.09*me.home+sway*.062-d*.29*ear-.075*listen);
       if((next-=dt)<0){blink=.13;next=2.8+Math.random()*3.4;}
       blink-=dt;
       lips(audible && me.play===1 ? pulse:null,mouth);
-      draw(look.x,look.y,!still && blink>0,mouth[0],mouth[1],span(t,77,79,82,83.5)+tune*span(phrase,9.98,10.34,10.6,11.1),quiet);
+      draw(look.x,look.y,!still && (blink>0 || ear>.67),mouth[0],mouth[1],span(t,75.38,76.61,82,83.5)+tune*span(phrase,9.98,10.34,10.6,11.1),quiet);
       for(const m of faces)m.map=face;
     },
-    end() { if(watch)delete window.evening; removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); for (const m of faces) m.map = open; face.dispose(); c.sella.lit = herLight; layDown(false); laid.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); lights.end(); banjo.end(); things.dispose(); flames.geometry.dispose(); flames.material.dispose(); },
+    end() { if(watch)delete window.evening; removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); for (const m of faces) m.map = open; face.dispose(); c.sella.lit = herLight; layDown(false); laid.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); branch.dispose(); bark.dispose(); lights.end(); banjo.end(); things.dispose(); flames.geometry.dispose(); flames.material.dispose(); },
   };
 }

@@ -1,7 +1,11 @@
 // The menu song, for Sella: which notes she plays, and what her lips do. Everything is counted in beats from the start of the song (90 a minute, 192 in the loop).
 // The high notes, measured in the recording: the plucked lead. It plays from bar 9 to bar 44 and repeats every four bars. [beat, how high 0..1]. Outside of it there is no high note.
 const LEAD = [[0, .5], [1, 1], [2.5, .75], [3, .5], [4, 0], [6, .5], [7, .75], [8, 1], [9.5, .75], [10, .5], [11, .2], [12, .5], [13, .4], [14, 0]], FROM = 32, TO = 176, SOFT = [96, 128]; // the song is quieter in SOFT
-export const NOTES = []; for (let b = FROM; b < TO; b += 16) for (const [at, high] of LEAD) NOTES.push([b + at, high]);
+const lead = []; for (let b = FROM; b < TO; b += 16) for (const [at, high] of LEAD) lead.push([b + at, high]);
+// Leave room for both hands to change instruments. Beat 80 belongs to the banjo.
+export const rests=[62,64,77,78];
+export const NOTES=lead.filter(n=>!rests.includes(n[0]));
+export const drumBeat=b=>b>=65 && b<=76;
 // The sung words, from "Compose menu and background music": seconds from the start of the song.
 const WORDS = [['Jesus', 32.85, 34.51], ['coming', 34.67, 36.25], ['Zeus', 38.21, 39.06], ['come', 39.21, 39.96], ['back', 39.96, 40.71], ['Odin', 54.37, 55.72], ['strike', 55.72, 56.64], ['Jesus', 64.85, 66.51], ['coming', 66.67, 68.25], ['Zeus', 70.21, 71.06], ['come', 71.21, 71.96], ['back', 71.96, 72.71], ['Odin', 83.7, 85.05], ['strike', 85.05, 85.97], ['Jesus', 96.85, 98.51], ['coming', 98.67, 100.25], ['Zeus', 102.21, 103.06], ['come', 103.21, 103.96], ['back', 103.96, 104.71], ['Odin', 107.7, 109.05], ['strike', 109.05, 109.97]];
 // How a mouth says them: [part of the word, how open 0..1, how wide -1 round .. 1 a smile]

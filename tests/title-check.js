@@ -10,9 +10,9 @@ function measure({second,mute,exitAt}) {
   if(menu.mode!=='title') menu.open('title');
   V.quality.set(3);
   const dt=1/60;
-  function step(){ CLOCK+=1000*dt; V.draw3(dt,true); }
+  function step(elapsed=dt){ CLOCK+=1000*elapsed; V.draw3(elapsed,true); }
   for(let i=0;i<18;i++) step();
-  const {watch,me,base,J,glove,banjo,drum,c,NOTES,lights}=window.evening;
+  const {watch,me,base,J,glove,banjo,drum,camp,c,NOTES,lights}=window.evening;
   const {T,camera}=c, p=new T.Vector3(), q=new T.Quaternion(), soles={L:[],R:[]};
   c.sella.root.traverse(o=>{
     if(o.material?.name!=='cloth') return;
@@ -31,33 +31,213 @@ function measure({second,mute,exitAt}) {
   }
   for(const [,o] of objects){o.p=p.clone();o.q=q.clone();}
   for(const side of ['L','R'])if(!soles[side].length)throw Error('missing sole '+side);
+  // Sella rests on beats 62,64,77,78 during the two exchanges.
+  if(NOTES.some(([b])=>[62,64,77,78].includes(b)))throw Error('unexpected transfer note');
+  // Compare to triangles in instrument space, independently of the IK
+  // targets. The mallets are rigid skinned islands, each with its own bind.
+  const surfaces={banjo:[],left:[],right:[]}, V3=()=>new T.Vector3(), near=V3(), local=V3();
+  function triangles(root,sticks){
+    root.traverse(o=>{
+      if(!o.isSkinnedMesh || o.userData.noInk)return;
+      const {index,attributes:{position,skinIndex}}=o.geometry;
+      const points=Array.from({length:position.count},(_,i)=>{
+        const v=V3().fromBufferAttribute(position,i);
+        return sticks?v.applyMatrix4(o.skeleton.boneInverses[skinIndex.getX(i)]):v;
+      });
+      for(let j=0;j<index.count;j+=3){
+        const i=index.getX(j), name=sticks?o.skeleton.bones[skinIndex.getX(i)].name:'banjo';
+        if(!surfaces[name])continue;
+        const tri=new T.Triangle(points[i],points[index.getX(j+1)],points[index.getX(j+2)]);
+        const box=new T.Box3().setFromPoints([tri.a,tri.b,tri.c]);
+        // Only the strings and pegs move in the banjo's local frame.
+        const live=!sticks && (o.material.name==='line' || box.max.y>.4);
+        const ids=live?[i,index.getX(j+1),index.getX(j+2)]:null;
+        if(live)box.expandByScalar(.012);
+        surfaces[name].push({tri,box,ids,o});
+      }
+    });
+  }
+  triangles(banjo.root,false); triangles(drum,true);
+  // Closest triangle search. Visit the nearer bounding box first.
+  function tree(list){
+    const box=new T.Box3();
+    for(const f of list)box.union(f.box);
+    if(list.length<10)return {box,list};
+    const s=box.getSize(V3()), k=s.x>s.y && s.x>s.z?'x':s.y>s.z?'y':'z';
+    list.sort((a,b)=>a.box.min[k]-b.box.min[k]);
+    const n=list.length>>1;
+    return {box,left:tree(list.slice(0,n)),right:tree(list.slice(n))};
+  }
+  for(const name in surfaces)surfaces[name]=tree(surfaces[name]);
+  const liveTri=new T.Triangle();
+  function closest(node,best){
+    if(node.box.distanceToPoint(local)>best)return best;
+    if(node.list){
+      for(const f of node.list){
+        if(f.box.distanceToPoint(local)>best)continue;
+        let tri=f.tri;
+        if(f.ids){
+          tri=liveTri;
+          f.o.getVertexPosition(f.ids[0],tri.a);
+          f.o.getVertexPosition(f.ids[1],tri.b);
+          f.o.getVertexPosition(f.ids[2],tri.c);
+        }
+        best=Math.min(best,tri.closestPointToPoint(local,near).distanceTo(local));
+      }
+      return best;
+    }
+    const l=node.left,r=node.right;
+    return l.box.distanceToPoint(local)<r.box.distanceToPoint(local)
+      ? closest(r,closest(l,best)):closest(l,closest(r,best));
+  }
+  function surface(name,object,point){
+    object.worldToLocal(local.copy(point));
+    test(name+' surface cm',closest(surfaces[name],Infinity)*100,6);
+  }
+  // Recover the painted eye and lip centres from the deformed face's UVs.
+  let face;
+  const ribbons=[];
+  c.sella.root.traverse(o=>{
+    if(o.material?.name==='face')face=o;
+    if(o.material?.name!=='cloth')return;
+    const {index,attributes:{skinIndex}}=o.geometry;
+    const ids=new Map(), tris=[];
+    for(let i=0;i<index.count;i+=3){
+      const a=index.getX(i),b=index.getX(i+1),d=index.getX(i+2);
+      if(![a,b,d].some(j=>o.skeleton.bones[skinIndex.getX(j)].name.startsWith('sway_scarf')))continue;
+      for(const j of [a,b,d])if(!ids.has(j))ids.set(j,V3());
+      tris.push(new T.Triangle(ids.get(a),ids.get(b),ids.get(d)));
+    }
+    if(!ids.size)return;
+    const boxes=new Map(), attr=o.geometry.attributes;
+    for(const i of ids.keys())for(let j=0;j<4;j++){
+      if(!attr.skinWeight.getComponent(i,j))continue;
+      const k=skinIndex.getComponent(i,j), bone=o.skeleton.bones[k];
+      if(!boxes.has(bone))boxes.set(bone,new T.Box3());
+      boxes.get(bone).expandByPoint(V3().fromBufferAttribute(attr.position,i).applyMatrix4(o.skeleton.boneInverses[k]));
+    }
+    ribbons.push({o,ids:[...ids],tris,boxes:[...boxes]});
+  });
+  function marker(x,y){
+    const {index,attributes:{uv}}=face.geometry;
+    for(let i=0;i<index.count;i+=3){
+      const ids=[i,i+1,i+2].map(j=>index.getX(j));
+      const points=ids.map(j=>V3().set(uv.getX(j),uv.getY(j),0));
+      if(points.some(v=>Math.abs(v.x-x/768)>.1))continue;
+      const w=T.Triangle.getBarycoord(V3().set(x/768,y/768,0),...points,V3());
+      if(!w || Math.min(w.x,w.y,w.z)<0)continue;
+      const v=V3(), tmp=V3();
+      return ()=>{
+        v.setScalar(0);
+        for(let j=0;j<3;j++)v.addScaledVector(face.getVertexPosition(ids[j],tmp),w.getComponent(j));
+        return face.localToWorld(v);
+      };
+    }
+    throw Error('missing face sample');
+  }
+  const eyes=[marker(244,481),marker(523,481)], lips=marker(384,643);
+  const ray=new T.Ray(), hit=V3(), a=V3(), b=V3(), mask=new T.Box3(V3().set(-.04,.133,-.05),V3().set(.04,.49,.024));
+  let covered=0;
+  const bounds=new T.Box3(), transformed=new T.Box3();
+  function aim(point){
+    ray.origin.copy(camera.position);ray.direction.subVectors(point,ray.origin).normalize();
+    return point.distanceTo(ray.origin);
+  }
+  function sight(){
+    for(const eye of eyes){
+      const dist=aim(eye());
+      for(const side of ['L','R']){
+        glove(J,side,a);
+        if(ray.distanceToPoint(a)<.052 && a.distanceTo(ray.origin)<dist)throw Error('glove on eye '+time);
+      }
+      banjo.root.worldToLocal(a.copy(ray.origin));
+      banjo.root.worldToLocal(b.copy(ray.direction).add(ray.origin));
+      ray.set(a,b.sub(a).normalize());
+      if(ray.intersectBox(mask,hit) && hit.distanceTo(a)<dist)throw Error('neck on eye '+time);
+    }
+    const distance=aim(lips());
+    let blocked=false;
+    for(const {o,ids,tris,boxes} of ribbons){
+      bounds.makeEmpty();
+      for(const [bone,box] of boxes)bounds.union(transformed.copy(box).applyMatrix4(bone.matrixWorld));
+      if(!ray.intersectBox(bounds,hit) || hit.distanceTo(ray.origin)>distance)continue;
+      for(const [i,v] of ids)o.getVertexPosition(i,v).applyMatrix4(o.matrixWorld);
+      for(const tr of tris)if(ray.intersectTriangle(tr.a,tr.b,tr.c,false,hit) && hit.distanceTo(ray.origin)<distance){blocked=true;break;}
+    }
+    covered=blocked?covered+dt:0;
+    test('scarf s',covered,.15001);
+  }
+  function band(){
+    if(lights.seats.length!==12)throw Error('missing seat');
+    const portrait=camera.aspect<=1.2, depth=camera.position.z-2.225;
+    // The projected box surrounds both end caps. The stone rim is 38.2 cm
+    // from the centre of the fire, a little farther out than the bowl.
+    const clearance=Math.abs(camp.position.x-drum.position.x)-.382-.271;
+    if(clearance<.35)throw Error('drum too close to fire');
+    test('clear grass cm',clearance*100,Infinity);
+    const heads=lights.seats.map(r=>{
+      const k=r.scale*depth/(camera.position.z-r.z);
+      const min=portrait?(r.row?.42:.6):(r.row?.6:.85);
+      if(k<min)throw Error('undersized player at '+r.x);
+      const centre=V3().set(base+r.x,r.y+.93*r.scale,r.z).project(camera);
+      const radius=.22*k;
+      const h=depth*Math.tan(camera.fov*Math.PI/360);
+      test('head bounds',Math.max(Math.abs(centre.x)+radius/(h*camera.aspect),Math.abs(centre.y)+radius/h),1);
+      const top=centre.y+radius/h;
+      if(portrait ? top>.56 || centre.x<-.14 && top>.3 : centre.x<-.2 && top>.1)throw Error('seat covers title');
+      return {x:centre.x*h*camera.aspect,y:centre.y*h,radius,z:r.z,k};
+    });
+    for(const h of heads)for(const other of heads)if(h!==other &&
+      Math.hypot(h.x-other.x,h.y-other.y)<h.radius+other.radius)throw Error('overlapping heads '+h.x);
+    for(const h of heads)for(const other of heads)if(other.z>h.z){
+      const dx=Math.abs(h.x-other.x),dy=other.y-h.y;
+      if(dx<h.radius+.28*other.k && dy>.205*other.k-h.radius && dy<.93*other.k+h.radius)
+        throw Error('body hides head '+h.x);
+      if(dx<h.radius+.8*other.k && Math.abs(dy-.51*other.k)<h.radius+.053*other.k)
+        throw Error('instrument hides head '+h.x);
+    }
+    return heads;
+  }
+  const lastHead=p.clone();
   const events=NOTES.map(([b])=>({b,best:Infinity}));
   const start=second?128:0;
   window.SKIP=true;
   const render=c.screen.render;
   const skip=()=>{}; c.screen.render=skip;
   V.titleOn('begin');
-  // Advance the first loop normally so the second includes its handoff.
+  // Only fast-forward the unmeasured lead-in on the silent page.
+  // The handoff and all three measured rounds still run at 60 Hz.
+  let seats;
   let index=0, previous=0, strokes=0, replies=0;
-  for(let frame=1;frame<=(start+128)*60;frame++){
+  for(let frame=0;frame<(start+128)*60;){
+    const stride=second && frame>=8*60 && frame<120*60 ? 6 : 1;
+    frame+=stride;
     time=frame*dt;
     if(frame===300) JOINED.push(12);
-    step();
+    step(stride*dt);
     if(frame===465 && lights.light[11]<.99) throw Error('lamp 12 stayed dark');
-    if(frame===1){
-      if(lights.seats.length!==12)throw Error('missing seat');
-      for(const r of lights.seats)for(const d of [-1,1])for(const y of [0,1.2]){
-        p.set(base+r.x+r.scale*.8*d,y*r.scale,r.z).project(camera);
-        test('seat bounds',Math.max(Math.abs(p.x),Math.abs(p.y)),1);
-        if(camera.aspect>1.2 ? p.x<-.2 && p.y>.1 : p.y>.56 || p.x<-.14 && p.y>.3)throw Error('seat covers title');
-      }
-    }
+    if(frame===1)seats=band();
     if(time<start)continue;
     const t=time-start;
+    if(!second && t>=4.07 && t<=4.46)
+      test('brace cm',100*glove(J,me.x<0?'L':'R',a).y,7);
+    J.head.getWorldPosition(p);
+    if(me.mode==='sit' && previous){
+      const h=(camera.position.z-2.225)*Math.tan(camera.fov*Math.PI/360), head=p.clone().add(new T.Vector3(0,.15,0)).project(camera);
+      for(const r of seats)if(Math.hypot(head.x*h*camera.aspect-r.x,head.y*h-r.y)<.265+r.radius)
+        throw Error('Sella hides head at '+time+' x '+r.x);
+      test('head speed',p.distanceTo(lastHead)*60,1);
+      const axis=J.head.getWorldPosition(new T.Vector3()).sub(J.hips.getWorldPosition(new T.Vector3())).normalize().applyQuaternion(c.sella.root.quaternion.clone().invert());
+      test('lean',Math.asin(Math.abs(axis.x))*180/Math.PI,24);
+    }
+    lastHead.copy(p);
+    sight();
     for(const [name,w] of objects){
       const o=w.obj;
-      for(const side of ['L','R'])if(w[side])
+      for(const side of ['L','R'])if(w[side]){
+        surface(name,o,glove(J,side,p));
         test(name+' '+side+' cm',100*glove(J,side,p).distanceTo(side==='L'?w.left:w.right),3);
+      }
       o.getWorldPosition(p);o.getWorldQuaternion(q);
       if(previous && !w.L && !w.R && !w.held){
         test('free mm',p.distanceTo(w.p)*1000,.001);
@@ -97,12 +277,12 @@ function measure({second,mute,exitAt}) {
           replies++;index++;
         }
         continue;
-      }else if(e.b>=64 && e.b<=78){
-        const stick=(index%2 ? watch.right : watch.left);
+      }else if(e.b>=65 && e.b<=76){
+        const stick=(index%2 ? watch.left : watch.right);
         if(!stick.held)continue;
-        stick.obj.localToWorld(p.set(0,.185,0));
+        stick.obj.localToWorld(p.set(0,.233,0));
         drum.worldToLocal(p);
-        gap=Math.abs(p.y-.375);
+        gap=Math.abs(p.y-.322);
         if(Math.abs(p.x)>.17 || Math.abs(p.z)>.079)gap+=.1;
       }else{
         if(me.play<.999)continue;
@@ -113,7 +293,7 @@ function measure({second,mute,exitAt}) {
       if(gap<e.best){e.best=gap;e.ms=delta*1000;}
     }
     if(delta>=.134){
-      if(e.b>=64 && e.b<=78){
+      if(e.b>=65 && e.b<=76){
         if(NOTES[index][1]>=.75 && lights.embers.count<2)throw Error('missing embers '+e.b);
       }else if(!lights.sparks.count)throw Error('missing spark '+e.b);
       strokes++;
@@ -122,7 +302,7 @@ function measure({second,mute,exitAt}) {
       index++;
     }
   }
-  if(strokes!==112 || replies!==14)throw Error('missing beats');
+  if(strokes!==108 || replies!==14)throw Error('missing beats');
   // Leave from a different action in each layout, including the silent one.
   for(let i=0;i<exitAt*60;i++){time+=dt;step();}
   V.titleOn('play');
