@@ -20,7 +20,7 @@
   The large strips stand clear of the folds and use the nominal bay Z.
   On a cut change add tornSilk(THREE,holes,-3) to the scene for the thin
   flaps, hanging strips and loose fibres. Dispose the old mesh geometry
-  and material on replacement. Call play.dispose() and pose.dispose()
+  on replacement, never its material: all of them share one. Call play.dispose() and pose.dispose()
   when leaving this phase. rentGLSL exposes the cuts for unlit tests.
 */
 // Resolve the silk at each hit once, outside the render loop. The
@@ -221,6 +221,9 @@ export function silk(T,root,mark){
 
 // A single double-sided sheet per loose corner. No bevel, reverse shell
 // or extruded border. Positions are in units of the cut radius.
+// One material for all of them: a tear opens in ten steps, and with a new
+// material at each the phone made the same drawing program ten times.
+let thread
 export function tornSilk(T,holes,z){
   const pos=[],rgba=[],idx=[]
   for(let i=0;i<Math.min(12,holes.length);i++){
@@ -303,7 +306,7 @@ export function tornSilk(T,holes,z){
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(rgba,4))
   geo.setIndex(idx)
-  const cloth=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:true,alphaTest:.02,forceSinglePass:true}))
+  const cloth=new T.Mesh(geo,thread||=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:true,alphaTest:.02,forceSinglePass:true}))
   cloth.renderOrder=-1
   return cloth
 }
