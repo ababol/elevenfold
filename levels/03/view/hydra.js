@@ -19,6 +19,14 @@ export async function loadHydra() {
       skinWeight.setXY(i, 1 - (t - j), t - j);
     }
   }
+  // The leaves and the moss of this wood are pale and greyish: the level's light makes a green much stronger than it was painted.
+  for (const model of [m, M.hydra]) for (const g of model.solid) {
+    const c = g.attributes.color;
+    for (let i = 0; i < c.count; i++) {
+      const r = c.getX(i), n = c.getY(i), b = c.getZ(i), green = clamp01((n - max(r, b * .92)) / (n + .001) * 2.6), l = r * .3 + n * .6 + b * .1, k = green * .62;
+      c.setXYZ(i, lerp(r, l * .98 + .012, k), lerp(n, l * 1.1 + .016, k), lerp(b, l * 1.02 + .016, k));
+    }
+  }
   // Only ink the silhouette. No second draw of the internal folds, sparks or tiny leaves.
   for (const model of [m,M.hydra]) {
     prepare(model);

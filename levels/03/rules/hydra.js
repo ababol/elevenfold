@@ -51,7 +51,7 @@ function headGoal(h) {
   const b = boss, i = h.i, f = b.face, sway = Math.sin(now * 1.7 + i * 2.1) * 9, nod = Math.sin(now * 2.3 + i * 1.3) * 8, home = b.phase > 2 ? {x: b.x + WIDE[i][0], y: b.y - WIDE[i][1]} : {x: b.x + f * HOMES[i][0], y: b.y - HOMES[i][1] - (b.phase - 1) * 14};
   if (b.mode === 'stoop' || b.breathing) { const o = b.open, [dx, up] = OPEN[b.phase - 1][i]; return {x: o.x + o.side * dx, y: o.y - up, fast: 7}; }
   if (b.mode === 'biteWarn' && i < b.bites.length) return {...reared(i), fast: 6}; // reared far back: this one will bite
-  if (b.mode === 'bite') { const q = b.bites.find(q => q.h === i); if (q && q.at > 0.2) return {...reared(i), fast: 7}; if (q && q.at > 0) return {x: q.x - (Math.sign(q.x - b.x) || f) * 46, y: b.y - 128, fast: 12}; if (q && (h.stun > 0 || q.at > -0.3)) return {x: q.x, y: b.y - 15, fast: 21}; if (q) return {...reared(i), y: b.y - 120 - i * 14, fast: 7}; }
+  if (b.mode === 'bite') { const q = b.bites.find(q => q.h === i); if (q && !q.x) q.x = clamp(p.x, b.x - 250, b.x + 250); if (q && q.at > 0.2) return {...reared(i), fast: 7}; if (q && q.at > 0) return {x: q.x - (Math.sign(q.x - b.x) || f) * 46, y: b.y - 128, fast: 12}; if (q && (h.stun > 0 || q.at > -0.3)) return {x: q.x, y: b.y - 15, fast: 21}; if (q) return {...reared(i), y: b.y - 120 - i * 14, fast: 7}; }
   if (b.mode === 'beatWarn') return {x: b.x - f * (10 + i * 16) , y: b.y - 96 - i * 26, fast: 5}; // all three drawn back, cheeks full
   if (b.slammed > 0) return {x: b.x + f * (118 + i * 6), y: b.y - 26 - i * 24, fast: 17};
   if (b.mode === 'rainWarn') return {x: b.x + (i - 1) * 44, y: b.y - 158 - (i === 1 ? 22 : 0), fast: 5}; // mouths to the sky
