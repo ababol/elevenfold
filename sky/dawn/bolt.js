@@ -87,5 +87,38 @@ export function lift(ctx){
   }
   ribbon(g,path,.006+.014*R(),i%3!==0)
  }
- g.set(.59)
+ g.set(.59);return g
+}
+// One tree grows from a real position in the meadow. Reveal by world
+// height so the branches begin only when current reaches their fork.
+export function lightningTree(ctx,root,height,lean,seed){
+ const R=ctx.rnd(seed),g=group(ctx.add),front={value:0}
+ g.position.set(...root)
+ function limb(start,h,run,depth,w){
+  const n=depth===2?64:16,pts=[start]
+  for(let i=1;i<=n;i++){
+   let t=i/n
+   const x=run*(1-(1-t)**1.62)+h*(.049*Math.sin(10*t)+.024*Math.sin(21*t)+.036*(R()-.5))
+   pts.push(start.clone().add(V([x,t*h,.21*Math.sin(t*7)])))
+  }
+  ribbon(g,pts,w,depth!==2)
+  if(depth===0)return
+  const count=depth===2?7:3
+  for(let i=0;i<count;i++){
+   let k=Math.floor(n*(.24+.668*(i+R()*.65)/count)),dir=i%2?1:-1
+   const len=h*(.93-k/n)*(.49+.48*R())
+   limb(pts[k],len,dir*h*(.13+.159*R()),depth-1,w*(.38+.21*R()))
+  }
+ }
+ limb(V([0,0,0]),height,lean,2,.056)
+ for(let o of g.children){
+  const m=o.material
+  m.uniforms.front=front
+  m.vertexShader='varying float level;'+m.vertexShader.replace('p=uv;','p=uv;level=position.y;')
+  m.fragmentShader='varying float level;uniform float front;'+m.fragmentShader.replace('float r=','if(level>front)discard;float r=')
+ }
+ return (t,start)=>{
+  front.value=height*1.12*ease(t,start,start+.35)
+  g.set(ease(t,start,start+.08)*(1-ease(t,start+.42,start+1.22)),ease(t,start+.51,start+1.2))
+ }
 }

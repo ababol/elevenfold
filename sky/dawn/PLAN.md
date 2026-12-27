@@ -1,9 +1,9 @@
 Dawn • The Sleeping Hills
-Arrive • A long S of reflected apricot between two folds of lilac. Dark Sella, sun in the water, then a profile asleep beyond the trees. The flowers follow her.
-Play • One arch thrusts out of a horizontal bank. Dark bow and beasts, middle blue hill shadow, gold arrow strike. Read Sella to arrow to tumbling ram. The arch repeats in rose dew.
-Boss • A reclining diagonal, curled hand at its low end. Peach face in a silver mane, grape folds, hot gold sun. Eye to breast to tiny archer. The brook catches the sun and fingertips.
-Wrath later • A tall white fork in a rose sky. Laughing head, gold heart, Sella on the rising crest. Reflected lightning doubles the height.
-Ground • Smooth unions of cloud domes at several scales, broken edges with loose vapour, lit from within. Compress the field under loads and lift a little rim around each print. Old prints bloom.
-Zeus • Head leaning on the land and fingers reaching. Seated with two globes. Upright with beard streaming into trees of lightning.
-Play later • 0–1 bend and aim, 1–1.5 shoot, 1.5–2.5 swell, 2.5–4 tumble and land, 4–5.5 settle and flower.
-Wrath later • 0–2 inhale, 2–3 throw back head, 3–4 light races underfoot and branches up, 4–5 ripples, 5–6 lift, 6–7 arrow, 7–8.5 exhale.
+Arrive • Dark archer, lilac billows and apricot rim. Start at the glowing tread, follow the beard to the closed eyes and find the windmill again in the brook.
+Play • Dark bow, cream ram in bronze, hot tip of one arrow on a rising arch. Read from the feet to the hit to the horns. The tower repeats in the water.
+Boss • A reclining diagonal, reaching fingers, small blue spark. The eye leads to the warm sun and then to Sella. Clear dew picks up the sun and the hand.
+Wrath • A tall gold fork on each side of a rising silhouette. Laughing head, gold heart, Sella on the crest. Lightning on a rose sky and again below the cloud.
+Ground • Smooth unions of domes carry a second relief of smaller billows. Footsteps deform the surface, then flower. The same relief dissolves the hair into free plumes.
+Zeus • Head resting on the hills. Seated with two thunderclouds. Upright with trees of lightning and the meadow spilling off his shoulders.
+Play, 5.8 s • 0–1.2 three steps, 1.2–2 draw and shoot, 2–2.9 swell, 2.46–4 tumble and land, 4–5.8 settle.
+Wrath, 9.2 s • 0–2.74 rise, 2.31–3.54 inhale, 3.54–3.94 hold, 4–5.6 laugh with branching light, 5–6.39 draw, 6.39–7.05 flight, 7.05–9.2 recoil and exhale.

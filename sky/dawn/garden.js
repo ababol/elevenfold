@@ -39,7 +39,7 @@ export function flowers(ctx,seed=88){
   let g=new T.BufferGeometry()
   g.setIndex(ix)
   for(let [k,d] of [['position',v],['color',c]])g.setAttribute(k,new T.Float32BufferAttribute(d,3))
-  const o=ctx.add(new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
+  return ctx.add(new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
  }
  return {bunch,flush}
 }
@@ -50,7 +50,6 @@ export function meadow(ctx,near,far){
   f.bunch(near.point(x,z),.38+R()*.95,i%6===0?3:i%2)
   f.bunch(far.point(x,7+R()*2),.56+R(),i%3)
  }
- for(let i=1;i<=5;i++)f.bunch(near.point(-i*.53,-.42+.26*cos(i*3)),.58+.1*i,2)
  f.flush()
 }
 import {bank} from './air.js'
@@ -87,7 +86,7 @@ export function verge(ctx,lane,skip=0){
  const f=flowers(ctx),R=ctx.rnd(78)
  for(let i=0;i<113;i++){
    let x=R()*26-13
-   if(Math.abs(x)<skip)continue
+   if(Math.abs(x)<skip||x<-3&&x>-6.7)continue
    f.bunch(lane.point(x,i%4?-2-R()*3:1.26),.31+.8*R(),i%3)
  }
  f.flush()
@@ -142,4 +141,34 @@ export function seeds(ctx,lane,entry=false){
   points.push(p)
  }
  gleam(ctx,points,entry?.021:.033)
+}
+// Depress the surface before the flower opens. The ring is loose vapour.
+export function footsteps(ctx,lane,prints,side=false){
+ const tex=document.createElement('canvas')
+ tex.width=tex.height=64
+ const c=tex.getContext('2d'),g=c.createRadialGradient(32,32,1,32,32,32)
+ for(const [t,a] of [[0,1],[.22,.67],[.55,.18],[1,0]])g.addColorStop(t,'rgba(255,255,255,'+a+')')
+ c.fillStyle=g;c.fillRect(0,0,64,64)
+ const map=new T.CanvasTexture(tex)
+ const R=ctx.rnd(32)
+ return prints.map(([x,z],i)=>{
+  let p=lane.point(x,z),f=flowers(ctx,140+i)
+  f.bunch([0,0,0],(side?.78:.49)+.16*R(),1)
+  const lamp=ctx.add(new T.Sprite(new T.SpriteMaterial({map,color:new T.Color(1.76,.61,.095),blending:T.AdditiveBlending,depthWrite:false})))
+  lamp.position.set(p[0],p[1]+.053,p[2]+.042)
+  lamp.scale.set(side?.75:.39,side?.31:.17,1)
+  lamp.renderOrder=42
+  let flower=f.flush()
+  flower.position.set(p[0],p[1]-.017,p[2])
+  const puffs=Array.from({length:5},(_,k)=>{
+    let a=k*1.257
+    return lane.tuft(x+.21*cos(a),z+.155*sin(a),.108+.12*R(),.63,.028)
+  })
+  return (weight,open=weight)=>{
+   lane.stamp(i,weight)
+   lamp.material.opacity=weight*(side?.91:.21)
+   flower.scale.setScalar(Math.max(.001,open))
+   for(let o of puffs){o.fade.value=weight*.76;o.scale.setScalar(.35+weight*.48)}
+  }
+ })
 }

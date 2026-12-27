@@ -1,11 +1,8 @@
-**Dawn — The Sleeping Hills** is ready for review.
+**The Sleeping Hills** is finished. All seven repairs are in, with both films rendered.
 
-[Arrival](pitches/dawn/arrive.jpg) · [Gameplay](pitches/dawn/play.jpg) · [Zeus](pitches/dawn/boss.jpg) · [Pitch](pitches/dawn/pitch.json)
+[Arrival](pitches/dawn/arrive.jpg) · [Play](pitches/dawn/play.jpg) · [Zeus](pitches/dawn/boss.jpg) · [Wrath](pitches/dawn/wrath.jpg)  
+[Play film · 5.8 s](pitches/dawn/play.mp4) · [Wrath film · 9.2 s](pitches/dawn/wrath.mp4) · [Pitch](pitches/dawn/pitch.json)
 
-All three stills are 1600 × 900. Mean brightness is **156, 161 and 166** respectively, within the requested range.
-
-**Strongest:** Zeus’s expression, the glowing cloud meadow and the reflections in the rose-coloured dew.  
-**Weakest:** Some cloud edges still feel slightly solid. Mobile performance remains untested.  
-**Next:** Animate the footprints, swelling hills and Zeus’s transformation after the stills are judged.
-
-I used the supplied Three.js kit and Blender. I couldn’t verify access to Astra 6.3.
+**Strongest:** the sleeping face emerging from the meadow, the ram’s soft landing and Zeus laughing as lightning grows upward.  
+**Verified:** all four stills are 1600 × 900. Mean brightness stays between 166 and 171/255.  
+**Still worth improving:** individual footprint flowers are subtle at thumbnail size. Next I’d test two-player visibility and phone performance in the running game.
