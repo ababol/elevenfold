@@ -1,0 +1,12 @@
+// node figures.js BUILD SIZE wade,herd OUTDIR      cuts the figures out of the picture (everything else black), to compare their light and colour with today's: figures.py TODAYDIR NOWDIR
+const {start, SCENES, names, said} = require('./stage.js'), [, , DIR, size, list, DEST] = process.argv;
+(async () => { const {page, bad, close} = await start(DIR, size), out = {};
+  for (const s of names(list)) out[s] = await page.evaluate(async sc => {
+    const D = V.debug, screen = D.screen, render = screen.render, canvas = document.getElementById('c'), tmp = document.createElement('canvas'), w = tmp.width = canvas.width, h = tmp.height = canvas.height, g = tmp.getContext('2d', {willReadFrequently: true}); await play(sc); let r = null;
+    const grab = () => { g.drawImage(canvas, 0, 0); return g.getImageData(0, 0, w, h).data; };
+    screen.render = function (scene, camera, ...rest) { render.call(this, scene, camera, ...rest); if (r) return; const {before, keepShadows} = this; this.before = null; this.keepShadows = true;
+      const one = only => { const hidden = []; render.call(this, scene, camera, ...rest); const a = grab(); scene.traverseVisible(o => { if (only(o)) hidden.push(o); }); for (const o of hidden) o.visible = false; render.call(this, scene, camera, ...rest); const b = grab(); for (const o of hidden) o.visible = true;
+        let n = 0, light = 0, rgb = 0; for (let i = 0; i < a.length; i += 4) { const x = a[i] - b[i], y = a[i + 1] - b[i + 1], z = a[i + 2] - b[i + 2], d = (Math.abs(x) + Math.abs(y) + Math.abs(z)) / 3; if (d < 12) a[i] = a[i + 1] = a[i + 2] = 0; else n++; a[i + 3] = 255; } g.putImageData(new ImageData(a, w, h), 0, 0); return n ? tmp.toDataURL('image/png') : null; };
+      r = {all: one(o => 'friend' in o.userData || o.geometry?.attributes.cut || o.material?.name === 'foe' || o.userData.hull && o.geometry?.attributes._sn)}; Object.assign(this, {before, keepShadows}); };
+    try { go(120); } finally { screen.render = render; over(); } return r?.all; }, SCENES[s]).catch(e => { bad.push(s + ': ' + e.message.slice(0, 600)); return null; });
+  if (bad.length) said(bad); const fs = require('fs'); fs.mkdirSync(DEST, {recursive: true}); for (const n in out) if (out[n]) fs.writeFileSync(`${DEST}/${n}.png`, Buffer.from(out[n].split(',')[1], 'base64')); await close(); })().catch(e => { console.error('FAILED', e.message.slice(0, 2000)); process.exit(1); });

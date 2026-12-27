@@ -96,12 +96,20 @@ function crop(scene, atlas, common) {
       if(z>1.96)press*=.13;
       float nearFoot=road*(1.-smoothstep(.31,.77,abs(q.x-uPlayer.x)))*step(uPlayer.y,.6);
       if(z>uPlayer.z)press=max(press,nearFoot*.87);
-      // The short straw on the camera side of a person must stay below the ankles.
-      // This only bends the visible fringe. It leaves no extra trail.
+      // Filter subpixel awns on short stems as they overlap the path.
+      bias_+=road*(.48+.36*track.a);
       float fringe=road*track.a;
+      // The outer lip of the crossing is already low. Keep these roots planted.
+      if(road>.5&&z>.18){
+        // Leave a narrow tread between the two banks of the hollow.
+        fringe*=.28;
+        press*=.16;
+      }
+      // Let the nearest verge bow slightly at a person's feet, without leaving a track.
+      if(z>1.96)h*=1.-.12*track.a*(1.-smoothstep(2.2,3.8,z));
       // Break up the rim of the lane while keeping the centre clear at boot height.
       float ragged=road>.5?vn(vec2(q.x*3.1,z*1.72))-.5:0.;
-      fringe=clamp(fringe+1.6*ragged*fringe*(1.-fringe),0.,1.);
+      fringe=clamp(fringe+.76*ragged*fringe*(1.-fringe),0.,1.);
       float bodyShade=(1.-road)*track.a*step(z,-1.96);
       h*=1.-.96*fringe;
       float clear=0.;
@@ -150,9 +158,15 @@ function crop(scene, atlas, common) {
         transformed.z+=.28*(k-.5)*(1.-y)*step(-1.5,z);
         transformed.y-=.14*abs(position.x+ragged)*(1.-y);
         transformed.y-=rim*(.12+.32*k)*(1.-y);
-        transformed.x+=rim*(.84*ragged+position.x*(.52-y));
+        transformed.x+=rim*(.38*ragged+position.x*(.37-y*.7));
       }
-      if(spot.w>1.)transformed.xz+=vec2(across.y,-across.x)*((k-.5)*position.x*1.76+y*.47);
+      if(spot.w>1.){
+        // Expose the painted root ends around the stone. Fan out the outer stalks.
+        rootMat=0.;
+        transformed.xz+=vec2(across.y,-across.x)*((k-.5)*position.x*2.7+y*.47);
+        transformed.y+=(1.-y)*(-.155+position.x*(k-.5)*.23);
+        height_=y;
+      }
       vec3 light=bladeOf().rgb;
       // Soften the projected shade over neighbouring sheaves in the same row.
       if(z< -4. && z> -36. && spot.w<1.){
@@ -202,7 +216,8 @@ function crop(scene, atlas, common) {
         float rim=smoothstep(26.,49.,length(vec2(spot.x,z+16.)));
         tip+=sun*vec3(.12,.078,.031)*rim*(1.-storm);
         tip*=mix(vec3(1.055),vec3(.78,.69,.66),rim*storm);
-        foot=mix(foot,tip,rim*.71);
+        height_=max(0.,y-.08)*.82;
+        foot=mix(foot,tip,rim*.71)*vec3(.47,.415,.68);
       }
       // Let the tips catch the light while the far mass sits lower in value.
       float closeLight=(1.-smoothstep(3.,10.,-z))*step(z,1.96)*(1.-cut)*(1.-folded)*(1.-uNight);
@@ -215,9 +230,31 @@ function crop(scene, atlas, common) {
       // A little warm bounce in the unlit channels of the straw.
       tip=mix(tip,vec3(dot(tip,vec3(.28,.61,.11))),.166+.073*storm+.275*redMoon+.075*step(1.,spot.w));
       foot=mix(foot,vec3(dot(foot,vec3(.28,.61,.11))),.245+.068*storm+.335*redMoon+.075*step(1.,spot.w));
+      // Keep the straw's gold under the lamp and moon light sampled by the sheet.
+      float moon=smoothstep(.48,1.,uNight);
+      vec3 tint=mix(vec3(1.375,1.267,1.13),vec3(1.115,1.05,1.21),far_);
+      tint=mix(tint,vec3(1.48,1.05,.80),redMoon);
+      if(spot.w>1.){
+        // The turning field recedes from the road in world space.
+        float distance_=smoothstep(10.,45.,-(modelMatrix*vec4(q.x,0.,z,1.)).z);
+        vec3 gold=mix(vec3(.77,.84,.568),vec3(.98,1.14,1.45),distance_);
+        vec3 ember=mix(vec3(.56,.55,.24),vec3(.67,.75,.93),distance_);
+        tip*=mix(gold,ember,storm);
+        foot*=mix(gold,ember,storm);
+      }
       // Diffuse sky on the back of the husks preserves detail under the red moon.
       tip+=vec3(.006,.016,.018)*uNight;
       foot+=vec3(.008,.015,.029)*uNight;
+      // In the hollow, short stalks catch the same bounce as the bare path.
+      if(road>.5){
+        float low=smoothstep(.04,.42,fringe+press)*(1.-uNight);
+        foot=mix(foot,vec3(.39,.224,.102),low);
+        tip=mix(tip,vec3(.54,.36,.15),low);
+      }
+      // The pale side of a turning ear can otherwise flare pink in the red light.
+      tip*=1.-redMoon*.31*smoothstep(.22,.62,tip.r);
+      tip*=mix(vec3(1.),tint,moon);
+      foot*=mix(vec3(1.),tint,moon);
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       ${vary} uniform sampler2D ears; uniform vec3 airLight; uniform float uNight;`)
@@ -236,8 +273,10 @@ function crop(scene, atlas, common) {
       // Even at night a sliver of reflected light reaches the lower leaves.
       diffuseColor.rgb+=vec3(.008,.013,.013)*uNight;
       // Leave a little sky in the distance. Undo the air mix before its grey component.
-      vec3 straw=(diffuseColor.rgb-airLight*(.375*mist_))/(1.-.4*mist_);
-      diffuseColor.rgb=mix(straw,vec3(dot(straw,vec3(.25,.65,.1))),-.48*mist_);
+      if(mist_>0.){
+        vec3 straw=(diffuseColor.rgb-airLight*(.375*mist_))/(1.-.4*mist_);
+        diffuseColor.rgb=mix(straw,vec3(dot(straw,vec3(.25,.65,.1))),-.48*mist_);
+      }
     `).replace('#include <dithering_fragment>',`
       ${PHONE?'':'gl_FragColor.a=smoothstep(.15,.55,texel.a);'}
     `);
@@ -263,6 +302,8 @@ function crop(scene, atlas, common) {
     o.userData={all:rows.length,span3,base:rows.filter(a=>!a[6]).length,sprays:rows.filter(a=>a[6]===1).length};
     g.instanceCount=rows.length;
     o.layers.set(1);
+    // Let solid town walls and props reject hidden straw before sampling the atlas.
+    if(PHONE)o.renderOrder=1;
     o.frustumCulled=false;
     sheet.part(o,spots);
     group.add(o);
@@ -343,7 +384,8 @@ export function plant(W,scene,common){
       for(let z=1.77;z>-2;z-=PHONE?.77:.45){
         for(let x=west+.25;x<east;x+=.46){
           const i=seed++, verge=Math.min(x-west,east-x,1);
-          const h=(z>.2?.65:1.29)*(.81+.27*rnd(i,3))*verge;
+          if(z>.18&&z<1.6)continue;
+          const h=(z>.2?.59:1.29)*(.81+.27*rnd(i,3))*verge;
           rows.push([x+rnd(i,1)*.23,z+rnd(i,2)*.205-.03,h,rnd(i,4),.79,2+i%2,0]);
         }
       }
@@ -376,7 +418,10 @@ export function plant(W,scene,common){
         const r=Math.hypot(a,b-middle);
         if(r<22.5||r>92||(b>-2.25&&b<8.9))continue;
         const size=.85+.36*rnd(i,22);
-        rows.push([a,b,(1.13+.39*rnd(i,15))*size,2+rnd(i,14),2.13*size,2+i%2,0]);
+        const hem=r<25||b>-4.3&&b<11;
+        rows.push([a,b,(1.13+.39*rnd(i,15))*size,2+rnd(i,14),2.13*size,hem?i%2:2+i%2,0]);
+        // Break up the boundary with smaller, loose heads among the exposed stems.
+        if(hem)rows.push([a-.48,b+.25,.82*size,2+rnd(i,17),1.38*size,10+i%2,0]);
       }
     }
     ring.add(rows);
@@ -416,9 +461,11 @@ export function soil(s,common) {
       float camp=smoothstep(53.,56.,q.x)*(1.-smoothstep(69.,72.,q.x))
         *(1.-smoothstep(3.2,5.6,z))*(1.-smoothstep(2.,3.3,q.y));
       dirt+=max(way,camp)*vec3(.34,.26,.12)+camp*vec3(.53,.473,.226)*(.87+.25*n+v*.19);
+      float pressed=0.;
       if(way>0. && abs(q.x-trackCentre)<${trackWidth/2-.5}){
         vec4 mark=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,q.y/12.)+.5);
-        dirt=mix(dirt,vec3(.211,.099,.034)*(.79+n),mark.r*way*(1.-camp));
+        pressed=max(mark.r,mark.a)*way*(1.-camp);
+        dirt=mix(dirt,vec3(.211,.099,.034)*(.79+n),pressed);
       }
       vec3 earth=dirt+vec3(.85,.51,.20)*v*v*mix(.68,2.7,way);
       earth+=vec3(.32,.23,.112)*(1.-smoothstep(2.,5.,z))*(1.-way);
@@ -444,6 +491,7 @@ export function soil(s,common) {
         outgoingLight=mix(outgoingLight,max(outgoingLight,earth*mix(vec3(.72,.6,.51),vec3(1.,.876,.686),camp)),max(cut,.81*camp)*(1.-uNight));
         // The trodden path catches bounced gold under the shade of the trees.
         outgoingLight=max(outgoingLight,vec3(.485,.324,.178)*way*(1.-uNight)*(.46+.55*n+.58*v+.33*min(1.,outgoingLight.r*3.)));
+        outgoingLight*=1.-.58*pressed*(1.-uNight);
         // Retain the fine straw pattern even where sun and bounce reach the cap.
         outgoingLight=min(outgoingLight,vec3(1.,.76,.36)*(1.+camp*(.4*v+.12*n-.13)));
         #include <opaque_fragment>`);
@@ -467,7 +515,7 @@ function tracks(uniforms,W){
   uniforms.tracks={value:texture};
   // Avoid a texture transfer when all the prints are stationary and the trails have closed.
   const pixels=new Uint32Array(data.buffer), last=PHONE?new Uint32Array(pixels.length):null;
-  let decay=0, elapsed=0;
+  let decay=0, elapsed=0, empty=true;
   function stamp(x,z,rx,rz,force,dir=0){
     if(Math.abs(x-centre.value)>trackWidth/2+rx||Math.abs(z)>6+rz)return;
     x=(x-centre.value)*cells+width/2-.5;
@@ -482,6 +530,7 @@ function tracks(uniforms,W){
         if(t<=0)continue;
         const v=Math.round(255*force*t*t*(3-2*t));
         if(v>=data[a]){
+          empty=false;
           data[a]=v;
           data[a+1]=128+Math.max(-125,Math.min(125,dx*190+dir*56));
           data[a+2]=128+Math.max(-125,Math.min(125,dz*220));
@@ -496,6 +545,7 @@ function tracks(uniforms,W){
         centre.value=-1024;
         data.fill(0);
         last?.fill(0);
+        empty=true;
         texture.needsUpdate=true;
       }
       W.airborne();
@@ -510,9 +560,9 @@ function tracks(uniforms,W){
     dt=elapsed;
     elapsed=0;
     const dx=Math.round((shared.uCam.value-centre.value)*cells);
-    if(dx){
-      centre.value+=dx/cells;
-      if(Math.abs(dx)>=width)data.fill(0);
+    centre.value+=dx/cells;
+    if(dx&&!empty){
+      if(Math.abs(dx)>=width){data.fill(0);empty=true;}
       else for(let j=0;j<height;j++){
         const a=j*width*4,b=a+width*4;
         if(dx>0){data.copyWithin(a,a+dx*4,b);data.fill(0,b-dx*4,b);}
@@ -522,17 +572,26 @@ function tracks(uniforms,W){
     decay+=dt*34;
     const drop=Math.floor(decay);
     decay-=drop;
-    if(drop)for(let i=0;i<data.length;i+=4){
+    if(!empty&&drop)for(let i=0;i<data.length;i+=4){
       if(data[i])data[i]=Math.max(0,data[i]-drop);
     }
-    for(let i=3;i<data.length;i+=4)data[i]=0;
+    // The fringe springs back over several seconds. Only the pressure map keeps the long trail.
+    const release=Math.ceil(dt*65);
+    // Only feet near the crossing can write alpha, even on a full pressure map.
+    const reach=trackWidth/2+6;
+    const nearby=centre.value>=crossing[0]-reach&&centre.value<=crossing[1]+reach;
+    if(nearby&&!empty)for(let i=3;i<data.length;i+=4)
+      data[i]=i<16*width*cells?0:Math.max(0,data[i]-release);
     function feet(v,r,weight,dir){
-      if(v.y>.56)return;
+      if(!nearby||v.y>.56)return;
       // Boards carry the weight. Hooves only leave a lane on the earthen crossing.
-      if(v.x<crossing[0]||v.x>crossing[1])return;
+      const inside=v.x>=crossing[0]&&v.x<=crossing[1];
+      if(!inside&&(v.x<crossing[0]-2||v.x>crossing[1]+2))return;
       const heavy=weight>1;
       const x=(v.x-centre.value)*cells+width/2-.5;
-      if(heavy){
+      if(x< -5*cells||x>width+5*cells)return;
+      empty=false;
+      if(heavy&&inside){
         for(let j=0;j<4*cells;j++){
           const dz=(v.z+1.6-(j+.5)/cells)/4.3;
           for(let i=Math.max(0,Math.floor(x-4.7*cells));i<=Math.min(width-1,x+3*cells);i++){
@@ -541,13 +600,13 @@ function tracks(uniforms,W){
           }
         }
       }
-      for(let j=Math.max(4*cells,Math.floor((v.z+6)*cells));j<8*cells;j++){
-        for(let i=Math.max(0,Math.floor(x-1.58*cells));i<=Math.min(width-1,x+1.58*cells);i++){
+      for(let j=Math.max(4*cells,Math.floor((v.z+5.9)*cells));j<(heavy?8:10)*cells;j++){
+        for(let i=Math.max(0,Math.floor(x-1.94*cells));i<=Math.min(width-1,x+1.94*cells);i++){
           const a=4*(j*width+i)+3;
-          data[a]=Math.max(data[a],255*(1-T.MathUtils.smoothstep(Math.abs(i-x)/cells,.56,1.58)));
+          data[a]=Math.max(data[a],255*(1-T.MathUtils.smoothstep(Math.abs(i-x)/cells,.81,1.94)));
         }
       }
-      stamp(v.x,v.z+(heavy?0:.19),r,heavy?4.15:1.29,Math.min(1,weight),dir);
+      if(inside)stamp(v.x,v.z+(heavy?0:.19),r,heavy?4.15:1.29,Math.min(1,weight),dir);
     }
     const hero=shared.uPlayer.value;
     if((p.dodge>0&&!dodging&&hero.y<.5)||(airborne&&p.ground&&hero.y<.5))
@@ -569,6 +628,8 @@ function tracks(uniforms,W){
     for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1);
     for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.22,2.45,1);impact(a,.9);}
     for(const a of fallen){stamp(a.x/20,0,1,3,1);impact(a,0);}
+    // Skip the scan and upload until the first contact. Always upload a cleared map.
+    if(empty&&Math.abs(dx)<width){W.airborne();return;}
     if(!last)texture.needsUpdate=true;
     else for(let i=0;i<pixels.length;i++){
       if(pixels[i]===last[i])continue;
