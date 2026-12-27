@@ -1,4 +1,4 @@
-// The land of level 2, The Threshing Plain: white wheat in the wind, the plank road with its stretches of stone, the water channel, mills, silos, and the castle's round wall far away.
+// The land of level 2, The Threshing Plain: golden wheat in the wind, the plank road with its stretches of stone, the water channel, mills, silos, and the castle's round wall far away.
 // Same interface as world.js of level 1. The ground beside the road lies a little lower at the front, so that you see the edge of the planks.
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
@@ -112,8 +112,8 @@ export function makeWorld(scene, sky) {
   for (let x = -124; x < 440; x += 8) { const g = still('l2-channel', 0); g.position.set(x, LAND.water - 0.278, MID); g.scale.z = WIDER; g.traverse(m => { m.castShadow = false; m.layers.set(1); }); add(g, x, 44); }
 
   /* ---------- things to know a place by ---------- */
-  const marks = W.marks = [], sails = [], mark = (name, x, z, o = {}) => { const g = still(name, 0); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); if (o.flat) g.traverse(m => { m.castShadow = false; }); scene.add(g); marks.push({g, x, r: o.r || 120, wild: o.wild}); return g; };
-  const turning = []; const mill = (name, x, z, s, turn) => { const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
+  const marks = W.marks = [], sails = [], mark = (name, x, z, o = {}) => { W.clearCrop?.(name,x,z); const g = still(name, 0); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); if (o.flat) g.traverse(m => { m.castShadow = false; }); scene.add(g); marks.push({g, x, r: o.r || 120, wild: o.wild}); return g; };
+  const turning = []; const mill = (name, x, z, s, turn) => { W.clearCrop?.(name,x,z); const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
   for (const [x, z, s, t] of [[38, -74, 0.92, 0.3], [108, -27, 0.62, 0.25], [168, -84, 1, 0.3], [250, -70, 0.9, 0.4], [-74, -84, 0.9, 0.5]]) mill('l2-mill', x, z, s, t); for (const [x, z, t] of [[91, -22, -0.4], [123, -40, 0.3], [205, -46, 0.35], [-34, -46, 0.4]]) mill('l2-mill-small', x, z, 1.1, t);
   W.turn = t => { for (const o of turning) if (o.g.visible) { o.f.J.sails.rotation.z = -(o.at + t * o.v); if (o.f.J.cap) o.f.J.cap.rotation.y = Math.sin(t * 0.07 + o.at) * 0.1; } };
   for (let i = 0; i < 17; i++) mark(i % 2 ? 'l2-bins-a' : 'l2-bins-b', -130 + i * 36 + rnd(i, 1) * 8, -112 - rnd(i, 4) * 34, {s: 0.8 + rnd(i, 3) * 0.45, turn: (rnd(i, 5) < 0.5 ? Math.PI : 0) + (rnd(i, 6) - 0.5) * 0.4, flat: true, r: 220});
@@ -146,7 +146,7 @@ export function makeWorld(scene, sky) {
   /* ---------- the castle around us ---------- */
   W.far = new T.Group(); W.farMats = []; scene.add(vault.group); vault.group.userData.rear3 = true; /* it stands wholly behind the road: core/view/backdrop.js */ W.vault = vault;
   W.castle = new T.Group(); W.castle.userData = {haze: vault.haze, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // the view still speaks of a castle: here it is the wall around us
-  if (!today) W.day = distance(scene,sky,vault);
+  if (!today) W.day = distance(scene,sky,vault,W);
   W.around = (camera, n, along) => { vault.follow(camera, along); vault.haze.value.copy(n.fog).lerp(n.hemi[0], 0.12); vault.top.value.copy(sky.u.mid.value); vault.sun.value.copy(n.light); vault.sunCol.value.copy(n.sun).multiplyScalar(Math.min(1.3, n.strength * 0.27)); };
   W.update = (x, inside, near = 1, coarse = 0) => { for (const c of chunks) c.g.visible = Math.abs(c.x - x) < c.r && !(c.wild && inside(c.x)); for (const m of marks) m.g.visible = Math.abs(m.x - x) < m.r && !(m.wild && inside(m.x)); };
   return W;

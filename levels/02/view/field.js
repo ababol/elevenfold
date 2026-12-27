@@ -16,8 +16,8 @@ export async function loadField() {
   litter.wrapS = litter.wrapT = T.RepeatWrapping;
 }
 
-const trackWidth=PHONE?40:64;
-const vary = 'varying vec3 tip, foot; varying vec2 grain; varying float height_;';
+const trackWidth=PHONE?40:64, cells=PHONE?3:4;
+const vary = 'varying vec3 tip, foot; varying vec2 grain; varying float height_,sheen;';
 const wind = `
 float breeze(vec2 q){
   float t=uTime*${PHONE?'.355':'.435'};
@@ -42,21 +42,30 @@ function crop(scene, atlas, common) {
   const sheet = bladeSheet({scene, uniforms:shared, faces:[0,.9,.42],
     lit:new T.MeshStandardMaterial({roughness:1,envMapIntensity:.35}),
     head:base, body:`vec2 q=root(); hue=vec3(1.);held=1.;at=vec3(q.x,floorAt(q.y)+.72*spot.z,q.y);`});
-  const material = new T.MeshBasicMaterial({side:T.DoubleSide,alphaToCoverage:!PHONE,userData:{blades:true}});
+  const material = new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,alphaToCoverage:!PHONE,userData:{blades:true}});
   material.customProgramCacheKey = () => 'ears';
   material.onBeforeCompile = s => {
     Object.assign(s.uniforms,shared,sheet.uniforms,atlas);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
       attribute vec4 spot; attribute vec2 card;
-      uniform sampler2D tracks; uniform float trackCentre; uniform vec3 uSunCol,uSunDir; uniform float uNight;
+      uniform sampler2D tracks,clearings; uniform vec3 uPlayer; uniform float trackCentre; uniform vec3 uSunCol,uSunDir; uniform float uNight;
       ${vary} ${sheet.vertex} ${base} ${wind}`)
     .replace('#include <begin_vertex>',`
       vec2 q=root();
       float z=q.y, k=fract(spot.w), y=position.y;
+      // Reject whole clumps before fetching their light and footprints, also in the portal view.
+      vec4 eye=modelViewMatrix*vec4(q.x,0.,z,1.);
+      // Each phone backdrop strip has its own off-centre projection.
+      float scale=projectionMatrix[0][0], offset=projectionMatrix[2][0];
+      if(isPerspectiveMatrix(projectionMatrix) &&
+          abs(eye.x*scale+eye.z*offset)>4.*scale+3.*(1.+abs(offset))-eye.z){
+        gl_Position=vec4(2.,2.,2.,1.);
+        return;
+      }
       float far_=smoothstep(5.,33.,-z);
       float cut=mownAt(q.x)*(1.-smoothstep(17.,20.,-z))*step(z,-1.96);
       float town=inTown(q.x)*step(-13.,z)*step(z,-1.96);
-      float h=spot.z*(.855+.24*vn(q*.56)+.057*sin(q.x*1.75+z))*mix(1.,.235,cut);
+      float h=spot.z*(.78+.36*vn(q*.68)+.072*sin(q.x*1.75+z))*mix(1.,.235,cut);
       float tile=card.y;
       // Cut straw has neither heads nor awns. Sample just the lower stem.
       float clipped=mix(1.,.48,cut);
@@ -64,62 +73,78 @@ function crop(scene, atlas, common) {
       height_=y;
       float g=breeze(q)*(z>2.?.25:1.)*(1.-.52*far_), wave=max(g,0.);
       float lean=.105+.58*g+(k-.5)*.46;
-      vec3 track=vec3(0.);
+      vec4 track=vec4(0.);
       if(abs(z)<5.9 && abs(q.x-trackCentre)<${trackWidth/2-.15})
-        track=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,z/12.)+.5).rgb;
-      float press=track.r;
-      // The near lip parts with the feet while the back wall stays in the light.
-      float back=1.-smoothstep(-1.6,.33,z);
-
-      float verge=smoothstep(1.05,1.8,z)*(1.-step(2.,z));
-      press*=1.-verge*.245;
+        track=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,z/12.)+.5);
+      // A passer brushes the verge. Only the plants on the path take the full weight.
+      float press=track.r*track.r;
+      float road=step(abs(z),1.96);
+      if(z>1.96)press*=.13;
+      float nearFoot=road*(1.-smoothstep(.31,.77,abs(q.x-uPlayer.x)))*step(uPlayer.y,.6);
+      if(z>uPlayer.z)press=max(press,nearFoot*.87);
+      float clear=0.;
+      if(z<1.96 && z>-38. && spot.w<1.)
+        clear=texture2D(clearings,vec2((q.x+96.)/384.,(z+38.)/40.)).r;
       lean=mix(lean,(track.g-.5)*1.75,press);
-      h*=1.-.95*smoothstep(.51,.89,press);
+      h*=1.-.86*smoothstep(.53,1.,press);
+      h*=1.-clear;
       float bow=y*(.45+.55*y);
-      vec3 transformed=vec3(q.x,floorAt(z)-town*4.-press*.075,z);
+      vec3 transformed=vec3(q.x,floorAt(z)-town*4.-press*.045-clear*.12,z);
       transformed+=vec3(bow*h*lean,h*y*(1.-.27*lean*lean)*(1.-.79*press),h*bow*(.08*sin(k*77.)+press*(track.b-.5)));
       // Keep the sheaves broadside even at a quarter turn.
-      transformed.xz+=position.x*card.x*vec2(modelViewMatrix[0].x,modelViewMatrix[2].x);
+      vec2 across=vec2(modelViewMatrix[0].x,modelViewMatrix[2].x);
+      transformed.xz+=position.x*card.x*across;
+      if(spot.w>1.)transformed.xz+=vec2(across.y,-across.x)*((k-.5)*position.x*1.76+y*.47);
       vec3 light=bladeOf().rgb;
-      float cloud=pool(q);
-      light*=mix(vec3(.63,.72,.87),vec3(1.05,1.,.92),cloud+.35*uNight*(1.-cloud));
+      // Warm skylight on the shadow side of each tuft. The heavy kernels stay darker below.
+      float cloud=smoothstep(.18,.85,vn(q*vec2(.032,.042)-vec2(uTime*.021,0.)));
       float side=wave*wave*(.75-.32*uSunDir.x);
-      float shine=(.025+.32*side)*cloud;
-      tip=mix(vec3(.976,.549,.105),vec3(1.,.67,.195),.32*k+.28*far_+.38*side)
-         *(light+uSunCol*shine)*(.74+.4*k);
-      foot=vec3(.214,.083,.019)*light;
+      float crest=vn(q*.81);
+      vec3 sun=uSunCol*(1.-.84*uNight);
+      light=light*vec3(.79,.85,.96)*(.71+.34*cloud)+sun*vec3(.207,.146,.1);
+      tip=mix(vec3(.87,.55,.124),vec3(1.,.82,.31),.55*k+.28*side+.15*far_)
+          *(light+sun*(.04+.21*side))*(.77+.49*crest);
+      foot=vec3(.45,.202,.064)*light;
       tip=mix(tip,vec3(.53,.285,.077)*light,cut);
-      foot=mix(foot,tip,.88*far_);
-      tip=mix(tip,foot,press*.38);
-      tip*=mix(1.02,.86,far_);
-      foot*=1.34;
-      float wall=(1.-smoothstep(5.,14.,-z))*back;
-      foot=mix(foot,tip,.53*wall);
-      // Reflected sunlight fills in the stems seen behind the figures.
-      vec3 bounce=vec3(.48,.389,.15)*uSunCol*(1.-.78*uNight);
-      // Let the bases fall into shade between the sunlit tips.
-      float hollow=smoothstep(.27,.75,vn(q*.83));
-      foot=(foot+bounce*wall*1.22)*mix(.65,1.,hollow);
-      // The soft lip of a track exposes the pale backs of the ears.
-      float lip=smoothstep(.035,.36,press)*(1.-smoothstep(.59,.87,press));
-      foot+=bounce*lip*back*.56;
-      tip+=bounce*(lip*.84+cut*.52);
-      if(z>-.3)foot*=.7;
-      tip+=bounce*(wall*.79+cut*.84);
-      tip*=.86+.15*hollow;
-      tip=mix(tip,vec3(.94,.54,.124)*light,far_*.38);
-      foot=mix(foot,tip,cut*.65);
-      tip+=vec3(.15,.128,.045)*far_*uSunCol;
-      if(z>-.46&&z<2.)foot*=.66;
-      if(z>-.46&&z<2.)tip*=.87;
+      float shade=1.-smoothstep(.38,1.23,light.r);
+      tip*=mix(vec3(1.),vec3(1.05,.82,.86),shade*(1.-uNight));
+      tip*=mix(1.,.79,smoothstep(3.,16.,-z))*(1.-.34*press);
+      // The parting exposes the pale side of the bent ears behind the traveller.
+      float fallen=smoothstep(.01,.56,track.r)*(1.-smoothstep(-.8,.12,z));
+      float margin=smoothstep(-5.3,-2.,z)*(1.-smoothstep(-1.35,-.3,z));
+      // Broken straw reflects sunlight. Hooves instead expose a dark furrow.
+      float straw=track.a*(1.-smoothstep(-.4,.05,z));
+      // Blend between adjacent clumps instead of lighting an entire card at once.
+      if(z<0. && z>-5.9 && abs(q.x-trackCentre)<${trackWidth/2-1.1})
+        straw=texture2D(tracks,vec2((q.x-trackCentre+position.x*card.x)/${trackWidth}.,z/12.)+.5).a;
+      foot+=sun*vec3(.24,.18,.1)*(fallen+.24*margin);
+      foot=mix(foot,vec3(.96,.84,.368)*sun,straw*(1.-.47*road));
+      tip=mix(tip,vec3(.97,.82,.345)*sun,straw);
+      tip+=sun*vec3(.07,.10,.045)*margin;
+      tip+=sun*vec3(.19,.21,.128)*fallen;
+      // Keep sunlit grain below the glow pass, which washes out nearby silhouettes.
+      tip*=min(1.,.98/max(.01,tip.r));
+      foot*=min(1.,.97/max(.01,foot.r));
+      foot=mix(foot,tip,.61*far_+.38*cut);
+      if(z>-.46&&z<2.)tip*=.81;
+      if(z>1.96)foot*=.8;
+      sheen=straw*(1.-uNight)*(1.-.27*road);
+      if(spot.w>1.){
+        // Far rows on the turning plain pick up more sky through their upper leaves.
+        float rim=smoothstep(26.,49.,length(vec2(spot.x,z+16.)));
+        tip+=sun*vec3(.49,.39,.143)*rim;
+        foot=mix(foot,tip,rim*.71);
+      }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       ${vary} uniform sampler2D ears;`)
     .replace('#include <color_fragment>',`
-      vec4 texel=texture2D(ears,grain,-.36);
+      vec4 texel=texture2D(ears,grain,-.56);
       if(texel.a<${PHONE?'.34':'.18'}) discard;
       float tone=texel.r/texel.a;
-      diffuseColor.rgb=mix(foot,tip,smoothstep(.19,.75,height_))*(.34+tone*tone*1.2)*(.84+.23*texel.a);
+      diffuseColor.rgb=mix(foot,tip,smoothstep(.1,.77,height_))*(.46+tone*tone*1.12)*(.86+.20*texel.a);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.76,.324)*(.54+.84*tone),sheen*.65);
+      diffuseColor.rgb=min(diffuseColor.rgb,vec3(1.,.74,.32));
     `).replace('#include <dithering_fragment>',`
       ${PHONE?'':'gl_FragColor.a=smoothstep(.15,.55,texel.a);'}
     `);
@@ -152,13 +177,40 @@ function crop(scene, atlas, common) {
   return {group,add};
 }
 
+// Bake the actual footprints once. A feathered edge leaves short straw around the wheels.
+function clearings(W){
+  const w=1536,h=160, pixels=new Uint8Array(w*h);
+  const texture=new T.DataTexture(pixels,w,h,T.RedFormat);
+  texture.magFilter=texture.minFilter=T.LinearFilter;
+  function clear(x,z,rx,rz){
+    x=(x+96)*4-.5;z=(z+38)*4-.5;
+    for(let j=Math.max(0,Math.floor(z-rz*4-3));j<=Math.min(h-1,z+rz*4+3);j++){
+      for(let i=Math.max(0,Math.floor(x-rx*4-3));i<=Math.min(w-1,x+rx*4+3);i++){
+        const d=Math.hypot(Math.max(0,Math.abs(i-x)-rx*4),Math.max(0,Math.abs(j-z)-rz*4));
+        pixels[j*w+i]=Math.max(pixels[j*w+i],255*(1-T.MathUtils.smoothstep(d,.3,3)));
+      }
+    }
+  }
+  clear(CAMP/20+2.32,-1.4,6.12,4.07);
+  clear(MERCHANT.x/20,-2,3.58,2.82);
+  for(const x of RIFTS)clear(x/20,-1.9,2.36,2);
+  for(const [x] of COTTAGES)clear(x/20,-5.2,3.4,3);
+  W.clearCrop=(name,x,z)=>{
+    const size={'l2-cart':[2.74,2.5],'l2-sheaf':[.74,1.15],'l2-tent':[5.2,4.7],
+      'l2-tent-small':[3.55,3.18],'l2-mill':[4,4],'l2-mill-small':[3,3]}[name];
+    if(size)clear(x,z,...size);
+  };
+  texture.needsUpdate=true;
+  return texture;
+}
+
 export function plant(W,scene,common){
-  const atlas={ears:{value:ears}};
+  const atlas={ears:{value:ears},clearings:{value:clearings(W)}};
   W.tracks=tracks(atlas,W);
   Object.assign(soilTracks,{tracks:atlas.tracks,trackCentre:atlas.trackCentre});
   const {group,add}=crop(scene,atlas,common);
   let seed=1;
-  for(const [lo,hi] of [[-12,20],[-72,-12]]){
+  for(const [lo,hi] of PHONE ? [[-12,20],[-72,-12]] : [[-72,20]]){
     const rows=[];
     let band=0;
     function row(z,height,width,tile,extra=0) {
@@ -167,30 +219,32 @@ export function plant(W,scene,common){
       // At lower qualities drop alternate rows, never random holes in a row.
       const fill=!extra&&band++%2;
       if(fill)extra=2;
-      if(PHONE&&extra===2&&(z>9||z< -26))return;
+      if(PHONE&&extra===2&&(z>2||z< -7))return;
       for(let j=0;j<n;j++){
         const i=seed++, x=(j+rnd(i,1)*.52+rnd(seed-j,8))*span/n;
-        rows.push([x,z+(rnd(i,2)-.5)*.25,height*(.87+.25*rnd(i,3)),rnd(i,4),width,tile+i%2,extra]);
+        if(tile===6&&rnd(i,6)<.21)continue;
+        const size=tile===6?.79+.43*rnd(i,7):1;
+        rows.push([x,z+(rnd(i,2)-.5)*.25,height*size*(.84+.32*rnd(i,3)),rnd(i,4),width*size,(tile===6&&rnd(i,11)<.33?0:tile)+i%2,extra]);
       }
     }
     if(hi>0){
-      for(let z=8.95;z<13;z+=.64)row(z,.55,1.04,2);
-      row(9.15,.93,1.03,6,1);
+      for(let z=8.95;z<(PHONE?10.3:12.4);z+=.64)row(z,.55,1.04,2);
+      row(9.47,1.09,1.38,6,1);
       for(let z=2.28;z<4.2;z+=.55)row(z,.65,.87,2);
-      row(3.92,.91,.94,6,1);
+      row(3.75,.92,1.08,0,1);
       const [west,east]=crossing;
-      for(let z=1.77;z>-2;z-=.45){
+      for(let z=1.77;z>-2;z-=PHONE?.61:.45){
         for(let x=west+.25;x<east;x+=.46){
           const i=seed++, verge=Math.min(x-west,east-x,1);
-          const h=(z>1.3?1.18:1.31)*(.81+.27*rnd(i,3))*verge;
+          const h=(z>(PHONE?1:1.3)?.87:1.34)*(.81+.27*rnd(i,3))*verge;
           rows.push([x+rnd(i,1)*.23,z+rnd(i,2)*.16,h,rnd(i,4),.79,2+i%2,0]);
         }
       }
     }
     for(let z=-2.3;z>-72;z-=Math.min(4,.54-z*.058)){
       if(z<lo||z>=hi)continue;
-      row(z,1.39,1.21-z*.035,z < -9?4:2);
-      if(z>-7)row(z+.19,1.57,1.46,0,1);
+      row(z,1.48,1.46-z*.023,z < -22?4:2);
+      if(z>(PHONE?-4:-10))row(z+.2,1.67,1.74,0,1);
     }
     add(rows,[lo,hi]);
   }
@@ -203,14 +257,20 @@ export function plant(W,scene,common){
         +(all-base-sprays)*T.MathUtils.smoothstep(density,.48,1)));
     }
   };
-  W.graze=()=>{}; // Clumps wrap in the vertex shader. Both depth ranges fit one order each.
+  W.graze=()=>{}; // Clumps wrap in the vertex shader.
   W.roundField=middle=>{
     const ring=crop(scene,atlas,common), rows=[];
-    for(let i=1;i<=4800;i++){
-      const a=rnd(i,11)*6.283, r=23+rnd(i,12)*52;
-      const x=Math.sin(a)*r,z=middle+Math.cos(a)*r;
-      if(z>-2.25&&z<8.9)continue;
-      rows.push([x,z,1.2+.38*rnd(i,15),2+rnd(i,14),3.6,4+i%2,0]);
+    // A jittered sowing grid fills the ring without the long card edges visible from above.
+    let i=0;
+    for(let z=59;z>middle-78;z-=1.07){
+      for(let x=-78;x<78;x+=1.36){
+        i++;
+        const a=x+rnd(i,12)*1.12,b=z+rnd(i,11)*.85+.46*Math.sin(x*.52);
+        const r=Math.hypot(a,b-middle);
+        if(r<22.5||r>77||(b>-2.25&&b<8.9))continue;
+        const size=.85+.36*rnd(i,22);
+        rows.push([a,b,(1.13+.39*rnd(i,15))*size,2+rnd(i,14),2.13*size,2+i%2,0]);
+      }
     }
     ring.add(rows);
     // The parent turntable carries the entire annulus in one call.
@@ -235,33 +295,57 @@ export function soil(s,common) {
       float z=abs(q.y);
       float n=vn(q*vec2(.31,.52));
       float v=texture2D(straw,q*vec2(.17,.24)).r;
-      float way=step(z,1.96);
+      float way=(1.-smoothstep(1.79,3.18,z))*
+        smoothstep(-1.,0.,min(q.x-${crossing[0]}.,${crossing[1]}.-q.x));
       float cut=mownAt(q.x)*(1.-smoothstep(17.,20.,z))*step(q.y,-1.96);
-      float town=inTown(q.x)*step(-13.,q.y)*step(q.y,-1.96);
-      float stone=step(${STONES[0][0]/20},q.x)*step(q.x,${STONES[0][1]/20}.)*way;
+      float town=smoothstep(-3.,2.,min(q.x-uTownL,uTownR-q.x)+n*1.8)
+        *smoothstep(-15.,-10.,q.y)*(1.-smoothstep(-4.,.25,q.y));
+      float stone=smoothstep(${STONES[0][0]/20}-1.,${STONES[0][0]/20}+1.,q.x+n)*step(q.x,${STONES[0][1]/20}.)*way;
       vec3 dirt=mix(vec3(.172,.073,.028),vec3(.38,.206,.078),n);
       dirt=mix(dirt,vec3(.18,.168,.135)*(.78+.36*n),stone);
-      dirt+=way*vec3(.303,.239,.131);
-      if(z<4.2&&abs(q.x-trackCentre)<${trackWidth/2-.5}){
-        vec3 mark=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,q.y/12.)+.5).rgb;
+      dirt+=way*vec3(.40,.32,.153);
+      float markSun=0.;
+      if(z<5.9&&abs(q.x-trackCentre)<${trackWidth/2-.5}){
+        vec4 mark=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,q.y/12.)+.5);
+        mark.a*=1.-smoothstep(4.55,5.9,z);
+        markSun=mark.a;
         vec2 dir=mark.gb-.5;
         float scatter=texture2D(straw,q*vec2(.116,.26)+.012*dir,-.55).r;
-        dirt*=1.-mark.r*.61;
-        dirt+=vec3(.068,.042,.011)*mark.r*way;
+        dirt*=1.-mark.r*.68;
+        // Flattened stems show dark soil in the lane, pale broken straw at its back.
+        float lane=way*(1.-smoothstep(.0,1.08,-q.y))*(1.-smoothstep(54.,56.,q.x));
+        dirt*=1.-lane*mark.r*.49;
+        dirt+=vec3(.94,.8,.42)*mark.a*(1.-.92*lane);
         dirt+=vec3(1.,.71,.265)*scatter*scatter*mark.r*3.1;
       }
       vec3 earth=dirt+vec3(.85,.51,.20)*v*v*mix(.68,2.7,way);
+      earth+=vec3(.32,.23,.112)*(1.-smoothstep(2.,5.,z))*(1.-way);
       earth=mix(earth,vec3(.745,.51,.212)*(.64+n*.45+v),max(cut,town));
       float g=breeze(q);
       vec3 gold=mix(vec3(.73,.377,.067),vec3(.99,.647,.18),.44*n+.36*g+.18+v*.45);
       vec3 field=mix(earth,gold,smoothstep(12.,34.,z)*(1.-cut));
       field=mix(field,vec3(.24,.325,.075)*(.74+.4*n),smoothstep(67.,90.,z));
-      field*=mix(vec3(.67,.72,.84),vec3(1.02,1.,.94),pool(q));
-      diffuseColor.rgb=field;`);
+      // Shade falls from the root mat onto a quiet, crumbling bank.
+      if(q.y>3.44&&q.y<5.){
+        float slope=clamp((-vW.y-.30)*2.12,0.,1.);
+        float roots=vn(vec2(q.x*16.+slope*1.5,slope*3.));
+        float tuft=vn(vec2(q.x*3.7,slope));
+        float edge=smoothstep(.03,.54,slope+.25*roots+.23*tuft);
+        vec3 bank=mix(vec3(.106,.044,.014),vec3(.31,.17,.071),edge)*(.8+.24*n+.14*tuft);
+        bank+=vec3(.24,.17,.07)*smoothstep(.72,.93,roots)*smoothstep(.67,.91,tuft);
+        field=mix(field,bank,smoothstep(3.44,4.,q.y));
+      }
+      field*=mix(vec3(.86,.78,.79),vec3(1.02,1.,.94),pool(q));
+      diffuseColor.rgb=field;`).replace('#include <opaque_fragment>',`
+        // Sun reflected from the pale cut straw between the tents.
+        float loose=smoothstep(1.9,3.3,-q.y)*(1.-smoothstep(4.,6.,-q.y));
+        outgoingLight+=loose*markSun*vec3(.31,.235,.12)*(1.-uNight);
+        outgoingLight=min(outgoingLight,vec3(1.,.76,.36));
+        #include <opaque_fragment>`);
 }
 
-// A quarter metre per texel. Keep the centre on the world grid as the camera slides.
-// R stores crush, GB the direction the stems fell. The fourth byte is padding.
+// Keep the centre on the world grid as the camera slides.
+// R stores crush, GB the direction the stems fell. A holds the lighter backs of scuffed grain.
 function tracks(uniforms,W){
   const hit=new WeakSet(), next=new WeakMap();
   let airborne=false, dodging=false;
@@ -270,24 +354,31 @@ function tracks(uniforms,W){
     hit.add(a);
     if(a.y>295)W.throwStraw(a.x/20,z,4,0);
   }
-  const width=trackWidth*4, height=48, data=new Uint8Array(width*height*4);
+  const width=trackWidth*cells, height=12*cells, data=new Uint8Array(width*height*4);
   const texture=new T.DataTexture(data,width,height);
   texture.magFilter=texture.minFilter=T.LinearFilter;
   texture.needsUpdate=true;
   const centre=uniforms.trackCentre={value:0};
   uniforms.tracks={value:texture};
+  // Avoid a texture transfer when all the prints are stationary and the trails have closed.
+  const pixels=new Uint32Array(data.buffer), last=PHONE?new Uint32Array(pixels.length):null;
   let decay=0, elapsed=0;
-  function stamp(x,z,rx,rz,force,dir=0){
+  function stamp(x,z,rx,rz,force,dir=0,straw=false){
     if(Math.abs(x-centre.value)>trackWidth/2+rx||Math.abs(z)>6+rz)return;
-    x=(x-centre.value)*4+width/2-.5;
-    z=z*4+height/2-.5;
-    rx*=4;rz*=4;
+    x=(x-centre.value)*cells+width/2-.5;
+    z=z*cells+height/2-.5;
+    rx*=cells;rz*=cells;
     for(let j=Math.max(0,Math.ceil(z-rz));j<=Math.min(height-1,z+rz);j++){
-      const dz=(j-z)/rz;
-      for(let i=Math.max(0,Math.ceil(x-rx));i<=Math.min(width-1,x+rx);i++){
+      const dz=(j-z)/rz, edge=rx*Math.sqrt(Math.max(0,1-dz*dz));
+      const end=Math.min(width-1,x+edge);
+      for(let i=Math.max(0,Math.ceil(x-edge));i<=end;i++){
         const dx=(i-x)/rx, a=4*(i+j*width);
         const t=Math.min(1,(1-dx*dx-dz*dz)*1.56);
         if(t<=0)continue;
+        if(straw){
+          data[a+3]=Math.max(Math.round(255*Math.min(1,t*.74+.28*(1-dx*dx-dz*dz))),data[a+3]);
+          continue;
+        }
         const v=Math.round(255*force*t*t*(3-2*t));
         if(v>=data[a]){
           data[a]=v;
@@ -298,17 +389,28 @@ function tracks(uniforms,W){
     }
   }
   return (dt,actors)=>{
+    // Feet on the raised platform cannot reach the soil on the turning table.
+    if(stage.on&&stage.lift>.02){
+      if(centre.value!==-1024){
+        centre.value=-1024;
+        data.fill(0);
+        last?.fill(0);
+        texture.needsUpdate=true;
+      }
+      W.airborne();
+      return;
+    }
     // A wide stamp overlaps its neighbour even at charging speed.
     elapsed+=dt;
-    if(PHONE&&elapsed<1/35&&Math.abs(shared.uCam.value-centre.value)<.6){
+    if(PHONE&&elapsed<1/26&&Math.abs(shared.uCam.value-centre.value)<.6){
       W.airborne();
       return;
     }
     dt=elapsed;
     elapsed=0;
-    const dx=Math.round((shared.uCam.value-centre.value)*4);
+    const dx=Math.round((shared.uCam.value-centre.value)*cells);
     if(dx){
-      centre.value+=dx/4;
+      centre.value+=dx/cells;
       if(Math.abs(dx)>=width)data.fill(0);
       else for(let j=0;j<height;j++){
         const a=j*width*4,b=a+width*4;
@@ -316,22 +418,27 @@ function tracks(uniforms,W){
         else {data.copyWithin(a-dx*4,a,b+dx*4);data.fill(0,a,a-dx*4);}
       }
     }
-    decay+=dt*47;
+    decay+=dt*34;
     const drop=Math.floor(decay);
     decay-=drop;
-    if(drop)for(let i=0;i<data.length;i+=4)if(data[i])data[i]=Math.max(0,data[i]-drop);
+    if(drop)for(let i=0;i<data.length;i+=4){
+      if(data[i])data[i]=Math.max(0,data[i]-drop);
+      if(data[i+3])data[i+3]=Math.max(0,data[i+3]-drop*15);
+    }
     function feet(v,r,weight,dir){
       if(v.y>.56)return;
       const road=v.x>crossing[0]-1&&v.x<crossing[1]+1;
+      if(weight<=1)stamp(v.x,v.z-2.45,1.92,3.92,1,0,true);
+      else stamp(v.x,v.z-3.45,3.48,4.46,1,0,true);
       // Even on planks the leading edge brushes the adjacent rows.
       if(weight<=1&&!road)stamp(v.x,v.z,r,3.55,.39,dir);
-      else stamp(v.x,v.z+(weight>1?0:.32),r,weight>1?4.7:2.01,Math.min(1,weight),dir);
+      else stamp(v.x,v.z+(weight>1?0:.19),r,weight>1?4.15:1.29,Math.min(1,weight),dir);
     }
     const hero=shared.uPlayer.value;
     if((p.dodge>0&&!dodging&&hero.y<.5)||(airborne&&p.ground&&hero.y<.5))
       W.throwStraw(hero.x,hero.z,8,Math.sign(p.vx));
     airborne=!p.ground;dodging=p.dodge>0;
-    feet(shared.uPlayer.value,1.23,.99,p.vx/235);
+    feet(shared.uPlayer.value,.72,1,p.vx/235);
     for(const [who,a] of actors){
       const heavy=who.kind==='redmane'||who.kind==='drumox';
       if(heavy&&who.mode==='act'&&(next.get(who)||0)<shared.uTime.value){
@@ -339,17 +446,20 @@ function tracks(uniforms,W){
         W.throwStraw(x-who.face,z,4,who.face);
         next.set(who,shared.uTime.value+.095);
       }
-      feet(a.root.position,heavy?2.45:1.26,heavy?1.2:.98,who.face||0);
+      feet(a.root.position,heavy?2.45:.87,heavy?1.2:.98,who.face||0);
     }
     if(boss.mode!=='fallen'&&!stage.on)stamp(boss.x/20,0,4.6,6,1,boss.face||0);
-    // Clear the canvas and the benches without mowing across the whole road.
-    stamp(CAMP/20-.24,-1.5,3.86,3.3,1);
-    stamp(CAMP/20+4.02,-.26,4.83,3.65,1);
     for(const c of coins)stamp(c.x/20,.94,1.05,2.6,1);
     for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1);
     for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.22,2.45,1);impact(a,.9);}
     for(const a of fallen){stamp(a.x/20,0,1,3,1);impact(a,0);}
-    texture.needsUpdate=true;
+    if(!last)texture.needsUpdate=true;
+    else for(let i=0;i<pixels.length;i++){
+      if(pixels[i]===last[i])continue;
+      last.set(pixels);
+      texture.needsUpdate=true;
+      break;
+    }
     W.airborne();
   };
 }
@@ -405,15 +515,15 @@ export function chaff(W,scene){
 
 // A single order for three distances. The far edge of the gold meets the green
 // bank below the first line of pines, well in front of the castle.
-export function distance(scene,sky,vault){
+export function distance(scene,sky,vault,W){
   const vertices=[], uv=[], indices=[];
-  for(const [i,z] of [68,104,181].entries()){
-    const n=vertices.length/3, h=[21,28,30][i], y=-2.7;
+  for(const [i,z] of [91,153,206].entries()){
+    const n=vertices.length/3, h=[24,35,36][i], y=-2.7;
     for(const dy of [0,1])for(const x of [-520,780]){
       vertices.push(x,y+h*dy,-z);
-      uv.push(x/256+.19*i,(2-i+.015+dy*.97)/3);
+      uv.push(x/[286,340,355][i]+.19*i,(2-i+.015+dy*.97)/3);
     }
-    indices.unshift(n,n+1,n+2,n+2,n+1,n+3);
+    indices.push(n,n+1,n+2,n+2,n+1,n+3);
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -421,25 +531,27 @@ export function distance(scene,sky,vault){
   geo.setIndex(indices);
   woods.wrapS=T.RepeatWrapping;
   woods.colorSpace=T.SRGBColorSpace;
-  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...shared,trees:{value:woods},air:vault.haze},
-    vertexShader:`varying vec2 v;varying float mist;
+  // The treeline belongs to the castle. The plain drops away below it.
+  const lift={value:0};
+  const mat=new T.ShaderMaterial({alphaToCoverage:!PHONE,uniforms:{...shared,lift,trees:{value:woods},air:vault.haze},
+    vertexShader:`varying vec2 v;varying float mist;uniform float lift;
       void main(){
-        v=uv;mist=smoothstep(42.,213.,-position.z);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        v=uv;mist=mix(smoothstep(42.,213.,-position.z),1.,lift*.68);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position-vec3(0.,6.*lift,0.),1.);
       }`,
     fragmentShader:`uniform sampler2D trees;uniform vec3 air,uSunCol;
       uniform float uNight;varying float mist;varying vec2 v;
       void main(){
         vec4 tree=texture2D(trees,v);
-        if(tree.a<.02) discard;
+        if(tree.a<${PHONE?'.43':'.19'}) discard;
         vec3 c=tree.rgb*(mix(vec3(.32,.44,.55),vec3(.08,.14,.21),uNight)+.55*uSunCol);
-        gl_FragColor=vec4(mix(c,air,.065+.67*mist),tree.a);
+        gl_FragColor=vec4(mix(c,air,.09+.56*mist),smoothstep(.17,.61,tree.a));
       }`
   });
   const m=new T.Mesh(geo,mat);
   m.userData.rear3=true;
   m.layers.set(1);
-  scene.add(m);
+  scene.add(W.woods=m);
   vault.amount.value.set(.78,.97);
   vault.group.scale.y=.48;
   slimRoof(vault.group);
@@ -460,7 +572,8 @@ export function distance(scene,sky,vault){
     if(q.y>0. && plainDay<1.){`).replace('c=mix(c,cc,k*','c=mix(c,cc,(1.-plainDay)*k*');
   const blue=new T.Color('#83b7e5');
   return L=>{
-    day.value=1-T.MathUtils.smoothstep(L,0,1);
+    lift.value=stage.on?stage.lift:0;
+    day.value=(1-T.MathUtils.smoothstep(L,0,1))*T.MathUtils.smoothstep(sky.u.sunD.value.y,.086,.16);
     vault.top.value.lerp(blue,day.value*.8);
     vault.haze.value.lerp(blue,day.value*.58);
   };
