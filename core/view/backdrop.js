@@ -20,12 +20,24 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
   const lay = new T.ShaderMaterial({depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false, uniforms: {t: {value: strip.texture}, depth: {value: strip.depthTexture}, ends: {value: new T.Vector2()}}, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D t,depth;uniform vec2 ends;varying vec2 v;void main(){float z=texture2D(depth,v).r,q=z*2.-1.,line=ends.x/${NEAR},e=1.+(ends.y+ends.x-2.*ends.x*ends.y/line)/(ends.y-ends.x);gl_FragColor=vec4(texture2D(t,v).rgb,z>.99999?0.:q<e-1.?line-${REACH}.*(1.-(q+1.)/e):2.*ends.x*ends.y/(ends.y+ends.x-q*(ends.y-ends.x)));}`});
   const eye = new T.PerspectiveCamera(), was = new T.Vector3(1e9, 0, 0), way = new T.Vector3(); eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false; eye.layers.enable(1);
   const L = screen.last.uniforms, U = {t: {value: null}, to: {value: new T.Matrix4()}, from: {value: new T.Vector3()}, at: {value: Array.from({length: STRIPS}, () => new T.Vector3())}, now: {value: new T.Vector3()}, axis: {value: new T.Vector3()}, turn: {value: new T.Matrix4()}, lens: {value: new T.Vector4()}, ends: {value: new T.Vector2()}, apart_: L.apart_, air: L.air};
+  if(L.uFine)Object.assign(U,{uFine:L.uFine,openNight:L.openNight});
   // Where on the backdrop does this point of the screen look? Three guesses at the distance, each better than the one before; the haze goes by the distance of what it found, else the edges of trees shine in their bare colours while the camera moves.
   const sheet = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({depthTest: false, depthWrite: false, fog: false, toneMapped: false, blending: T.NoBlending, uniforms: U, vertexShader: 'uniform vec4 lens;varying vec3 r;uniform mat4 turn;void main(){r=mat3(turn)*vec3((position.x+lens.z)/lens.x,(position.y+lens.w)/lens.y,-1.);gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: `uniform sampler2D t;uniform mat4 to;uniform vec3 from,at[${STRIPS}],now,axis,air;uniform vec2 ends,apart_;varying vec3 r;
       void main(){vec2 size=vec2(textureSize(t,0));vec3 way=now-at[${STRIPS >> 1}];float d=ends.x,a=dot(r,axis),sky=0.;vec2 v;for(int i=0;i<4;i++){float k=.9*smoothstep(${FOLLOWS[0]}.,${FOLLOWS[1]}.,d)+.1*smoothstep(${FOLLOWS[2]}.,${FOLLOWS[3]}.,d);vec3 c=sky>.5?from:now-way*k;vec4 p=to*vec4(c+r*d,1.);v=clamp(p.xy/p.w*.5+.5,.001,.999);if(i<3){float z=texelFetch(t,ivec2(v*size),0).a;sky=z>0.?0.:1.;d=sky>.5?ends.y:max(ends.x-${REACH}.,(z-dot(c-from,axis))/a);way=now-at[int(v.x*${STRIPS}.)];}}
         vec3 c=texture2D(t,v).rgb;d=texelFetch(t,ivec2(v*size),0).a;if(apart_.y>0.&&d>0.){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d)*smoothstep(500.,120.,d)*apart_.y,g=dot(c,vec3(.25,.65,.1));c=mix(mix(c,vec3(g),k*.42),air,k*.40);}
         gl_FragColor=vec4(c,1.);}`}));
+  // The cache packs distance into alpha. Match the live haze without
+  // rebuilding the far land or fogging the characters on top of it.
+  if(L.uFine)sheet.material.fragmentShader='uniform float uFine,openNight;\n'+sheet.material.fragmentShader.replace('c=mix(mix(c,vec3(g),k*.42),air,k*.40);',`
+    vec3 clear=c;
+    if(uFine<1.)c=mix(mix(c,vec3(g),k*.42),air,k*.40);
+    if(uFine>0.){
+      float pool=1.-smoothstep(1.,18.,now.y+r.y*d);
+      float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
+      float extinction=(k*.13+mass*(.22+pool*.45))*(1.-.74*openNight);
+      c=mix(c,mix(clear,air,extinction),uFine);
+    }`);
   sheet.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); sheet.frustumCulled = false; sheet.matrixAutoUpdate = false; sheet.renderOrder = -1e9; sheet.visible = false; scene.add(sheet);
   sheet.onBeforeRender = (r, s, c) => { const e = c.projectionMatrix.elements; U.lens.value.set(e[0], e[5], e[8], e[9]); U.turn.value.extractRotation(c.matrixWorld); U.now.value.setFromMatrixPosition(c.matrixWorld); sheet.material.uniformsNeedUpdate = true; };
   let on = false, age = 1e9, since = 1e9, line = 0, full = 0, cam = null, back = [], front = [], hidden = [], plane = 0; const V = new T.Vector3(), S = new T.Vector3();
@@ -101,6 +113,12 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
       else if (o === api.sky) back.push(o);
       for (const c of o.children) go(c); }; for (const o of scene.children) go(o);
   }
+  // All four strips get the light of the first one: in the evening it changes from picture to picture, and where two strips meet there was a faint upright line in the sky.
+  const get = (o, k) => o[k]?.isColor || o[k]?.isVector3 ? o[k].toArray() : o[k], put = (o, k, v) => { if (Array.isArray(v)) o[k].fromArray(v); else o[k] = v; };
+  function kept(J, work) {
+    const l = [scene.fog && [scene.fog, 'color'], [scene, 'environmentIntensity'], ...Object.entries(api.sky?.material.uniforms || {}).filter(([k, u]) => k !== 't' && (typeof u.value === 'number' || u.value?.isColor || u.value?.isVector3)).map(([, u]) => [u, 'value']), ...api.lights.flatMap(l => ['color', 'groundColor', 'intensity'].filter(k => k in l).map(k => [l, k]))].filter(Boolean), now = l.map(q => get(...q));
+    if (!J.light) { J.light = now; return work(); } l.forEach((q, i) => put(...q, J.light[i])); work(); l.forEach((q, i) => put(...q, now[i]));
+  }
   const fits = c => { for (const d of [line, 400]) for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { V.set((x + c.projectionMatrix.elements[8]) / c.projectionMatrix.elements[0], (y + c.projectionMatrix.elements[9]) / c.projectionMatrix.elements[5], -1).multiplyScalar(d).applyMatrix4(c.matrixWorld); if (d > 300) V.sub(S.setFromMatrixPosition(c.matrixWorld)).add(U.from.value); V.applyMatrix4(U.to.value); if (Math.abs(V.x) > 1.004 || Math.abs(V.y) > 1.004) return false; } return true; };
   let job = null, shown = 0; // job: the backdrop being drawn
   function start(ahead) { // ahead: in how many pictures it will be half way through its time on show. That is where its eye stands
@@ -110,22 +128,22 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     J.whole = J.lens.clone().multiply(new T.Matrix4().copy(J.turn).invert()); eye.fov = 2 * Math.atan(HIGHER / e[5]) * 180 / Math.PI; eye.aspect = w / h; sort(z);
   }
   function next() { // one strip, and with the last one the new backdrop is on show
-    const r = renderer, J = job, n = J.n++, wide = J.w / STRIPS, s = r.shadowMap.needsUpdate, clear = r.autoClear;
+    api.strips++; const r = renderer, J = job, n = J.n++, wide = J.w / STRIPS, s = r.shadowMap.needsUpdate, clear = r.autoClear;
     eye.matrixWorld.copy(J.turn); eye.matrixWorldInverse.copy(J.turn).invert(); eye.near = J.near; eye.far = J.far; const q = eye.projectionMatrix.copy(J.lens).elements; q[0] *= STRIPS; q[8] = 2 * n + 1 - STRIPS; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     J.at.push(new T.Vector3().setFromMatrixPosition(cam.matrixWorld)); // castle and mountains stand round the camera of this moment
-    hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); joints.on = true; r.render(scene, eye); joints.on = false; uncut(); show();
+    hide(front); cut('strip' + n, field(eye, -1e9, J.lineZ + OVER), false); r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(strip); joints.on = true; kept(J, () => r.render(scene, eye)); joints.on = false; uncut(); show();
     lay.uniforms.ends.value.set(J.near, J.far); J.to.viewport.set(n * wide, 0, wide, J.h); r.autoClear = false; screen.pass(lay, J.to); r.shadowMap.needsUpdate = s; r.autoClear = clear;
     if (J.n < STRIPS) return; shown = 1 - shown; job = null; U.t.value = J.to.texture; U.to.value.copy(J.whole); U.from.value.copy(J.from); J.at.forEach((v, i) => U.at.value[i].copy(v)); U.axis.value.set(0, 0, -1).transformDirection(J.turn); U.ends.value.set(J.near / NEAR, J.far); plane = J.z; api.drawn++;
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
   const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate) return cast.apply(this, a); const l = [...hidden]; show(); twins(a[0].length === 1 && a[0][0].isDirectionalLight ? a[0][0] : null, () => cast.apply(this, a)); hide(l); };
-  const api = {parts: true /* false: whole crowds, as before (speedtest.js) */, rear: [] /* always behind the line: mountains */, tiles: [] /* big pieces of ground that lie flat: drawn in parts too */, cut(camera, shadows) { throwing.length = 0; if (on) cut('front', field(camera, line3(camera), 1e9), shadows); }, uncut, every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: twice as often */, sky: null, sharp: 1, drawn: 0, get target() { return whole[shown]; }, get on()  { return on; }, stays,
+  const api = {parts: true /* false: whole crowds, as before (speedtest.js) */, rear: [] /* always behind the line: mountains */, tiles: [] /* big pieces of ground that lie flat: drawn in parts too */, cut(camera, shadows) { throwing.length = 0; if (on) cut('front', field(camera, line3(camera), 1e9), shadows); }, uncut, every: 8 /* pictures from one backdrop to the next */, swift: false /* the far land itself changes just now: twice as often */, sky: null, lights: [] /* sun and sky light */, sharp: 1, drawn: 0, strips: 0 /* so many so far */, get target() { return whole[shown]; }, get on()  { return on; }, stays,
     look(camera, metres) { if (cam && cam.far !== full) { cam.far = full; cam.updateProjectionMatrix(); } cam = camera; full = camera.far; on = metres > 0; if (!on) { age = 1e9; job = null; return; } camera.far = camera.position.z + metres; camera.updateProjectionMatrix(); },
-    begin(camera) {
-      if (!on) return; line = camera.far; since++; age++; const every = api.swift ? Math.min(4, api.every) : api.every, moved = z => Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - z) > OVER;
+    begin(camera) { // answers whether it has drawn a strip
+      if (!on) return false; const had = api.strips; line = camera.far; since++; age++; const every = api.swift ? Math.min(4, api.every) : api.moonrise ? Math.min(8, api.every) : api.every, moved = z => Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - z) > OVER;
       if (screen.fresh || age > 1e8 || moved(plane) || !fits(camera)) { since = Math.max(since, 1); start(every / 2); while (job) next(); age = 0; } // all at once: the first one, after a jump, or when the parting line has moved (it stands still in the world; where a level moves it, there is a new backdrop)
       else if (age >= every / STRIPS) { age = 0; if (!job || moved(job.z)) start(every * 1.5); next(); }
-      hide(back); sheet.visible = true;
+      hide(back); sheet.visible = true; return api.strips > had;
     },
     end() { if (!on) return; sheet.visible = false; show(); cam.far = full; cam.updateProjectionMatrix(); on = false; }};
   return api;

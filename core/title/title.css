@@ -61,3 +61,14 @@ html[data-title=a1] #menu[data-mode=title] .items{justify-items:start}
 @media(min-aspect-ratio:6/5) and (max-aspect-ratio:3/2){
   html[data-title=a1] #menu[data-mode=title] .view:is([data-view=start],[data-view=main]){font-size:clamp(23px,2.54vw,34px)}
 }
+
+/* The band on the pause screen (bandstand/bandstand.js): beside the entries, above them on an upright phone. */
+.bandstand{position:absolute;margin:0;left:71%;top:50%;transform:translate(-50%,-50%);width:min(52vw,(100vh - 128px)*1.475,900px);text-align:center;pointer-events:none}
+.bandstand canvas{display:block;width:100%;aspect-ratio:1210/820}
+.bandstand figcaption{font:700 17px/1.35 "Nunito Sans",system-ui,sans-serif;margin-top:12px;color:#e0e9ff;text-shadow:0 2px 6px #041439;text-wrap:balance}
+html[data-title=a1] #menu[data-mode=pause] .view[data-view=main]{left:22%}
+@media(max-height:480px){.bandstand{left:70%;width:min(50vw,(100vh - 100px)*1.475)}.bandstand figcaption{font-size:16px;line-height:1.25;margin:4px auto 0;max-width:17em}}
+@media(max-aspect-ratio:6/5){
+  .bandstand{left:50%;top:9vh;transform:translateX(-50%);width:min(92vw,46vh*1.475)}
+  html[data-title=a1] #menu[data-mode=pause] .view[data-view=main]{left:50%;top:calc(9vh + min(92vw,46vh*1.475)*.678 + 92px)}
+}

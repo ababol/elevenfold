@@ -1,9 +1,12 @@
 // The leaderboard of paradise: who reached the top of the castle, ranked by the fewest deaths, then the fewest days, then the fastest time (Arnaud, 2026-12-26). All three count the whole journey, lost lives too (core/save.js).
-//   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, deaths, day, time, kills, test});
+//   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, deaths, day, time, kills, test, device});
 // On our own site one board for everybody (online/). On claude.ai the names are kept in the page's own database, so everyone who can open the game sees the same board. Where there is none (the files opened on a computer), they stay in this browser.
+// device: what it was played to the end on, 'desktop', 'mobile' or 'tablet' (Arnaud, 2026-12-27); null for names from before that.
 // Runs in which the developer menu was used carry test: true and stand below the real ones.
 import {boardOnline} from './cloud.js';
-const KEY = 'elevenfold-paradise', MOST = 200, clean = r => ({id: String(r.id || ''), name: nameOf(r.name) || 'Someone', deaths: Number.isFinite(r.deaths) ? Math.max(0, Math.min(999, Math.round(r.deaths))) : null, /* null: written down before deaths were counted */ day: Math.max(1, Math.min(999, Math.round(+r.day) || 1)), time: Math.max(0, Math.min(1e6, Math.round(+r.time) || 0)), kills: Math.max(0, Math.round(+r.kills) || 0), test: !!r.test});
+const KEY = 'elevenfold-paradise', MOST = 200, DEVICES = ['desktop', 'mobile', 'tablet'], clean = r => ({id: String(r.id || ''), name: nameOf(r.name) || 'Someone', deaths: Number.isFinite(r.deaths) ? Math.max(0, Math.min(999, Math.round(r.deaths))) : null, /* null: written down before deaths were counted */ day: Math.max(1, Math.min(999, Math.round(+r.day) || 1)), time: Math.max(0, Math.min(1e6, Math.round(+r.time) || 0)), kills: Math.max(0, Math.round(+r.kills) || 0), test: !!r.test, device: DEVICES.includes(r.device) ? r.device : null});
+/** the kind of device this is, as the controls see it */
+export const deviceNow = () => ({phone: 'mobile', tablet: 'tablet'})[window.controls?.glass] || 'desktop';
 export const nameOf = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const order = (a, b) => a.test - b.test || (a.deaths ?? 1e4) - (b.deaths ?? 1e4) || a.day - b.day || a.time - b.time, late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('no answer')), ms))]);
 export function createBoard() {
