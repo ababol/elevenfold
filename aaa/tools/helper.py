@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     if k=='tone': return 'contrast in out/phone (from the last shots phone), today > round 8 > now\n'+run([PY,T+'/tone.py',H+'/out/phone',H+'/round8/phone'],60,9000)
     if k=='blend': return 'buildings and shadows in out/phone (from the last shots phone), today > now\n'+run([PY,T+'/blend.py',H+'/out/phone'],60,9000)
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
@@ -40,10 +40,22 @@ def work(a):
             return r+''.join(y+'\n'+run([PY,T+'/steps.py',f'{H}/before-films/{y}',f'{H}/out/film-all/{y}',f'{H}/out/film-all-{y}.jpg'],60) for y in L)+'single pictures: out/film-all/SCENE/0000.jpg and so on'
         for v,d in ((H+'/before/01','today'),(b,'now')): shutil.rmtree(f'{H}/out/film-{d}/{x}',ignore_errors=True); r+=run(['node',T+'/film.js',v,f'{H}/out/film-{d}','1180x542',x],120,PHONE='1')
         return r+run([PY,T+'/steps.py',f'{H}/out/film-today/{x}',f'{H}/out/film-now/{x}',f'{H}/out/film-{x}.jpg'],60)+f'single pictures: out/film-now/{x}/0000.jpg and so on, six moments: out/film-{x}.jpg'
-    if k=='title':  # the title screen must stay as it was in round 7, point by point
+    if k=='title':  # the title screen against round 7, point by point; since round 11 only the light from the greenhouse may differ
         r=''
         for d,ph in (('phone',True),('computer',False)): r+=shots(b,ph,'title',f'{H}/out/title-{d}')+run([PY,T+'/same.py',f'{H}/round7/{d}/b_title.png',f'{H}/out/title-{d}/b_title.png'],60)
         return r
+    if k=='feel':  # shade inside the plants (forest film), boss against its background, light from the greenhouse on the title
+        d=H+'/out/feel'; r=run(['node',T+'/shoot.js',b,d,'1311x603','boss2@2,title'],200,PHONE='1')+run(['node',T+'/film.js',b,d+'/film','1180x542','forest'],120,PHONE='1')
+        r+=run([PY,'-c',"""import sys
+from PIL import Image
+d,t,f=sys.argv[1:4]
+def pair(a,b,o):
+    s=Image.new('RGB',(a.width,a.height*2)); s.paste(a,(0,0)); s.paste(b.resize(a.size),(0,a.height)); s.save(d+'/'+o+'.jpg',quality=92)
+for n in ('boss2_2','title'):
+    a=Image.open(f'{t}/{n}-today.jpg').convert('RGB'); b=Image.open(f'{d}/b_{n}.png').convert('RGB'); a.save(f'{d}/{n}-today.jpg',quality=92); b.save(f'{d}/{n}-astra.jpg',quality=92); pair(a,b,'pair-'+n)
+for k in (36,54,90): pair(Image.open(f'{f}/forest/%04d.jpg'%k),Image.open(f'{d}/film/forest/%04d.jpg'%k),'pair-forest-%d'%k)
+""",d,R+'/aaa/shots/round9/page',H+'/before-films'],60)
+        return r+run([PY,T+'/feel.py',d,d+'/film',H+'/before-films'],60,9000)+'today above, now below: out/feel/pair-boss2_2.jpg pair-title.jpg pair-forest-36.jpg pair-forest-54.jpg pair-forest-90.jpg'
     if k=='contrast':  # light levels by part of the picture, at the size of the comparison page
         d=H+'/out/page'; r=run(['node',T+'/shoot.js',b,d,'1311x603','rift1@1,day4@2,flood@1,night4@3'],200,PHONE='1')
         r+=run([PY,'-c',"import sys,glob,os,shutil\nfrom PIL import Image\nfor f in glob.glob(sys.argv[1]+'/b_*.png'):\n n=os.path.basename(f)[2:-4]; Image.open(f).convert('RGB').save(f'{sys.argv[1]}/{n}-astra.jpg',quality=92); shutil.copy(f'{sys.argv[2]}/{n}-today.jpg',sys.argv[1])",d,R+'/aaa/shots/round8/page'],60)
