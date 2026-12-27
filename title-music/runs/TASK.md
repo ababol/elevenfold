@@ -49,7 +49,7 @@ Update repo/levels/12/level.json only if its "without" list names a file that is
 - The first rule, as before: nothing moves unless a hand holds it, and a hand that holds something touches it. Strokes land within one picture of the note.
 
 ## Models (yours)
-Kit: `kit/pk.py` (read its head), examples and the approved style in `kit/PROPS.md`, `kit/MUSIC.md`, `kit/WOOD.md`; `kit/banjo_a.py` and `kit/wood.py` are your own sources. Build with `python kit/NAME.py` (see how rod/banjo were built), copy the finished .glb to repo/core/title/props/.
+Kit: `kit/pk.py` (read its head), examples and the approved style in `kit/PROPS.md`, `kit/MUSIC.md`, `kit/WOOD.md`; `kit/banjo_a.py` and `kit/wood.py` are your own sources. Build with `sh kit/mk.sh NAME` (Blender's Python, see `kit/HOW.md`; plain python has no bpy here): it writes kit/out/NAME.glb. Copy the finished .glb to repo/core/title/props/.
 - `drum.glb`: a hollowed log lying on two short feet, 45 to 55 cm long, a long slit on top with two tongues, bark left on the ends, hands' height for somebody who sits on the bank; with two sticks with wrapped heads as parts of their own (own joints or own nodes, so that code can place them). Under 3000 triangles. It is Sella's own, a bit rough: she made it herself.
 - `lamp.glb`: see above, under 700 triangles, flame place as a joint `flame`.
 
@@ -59,6 +59,7 @@ You cannot start a browser here. A helper outside films it with the real graphic
   sh look.sh film 41 53 0.5 drum          sh look.sh film 42 44 0.1 stick 1280x720 220,360,460,300          sh look.sh film 5 125 10 tall 390x844 joined=1,2,3,4,5
 It builds level 1 from repo/ first, answers with the page's errors, and can film a second round (133, 180 ...). `node --check` your files before.
 `look/check.js` is your old measuring script (hand to object, objects that move by themselves, soles on the ground, beats). Make a smaller one for the new evening, `repo/tests/title-check.js`, in the way `repo/tests/title.js` opens the page, and ask the helper for it: write the line `check` as the only word: `sh look.sh check`. It runs `node tests/title-check.js BUILD` and gives you its answer. It must fail loudly (exit code 1) when: a stroke is more than 25 ms off its note, a hand is more than 3 cm from what it holds, an object moves without a hand, a sole sinks into the ground or floats more than 2 cm, a figure leaves the picture.
+The check should answer in about a minute without measuring less: step the clock without drawing where no picture is needed (window.SKIP), and measure independent parts (wide, tall, second round) in pages that run at the same time, three at most.
 
 ## How to work
 1. Plan in NOTES.md, 15 lines: the round second by second, both layouts.
