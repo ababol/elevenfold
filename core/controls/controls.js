@@ -172,7 +172,9 @@ function read(pad) { // buttons by place: 0 lower, 1 right, 2 left, 3 upper, 4-5
   }
   return {b, a: [0, 1, 2, 3].map(i => a[i] || 0)};
 }
-function pads() { if (refused) return []; try { return [...(navigator.getGamepads?.() || [])].filter(q => q?.connected); } catch { refused = true; return []; } }
+// A browser run by a test sees the controller of whoever plays on that computer: their buttons reached the hidden pages, and those shook it (27 December 2026). So a test only gets a made up controller, put in place of navigator.getGamepads.
+const tested = () => navigator.webdriver && !Object.hasOwn(navigator, 'getGamepads');
+function pads() { if (refused || tested()) return []; try { return [...(navigator.getGamepads?.() || [])].filter(q => q?.connected); } catch { refused = true; return []; } }
 // Vibration (Arnaud, 25 December 2026). The rules say when: window.feel?.('hurt'). How it feels is only here: [heavy motor, light motor, milliseconds], both 0 to 1, one after the other; 0, 0 is a pause.
 // rank: a stronger moment takes over from a weaker one, never the other way round. No vibration for shots, jumps or coins.
 const FEEL = {
