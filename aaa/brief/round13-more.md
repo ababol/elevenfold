@@ -6,3 +6,4 @@
    - the sunlit treetops are a little too yellow and even: today's green with warm tips, shade of round 12 kept;
    - flooded garden: today's soft sunbeams under the glass roof, faint, never over the figures.
    All else in these two stays, contrast at today's level.
+3. Lily pads on the water by day (portal, flooded garden, forest film): today's are bright, fresh green leaves with a light rim and pink flowers, and they float on top. Yours are dark and sink into the water. Bring today's brightness back for the pads; the water itself stays as calm as it is.
