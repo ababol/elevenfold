@@ -324,6 +324,7 @@ export async function setup(c){
       ...Object.fromEntries(['fogColor','deep','shallow','glint'].map(k=>[k,{value:river.uniforms[k].value.clone()}]))},
     vertexShader:river.vertexShader,
     fragmentShader:'uniform vec3 lightsXZ;\n'+river.fragmentShader
+      .replace('1.+.11*peak','1.+.83*peak')
       .replace('n*=.055','n*=.073')
       .replace('vec4 uv=vUv4;', `
         vec2 st=p*vec2(5.5,23.);
@@ -850,6 +851,7 @@ async function garden(c){
       float travel=(w.z+5.)/max(.1,cameraPosition.z+5.);
       vUv4-=textureMatrix*vec4(shift*travel,0.);`):river.vertexShader,
     fragmentShader:'uniform vec2 bankRoll;uniform vec3 lightsXZ;\n'+river.userData.evening
+      .replace('1.+.11*peak','1.+.83*peak')
       .replace('n*=.055','n*=.037')
       .replace('vec4 uv=vUv4;', `
         vec2 st=p*vec2(5.5,23.);
@@ -988,20 +990,15 @@ async function garden(c){
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         float edgeLight=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
         ${m.name==='face'?'':`
-        // The highlight runs across the locks. Garment fibres stay
-        // attached to the original pattern as she turns and sits.
+        // A broad wash along the locks, with little reflected light on dark fabric.
         ${m.name==='hair'?`
-        float lock=sin(183.*dress.x+69.*dress.z+sin(28.*dress.y));
-        outgoingLight*=vec3(.72,.76,.87)*(.94+.132*lock);
-        outgoingLight+=vec3(.114,.205,.41)*exp(-23.*pow(abs(normal.y-.47),2.))*(.67+.33*lock);
-        `:m.name==='cloth'?`
-        outgoingLight*=1.+.69*(fibre.b-.5);
-        float polish=pow(max(0.,dot(normal,normalize(vec3(-.58,.65,1.)))),18.);
-        outgoingLight+=vec3(.091,.15,.25)*polish*(1.-smoothstep(.07,.24,dress.y));
-        `:''}
-        float cool=smoothstep(-.19,.88,-normal.x+.48*normal.y);
-        float grazing=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),1.48);
-        outgoingLight+=vec3(.21,.49,1.08)*cool*(.05+grazing)*${m.name==='hair'?'.92':'1.08'};
+        outgoingLight*=vec3(.82,.89,.99);
+        outgoingLight+=vec3(.059,.104,.18)*exp(-9.*pow(abs(normal.y-.47),2.));`:''}
+        float cool=smoothstep(-.4,.95,-normal.x+.48*normal.y);
+        float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight+=diffuseColor.rgb*vec3(.21,.225,.245);
+        float dyeLight=smoothstep(.018,.39,dot(diffuseColor.rgb,vec3(.25,.65,.1)));
+        outgoingLight+=vec3(.13,.25,.49)*cool*(.08+grazing)*(.04+.96*dyeLight);
         `}
         outgoingLight+=edgeLight*${m.name==='cloth'?'mix(.06,1.,atHome)*':''}smoothstep(.15,.83,normal.x+.34*normal.y)*vec3(.58,.26,.061);
         #include <opaque_fragment>

@@ -349,7 +349,9 @@ function light(L, dt = 0, viewer = focus.x) { // 0 day, 1 dusk, 2 night
   const fine = shared.uFine.value = !FINE || awake() ? 0 :
     Math.max(smooth(0, 1, clock.light), regions.gardenMix(viewer)) *
     (gate ? smooth(0,4,mate?.age || 0) : 1);
-  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: land, path}); own3.hour?.(n); /* the level can change the light itself here */ if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh); sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } scene.environmentIntensity = 0.75 + fine * (.06 - .18*n.night*(1-Math.max(land.night,land.winter)));
+  L = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: land, path}); own3.hour?.(n); /* the level can change the light itself here */ if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh); sky3.u.t.value = shared.uTime.value; if (frameNo % 6 === 1 || views.fresh) { sky3.mirror(scene, undefined, views.fresh); views.fresh = false; } // Do not carry the warm probe into moonlight while the next probe is throttled.
+  const lunar = smooth(.15,.91,n.night)*(1-Math.max(land.night,land.winter));
+  scene.environmentIntensity = .75 + fine*(.06-.77*lunar);
   sunDir.copy(n.light); shared.uSunDir.value.copy(n.light); shared.uSunCol.value.copy(n.sun).multiplyScalar(n.strength * 0.3); shared.uNight.value = Math.max(clamp01(L * 0.8 - 0.35), mood.night * 0.75); scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], mood[k]), 40); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], mood[k]), 330); if (PHONE) { scene.fog.near = Math.round(scene.fog.near * 4) / 4; scene.fog.far = Math.round(scene.fog.far); } /* in steps nobody sees: each change goes to 20 drawing programs */
   sun.color.copy(n.sun); sun.intensity = n.strength; sky.color.copy(n.hemi[0]); sky.groundColor.copy(n.hemi[1]); sky.intensity = n.power; scene.fog.color.copy(n.fog); screen.exposure = n.exposure;
   const w = W.water.material.uniforms; w.fogColor.value.copy(n.fog); mixed(w.deep.value, water.deep, L); mixed(w.shallow.value, water.shallow, L); mixed(w.glint.value, water.glint, L); red3.water(w); mixed(V3c, water.far, L); V3c.lerp(Cc.set('#4a6fa0'), mood.night * 0.7 * (1 - clamp01(L - 1))); for (const m of W.farMats) m.color.copy(V3c); own3.sky?.(n, L); W.castle.userData.haze.value.copy(n.fog).lerp(sky3.u.mid.value, 0.35);
@@ -432,6 +434,9 @@ function lookThrough(dt) {
   W.update(x, q => q / S < STONE_TO + 40 && inside(q / S, 30), 1, 1, 0); W.stand(x, 24); W.lay(x, 30); W.graze(x, 14, 20); shared.uCam.value = x; areas3?.update(x, 400, 1, 1 - clamp01(clock.light * 0.6));
   dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0); light(Math.max(clock.light, skyPath(0)),0,fx); ways3.hide();
   const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  // A portal render borrowed the lamps and pool positions at its destination.
+  // Restore them this frame even on a phone between scheduled light updates.
+  if(shared.uFine.value>0)fresh3=true;
   focus.set(fx, fy, 0); span = was; seenAt = 1e9; for (const a of actors.values()) a.used = false; ways3.look(at, l.target.texture);
   const free = eye.close > 0.01 || guide || state !== 'play', half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, sees = z => (camera.position.z - z) * half; W.update(seenAt = fx, q => q / S < STONE_TO + 40 && inside(q / S, 30), quality3.near, quality3.coarse, eye.close); W.stand(fx, free ? 1e4 : sees(-17) + 16); W.lay(fx, free ? 1e4 : sees(-150) + 6); W.graze(fx, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); shared.uCam.value = fx; areas3?.update(fx, canvas.height, quality3.coarse, 1 - clamp01(clock.light * 0.6));
 }
@@ -442,8 +447,8 @@ export function draw3(dt, showTitle) {
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
     // Only the last glint at moonrise and the reverse sweep at dawn
     // need every frame. Elsewhere in the handoff redraw one strip in two.
-    const handoff = FINE && clock.light > 1.36 && clock.light < 2;
-    backdrop.swift = changing3(dt) || (handoff && (clock.part === 'day' || clock.light > 1.90));
+    const handoff = FINE && clock.light > 1.50 && clock.light < 2;
+    backdrop.swift = changing3(dt) || (handoff && (clock.part === 'day' || clock.light > 1.87));
     backdrop.moonrise = handoff && !backdrop.swift;
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;

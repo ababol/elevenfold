@@ -101,7 +101,10 @@ export function solid(o = {}) {
         vec3 slope;
         vec3 finish=tri(uFinish,vP*gA.y*${f(detail)},normalize(vN0),gA.x,slope);
         // Broader stone and tile tones under the cool sky. Keep the title material.
-        if(uHouse==0. && (ki==3||ki==4||ki==6)){
+        if(ki==8||ki==16||ki==21||ki==22){
+          finish=vec3(.5);
+          slope=vec3(0.);
+        }else if(uHouse==0. && (ki==3||ki==4||ki==6)){
           finish=mix(finish,vec3(.5),.31);
           slope*=.72;
         }
@@ -244,6 +247,7 @@ export function leaves(o = {}) {
       q_=instanceMatrix*q_;
       #endif
       vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway)); s.vertexShader = WHOLE(s.vertexShader);
+    if(FINE)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',T.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )','texture2D( map, vMapUv, .94*uGarden*uFine )'));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (FINE ? poolsGLSL+'uniform float uFine,uHouse,uGarden;' : '') + 'uniform float uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
       .replace('#include <alphatest_fragment>', `{vec2 px=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));diffuseColor.a*=1.+lod*.28;}
       if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}
@@ -296,53 +300,36 @@ export function leaves(o = {}) {
         outgoingLight=mix(outgoingLight,outgoingLight*.78/(1.+outgoingLight.g*1.12)+vec3(.016,.039,.014),wood);
       }
       if(vWP.z>3.){
-        float low=1.-smoothstep(-.71,-.47,vWP.y);
-        // Thin canal pads lie flat. Keep transmission at their cut edges.
-        if(vWP.z>5. && vWP.y<-.47 && arN(vWP.x)<.01){
-          float rim=1.-smoothstep(.43,.88,diffuseColor.a);
-          outgoingLight*=vec3(.22,.39,.45)+.19*rim;
-          outgoingLight+=diffuseColor.rgb*vec3(.053,.102,.127);
-        }else{
-          outgoingLight*=mix(vec3(.46,.59,.56),vec3(1.25,1.4,1.13),low);
-          outgoingLight+=diffuseColor.rgb*vec3(.32,.43,.22)*low;
+        // Keep the pad and blossom pigments in the same light as the reflected sky.
+        float ice=arW(vWP.x), blue=arN(vWP.x);
+        outgoingLight=base+scatter*thin*.30;
+        if(vWP.y<-.46){
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.78,1.2,.82)+vec3(.008,.054,.037),blue);
+          float blossom=smoothstep(.12,.48,diffuseColor.b-diffuseColor.g);
+          outgoingLight+=blossom*vec3(.15,.128,.21);
+          outgoingLight=mix(outgoingLight,vec3(.28,.45,.57)+diffuseColor.rgb*.32,ice*.83);
         }
-      }
-      // Hold colour in the fine sun-facing sprays of foliage.
-      outgoingLight*=1.-.24*smoothstep(.4,1.2,outgoingLight.g);
-      if(uEmber>.01){
-        float rim=smoothstep(.45,.95,1.-abs(dot(normal,normalize(vViewPosition))));
-        if(vWP.z<3.){
-          vec3 shade=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.28,.6,.12))),.51);
-          outgoingLight=mix(outgoingLight,shade*vec3(.54,.65,.79)/(.97+shade.g)+vec3(.009,.013,.022),uEmber);
-          outgoingLight+=uEmber*vec3(.21,.089,.026)*rim*rim*crown;
-        }else{
-          outgoingLight*=mix(vec3(1.),vec3(.62,1.08,.96),uEmber);
-          outgoingLight+=uEmber*(diffuseColor.rgb*vec3(.065,.195,.095)+vec3(.61,.235,.047)*rim*crown);
-        }
-        if(vWP.z>5. && vWP.y<-.47)
-          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.29,.48,.57)+diffuseColor.rgb*vec3(.018,.056,.08),uEmber);
-      }
-      if(vWP.z>3.){
-        outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.25,.65,.1))),.32);
-        outgoingLight=outgoingLight*.63/(1.+outgoingLight.g*.95)+vec3(.025,.034,.033);
-      }
-      if(uHouse==0. && vWP.z<0.){
-        // Sky fill in crown recesses keeps individual leaf cards from reading as black dots.
-        outgoingLight+=uGarden*smoothstep(.8,2.4,vWP.y)*vec3(.002,.011,.019)*(1.-smoothstep(.0,.09,outgoingLight.g));
-        outgoingLight*=1.-.22*uLocal.x*uLocal.y;
-        outgoingLight+=(uLocal.x*vec3(.012,.018,.021))*(1.-smoothstep(.0,.14,outgoingLight.g));
-      }
-      if(uLocal.x>0. && vWP.z<4.8){
-        // The last sunlight grazes the crown. The shaded side sees open sky.
+      }else if(uHouse==0.){
+        // Keep the painted variation within each tuft. Avoid grazing highlights
+        // on individual leaf cards, whose normals turn abruptly at their seams.
         float high=smoothstep(.6,5.5,vWP.y);
-        float facing=smoothstep(-.24,.84,leafUp*.75-normal.x*.68);
-        vec3 skyFill=vec3(.001,.004,.009)+diffuseColor.rgb*vec3(.035,.104,.096);
-        vec3 rimLight=vec3(.163,.07,.049)*high*facing*facing*uEmber;
-        float nearGlass=1.-smoothstep(4.,13.,-vWP.z);
-        vec3 bounce=vec3(.23,.115,.033)*warmSpill(vWP)*(.15+diffuseColor.rgb);
-        outgoingLight+=uLocal.x*(skyFill*(.22+.74*crown+.42*nearGlass)+rimLight+bounce);
+        float facing=smoothstep(-.8,1.,leafUp*.55-normal.x*.46);
+        float green=smoothstep(-.013,.028,diffuseColor.g-max(diffuseColor.r*.9,diffuseColor.b));
+        vec3 pigment=diffuseColor.rgb;
+        if(uGarden>0.){
+          vec3 cool=(base-totalSpecular)*vec3(.95,1.03,1.08)+pigment*vec3(.03,.07,.095);
+          cool+=vec3(.005,.023,.032)*high*(.65+.35*crown);
+          outgoingLight=mix(outgoingLight,cool,uGarden*.55);
+        }
+        if(uLocal.x>0.){
+          vec3 moon=vec3(.002,.007,.013)+pigment*vec3(.06,.13,.11);
+          vec3 shade=(base-totalSpecular)*vec3(.43,.58,.64)+moon;
+          shade+=pigment*mix(vec3(.32,.23,.38),vec3(.075,.11,.08),green);
+          shade+=vec3(.126,.055,.021)*facing*facing*high;
+          outgoingLight=mix(outgoingLight,shade,uEmber);
+          outgoingLight+=uLocal.x*(moon*(.65+.32*crown)+vec3(.23,.115,.033)*warmSpill(vWP)*(.15+pigment));
+        }
       }
-
       outgoingLight=mix(base+diffuseColor.rgb*vec3(1.,1.02,.5)*uSunCol*thin*.30,outgoingLight,uFine);
       }else
       ` : ''}outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.30;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);

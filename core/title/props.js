@@ -1,4 +1,4 @@
-import {FINE} from '../view/mat.js';
+import {FINE,shared} from '../view/mat.js';
 // The things Sella holds by the river and the fire, made by Astra: ./props/NAME.glb (metres; grip at 0, tip along +y), with the same thin line and light as the people.
 //   const p = await props(T);  p.rod, p.float, p.fish (hook anchor for p.meal), p.stick, p.banjo, p.axe, p.log, p.half, p.meal (the same fish lying along the stick, +y): put them in the scene;  p.cook(0..1): how brown the meal is;  p.eaten(0..3): whole, half, bitten flank, bones;  p.lit(camera, renderer, at, light): before each picture
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
@@ -20,6 +20,9 @@ export async function props(T) {
         m.customProgramCacheKey=()=>key+'-river-'+item+m.name;
         m.onBeforeCompile=(s,r)=>{
           before.call(m,s,r);
+          s.uniforms.fabric=shared.uFinish;
+          s.vertexShader='varying vec3 dress;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndress=position;');
+          s.fragmentShader='uniform highp sampler2DArray fabric;varying vec3 dress;\n'+s.fragmentShader;
           const finish=item==='banjo' ? `
             float drum=1.-smoothstep(.096,.108,length(dress.xy));
             outgoingLight*=mix(vec3(1.,.91,.73),vec3(.75,.68,.59),drum);

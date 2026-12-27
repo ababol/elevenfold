@@ -86,7 +86,8 @@ export function makeWorld(scene, sky) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${sheet ? sheet.fragment : ''}${HEAD}`).replace('#include <color_fragment>', `${sheet ? sheet.wrap(LOOK) : 'vec3 gc;' + LOOK}
       diffuseColor.rgb=gc;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.55);');
     if(FINE) {
-      s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;')
+      // On steep banks the tiled normal map repeats at grazing angles.
+      s.fragmentShader=s.fragmentShader.replace('gN.y,0.)).xyz*.55','gN.y,0.)).xyz*.55*(1.-uFine*.88*max(smoothstep(2.2,3.2,vW.z),smoothstep(8.,21.,-vW.z)))')
         .replace('#include <opaque_fragment>', `
         if(uFine>0.){
           vec3 original=outgoingLight;
@@ -95,14 +96,11 @@ export function makeWorld(scene, sky) {
           float fleck=smoothstep(.43,.69,vn(pos*.61)+.33*(vn(pos*2.7)-.5));
           outgoingLight-=totalSpecular*(.86-.43*pond);
           if(snow>.01){
-        float sunlit=smoothstep(.06,.68,reflectedLight.directDiffuse.r);
-        float crest=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);
-        vec2 facet=pos*vec2(13.,6.);
-        float sparkle=step(.987,h21(floor(facet)))*(1.-smoothstep(.08,.38,length(fract(facet)-.5)));
-        outgoingLight*=mix(vec3(1.),mix(vec3(.75,.875,1.08),vec3(1.25,1.02,.79),sunlit),snow);
-        outgoingLight+=snow*(vec3(.29,.28,.24)*crest*sunlit+vec3(.82,.94,1.)*sparkle*(.6+1.6*sunlit));
-      }
-
+            float sunlit=smoothstep(.06,.68,reflectedLight.directDiffuse.r);
+            float crest=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),4.);
+            outgoingLight*=mix(vec3(1.),mix(vec3(1.03,1.,.96),vec3(1.15,1.02,.87),sunlit),snow);
+            outgoingLight+=snow*(vec3(.097,.084,.055)*(1.-sunlit)+vec3(.29,.28,.24)*crest*sunlit);
+          }
           outgoingLight+=gc*uSunCol*fleck*.23*(1.-snow)*(1.-arN(pos.x));
           if(uLocal.x>.01 && uHouse==0.){
             outgoingLight-=totalSpecular*.12*uEmber;
@@ -111,8 +109,8 @@ export function makeWorld(scene, sky) {
           }
           outgoingLight+=poolAt(pos)*(.071+.86*gc);
           outgoingLight*=1.-.24*lane*(1.-snow);
-          if(uHouse==0. && pos.y<2.7){
-            outgoingLight+=uLocal.x*vec3(.018,.026,.037)+poolAt(pos)*lane*.19;
+          if(uHouse==0.){
+            outgoingLight+=(1.-smoothstep(2.2,3.55,pos.y))*(uLocal.x*vec3(.018,.026,.037)+poolAt(pos)*lane*.19);
           }
           outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),snow*(.82*lane+.47*smoothstep(-.10,-.32,vW.y)));
           outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-snow));
@@ -133,7 +131,7 @@ export function makeWorld(scene, sky) {
   const grassOf = (m, tag, blades) => inject(m, tag, s => {
     if(FINE){
       s.vertexShader='uniform float uFine;\n'+s.vertexShader;
-      s.fragmentShader='uniform float uFine;uniform vec2 uLocal;\n'+s.fragmentShader;
+      s.fragmentShader='uniform float uFine,uGarden;uniform vec2 uLocal;\n'+s.fragmentShader;
     }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${FINE ? gardenLight : ""}${blades?.vertex || ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       ${PLACE}${blades ? 'vec4 blade=bladeOf();float keep=blade.a;' : `float gi=inTown(gx);${KEEP}`}keep*=1.-smoothstep(29.,37.,abs(gx-uCam));
@@ -142,11 +140,11 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;${blades ? 'vG=blade.rgb;' : HUE}${FINE ? `
-      if(uFine>0. && arN(gx)>.01)vG+=uFine*poolAt(gq)*(.11+.26*vT);` : ''}`); if (blades) Object.assign(s.uniforms, blades.uniforms); if (blades) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;').replace('#include <color_fragment>', FINE ? 'diffuseColor.rgb=vG*mix(.42,1.38,vT);if(uFine>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vG*mix(.44,.62,vT)+vec3(.031,.046,.042)*uLocal.x,uFine);' : 'diffuseColor.rgb=vG*mix(.42,1.38,vT);'); return; }
+      if(uFine>0. && arN(gx)>.01)vG+=uFine*poolAt(gq)*(.11+.26*vT);` : ''}`); if (blades) Object.assign(s.uniforms, blades.uniforms); if (blades) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;').replace('#include <color_fragment>', FINE ? 'diffuseColor.rgb=vG*mix(.42,1.38,vT);if(uFine>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vG*mix(.44,.62,vT)+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden,uFine);' : 'diffuseColor.rgb=vG*mix(.42,1.38,vT);'); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.42,1.38,vT);').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
     if(FINE)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', `
       if(uFine>0.){
-        vec3 soft=(outgoingLight-totalSpecular*.93)*.62+diffuseColor.rgb*.075*uSunCol+vec3(.031,.046,.042)*uLocal.x;
+        vec3 soft=(outgoingLight-totalSpecular*.93)*.62+diffuseColor.rgb*.075*uSunCol+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden;
         outgoingLight=mix(outgoingLight,soft,uFine);
       }
       #include <opaque_fragment>`);
@@ -177,9 +175,8 @@ export function makeWorld(scene, sky) {
     m.uniforms.sunRadiance=shared.uSunCol;
     m.uniforms.disc=sky.u.sunD;
     m.uniforms.mirrorScale={value:1};
-    m.uniforms.uGrove={value:0};
     // Keep an unmodified entry point for the title's own wave and lamp treatment.
-    m.userData.evening=`uniform sampler2D tDiffuse;uniform float mirrorScale,uGrove;uniform vec3 deep,shallow,glint,fogColor,sunD,sunRadiance;uniform float uTime,uTownL,uTownR;${poolsGLSL}varying vec4 vUv4;varying vec3 vW;${GROUND}
+    m.userData.evening=`uniform sampler2D tDiffuse;uniform float mirrorScale;uniform vec3 deep,shallow,glint,fogColor,sunD,sunRadiance;uniform float uTime,uTownL,uTownR;${poolsGLSL}varying vec4 vUv4;varying vec3 vW;${GROUND}
       float hgt(vec2 p){float t=uTime*.5;return vn(vec2(p.x*.65-t*.30,p.y*1.25))+.32*vn(vec2(p.x*1.37-t*.45,p.y*3.1+t*.12))+.078*vn(p*vec2(3.5,8.)+vec2(-t*.7,t*.2));}
       void main(){vec2 p=vW.xz;if(p.y<2.&&arF(p.x)<.004)discard;float t=uTime,e=.07,aw=arW(p.x+(vn(p*.6)-.5)*5.),an=arN(p.x),af=arF(p.x)*step(p.y,2.);float h=hgt(p);vec2 n=vec2(hgt(p+vec2(e,0.))-h,hgt(p+vec2(0.,e))-h)/e;float dist=length(cameraPosition-vW);n*=.055/(1.+dist*.012)*(1.-.92*aw)*(1.-.53*af);
         vec4 uv=vUv4;uv.x+=n.x*.21*uv.w;uv.y+=n.y*.197*uv.w*mirrorScale;vec2 coord=uv.xy/uv.w;
@@ -196,11 +193,7 @@ export function makeWorld(scene, sky) {
         bed=mix(bed,shallow*.34,.57);
         bed=bed*(.74+.19*smoothstep(.35,.8,h))+vec3(.046,.070,.062);
         bed=mix(bed,vec3(.026,.12,.166),an);
-        // Dissolved colour and a wider wave footprint take over in the foreground.
-        float coverage=mix(.48,.78,fres)*(.78+.22*near)*(1.-.30*an-.23*uEmber);
-        // Soft reflection shared by the flooded garden and the ice.
-        vec3 pool=mix(refl,vec3(dot(refl,vec3(.25,.65,.1))),.22);
-        pool=pool/(1.+pool*1.05);
+        vec3 pool=refl/(1.+refl);
         if(p.y<2.){
           // The inland pool sits under the canopy. Its bed follows the hour,
           // and glints from the exposed canal cannot reach it.
@@ -209,29 +202,13 @@ export function makeWorld(scene, sky) {
           gl_FragColor=vec4(pond/(1.+2.2*pond),1.);
           return;
         }
-        // Roll off the whole reflection together so bright panes keep their hue.
+        // Soft ripple footprint, with the lamp and mushroom highlights intact.
         float peak=max(refl.r,max(refl.g,refl.b));
-        float spring=arS(p.x);
-        // Dark trees leave room for a stronger image than open sky does.
-        float woods=uGrove*(1.-af);
-        refl/=1.+(.83-.29*woods-.10*spring)*peak;
-        coverage=min(.93,coverage*(1.+.375*woods+.105*spring+.18*uEmber));
-        vec3 transmission=mix(vec3(.33,.86,1.10),vec3(.95),max(an,uEmber));
-        vec3 c=mix(bed*glint*transmission,refl*vec3(1.02,1.15,1.24),coverage);
-        c*=mix(vec3(1.),vec3(.59,.72,.95),an*.6);
-        // Red attenuates first in the canal. Leave the sunset's reds intact.
-        c.r*=1.-(.125+.104*spring-.055*woods)*(1.-max(an,uEmber));
-        c.b*=1.+spring*.092;
-        // The pale bottom is visible near the wooded bank. The deeper
-        // channel absorbs more of the dark canopy, leaving skylight intact.
-        c+=woods*(.29*min(c,vec3(.31))-.029+vec3(.083,.068,.024)*near*near);
-        c=mix(c,vec3(dot(c,vec3(.25,.65,.1))),.24*uEmber+.17*woods*arG(p.x));
-        c+=vec3(.004,.012,.018)*(1.-uEmber)-vec3(.008)*uEmber;
-        if(uEmber>.01){
-          vec3 beam=v*(p.y+1.)/max(v.z,.16);
-          float lamp=warmSpill(vec3(p.x-beam.x+4.*n.x,1.35,-1.));
-          c+=uEmber*vec3(.113,.039,.012)*lamp*lamp*(.13+smoothstep(.54,.91,h));
-        }
+        refl/=1.+.11*peak;
+        float coverage=mix(.46,.93,fres)*(.84+.16*near);
+        vec3 c=mix(bed*glint,refl,coverage);
+        c*=mix(vec3(1.),vec3(.77,1.05,1.22),an);
+        c+=an*vec3(.44,.67,.61)*refl*smoothstep(.085,.45,refl.b);
         vec3 hv=normalize(v+sunD);float nh=clamp(dot(nn,hv),0.,1.);
         float rough=.00095+.00064*smoothstep(.0,.08,length(n));
         float glitter=rough/(1.+rough-nh*nh);
@@ -242,30 +219,17 @@ export function makeWorld(scene, sky) {
         c+=glint*pow(max(0.,h-.05),6.)*.021*near;
         float line=smoothstep(.07,.0,abs(shore-3.42-.10*sin(t*.9+p.x*.6)-.12*vn(p*2.)))*.22*vn(p*vec2(6.,9.)+t*.2);c=mix(c,glint*.9,line*(1.-aw));
         if(aw>.01){
-          // A dark fracture below the pale split gives the clear ice thickness.
-          vec2 cell=p*vec2(.64,.82);
-          vec2 first=vec2(8.);
-          for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-            vec2 id=floor(cell)+vec2(i,j);
-            vec2 off=id+.14+.72*vec2(h21(id),h21(id+3.1))-cell;
-            float ds=dot(off,off);
-            first=vec2(min(first.x,ds),min(first.y,max(ds,first.x)));
-          }
-          float seam=first.y-first.x;
-          float span=clamp(fwidth(seam),.018,.14);
-          float cr=seam+.04*vn(p*9.);
-          vec3 ice=mix(vec3(.036,.16,.29),vec3(.24,.48,.62),vn(p*vec2(.5,.9)))*glint;
-          ice=mix(vec3(.51,.54,.54)+ice*.17,pool,.38+.18*fres);
-          ice*=.80+.20*smoothstep(.0,.027,abs(seam-.064));
-          ice+=vec3(.12,.17,.22)*glint*(1.-smoothstep(.0,span*.72+.024,cr));
+          float crack=min(abs(vn(p*.9+7.)-.5),abs(vn(p*1.7+2.)-.5)*1.6);
+          vec3 ice=mix(vec3(.27,.46,.61)*glint,refl,.39+.45*fres);
+          ice=mix(ice,vec3(.80,.90,.97)*glint,(1.-smoothstep(.003,.016,crack))*.48);
           float drift=vn(p*vec2(.28,.75)+11.)+.16*vn(p*2.3)+.29*bank;
-          ice=mix(ice,vec3(.66,.84,1.)*glint,smoothstep(.74,.87,drift)*.54);
+          ice=mix(ice,vec3(.80,.87,.95)*glint,smoothstep(.57,.74,drift)*.87);
           c=mix(c,ice,aw);
         }
         c=mix(c,fogColor,smoothstep(60.,240.,dist)*.8);gl_FragColor=vec4(c,1.);}`;
     const wave=m.userData.evening.slice(m.userData.evening.indexOf('float hgt('))
       .replaceAll('hgt(', 'ripple(').replaceAll('sunD','disc').replace('void main()', 'void twilight()');
-    m.fragmentShader=`uniform float uFine,mirrorScale,uGrove;uniform vec3 sunRadiance,disc;
+    m.fragmentShader=`uniform float uFine,mirrorScale;uniform vec3 sunRadiance,disc;
       ${poolsGLSL}`+m.fragmentShader.replace('void main()', 'void ordinary()')+wave+`
       void main(){
         if(uFine<=0.){ordinary();return;}
