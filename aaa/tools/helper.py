@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules','read','film','blend','title','tone') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     if k=='tone': return 'contrast in out/phone (from the last shots phone), today > round 8 > now\n'+run([PY,T+'/tone.py',H+'/out/phone',H+'/round8/phone'],60,9000)
     if k=='blend': return 'buildings and shadows in out/phone (from the last shots phone), today > now\n'+run([PY,T+'/blend.py',H+'/out/phone'],60,9000)
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
@@ -44,6 +44,10 @@ def work(a):
         r=''
         for d,ph in (('phone',True),('computer',False)): r+=shots(b,ph,'title',f'{H}/out/title-{d}')+run([PY,T+'/same.py',f'{H}/round7/{d}/b_title.png',f'{H}/out/title-{d}/b_title.png'],60)
         return r
+    if k=='contrast':  # light levels by part of the picture, at the size of the comparison page
+        d=H+'/out/page'; r=run(['node',T+'/shoot.js',b,d,'1311x603','rift1@1,day4@2,flood@1,night4@3'],200,PHONE='1')
+        r+=run([PY,'-c',"import sys,glob,os,shutil\nfrom PIL import Image\nfor f in glob.glob(sys.argv[1]+'/b_*.png'):\n n=os.path.basename(f)[2:-4]; Image.open(f).convert('RGB').save(f'{sys.argv[1]}/{n}-astra.jpg',quality=92); shutil.copy(f'{sys.argv[2]}/{n}-today.jpg',sys.argv[1])",d,R+'/aaa/shots/round8/page'],60)
+        return r+run([PY,T+'/contrast.py',d],60,9000)+'pictures: out/page'
     if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
     if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400,9000)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400,9000)
     return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)
