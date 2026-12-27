@@ -39,12 +39,15 @@ export function makeWorld(scene, sky) {
   /* ---------- ground ---------- */
   const xs = [LAND.from - 200, -60, 0, 60, 120, 180, 240, 300, 360, 420, LAND.to + 200], zs = [-420, -200, -90, -60, -30, -14, -1.97, -1.93, 1.93, 1.97, CH[0] - 0.35, CH[0] - 0.05, CH[0] + 0.25, CH[1] - 0.25, CH[1] + 0.05, CH[1] + 0.35, 14, 30, 90, 200, 400], gp = [], gi = [];
   if (!today) {
-    for(const [a,b] of crossing)xs.push(a-.12,a,b,b+.12);
+    for(const [a,b] of crossing)xs.push(a-2.45,a-1.94,a-.65,a,b,b+.65,b+1.94,b+2.45);
     xs.sort((a,b)=>a-b);
   }
   zs.forEach(z => xs.forEach(x => {
-    const cover=!today&&margin(x)>=0&&z> -1.95&&z<14;
-    gp.push(x,cover?(z>1.95?-.10:-.01):groundAt(x,z),z);
+    const end=today?-100:margin(x);
+    let y=groundAt(x,z);
+    if(end>=-1.94&&Math.abs(z)<1.95)y=-.019;
+    if(end>=-.65&&z>1.95&&z<14)y=end<0?-.26:-.10;
+    gp.push(x,y,z);
   })); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.setAttribute('normal', new T.Float32BufferAttribute(gp.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); // all level: the few steps are hidden, and tilted light would run across the wide fields
   W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.5}), 'plainground', s => {
@@ -102,7 +105,30 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the road: planks, and slabs where no arrow holds a rein ---------- */
   const chunks = [], add = (g, x, r, o = {}) => { scene.add(g); chunks.push({g, x, r, ...o}); return g; }, stones = STONES.map(([a, b]) => [X(a), X(b)]);
-  const piece = (name, x, w = 8, turn = 0) => { const g = still(name, 0); g.position.set(x, 0, 0); g.scale.x = w / 8; g.rotation.y = turn; g.traverse(m => { m.castShadow = false; m.layers.set(1); }); add(g, x, 40); }, fill = (name, a, b) => { const n = Math.max(1, Math.round((b - a) / 8)), w = (b - a) / n; for (let i = 0; i < n; i++) piece(name, a + (i + 0.5) * w, w, name === 'l2-road-plank' && i % 2 ? Math.PI : 0); };
+  const piece = (name, x, w=8, turn=0) => {
+    const g=still(name,0);
+    g.position.set(x,0,0);
+    g.scale.x=w/8;
+    g.rotation.y=turn;
+    // The last few transverse boards sink into the earth at different
+    // angles. Keep a private copy only at the four joins.
+    const joins=!today&&name==='l2-road-plank'&&Math.max(margin(x-w/2),margin(x+w/2))>-.01;
+    g.traverse(m=>{
+      m.castShadow=false; m.layers.set(1);
+      if(!joins||!m.isMesh)return;
+      m.geometry=m.geometry.clone();
+      const p=m.geometry.attributes.position;
+      for(let j=0;j<p.count;j++){
+        const along=p.getX(j), end=margin(x+Math.cos(turn)*along*w/8);
+        if(end<=-1.94)continue;
+        const plank=Math.floor((along+4)*3);
+        const sink=.046+.036*Math.sin(plank*7.9+x)+p.getZ(j)*.032*Math.cos(plank*4.5+x);
+        p.setY(j,p.getY(j)-smooth(-1.94,-.32,end)*Math.max(.002,sink));
+      }
+    });
+    add(g,x,40);
+  };
+  const fill = (name, a, b) => { const n = Math.max(1, Math.round((b - a) / 8)), w = (b - a) / n; for (let i = 0; i < n; i++) piece(name, a + (i + 0.5) * w, w, name === 'l2-road-plank' && i % 2 ? Math.PI : 0); };
   // Keep the paving pattern on either side of the planted ground.
   let from=-64;
   for(const [a,b] of [...(today?[]:crossing),[440,440]]){
@@ -133,9 +159,9 @@ export function makeWorld(scene, sky) {
   for (const [x, z, k] of [[216, -40, 0], [229, -46, 1], [243, -41, 0], [257, -47, 1]]) mark(k ? 'l2-bins-a' : 'l2-bins-b', x, z, {s: 0.72, r: 110, turn: (k - 0.5) * 0.3});
   mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7 || !today&&margin(x)>-2.5) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7 && (today||margin(x+8)<-3)) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
   // Narrow trestles cap the two ends of each covered channel.
-  if(!today)for(const [a,b] of crossing)for(const x of [a-.6,b+.6]){
+  if(!today)for(const [a,b] of crossing)for(const x of [a-.83,b+.83]){
     const cap=mark('l2-channel-bridge',x,MID,{r:44,flat:true});
-    cap.position.y=LAND.water+.42;
+    cap.position.y=LAND.water+.37;
     cap.scale.set(.62,1,WIDER);
   }
   { const D2 = [[-46, -12], [22, -26], [52, -11], [84, -27], [126, -22], [133, -12.5], [176, -24], [186, -20], [191, -11.5], [197, -15], [203, -11], [207, -20], [211, -13], /* none behind the boss */ [-96, -14], [-120, -26]]; D2.forEach(([x, z], i) => { const g = many(i % 3 === 1 ? 'l2-tree-b' : 'l2-tree-a', [{x, y: groundAt(x, z) - 0.05, z, s: 0.95 + rnd(i, 3) * 0.35, turn: rnd(i, 4) * 6.28}], 0, {shadow: z > -30}); add(g, x, 75, {wild: z > -20}); }); }

@@ -84,7 +84,8 @@ function crop(scene, atlas, common) {
       // Include the few centimetres buried below the soil in the drill height.
       h=mix(h,.154+.032*k,cut);
       float tile=mix(card.y,8.+mod(card.y,2.),cut);
-      grain=(vec2(mod(tile,4.),2.-floor(tile*.25))+vec2(.5+position.x*sign(k-.5),y*mix(1.,.15,cut))*.96+.02)*vec2(.25,1./3.);
+      float shortRow=tile==8.||tile==9.?1.:0.;
+      grain=(vec2(mod(tile,4.),2.-floor(tile*.25))+vec2(.5+position.x*sign(k-.5),y*mix(1.,.15,shortRow))*.96+.02)*vec2(.25,1./3.);
       // A dense stem bed at the planks, absent on the irregular overhanging lip.
       rootMat=((tile>=2.&&tile<4.)||tile>=10.)&&z< -1.96?1.-y*(2.85+1.75*k):0.;
       if(tile>=12.){
@@ -119,7 +120,8 @@ function crop(scene, atlas, common) {
       if(stand){
         // Displace from the roots, bending away on each side of the wake.
         float edgeGrow=smoothstep(-1.6,2.1,bankEdge+ragged*1.6+.47*sin(z*1.61));
-        if(z>4.1&&z<8.9)edgeGrow*=smoothstep(-.35,.35,bankEdge);
+        if(z>4.1&&z<8.9)edgeGrow*=smoothstep(-.98,.16,bankEdge+.36*ragged);
+        if(z<4.2)edgeGrow=max(edgeGrow,smoothstep(-2.16,.85,bankEdge+.89*sin(z*2.6+q.x)+ragged));
 
         vec2 d=q-uPlayer.xz;
         d.x-=gait.x*.53;
@@ -181,6 +183,7 @@ function crop(scene, atlas, common) {
           (1.-smoothstep(2.3,4.58,z));
         h=mix(h,min(h,.45+.27*max(z,0.)),stall);
         h*=edgeGrow;
+        if(shortRow>.5)h=(.14+.15*k)*(1.-press);
         bias_=-.42;
       }else{
         if(z>1.96)press*=.13;
@@ -492,6 +495,14 @@ export function plant(W,scene,common){
       seed+=54*(PHONE?5:9);
       let id=70000;
       for(const [a,b] of crossing){
+        // Broken stalks between the last boards.
+        for(const [x,dir] of [[a,-1],[b,1]]){
+          for(let j=0;j<(PHONE?41:72);j++){
+            const i=60000+x*101+j;
+            rows.push([x+dir*rnd(i,1)*2.12,rnd(i,2)*4.12-2.03,.22,
+              rnd(i,4)-1,.56+.42*rnd(i,6),8+j%2,0]);
+          }
+        }
         for(let z=-2.12;z<9.3;){
           const stems=z<2.35;
           const step=stems?(PHONE?.33:.24):(PHONE?.61:.46);
@@ -578,7 +589,7 @@ export function soil(s,common) {
       float n=vn(q*vec2(.31,.52));
       float v=texture2D(straw,q*vec2(.17,.24)).r;
       float way=(1.-smoothstep(1.79,3.18,z))*
-        smoothstep(-1.,0.,${boundary});
+        smoothstep(-2.3,.3,${boundary}+.64*(v-.5));
       float cut=mownAt(q.x)*(1.-smoothstep(17.,20.,z))*step(q.y,-1.96);
       float town=smoothstep(-3.,2.,min(q.x-uTownL,uTownR-q.x)+n*1.8)
         *smoothstep(-15.,-10.,q.y)*(1.-smoothstep(-4.,.25,q.y));
