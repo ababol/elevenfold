@@ -3,7 +3,7 @@
 'use strict';
 const {open}=require('./browser.js'), path=require('path');
 
-function measure({second,mute,exitAt}) {
+async function measure({second,mute,exitAt}) {
   window.CLOCK=1e6;
   window.menuBeat=()=>mute || time<0 ? null : time*1.5%192;
   let time=-1;
@@ -14,6 +14,24 @@ function measure({second,mute,exitAt}) {
   for(let i=0;i<18;i++) step();
   const {watch,me,base,J,glove,banjo,drum,camp,c,NOTES,lights}=window.evening;
   const {T,camera}=c, p=new T.Vector3(), q=new T.Quaternion(), soles={L:[],R:[]};
+  const {music,bench}=lights, {mesh,players,flights}=music;
+  if(bench.count || bench.visible)throw Error('empty garden has a seat');
+  window.SKIP=true;
+  const render=c.screen.render;
+  const skip=()=>{}; c.screen.render=skip;
+  JOINED.push(1);
+  // Let the real level figure load, including its joints and the guitar.
+  for(let i=0;i<10;i++)step(.1);
+  for(let i=0;!players[1] && i<100;i++){
+    await new Promise(resolve=>setTimeout(resolve,10));
+    step();
+  }
+  if(!players[1]?.J.pick4)throw Error('missing guitarist');
+  const moon=c.group.children.find(o=>o.geometry?.type==='CircleGeometry');
+  if(!moon)throw Error('moon missing');
+  const resources=[mesh,mesh.geometry,mesh.material,mesh.material.uniforms.sheet.value];
+  const disposed=new Set();
+  for(const o of resources)o.addEventListener('dispose',()=>disposed.add(o));
   c.sella.root.traverse(o=>{
     if(o.material?.name!=='cloth') return;
     const {position,skinIndex}=o.geometry.attributes;
@@ -237,7 +255,7 @@ function measure({second,mute,exitAt}) {
       return {x:centre.x*h*camera.aspect,y:centre.y*h,radius,z:r.z,k};
     });
     for(const h of heads)for(const other of heads)if(h!==other &&
-      Math.hypot(h.x-other.x,h.y-other.y)<h.radius+other.radius)throw Error('overlapping heads '+h.x);
+      Math.hypot(h.x-other.x,h.y-other.y)<h.radius+other.radius)throw Error('overlapping heads '+h.x+' and '+other.x+' camera '+camera.position.toArray()+' aspect '+camera.aspect+' mode '+menu.mode);
     for(const h of heads)for(const other of heads)if(other.z>h.z){
       const dx=Math.abs(h.x-other.x),dy=other.y-h.y;
       if(dx<h.radius+.28*other.k && dy>.205*other.k-h.radius && dy<.93*other.k+h.radius)
@@ -247,19 +265,80 @@ function measure({second,mute,exitAt}) {
     }
     return heads;
   }
+  // Check visible instances, not just the stroke queue. Project the ink
+  // from its world matrix independently of the paths in the animation.
+  const due=new Map(), firstSeen=new Set(), mat=new T.Matrix4(), pos=V3(), scl=V3();
+  const maskMoon=V3(), faces=[V3(),V3()], counts=new Uint8Array(15);
+  for(const [b,h] of NOTES){
+    const who=b>=110 && b<126?14:b>=65 && b<=76?13:0;
+    if(who!==13 || h>=.75)due.set(who*192+b,h);
+  }
+  const pitch=[.75,.85,.2,.75,.85,.75,.6,.6];
+  for(let b=0;b<192;b+=2)due.set(192+b,pitch[(b/2)%8]);
+  function written(t){
+    counts.fill(0);
+    const ar=camera.aspect, lens=2*Math.tan(camera.fov*Math.PI/360);
+    moon.getWorldPosition(maskMoon).project(camera);
+    for(let i=0;i<2;i++){
+      const actor=i?players[i]:c.sella;
+      const v=actor.J.head.localToWorld(faces[i].set(0,.15,.035));
+      const radius=.213*actor.root.scale.x/((camera.position.z-v.z)*lens);
+      v.project(camera);v.z=radius;
+    }
+    let count=0;
+    for(const f of flights){
+      if(!(f.slot>=0))continue;
+      if(f.slot!==count++ || f.slot>=mesh.count)throw Error('invalid note instance');
+      const key=f.who*192+f.beat;
+      mesh.getMatrixAt(f.slot,mat);mat.decompose(pos,q,scl);
+      if(!scl.x || !(mesh.geometry.attributes.tone.getW(f.slot)%1))throw Error('invisible note '+key);
+      if(t<127.999 && t>f.beat/1.5-.02 && !firstSeen.has(key)){
+        if(due.get(key)!==f.high)throw Error('unexpected note '+key);
+        firstSeen.add(key);
+        const ms=Math.abs(t-f.beat/1.5)*1000;
+        test('note ms',ms,16.67);
+
+        if(f.who===1)test('guitar birth cm',players[1].J.pick4.getWorldPosition(a).distanceTo(pos)*100,3);
+        if(!f.who)test('banjo birth cm',banjo.joints.strum.localToWorld(a.set(0,0,.016)).distanceTo(pos)*100,3);
+        if(f.who===14){
+          let gap=Infinity;
+          for(let j=0;j<lights.windows.count;j++){
+            lights.windows.getMatrixAt(j,mat);
+            gap=Math.min(gap,a.setFromMatrixPosition(mat).distanceTo(pos));
+          }
+          test('window birth cm',100*gap,1);
+        }
+        if(f.who===13){
+          const l=watch.left.obj.localToWorld(a.set(0,.233,0)).distanceTo(pos);
+          const r=watch.right.obj.localToWorld(a.set(0,.233,0)).distanceTo(pos);
+          test('drum birth cm',100*Math.min(l,r),.1);
+        }
+      }
+      counts[f.who]++;
+      const r=.45*scl.x/((camera.position.z-pos.z)*lens);
+      pos.project(camera);
+      const x=.5+.5*pos.x,y=.5-.5*pos.y;
+      if(ar>1.2?x+r/ar>.05 && x-r/ar<.4 && y+r>.08 && y-r<.45:
+        x-r/ar<.43 && y-r<.35 || x-r/ar<.73 && x+r/ar>.08 && y+r>.08 && y-r<.22)
+        throw Error('note over menu '+t);
+      if(Math.hypot((pos.x-maskMoon.x)*ar,pos.y-maskMoon.y)/2<r+.086)throw Error('note over moon '+t);
+      for(const v of faces)if(Math.hypot((pos.x-v.x)*ar,pos.y-v.y)/2<r+v.z)test('face '+f.who,1000*(r+v.z-Math.hypot((pos.x-v.x)*ar,pos.y-v.y)/2),0);
+    }
+    if(count!==mesh.count)throw Error('stray notes');
+    test('lead notes',counts[0]+counts[13]+counts[14],7);
+    for(let i=1;i<=12;i++)if(counts[i])test('guest notes',counts[i],3);
+  }
   const lastHead=p.clone();
   const events=NOTES.map(([b])=>({b,best:Infinity}));
   const start=second?128:0;
-  window.SKIP=true;
-  const render=c.screen.render;
-  const skip=()=>{}; c.screen.render=skip;
-  V.titleOn('begin');
+  time=0;V.titleOn('begin');
   // Only fast-forward the unmeasured lead-in on the silent page.
   // The handoff and all three measured rounds still run at 60 Hz.
   // A level knows only the figure of its own musician: here every freed one counts as there, to see the stumps.
   c.seated=()=>true;
   let seats;
   let index=0, previous=0, strokes=0, replies=0;
+  if(!second){step(0);written(0);}
   for(let frame=0;frame<(start+128)*60;){
     const stride=second && frame>=8*60 && frame<120*60 ? 6 : 1;
     frame+=stride;
@@ -314,7 +393,7 @@ function measure({second,mute,exitAt}) {
       test('sole high '+side+' cm',low*100,2);
       test('sole low '+side+' cm',-low*100,0);
     }
-    test('sparks',lights.sparks.count,10);
+    written(t);
     for(const joint of [J.head,J.footR,J.footL,J.foreR,J.foreL]){
       joint.getWorldPosition(p);
       if(joint===J.head)p.y+=.38;
@@ -350,14 +429,30 @@ function measure({second,mute,exitAt}) {
     if(delta>=.134){
       if(e.b>=65 && e.b<=76){
         if(NOTES[index][1]>=.75 && lights.embers.count<2)throw Error('missing embers '+e.b);
-      }else if(!lights.sparks.count)throw Error('missing spark '+e.b);
+      }
       strokes++;
       if(e.best>.012 || Math.abs(e.ms)>25) errors.set('beat '+e.b,[e.best,e.ms]);
       if(e.ms!=null)test('stroke ms',Math.abs(e.ms),25);
       index++;
     }
   }
+  const missing=[...due.keys()].filter(k=>!firstSeen.has(k));
+  if(missing.length)errors.set('missing notes',missing.slice(0,20));
   if(strokes!==108 || replies!==14)throw Error('missing beats');
+  // Hold a beat, then try the stationary illustration on a fresh timeline.
+  const snapshot=()=>mesh.instanceMatrix.array.slice(0,16*mesh.count);
+  const same=before=>before.length===16*mesh.count && before.every((v,i)=>v===mesh.instanceMatrix.array[i]);
+  if(!mute){
+    const paused=snapshot();
+    step();
+    if(!same(paused))throw Error('notes moved while paused');
+  }
+  c.still=true;
+  music.begin(5);music.draw();
+  const still=snapshot();
+  music.begin(5);music.draw();
+  if(!same(still) || mesh.count<1 || mesh.count>2)throw Error('still notes');
+  c.still=false;
   // Leave from a different action in each layout, including the silent one.
   for(let i=0;i<exitAt*60;i++){time+=dt;step();}
   V.titleOn('play');
@@ -368,8 +463,10 @@ function measure({second,mute,exitAt}) {
   }
   if(Math.abs(camera.position.z+5.04)>.01)throw Error('camera missed glasshouse');
   c.screen.render=render;window.SKIP=false;
+  c.group.removeFromParent();
+  if(mesh.parent || disposed.size!==resources.length)throw Error('note resources leaked');
   const round=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toFixed(5):v));
-  return round({strokes,replies,metrics,errors:[...errors].slice(0,14)});
+  return round({strokes,replies,notes:firstSeen.size,metrics,errors:[...errors].slice(0,14)});
 }
 async function run(size,second=false,mute=false){
   const before=`window.KEEP=true;window.JOINED=[];
