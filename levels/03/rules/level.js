@@ -42,7 +42,7 @@ TUNE.boss = {
   gap: [1.4, 1.15, 1], stoop: 0.95, breath: [3.6, 3.4, 3.2], walk: [52, 66, 60], hurry: 135, // per part: pause between attacks, how long the heads hold still, how fast it walks; hurry: while she is far away
   beatWarn: 1.1, biteWarn: 1.05, biteEvery: 0.72, aimed: 0.42, rainWarn: 1.1, sweepWarn: 1.45, sweep: 1.6, sweepReach: 235, sweepHigh: 32, stay: 1.25, // warnings are long since Arnaud found it "a bit hard to dodge" (2026-12-27). aimed: seconds before a bite or the beam lands from which on its place no longer moves
   beamWarn: 1.5, beam: [1.5, 1.8, 2.1], beamSpeed: [70, 85, 100], beamWide: 15, // the beam of light: seconds of warning, how long it shines, how fast it follows her along the road (she runs much faster), half its width
-  flinch: 0.3, waveSpeed: 225, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, calls: [16, 14, 12], guards: [1, 1, 2], losesYou: 6};
+  flinch: 0.3, waveSpeed: 225, waveReach: 520, rockGravity: 500, fireLife: 2.6, sight: 400, calls: [16, 14, 12], guards: [1, 1, 1], losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 3, hall: true, name: 'The Breathing Wood', boss: 'The Root Hydra',

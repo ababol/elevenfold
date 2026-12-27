@@ -16,6 +16,7 @@ LEVEL.mob = (m, dt) => {
     if (g) { m.floats = true; m.mode = 'stun'; m.t = 0.5; m.vx = clamp((g.x + Math.sin(m.sway * 2 + m.spawnX) * 14 - m.x) * 3, -60, 60); m.vy = clamp((GROUND_Y - 96 - Math.sin(m.sway * 3 + m.spawnX) * 18 - m.y) * 3, -210, 60); m.x += m.vx * dt; m.y += m.vy * dt; m.ground = false; return true; }
     if (m.ground) { m.floats = false; m.t = 0.45; }
   }
+  if (T.does === 'dive' && m.mode === 'walk' && awake() && mobs.some(o => o !== m && !o.dead && MOBS[o.kind].does === 'dive' && ['warn', 'act', 'rest'].includes(o.mode))) m.t = Math.max(m.t, 0.15); // in the boss fight only one of them dives at a time, the others wait until it is up again (Arnaud, 2026-12-27: "one at a time is ok")
   if (T.does === 'dive' && m.mode === 'act') { // folds its wings, drops on its prey, and climbs back
     if (m.struck === false && !m.goal) { const o = m.prey && m.prey.x !== undefined ? m.prey : p, wall = wallBefore(m.x); m.goal = m.prey === 'wall' ? {x: wall?.x ?? 0, y: GROUND_Y - 60} : m.prey === 'hall' ? {x: 0, y: GROUND_Y - 60} : {x: o.x, y: o.y - 16}; m.face = Math.sign(m.goal.x - m.x) || m.face; }
     const over = m.prey?.lift > 9, out = over && wallBefore(m.x)?.x + 30 + T.hw || 0, down = m.t > 0.42 && m.goal, dx = down ? m.goal.x - m.x : out ? out + 20 - m.x : m.face * 90, dy = down ? m.goal.y - m.y : GROUND_Y - T.high - m.y, d = Math.hypot(dx, dy) || 1, v = down ? 360 : 190;
