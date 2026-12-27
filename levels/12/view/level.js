@@ -25,6 +25,7 @@ import {views} from './view.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {makeSky} from './night-sky.js';
 export {openTitle} from './night-title.js';
+export const SKY_MOVES = true; // phones: sun and moon cross the sky while the boss changes, so the far land is drawn anew every 4 pictures then, not every 8
 export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const SOON = ['boss-rock'], INSIDE = true, BUILT = [...TOWNS, 'ledge'], RIFT_LIGHT = '#ff5aa8', PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
 export const context = canvas => install(canvas.getContext('webgl2', {antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP})); // so that the whole picture can be bent, warp.js
