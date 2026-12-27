@@ -11,7 +11,7 @@ const OPEN = [ // where they hold still while they breathe in, seen from her: [p
 ];
 
 function calmBoss(x = HYDRA.mid) {
-  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, v: 0, bites: [], beam: null, open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0, vx: 0, vy: 0}))};
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, v: 0, bites: [], beam: null, sweeper: 0, sweepDir: 1, swept: 0, swing: [], long: 3, open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0, vx: 0, vy: 0}))};
   waves = []; rocks = []; flames = []; gate = null; for (const g of drafts) if (g.boss) { g.held = true; g.mode = 'still'; }
 }
 function wakeBoss() {
@@ -142,6 +142,7 @@ function stepBoss(dt) {
   else if (b.mode === 'beam') { stepBeam(dt); if (b.t <= 0) { b.mode = 'idle'; b.beam = null; b.t = T.gap[b.phase - 1]; } }
   else if (b.mode === 'rainWarn') { if (b.t <= 0) { thornRain(); b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.5; } }
   else if (b.mode === 'beatWarn') { if (b.t <= 0) { gustAlong(b.phase > 1 && b.full || b.phase === 3); b.full = false; b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
+  else { b.mode = 'idle'; b.y = GROUND_Y; b.t = T.gap[b.phase - 1]; b.breathing = false; } // a game saved while the bird that lived here before was flying
   if (!goes) { b.v = toward(b.v, 0, 260 * dt); b.x = clamp(b.x + b.v * dt, HYDRA.mid - 330, WORLD.max - 120); } b.step += Math.abs(b.x - was);
 }
 function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; for (const h of boss.heads) { const g = headGoal(h); h.x = g.x; h.y = g.y; h.vx = h.vy = 0; } } // the developer menu starts a part of the fight
