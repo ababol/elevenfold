@@ -28,7 +28,7 @@ LEVEL.reset = () => { quay.end = quayEnd(); Object.assign(sea, {level: 0, y: TID
 LEVEL.jumped = () => { quay.end = quayEnd(); sea.level = clock.part === 'day' ? 0 : 0.5; sea.y = seaAt(sea.level); p.on = GROUND; }; // the developer menu has set up a scene
 function stepSea(dt) {
   // By day it creeps up in the canal, so you can see how much of the day is left. At dusk it comes over the sand, but not under a red moon: that wave and its elite are fought on the sea floor.
-  const goal = awake() || gate ? sea.goal ?? 0 : clock.part === 'day' ? TIDE.day * clamp(clock.t / TUNE.day, 0, 1) : clock.red || clock.bloody ? TIDE.day : 1, fast = awake() || gate ? 0.34 : clock.part === 'day' ? 1 / TIDE.ebb : 0.8 / TUNE.dusk;
+  const goal = awake() || gate ? sea.goal ?? 0 : clock.part === 'day' ? TIDE.day * clamp(clock.t / TUNE.day, 0, 1) : clock.bloody ? TIDE.day : 1, fast = awake() || gate ? 0.34 : clock.part === 'day' ? 1 / TIDE.ebb : 0.8 / TUNE.dusk;
   sea.level = toward(sea.level, goal, fast * dt); sea.y = seaAt(sea.level); quay.end = toward(quay.end, quayEnd(), 260 * dt); if (Math.abs(quay.end - quayEnd()) > 900) quay.end = quayEnd();
   // A wave
   const w = sea.surge;

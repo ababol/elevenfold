@@ -1,5 +1,6 @@
 // Pearl Lowlands: its light, hour by hour, and how it changes along the road. Level 1's gardens are not here; the shared view and materials still ask for their names, so they are zero.
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const RED_ACROSS = 0.613; // between the headland and the tower
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arL', 'arP'].map(n => `float ${n}(float x){return 0.;}`).join('') + '\n';
 // It is always a night with a big moon: "day" is low tide, "night" is high tide.
 // Colours of an hour: top, middle, horizon, cloud, moon, its strength, light from above, from below, both, mist, exposure
@@ -15,5 +16,5 @@ export const KEYS = ['deep', 'nest'], MIST = {deep: [26, 150], nest: [34, 190]},
 export const weigh = (k, x) => k === 'nest' ? smooth(244, 257, x) : k === 'deep' ? Math.max(0, ...WOODS.map(([a, b]) => smooth(a * 0.05 - 5, a * 0.05 + 5, x) * (1 - smooth(b * 0.05 - 5, b * 0.05 + 5, x)))) : 0;
 export const LOOK = {sand: ['#a08e84', '#c9b2a0', '#7a7690'], overgrow: '#1f7a72', motes: '#9fffe8'};
 // The moon in the sky: a great disc with seas on it, in place of the shared small one (view/sky.js).
-export const DISC = 'vec3 a=normalize(cross(vec3(0.,1.,0.),sunD)),b=cross(sunD,a);vec2 m=vec2(dot(q,a),dot(q,b))/.062;float disc=smoothstep(1.,.965,length(m))*step(0.,dot(q,sunD));float sea=smoothstep(.42,.62,fb(m*1.7+3.));c=mix(c,mix(vec3(.86,.98,1.),vec3(1.,.17,.09),red)*mix(1.55,1.12,sea)*(1.-.22*dot(m,m)),disc);c+=sunC*(pow(s,90.)*.22+pow(s,14.)*.10)*(1.-disc);';
+export const DISC = 'if(red<1.){vec3 a=normalize(cross(vec3(0.,1.,0.),sunD)),b=cross(sunD,a);vec2 m=vec2(dot(q,a),dot(q,b))/.062;float disc=smoothstep(1.,.965,length(m))*step(0.,dot(q,sunD));float sea=smoothstep(.42,.62,fb(m*1.7+3.));c=mix(c,mix(vec3(.86,.98,1.),vec3(3.2,1.9,.78),warm)*mix(1.55,1.12,sea)*(1.-.22*dot(m,m)),disc*(1.-red));c+=sunC*(pow(s,90.)*.22+pow(s,14.)*.10)*(1.-disc);}';
 export const MODELS = [], glows = () => {}, plantAreas = () => ({halls: [], tear() {}, update() {}});

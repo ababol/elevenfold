@@ -1,5 +1,7 @@
 // Cormorant Night: its light, and how it changes along the road. The garden's areas, which the shared materials ask for by name, exist here and are zero.
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const PALE = true; // even by day the moon is out
+export const RED_ACROSS = 0.726; // above the gap in the willows
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arL', 'arP'].map(n => `float ${n}(float x){return 0.;}`).join('') + '\n';
 // Colours of an hour: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure. It is always evening here: "day" is the long violet hour before the lanterns matter, night is Astra's picture.
 export const LOOK = {
