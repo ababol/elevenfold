@@ -1,0 +1,15 @@
+pictures: ref/r01-4s.jpg ref/motion-2s-6-pictures-a-second.jpg out/cut-compare.jpg out/big/herd-now.jpg out/big/dusk-now.jpg out/big/yard-now.jpg out/big/mown-quarter4.jpg out/pairs-phone/herd.jpg
+
+Round 4, the last polish. Round 3 is committed and good: ears, stubble, last fight, bank, wind. Do not rebuild what works. Coordinates are in the 2717 wide *-now.jpg pictures. cut-compare.jpg shows 600 x 200 cut-outs at the same scale: reference, herd, wade, today.
+
+1. TWO FIELDS INSTEAD OF ONE. The first 10 to 12 m are lemon yellow and tall, behind them a step down to lower, browner, blurred wheat. In dusk it is a hard seam (x 2000-2717 y 660-740: bright yellow in front of grey-brown); also herd y 740, wade y 690, boss3 lower right. Near and far must share one colour in every light (day, dusk, night, red, storm) and one height; let the two kinds of plant interleave over several metres.
+2. THE NEAR BAND IS FLAT YELLOW. In the cut-outs the reference is ochre gold with dark brown pockets between the clusters: about one tenth of the area is dark, the light tips are a small part. Ours is one bright lemon tone, so the ears hardly stand out. Bring the near band to the reference's ochre, add dark warm gaps beside and under each cluster, keep the brightest tone for the ear tips.
+3. GRAIN HEADS between 2 and 12 m must be recognisable singly at play distance: ears about 1.5 x as large as in round 2, drooping in different directions, with a dark gap beside each cluster and fewer thin strokes. Same on the phone: bigger and fewer ears are cheaper too. Prove it with a new cut-compare.
+4. SHADOWS on the wheat are olive green in day (herd x 900-1160 y 770-900, tents x 0-1100 y 830-900). Warm brown ochre. On the stubble they are almost black with a hard edge (mown x 1700-2050 y 800-900): lighter, brown.
+5. LOWEST ROW in front of the road (yard, mown-quarter4 lower half): still separate round cushions with brown gaps. One continuous ragged row with stalks reaching the earth.
+6. FEET OF THE FIELD: where the wall meets the planks one sees a comb of grey and white teeth (cut-compare rows 2 and 3, bottom edge) and loose yellow blobs lying on the ground (yard x 1500-1680 y 890, grove x 530-620 y 850). Remove both; the stalks end in dark brown shade.
+7. FIGURES. Ears in front of the road must not cover Sella or the knights above the ankle (wade x 1530 y 920, yard x 1190 y 920). Readability to today's or better at wade, herd, tents on the computer and at wade, tents on the phone. Points 2 and 4 should give the contrast back; do not lighten the figures.
+8. CALM: movement measured 4.72 against today's 4.27 and 2.51 against 2.31, phone 4.79 against 3.93. Keep the broad wind bands but take the small trembling out: at or under today's on both.
+9. Phone times: every quality within 10 % of today at town and portal, both at full speed and slowed. Take rows away before you take ears away.
+
+Look at every scene yourself at full size before you finish. Update cereal/NOTES.md. Same rules as before.

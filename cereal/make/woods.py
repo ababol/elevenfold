@@ -55,7 +55,7 @@ for layer in range(3):
             bush(x+pad,H-64,r(10,48),r(8,28),col((65,103,71) if not layer else (71,112,106),r(.77,1.15)))
         for x in range(-pad,W+pad):
             a=x*2*pi/W
-            d.line((x+pad,H-68-8*sin(9*a)-r(0,5),x+pad,H),col((124,145,61),.86+.15*cos(13*a)+r(-.04,.04)))
+            d.line((x+pad,H-68-8*sin(9*a)-r(0,5),x+pad,H),col((124,145,61),.86+.12*cos(13*a)+.02*sin(71*a)))
         # Recover the crowns that grew beyond either end, then blur across the join.
         im.alpha_composite(im.crop((0,0,pad,H)),(W,0))
         im.alpha_composite(im.crop((W+pad,0,W+2*pad,H)),(pad,0))

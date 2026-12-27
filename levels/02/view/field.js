@@ -16,15 +16,16 @@ export async function loadField() {
   litter.wrapS = litter.wrapT = T.RepeatWrapping;
 }
 
+const storm={value:0}, lift={value:0};
 const trackWidth=PHONE?40:64, cells=PHONE?3:4;
-const vary = 'varying vec3 tip, foot; varying vec2 grain; varying float height_,sheen;';
+const vary = 'varying vec3 tip, foot; varying vec2 grain; varying float height_, bias_;';
 const wind = `
 float breeze(vec2 q){
-  float t=uTime*${PHONE?'.355':'.435'};
-  float a=q.x*.235+q.y*.148-t*1.12+1.6*sin(q.y*.31+t*.27+q.x*.08);
-  float surge=smoothstep(.04,1.,sin(a));
-  float wake=smoothstep(.3,1.,sin(a+1.9));
-  return (surge*(.68+.21*sin(q.x*.1-t*.58))-.21*wake+.09*sin(a*2.4))*uWind*2.2;
+  // A crest travels about five metres a second. A smaller recoil follows.
+  float a=q.x*.295+q.y*.165-uTime*1.365+1.3*sin(q.y*.252+q.x*.065-uTime*.23);
+  float surge=smoothstep(-.32,1.,sin(a));
+  float wake=smoothstep(.03,1.,sin(a+1.95));
+  return (surge*(.84+.13*sin(q.x*.13+q.y*.17))-.32*wake)*uWind*2.22;
 }
 `;
 
@@ -48,7 +49,7 @@ function crop(scene, atlas, common) {
     Object.assign(s.uniforms,shared,sheet.uniforms,atlas);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
       attribute vec4 spot; attribute vec2 card;
-      uniform sampler2D tracks,clearings; uniform vec3 uPlayer; uniform float trackCentre; uniform vec3 uSunCol,uSunDir; uniform float uNight;
+      uniform sampler2D tracks,clearings; uniform float storm; uniform vec3 uPlayer; uniform float trackCentre; uniform vec3 uSunCol,uSunDir; uniform float uNight;
       ${vary} ${sheet.vertex} ${base} ${wind}`)
     .replace('#include <begin_vertex>',`
       vec2 q=root();
@@ -63,20 +64,22 @@ function crop(scene, atlas, common) {
         return;
       }
       float far_=smoothstep(5.,33.,-z);
-      float cut=mownAt(q.x)*(1.-smoothstep(17.,20.,-z))*step(z,-1.96);
+      float edge=mownAt(q.x+.52*sin(z*2.)+.5-k)*(1.-smoothstep(17.,20.,-z))*step(z,-1.96);
+      float cut=step(.24+.54*k,edge);
       float town=inTown(q.x)*step(-13.,z)*step(z,-1.96);
-      float h=spot.z*(.78+.36*vn(q*.68)+.072*sin(q.x*1.75+z))*mix(1.,.235,cut);
-      float tile=card.y;
-      // Cut straw has neither heads nor awns. Sample just the lower stem.
-      float clipped=mix(1.,.48,cut);
-      grain=(vec2(mod(tile,4.),1.-floor(tile*.25))+vec2(.5+position.x*sign(k-.5),y*clipped)*.96+.02)*vec2(.25,.5);
+      float h=spot.z*(.78+.36*vn(q*.68)+.072*sin(q.x*1.75+z));
+      // Include the few centimetres buried below the soil in the drill height.
+      h=mix(h,.154+.032*k,cut);
+      float tile=mix(card.y,8.+mod(card.y,2.),cut);
+      grain=(vec2(mod(tile,4.),2.-floor(tile*.25))+vec2(.5+position.x*sign(k-.5),y*mix(1.,.15,cut))*.96+.02)*vec2(.25,1./3.);
       height_=y;
-      float g=breeze(q)*(z>2.?.25:1.)*(1.-.52*far_), wave=max(g,0.);
-      float lean=.105+.58*g+(k-.5)*.46;
+      bias_=${PHONE?'mix(-1.04,-.47,smoothstep(1.,7.,-z))':'-.56'};
+      float g=breeze(q)*(z>2.?.29:1.)*(1.-.36*far_), wave=max(g,0.);
+      float lean=.11+.45*g+(k-.5)*.52;
       vec4 track=vec4(0.);
       if(abs(z)<5.9 && abs(q.x-trackCentre)<${trackWidth/2-.15})
         track=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,z/12.)+.5);
-      // A passer brushes the verge. Only the plants on the path take the full weight.
+      // Preserve the verge between the road and the canal.
       float press=track.r*track.r;
       float road=step(abs(z),1.96);
       if(z>1.96)press*=.13;
@@ -87,64 +90,83 @@ function crop(scene, atlas, common) {
         clear=texture2D(clearings,vec2((q.x+96.)/384.,(z+38.)/40.)).r;
       lean=mix(lean,(track.g-.5)*1.75,press);
       h*=1.-.86*smoothstep(.53,1.,press);
+      // Cut rows continue under sheaves and carts.
+      clear*=1.-cut;
       h*=1.-clear;
+      lean*=1.-.91*cut;
       float bow=y*(.45+.55*y);
+      // The outside roots overhang the slope by different amounts.
+      if(z>3.32 && z<4.2)lean+=.32*sin(q.x*3.4);
       vec3 transformed=vec3(q.x,floorAt(z)-town*4.-press*.045-clear*.12,z);
+      if(z>3.32 && z<4.24){
+        float lip=vn(vec2(q.x*2.7,z));
+        transformed.z+=.19+.26*lip;
+        transformed.y-=.022+.125*lip*lip;
+      }
       transformed+=vec3(bow*h*lean,h*y*(1.-.27*lean*lean)*(1.-.79*press),h*bow*(.08*sin(k*77.)+press*(track.b-.5)));
       // Keep the sheaves broadside even at a quarter turn.
       vec2 across=vec2(modelViewMatrix[0].x,modelViewMatrix[2].x);
       transformed.xz+=position.x*card.x*across;
       if(spot.w>1.)transformed.xz+=vec2(across.y,-across.x)*((k-.5)*position.x*1.76+y*.47);
       vec3 light=bladeOf().rgb;
+      // Soften the projected shade over neighbouring sheaves in the same row.
+      if(z< -4. && z> -36. && spot.w<1.){
+        int l=max(0,int(nr)-1),r=int(nr)+1;
+        light=.5*light+.25*(texelFetch(uBlades,ivec2(l%512,l/512),0).rgb+
+                              texelFetch(uBlades,ivec2(r%512,r/512),0).rgb);
+      }
       // Warm skylight on the shadow side of each tuft. The heavy kernels stay darker below.
       float cloud=smoothstep(.18,.85,vn(q*vec2(.032,.042)-vec2(uTime*.021,0.)));
       float side=wave*wave*(.75-.32*uSunDir.x);
       float crest=vn(q*.81);
       vec3 sun=uSunCol*(1.-.84*uNight);
-      light=light*vec3(.79,.85,.96)*(.71+.34*cloud)+sun*vec3(.207,.146,.1);
+      light=light*vec3(.79,.85,.96)*(.835+.17*cloud)+sun*vec3(.207,.146,.1);
       tip=mix(vec3(.87,.55,.124),vec3(1.,.82,.31),.55*k+.28*side+.15*far_)
-          *(light+sun*(.04+.21*side))*(.77+.49*crest);
+          *(light+sun*(.04+.21*side))*(.83+.34*crest);
       foot=vec3(.45,.202,.064)*light;
-      tip=mix(tip,vec3(.53,.285,.077)*light,cut);
-      float shade=1.-smoothstep(.38,1.23,light.r);
-      tip*=mix(vec3(1.),vec3(1.05,.82,.86),shade*(1.-uNight));
-      tip*=mix(1.,.79,smoothstep(3.,16.,-z))*(1.-.34*press);
-      // The parting exposes the pale side of the bent ears behind the traveller.
-      float fallen=smoothstep(.01,.56,track.r)*(1.-smoothstep(-.8,.12,z));
-      float margin=smoothstep(-5.3,-2.,z)*(1.-smoothstep(-1.35,-.3,z));
-      // Broken straw reflects sunlight. Hooves instead expose a dark furrow.
-      float straw=track.a*(1.-smoothstep(-.4,.05,z));
-      // Blend between adjacent clumps instead of lighting an entire card at once.
-      if(z<0. && z>-5.9 && abs(q.x-trackCentre)<${trackWidth/2-1.1})
-        straw=texture2D(tracks,vec2((q.x-trackCentre+position.x*card.x)/${trackWidth}.,z/12.)+.5).a;
-      foot+=sun*vec3(.24,.18,.1)*(fallen+.24*margin);
-      foot=mix(foot,vec3(.96,.84,.368)*sun,straw*(1.-.47*road));
-      tip=mix(tip,vec3(.97,.82,.345)*sun,straw);
-      tip+=sun*vec3(.07,.10,.045)*margin;
-      tip+=sun*vec3(.19,.21,.128)*fallen;
+      tip=mix(tip,vec3(1.,.75,.28)*light,cut);
+      // Diffuse sky keeps the shaded ears ochre. Wind exposes the brighter face.
+      float shade=1.-smoothstep(.28,1.14,light.r);
+      tip+=sun*vec3(.32,.204,.04)*shade;
+      tip*=mix(1.,.79,smoothstep(3.,16.,-z));
+      float exposure=(1.-.69*far_)*(1.-press)*(1.-cut);
+      // Sky enters through the upper stems. A hollow stays shaded underneath.
+      float open=smoothstep(-.4,2.,-z)*(1.-smoothstep(5.,14.,-z))*(1.-cut);
+      foot+=sun*vec3(.258,.181,.063)*open;
+      tip+=sun*vec3(.248,.231,.095)*open;
+      // A phone tuft has no middle vertices. Lift its colour transition from the ends.
+      height_+=open*(1.-press)*${PHONE?'(.145+.24*y)':'1.42*y*(1.-y)'};
+      // With the stalk folded over, only the very end clears the surrounding shade.
+      height_*=1.-.41*press;
+      foot*=mix(vec3(1.),vec3(.29,.19,.12),press);
       // Keep sunlit grain below the glow pass, which washes out nearby silhouettes.
-      tip*=min(1.,.98/max(.01,tip.r));
+      tip*=min(1.,(1.09+.20*open)/max(.01,tip.r));
+      // Leave headroom for the pale side, then darken the wake even in full sun.
+      tip*=1.+exposure*(.25*wave+1.41*min(g,0.)-.125);
+      foot*=1.+exposure*(.36*wave+.8*min(g,0.)-.19);
       foot*=min(1.,.97/max(.01,foot.r));
       foot=mix(foot,tip,.61*far_+.38*cut);
-      if(z>-.46&&z<2.)tip*=.81;
+      if(z>-.46&&z<2.)tip*=.96;
       if(z>1.96)foot*=.8;
-      sheen=straw*(1.-uNight)*(1.-.27*road);
+
       if(spot.w>1.){
         // Far rows on the turning plain pick up more sky through their upper leaves.
         float rim=smoothstep(26.,49.,length(vec2(spot.x,z+16.)));
-        tip+=sun*vec3(.49,.39,.143)*rim;
+        tip+=sun*vec3(.49,.39,.143)*rim*(1.-storm);
+        tip*=mix(vec3(1.055),vec3(.55,.36,.33),rim*storm);
         foot=mix(foot,tip,rim*.71);
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       ${vary} uniform sampler2D ears;`)
     .replace('#include <color_fragment>',`
-      vec4 texel=texture2D(ears,grain,-.56);
+      vec4 texel=texture2D(ears,grain,bias_);
       if(texel.a<${PHONE?'.34':'.18'}) discard;
       float tone=texel.r/texel.a;
       diffuseColor.rgb=mix(foot,tip,smoothstep(.1,.77,height_))*(.46+tone*tone*1.12)*(.86+.20*texel.a);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.76,.324)*(.54+.84*tone),sheen*.65);
-      diffuseColor.rgb=min(diffuseColor.rgb,vec3(1.,.74,.32));
+
+      // Let bright, individual awns keep a warm highlight without bleaching the whole tuft.
+      diffuseColor.rgb=min(diffuseColor.rgb,vec3(1.23,.84,.32));
     `).replace('#include <dithering_fragment>',`
       ${PHONE?'':'gl_FragColor.a=smoothstep(.15,.55,texel.a);'}
     `);
@@ -205,7 +227,7 @@ function clearings(W){
 }
 
 export function plant(W,scene,common){
-  const atlas={ears:{value:ears},clearings:{value:clearings(W)}};
+  const atlas={storm,ears:{value:ears},clearings:{value:clearings(W)}};
   W.tracks=tracks(atlas,W);
   Object.assign(soilTracks,{tracks:atlas.tracks,trackCentre:atlas.trackCentre});
   const {group,add}=crop(scene,atlas,common);
@@ -218,25 +240,31 @@ export function plant(W,scene,common){
       const n=Math.ceil(span/(width*(extra?.85:PHONE?.71:.64)));
       // At lower qualities drop alternate rows, never random holes in a row.
       const fill=!extra&&band++%2;
-      if(fill)extra=2;
-      if(PHONE&&extra===2&&(z>2||z< -7))return;
+      if(fill&&(z<2||z>4.2))extra=2;
+      if(PHONE&&extra===2&&(z>4.2||z< -7))return;
       for(let j=0;j<n;j++){
         const i=seed++, x=(j+rnd(i,1)*.52+rnd(seed-j,8))*span/n;
-        if(tile===6&&rnd(i,6)<.21)continue;
-        const size=tile===6?.79+.43*rnd(i,7):1;
-        rows.push([x,z+(rnd(i,2)-.5)*.25,height*size*(.84+.32*rnd(i,3)),rnd(i,4),width*size,(tile===6&&rnd(i,11)<.33?0:tile)+i%2,extra]);
+        if((tile===6||tile===10)&&rnd(i,6)<.21)continue;
+        const verge=z>2&&z<4.2;
+        const size=tile===6?.79+.43*rnd(i,7):verge?.8+.37*rnd(i,7):1;
+        const loose=verge&&tile===0;
+        const single=verge&&z>3.9&&rnd(i,11)<.34;
+        const cell=loose?10:single||tile===6&&rnd(i,11)<.33?0:tile;
+        rows.push([x,z+(rnd(i,2)-.5)*.25,height*size*((single?1.13:.84)+.32*rnd(i,3)),rnd(i,4),width*size,cell+i%2,extra]);
       }
     }
     if(hi>0){
-      for(let z=8.95;z<(PHONE?10.3:12.4);z+=.64)row(z,.55,1.04,2);
+      for(let z=8.95;z<(PHONE?10.3:12.4);z+=.64)row(z,.52,1.04,2);
       row(9.47,1.09,1.38,6,1);
-      for(let z=2.28;z<4.2;z+=.55)row(z,.65,.87,2);
-      row(3.75,.92,1.08,0,1);
+      row(9.78,.86,1.54,10,1);
+      for(let z=2.28;z<4.2;z+=.55)row(z,PHONE?.59:.65,.87,2);
+      row(3.75,PHONE?.94:1.07,1.14,0,1);
+      row(2.9,PHONE?.80:.94,1.38,0,1);
       const [west,east]=crossing;
       for(let z=1.77;z>-2;z-=PHONE?.61:.45){
         for(let x=west+.25;x<east;x+=.46){
           const i=seed++, verge=Math.min(x-west,east-x,1);
-          const h=(z>(PHONE?1:1.3)?.87:1.34)*(.81+.27*rnd(i,3))*verge;
+          const h=PHONE?(z>-.84?.44:1.24):(z>1.3?.87:1.34)*(.81+.27*rnd(i,3))*verge;
           rows.push([x+rnd(i,1)*.23,z+rnd(i,2)*.16,h,rnd(i,4),.79,2+i%2,0]);
         }
       }
@@ -244,7 +272,7 @@ export function plant(W,scene,common){
     for(let z=-2.3;z>-72;z-=Math.min(4,.54-z*.058)){
       if(z<lo||z>=hi)continue;
       row(z,1.48,1.46-z*.023,z < -22?4:2);
-      if(z>(PHONE?-4:-10))row(z+.2,1.67,1.74,0,1);
+      if(z>(PHONE?-4:-10))row(z+.2,1.76,1.74,10,1);
     }
     add(rows,[lo,hi]);
   }
@@ -262,12 +290,12 @@ export function plant(W,scene,common){
     const ring=crop(scene,atlas,common), rows=[];
     // A jittered sowing grid fills the ring without the long card edges visible from above.
     let i=0;
-    for(let z=59;z>middle-78;z-=1.07){
-      for(let x=-78;x<78;x+=1.36){
+    for(let z=74;z>middle-93;z-=1.07){
+      for(let x=-93;x<93;x+=1.36){
         i++;
         const a=x+rnd(i,12)*1.12,b=z+rnd(i,11)*.85+.46*Math.sin(x*.52);
         const r=Math.hypot(a,b-middle);
-        if(r<22.5||r>77||(b>-2.25&&b<8.9))continue;
+        if(r<22.5||r>92||(b>-2.25&&b<8.9))continue;
         const size=.85+.36*rnd(i,22);
         rows.push([a,b,(1.13+.39*rnd(i,15))*size,2+rnd(i,14),2.13*size,2+i%2,0]);
       }
@@ -283,15 +311,17 @@ export function plant(W,scene,common){
 const soilTracks={};
 export function soil(s,common) {
   s.uniforms.straw={value:litter};
-  Object.assign(s.uniforms,soilTracks);
+  Object.assign(s.uniforms,soilTracks,{lift});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;')
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
     varying vec3 vW;uniform sampler2D straw,tracks;uniform float trackCentre;
-    uniform float uTownL,uTownR,uTime,uNight,uWind;
+    uniform float uTownL,uTownR,uTime,uNight,uWind,lift,uStageX;
     ${common} ${wind}`)
     .replace('#include <color_fragment>',`
       vec2 q=vW.xz;
+      // Hide the distant plain under the outer rows before it crosses the woods.
+      if(lift>.02 && length(q-vec2(uStageX,-16.))>82.)discard;
       float z=abs(q.y);
       float n=vn(q*vec2(.31,.52));
       float v=texture2D(straw,q*vec2(.17,.24)).r;
@@ -303,49 +333,40 @@ export function soil(s,common) {
       float stone=smoothstep(${STONES[0][0]/20}-1.,${STONES[0][0]/20}+1.,q.x+n)*step(q.x,${STONES[0][1]/20}.)*way;
       vec3 dirt=mix(vec3(.172,.073,.028),vec3(.38,.206,.078),n);
       dirt=mix(dirt,vec3(.18,.168,.135)*(.78+.36*n),stone);
-      dirt+=way*vec3(.40,.32,.153);
-      float markSun=0.;
-      if(z<5.9&&abs(q.x-trackCentre)<${trackWidth/2-.5}){
+      // Sun-dried chaff around the camp, dark soil between the standing rows.
+      float camp=smoothstep(53.,56.,q.x)*(1.-smoothstep(66.,68.,q.x))
+        *(1.-smoothstep(3.2,5.6,z));
+      dirt+=max(way,camp)*vec3(.34,.26,.12)+camp*vec3(.46,.395,.215);
+      if(way>0. && abs(q.x-trackCentre)<${trackWidth/2-.5}){
         vec4 mark=texture2D(tracks,vec2((q.x-trackCentre)/${trackWidth}.,q.y/12.)+.5);
-        mark.a*=1.-smoothstep(4.55,5.9,z);
-        markSun=mark.a;
-        vec2 dir=mark.gb-.5;
-        float scatter=texture2D(straw,q*vec2(.116,.26)+.012*dir,-.55).r;
-        dirt*=1.-mark.r*.68;
-        // Flattened stems show dark soil in the lane, pale broken straw at its back.
-        float lane=way*(1.-smoothstep(.0,1.08,-q.y))*(1.-smoothstep(54.,56.,q.x));
-        dirt*=1.-lane*mark.r*.49;
-        dirt+=vec3(.94,.8,.42)*mark.a*(1.-.92*lane);
-        dirt+=vec3(1.,.71,.265)*scatter*scatter*mark.r*3.1;
+        dirt=mix(dirt,vec3(.115,.049,.016)*(.54+n),mark.r*way*(1.-camp));
       }
       vec3 earth=dirt+vec3(.85,.51,.20)*v*v*mix(.68,2.7,way);
       earth+=vec3(.32,.23,.112)*(1.-smoothstep(2.,5.,z))*(1.-way);
-      earth=mix(earth,vec3(.745,.51,.212)*(.64+n*.45+v),max(cut,town));
+      if(cut>0.){
+        float row=texture2D(straw,q*vec2(.19,.28),-.5).b;
+        earth=mix(earth,vec3(.327,.166,.068)*(.72+.6*n)+vec3(.96,.65,.23)*(row+.52*v*v),cut);
+      }
+      earth=mix(earth,vec3(.745,.51,.212)*(.64+n*.45+v),town);
       float g=breeze(q);
       vec3 gold=mix(vec3(.73,.377,.067),vec3(.99,.647,.18),.44*n+.36*g+.18+v*.45);
       vec3 field=mix(earth,gold,smoothstep(12.,34.,z)*(1.-cut));
       field=mix(field,vec3(.24,.325,.075)*(.74+.4*n),smoothstep(67.,90.,z));
       // Shade falls from the root mat onto a quiet, crumbling bank.
-      if(q.y>3.44&&q.y<5.){
-        float slope=clamp((-vW.y-.30)*2.12,0.,1.);
-        float roots=vn(vec2(q.x*16.+slope*1.5,slope*3.));
-        float tuft=vn(vec2(q.x*3.7,slope));
-        float edge=smoothstep(.03,.54,slope+.25*roots+.23*tuft);
-        vec3 bank=mix(vec3(.106,.044,.014),vec3(.31,.17,.071),edge)*(.8+.24*n+.14*tuft);
-        bank+=vec3(.24,.17,.07)*smoothstep(.72,.93,roots)*smoothstep(.67,.91,tuft);
-        field=mix(field,bank,smoothstep(3.44,4.,q.y));
+      if(q.y>3.3&&q.y<5.){
+        float slope=clamp((-vW.y-.31)*2.65,0.,1.);
+        float bank=textureLod(straw,vec2(q.x*.135,.99-.84*slope),1.15).g;
+        float edge=smoothstep(.03,.41,slope+.18*vn(vec2(q.x*3.7,slope)));
+        field=mix(vec3(.091,.036,.012),vec3(.296,.15,.062),edge)*(.78+.36*n)*(.07+bank*1.82);
       }
       field*=mix(vec3(.86,.78,.79),vec3(1.02,1.,.94),pool(q));
       diffuseColor.rgb=field;`).replace('#include <opaque_fragment>',`
-        // Sun reflected from the pale cut straw between the tents.
-        float loose=smoothstep(1.9,3.3,-q.y)*(1.-smoothstep(4.,6.,-q.y));
-        outgoingLight+=loose*markSun*vec3(.31,.235,.12)*(1.-uNight);
         outgoingLight=min(outgoingLight,vec3(1.,.76,.36));
         #include <opaque_fragment>`);
 }
 
 // Keep the centre on the world grid as the camera slides.
-// R stores crush, GB the direction the stems fell. A holds the lighter backs of scuffed grain.
+// R stores crush, GB the direction the stems fell. Alpha is unused.
 function tracks(uniforms,W){
   const hit=new WeakSet(), next=new WeakMap();
   let airborne=false, dodging=false;
@@ -363,7 +384,7 @@ function tracks(uniforms,W){
   // Avoid a texture transfer when all the prints are stationary and the trails have closed.
   const pixels=new Uint32Array(data.buffer), last=PHONE?new Uint32Array(pixels.length):null;
   let decay=0, elapsed=0;
-  function stamp(x,z,rx,rz,force,dir=0,straw=false){
+  function stamp(x,z,rx,rz,force,dir=0){
     if(Math.abs(x-centre.value)>trackWidth/2+rx||Math.abs(z)>6+rz)return;
     x=(x-centre.value)*cells+width/2-.5;
     z=z*cells+height/2-.5;
@@ -375,10 +396,6 @@ function tracks(uniforms,W){
         const dx=(i-x)/rx, a=4*(i+j*width);
         const t=Math.min(1,(1-dx*dx-dz*dz)*1.56);
         if(t<=0)continue;
-        if(straw){
-          data[a+3]=Math.max(Math.round(255*Math.min(1,t*.74+.28*(1-dx*dx-dz*dz))),data[a+3]);
-          continue;
-        }
         const v=Math.round(255*force*t*t*(3-2*t));
         if(v>=data[a]){
           data[a]=v;
@@ -423,16 +440,13 @@ function tracks(uniforms,W){
     decay-=drop;
     if(drop)for(let i=0;i<data.length;i+=4){
       if(data[i])data[i]=Math.max(0,data[i]-drop);
-      if(data[i+3])data[i+3]=Math.max(0,data[i+3]-drop*15);
     }
     function feet(v,r,weight,dir){
       if(v.y>.56)return;
-      const road=v.x>crossing[0]-1&&v.x<crossing[1]+1;
-      if(weight<=1)stamp(v.x,v.z-2.45,1.92,3.92,1,0,true);
-      else stamp(v.x,v.z-3.45,3.48,4.46,1,0,true);
-      // Even on planks the leading edge brushes the adjacent rows.
-      if(weight<=1&&!road)stamp(v.x,v.z,r,3.55,.39,dir);
-      else stamp(v.x,v.z+(weight>1?0:.19),r,weight>1?4.15:1.29,Math.min(1,weight),dir);
+      // Boards carry the weight. Hooves only leave a lane on the earthen crossing.
+      if(v.x<crossing[0]||v.x>crossing[1])return;
+      const heavy=weight>1;
+      stamp(v.x,v.z+(heavy?0:.19),r,heavy?4.15:1.29,Math.min(1,weight),dir);
     }
     const hero=shared.uPlayer.value;
     if((p.dodge>0&&!dodging&&hero.y<.5)||(airborne&&p.ground&&hero.y<.5))
@@ -448,7 +462,8 @@ function tracks(uniforms,W){
       }
       feet(a.root.position,heavy?2.45:.87,heavy?1.2:.98,who.face||0);
     }
-    if(boss.mode!=='fallen'&&!stage.on)stamp(boss.x/20,0,4.6,6,1,boss.face||0);
+    if(boss.mode!=='fallen'&&!stage.on&&boss.x/20>=crossing[0]&&boss.x/20<=crossing[1])
+      stamp(boss.x/20,0,4.6,6,1,boss.face||0);
     for(const c of coins)stamp(c.x/20,.94,1.05,2.6,1);
     for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1);
     for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.22,2.45,1);impact(a,.9);}
@@ -519,11 +534,12 @@ export function distance(scene,sky,vault,W){
   const vertices=[], uv=[], indices=[];
   for(const [i,z] of [91,153,206].entries()){
     const n=vertices.length/3, h=[24,35,36][i], y=-2.7;
-    for(const dy of [0,1])for(const x of [-520,780]){
+    // Continue the painted grass down to the plain, even when it drops six metres.
+    for(const dy of [-1,0,1])for(const x of [-520,780]){
       vertices.push(x,y+h*dy,-z);
-      uv.push(x/[286,340,355][i]+.19*i,(2-i+.015+dy*.97)/3);
+      uv.push(x/[286,340,355][i]+.19*i,(2-i+.015+Math.max(0,dy)*.97)/3);
     }
-    indices.push(n,n+1,n+2,n+2,n+1,n+3);
+    indices.push(n,n+1,n+2,n+2,n+1,n+3,n+2,n+3,n+4,n+4,n+3,n+5);
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -532,20 +548,25 @@ export function distance(scene,sky,vault,W){
   woods.wrapS=T.RepeatWrapping;
   woods.colorSpace=T.SRGBColorSpace;
   // The treeline belongs to the castle. The plain drops away below it.
-  const lift={value:0};
-  const mat=new T.ShaderMaterial({alphaToCoverage:!PHONE,uniforms:{...shared,lift,trees:{value:woods},air:vault.haze},
+  const mat=new T.ShaderMaterial({alphaToCoverage:!PHONE,uniforms:{...shared,lift,storm,horizon:sky.u.low,trees:{value:woods},air:vault.haze},
     vertexShader:`varying vec2 v;varying float mist;uniform float lift;
       void main(){
         v=uv;mist=mix(smoothstep(42.,213.,-position.z),1.,lift*.68);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position-vec3(0.,6.*lift,0.),1.);
+        // Keep the nearest bank in front of the far edge of the rotating plain.
+        float drop=mix(3.2,6.,smoothstep(91.,178.,-position.z));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position-vec3(0.,drop,-17.*step(-92.,position.z))*lift,1.);
       }`,
-    fragmentShader:`uniform sampler2D trees;uniform vec3 air,uSunCol;
+    fragmentShader:`uniform sampler2D trees;uniform vec3 air,uSunCol,horizon;uniform float storm;
       uniform float uNight;varying float mist;varying vec2 v;
       void main(){
         vec4 tree=texture2D(trees,v);
         if(tree.a<${PHONE?'.43':'.19'}) discard;
         vec3 c=tree.rgb*(mix(vec3(.32,.44,.55),vec3(.08,.14,.21),uNight)+.55*uSunCol);
-        gl_FragColor=vec4(mix(c,air,.09+.56*mist),smoothstep(.17,.61,tree.a));
+        float value=dot(tree.rgb,vec3(.27,.58,.15));
+        vec3 dusk=air*(.39+value)+horizon*(.06+.36*mist)*value;
+        c=mix(c,dusk,uNight);
+        c=mix(mix(c,air,.09+.56*mist),mix(air,horizon,.11+value*.76)*(.53+.45*mist),storm);
+        gl_FragColor=vec4(c,smoothstep(.17,.61,tree.a));
       }`
   });
   const m=new T.Mesh(geo,mat);
@@ -573,7 +594,8 @@ export function distance(scene,sky,vault,W){
   const blue=new T.Color('#83b7e5');
   return L=>{
     lift.value=stage.on?stage.lift:0;
-    day.value=(1-T.MathUtils.smoothstep(L,0,1))*T.MathUtils.smoothstep(sky.u.sunD.value.y,.086,.16);
+    storm.value=stage.on?stage.storm:0;
+    day.value=(1-storm.value)*(1-T.MathUtils.smoothstep(L,0,1))*T.MathUtils.smoothstep(sky.u.sunD.value.y,.086,.16);
     vault.top.value.lerp(blue,day.value*.8);
     vault.haze.value.lerp(blue,day.value*.58);
   };

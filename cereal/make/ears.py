@@ -12,7 +12,7 @@ def publish(image,name):
     temp=path.with_suffix('.next')
     image.save(temp,format='PNG')
     temp.replace(path)
-atlas = Image.new("RGBA", (W*4, W*2))
+atlas = Image.new("RGBA", (W*4, W*3))
 def ink(v):
     c = int(max(1, min(255, v)))
     return (c,c,c,255)
@@ -72,6 +72,23 @@ for n in range(8):
             tilt=r(23,66)*(1 if x<175 else -1)
             stalk(x,r(112,177),tilt,r(1.47,2.01),r(193,247))
     atlas.paste(im.resize((W,W),Image.Resampling.LANCZOS),(W*(n%4),W*(n//4)))
+# Separate drills of short stems. The crowns wander so their cut edge never repeats as a line.
+for n in range(4):
+    im=Image.new("RGBA",(W*S,W*S))
+    d=ImageDraw.Draw(im)
+    if n<2:
+        for i in range(24):
+            x=12+i*12.7+r(-5,5)
+            y=r(274,291)
+            tip=x+r(-5,5),y
+            line((x,320),tip,r(2.8,5.1),r(116,204))
+            line(tip,(tip[0],y+6),4.4,251)
+    else:
+        # Loose upright ears peeking above the dense bundles.
+        for j in range(5):
+            x=46+j*54+r(-29,27)
+            stalk(x,r(95,210),r(-14,21),r(1.37,1.90),r(196,255))
+    atlas.paste(im.resize((W,W),Image.Resampling.LANCZOS),(W*n,W*2))
 # Keep the coverage in the mip chain so fine hairs don't turn into black edges.
 publish(Image.frombytes('RGBA',atlas.size,atlas.convert('RGBa').tobytes()),'ears')
 im=Image.new("L",(512,512),50)
@@ -84,4 +101,29 @@ for i in range(17500):
     for dx in ([0,512] if x<45 else [0,-512] if x>467 else [0]):
         for dy in ([0,512] if y<45 else [0,-512] if y>467 else [0]):
             d.line((x+dx,y+dy,x+dx+l*sin(a),y+dy+l*cos(a)),v,1+i%3)
-publish(im,'straw')
+# Pack a bank elevation and a plan of the drills beside the litter.
+bank=Image.new('L',im.size,126)
+d=ImageDraw.Draw(bank)
+for i in range(28000):
+    x,y=r(0,512),r(0,512)
+    w=r(.6,3)
+    d.ellipse((x,y,x+w,y+w*1.6),int(r(99,154)))
+for i in range(56):
+    x,y=r(7,505),r(30,490)
+    w=r(1.4,5.6)
+    d.ellipse((x-w,y,x+w,y+w*6),77)
+    d.ellipse((x-w,y-2,x+w,y+w*3.4),int(r(151,192)))
+for i in range(36):
+    x,y=r(12,500),0
+    for j in range(int(r(6,19))):
+        a,b=x+r(-3,3),y+r(12,26)
+        d.line((x,y,a,b),int(69+j*3),2)
+        x,y=a,b
+drills=Image.new('L',im.size,23)
+d=ImageDraw.Draw(drills)
+for j in range(11):
+    for i in range(74):
+        x,y=i*6.8+5+r(-2,2),j*46+21+r(-6,6)
+        d.line((x,y,x-5,y+5),4,4)
+        d.line((x,y,x+1,y+2),int(r(140,255)),3)
+publish(Image.merge('RGB',(im,bank,drills)),'straw')
