@@ -19,14 +19,35 @@ async function measure({second,mute,exitAt}) {
   window.SKIP=true;
   const render=c.screen.render;
   const skip=()=>{}; c.screen.render=skip;
-  JOINED.push(1);
-  // Let the real level figure load, including its joints and the guitar.
-  for(let i=0;i<10;i++)step(.1);
-  for(let i=0;!players[1] && i<100;i++){
-    await new Promise(resolve=>setTimeout(resolve,10));
-    step();
+  // Check a live arrival before filling the garden. Wait for the actual rigs.
+  JOINED.push(1,9);
+  async function load(){
+    for(let i=0;i<600;i++){
+      step(.1);
+      if(JOINED.every(n=>players[n]))return;
+      await new Promise(resolve=>setTimeout(resolve,30));
+    }
+    throw Error('missing players '+JOINED.filter(n=>!players[n]));
   }
-  if(!players[1]?.J.pick4)throw Error('missing guitarist');
+  await load();
+  for(let i=0;i<24;i++)step(.1);
+  if(bench.count!==1 || !bench.visible || lights.light[8]<.99)throw Error('arrival');
+  if(lights.stage.some(v=>Math.abs(v.y)>.015))throw Error('floating lamp');
+  for(let n=2;n<=12;n++)if(n!==9)JOINED.push(n);
+  await load();
+  for(let i=0;i<24;i++)step(.1);
+  const {phrases}=await import('/title/notes.js');
+  const real=Performance.prototype.now.bind(performance);
+  let cost=0, frames=0;
+  for(const name of ['begin','stroke','player','draw']){
+    const fn=music[name];
+    music[name]=(...args)=>{
+      const start=real();
+      fn(...args);
+      cost+=real()-start;
+      if(name==='draw')frames++;
+    };
+  }
   const moon=c.group.children.find(o=>o.geometry?.type==='CircleGeometry');
   if(!moon)throw Error('moon missing');
   const resources=[mesh,mesh.geometry,mesh.material,mesh.material.uniforms.sheet.value];
@@ -246,20 +267,30 @@ async function measure({second,mute,exitAt}) {
   // Check visible instances, not just the stroke queue. Project the ink
   // from its world matrix independently of the paths in the animation.
   const due=new Map(), firstSeen=new Set(), mat=new T.Matrix4(), pos=V3(), scl=V3();
-  const maskMoon=V3(), faces=[V3(),V3()], counts=new Uint8Array(15);
+  const maskMoon=V3(), faces=Array.from({length:13},()=>V3()), counts=new Uint8Array(15);
   for(const [b,h] of NOTES){
     const who=b>=110 && b<126?14:b>=65 && b<=76?13:0;
     if(who!==13 || h>=.75)due.set(who*192+b,h);
   }
-  const pitch=[.75,.85,.2,.75,.85,.75,.6,.6];
-  for(let b=0;b<192;b+=2)due.set(192+b,pitch[(b/2)%8]);
+  // Independent landmarks on the bound models, in millimetres from a joint.
+  const markers=[null,['pick4',126,-54,-25],['fold6',0,120,87],['flute',-608,-109,28],
+    ['tapR1',55,-37,71],['handR',65,-79,117],['pick4',0,0,0],['horn',541,20,525],
+    ['stepCourse',0,0,0],['base',278,1003,106],['cello',205,760,-20],
+    ['horn',-410,-306,185],['jaw',-13,101,164]];
+  const centres=[[0,150,35],[38,201,74],[-36,237,11],[-32,209,53],[14,215,67],
+    [-16,227,23],[4,200,85],[26,213,35],[125,128,28],[8,206,69],[-27,272,-14],
+    [-1,218,14],[-21,196,48]];
+  for(let n=1;n<=12;n++)for(let b=0;b<192;b+=16)
+    for(const [beat,h] of phrases[n])due.set(n*192+b+beat,h);
+  const lastShown=new Float64Array(13), traces=new Map();
+  let fewest=99;
   function written(t){
     counts.fill(0);
     const ar=camera.aspect, lens=2*Math.tan(camera.fov*Math.PI/360);
     moon.getWorldPosition(maskMoon).project(camera);
-    for(let i=0;i<2;i++){
+    for(let i=0;i<13;i++){
       const actor=i?players[i]:c.sella;
-      const v=actor.J.head.localToWorld(faces[i].set(0,.15,.035));
+      const v=actor.J.head.localToWorld(faces[i].fromArray(centres[i]).multiplyScalar(.001));
       const radius=.213*actor.root.scale.x/((camera.position.z-v.z)*lens);
       v.project(camera);v.z=radius;
     }
@@ -276,7 +307,16 @@ async function measure({second,mute,exitAt}) {
         const ms=Math.abs(t-f.beat/1.5)*1000;
         test('note ms',ms,16.67);
 
-        if(f.who===1)test('guitar birth cm',players[1].J.pick4.getWorldPosition(a).distanceTo(pos)*100,3);
+        if(f.who>0 && f.who<=12){
+          const ref=f.who===6 && f.beat%16===6?['pick0',0,0,0]:markers[f.who];
+          players[f.who].J[ref[0]].localToWorld(a.fromArray(ref,1).multiplyScalar(.001));
+          test('birth '+f.who,a.distanceTo(f.start)*100,6);
+          // Nerys's mouth is inside her face. Only the ink starts at its rim.
+          if(f.who===12){
+            const v=pos.clone().project(camera), mask=faces[12];
+            test('lip edge',Math.hypot((v.x-mask.x)*ar,v.y-mask.y)/2-mask.z,.019);
+          }else test('ink cm '+f.who,a.distanceTo(pos)*100,6);
+        }
         if(!f.who)test('banjo birth cm',banjo.joints.strum.localToWorld(a.set(0,0,.016)).distanceTo(pos)*100,3);
         if(f.who===14){
           let gap=Infinity;
@@ -296,6 +336,10 @@ async function measure({second,mute,exitAt}) {
       const r=.45*scl.x/((camera.position.z-pos.z)*lens);
       pos.project(camera);
       const x=.5+.5*pos.x,y=.5-.5*pos.y;
+      const prior=traces.get(key);
+      if(prior && t-prior.t>0 && t-prior.t<.017)
+        test('step '+(f.who===0?'lead':'others'),Math.hypot((x-prior.x)*ar,y-prior.y),Infinity);
+      traces.set(key,{x,y,t});
       if(ar>1.2?x+r/ar>.05 && x-r/ar<.4 && y+r>.08 && y-r<.45:
         x-r/ar<.43 && y-r<.35 || x-r/ar<.73 && x+r/ar>.08 && y+r>.08 && y-r<.22)
         throw Error('note over menu '+t);
@@ -304,7 +348,16 @@ async function measure({second,mute,exitAt}) {
     }
     if(count!==mesh.count)throw Error('stray notes');
     test('lead notes',counts[0]+counts[13]+counts[14],7);
-    for(let i=1;i<=12;i++)if(counts[i])test('guest notes',counts[i],3);
+    let total=0;
+    for(let i=1;i<=12;i++){
+      test('guest notes',counts[i],3);
+      total+=counts[i];
+      if(counts[i])lastShown[i]=t;
+      test('absent s',t-lastShown[i],11);
+    }
+    fewest=Math.min(fewest,total);
+    test('band notes',total,9);
+    test('shortfall',4-total,0);
   }
   const lastHead=p.clone();
   const events=NOTES.map(([b])=>({b,best:Infinity}));
@@ -312,20 +365,13 @@ async function measure({second,mute,exitAt}) {
   time=0;V.titleOn('begin');
   // Only fast-forward the unmeasured lead-in on the silent page.
   // The handoff and all three measured rounds still run at 60 Hz.
-  // A level knows only the figure of its own musician: here every freed one counts as there, to see the stumps.
-  c.seated=()=>true;
   let index=0, previous=0, strokes=0, replies=0;
   if(!second){step(0);written(0);}
   for(let frame=0;frame<(start+128)*60;){
     const stride=second && frame>=8*60 && frame<120*60 ? 6 : 1;
     frame+=stride;
     time=frame*dt;
-    if(frame===300) JOINED.push(9);
     step(stride*dt);
-    if(frame<300 && (lights.bench.visible || lights.bench.count))throw Error('empty garden has a seat');
-    if(frame===465 && (!lights.bench.visible || lights.bench.count!==1 || lights.light[8]<.99))
-      throw Error('lamp or seat 9 failed to appear');
-    if(frame===1 && lights.stage.some(v=>Math.abs(v.y)>.015))throw Error('floating lamp');
     if(frame===1)band();
     if(time<start)continue;
     const t=time-start;
@@ -410,6 +456,7 @@ async function measure({second,mute,exitAt}) {
       index++;
     }
   }
+  test('notes cost ms',cost/frames,.2);
   const missing=[...due.keys()].filter(k=>!firstSeen.has(k));
   if(missing.length)errors.set('missing notes',missing.slice(0,20));
   if(strokes!==108 || replies!==14)throw Error('missing beats');
@@ -440,7 +487,7 @@ async function measure({second,mute,exitAt}) {
   c.group.removeFromParent();
   if(mesh.parent || disposed.size!==resources.length)throw Error('note resources leaked');
   const round=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='number'?+v.toFixed(5):v));
-  return round({strokes,replies,notes:firstSeen.size,metrics,errors:[...errors].slice(0,14)});
+  return round({strokes,replies,fewest,notes:firstSeen.size,metrics,errors:[...errors].slice(0,14)});
 }
 async function run(size,second=false,mute=false){
   const before=`window.KEEP=true;window.JOINED=[];

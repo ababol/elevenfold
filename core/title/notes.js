@@ -51,13 +51,35 @@ function ink(T){
 // Level order. Phrases repeat every four bars, in beats from the downbeat.
 const colours=[0xffbb39,0xff931c,0x68daca,0xb7e489,0xfc7974,0x77c5f6,0xf298ba,
   0xffcd52,0xc794ef,0x91e3ff,0xe68c69,0xe6b966,0xffb5e5,0xff5842,0x84cdff];
-const phrases={
-  1:[[0,.75],[2,.85],[4,.2],[6,.75],[8,.85],[10,.75],[12,.6],[14,.6]]
-};
-for(let n=2;n<=12;n++){
-  const beat=(n%4)*.5;
-  phrases[n]=[[beat,.4],[4+beat,.65],[8+beat,.5],[12+beat,.8]];
-}
+// Selected attacks in play(J,b,H). Heights follow finger positions,
+// valve combinations and drum size where the motion has no named pitch.
+export const phrases=[null,
+  [[0,.75],[2,.85],[4,.2],[6,.75],[8,.85],[10,.75],[12,.6],[14,.6]],
+  [[4,.68],[12,.68]],                        // opening the bellows
+  [[2,.96],[10,.96],[14,.63]],               // open flute pads
+  [[5,.42],[13,.42]],                        // middle shell
+  [[1,.61],[9,.61]],                         // right tone field
+  [[3,.78],[6,.52],[11,.78]],                // thumb and index
+  [[0,.72],[4,.36],[10,.89]],               // three trumpet calls
+  [[7,.32],[15,.21]],                        // second bass string
+  [[6,.87],[12,.97]],                        // both hands on keys
+  [[0,.38],[8,.38]],                         // outward bow
+  [[0,.32],[8,.68]],                         // horn after the breath
+  [[2.5,.87],[10.5,.58]]                     // ah and oo
+];
+const lengths=[0,3.8,4,3.5,3.35,3.35,3,4,3,3,4,4,4]; // beats
+// Metres from each joint to the sounding surface in the bound mesh.
+// The skin moves with the joint, including the two bells and the bow contact.
+const sources=[null,
+  ['pick4',.129,-.053,-.025],['fold6',0,.12,.08],['flute',-.603,-.109,.027],
+  ['tapR1',.055,-.034,.071],['handR',.065,-.079,.117],['pick4',0,0,0],
+  ['horn',.54,.022,.53],['stepCourse',0,0,0],['base',.28,1.02,.11],
+  ['cello',.201,.765,-.022],['horn',-.407,-.304,.185],['jaw',-.013,.102,.164]
+];
+// Face centres relative to the neck. The bassist leans out past the scroll.
+const face=[[0,.15,.035],[.038,.201,.074],[-.036,.237,.011],[-.032,.209,.053],
+  [.014,.215,.067],[-.016,.227,.023],[.004,.2,.085],[.026,.213,.035],
+  [.125,.128,.028],[.008,.206,.069],[-.027,.272,-.014],[-.001,.218,.014],[-.021,.196,.048]];
 
 export function notation(c,banjo){
   const {T,group,camera}=c, atlas=ink(T);
@@ -90,7 +112,7 @@ export function notation(c,banjo){
   const flights=Array.from({length:capacity},()=>({start:V(),age:9}));
   const players=Array(13).fill(null), heads=Array.from({length:13},V);
   const left=group.getObjectByName('left'), right=group.getObjectByName('right');
-  let now=0, last=0, delta=0, active=false, aspect=0;
+  let band=0, now=0, last=0, delta=0, active=false, aspect=0;
   const smooth=T.MathUtils.smoothstep;
   function launch(who,beat,high,age,point){
     const first=who>0 && who<=12?7+(who-1)*3:0, limit=first?3:7;
@@ -100,12 +122,12 @@ export function notation(c,banjo){
       if(a.age<4 && a.who===who && a.beat===beat)return;
       if(a.age>f.age)f=a;
     }
-    f.who=who;f.beat=beat;f.high=high;f.age=age;
+    f.route=false;f.who=who;f.beat=beat;f.high=high;f.age=age;
     f.start.copy(point);
     const seed=beat*7.31+who*4.4;
     f.phase=seed;
     f.word=!who && lips(beat,mouth)[0]>.05;
-    f.life=who===14?1.38:who===13?1.7:first?2.75:3.58;
+    f.life=who===14?1.38:who===13?1.7:first?lengths[who]/1.5:3.58;
     f.glyph=who===13?4:who===14?0:!who && beat%16===7?3:
       beat%4===0?2:Math.sin(seed)<-.23?1:0;
   }
@@ -119,7 +141,7 @@ export function notation(c,banjo){
     now=t;last=t;
     if(delta>0 || (!active && window.menuBeat?.()===0))active=true;
     for(const f of flights)if(f.age<4)f.age+=delta;
-    players.fill(null);
+    players.fill(null);band=0;
   }
   function stroke(beat,high,age,pane,hand){
     if(c.still || age< -1e-6 || age>delta+.000001)return;
@@ -133,18 +155,39 @@ export function notation(c,banjo){
     }
   }
   function player(n,a){
-    players[n]=a;
+    players[n]=a;band++;
     if(!active || c.still)return;
-    const J=a.J, b=now*1.5;
+    const J=a.J, b=now*1.5+1e-8;
     const phrase=c.mates[n].notes || phrases[n];
     for(let i=0;i<phrase.length;i++){
       const row=phrase[i], age=(b%16-row[0])/1.5;
       if(age< -1e-6 || age>delta+.000001)continue;
-      const source=J.note || (n===1?J.pick4:J.tool) || J.handR;
-      if(!source)continue;
-      source.getWorldPosition(origin);
+      const src=sources[n];
+      if(n===6 && row[0]===6)J.pick0.getWorldPosition(origin);
+      else J[src[0]].localToWorld(origin.set(src[1],src[2],src[3]));
       launch(n,Math.floor(b/16)*16+row[0],row[1],age,origin);
     }
+  }
+  // Choose a passage just once, while the stroke is still on the string.
+  // Search both ways. Prefer a short bend over a long horizontal journey.
+  function passage(f,x,y,margin){
+    let best=-Infinity;
+    for(let i=0;i<35;i++){
+      const bend=(i%2?-1:1)*((i+1)>>1)*margin*.42;
+      const lane=x+bend;
+      let gap=Math.min(margin,aspect*.5-Math.abs(lane));
+      for(let j=0;j<=12;j++){
+        if(j && !players[j])continue;
+        const h=heads[j];
+        if(h.y-h.z>y)continue;
+        const t=Math.min(1,Math.max(0,(y-h.y+.55*h.z)/(margin*1.9)));
+        gap=Math.min(gap,Math.abs(x+t*bend-h.x)-h.z);
+      }
+      const score=gap-.09*Math.abs(bend);
+      if(score>best){best=score;f.bend=bend;}
+      if(gap===margin)break;
+    }
+    f.route=true;
   }
   // Distances on the picture are fractions of its height. Keep the actual
   // planes at the depth of the instruments so the river can mirror them.
@@ -158,7 +201,7 @@ export function notation(c,banjo){
       const a=i?players[i]:c.sella;
       if(!a)continue;
       const p=heads[i], k=a.root.scale.x;
-      a.J.head.localToWorld(p.set(0,.15,.035));
+      a.J.head.localToWorld(p.fromArray(face[i]));
       const d=(eye.z-p.z)*lens;
       p.set((p.x-eye.x)/d,horizon-(p.y-eye.y)/d,.218*k/d);
     }
@@ -178,13 +221,58 @@ export function notation(c,banjo){
       const side=castle?1:drum?(tall?1:-1):guest?(x<0?-1:1):1;
       const swing=Math.sin(phase+u*5.7), spread=Math.sin(phase*1.63);
       const pop=smooth(age,0,.105)*(1-smooth(age,.105,.36));
-      const height=castle?(tall?.014:.023):(drum?.032:guest?.034:.040)*scale;
+      const crowd=(band>2 || guest && who!==1) && !castle && !c.still;
+      const height=castle?(tall?.014:.023):(drum?.032:guest?(crowd?.027:.034):.040)*scale;
       let size=height*(f.word?1.06:1)*(.34+.66*smooth(age,0,.106)+.23*pop)*(1-.18*u*u);
       const rise=u*(1.46-.46*u);
       if(castle){
         // Clear the rim of the moon before climbing past the roof.
         x+=Math.min(.137,aspect*.485-x)*(1-(1-u)*(1-u))+.006*swing*u;
         y-=(.033+.042*high)*u*u;
+      }else if(crowd){
+        // Start the voice at the lips, letting the ink emerge at the
+        // silhouette instead of drawing the first flag over her mouth.
+        if(who===12){
+          if(!f.route)f.lip=Math.min(0,heads[12].x-heads[12].z-.006*scale-x);
+          x+=f.lip;
+        }
+        if(!f.route)passage(f,x,y,.018*scale);
+        const lift=smooth(age,0,.65), bloom=smooth(age,.31,.76);
+        const lane=x+f.bend;
+        const left=!tall && (who===1 || who===7 || who===10);
+        const mid=tall && aspect>.8;
+        const top=mid?.439-.068*high:tall?.548-.081*high:left?.488-.019*high:.424-.15*high;
+        const roof=mid?.47:tall?.56:left?.489:.445;
+        const float=u*(1.7-.7*u);
+        const drift=(guest?.067+.03*spread:.204)*scale;
+        const edge=aspect*.5-height*(.21+.79*smooth(age,0,.33));
+        const dir=guest?(lane+drift>edge?-1:lane-drift< -edge?1:side):1;
+        x+=f.bend*smooth(age,0,.19);
+        if(left)x+=bloom*.014*swing;
+        else{
+          x+=bloom*(dir*drift*float+.033*scale*swing);
+          // Cross the menu corner on an arc, then drift into clear sky.
+          if(!tall && (!guest || who===8)){
+            const corner=-.1*aspect+.032;
+            x+=bloom*(corner+(guest?.112:.242)*u+.028*swing-x);
+          }
+        }
+        x=Math.min(edge,Math.max(-edge,x));
+        y+=(Math.min(y,roof)-y)*lift+(top-roof)*float;
+        size*=.54+.46*bloom;
+        // A turned head can close a gap while the note is passing.
+        // Steer around its outline, retaining the original launch point.
+        if(age>.001){
+          for(let j=0;j<=12;j++){
+            if(j && !players[j])continue;
+            const h=heads[j], r=h.z+size*.66, dx=x-h.x, dy=y-h.y;
+            if(dx*dx+dy*dy>=r*r)continue;
+            const sign=lane<h.x?-1:1;
+            if(dy<-.55*r)y=h.y-Math.sqrt(Math.max(0,r*r-dx*dx));
+            else x=h.x+sign*Math.sqrt(Math.max(0,r*r-dy*dy));
+          }
+          x=Math.min(edge,Math.max(-edge,x));
+        }
       }else{
         // Neighbours share a breeze so a high note can pass a low
         // one without both drifting into the same patch of sky.
@@ -198,10 +286,11 @@ export function notation(c,banjo){
       // The note opens out under the chin before it turns upwards.
       // Make room for a nod without clipping the stem or hiding the attack.
       const owner=heads[guest?who:0];
-      if(!castle && age<.56){
+      if(!crowd && !castle && age<.56){
         const d=owner.z+size*.66, dx=x-owner.x;
         y=Math.max(y,owner.y+d-dx*dx/(2*d));
       }
+      if(crowd && !tall)y=Math.max(y,.45+size*.66-1.6*Math.max(0,x+.1*aspect-size*.66));
       let gap=Math.min(aspect*.5-Math.abs(x),Math.hypot(x-moonX,y-moonY)-.086);
       for(let j=0;j<13;j++){
         if(j && !players[j])continue;
@@ -212,7 +301,7 @@ export function notation(c,banjo){
         gap=Math.min(gap,Math.max(x+.07*aspect,y-.35),Math.max(x-.23*aspect,y-.22));
       }else gap=Math.min(gap,Math.max(x+.1*aspect,y-.45));
       size=Math.min(size,Math.max(0,gap)*1.59);
-      const alpha=(guest?.75:castle?.86:.98)*(1-smooth(u,.57,1))*smooth(gap,.0001,.008);
+      const alpha=(guest?.79:castle?.86:.98)*(1-smooth(u,.57,1))*smooth(gap,.0001,.008);
       if(alpha<.005)continue;
       const k=mesh.count++, tint=palette[who];
       at.position.set(eye.x+x*depth,eye.y+(horizon-y)*depth,start.z);

@@ -29,21 +29,21 @@ Deleted wood.js, river.js and the rod, float, stick, fish, fish-raw, fish-cooked
 Rebuild both with sh kit/mk.sh drum, then node kit/pack.mjs drum and node kit/pack.mjs lamp.
 Drum 2,868 triangles and 106,196 bytes. Lamp 580 triangles and 24,568 bytes.
 
-## Written notes
-Only core/title/notes.js is new. night.js passes the strokes and answering windows, guests.js supplies posed musicians.
-One canvas atlas and one instanced draw serve the band and the river mirror. No extra light or water effect.
-The banjo sends up cream and gold notes for 3.58 s. Height follows pitch. The coral drum notes last 1.7 s.
-The moon covers much of the spire on phones, so those fourteen blue replies leave lower windows for 1.38 s.
-Linnea’s orange notes leave her picking thumb on beats 0 and 2, using the supplied four-bar heights.
-Other levels have their own colours and a provisional note per bar. A mate can supply notes and a note joint.
-The song clock controls motion. A paused beat holds the notes and reduced motion gets two stationary glyphs.
-The ink clears faces and the moon, menu and screen edges. The older round sparks on the strings are gone.
-Test pages use the real Linnea. They project the drawn instances at 60 Hz and check the sources and disposal.
-Two consecutive checks passed at 1280×720, 390×844 and 890×780, including a silent second round.
-Each round had 97 banjo notes, 5 drum accents, 14 answers and 96 guitar notes. Maximum onset error was 0 ms at 60 Hz.
-The largest origin error was 0.031 mm or less. At most 6 lead and 3 guitar notes showed together.
-No face, menu or moon overlaps. Pausing, reduced motion and resource disposal passed.
-The last check took 22.4 s alone, 81.5 s alongside filming. Earlier runs caught an unexpected camera flight and blank frames.
-Reviewed solo and duet at 24, 36, 47, 60, 78 and 100 s and followed one stroke at 0.05 s intervals.
-The clef is delicate on the phone. Linnea’s outermost notes can fade early near the edge.
-Only the current lighting and Linnea’s rig were available to film. The deeper blue lighting is a reference.
+## Written notes with the full band
+Only core/title/notes.js and tests/title-check.js changed in this pass.
+Each part repeats every 16 beats. The table keeps selected attacks from the twelve play functions.
+Heights use Linnea’s supplied pitches and the other players’ fingerings, valves, registers and stroke positions.
+They are relative heights where the animation gives no exact pitch.
+The sources are offsets measured on the bound GLBs, carried by each instrument’s moving joints.
+Nerys launches from her lips. The visible flag starts beside her cheek so it clears her face.
+A note picks a gap at the attack, rises small past the players, then opens and drifts above them.
+The three players below the wide menu have less room to climb. They stay under its lower edge.
+One canvas atlas and one instanced mesh serve the whole scene, including the river mirror.
+Pausing holds the notes and reduced motion gets two stationary ones.
+The check runs 1280×720, 390×844 and a silent second round at 890×780 with all twelve real rigs.
+512 launches per round at 60 Hz. 396 guests, 97 banjo, 5 drum accents, 14 castle replies. Worst onset error 0 ms.
+Maximum guest source error 1.80 cm against the rig landmarks. The edge of the phone moved the flute ink by up to 2.35 cm.
+4–9 guest notes at once, at most 2 per guest and 6 for Sella. All thirteen faces, the menu and the moon clear.
+The check passed in 9.0 s. The largest mean CPU time across the three pages was 0.0112 ms per frame for notes.
+Reviewed full bars at 0.25 s steps, wide and tall, solo, with Linnea and with everyone under the new light.
+Close views at 0.1 s show the trumpet, cello, voice and bass attacks. See out/band-{nw,nt,brass,voice,bass}.jpg.
