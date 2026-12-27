@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel','fit','look','cost','late','safari','others') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel','fit','look','cost','late','safari','others','day','big','evening','walk') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     if k=='tone': return 'contrast in out/phone (from the last shots phone), today > round 8 > now\n'+run([PY,T+'/tone.py',H+'/out/phone',H+'/round8/phone'],60,9000)
     if k=='blend': return 'buildings and shadows in out/phone (from the last shots phone), today > now\n'+run([PY,T+'/blend.py',H+'/out/phone'],60,9000)
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
@@ -72,6 +72,34 @@ o.save(d+'/boss-close.jpg',quality=92)
         r+=run([PY,'-c',"import sys,glob,os,shutil\nfrom PIL import Image\nfor f in glob.glob(sys.argv[1]+'/b_*.png'):\n n=os.path.basename(f)[2:-4]; Image.open(f).convert('RGB').save(f'{sys.argv[1]}/{n}-astra.jpg',quality=92); shutil.copy(f'{sys.argv[2]}/{n}-today.jpg',sys.argv[1])",d,R+'/aaa/shots/round8/page'],60)
         return r+run([PY,T+'/contrast.py',d],60,9000)+run([PY,T+'/leafcolour.py',d],60,9000)+'pictures: out/page'
     WK={'PW':os.environ.get('PW','playwright'),'NODE_PATH':os.path.dirname(os.environ.get('PW',''))}
+    if k=='day':  # daylight: exactly main?
+        d='phone' if phone else 'computer'; new=f'{H}/out/day-{d}'; old=f'{H}/main/day-{d}'; L=','.join(rest) or 'boss2@2,day1@2,day4@2,forest@1,forest@2,flood@1,rift1@1,camp@1,ways@1'; shutil.rmtree(new,ignore_errors=True)
+        lack=[x for x in L.split(',') if not os.path.exists(f'{old}/b_{x.replace("@","_")}.png')]
+        for x in lack: shots(H+'/main/01',phone,x,old)
+        r=''.join(shots(b,phone,x,new) for x in L.split(','))
+        return r.replace('no errors\n','')+run([PY,T+'/point.py',old,new,f'{H}/out/day-{d}-differs'],60,9000)+f'main/day-{d}/ now out/day-{d}/ differing points out/day-{d}-differs/ (flags may differ)'
+    if k=='big':  # at the size Arnaud sees, computer path, 2880 wide; crops of a quarter beside main
+        L=rest or 'boss2@2,forest@2,forest@0,rift1@1,flood@1,day4@2,night4@3,garden@1,winter@1,title'.split(','); d=H+'/out/big'; old=H+'/main/big'; r=''; shutil.rmtree(d,ignore_errors=True)
+        for x in L:
+            q=f'b_{x.replace("@","_")}.png'
+            if not os.path.exists(old+'/'+q): r+=run(['node',T+'/shoot.js',H+'/main/01',old,'2880x1326',x],120)
+            r+=run(['node',T+'/shoot.js',b,d,'2880x1326',x],120)
+        r=r.replace('no errors\n','')
+        return r+run([PY,'-c',"""import sys,glob,os
+from PIL import Image
+a,b=sys.argv[1:3]
+for f in glob.glob(b+'/b_*.png'):
+    n=os.path.basename(f)[2:-4]; x,y=(Image.open(q).convert('RGB') for q in (a+'/b_'+n+'.png',f)); x.save(f'{b}/{n}-today.jpg',quality=90); y.save(f'{b}/{n}-mix.jpg',quality=90); w,h=x.width//2,x.height//2
+    for i in range(4):
+        o=Image.new('RGB',(w,h*2)); c=(i%2*w,i//2*h,i%2*w+w,i//2*h+h); o.paste(x.crop(c),(0,0)); o.paste(y.crop(c),(0,h)); o.save(f'{b}/{n}-quarter{i+1}.jpg',quality=90)
+""",old,d],200)+'out/big/SCENE-mix.jpg and SCENE-today.jpg; SCENE-quarter1..4.jpg (top left, top right, bottom left, bottom right; main above now, no scaling)'
+    if k in ('evening','walk'):  # where the number moves
+        L=['evening'] if k=='evening' else ['cave','cave-night','gallery','gallery-night']; e={'PHONE':'1'} if phone else {}; g='-phone' if phone else ''; r=''; new=H+'/out/change'+g; old=H+'/main/change'+g
+        lack=[x for x in L if not os.path.exists(f'{old}/{x}/light.txt')]
+        if lack: run(['node',T+'/change.js',H+'/main/01',old,'1180x542',','.join(lack)],280,**e)
+        for x in L: shutil.rmtree(f'{new}/{x}',ignore_errors=True)
+        r=run(['node',T+'/change.js',b,new,'1180x542',','.join(L)],280,**e)
+        return r+''.join(x+'\n'+run([PY,T+'/change.py',f'{old}/{x}',f'{new}/{x}',f'{H}/out/change{g}-{x}.jpg'],60) for x in L)+f'moments, main above now: out/change{g}-NAME.jpg; single pictures and light.txt (picture, light of the clock 0 day 1 dusk 2 night, V.debug.fine): out/change{g}/NAME/'
     if k=='look':  # beside round 14: is the look still the same?
         d='phone' if phone else 'computer'; new=f'{H}/out/look-{d}'; shutil.rmtree(new,ignore_errors=True)
         return shots(b,phone,','.join(rest) or ALL,new)+run([PY,T+'/against14.py',f'{H}/round14/{d}',new,f'{H}/out/pairs14-{d}'],60,9000)+f'round 14 above, now below: out/pairs14-{d}/'
