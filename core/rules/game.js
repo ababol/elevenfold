@@ -861,7 +861,7 @@ function comesOut(kind, more) { const x = comesFrom(); spawnMob(kind, x, more); 
 const nightPlan = nth => NIGHT.first + NIGHT.more * nth + (NIGHT.grow || 0) * nth ** 2;
 function startNight() {
   const already = clock.part === 'night'; // a portal closed at night: the red moon and its wave take the place of what was still to come
-  clock.part = 'night'; clock.t = 0; clock.paid = false; clock.queue = []; clock.bloody = nextRift() ? clock.red : null; clock.turn = clock.bloody ? 0 : null; clock.red = null; sfx.horn();
+  clock.part = 'night'; clock.paid = false; clock.queue = []; clock.bloody = nextRift() ? clock.red : null; clock.t = clock.bloody ? -RED.calm : 0; clock.turn = clock.bloody ? 0 : null; clock.red = null; sfx.horn();
   mobs = mobs.filter(m => !m.stray || Math.abs(m.x - p.x) < 720); for (const m of mobs) if (m.stray) m.mode = 'flee'; // the loners on the road are gone by night: nothing stands between you and your town
   if (!nextRift()) return; // no portal, no wave: a short, quiet night
   const drawn = NIGHT.army ? Math.round(Math.max(0, units.length - NIGHT.army.from) * NIGHT.army.each) : 0;
@@ -908,7 +908,7 @@ function stepClock(dt) {
   if (clock.part === 'day' && clock.raids < (hard() < 3 ? 0 : 1) && clock.t > TUNE.raidsAt[0]) { clock.raids++; raid(); }
   if (clock.part === 'day' && clock.t > TUNE.day) { clock.part = 'dusk'; clock.t = 0; sfx.horn(); }
   else if (clock.part === 'dusk' && clock.t > TUNE.dusk) startNight();
-  else if (clock.part === 'night' && clock.turn == null) {
+  else if (clock.part === 'night' && clock.turn == null && clock.t >= 0) {
     if (clock.queue.length && clock.queue[0].at > clock.t && !mobs.some(m => m.wave)) { const d = clock.queue[0].at - clock.t; for (const q of clock.queue) q.at -= d; } // all beaten: the next ones come at once
     while (clock.queue.length && clock.queue[0].at <= clock.t && mobs.filter(m => m.wave).length < (clock.bloody ? RED.crowd : TUNE.crowd)) { const q = clock.queue.shift(); if (q.elite) eliteComes(); else comesOut(q.kind, {wave: true, tough: q.tough}); }
     hunters(dt);
