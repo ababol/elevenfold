@@ -116,6 +116,13 @@ export function makeWorld(scene, sky) {
         outgoingLight+=uLocal.x*vec3(.018,.026,.037)+uDay*vec3(.009,.013,.007)*(1.-r);
         outgoingLight+=uLocal.z*vec3(.024,.033,.016);
         outgoingLight+=poolAt(q)*r*.19;
+        // Retain cool shadow contacts between the patches of warm paving.
+        float sun=smoothstep(.06,.68,reflectedLight.directDiffuse.g/(gc.g+.02));
+        float dry=smoothstep(-.18,0.,vW.y);
+        outgoingLight+=dry*(.45*uDay+.55*uClearing)*vec3(.20,.167,.091)*mix(sun,.74+.26*sun,r);
+        outgoingLight+=uClearing*dry*vec3(.053,.046,.023)*smoothstep(.057,.24,outgoingLight.g)*r;
+        outgoingLight+=dry*uLocal.x*arF(q.x+11.)*vec3(.026,.049,.092);
+        outgoingLight+=uClearing*r*vec3(.17,.067,.34)*violet(vW);
       }
       outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),aw*(.82*r+.47*cliff));
       outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-aw));
@@ -136,7 +143,7 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay,uClearing;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay+vT*(uClearing*vec3(.073,.092,.032)+uLocal.x*vec3(.004,.016,.022));\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
   }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); // Far grass is only a few pixels high. It needs a tip but no bend joint.
     if(i>=CELLS)g.setIndex([0,1,4]); else g.index=blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });

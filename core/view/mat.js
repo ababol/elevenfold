@@ -34,6 +34,11 @@ if (!PHONE) {
 }
 export const poolsGLSL=`
 uniform vec4 uPools,uLocal;
+uniform float uClearing;
+// The two vine-covered spans stand just beyond the pond.
+float pergola(vec3 p){
+  return uClearing*smoothstep(125.,129.,p.x)*smoothstep(-3.,-1.6,p.z);
+}
 float violet(vec3 p){
   vec3 d=(p-vec3(uLocal.y,1.8,-1.))*vec3(.29,.38,.31);
   return exp2(-dot(d,d));
@@ -45,7 +50,7 @@ float warmSpill(vec3 p){
   vec2 off=(p.yz-vec2(1.35,-1.))*vec2(.91,.67);
   return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
 }`;
-export const shared = {nextSky:{value:null},skyMix:{value:0},uGarden:{value:0},uLocal:{value:new T.Vector4()},uCrownFill:{value:0},uGrove:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
+export const shared = {nextSky:{value:null},skyMix:{value:0},uClearing:{value:0},uGarden:{value:0},uLocal:{value:new T.Vector4()},uCrownFill:{value:0},uGrove:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
   ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 0.94, 0.235, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.7, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
@@ -227,7 +232,27 @@ export function solid(o = {}) {
           outgoingLight+=(1.-smoothstep(.015,.13,outgoingLight.g))*
             (vec3(.014,.019,.022)*uDay+vec3(.003,.004,.009)*lit+vec3(.039,.058,.045)*uLocal.z);
           outgoingLight=mix(outgoingLight,mix(vec3(.24,.27,.25),vec3(.083,.088,.15),lit),farWall*(.17-.045*lit-.059*vines*uDay));
-          outgoingLight+=vec3(.28,.071,.6)*violet(vWP)*(.13+diffuseColor.rgb);
+          // Broad reflected sun reaches stone and painted iron without
+          // multiplying the high-frequency variation of the relief.
+          float sun=smoothstep(.052,.31,outgoingLight.g)*(.41+.59*key);
+          outgoingLight+=(.50*uDay+.39*uClearing)*sun*vec3(.18,.15,.087)
+            *(1.+.53*farWall-.46*vines);
+          outgoingLight=mix(outgoingLight,vec3(.31,.30,.275),.16*uDay*farWall);
+          outgoingLight+=uClearing*vec3(.245,.224,.128)*smoothstep(.345,.565,outgoingLight.g)*mix(.09,1.,eaves);
+          // Green reflected light fills the narrow ironwork below the pale beams.
+          float arch=pergola(vWP);
+          if(ki==0||ki==1||ki==3){
+            float cap=smoothstep(.15,.72,vUp);
+            outgoingLight=mix(outgoingLight,vec3(.22,.235,.205)+.18*cap,
+              arch*(ki==3?.33:.79));
+          }
+          // Diffuse bounce from the marble softens thin seams under the climbing plants.
+          if(ki==3||ki==4)
+            outgoingLight=mix(outgoingLight,vec3(.39,.412,.362),.27*uClearing*vines);
+          outgoingLight+=(vec3(.28,.071,.6)+uClearing*vec3(.17,.089,.29))*violet(vWP)*(.13+diffuseColor.rgb);
+        }
+        if(ki==15 || ki==10){
+          outgoingLight+=uClearing*vec3(.079,.075,.05)*smoothstep(.04,.25,outgoingLight.g);
         }
         // Warm cores stay inside the frame. No bloom over the actors.
         if(ki==11||ki==12||(ki==10 && vP.y<5.5)){
@@ -245,6 +270,20 @@ export function solid(o = {}) {
           pool+=.095*exp2(-dot(reveal,reveal));
           outgoingLight+=vec3(1.,.54,.20)*pool*lit*(.24+diffuseColor.rgb);
         }
+      }
+      // The glasshouse has its own material set and receives no garden-wall light.
+      ${tag==='own' ? `
+      if(vWP.z<2.8 && vWP.y>-.05){
+        if(ki<=4||ki==19||ki==20){
+          float beam=smoothstep(.035,.38,outgoingLight.g);
+          outgoingLight+=uClearing*vec3(.153,.132,.075)*beam + uClearing*vec3(.028,.039,.036)*(1.-beam);
+          outgoingLight+=uLocal.x*arF(vWP.x+10.)*vec3(.013,.023,.052)*(.36+.64*max(vUp,0.));
+        }
+      }` : ''}
+      if(ki==15 && uLocal.x>0. && vWP.z<2.8 && vWP.y>0.){
+        float fruit=smoothstep(.03,.24,diffuseColor.r-diffuseColor.g);
+        outgoingLight+=uLocal.x*(diffuseColor.rgb*(vec3(.115,.19,.235)+fruit*vec3(.50,.29,.12))
+          +vec3(.002,.009,.019))*(.68+.54*max(vUp,0.));
       }
       if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
       if(ki==21||gSnow>.1){
@@ -269,7 +308,7 @@ export function leaves(o = {}) {
        float fill=uCrownFill*smoothstep(1.7,3.8,vWP.y);
        leafVisibility=mix(1.,shadow,shadowIntensity*(1.-.94*fill));return leafVisibility;`);
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', 'float leafVisibility=1.;\n'+leafShadow)
-      .replace('#include <common>', '#include <common>\nuniform vec4 uLocal;uniform float uCrownFill,uGrove,uDay,uHouse,uEmber,uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
+      .replace('#include <common>', '#include <common>\n' + poolsGLSL + 'uniform float uCrownFill,uGrove,uDay,uHouse,uFade,uArea;varying vec3 vWP;uniform vec4 uFlash;uniform vec3 uSunDir,uSunCol;' + AREA_GLSL)
       .replace('#include <map_fragment>', T.ShaderChunk.map_fragment.replace(/texture2D\(\s*map,\s*vMapUv\s*\)/,'texture2D(map,vMapUv,-.46)'))
       .replace('#include <alphatest_fragment>', `{vec2 px=vMapUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px)))));diffuseColor.a*=1.+lod*.28;}
       if(uFade>0.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n<uFade)discard;}
@@ -354,6 +393,31 @@ export function leaves(o = {}) {
       if(uHouse==0. && vWP.z<0.){
         outgoingLight*=1.-.22*uLocal.x*uLocal.w;
         outgoingLight+=(uLocal.z*vec3(.044,.067,.034)+uLocal.x*vec3(.012,.018,.021)+uDay*vec3(.01,.014,.008))*(1.-smoothstep(.0,.14,outgoingLight.g));
+      }
+      if(uClearing>0. && vWP.z<2.8){
+        // Keep the undersides cool. Catch sunlight on the outward-facing sprays.
+        float sun=smoothstep(.0,.91,dot(normal,sv))*(.25+.75*leafVisibility);
+        float tip=smoothstep(.105,.39,outgoingLight.g)*(.71+.69*outgoingLight.g);
+        vec3 litLeaf=outgoingLight*vec3(.68,.69,.92)
+          +vec3(.534,.51,.198)*tip*(.095+.905*sun)*(.76+.33*crown);
+        float farTree=smoothstep(14.,55.,-vWP.z);
+        litLeaf=mix(litLeaf,vec3(.56,.64,.59),.13*farTree);
+        outgoingLight=mix(outgoingLight,litLeaf,uClearing);
+        // Allow pale stone to bounce into the hanging ivy and wisteria.
+        float ivy=pergola(vWP);
+        float shrub=smoothstep(-10.,-3.,vWP.z)*(1.-smoothstep(2.6,4.,vWP.y));
+        outgoingLight=mix(outgoingLight,vec3(.105,.147,.079)+.29*diffuseColor.rgb,
+          max(.87*ivy,.42*shrub*uClearing));
+      }
+      if(uLocal.x>0. && vWP.z<4.8){
+        // The last sunlight grazes the crown. The shaded side sees open sky.
+        float high=smoothstep(.6,5.5,vWP.y);
+        float facing=smoothstep(-.24,.84,leafUp*.75-normal.x*.68);
+        vec3 skyFill=vec3(.001,.004,.009)+diffuseColor.rgb*vec3(.035,.104,.096);
+        vec3 rimLight=vec3(.163,.07,.049)*high*facing*facing*uEmber;
+        float nearGlass=1.-smoothstep(4.,13.,-vWP.z);
+        vec3 bounce=vec3(.23,.115,.033)*warmSpill(vWP)*(.15+diffuseColor.rgb);
+        outgoingLight+=uLocal.x*(skyFill*(.22+.74*crown+.42*nearGlass)+rimLight+bounce);
       }
       float spring=arS(vWP.x);
       outgoingLight*=mix(vec3(1.),vec3(.948,.988,1.175),spring);

@@ -53,11 +53,14 @@ const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '
 let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* lands the shared code asks for; a level names its own in KEYS */, moodAt = (x, dt) => {
   for (const k of KEYS) {
     const next = weigh(k, x);
-    // Let the eye adapt at the garden boundary, even during a sprint.
-    if (k === 'night' && dt && !fresh3 && !views.fresh)
+    // Let the eye adapt at both pond boundaries and in the night garden,
+    // even during a sprint. Cuts still take the new light immediately.
+    if ((k === 'night' || k === 'flood') && dt && !fresh3 && !views.fresh)
       mood[k] += T.MathUtils.clamp(next - mood[k], -dt / 1.6, dt / 1.6);
     else mood[k] = next;
   }
+  // Carry the same daylight beyond the pond to the last pergola.
+  mood.clearing = Math.max(mood.flood, weigh('flood', x - 14));
   OWN.mood?.(mood, x);
   mood.forest *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x);
   return mood;
@@ -176,7 +179,7 @@ const chestFigures = [], chests3 = CHEST_FILES.map(name => crowd(() => { const f
 // Old arches to climb: a slab on two columns
 const ruins = RUINS.map(l => { const g = OWN.ledge?.(l) || model('ledge-' + l.art); g.position.x = X(l.x + l.w / 2); scene.add(g); return g; });
 // Rifts: a torn ring, a whirl inside, and a curtain of light across the road
-const rifts3 = crowd(() => { const g = new T.Group(), frame = new T.Group(), f = figure('rift-ring'); frame.add(f.root); const swirl = new T.Mesh(new T.CircleGeometry(1.75, 32), new T.ShaderMaterial({side: T.DoubleSide, transparent: true, uniforms: {uTime: shared.uTime, hit: {value: 0}}, vertexShader: 'varying vec2 q;void main(){q=position.xy/1.75;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime,hit;varying vec2 q;void main(){float r=length(q),a=atan(q.y,q.x);float s=sin(a*3.+r*9.-uTime*2.4)*.5+.5;float k=sin(a*5.-r*14.+uTime*3.1)*.5+.5;vec3 c=mix(vec3(.13,.03,.3),vec3(.85,.3,1.7),s*(1.-r*.6));c+=vec3(1.8,.35,.95)*pow(k,6.)*.7*r;c+=vec3(1.8,1.4,2.2)*smoothstep(.35,0.,r)*.8;c=mix(c,vec3(2.),hit);gl_FragColor=vec4(c,.96);}'})); swirl.position.set(...f.joints.find(j => j.name === 'ring').world); swirl.scale.setScalar(0.96); frame.add(swirl); frame.position.z = -1.2; g.add(frame);
+const rifts3 = crowd(() => { const g = new T.Group(), frame = new T.Group(), f = figure('rift-ring'); frame.add(f.root); const swirl = new T.Mesh(new T.CircleGeometry(1.75, 32), new T.ShaderMaterial({side: T.DoubleSide, transparent: true, uniforms: {uTime: shared.uTime, uClearing: shared.uClearing, hit: {value: 0}}, vertexShader: 'varying vec2 q;void main(){q=position.xy/1.75;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime,hit,uClearing;varying vec2 q;void main(){float r=length(q),a=atan(q.y,q.x);float s=sin(a*3.+r*9.-uTime*2.4)*.5+.5;float k=sin(a*5.-r*14.+uTime*3.1)*.5+.5;vec3 c=mix(vec3(.13,.03,.3),vec3(.85,.3,1.7),s*(1.-r*.6));c+=vec3(1.8,.35,.95)*pow(k,6.)*.7*r;c+=vec3(1.8,1.4,2.2)*smoothstep(.35,0.,r)*.8;c+=uClearing*vec3(.80,.57,1.13)*(1.-smoothstep(.50,.98,r));c=mix(c,vec3(2.),hit);gl_FragColor=vec4(c,.96);}'})); swirl.position.set(...f.joints.find(j => j.name === 'ring').world); swirl.scale.setScalar(0.96); frame.add(swirl); frame.position.z = -1.2; g.add(frame);
   const wall = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 15, 14, 1, true), beamMat('#a46bff', {a: 0.34})); wall.position.set(0, 7.5, 0); const sheet = new T.Mesh(new T.PlaneGeometry(14, 9), beamMat('#8f55f5', {a: 0.5, bands: 22, sheet: true})); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5); const h = halo('#b06bff', 9); h.position.set(0, 2.2, -1.2); g.add(wall, sheet, h); g.userData = {frame, swirl, ring: f.J.ring, parts: [wall, sheet, h, swirl]}; return g; }, 2);
 let own3 = null; // the level's own part, made below
 let part3 = 0, changed3 = 9; const changing3 = dt => { const n = boss && !boss.dead ? boss.phase : 0; if (n !== part3) { part3 = n; changed3 = 0; } changed3 += dt; return changed3 < 6; }; // the boss goes into its next part, and in most levels the sky and the land with it

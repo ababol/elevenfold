@@ -86,7 +86,7 @@ export class Screen {
     this.occ = new T.WebGLRenderTarget(4, 4, {depthBuffer: false}); this.exposure = 1; this.shade = 0.8; this.turns = PHONE ? 6 : 4; this.turn = 0; this.fresh = true; // Desktop staggers shadows only. Phone alternates shadows with the mirror.neither. backdrop: view/backdrop.js. fresh: both in the next one
   }
   // Seen from the side, everything behind the road steps back a little, so that people and enemies stand out. from = distance of the road, 0 = off
-  apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much : 0); L.daylight.value=now.day||0; L.air.value.copy(now.fog).lerp(now.hemi[0],.48*(1.-L.daylight.value)).multiplyScalar(.53+.09*L.daylight.value);
+  apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much * (1 - .61 * (now.clearing || 0)) : 0); L.daylight.value=now.day||0; L.air.value.copy(now.fog).lerp(now.hemi[0],.48*(1.-L.daylight.value)).multiplyScalar(.53+.09*L.daylight.value);
     const e=camera.matrixWorld.elements;
     L.canopy.value.set(camera.position.x,2/camera.projectionMatrix.elements[0],now.light.x/Math.max(.4,now.light.y),now.forest||0);
     L.altitude.value.set(camera.position.y,-e[9],2*e[5]/camera.projectionMatrix.elements[5]);
