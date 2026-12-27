@@ -1,0 +1,13 @@
+# The Sleeping Hills · land
+- Under levels/sky/view the files are land.js, areas.js, world.js, hills.js, base.js, hill-title.js, land-cloud.js, land-light.js and land-life.js.
+- Also levels/sky/hills/*.glb and only the without list of level.json. 21 game files including that manifest, 472,537 bytes. No core or rules changes.
+- Rebuild from the repo with Blender on sky/game/land-src/build.py, then node sky/game/land-src/pack.mjs with the installed meshopt_encoder.js path.
+- 12,942 triangles across 11 compressed meshes, before instancing. Mill and sail 4,700 + 950, distant pair 424 + 126. Tree 1,700 or 280.
+- Basket 2,698, lamp 540, ledge 960, parapet 204, stump 360. Cloud crests use 2 triangles or 24 along the road. The relief is 512 x 256.
+- Tower decks follow deckOf including its 7 px offset at 2.65, 3.05, 3.45 and 3.65 m. Wall heights are 2.05, 3.70, 3.80 and 4.10 m.
+- WORLD.min is −600 px. The warm gate sits at −616 just west of that boundary. The rules still determine how far Sella can go.
+- The title hints at Zeus with a breathing bank and a gold laurel. His fight model and the beasts belong to the other runs.
+- The shared hill interface matches swellAt within 5.4e−15 m over 23,180 samples with ten overlapping folds. Rules beat all phases and the two worlds matched.
+- See out/shots-day1-2_20_39_58_74.jpg and its -phone version for the sun. land.js sets the low arc on the shared sky and follows the original red moon transition.
+- Tall sails and ledges can briefly cross the disc. Phone backdrop strips can lag the clock after a developer time jump.
+- The closest clouds show some stretched shading and thin cutout edges. Distant mills and treetops are simpler than the pitch.

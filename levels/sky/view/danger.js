@@ -1,17 +1,43 @@
 // Red on the road where a blow of Zeus lands (rules/zeus.js, dangers()). A red field with a bright edge that fills from its middle while the blow comes and is full when it hits. Stripes that run show which way the blow goes. 
 import * as T from 'three';
-import {X, Y, S} from './kit.js';
-const DEEP = 3.4, V = 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', HEAD = 'varying vec2 u;uniform float uTime,k,run,faint,w;const vec3 RED=vec3(1.5,.035,.045);';
-const FLOOR = `void main(){vec2 m=vec2(min(u.x,1.-u.x)*w,min(u.y,1.-u.y)*${DEEP.toFixed(1)});float side=min(m.x,m.y),edge=1.-smoothstep(.05,.13,side),along=run>0.?u.x:1.-u.x,full=1.-smoothstep(k*.5-.02,k*.5+.02,abs(u.x-.5)),a=mix(.24,.6,full);
-  if(run!=0.){float q=fract((along*w-abs(u.y-.5)*1.6)/1.5-uTime*1.6);a=mix(.16,.5,smoothstep(.5,.56,q)*smoothstep(1.,.94,q))*(.5+.5*k);if(faint>.5){a*=.6*(1.-smoothstep(.35,1.,along));edge*=.4*(1.-smoothstep(.2,.8,along));}}
+import {X, S} from './kit.js';
+import {HILLS,uHills} from './hills.js';
+const DEEP=3.4;
+const V=HILLS+`
+attribute vec4 mark;
+varying vec2 u;
+varying vec4 data;
+void main(){
+  u=uv;
+  data=mark;
+  vec4 p=instanceMatrix*vec4(position,1.);
+  p.y+=hillY(p.x);
+  gl_Position=projectionMatrix*modelViewMatrix*p;
+}`;
+const HEAD='varying vec2 u;varying vec4 data;uniform float uTime;const vec3 RED=vec3(1.5,.035,.045);';
+const FLOOR = `void main(){float k=data.x,run=data.y,faint=data.z,w=data.w;vec2 m=vec2(min(u.x,1.-u.x)*w,min(u.y,1.-u.y)*${DEEP.toFixed(1)});float side=min(m.x,m.y),edge=1.-smoothstep(.05,.13,side),along=run>0.?u.x:1.-u.x,full=1.-smoothstep(k*.5-.02,k*.5+.02,abs(u.x-.5)),a=mix(.24,.6,full);
+  if(run!=0.){float q=fract((along*w-abs(u.y-.5)*1.6)/1.5-uTime*1.6);a=mix(.16,.5,smoothstep(.5,.56,q)*(1.-smoothstep(.94,1.,q)))*(.5+.5*k);if(faint>.5){a*=.87*(1.-smoothstep(.51,1.12,along));edge*=.63*(1.-smoothstep(.37,.95,along));}}
   gl_FragColor=vec4(RED,max(a,edge*.95));}`;
-const LINE = 'void main(){float d=abs(u.y-.5)*2.;gl_FragColor=vec4(RED,(exp(-d*d*18.)*.85+exp(-d*d*3.)*.18)*(.3+.6*k)*smoothstep(0.,.12,u.x));}';
-export function makeDangers(scene, crowd, {uTime}) {
-  const uniforms = () => ({uTime, k: {value: 0}, run: {value: 0}, faint: {value: 0}, w: {value: 1}}), paint = (u, body) => new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: u, vertexShader: V, fragmentShader: HEAD + body});
-  const piece = (shape, body, order) => () => { const u = uniforms(), m = new T.Mesh(shape, paint(u, body)); m.renderOrder = order; m.userData.u = u; return m; };
-  const fields = crowd(piece(new T.PlaneGeometry(1, DEEP).rotateX(-Math.PI / 2), FLOOR, 3), 6), lines = crowd(piece(new T.PlaneGeometry(1, 0.4).translate(0.5, 0, 0), LINE, 5), 1);
-  return list => {
-    fields(list, (m, d) => { const w = Math.max(0.1, (d.b - d.a) * S), u = m.userData.u; m.position.set(X((d.a + d.b) / 2), 0.07, 0); m.scale.x = w; u.w.value = w; u.k.value = d.k; u.run.value = d.run || 0; u.faint.value = d.faint ? 1 : 0; });
-    lines(list.filter(d => d.line), (m, d) => { const [a, b] = d.line, x = X(a[0]), y = Y(a[1]), dx = X(b[0]) - x, dy = Y(b[1]) - y; m.position.set(x, y, 0.2); m.rotation.z = Math.atan2(dy, dx); m.scale.x = Math.hypot(dx, dy); m.userData.u.k.value = d.k; });
+// Nine staggered lightning trees are the largest warning in the rules.
+export function makeDangers(scene,uTime) {
+  const shape=new T.PlaneGeometry(1,DEEP,10,1).rotateX(-Math.PI/2);
+  const mark=new T.InstancedBufferAttribute(new Float32Array(9*4),4);
+  shape.setAttribute('mark',mark);
+  const paint=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+    uniforms:{uTime,uHills},vertexShader:V,fragmentShader:HEAD+FLOOR});
+  const fields=new T.InstancedMesh(shape,paint,9), matrix=new T.Matrix4();
+  fields.frustumCulled=false;
+  fields.renderOrder=3;
+  fields.visible=false;
+  scene.add(fields);
+  return list=>{
+    fields.count=Math.min(9,list.length);
+    fields.visible=fields.count>0;
+    for(let i=0;i<fields.count;i++){
+      const d=list[i],w=Math.max(.1,(d.b-d.a)*S);
+      fields.setMatrixAt(i,matrix.makeScale(w,1,1).setPosition(X((d.a+d.b)/2),.083,0));
+      mark.setXYZW(i,d.k,d.run||0,d.faint?1:0,w);
+    }
+    if(fields.visible) mark.needsUpdate=fields.instanceMatrix.needsUpdate=true;
   };
 }
