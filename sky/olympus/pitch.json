@@ -1,0 +1,44 @@
+{
+  "id": "olympus",
+  "name": "The King's Causeway",
+  "line": "Sella can turn a piece of Zeus's storm against him with one arrow.",
+  "place": "Evening sun pours through the broken castle wall onto a road of warm marble above the clouds. A strip of turquoise sky separates the gold terraces from an indigo storm.",
+  "liquid": {
+    "what": "Ambrosia, the golden drink of the gods.",
+    "does": "It spills over the edge of each terrace and catches a second bolt in its ripples."
+  },
+  "twist": "Wait until a monster passes under a small blue cloud. Shoot the cloud and lightning hits everything directly below it. The cloud takes time to grow back.",
+  "base": "Let the rams gather at the wall before you fire. In pairs, one archer can hold the gate while the other saves a cloud for the next wave.",
+  "monsters": [
+    {"name": "Bronze Ram", "what": "It lowers its spiral horns to charge and stops to push against the wall."},
+    {"name": "Rain Eagle", "what": "It dives behind the rams and crosses the same bolt on the way down."},
+    {"name": "Oak Guard", "what": "It shields the herd from the front but leaves its back open to the sky."}
+  ],
+  "boss": {
+    "name": "Zeus, King of the Storm",
+    "look": "A giant with an ivory face and a wreath of gold rests his hands on the road as clouds roll over his shoulders.",
+    "weak": "The sun behind the bronze chest feathers.",
+    "phases": [
+      {"name": "The Judge", "what": "Zeus plants both hands on the road and lifts one shoulder for a heavy slap.", "do": "Burst the cloud over his wrist to stop the slap and open the feathers."},
+      {"name": "The Fist", "what": "His hands rise together and close around the little clouds.", "do": "Shoot a cloud between his fingers before the fist closes, then aim at his chest."},
+      {"name": "The Thunderhead", "what": "His hair spreads into the storm and his wreath grows forks of lightning as he draws back his arm.", "do": "Dodge the bolt as his hand comes down, then take two shots before the feathers close."}
+    ],
+    "end": "Zeus bows his head and falls as warm rain. A rainbow joins the empty terraces in the clear evening sky."
+  },
+  "light": [
+    {"name": "Last sun", "what": "A gap in the clouds lets narrow shafts of sunlight cross the marble."},
+    {"name": "Blue cloud", "what": "A blue glow moves through the folds of a cloud before the bolt falls."},
+    {"name": "The gate", "what": "Light from the windows warms the stone and turns the canal below to gold."},
+    {"name": "The throw", "what": "The bolt lights Zeus's brow and casts Sella's shadow across the wet road."},
+    {"name": "The opening", "what": "As the bronze feathers part, the sun in his chest appears again in the canal."}
+  ],
+  "phone": "Keep the cloud relief in small shared textures and draw fewer layers behind Zeus. Use one shadow light for the strike and a half-size reflection with fewer ripples.",
+  "risk": "The small cloud can disappear against Zeus's shoulder when the two clouds line up.",
+  "colour": ["#211c38", "#fff1d2", "#ffba56"],
+  "captions": {
+    "arrive": "Above the golden canal, two eyes open in the storm.",
+    "play": "One arrow bursts the cloud over the first ram.",
+    "boss": "A small cloud drifts over the king's wrist.",
+    "wrath": "As Zeus throws his bolt, the feathers part."
+  }
+}
