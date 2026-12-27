@@ -235,35 +235,13 @@ async function measure({second,mute,exitAt}) {
   }
   function band(){
     if(lights.seats.length!==12)throw Error('missing seat');
-    const portrait=camera.aspect<=1.2, depth=camera.position.z-2.225;
     // The local box surrounds both end caps. The stone rim is 38.2 cm
     // from the centre of the fire, a little farther out than the bowl.
     const fire=drum.worldToLocal(camp.getWorldPosition(V3()));
     const clearance=Math.hypot(Math.max(0,Math.abs(fire.x)-.265),Math.max(0,Math.abs(fire.z)-.129))-.382;
     if(clearance<.30)throw Error('drum too close to fire');
     test('clear grass cm',clearance*100,Infinity);
-    const heads=lights.seats.map(r=>{
-      const k=r.scale*depth/(camera.position.z-r.z);
-      const min=portrait?(r.row?.42:.6):(r.row?.6:.85);
-      if(k<min)throw Error('undersized player at '+r.x);
-      const centre=V3().set(base+r.x,r.y+.93*r.scale,r.z).project(camera);
-      const radius=.22*k;
-      const h=depth*Math.tan(camera.fov*Math.PI/360);
-      test('head bounds',Math.max(Math.abs(centre.x)+radius/(h*camera.aspect),Math.abs(centre.y)+radius/h),1);
-      const top=centre.y+radius/h;
-      if(portrait ? top>.56 || centre.x<-.14 && top>.3 : centre.x<-.2 && top>.1)throw Error('seat covers title');
-      return {x:centre.x*h*camera.aspect,y:centre.y*h,radius,z:r.z,k};
-    });
-    for(const h of heads)for(const other of heads)if(h!==other &&
-      Math.hypot(h.x-other.x,h.y-other.y)<h.radius+other.radius)throw Error('overlapping heads '+h.x+' and '+other.x+' camera '+camera.position.toArray()+' aspect '+camera.aspect+' mode '+menu.mode);
-    for(const h of heads)for(const other of heads)if(other.z>h.z){
-      const dx=Math.abs(h.x-other.x),dy=other.y-h.y;
-      if(dx<h.radius+.28*other.k && dy>.205*other.k-h.radius && dy<.93*other.k+h.radius)
-        throw Error('body hides head '+h.x);
-      if(dx<h.radius+.8*other.k && Math.abs(dy-.51*other.k)<h.radius+.053*other.k)
-        throw Error('instrument hides head '+h.x);
-    }
-    return heads;
+    // Whether the musicians themselves can be seen: tests/title-band.js
   }
   // Check visible instances, not just the stroke queue. Project the ink
   // from its world matrix independently of the paths in the animation.
@@ -336,29 +314,25 @@ async function measure({second,mute,exitAt}) {
   // The handoff and all three measured rounds still run at 60 Hz.
   // A level knows only the figure of its own musician: here every freed one counts as there, to see the stumps.
   c.seated=()=>true;
-  let seats;
   let index=0, previous=0, strokes=0, replies=0;
   if(!second){step(0);written(0);}
   for(let frame=0;frame<(start+128)*60;){
     const stride=second && frame>=8*60 && frame<120*60 ? 6 : 1;
     frame+=stride;
     time=frame*dt;
-    if(frame===300) JOINED.push(12);
+    if(frame===300) JOINED.push(9);
     step(stride*dt);
     if(frame<300 && (lights.bench.visible || lights.bench.count))throw Error('empty garden has a seat');
-    if(frame===465 && (!lights.bench.visible || lights.bench.count!==1 || lights.light[11]<.99))
-      throw Error('lamp or seat 12 failed to appear');
+    if(frame===465 && (!lights.bench.visible || lights.bench.count!==1 || lights.light[8]<.99))
+      throw Error('lamp or seat 9 failed to appear');
     if(frame===1 && lights.stage.some(v=>Math.abs(v.y)>.015))throw Error('floating lamp');
-    if(frame===1)seats=band();
+    if(frame===1)band();
     if(time<start)continue;
     const t=time-start;
     if(!second && t>=4.07 && t<=4.46)
       test('brace cm',100*glove(J,me.x<0?'L':'R',a).y,7);
     J.head.getWorldPosition(p);
     if(me.mode==='sit' && previous){
-      const h=(camera.position.z-2.225)*Math.tan(camera.fov*Math.PI/360), head=p.clone().add(new T.Vector3(0,.15,0)).project(camera);
-      for(const r of seats)if(Math.hypot(head.x*h*camera.aspect-r.x,head.y*h-r.y)<.265+r.radius)
-        throw Error('Sella hides head at '+time+' x '+r.x);
       test('head speed',p.distanceTo(lastHead)*60,1);
       const axis=J.head.getWorldPosition(new T.Vector3()).sub(J.hips.getWorldPosition(new T.Vector3())).normalize().applyQuaternion(c.sella.root.quaternion.clone().invert());
       test('lean',Math.asin(Math.abs(axis.x))*180/Math.PI,24);

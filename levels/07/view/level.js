@@ -14,6 +14,7 @@ import {eater, poseEater, poseWater, loadEater, openWay} from './boss.js';
 import {makeHoops} from './hoops.js';
 import {loadPhases, makePhases, over} from './phases.js';
 import {makeTwin} from './twin.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 
 export {BUILT} from './base.js';
 export {openTitle} from './hoop-title.js';

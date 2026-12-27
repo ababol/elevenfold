@@ -14,6 +14,7 @@ import {makePages} from './pages.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
 import {DYES} from './people.js';
 import {DYE} from './recruit-banners.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {openTitle} from './hall-title.js';
 
 export {BUILT};

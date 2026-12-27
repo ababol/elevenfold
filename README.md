@@ -2,6 +2,8 @@
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 
+Players never read the numbers 1 to 12: level 1 is the "ground floor", levels 2 to 12 are the castle's floors 1 to 11 (`floorName` in `core/rules/march.js`; the page titles are in `level.json`).
+
     node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
     npx serve build/01           # any web server will do
     node tools/build.js 02 --copy  # real files instead of links, for publishing
@@ -78,13 +80,14 @@ The story, approved by Arnaud on 27 December 2026: twelve musicians carried a sm
 - `LEVEL.mateAt()`: where they wait, for a level whose way to the gate is no ordinary road. Without it: `MATE.before` in front of the gate.
 - `LEVEL.traitor` (level 12 only): what the last one says, who let the Keepers in. No cage, and coming near is not enough. Whoever stops and gives them a flame (E) takes them along; whoever walks past goes up without them. There is no menu and no hint for this choice, and nothing outside the game may give it away.
 - The musicians are by Astra, picked by Arnaud on a page. A level's own is `levels/NN/people/mate.glb` with its motion in `levels/NN/view/mate.js` (`play(J, b, H)`: b counts beats; `locked(J, b, H)`: how they sit in the cage, and without it they hold still), and `export * as MATE from './mate.js'` in `view/level.js`. A level without one shows a wanderer. A private page holds 512 files, and level 1 is full.
+- All twelve stand on the stage in paradise (`TWELVE` in `levels/12/view/paradise.js`: who, where), and the eleven without the voice. Level 12 has them in one file (`"band": true` in its `level.json`, `loadBand()` in `core/view/people.js`). They play to the party's song; once Sella joins them on the stage it is their own (`TOGETHER` in `party.js`) and the camera comes nearer. Developer menu, Fights: "The whole band on stage".
 - Paradise in level 12 (`levels/12/view/page.js`): with the voice (Nerys) there is an empty page to the left of the stage. The eight directions of the arrow keys play eight notes that fit the song everywhere; with a finger or a mouse the notes are put on the page directly. The four bars you play there become the tune the band plays, in paradise and in the menu, kept as `elevenfold-tune` in the browser. With her, Nerys sings at the microphone; without her it stays empty and there is no page.
 
 The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of levels 1 to NN, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`.
 
 ## The saved game
 
-`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
+`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
 
 - It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
 - Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.
@@ -113,7 +116,11 @@ A drawing order costs a phone more than the points it covers, so everything here
 - `core/view/own-lamps.js`: a level never adds a `PointLight`. With one lamp more every drawing program is made anew, and the picture stands still. It says `ownLamp(colour, metres)` and gets one of the lamps that always shine.
 - While the boss goes into its next part, the far land is drawn every 2nd picture, because the sky changes with it.
 - Mirror and shadows: every 4th picture each, never in the same one.
+- `quiet()` in `core/view/screen.js`: three.js sends some things to the graphics chip again and again although nothing changed (settings of pictures, colours, places of lamps, matrices). On phones those repeats are left out: a fifth of all orders. It remembers what it last sent, so nobody else may talk to the chip around it.
+- The hour of the day, the haze and the lamps (`light()` in `view.js`) move on in every 3rd picture, and a lamp that is out stands at the camera, because each change goes to about 20 drawing programs.
+- An arrow is one mesh and one line (`arrow.js`), not 14 meshes: a boss has a dozen of them in it.
 - The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30 as the very last resort, because an iPhone with little to do slows itself down and then stays slow. It tries 60 again after 5 s, and later each time it fails.
+- The proof is a real phone: the game's address with `?speed` (`core/speedtest.js`), one screenshot after 3 minutes. `?speed=parts` shows what each part of a picture costs, `?speed=why` what holds the pictures back on a phone that has slowed itself down (a finger, the points, our code, too little to do). The timings of a computer say nothing about it.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
 ## The icon on a phone's home screen

@@ -43,3 +43,63 @@ export function play(J, b, H) {
     finger.position.z+=lift
   }
 }
+
+export function locked(J, b, H) {
+  const v = (x,y,z) => J.chest.position.clone().set(x,y,z)
+  const turn = (axis,angle) => J.chest.quaternion.clone().setFromAxisAngle(axis,angle)
+  const X = v(1,0,0), Y = v(0,1,0), Z = v(0,0,1)
+
+  // Both trouser legs share the hip bone. Sink into them above the boot cuffs.
+  J.hips.position.add(v(-.017,-.071,0))
+  J.hips.scale.y = .91
+  for (const leg of [J.legR,J.legL]) {
+    leg.position.x += .017
+    leg.position.y += .071/.91
+    leg.scale.y = 1/.91
+  }
+  J.chest.scale.y = 1/.91
+  J.chest.position.y += .012 + .005*H.wave(b,8)
+  J.chest.rotation.set(.49,0,-.21)
+  J.head.rotation.set(.50,.36,.065)
+
+  // Lay all twelve pleats parallel, allowing a little room for their metal tips.
+  const unbend = J.chest.quaternion.clone().invert()
+  const box = unbend.clone().multiply(turn(X,-.14))
+  const centre = v(.01,-.092,.32).applyQuaternion(unbend)
+  const at = (x,y,z) => v(x,y,z).applyQuaternion(box).add(centre)
+  const half = .066, rad = Math.PI/180
+  const keyTilt = 14*rad, bassTilt = -16*rad
+  for (let i=0; i<=12; i++) {
+    const t = i/12, j = i===0 ? J.keys : i===12 ? J.bass : J['fold'+i]
+    j.position.copy(at(half*(2*t-1),0,0))
+    const tilt = Math.atan2((1-t)*Math.sin(keyTilt)+t*Math.sin(bassTilt),
+                            (1-t)*Math.cos(keyTilt)+t*Math.cos(bassTilt))
+    j.quaternion.copy(box).multiply(turn(Z,-tilt))
+  }
+
+  // Wrap the forearms around the closed case. Let the pads lie on the two
+  // inside rails, clear of the playing rows. Solve the elbows below the wrists.
+  for (const side of ['R','L']) {
+    const left = side==='L'
+    const arm = J['arm'+side], fore = J['fore'+side], hand = J['hand'+side]
+    arm.position.add(left ? v(-.048,-.026,.04) : v(.024,-.036,.006))
+    const wrist = left ? at(half+.168,-.002,.129) : at(-half-.17,-.145,.173)
+    const reach = wrist.sub(arm.position), d = reach.length()
+    const axis = reach.clone().normalize(), upper = fore.position, lower = hand.position
+    const along = (upper.lengthSq()-lower.lengthSq()+d*d)/(2*d)
+    const pole = v(left ? .52 : -.74,-1,.12).applyQuaternion(unbend)
+    const elbow = pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+      .multiplyScalar(Math.sqrt(Math.max(0,upper.lengthSq()-along*along))).addScaledVector(axis,along)
+    arm.quaternion.setFromUnitVectors(upper.clone().normalize(),elbow.clone().normalize())
+    if (!left) arm.quaternion.multiply(turn(upper.clone().normalize(),.5))
+    fore.quaternion.setFromUnitVectors(lower.clone().normalize(),reach.sub(elbow).normalize())
+    // Roll the forearm so the palm stays under the strap during the blend.
+    if (left) fore.quaternion.multiply(turn(lower.clone().normalize(),1.16))
+    hand.quaternion.copy(fore.quaternion).invert().multiply(box).multiply(turn(Z,left ? .28 : -.16))
+    if (left) hand.scale.set(1,.93,.71)
+    hand.quaternion.multiply(turn(Y,left ? .09 : -.008))
+    fore.quaternion.premultiply(arm.quaternion.clone().invert())
+  }
+  J.sash.position.z -= .064
+  J.sash.rotation.x = .205
+}

@@ -130,7 +130,7 @@ export async function alive(c, base, yaw0) {
   if (watch) {
     for(const [key,obj] of Object.entries({bow:laid,banjo:banjo.root,left:sticks[0],right:sticks[1],drum}))
       watch[key]={obj,left:new T.Vector3(),right:new T.Vector3()};
-    window.evening=me.inspect={watch,me,base,J,glove,banjo,drum,camp,c,NOTES,lights};
+    window.evening=me.inspect={watch,me,base,J,glove,banjo,drum,camp,c,NOTES,lights,friends};
   }
   const watched=watch && Object.values(watch);
   function touch(key,n,point,k) {

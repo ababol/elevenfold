@@ -15,6 +15,7 @@ import {crane, poseCrane} from './boss.js';
 import {makePhases, loadView} from './phases.js';
 import {makeRopeway} from './ropeway.js';
 import {openTitle as raftTitle} from './raft-title.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 
 export {BUILT} from './town.js'; // Astra's own for this floor
 const DRAWN = [...Object.keys(MOBS).map(file), 'boss', 'boss-tongs', 'boss-crown', 'boss-saw', 'boss-spider'], SHAPE = {boss: 'master', 'boss-tongs': 'tongs'}; let all = null; // all: the boss and everything of its three parts is there

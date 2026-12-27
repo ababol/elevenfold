@@ -46,3 +46,37 @@ export function play(J, b, H) {
   stroke(b - 2 * Math.floor((b + .5) / 2), J.pluck, J.course, 1)
   stroke(b + 1 - 8 * Math.floor((b + 1.5) / 8), J.restFinger, J.stepCourse, .86)
 }
+
+// Lorn folds over the silent strings. Only his shoulders and bowed head rise.
+export function locked(J, b, H) {
+  const breath = .009 * H.wave(b, 8, 1)
+  J.hips.position.y -= .105
+  J.chest.position.x -= .094
+  J.chest.position.y -= .059 - breath
+  J.chest.position.z -= .078
+  J.head.rotation.x = .405
+  J.head.rotation.y = .176
+  J.head.rotation.z = .41
+  J.head.position.x -= .064
+  J.head.position.y -= .021
+  J.head.position.z -= .022
+
+  // Cancel the breath at the elbows so neither wrist moves.
+  J.foreL.position.x -= .06
+  J.foreL.position.y -= .018 + breath
+  J.foreL.position.z -= .026
+  J.foreR.position.x += .061
+  J.foreR.position.y += .008 - breath
+  J.foreR.position.z += .135
+
+  // The bass tips into his shoulder. Both wrists follow the tilt about the spike.
+  // The left hand rests 2.8 cm lower on the neck, the right 11.3 cm lower on the strings.
+  J.spike.rotation.x = J.handL.rotation.x = J.handR.rotation.x = .044
+  J.spike.rotation.z = J.handL.rotation.z = J.handR.rotation.z = .052
+  J.handL.position.x += .0671
+  J.handL.position.y += .1503
+  J.handL.position.z += .18262
+  J.handR.position.x -= .01993
+  J.handR.position.y += .02607
+  J.handR.position.z += .00829
+}
