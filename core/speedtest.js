@@ -21,7 +21,7 @@ const smaller = k => () => { const w = S.w, h = S.h; S.size(w * k | 0, h * k | 0
 const edges = k => () => { const n = S.samples; S.antialias(k); return () => S.antialias(n); };
 const both = (...l) => () => { const back = l.map(f => f()); return () => { for (const f of back.reverse()) f?.(); }; }, noFar = () => { const B = Q.backdrop; if (!B) return; const was = B.every; B.every = 1e9; return () => { B.every = was; }; };
 const noGlow = () => { const was = S.pass; S.pass = function (m, to) { if (m !== S.bright && m !== S.blur) was.call(S, m, to); }; return () => { delete S.pass; }; }, noCards = () => { if (!Q.cards) return; const was = Q.cards.shoot; Q.cards.shoot = () => {}; return () => { Q.cards.shoot = was; }; }; // noCards: the small people stand still
-const smallCanvas = () => { const R = Q.renderer, c = R.domElement, w = c.width, h = c.height; R.setSize(Math.round(w / 1.2), Math.round(h / 1.2), false); return () => R.setSize(w, h, false); }, within = (o, root) => { for (; o; o = o.parent) if (o === root) return true; return false; };
+const smallCanvas = () => { const R = Q.renderer, c = R.domElement, w = c.width, h = c.height; R.setSize(Math.round(w / 1.2), Math.round(h / 1.2), false); return () => R.setSize(w, h, false); };
 const isGrass = o => !!o.geometry?.attributes.spot;
 const PARTS = [
   ['no grass', () => hide(isGrass)], ['no bodies', () => hide(o => o.isSkinnedMesh)], ['edges half smoothed', edges(2)], ['edges not smoothed', edges(0)],

@@ -6,7 +6,7 @@ import {solid, leaves, glass, PHONE, KINDS} from './mat.js';
 export const M = {}, PARTS = ['solid', 'leaf', 'glass'];
 const simplifier = PHONE && newSimplifier(); if (PHONE) await simplifier.ready;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-export async function load(names, base = '', onPart = () => {}) {
+export async function load(names, base = '', onPart = () => {}, exact) {
   await Promise.all(names.map(async name => {
     if (M[name]) return onPart(name); const r = await fetch(`${base}models/${name}.glb`); if (!r.ok) throw Error(`${name}: ${r.status}`);
     const g = await loader.parseAsync(await r.arrayBuffer(), ''), info = {...g.scenes[0].userData, ...g.scene.userData}, make = (name, list = []) => { const m = {name, solid: [], leaf: [], glass: [], joints: list.map(j => ({name: j[0], parent: j[1], at: j.slice(2)}))}; for (const j of m.joints) { const p = m.joints.find(q => q.name === j.parent); j.world = p ? p.world.map((v, i) => v + j.at[i]) : [...j.at]; } return m; };
@@ -14,7 +14,7 @@ export async function load(names, base = '', onPart = () => {}) {
     g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const [, of, part, n] = o.name.match(/^(shot-)?([a-z]+)(\d)/), m = of ? shot : own, q = o.geometry; q.applyMatrix4(o.matrixWorld);
       if (m.joints.length > 1) { const kj = q.attributes._kj, si = new Uint8Array(kj.count * 4), sw = new Uint8Array(kj.count * 4); for (let i = 0; i < kj.count; i++) { si[i * 4] = Math.round(kj.getY(i)); sw[i * 4] = 255; } q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); }
       q.computeBoundingSphere(); q.computeBoundingBox(); m[part][+n] = q; if (PHONE && part === 'leaf' && m.joints.length < 2) outerFirst(q); });
-    for (const m of [own, shot]) if (m) { lighten(m); for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; /* what the water mirrors, view/world.js */ q.userData.crown = m.leaf[0]; /* view/backdrop.js */ }); M[m.name] = m; } onPart(name);
+    for (const m of [own, shot]) if (m) { lighten(m, exact); for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; /* what the water mirrors, view/world.js */ q.userData.crown = m.leaf[0]; /* view/backdrop.js */ }); M[m.name] = m; } onPart(name);
   })); return M;
 }
 // Phones: Astra's shapes have up to 117 000 triangles, many of them smaller than one point of the picture, and each one costs the graphics chip as much as four points (speed tests on an iPhone, 27 December 2026).
