@@ -44,12 +44,12 @@ function dye(scene, {h, s}) {
     for (let i = 0; i < c.count; i++) { C.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(HSL, T.SRGBColorSpace); if (HSL.h > 0.66 && HSL.h < 0.9 && HSL.s > 0.1) { C.setHSL(h, s, Math.min(0.72, HSL.l * 1.35 + 0.1), T.SRGBColorSpace); c.setXYZ(i, C.r, C.g, C.b); } } });
 }
 // Phones: the same body in about a quarter of the triangles, for when it is small on the screen: 30,000 of them, and the line round it, stood on a hundred points of height. All points stay as they are, so joints, colours and pictures fit; only fewer triangles use them.
-const SMALL = 0.36; // up to which part of the picture's height
-export function lighter(g, part = .25) {
-  if (g.userData.light) return g.userData.light; const p = g.attributes.position, c = g.attributes.color, n = p.count; if (!g.index || !Simplifier.supported || g.index.count < 1500) return g;
+const SMALL = 0.36, TINY = 0.1; // up to which part of the picture's height. TINY: she herself in a boss fight, 20 points high; she still had 10,000 triangles there, and the line round her as many
+export function lighter(g, part = .25, off = .03, as = 'light') {
+  if (g.userData[as]) return g.userData[as]; const p = g.attributes.position, c = g.attributes.color, n = p.count; if (!g.index || !Simplifier.supported || g.index.count < 1500) return g;
   const at = new Float32Array(n * 3), more = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (c) more.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); }
-  const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, .03, ['Permissive']);
-  const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(index), 1)); g.boundingSphere || g.computeBoundingSphere(); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.userData = {...g.userData, light: b, fine: g}; return g.userData.light = b;
+  const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, off, ['Permissive']);
+  const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(index), 1)); g.boundingSphere || g.computeBoundingSphere(); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.userData = {...g.userData, [as]: b, fine: g}; return g.userData[as] = b;
 }
 export function newPerson(name, friend = false, light = PHONE) { // friend: player two. light: the lighter body while they are small on the screen (once await lightReady() is done). name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
@@ -85,14 +85,14 @@ export function newPerson(name, friend = false, light = PHONE) { // friend: play
       w.b.parent.getWorldQuaternion(Q).invert(); D.copy(w.at).applyQuaternion(Q); w.b.rotation.set(-D.z * 1.1 + Math.max(-.4, Math.min(.4, -D.y)) * .4, 0, D.x * 1.1); }
     fresh = false;
   }
-  const flash = {w: 0}, bodies = light ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry)]) : []; let lines = true; for (const [o, , light] of bodies) o.geometry = light; for (const [ink, o, copies] of look.hulls) if (!copies) ink.geometry = o.geometry; // who never asks for her light (the merchant) stays with the light body
+  const flash = {w: 0}, bodies = light ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry), name === 'sella' || name.scene ? lighter(lighter(o.geometry), .3, .07, 'tiny') : null]) : []; let lines = true; for (const [o, , light] of bodies) o.geometry = light; for (const [ink, o, copies] of look.hulls) if (!copies) ink.geometry = o.geometry; // who never asks for her light (the merchant) stays with the light body
   const me = {root, J, friend, flash, look, own, blinks: true, get yaw() { return f.yaw; }, set yaw(v) { f.yaw = v; }, rest() { fresh = true; },
     update(dt, s) { // own.tool: how far the tool tips up while standing or walking; toolWork, toolSwing, toolGuard: while digging, hammering and guarding
       const to = s.mode === 'work' ? own.toolWork || 0 : s.mode === 'swing' ? (own.toolSwing || 0) + (s.axe ? 0 : wrist3(s)) : s.mode === 'slash' ? 0 : s.mode === 'guard' ? -(own.toolGuard ?? 0) : -(own.tool || 0); tip += (to - tip) * (1 - Math.exp(-dt * (s.mode === 'swing' ? 45 : 12))); moveBody(dt, s); J.tool.rotation.x = tip;
       if (own.shield && s.mode === 'cheer') { J.armL.rotation.set(-1, 0, .35); J.foreL.rotation.set(-.35, 0, 0); } // both arms up would push the shield through the head
       for (const o of meshes) o.material.emissiveIntensity = flash.w;
     },
-    lit(cam, renderer, at, light) { if (bodies.length) { const small = 1.7 / (2 * Math.max(.1, at.distanceTo(cam.position)) * Math.tan(cam.fov * PI / 360) / cam.zoom) < SMALL; for (const [o, fine, light] of bodies) o.geometry = small ? light : fine; } look.update(cam, renderer, 1.7, at, light); if (lines !== detail.lines || !lines) { lines = detail.lines; for (const [ink] of look.hulls) ink.visible = lines; } }}; return me;
+    lit(cam, renderer, at, light) { if (bodies.length) { const high = 1.7 / (2 * Math.max(.1, at.distanceTo(cam.position)) * Math.tan(cam.fov * PI / 360) / cam.zoom); for (const [o, fine, light, tiny] of bodies) o.geometry = high < TINY && tiny || (high < SMALL ? light : fine); } look.update(cam, renderer, 1.7, at, light); if (lines !== detail.lines || !lines) { lines = detail.lines; for (const [ink] of look.hulls) ink.visible = lines; } }}; return me;
 }
 
 /* ---------- moving joints ---------- */

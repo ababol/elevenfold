@@ -11,7 +11,7 @@ import {prepare, flat} from './flat.js';
 const {sin, cos, PI, atan2, hypot, exp, max, min, abs} = Math;
 const arm = 'hydra-bough';
 export async function loadHydra() {
-  await load(['hydra', arm]);
+  await Promise.all([load(['hydra']), load([arm], '', undefined, /^n0$/ /* bent below */)]);
   const m = M[arm], start = m.joints.findIndex(j => j.name === 'n0');
   for (const g of m.solid) {
     const {position, skinIndex, skinWeight} = g.attributes;

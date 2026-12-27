@@ -70,7 +70,7 @@ function brain() {
 function pilot() { // climbs the boss on its own arrows, first part; the later parts are tested by themselves, so here a hit simply counts from time to time
   p.tapKey = ''; for (const c of ['KeyA', 'KeyD', 'ArrowRight']) held.delete(c); go(boss.x - 230); if (now - shotT > 6 && Math.abs(p.x - boss.x) < 420 && !(typeof turning === 'function' && turning())) { shotT = now; hitCore(); }
 }
-function stairs() { p.tapKey = ''; held.clear(); if (!gate.open) return go(gate.x - 420); const st = (gate.steps || []).filter(s => s.y < p.y - 4).sort((a, b) => b.y - a.y)[0], tx = st ? st.x + st.w / 2 : gate.x; if (Math.abs(tx - p.x) > 5) held.add(tx > p.x ? 'KeyD' : 'KeyA'); if (st && Math.abs(tx - p.x) < 70 && (p.ground || p.vy > -30 && p.jumps)) press('KeyW'); held.add('KeyW'); }
+function stairs() { p.tapKey = ''; held.clear(); if (!gate.open) return go(gate.x - 420); const st = (gate.steps || []).filter(s => s.y < p.y - 4).sort((a, b) => b.y - a.y)[0], tx = st ? st.x + st.w / 2 : gate.x; if (Math.abs(tx - p.x) > 5) held.add(tx > p.x ? 'KeyD' : 'KeyA'); if (st && Math.abs(tx - p.x) < 70 && (p.ground || p.vy > -30 && p.jumps)) press('KeyW'); held.add('KeyW'); if (atExit()) { held.clear(); held.add('KeyE'); } }
 window.game = () => {
   trips = 0; kd = ad = rode = rd = 0; nights.length = 0; reset(); state = 'play'; held.clear(); shotAt = payAt = shotT = -9; let i = 0, t = 0, day = 0, fell = 0, dead = 0, was = units.length, walls = town.walls.length, hpAt = p.hp, hurt = 0, note = [], mile = [], earned = 0, coinsWas = run.coins; const seen = {}, trace = [], mark = (k, on) => { if (on && !seen[k]) { seen[k] = 1; mile.push(`${k} ${(t / 60).toFixed(1)}`); } };
   const brk = new Map();

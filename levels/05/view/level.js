@@ -16,7 +16,7 @@ export * as MATE from './mate.js'; // the musician to free here (people/mate.glb
 export {ledge};
 export {openTitle} from './quay-title.js';
 
-const mine = (names, joints) => Promise.all(names.map(n => loadGlb({[n]: {url: `tide/${n}.glb`, kinds: {'*': 'enamel'}, joints: joints(n)}}))), foes = Object.keys(MOBS).map(foeFile);
+const mine = (names, joints) => Promise.all(names.map(n => loadGlb({[n]: {url: `tide/${n}.glb`, kinds: {'*': 'enamel'}, joints: joints(n), exact: /-arm$/.test(n) /* bent by rig() */}}))), foes = Object.keys(MOBS).map(foeFile);
 export const first = () => Promise.all([loadLand(), loadBuildings()]);
 export const later = async () => { await mine([...foes, 'ink', 'kraken-head', 'kraken-arm'], n => n !== 'kraken-arm' && n !== 'ink'); readyBoss(); await mine(Object.keys(WILD_FILES), n => WILD_FILES[n]); readyWild(); if (wildReady()) hinges(M); await load(['rock-a']); toneLater(); return foes; };
 export const SOON = ['boss-rock'], INSIDE = true, PERCH = [-2.7, -2.7];

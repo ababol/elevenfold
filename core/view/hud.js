@@ -15,7 +15,7 @@ function arrow(x, y, on) { g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = UI.dar
 // Arnaud, 2026-12-23: nothing on the screen but arrows and coins, the hearts at the top right, and a life bar above each enemy. Everything else is told by the world itself.
 // Only while you stand at something you can use: the key and its price. Gear also says what it does, in one line.
 function prompt() {
-  if (p.down) return; const s = state === 'play' && spot(); if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? standAt(s.x)) - 58, 0); if (!q) return;
+  if (p.down) return; const s = state === 'play' && spot(); if (!s?.act && wayOut()) return; if (s?.lock && !pay) return missing(s); if (hold?.free && hold.t > 0.1) { const q = at(p.x, p.y - 56, 0); if (q) holdKey(...q); } if (!s || !s.bag && !s.act && !s.ware) return; if (s.ware) return offer(s); if (s.cost) return slotsOf(s); const q = at(s.x, (s.y ?? standAt(s.x)) - 58, 0); if (!q) return;
   const words = s.bag ? LOOT[s.bag.slot][s.bag.i][1] : s.tell || ''; g.font = `800 11px ${FONT}`; const w = 15 + (words ? g.measureText(words).width + 6 : 0), x = clamp(q[0], w / 2 + 10, W - w / 2 - 10) - w / 2, y = q[1];
   round(x, y - 11.5, 15, 15, 3, UI.ivory), text(useKey(), x + 7.5, y, 11, 'center', '#14363a', false);
   if (words) text(words, x + 21, y, 11);
@@ -46,11 +46,16 @@ const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(useKe
 // Never more than one icon at a place (Arnaud, 2026-12-23: "too complex, too much symbol"). The main house with its arrow has no cross. E below it: press to see where to go.
 function missing(s) { const q = above(s.x, 36); if (!q) return; badge(...q, s.lock, s.lock !== 'hall', 1.3); if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
 // "Hold E": the ring round the key fills while you hold. Until then it shows by itself, again and again, how it is done.
-function holdKey(x, y, word) {
-  const on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); } x += dx;
+function holdKey(x, y, word, on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, after = '') {
+  const beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); if (after) text(after, x + dx + 15, y + 4, 11); } x += dx;
   g.beginPath(); g.arc(x, y, 11.5, 0, 7); g.fillStyle = 'rgba(16,30,40,.72)'; g.fill(); g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke();
-  if (show) { g.beginPath(); g.arc(x, y, 11.5, -Math.PI / 2, -Math.PI / 2 + show * Math.PI * 2); g.lineCap = 'round'; g.strokeStyle = '#ffd24a'; g.globalAlpha = on ? 1 : 0.75; g.stroke(); g.globalAlpha = 1; }
+  if (show) { g.beginPath(); g.arc(x, y, 11.5, -Math.PI / 2, -Math.PI / 2 + show * Math.PI * 2); g.lineCap = 'round'; g.strokeStyle = '#ffd24a'; const a = g.globalAlpha; g.globalAlpha = on ? a : a * 0.75; g.stroke(); g.globalAlpha = a; }
   g.save(); g.translate(x, y + press * 0.6); g.scale(1 - press * 0.07, 1 - press * 0.07); round(-6.5, -6.5, 13, 13, 3, UI.ivory); text(useKey(), 0, 3.8, 10, 'center', '#14363a', false); g.restore();
+}
+// The way out (Arnaud, 2026-12-27: "we should hold E to leave"): the sign stands over it as soon as you come near, and its ring fills while you hold E in it.
+function wayOut() {
+  if (state !== 'play' || !gate?.open) return false; const here = atExit(), far = Math.abs(p.x - gate.x), second = useKey() !== useKey(0); if (!here && (far > 190 || second)) return false;
+  const q = at(gate.x, gate.y - (second ? 86 : 60), 0); if (!q) return false; g.globalAlpha = here ? 1 : clamp((190 - far) / 60, 0, 0.8); holdKey(clamp(q[0], 50, W - 66), clamp(q[1], 60, HIGH - 40), true, here ? clamp(p.leave / TUNE.leave, 0, 1) || 0 : 0, 'to leave'); g.globalAlpha = 1; return here;
 }
 // While the eye is at the place you were sent to: the same icon above it, moving softly, and what it costs.
 function guided() {

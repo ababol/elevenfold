@@ -1,12 +1,15 @@
 // The leaderboard of paradise: who reached the top of the castle, ranked by the fewest deaths, then the fewest days, then the fastest time (Arnaud, 2026-12-26). All three count the whole journey, lost lives too (core/save.js).
-//   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, deaths, day, time, kills, test, device});
+//   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, deaths, day, time, kills, test, ...playedOn()});
 // On our own site one board for everybody (online/). On claude.ai the names are kept in the page's own database, so everyone who can open the game sees the same board. Where there is none (the files opened on a computer), they stay in this browser.
 // device: what it was played to the end on, 'desktop', 'mobile' or 'tablet' (Arnaud, 2026-12-27); null for names from before that.
+// version, made: the version of the game (version.json) and the commit it was built from, such as '0.1' and '2026-12-27 1889081' (Arnaud, 2026-12-27: "just in case i edit it and we haave to see score by version"). It is the version the journey ended in.
 // Runs in which the developer menu was used carry test: true and stand below the real ones.
 import {boardOnline} from './cloud.js';
-const KEY = 'elevenfold-paradise', MOST = 200, DEVICES = ['desktop', 'mobile', 'tablet'], clean = r => ({id: String(r.id || ''), name: nameOf(r.name) || 'Someone', deaths: Number.isFinite(r.deaths) ? Math.max(0, Math.min(999, Math.round(r.deaths))) : null, /* null: written down before deaths were counted */ day: Math.max(1, Math.min(999, Math.round(+r.day) || 1)), time: Math.max(0, Math.min(1e6, Math.round(+r.time) || 0)), kills: Math.max(0, Math.round(+r.kills) || 0), test: !!r.test, device: DEVICES.includes(r.device) ? r.device : null});
-/** the kind of device this is, as the controls see it */
-export const deviceNow = () => ({phone: 'mobile', tablet: 'tablet'})[window.controls?.glass] || 'desktop';
+const word = (v, shape) => typeof v === 'string' && shape.test(v) ? v : null, KEY = 'elevenfold-paradise', MOST = 200, DEVICES = ['desktop', 'mobile', 'tablet'], clean = r => ({id: String(r.id || ''), name: nameOf(r.name) || 'Someone', deaths: Number.isFinite(r.deaths) ? Math.max(0, Math.min(999, Math.round(r.deaths))) : null, /* null: written down before deaths were counted */ day: Math.max(1, Math.min(999, Math.round(+r.day) || 1)), time: Math.max(0, Math.min(1e6, Math.round(+r.time) || 0)), kills: Math.max(0, Math.round(+r.kills) || 0), test: !!r.test, device: DEVICES.includes(r.device) ? r.device : null, version: word(r.version, /^[\d.]{1,12}$/), made: word(r.made, /^[\w +-]{1,24}$/)});
+/** what is played on: the kind of device, as the controls see it, and the version of the game */
+export const playedOn = () => ({device: ({phone: 'mobile', tablet: 'tablet'})[window.controls?.glass] || 'desktop', version: NAMES.version, made: NAMES.made});
+/** the versions that have names on the board, newest first */
+export const versionsOf = rows => [...new Set(rows.map(r => r.version).filter(Boolean))].sort((a, b) => b.localeCompare(a, 'en', {numeric: true}));
 export const nameOf = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 const order = (a, b) => a.test - b.test || (a.deaths ?? 1e4) - (b.deaths ?? 1e4) || a.day - b.day || a.time - b.time, late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('no answer')), ms))]);
 export function createBoard() {

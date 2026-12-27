@@ -7,7 +7,7 @@ const COMMANDS = [
   {keys: ['KeyS'], does: 'Catch or parry'},
   {arrows: true, does: 'Aim and shoot, two at once for diagonals'},
   {keys: ['KeyE'], does: 'Build, recruit, pick up gear'},
-  {keys: ['KeyE'], hold: true, does: 'At a building: see your town and what to do next'},
+  {keys: ['KeyE'], hold: true, does: 'At a building: see your town and what to do next. At the way out: leave the level'},
   {keys: ['KeyC'], does: 'Change the camera'},
   {keys: ['Escape'], does: 'Pause'},
 ];

@@ -10,7 +10,7 @@ import {newPerson, loadPeople, loadBand, lightReady, havePerson, FACES, JOBS, de
 import {dressed, warm, icon} from './gear.js';
 import {flat, prepare} from './flat.js';
 import {createElf} from '../elf/elf.js';
-import {turnDoor} from './gates.js';
+import {turnDoor, doors} from './gates.js';
 import {foe, poseFoe, file as foeFile} from './foes.js';
 import {animal} from './animals.js';
 import {playPose} from './play.js';
@@ -56,7 +56,7 @@ const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '
 let areas3 = null; const mood = {flood: 0, night: 0, winter: 0, forest: 0} /* lands the shared code asks for; a level names its own in KEYS */, moodAt = x => { for (const k of KEYS) mood[k] = weigh(k, x); OWN.mood?.(mood, x); mood.forest *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); return mood; };
 // Everything is prepared before it is first seen, so that nothing stops the game then: on phones behind the loading bar, on computers during the title screen. New models that are neither in the scene nor in a crowd: add their names to WARM.
 let warm3 = null; const makeWarm = () => { // extra: things that are not in the scene yet: the first of each crowd (arrows, portals, loot ...), the travel portal, a damaged wall, and the models named here
-  const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); for (const m of [wall, slots.find(s => s.door)?.door]) if (m) { const q = new T.Mesh(m.geometry, wreck()); q.receiveShadow = true; g.add(q); } return g; }; // the wall and its door
+  const WARM = [...SIEGE_FILES], worn = () => { const g = new T.Group(), wall = have('gate-wall-0') && model('gate-wall-0').children.find(m => m.name === 'solid'); if (wall) { const q = new T.Mesh(wall.geometry, wreck()); q.receiveShadow = true; g.add(q); g.add(doors(wreck())); } return g; }; // a damaged wall, and the doors
   return createWarm({renderer, scene, target: () => screen.main, lights: [sun, sky, ...lights, ...moreLights], extra: [worn, ...[plot.light, plot.faint].flatMap(m => ['gate-wall-0', 'archer-tower-0'].filter(have).map(n => () => { const g = model(n); g.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = o.receiveShadow = false; } }); return g; })) /* the shapes of light of what you can build */, () => ways3.prepare(WAY.home), () => gold.first(), () => pastimes?.first(), () => shop?.first(), () => band3.first(), ...(hall3 ? [() => hall3.first()] : []), ...WARM.filter(have).map(n => () => flat(figure(n), M[n].solid).root), ...Object.keys(MOBS).filter(k => have(foeFile(k))).map(k => () => foe(k).root) /* the monsters */, ...firsts], drawn: () => { if (!PHONE) screen.fresh = true; }});
 };
 const breath = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); setTimeout(() => c.port2.postMessage(0), 0); }); // the page may lay itself out and paint
@@ -247,7 +247,7 @@ function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one 
 // Phones: the far land as a picture that slides along (view/backdrop.js), from 8 metres behind the road on, near the boss from BEHIND: it is deep, and its far side must not be cut off. Only while the eye looks at the road from the side.
 const NEAREST = OWN.FAR_LAND || 8, BEHIND = Math.max(12, 5 - (OWN.BOSS_DEPTH?.[0] ?? -5.5)), backdrop = PHONE && OWN.BACKDROP !== false ? screen.backdrop = createBackdrop({renderer, scene, screen}) : null, side3 = () => state === 'play' && !film3() && eye.close < 0.01 && !intro.on; let behind3 = BEHIND; const line3 = () => own3.behind?.() || (boss && Math.abs(X(boss.x) - focus.x) < (behind3 > NEAREST ? 62 : 55) ? BEHIND : NEAREST); // a level says behind() while its boss stands deeper than that: a body the line cuts through is drawn twice
 // flat: right now the level's own last pass asks how far the far land is
-function showPeople(dt) { cards?.plan(dt, side3() ? LIGHT[quality.level].cards + (quality.steady ? 3 : 0) : 0);
+function showPeople(dt) { cards?.plan(dt, side3() ? LIGHT[quality.level].cards + (quality.steady ? 3 : 1) : 0, screen.heavy);
   const z = second.on ? second.both(dt) : second.alone(dt);
   shared.uPlayer.value.set(X(p.x), Y(p.y), z);
   carriers.length = 0; const pouch = (a, who) => { if (who.coins > 0) carriers.push([a.root.position, who]); }; // what they carry until they meet you hangs at their belt
@@ -489,14 +489,14 @@ export function draw3(dt, showTitle) {
   dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = shared.uBlood.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
-    // Four strips make one backdrop. Catch the steep part of the sunset
+    // Eight strips make one backdrop. Catch the steep part of the sunset
     // fade before the warm horizon disappears, then ease back at full night.
     const handoff = FINE && clock.light > 1.50 && clock.light < 2;
     const rapid = handoff && (clock.part === 'day' || (clock.light > 1.75 && clock.light < 1.95));
     const interval = rapid ? .04 : .12;
     // The boss's change of the far land: every 8 pictures. The red moon: every 4, with half the points. Before, both cost a strip in every picture, for 6 s, just when the fight begins.
     const change = changing3(dt), red = clock.turn != null; backdrop.sharp = red ? 0.7 : 1;
-    backdrop.swift = red || (handoff && dt*1.5 >= interval);
+    backdrop.swift = red || (change && OWN.SKY_MOVES) || (handoff && dt*1.5 >= interval);
     backdrop.moonrise = !backdrop.swift && (change || (handoff && dt*2.5 >= interval));
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
@@ -507,7 +507,7 @@ export function draw3(dt, showTitle) {
   W.sheet?.look(renderer, camera, focus.x, sees(-behind3) + 1, !free && !!backdrop?.on); W.graze(focus.x, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); if (frameNo % 20 === 1 || Math.abs(focus.x - seenAt) > 1.5 || free !== wasFree) { W.update(seenAt = focus.x, x => x / S < STONE_TO + 40 && inside(x / S, 30), quality3.near, quality3.coarse, eye.close, more3()); wasFree = free; W.stand(focus.x, free ? 1e4 : sees(-17) + 16); W.lay(focus.x, free ? 1e4 : sees(-150) + 6); } W.motes.material.uniforms.high.value = screen.h; areas3?.update(focus.x, screen.h, quality3.coarse, 1 - clamp01(clock.light * 0.6), more3()); areas3?.thaw?.(OWN.warm?.() || 0); areas3?.tear(null, dt); for (const a of actors.values()) a.used = false;
   if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); hall3?.update(dt, now, {beat: players3.beat, show: seen(HALL.at, 48), dark: DARK(clock.light), lod: Math.min(1, fine(X(HALL.at))) /* its coarsest shape has corners on its round edges */, snap: fresh3}); if (hall3?.root.visible) players3.show(hallPlayers(), hall3.seat, hallPlays(), dt, now); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
   own3.end?.(dt, now, second.lone || hero);
-  // The target changes once all four strips are painted. Give the next four the same sky.
+  // The target changes once all strips are painted. Give the next ones the same sky.
   const strips = clock.turn != null && backdrop?.on, relight = strips ? backdrop.target !== litBackdrop : frameNo % 3 === 1;
   litBackdrop = strips ? backdrop.target : null;
   unlit += dt; if (!PHONE || relight || fresh3 || views.fresh || state !== 'play' || film3()) { light(hourOf(unlit), unlit); unlit = 0; } else if (!strips) sky3.u.t.value = shared.uTime.value;

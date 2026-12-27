@@ -22,7 +22,7 @@ export {BUILT} from './houses.js';
 
 export const first = () => Promise.all([loadLand(), loadHouses()]);
 const BEASTS = () => [...Object.keys(MOBS).map(file), 'cormorant', 'whisker', 'way-out', 'lantern-moon', 'living-ink', 'ink-wave', 'ink-bolt', 'ink-splash', 'small-lantern'];
-export const later = async () => { const names = BEASTS(); for (const n of names) await loadGlb({[n]: {url: `fishing/${n}.glb`, kinds: {'glow*': 'ember', paper: 'lamp', sumi: 'shell', '*': 'enamel'}, tint: {'glow | bead': '#ffc040'}}}); return names; };
+export const later = async () => { const names = BEASTS(); for (const n of names) await loadGlb({[n]: {url: `fishing/${n}.glb`, kinds: {'glow*': 'ember', paper: 'lamp', sumi: 'shell', '*': 'enamel'}, tint: {'glow | bead': '#ffc040'}, exact: /^whisker/ /* bent by soften() */}}); return names; };
 export const INSIDE = true, MOONLIT = true, RIFT_LIGHT = '#ff7a30', PERCH = [-1.75, -1.75, 0.75];
 const LIGHTEN = {blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor}; // adds light without touching alpha
 const CANAL = {deep: ['#2c2f6e', '#221c58', '#0c0d36'], sky: ['#c3a0cc', '#a868a4', '#35469c'], tint: ['#f2dcf8', '#ffc9cf', '#c9d2ff']}; // the water by day, dusk and night
