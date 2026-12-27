@@ -23,7 +23,12 @@ function bossFalls() {
   const x0 = Math.min(Math.max(boss.x - 80, p.x + 30), WORLD.max - 286), steps = [...Array(6)].map((_, i) => ({x: x0 + i * 48, y: 276 - i * 34, w: 46, h: 12, stair: true, solid: true}));
   gate = {x: steps[5].x + 26, y: steps[5].y, steps, up: true, foot: x0, lift: p.x > x0 - 5, open: false}; buildLand(); chestLoot({x: x0 - 50, y: 200, q: BEST}); dropCoins(x0 - 20, 220, 12);
 }
-function climbOut() { if (!gate.open) return; if (Math.abs(p.x - gate.x) >= 18 || p.y >= gate.y + 6 || p.y <= gate.y - 60) p.outside = true; else if (p.outside) /* the boss becomes the way out where it stood: whoever stood there too steps in when they want to, not at once, and can fetch the chest first */ { state = 'ending'; ending = 0; held.clear(); chord([392, 494, 587, 784, 988, 1175], 0.16, 0.1); } } // at the top of the stairs
+// Nobody leaves by mistake (Arnaud, 2026-12-27: "so we dont leave level by mistake without looting items", then "we should hold E to leave"): the way out only takes who stands in it and holds E for TUNE.leave seconds. p.leave counts them (stepLeave), below 0 while the key is still down from something else, like picking up gear beside the gate.
+const EXIT = 30; // px to each side of the middle of the way out
+const atExit = () => !!gate?.open && state === 'play' && p.ground && !p.down && Math.abs(p.x - gate.x) < EXIT && p.y < gate.y + 6 && p.y > gate.y - 60;
+function stepLeave(dt) { p.leave = !held.has('KeyE') ? 0 : p.leave < 0 ? p.leave : atExit() ? (p.leave || 0) + dt : 0; }
+const leavesNow = () => atExit() && p.leave >= TUNE.leave;
+function climbOut() { if (leavesNow()) { state = 'ending'; ending = 0; held.clear(); chord([392, 494, 587, 784, 988, 1175], 0.16, 0.1); } } // at the top of the stairs
 // For a boss that would wake by itself: it sleeps until the Eye has shone on it (boss.lit, orb.js), not by an arrow and not because it sees you. Called at the end of the level's boss rules.
 function sleepUntilEye() {
   const calm0 = calmBoss, wake0 = wakeBoss, orb0 = stepOrb;

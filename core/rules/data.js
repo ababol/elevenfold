@@ -14,6 +14,7 @@ const TUNE = {
   bagsMax: 5, bagLife: 70, // loot on the ground: at most this many pieces, and each for this long
   coinFly: 0.22, // seconds a coin takes from your hand to its slot
   hold: 0.45, // seconds E is held before the eye steps back
+  leave: 0.9, // seconds E is held at the way out before the level is left
   startCoins: 13, heal: 2, // what the priest asks for one heart
   // The economy runs on people: farms pay, enemies hardly do. four wait at the camp when the game starts; after that at most campDay new ones walk in each day, newcomer seconds apart, while fewer than campFolk wait there (Arnaud, 2026-12-25: "it should not refill as fast as right now, maybe 2 max a day")
   startFolk: 2, hallRoom: 6, campFolk: 4, campMost: 5, newcomer: 14, campDay: 2, invite: 1, builder: 2, farmer: 2, farmHands: 3, cropTime: 9, // one coin per crop

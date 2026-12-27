@@ -36,7 +36,7 @@ function makePort() {
 // Stairs and deck come up out of the ground and carry whoever stands there.
 function stepPort(dt) {
   stepCrew(dt);
-  const r = portRise(), last = gate.steps.at(-1); if (globe?.storm) globe.storm = Math.max(0, globe.storm - dt * 0.6); // the wind of the fight dies down
+  const r = portRise(); if (globe?.storm) globe.storm = Math.max(0, globe.storm - dt * 0.6); // the wind of the fight dies down
   if (r > 0 && !gate.up) { gate.up = true; buildLand(); }
   if (gate.up && !gate.firm) {
     for (const s of gate.steps) s.y = GROUND_Y - s.high * r;
@@ -45,7 +45,7 @@ function stepPort(dt) {
   }
   if (portGrown() >= PORT.calls) { air ||= {t: 0, ready: false, skip: false, entered: false}; air.t += dt; }
   if (air && !air.ready && air.t > PORT.coming + PORT.door && (boarded() || air.t > PORT.coming + PORT.door + CREW.most && !(mate && mate.free < GUEST.most && mate.free !== null))) air.ready = gate.open = true;
-  if (gate.open && p.ground && Math.abs(p.x - gate.x) < 16 && p.y < last.y + 3) { state = 'ending'; ending = 0; air.from = p.x; p.vx = p.vy = 0; held.clear(); }
+  if (leavesNow()) { state = 'ending'; ending = 0; air.from = p.x; p.vx = p.vy = 0; held.clear(); }
 }
 // The flight. Any key for jumping, paying or shooting goes straight to the castle's door.
 function stepFlight(dt) {
@@ -54,4 +54,4 @@ function stepFlight(dt) {
   if (ending >= PORT.going + PORT.rest && state === 'ending') { state = 'won'; won(); }
 }
 LEVEL.skip = () => { if (state === 'ending' && ending > 1.5) air.skip = true; };
-addEventListener('keydown', e => { if (!team && /^(KeyW|KeyE|Space|Enter|Escape|Arrow\w+)$/.test(e.code)) LEVEL.skip(); }); // two players: the key goes to both computers first (core/coop)
+addEventListener('keydown', e => { if (!team && !e.repeat /* E is still held from boarding */ && /^(KeyW|KeyE|Space|Enter|Escape|Arrow\w+)$/.test(e.code)) LEVEL.skip(); }); // two players: the key goes to both computers first (core/coop)

@@ -24,6 +24,6 @@ function fight(from, god, slow = 0) {
   }
   const won = !!gate, end = {t: +t.toFixed(0), taken, hurtBy, log};
   // Then up the stairs, back from the planet, to the party.
-  for (let k = 0; won && k < 60 * 60 && state === 'play'; k++) { held.clear(); if (k % 3 === 0 && !gate.open) go(gate.x - 220); else if (gate.open) held.add(p.x < gate.x - 4 ? 'KeyD' : 'KeyA'); step(STEP); } end.gate = won && state === 'ending'; if (won && !end.gate) end.log.push(['no way out at', p.x, p.y, gate.x]); return end;
+  for (let k = 0; won && k < 60 * 60 && state === 'play'; k++) { held.clear(); if (k % 3 === 0 && !gate.open) go(gate.x - 220); else if (atExit()) held.add('KeyE'); else if (gate.open) held.add(p.x < gate.x - 4 ? 'KeyD' : 'KeyA'); step(STEP); } end.gate = won && state === 'ending'; if (won && !end.gate) end.log.push(['no way out at', p.x, p.y, gate.x]); return end;
 }
 FIGHTS = ['boss1', 'boss2', 'boss3'].map(id => [id, slow => fight(id, true, slow)]);
