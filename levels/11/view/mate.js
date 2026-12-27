@@ -27,3 +27,31 @@ export function play(J, b, H) {
     J['key' + i].rotation.y = .1 - .24 * (from + (to - from) * ease)
   }
 }
+
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8)
+  J.chest.position.y -= .046 - .009 * breath
+  J.chest.rotation.set(.216 - .015 * breath, -.047, -.075)
+  J.head.position.z -= .028
+  J.head.rotation.set(.308, -.76, .282, 'YXZ')
+
+  // Tip the intact horn across his thighs, with the mouthpiece to one side.
+  J.horn.position.set(.0846, .4624, .3087)
+  J.horn.rotation.set(.1866, -.2286, -.2167)
+
+  // Support the lower bow with the heel of the hand. The fingers uncurl
+  // clear of the brass before the wrist turns into the bell.
+  J.armR.position.y -= .014
+  J.armR.position.z -= .023
+  J.armR.rotation.set(-.266, -.077, -.122)
+  J.foreR.rotation.set(.919, .04, .135)
+  J.handR.rotation.set(-.65, -.446, -1.45)
+  J.armL.position.z += .064
+  J.armL.position.y += .021
+  J.armL.rotation.set(-.07, .017, .05)
+  J.foreL.rotation.set(-.038, .034, .065)
+  J.handL.rotation.set(-.13, .49, .14)
+
+  // Keep the sleeping dog's breath in phase with play through the blend.
+  J.ribs.scale.set(1, 1.036 + .035 * H.wave(b, 4, .58), 1.01 + .018 * H.wave(b, 4, .58))
+}
