@@ -23,7 +23,7 @@ export function lift(root,halo) {
       [2.7,z*1.38,.45,.44],[3.3,z*1.29,.42,.41],[4.4,z*1.14,.48,.51],[run,z,.49,.59],[run+.45,z,.34,.44]]);
   }
   pad([[5.3,0,1.31,.08],[5.62,0,1.63,.49],[run,0,1.94,.69],[7.3,0,2.1,.91],[8.6,0,1.96,.97],
-    [run+width,0,1.55,.88],[10.45,-.58,1.32,.68],[10.6,-.91,.1,.12]]);
+    [run+width,0,1.55,.88],[10.45,-.58,1.32,.83,-.19],[11.28,-.91,1.21,.87,-.37],[12.32,-1.62,1.2,1.25,-.89],[13.71,-2.61,1.45,1.2,-3.69]]);
   pad([[4.52,-3.43,.04,.045,.58],[4.71,-3.38,.38,.31,.81],[5.05,-3.28,.49,.5,.92],[5.9,-2.93,.53,.47,.77],[6.38,-2.73,.57,.53,.64],[7.39,-1.79,.74,.72,.24],[8.63,-1.26,.94,.87],[9.6,-.86,.52,.68]]);
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setIndex(indices);geo.computeVertexNormals();
@@ -55,6 +55,12 @@ export function lift(root,halo) {
         c=vec3(.58,.236,.062)*(.55+.51*l)+vec3(1.,.75,.34)*
           (.5*smoothstep(.11,.18,abs(p.x-4.47))+pow(max(0.,N.y*.85+N.z*.526),15.));
       }
+      // The wrist turns under the cloud beyond the walkable palm.
+      float cuff=abs(p.x+.26*p.z-10.86);
+      if(cuff<.59){
+        vec3 metal=cuff>.43 || cuff<.06 ? vec3(1.,.51,.086) : vec3(.092,.074,.133);
+        c=metal*(.69+.51*l)+vec3(1.,.71,.32)*pow(max(0.,N.y*.78+N.z*.62),18.);
+      }
       float d=distance(p.xz,vec2(7.85,0.));
       c+=vec3(1.24,.71,.24)*smoothstep(.1,.75,N.y)*(exp(-1.1*d*d)+
          .48*exp(-abs(d-1.07)*52.)+.27*exp(-abs(d-1.19)*83.));
@@ -73,6 +79,9 @@ export function lift(root,halo) {
     palm.position.set(x,y,0);
     lamp.position.set(X(gate.x-b.x),y+h+.35,.1);
     lamp.material.opacity=.75*h/top;
+    // A bank in front of the forearm hides the join as the palm comes through.
+    cloud.put(x+13.67,y+.63,.67,5.78,3.54,.12);
+    cloud.put(x+12.8,y+.23,.96,4.52,2.52,-.08);
     if(y>0)for(let i=0;i<18;i++){
       const side=i%2?1:-1,k=smooth(0,3,y);
       const a=i*3.71;

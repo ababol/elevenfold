@@ -42,13 +42,18 @@ export function rig(root, models, wool) {
         point.x+=sign(point.x)*(.13*cheek+smoothstep(1.44,2.44,x)*.26*laugh);
         point.y+=smoothstep(.36,.79,point.y)*front*.09*laugh;
       }
+      // Open the centre without stretching the upturned corners.
+      if(int(_kj.y+.5)==${bones.indexOf(joints.laugh)}){
+        float depth=point.y+1.27-.34*point.x*point.x;
+        point.y+=laugh*(1.54*depth-.046);
+      }
       vP=(m*vec4(point,1.)).xyz;
       mat3 axes=mat3(m);
       vec3 scale=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
       vN=normalize(axes*(normal/max(scale,vec3(.00001))));
       eye=cameraPosition-(modelMatrix*vec4(vP,1.)).xyz; vC=color; kind=_kj.x; rest=position;
       if(int(_kj.y+.5)==${bones.indexOf(joints.laugh)}){
-        float tongue=1.-smoothstep(.31,.53,length(vec2(position.x,2.65*(position.y+1.69))));
+        float tongue=1.-smoothstep(.24,.57,length(vec2(position.x,1.96*(point.y+1.56))));
         vC+=laugh*tongue*vec3(.49,.048,.061);
       }
       gl_Position=projectionMatrix*modelViewMatrix*vec4(vP,1.);

@@ -116,17 +116,17 @@ export function clouds(sky) {
       float rim=light*light*exp(-4.3*m.b)*(.45+l);
       float tone=smoothstep(.24,.91,.48*a+.31*p.y+.19*light+.18*lit+.08*(n.x-.5));
       float sun=smoothstep(.26,.86,tone);
-      vec3 col=mix(vec3(.181,.153,.305),vec3(.604,.484,.544),tone);
-      col=mix(col,vec3(1.04,.822,.619),.74*sun+.21*lit);
+      vec3 col=mix(vec3(.184,.144,.316),vec3(.598,.468,.57),tone);
+      col=mix(col,vec3(1.066,.838,.653),.74*sun+.21*lit);
       col+=vec3(.72,.55,.35)*rim;
       col*=mix(vec3(1.),vec3(1.05,.866,.856),dusk);
       // A cool body and warm moon-facing folds keep the silver separate from the sky.
-      vec3 silver=mix(vec3(.074,.079,.188),vec3(.271,.299,.472),tone);
+      vec3 silver=mix(vec3(.071,.077,.188),vec3(.247,.279,.461),tone);
       silver+=vec3(.316,.252,.117)*(sun*.57+lit*.37+rim*.48);
       vec3 rose=mix(vec3(.103,.057,.108),vec3(.35,.207,.259),tone);
       rose+=vec3(.39,.17,.082)*(rim+.31*lit);
       col=mix(col,mix(silver,rose,red),night);
-      col+=vec3(.143,.118,.123)*(1.-smoothstep(.032,.19,m.b))*(1.-.56*night);
+      col+=vec3(.147,.12,.129)*(1.-smoothstep(.032,.24,m.b))*(1.-.56*night);
       if(params.x==2.){
         vec3 petal=mix(vec3(.254,.072,.15),vec3(1.18,.451,.529),tone);
         petal+=vec3(.3,.26,.18)*(rim+.45*lit);
@@ -135,6 +135,7 @@ export function clouds(sky) {
         col=mix(mix(petal,plum,night),col,params.y);
       }else if(params.x==4.)col*=vec3(.16,.29,.66);
       else if(params.x==5.)col+=vec3(1.4,.62,.19)*params.y*(.18+light);
+      if(params.x==1.)col*=1.08;
       col*=.94+.06*sin(world.x*.61+world.z*.32-t*.25);
       vec3 ray=normalize(world-cameraPosition);
       float haze=smoothstep(20.,101.,length(world-cameraPosition))*.76;

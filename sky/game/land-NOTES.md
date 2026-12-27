@@ -1,19 +1,14 @@
-# The Sleeping Hills · land
-- Under levels/sky/view the files are land.js, areas.js, world.js, hills.js, base.js, hill-title.js, land-cloud.js, land-light.js and land-life.js.
-- Also levels/sky/hills/*.glb and only the without list of level.json. 21 game files including that manifest, 472,537 bytes. No core or rules changes.
-- Rebuild from the repo with Blender on sky/game/land-src/build.py, then node sky/game/land-src/pack.mjs with the installed meshopt_encoder.js path.
-- 12,942 triangles across 11 compressed meshes, before instancing. Mill and sail 4,700 + 950, distant pair 424 + 126. Tree 1,700 or 280.
-- Basket 2,698, lamp 540, ledge 960, parapet 204, stump 360. Cloud crests use 2 triangles or 24 along the road. The relief is 512 x 256.
-- Tower decks follow deckOf including its 7 px offset at 2.65, 3.05, 3.45 and 3.65 m. Wall heights are 2.05, 3.70, 3.80 and 4.10 m.
-- WORLD.min is −600 px. The warm gate sits at −616 just west of that boundary. The rules still determine how far Sella can go.
-- The title hints at Zeus with a breathing bank and a gold laurel. His fight model and the beasts belong to the other runs.
-- The shared hill interface matches swellAt within 5.4e−15 m over 23,180 samples with ten overlapping folds. Rules beat all phases and the two worlds matched.
-- See out/shots-day1-2_20_39_58_74.jpg and its -phone version for the sun. land.js sets the low arc on the shared sky and follows the original red moon transition.
-- Tall sails and ledges can briefly cross the disc. Phone backdrop strips can lag the clock after a developer time jump.
-- The closest clouds show some stretched shading and thin cutout edges. Distant mills and treetops are simpler than the pitch.
-- In out/shots-title_mills_hill-3-phone.jpg distant roofs still appear doubled in the mills view. Check this in motion on device.
-- Workshop cost before final cloud, foliage and mill polish, including the shared game with placeholder Zeus and foes, missing models/elite.glb.
-- Into part 2 the before, change and after medians were 7.6, 5.9 and 6.0 ms. Into part 3 they were 6.3, 5.6 and 5.2 ms. Worst 11.8 ms.
-- The same samples had medians of 319–398 draws, 588k–639k triangles and 2.2–3.1 ms in game code.
-- At the first roar 2.39 s, ShaderMaterial and cloth compiled late. Land shaders now have names to help identify the source.
-- The workshop timed out on the final cost rerun. Recheck after merging the other jobs. Physical iPhone 60 fps remains unverified.
+# The Sleeping Hills · land, second pass
+- Changed levels/sky/view/{world,base,areas,land,land-cloud,land-life}.js, hills/ledge.glb and sky/game/land-src/{build.py,pack.mjs}. Core and rules unchanged.
+- Land totals 21 game files including level.json, 450,769 bytes. Eleven meshopt models contain 12,398 triangles before instancing.
+- Day uses cream over lilac, with pink blossom and paler distance. Moonlight turns the folds silver, with a mauve body under the red moon.
+- Town stones use separate rounded outlines and the cloud palette. This removed the continuous bright edge in night2, night4, night6 and red.
+- The wider road folds clear the merchant stands. Benches sit 23 cm higher. Background trees leave a gap between the towers.
+- Stone ledge cores have 416 triangles and retain the rule widths and walking heights. Nine cloud crests surround each core.
+- Road, bank and island lilies use one instanced mesh of 28 triangles. The desktop disc has less bloom. The clock path is unchanged.
+- Rebuild only the ledge by passing -- ledge to the Blender script and ledge after the encoder path to pack.mjs.
+- The rules order beat all three phases and both players saw the same world.
+- Joined fight, before / during / after each change, full frame medians in ms. Part 2 ran at 7.9 / 7.1 / 6.2 and part 3 at 6.9 / 6.4 / 7.2. Worst frame 12.4 ms.
+- The six medians ranged from 488k to 528k triangles and 252 to 288 draws. One unnamed ShaderMaterial compiled during the first roar at 2.39 s. No errors. Physical iPhone speed unverified.
+- See out/shots-day2_hill_isles-1_5.jpg and out/shots-day2_night6_red_isles-9-phone.jpg. The phone jump from red to isles showed a lingering red halo and a doubled mill.
+- The road still looks more layered and regular than the pitch. Lilies read better at night. A high ledge can still hide part of a tree beyond the towers.

@@ -26,6 +26,7 @@ export const DISC=`
   c+=vec3(1.,.88,.59)*(1.-night)*(1.-red)*smoothstep(.085,.18,abs(sunD.x+.18))*
     ((1.-smoothstep(.024,.025,a))*smoothstep(.025,.026,b)+.16*exp(-32.*a));
   #ifdef CLEAR_SUN
+    c*=1.-.19*(1.-night)*smoothstep(.033,.035,r)*(1.-smoothstep(.04,.088,r));
     vec3 dayDisc=vec3(4.55,3.76,2.48);
     float halo=mix(.023,.046,night);
   #else

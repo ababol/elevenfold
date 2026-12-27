@@ -46,7 +46,7 @@ function road(scene,W) {
         float edge=length(max(d-vec2(.29,.22),0.));
         if(edge>.12+.07*k||k<.19)discard;
         vec3 c=mix(vec3(.734,.569,.49),mix(vec3(.2,.2,.3),vec3(.271,.155,.207),red),night);
-        gl_FragColor=vec4(c*(.8+.28*k-.18*smoothstep(.08,.14,edge)),1.);
+        gl_FragColor=vec4(c*(.93+.19*k-.09*smoothstep(.08,.14,edge)),1.);
       }`});
   const zs=[-.85,.85],pos=[],idx=[],n=zs.length;
   for(let i=0;i<=(LAND.to-LAND.from)*4;i++) {
@@ -68,11 +68,11 @@ function landscape(scene,W) {
   for(const l of RUINS) {
     const x=X(l.x+l.w/2),y=Y(l.y),w=X(l.w);
     // The stone sets the exact top. A lower belly and overlapping curls turn up to meet it.
-    isles.put(x,y-.62,-.06,w*1.28,1.98);
-    isles.put(x-.16,y-.82,.28,w*.94,2.13);
+    isles.put(x,y-.47,-.06,w*1.29,2.25);
+    isles.put(x-.16,y-.77,.28,w*.97,2.39);
     for(let i=-3;i<=3;i++){
       const end=Math.abs(i)/3;
-      isles.put(x+i*w*.14,y-.42-.08*end,.73+.03*i,w*(.54-.18*end),1.24+.32*rnd(l.x,i));
+      isles.put(x+i*w*.14,y-.22-.076*end+.048*Math.cos(i*3+l.art),.76+.03*i,w*(.52-.21*end),1.21+.28*rnd(l.x,i));
     }
   }
   isles.done();
@@ -106,7 +106,7 @@ function landscape(scene,W) {
       if(!(i%3))back.put(x,.4+Math.cos(i)*.8,-11-b*6,16+6*b,5+5*rnd(i,3));
       back.put(x,-.005+b*.26,-3.9-rnd(i,6)*1.9,6+rnd(i,7)*4,2+1.6*b);
       back.put(x,-1.7,-2.81-.14*b,10,5.2);
-      if(!coarse||i%2)back.put(x,-.56,2.65+.65*b,3.37+b*1.6,.91+b*.57);
+      if(i%2)back.put(x,-.54,2.65+.65*b,3.47+b*1.6,.81+b*.53);
       if(!(i%2)){
         back.put(x,-.54,9.55+b*.13,7.8,2+b);
         back.put(x,-.33,11.3+b*.28,9,2.4+1.6*b);
@@ -123,7 +123,7 @@ function landscape(scene,W) {
       front.put(x+.41,-1.04,.39+.1*b,9.3,2.96,1,.59);
       front.put(x+b,-.184+.05*Math.sin(2*x)-.1*shop,.69+.02*b,6.52+1.83*b,1.03+rnd(i,4)*.26,1,1);
       front.put(x+.4,-.342+.14*b-.1*shop,1.27+.32*b,6.74+1.8*rnd(i,8),1.54+.34*b,1,.34);
-      front.put(x,-.413+.18*Math.sin(x*1.52),2.15+.34*b+i*.0001,6.72+rnd(i,3)*1.6,2.08+.68*b,1,.035);
+      front.put(x,-.318+.168*Math.sin(x*1.52),2.15+.34*b+i*.0001,6.72+rnd(i,3)*1.6,2.29+.79*b,1,.035);
     }
     for(let i=-13;i<=23;i++) {
       const x=i*19;

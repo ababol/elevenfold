@@ -31,20 +31,20 @@ function arm(rig,side,sign) {
     const up=laugh+point+wipe, reach=pinch+spark+flick;
     shoulder.rotation.z=sign*(.09*laugh-.07*draw);
     apply(shoulder); apply(cloak);
-    const size=.96+.1*stand, rx=.04-1.74*up+.61*reach+.13*pinch-.04*clap+.23*rest-.22*tickle+.24*cock;
+    const size=.96+.1*stand, rx=.04-1.74*up+.61*reach+.13*pinch-.04*clap+.33*rest-.22*tickle+.24*cock;
     const yaw=sign*(.21-.48*up-.146*rest+.48*cock-1.79*clap+.58*roll+.78*spark);
-    const tilt=sign*(.18-.16*rest-.79*laugh-.64*point-.56*wipe-1.76*clap+.29*tickle*sin(t*12)-.17*wipe*sin(t*5)+.51*roll);
+    const tilt=sign*(.18-.16*rest-.79*laugh-.64*point-.83*wipe-1.76*clap+.29*tickle*sin(t*12)-.17*wipe*sin(t*5)+.51*roll);
     palm.rotation.set(rx,yaw,tilt,'ZXY');
     palm.scale.setScalar(size);
     wrist.set(sign*.44,-.26,-1.15).multiplyScalar(size).applyQuaternion(palm.quaternion);
     wrist.x+=x; wrist.y+=y; wrist.z+=z;
     if(left && s.offer){
-      wrist.lerp(base.set(-4.05,s.palmY-.77,-.7),s.offer);
+      wrist.lerp(base.set(-2.89,s.palmY-.83,-.69),s.offer);
       palm.scale.multiplyScalar(1-s.offer);
     }
     palm.position.copy(wrist);
     apply(palm); apply(back);
-    thumb.rotation.set(-.3*up+.1*snap-.16*clap,sign*(-.47*pinch+1.01*snap),sign*(.17*reach-.1*snap));
+    thumb.rotation.set(-.3*up+.1*snap-.16*clap,sign*(-.47*pinch+1.01*snap+.79*wipe),sign*(.17*reach-.1*snap));
     apply(thumb);
     for(let i=0;i<4;i++){
       const d=digits[i], index=i===0;
@@ -52,7 +52,7 @@ function arm(rig,side,sign) {
       // Leave a lane into the cloud between the two middle fingertips.
       const spread=(1.5-i)*rest;
       d.rotation.set(.13-.84*laugh-.45*rest+curl+.32*roll-.88*clap+(index?-.53:.84)*wipe+.05*sin(t*2.7+i)+tickle*.29*sin(t*12+i),
-        sign*(i-1)*.07*(laugh+tickle)-.54*pinch*(index?1:-.12)*(1-snap),sign*(i-1)*.12*laugh+.25*spread);
+        sign*(i-1)*.07*(laugh+tickle)-.54*pinch*(index?1:-.12)*(1-snap),sign*(i-1)*.12*laugh+.2*spread);
       apply(d);
     }
     base.setFromMatrixPosition(shoulder.matrix);
@@ -110,15 +110,15 @@ export function animate(rig) {
     trunk.rotation.set(.01-.091*laugh-.11*hit,-.11+.045*sit,-.09*(1-sit)+.042*shake-.083*pinch+.072*s.cock-.091*s.flick-.05*s.spark+.075*point,'YXZ');
     trunk.scale.set(.99+.12*draw+.14*stand,.93+.07*stand,1+.12*draw);
     apply(trunk);
-    head.position.set(x+2.28*(1-sit)+.85*(sit-stand)-.55*look+1.65*wipe+.42*daze*sin(t*3),6.36+3.94*sit+2.47*stand-2.67*(1-awake)+bend+.33*open-.49*rest,-5.51);
+    head.position.set(x+2.28*(1-sit)+.85*(sit-stand)-.55*look+2.29*wipe+.42*daze*sin(t*3),6.36+3.94*sit+2.47*stand-2.67*(1-awake)+bend+.33*open-.49*rest,-5.51);
     head.scale.setScalar(1.31-.16*sit+.03*stand);
     const lean=-.57*(1-sit)-.21*(sit-stand)-.13*s.spark+.1*s.cock-.12*s.flick-.06;
-    head.rotation.set(.11+.1*sit+.1*draw-.366*laugh+.064*shake-.22*hit-.2*yawn,-.074-.43*look+.14*laugh,
+    head.rotation.set(.11+.1*sit+.1*draw-.366*laugh+.064*shake-.22*hit-.2*yawn,-.074-.43*look+.14*laugh+.16*wipe,
       lean+.06*shake+.18*daze*sin(t*3)+.19*point-.16*roll+.13*wipe,'YXZ');
     apply(head);
     s.face=head.matrix;
     s.lip.set(0,-1.23,2.3).applyMatrix4(head.matrix);
-    s.tear.set(.95,-.14,1.98).applyMatrix4(head.matrix);
+    s.tear.set(-.95,-.14,1.98).applyMatrix4(head.matrix);
     const smile=max(yawn,laugh,.6*draw);
     u.laugh.value=laugh;
     jaw.rotation.x=.21*smile+.06*shake-.05*draw;
@@ -126,9 +126,9 @@ export function animate(rig) {
     jaw.scale.y=1-.21*open;
     apply(jaw);
     mouth.position.set(0,-1.27-.13*laugh,-.02*shake+2.14+.23*laugh);
-    mouth.scale.set(.001+smile*(1-.46*draw)+.43*laugh,.001+smile*1.19+.71*laugh+.25*shake,1);
-    teeth.position.set(0,-1.13+.06*laugh,2.24+.27*laugh);
-    teeth.scale.set(.001+1.12*laugh,.001+.37*laugh,1);
+    mouth.scale.set(.001+smile*(1-.46*draw)+.43*laugh,.001+smile*1.19+.71*laugh+.25*shake,1-.42*laugh);
+    teeth.position.set(0,-1.13+.06*laugh,2.24+.39*laugh);
+    teeth.scale.set(.001+1.12*laugh,.001+.84*laugh,1);
     apply(mouth); apply(teeth);
     for(let i=0;i<2;i++){
       const {eye,iris,lid,beard,sign}=face[i];

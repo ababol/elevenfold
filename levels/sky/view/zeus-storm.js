@@ -107,7 +107,15 @@ export function storm(root,halo) {
       if(w.crackle){
         for(let l=0;l<4;l++)fork(a,y+.59,a+cos(l*1.57+t*5)*.81-w.d*.61,y+.65+sin(l*1.57+t*5)*.64,.36,.065,strength,l+4,8,l%2);
       }else{
-        for(let l=0;l<4;l++)cloud.put(a-w.d*l*.53,y+.64-l*.12,-.19-l*.06,2.07-l*.19,1.98-l*.26,-w.d*t*6+l,.96,.93,1.25);
+        // A rolling white curl separates moving cloud from the lilac road.
+        for(let l=0;l<4;l++)cloud.put(a-w.d*l*.53,y+.69-l*.12,-.19-l*.06,2.24-l*.23,2.16-l*.3,-w.d*t*6+l,.52+l*.15,.66+l*.11,1.26);
+        let u=a,v=y+.71;
+        for(let j=1;j<=16;j++){
+          const f=j/16,theta=f*7.9-t*w.d*5,r=.76*f;
+          const h=a+r*cos(theta),k=y+.71+r*sin(theta);
+          line(u,v,h,k,.12,.044,strength*.76*sin(f*3.14),.36);
+          u=h;v=k;
+        }
       }
     }
     if(b.slammed>0 && (m==='pinch'||m==='clap')){

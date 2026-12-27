@@ -14,7 +14,7 @@ export {openTitle} from './hill-title.js';
 export const INSIDE = true, RIFT_LIGHT = '#8fb4ff', APART = 0.55;
 export const first = loadBase, later = async () => [];
 let thick = {grove: 0, lap: 0}; export const mood = (m, x) => { m.grove *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); thick = m; }; // the town keeps the trees away
-const CANAL = {deep: ['#97c5ce', '#7a7398', '#1d2f58'], sky: ['#bfe0ea', '#f0bfae', '#4a639c'], tint: ['#e4f4f8', '#ffdcc4', '#a4b8e8']}; // the dew by day, dusk and night
+const CANAL = {deep: ['#b0c5c6', '#7a7398', '#1d2f58'], sky: ['#bfe0ea', '#f0bfae', '#4a639c'], tint: ['#fff0e5', '#ffdcc4', '#a4b8e8']}; // the dew by day, dusk and night
 export function createLand(options) {
   const {scene,W,focus,mixed,halo,sky3,camera}=options, prints=tracks(W);
   const pool=Array.from({length:9},()=>({x:0,y:0,z:0,colour:0,strength:0})),lights=[];
