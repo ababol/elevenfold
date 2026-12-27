@@ -53,7 +53,7 @@ export function makeThreshing({scene, halo, W, land, fixed, sun, sky, sky3, scre
   const build = () => {
     if (disc) return; const part = split('l2-disc', 'cogs'); disc = still('l2-disc', 0, {solid: skin()}); cogs = new T.Mesh(part.geometry, skin()); cogs.position.fromArray(part.at); cogs.castShadow = cogs.receiveShadow = true; disc.add(cogs); disc.traverse(o => o.layers.enable(1)); disc.visible = false; scene.add(disc);
     const body = name => { const f = flat(figure(name), M[name].solid); f.root.visible = false; scene.add(f.root); return f; };
-    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
+    roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); { const far = giant.meshes[0].geometry.userData.far; if (far) for (const hull of giant.look.hulls) { far.setAttribute('_sn', giant.meshes[0].geometry.attributes._sn); hull[0].geometry = far; hull[2] = true; } } /* phones: the line round him in fewer triangles; hull[2]: it keeps its own shape (ink.js) */ straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
     change = makeChange(old, roller, giant, straps, eyeLight);
   };
   /* ---------- the storm of straw ---------- */
