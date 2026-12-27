@@ -1,0 +1,11 @@
+**Iris — The Rain Gardens** is ready for review.
+
+[Arrival](pitches/iris/arrive.jpg) · [Gameplay](pitches/iris/play.jpg) · [Zeus](pitches/iris/boss.jpg) · [Pitch](pitches/iris/pitch.json)
+
+All three stills are 1600 × 900. Mean brightness is **149, 155 and 157/255**, respectively. Average saturation is 29%, 29% and 28%.
+
+**Strongest:** the glowing footprints, inverted gardens inside raindrops, and Zeus’s expression.
+**Weakest:** the cloud edges could dissolve more naturally into the canal.
+**Next:** animate the bridge forming, Zeus’s transformation into the eagle, and the final sun rain.
+
+The films and wrath still are reserved for round two.

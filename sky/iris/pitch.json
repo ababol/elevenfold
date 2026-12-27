@@ -1,0 +1,44 @@
+{
+  "id":"iris",
+  "name":"The Rain Gardens",
+  "line":"Sella walks on clouds and shoots bridges of light across the sky.",
+  "place":"It is midmorning above a sea of cloud, with cream at the horizon and clear aqua overhead. The bell trees hold drops of rain, each with a tiny upside-down garden inside.",
+  "liquid":{
+    "what":"Clear rainwater carries slow bands of colour under its surface.",
+    "does":"It mirrors the windows and the sky before spilling from one island to the next."
+  },
+  "twist":"Shoot through a hanging drop. The arrow leaves a rainbow you can walk on for a few seconds, turning any monster it crosses into rain. The drop slowly fills again.",
+  "base":"Shoot through the first drop to clear the air in front of the wall. Run up the bridge and shoot down at the rams, alone or with a friend.",
+  "monsters":[
+    {"name":"Bell Ram","what":"It lowers its brass horns and ploughs through the cloud towards the wall."},
+    {"name":"Rain Moth","what":"It flies above the rams and dives at the archer on the wall."},
+    {"name":"Dew Thief","what":"This little moth drinks from a hanging drop until you chase it away."}
+  ],
+  "boss":{
+    "name":"Zeus, King of Clear Skies",
+    "look":"A smiling old king steps down the clouds with a bolt balanced on his fingers and a cloak of eagle feathers.",
+    "weak":"Shoot through a drop into his sun clasp.",
+    "phases":[
+      {"name":"The king","what":"He rolls a bolt across his palm and draws his shoulder back to throw.","do":"Dodge the throw, then fire twice through the drop at his clasp."},
+      {"name":"The eagle","what":"His cloak opens into wings and his face becomes an eagle’s as he beats the islands apart.","do":"Shoot a bridge across the gap and climb to the drop level with his breast."},
+      {"name":"Sun rain","what":"The feathers burst into rain and the drops form a giant who draws a rainbow bow.","do":"Run under his shot and fire through a drop at the sun in his chest."}
+    ],
+    "end":"He laughs and shrinks to an ordinary eagle on the town mast. The rain stops and the last bridge stays."
+  },
+  "light":[
+    {"name":"Footsteps","what":"Each foot leaves a warm hollow that shines until the cloud rises again."},
+    {"name":"Bell trees","what":"Light hangs under the leaves in small glass bells."},
+    {"name":"Drops","what":"The sun catches the lower rim of each drop and splits into colour when an arrow passes through."},
+    {"name":"Thunder","what":"Blue light travels from inside a single cloud to the king’s open hand."},
+    {"name":"Sun rain","what":"For a moment every drop in the giant holds a little sun."}
+  ],
+  "phone":"Use a coarse cloud mesh near the feet and shaded cards for distant islands. Share one small image across the drops and draw the canal reflection at half size.",
+  "risk":"Two bridges at once could hide the next arrow, so the older bridge should fade as soon as the second one forms.",
+  "colour":["#e0edf0","#20374a","#975035"],
+  "captions":{
+    "arrive":"Each step leaves a pocket of light in the cloud.",
+    "play":"One arrow makes a bridge and turns a moth into rain.",
+    "boss":"The drop bends Sella’s shot towards the sun on his breast.",
+    "wrath":"Zeus rises out of warm rain and draws a bow of light."
+  }
+}
