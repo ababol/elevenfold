@@ -1,11 +1,11 @@
 // Films Sella's evening on the title screen, frame by frame, with the song's clock stepped by hand: the same every time.
 //   node tests/title.js build/01 FROM TO STEP out.jpg [WIDTHxHEIGHT] [x,y,w,h]      seconds after the first key press; the last one crops, in points of the page
-//   node tests/title.js build/01 20 30 0.5 /tmp/a.jpg          node tests/title.js build/01 64 68 0.1 /tmp/b.jpg 390x844          CHROME=1 with a Mac's graphics card, PHONE=1 as a phone draws it, JOINED=1,2,7 the musicians of these levels are free
+//   node tests/title.js build/01 20 30 0.5 /tmp/a.jpg          node tests/title.js build/01 64 68 0.1 /tmp/b.jpg 390x844          CHROME=1 with a Mac's graphics card, PHONE=1 as a phone draws it, JOINED=1,2,7 the musicians of these levels are free, BEST=1 with all the light (without it as on a slow computer)
 'use strict';
 const fs = require('fs'), path = require('path'), {open} = require('./browser.js'), [, , DIR, from, to, step, OUT, size = '1280x720', crop] = process.argv;
 (async () => {
   const {page, bad, close} = await open(path.resolve(DIR), {size, before: `(${() => { window.KEEP = true; window.JOINED = JOIN; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const f = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { if (!window.SKIP) f.apply(this, a); }; } }})()`.replace('JOIN;', JSON.stringify((process.env.JOINED || '').split(',').filter(Boolean).map(Number)) + ';')}), [w, h] = size.split('x').map(Number), c = crop ? crop.split(',').map(Number) : [0, 0, w, h];
-  await page.evaluate(() => { window.CLOCK = 1e6; window.SONG = null; window.menuBeat = () => SONG === null ? null : SONG * 1.5 % 192; menu.mode === 'title' || menu.open('title'); V.quality.set(3); });
+  await page.evaluate(best => { window.CLOCK = 1e6; window.SONG = null; window.menuBeat = () => SONG === null ? null : SONG * 1.5 % 192; menu.mode === 'title' || menu.open('title'); V.quality.set(best ? 0 : 3); }, process.env.BEST === '1');
   // The rules of her evening run 60 times a second; only the pictures that are kept are drawn.
   const run = s => page.evaluate(s => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) { SKIP = i < n - 6; /* the mirror and the shadows are drawn in turns: the last six pictures bring them up to date */ if (SONG !== null) SONG += 1 / 60; CLOCK += 1000 / 60; V.draw3(1 / 60, true); } SKIP = false; }, s);
   await run(0.3); await page.evaluate(() => { SONG = 0; V.titleOn('begin'); }); await run(+from); const pics = [];

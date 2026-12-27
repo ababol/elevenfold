@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), [, , what, A, B, size = '1280x720'] = process.argv, repo = process.env.REPO || path.join(__dirname, 'repo'), {open} = require(repo + '/tests/browser.js');
 const hook = `window.KEEP=true;window.JOINED=[1];window.ORDERS=0;for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const f=WebGL2RenderingContext.prototype[k];WebGL2RenderingContext.prototype[k]=function(...a){if(window.SKIP)return;ORDERS++;f.apply(this,a)}}`;
-const begin = page => page.evaluate(() => { window.CLOCK = 1e6; window.SONG = null; window.menuBeat = () => SONG === null ? null : SONG * 1.5 % 192; menu.mode === 'title' || menu.open('title'); V.quality.set(3); });
+const begin = page => page.evaluate(() => { window.CLOCK = 1e6; window.SONG = null; window.menuBeat = () => SONG === null ? null : SONG * 1.5 % 192; menu.mode === 'title' || menu.open('title'); V.quality.set(0); });
 const run = (page, s) => page.evaluate(s => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) { SKIP = i < n - 6; if (SONG !== null) SONG += 1 / 60; CLOCK += 1000 / 60; V.draw3(1 / 60, true); } SKIP = false; }, s);
 const start = async page => { await begin(page); await run(page, 0.3); await page.evaluate(() => { SONG = 0; V.titleOn('begin'); }); await run(page, 30); };
 const some = (page, n) => page.evaluate(n => { const c = document.getElementById('c'), g = c.getContext('webgl2'), px = new Uint8Array(4), t = [], o = []; for (let i = 0; i < n; i++) { ORDERS = 0; SONG += 1 / 60; CLOCK += 1000 / 60; const s = REAL(); V.draw3(1 / 60, true); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); t.push(REAL() - s); o.push(ORDERS); } return {t, o}; }, n);

@@ -21,7 +21,7 @@ function apart(g, bones) {
 }
 
 export async function alive(c, base, yaw0) {
-  const {T, camera, group, still} = c, el = c.renderer.domElement, shut = new Image(), closed = async (n = 0) => { shut.src = new URL(`./blink.webp${n ? '?again=' + n : ''}`, import.meta.url); try { await shut.decode(); } catch (e) { if (n > 4) throw e; await new Promise(ok => setTimeout(ok, 500 << n)); return closed(n + 1); } }; /* asked for again if it gets lost */ const [things] = await Promise.all([props(T), closed(), c.load(['fire'])]);
+  const {T, camera, group, still} = c, el = c.renderer.domElement, shut = new Image(), closed = async (n = 0) => { shut.src = new URL(`./blink.webp${n ? '?again=' + n : ''}`, import.meta.url); try { await shut.decode(); } catch (e) { if (n > 4) throw e; await new Promise(ok => setTimeout(ok, 500 << n)); return closed(n + 1); } }; /* asked for again if it gets lost */ const [things] = await Promise.all([props(T, c.sella.look.finish), closed(), c.load(['fire'])]);
 
   /* ---------- her face: the same drawing with the irises moved between the lids ---------- */
   const faces = []; c.sella.root.traverse(o => { if (o.isMesh && o.material.name === 'face') faces.push(o.material); });
@@ -84,7 +84,7 @@ export async function alive(c, base, yaw0) {
     vertexShader: 'varying vec2 u;uniform float heat;void main(){u=uv;vec4 o=modelMatrix*vec4(0.,0.,0.,1.);vec3 r=normalize(cross(vec3(0.,1.,0.),cameraPosition-o.xyz));gl_Position=projectionMatrix*viewMatrix*vec4(o.xyz+r*position.x*(.6+.4*heat)*(1.+.1*max(0.,heat-1.))+vec3(0.,(position.y+.45)*(.35+.65*heat),0.),1.);}',
     fragmentShader: `varying vec2 u;uniform float heat,t;float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
       void main(){vec2 p=vec2(u.x*2.-1.,u.y);p.x+=(n(vec2(p.x*1.6,p.y*2.4-t*1.7))-.5)*.75*p.y;p.y/=.5+.3*n(vec2(p.x*2.6+7.,t*.9))+.14*(1.-abs(p.x));float w=.6*sqrt(max(0.,1.-p.y))*smoothstep(-.12,.2,p.y);if(p.y>1.)discard;float e=abs(p.x)/max(w,.001)+.55*(n(vec2(p.x*4.,p.y*3.5-t*2.6))-.5)+p.y*.32;
-        float a=smoothstep(1.,.86,e),b=smoothstep(.72,.6,e),d=smoothstep(.42,.3,e+p.y*.25);vec3 k=mix(mix(vec3(1.25,.3,.05),vec3(1.7,.72,.13),b),vec3(2.,1.5,.65),d);gl_FragColor=vec4(k*a*smoothstep(.0,.12,heat),1.);}`}));
+        float a=smoothstep(1.,.86,e),b=smoothstep(.72,.6,e),d=smoothstep(.42,.3,e+p.y*.25);vec3 k=mix(mix(vec3(1.25,.3,.05),vec3(1.89,.81,.14),b),vec3(2.84,2.18,.87),d);gl_FragColor=vec4(k*a*smoothstep(.0,.12,heat),1.);}`}));
   flames.position.y = 0.06; flames.frustumCulled = false; glow.position.y = 0.62; camp.add(wood, flames); if (own) camp.add(glow); group.add(camp);
 
 
