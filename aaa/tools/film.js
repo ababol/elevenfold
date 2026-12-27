@@ -11,8 +11,8 @@ const TAKES = {
   boss2: {wait: 2, len: 7, at: [[.3, 'ArrowRight', .3], [1.1, 'ArrowRight', .3], [1.8, 'KeyA', 1], [3, 'KeyW', 0], [3.2, 'ArrowRight', .3], [4, 'KeyD', .8], [5, 'KeyW', 0], [5.2, 'ArrowRight', .3], [6, 'ArrowRight', .3]]},
   title: {wait: 0, len: 6, at: []}};
 (async () => {
-  const {page, bad, close} = await open(path.resolve(DIR), {size}); await page.evaluate(() => V.quality.set(0));
-  for (const id of scenes.split(',')) { const take = TAKES[id], dir = path.join(OUT, id), n = take.len * 30; fs.mkdirSync(dir, {recursive: true}); const t0 = Date.now();
+  // A new page for every scene: the clock starts again, and in one page the light of the scene before would stay in the picture.
+  for (const id of scenes.split(',')) { const {page, bad, close} = await open(path.resolve(DIR), {size}); await page.evaluate(() => V.quality.set(0)); const take = TAKES[id], dir = path.join(OUT, id), n = take.len * 30; fs.mkdirSync(dir, {recursive: true}); const t0 = Date.now();
     await page.evaluate(([id, take]) => { window.KEEP = 1; window.CLOCK = 1e6; seed(7); shake = 0; freeze = 0; window.FILM = {i: 0, id, take, down: new Map()}; if (id === 'title') { menu.open('title'); V.draw3(.03, true); return; }
       menu.close(); state = 'ready'; reset(); state = 'play'; devJump(id); views.snap = true; for (let t = 0; t < take.wait; t += STEP) { p.hp = Math.max(p.hp, 3); step(STEP); CLOCK += 1000 / 120; }
       views.snap = true; for (let i = 0; i < 16; i++) { CLOCK += 7.5; V.draw3(.0075, false); } }, [id, take]);
@@ -24,6 +24,6 @@ const TAKES = {
           p.hp = Math.max(p.hp, 3); step(STEP); CLOCK += 1000 / 120; }
         if (!keep) return null; seed(5e5 + i); V.draw3(1 / 30, title); return document.getElementById('c').toDataURL('image/jpeg', .95); }, i % +every === 0);
       if (url) fs.writeFileSync(path.join(dir, String(i).padStart(4, '0') + '.jpg'), Buffer.from(url.split(',')[1], 'base64')); }
-    await page.evaluate(() => { for (const k of FILM.down.keys()) held.delete(k); }); console.log(id, n, 'pictures', ((Date.now() - t0) / 1000).toFixed(0) + ' s'); }
-  console.log(bad.length ? 'ERRORS:\n' + [...new Set(bad)].join('\n').slice(0, 2500) : 'no errors'); await close();
+    await page.evaluate(() => { for (const k of FILM.down.keys()) held.delete(k); }); console.log(id, n, 'pictures', ((Date.now() - t0) / 1000).toFixed(0) + ' s');
+    console.log(bad.length ? 'ERRORS:\n' + [...new Set(bad)].join('\n').slice(0, 2500) : 'no errors'); await close(); }
 })().catch(e => { console.error('FAILED', e.message.slice(0, 2500)); process.exit(1); });

@@ -35,3 +35,8 @@ Build for a private page (at most 512 files): `python3 aaa/tools/pack-mix.py BUI
   (the boss is heavier here than in the table above: another, fuller moment of the fight)
 - Not looked at: the snow garden deep inside under the red moon (Astra saw its entrance only). The pond behind the town is nearly black in the red night.
 - Take every still in a page of its own. In one page the light of the scene before stays, and a red moon stays white.
+
+## Films made again (27 December, after Arnaud's remark about the portal)
+- Arnaud saw weaker shadows on trees and stone in the portal film of the mix. True, but only in the film: all scenes were filmed in one page with the clock set back each time, so the light of the night scenes stayed in the next ones. The mix kept another night than today's game.
+- Now every scene has a page of its own (`aaa/tools/film.js`). Same picture in both games (SSIM, 1 = equal): portal 1.0000, boss 1.0000, flooded garden 0.9994, town 0.998, forest 0.965 (ripples in the water only).
+- In play, night, then night garden, then portal, with the clock running on: 0.9996. The old light does not stay. No code of the game was changed.
