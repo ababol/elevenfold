@@ -1,5 +1,6 @@
 // What only level 2 has in its picture: its land and monsters (Astra's single models), Old Barley and the Great Threshing, the red zones, the canal and the round wall of the castle around it all.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
+import {today,margin} from './field.js';
 import * as T from 'three';
 import {S, X, Y, clamp01, lerp, smooth} from './kit.js';
 import {MAT, have, still as model} from './models.js';
@@ -48,6 +49,16 @@ export function createLevel(o) {
     late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
+      // Preserve the width at torso height. Project, aim and labels share this eye.
+      if(!today && !stage.on && state==='play' && !guide){
+        const rise=smooth(-1,6,margin(eye.px))*(1-smooth(0,.45,eye.close))*(1-eye.far)*(1-eye.globe);
+        if(rise>0){
+          const height=at.high+4.8*rise;
+          at.dist=Math.sqrt(at.dist**2+at.high**2-height**2);
+          at.high=height;
+          at.cy+=.32*rise;
+        }
+      }
       eye.stage = (eye.stage ?? 0) + ((stage.on || stage.after && boss.crumble > 0 ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on || stage.after) eye.sx = X(stage.x);
       return frameChange(boss, {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)}, k);
     },

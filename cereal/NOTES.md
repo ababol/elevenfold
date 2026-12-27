@@ -1,46 +1,34 @@
-# The Threshing Plain · round 7
-Level 02 defaults to the new field. Use `?field=today` for the original. Repaint the atlas and woods with `cereal/make/ears.py` and `woods.py`.
-- Round 7 changes only wheat colour in `levels/02/view/field.js`. The grain reads the existing sun, moon, red light, storm and contact shade. Figure and scene lighting are untouched.
-- Tune `olive` and `coal` for moonlight and red light. The night blend eases in over 0.48–1. Separate gains for the verge and canal bank keep the ears warm against blue water.
-- The arena blends `gold` into `ember` with storm strength. Depth eases over 10–45 m. `blueFloor_` protects dark husks after grading. The phone gains account for thinner coverage and missing contact shade.
-- As before, 1.48 m stands overlap at 8–27 m. Wind moves lean and light together over about 9 m every 4.9 s. Pressure around people falls off at 0.81–1.94 m. Tracks fade over 7.5 s.
+# The Threshing Plain · round 8
+Level 02 defaults to the new field. `?field=today` keeps the original plants, ground, road, canal, background and camera.
+`field.js` shares `crossing` with `world.js` and `level.js`. The two spans are 36–54 m and 187–211 m. The camp and chest approach stay open.
+Fixed roots run from the back rows over the road and buried canal. The transition grows over 3.7 m with jitter. Scaled channel bridges cap the water at both ends.
+The existing level view hook raises the side camera by up to 4.8 m over 7 m, preserving viewing distance. No change to core, C view, guides, controls, figures or rules.
+Farms, tower sites and props use the static clearing texture. Drops, arrows, soldiers, reins and active warnings press local patches. Yearlings part the crop ahead. Heavy bodies press a wider path.
 
-## Wide areas
-Each cell gives light / saturation % / hue ° from mean RGB. Desktop uses `cereal/tools/wide.py` on 2717 × 1251 JPEGs. Phone uses its rectangles scaled to 844 × 390 PNGs. The four control rows compare desktop captures.
-All 11 requested ranges hold at all four settings. See `out/round7-wide.csv` for comparisons to two decimals, including today and the extra left areas.
+## Motion and tuning
+- `tracks` scrolls in whole cells. Desktop stores 64 × 12 m at four cells/m, phone 40 × 12 at three. R loses 34/255 per second, GB hold the two directions of lean, A clears quickly.
+- Each tuft reconstructs a damped spring from contact age. `rock` follows the first brush. `pitch` swings past upright after 3.85–4.58 s at 7.9 rad/s with damping 1.68/s. A full imprint closes by 6.75 s. Running makes a longer print, jumping stops body pressure.
+- The player stamp is 1.04 × 1.66 m in radii. Pace changes pressure and reach. `gait` follows facing at 11/s and adds a foot impulse from distance travelled.
+- `wall` keeps dark stems and a bright fringe 1.54 m behind Sella. The opening leads by 0.53 m. `curl` catches the cloak. The near rim bends under the bow.
+- `burst` spreads a 4.7 m dodge fan or a 2.6 m landing ring. Spray fades by 0.85 s. Up to 48 spinning pieces of straw stay aloft for up to 1.48 s.
+- Phone uses `bunch` for two indexed layers and the arena, one quad per tuft and the same spring equations. Quality trims optional rows. The merged sheet numbering and shared roof fixes remain.
+- The existing `breeze` drives lean and highlights. At low angles it moves the nearest overlapping cards less. No retuning of the accepted light or palette.
 
-| Area | Round 6 desktop | Round 7 desktop | Phone finest | Phone fine | Phone simple |
-|---|---:|---:|---:|---:|---:|
-| red behind arch | 84.0/59.5/9.1 | 73.0/69.7/12.4 | 67.8/70.3/12.1 | 67.5/70.3/12.1 | 68.1/70.2/12.1 |
-| red verge | 77.0/67.2/15.3 | 73.3/78.0/17.4 | 72.9/79.7/18.2 | 72.9/79.6/18.2 | 75.0/78.0/17.6 |
-| night field | 101.7/17.9/56.4 | 98.4/29.2/56.3 | 91.2/29.1/55.4 | 91.3/29.1/55.0 | 92.4/29.1/54.9 |
-| night verge | 94.0/28.4/58.4 | 92.9/32.3/56.7 | 90.2/34.0/53.9 | 90.2/34.0/53.9 | 98.1/33.1/53.5 |
-| night front | 78.5/13.6/163.0 | 65.6/28.1/65.1 | 63.5/25.0/58.7 | 63.6/24.9/58.8 | 65.0/25.3/57.8 |
-| boss2 right far | 138.2/41.2/26.3 | 134.6/57.2/32.0 | 136.3/57.5/32.0 | 136.3/57.5/32.0 | 136.1/57.5/32.0 |
-| boss2 right near | 128.4/65.5/33.6 | 121.8/72.7/35.2 | 120.0/73.4/35.4 | 120.0/73.4/35.4 | 119.3/73.4/35.3 |
-| title right far | 147.2/44.0/32.5 | 143.6/59.3/35.9 | 146.2/59.9/36.0 | 146.2/59.9/36.0 | 146.0/59.9/36.0 |
-| title right near | 136.2/68.6/37.2 | 129.6/75.6/38.4 | 130.5/76.1/38.6 | 130.5/76.1/38.6 | 129.7/76.1/38.6 |
-| boss3 right far | 87.7/53.2/25.0 | 81.2/67.7/31.0 | 83.3/68.3/31.5 | 83.3/68.3/31.5 | 83.3/68.3/31.5 |
-| boss3 right near | 125.4/71.1/36.2 | 119.6/76.7/36.5 | 119.5/77.4/36.7 | 119.5/77.4/36.7 | 121.7/76.5/36.4 |
-| dusk right | 146.1/51.0/29.0 | 146.1/51.0/29.0 | — | — | — |
-| wade far | 168.8/51.8/35.3 | 168.8/51.8/35.3 | — | — | — |
-| wade near | 180.4/55.8/37.3 | 180.4/55.8/37.3 | — | — | — |
-| herd far | 155.5/51.8/36.0 | 155.5/51.8/36.0 | — | — | — |
-
-## Checks and limits
-- Reviewed whole red, night, boss2, title and boss3 pairs against today on desktop and all three simulated phone settings. The red verge follows the warm planks, the canal ears read olive, and the distant gold darkens with the arena.
-- Clipping in the 11 areas, measured on PNG wheat pixels using a separate colour mask, reached 0.00% above 250 and 0.32% below 5. Extra left areas reached 1.63% below 5. See `out/round7-clipping.csv`.
-- Whole rectangles include the arch, rail, mill and water. Empty channels exceed 3% in red arch, red verge, night field and night front. At the phone canal, 22.37% of the rectangle and 0% of the wheat fell below 5.
-- Sella’s central sample matched round 6 pixel for pixel in all five desktop JPEGs. `figures.py` used the existing isolated captures. No fresh isolated render.
-- 512 files. All 400 rule comparisons and four full games matched. The original switch bypasses the grain shader. Tents / herd / boss1 pixels differing by more than 8 vs today were 0.51 / 1.54 / 1.59%, within 0.01 points of the archived round 6 comparison.
-- Desktop calm, sky / field / front means 1.22 / 4.27 / 2.31 → 1.17 / 3.91 / 2.12. Worst hundredth 7.3 / 16.3 / 8.9 → 7.6 / 15.2 / 8.9.
-- Timings retained from round 6. M3 Pro town / wade / herd / portal 13.5 / 12.3 / 12.6 / 15.4 → 11.2 / 9.8 / 10.1 / 13.0 ms.
-- Simulated phone portal, finest / fine / simple, 6 / 6.5 / 5.5 → 5 / 5.5 / 5 ms. Slowed portal exceeded 10% at 12.5 / 12.5 / 11.5 → 15 / 14.5 / 13.5 ms. See `out/round6-phone.csv`. No physical iPhone test.
-
-## Final check of round 7, measured apart from the maker's own runs
-- Rules: 400 comparisons and four full games the same. 512 files. `?field=today` 0.00 % in one run, up to 1.6 % in others, only at moving figures, tracks and reflections.
-- Figures (`tools/figures.js`, `figures.py`): light within 1 % of today's in nine of ten scenes, +2.1 % at herd, saturation within 0.6 points.
-- Wheat in wide areas (`tools/wide.py`): red saturation 70 to 81, night 28 to 32, boss fights 57 to 81.
-- Contrast of figures on the computer: eight of eleven scenes at today's or above. Lower in light at yard (64.5 to 59.0), mown (58.4 to 55.3) and boss2 (60.8 to 57.1). Phone area at tents 85 %, mown 88 %, wade 90 % of today's.
-- Time on the computer 0.9 to 2.6 ms a picture less in ten scenes. Simulated phone, two runs: no clear difference, slowed town 6 to 9 % more, slowed portal between -17 and +15 %. Runs of the same build differ by up to 55 %. Not measured on a real iPhone.
-- Film and pictures: `shots/final/`.
+## Review and measurements
+- `./look.sh strip walk 9 18`, `strip rush 0 4`, `strip meet 0 5` and phone equivalents. 60 fps, six samples/s beside the reference. Reviewed entry, recovery, reversal, dash, landing and charge over more than six passes.
+- Only the walk film slows the pace and removes the escort and raid so the 8 s out, 2 s pause and 8 s return stay visible. The meet film stages two yearlings and a bull. The meet still uses the stock herd.
+- Each new film checks torso projection, forward aim direction and label height on every frame. No physical touch test.
+- Desktop 2332 × 1458 medians in ms, today → now. Walk 11.7 → 9.5, rush 12.8 → 10.6, meet 11.6 → 9.2. Orders 299 → 271, 445 → 416, 307 → 289.
+- Simulated WebKit phone, finest/fine/simple in ms. City 5.5/5/6 → 5/4.5/5.5. Portal 4.5/4/5 → 6/5/4.
+- Slowed city 19.5/18/17.5 → 16/15.5/14.5. Slowed portal 15/15/14.5 → 18/15.5/15. The finest portal is slower despite 145 → 125 calls and 285k → 200k triangles at full speed.
+- The stock phone benchmark covers those two views. No physical iPhone or direct phone crossing timing. Raw results in `out/r8/phone.txt`.
+- `read` compares all figures together. Desktop light/colour, walk 67.1/67.0 → 76.7/77.1, rush 82.3/71.1 → 85.6/74.3, meet 45.1/52.7 → 47.8/55.2.
+- Simulated phone light/colour, walk 23.9/23.3 → 34.9/37.1, rush 79.1/67.4 → 80.2/69.2, meet 60.9/62.0 → 64.9/64.6.
+- Extra meet film samples group changed pixels by nearest projected body horizontally. Overlapping effects can enter these groups. Desktop light at 1 s, Sella 56.7 → 62.6, yearlings 60.4 → 60.7 and 38.0 → 64.6, bull 76.6 → 83.5.
+- At 2.33 s Sella dipped from 58.2 to 54.8 and the bull from 101.3 to 93.1 alongside the calf fragments. Bull colour fell from 94.8 to 81.0.
+- On phone at 0.60 s, Sella 57.3 → 63.6, surviving yearling 46.9 → 60.7, entering bull 74.7 → 68.8. In the crop at 2.33 s the bull rose from 49.8 to 54.7.
+- Figure area falls in several shots. Phone walk 1.03 → 0.40% in this run. The mask varies between runs and includes other figures. The near ears deliberately cover Sella’s legs.
+- `calm` field/front p99, computer 16.3/8.9 → 15.0/5.8, phone 15.9/7.1 → 15.6/6.5. Phone means rose from 3.40/1.87 to 3.70/1.96. An archer crosses during the test.
+- Checked dusk, night, red and boss2 after the lighting merge. Wide hue/saturation, dusk 28°/52%, night field 56°/30%, red arch 12°/70%, boss2 far 36°/59%. Round 7 data remains in `out/round7-wide.csv`.
+- 494 files of 512. All 400 rule comparisons and four full games matched. Switch pixels differing by more than 8 in tents, herd and boss1 were 0.50%, 1.62% and 1.58%.
+- Against the video, the side view keeps Sella smaller to show approaching threats. The horizon is busier. Some bent ears move in visible groups and the furrow breaks up sooner behind overlapping bodies.

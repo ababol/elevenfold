@@ -46,7 +46,7 @@ def work(a):
         n=L[0] if L else 'walk'; at=float(num[0]) if num else 0; sec=min(20,float(num[1])) if len(num)>1 else 12; w='-phone' if phone else ''; d=f'{H}/out/strip{w}'; shutil.rmtree(f'{d}/{n}',ignore_errors=True)
         r=run(['node',T+'/film.js',NEW,d,'844x390' if phone else '1600x736',n,str(sec),'60'],580,**e)
         for f in glob.glob(f'{d}/{n}*-from*.jpg'): os.remove(f)
-        return r+run([PY,T+'/strip.py',f'{d}/{n}',str(at),H+'/ref',f'{d}/{n}'],200)
+        return r+run([PY,T+'/beside.py',f'{d}/{n}',str(at),H+'/ref',f'{d}/{n}'],200)
     if k=='switch':
         L=['tents','herd','boss1']; r=two([lambda:run(['node',T+'/shoot.js',OLD,H+'/out/switch-old','1280x590',','.join(L)],280),lambda:run(['node',T+'/shoot.js',NEW,H+'/out/switch-new','1280x590',','.join(L)],280,FIELD='today')])
         return errors(r)+'\n'+run([PY,'-c',"import sys\nimport numpy as np\nfrom PIL import Image\nfor n in sys.argv[3:]:\n a,b=(np.asarray(Image.open(f'{d}/{n}.png').convert('RGB')).astype(int) for d in sys.argv[1:3]); d=abs(a-b).max(2); print(n,'points that differ by more than 8: %.2f %%'%(100*(d>8).mean()))",H+'/out/switch-old',H+'/out/switch-new',*L],60)

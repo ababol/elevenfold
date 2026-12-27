@@ -1,4 +1,7 @@
 {
+  "walk":   {"id":"grove","x":3840,"wait":0.83,"keys":[[0,"KeyD",1.3]]},
+  "rush":   {"id":"grove","x":3760,"wait":2.21,"keys":[[0,"KeyD",1.2],[0.72,"Space",0],[1.15,"KeyW",0.30]]},
+  "meet":   {"id":"herd","x":805,"wait":2.18,"keys":[[1.9,"ArrowRight",0.25]]},
   "town":   {"id": "day4", "wait": 2},
   "tents":  {"id": "camp", "wait": 2},
   "wade":   {"id": "camp", "x": 710, "wait": 1.9, "keys": [[0, "KeyD", 9]]},
