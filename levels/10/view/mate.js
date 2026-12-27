@@ -56,3 +56,53 @@ export function play(J, b, H) {
   reach(J.armL, J.foreL, J.handL, wrist)
   J.handL.quaternion.multiply(roll)
 }
+
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8)
+  const vec = (x,y,z) => J.chest.position.clone().set(x,y,z)
+  const chest = J.chest, head = J.head
+  chest.position.y -= .044 - .004*breath
+  chest.rotation.set(.239 - .011*breath, -.085, -.05)
+  head.position.y -= .022
+  head.rotation.set(.235, .045, -.112)
+  const lean = chest.quaternion.clone().multiply(head.quaternion)
+  J.train.quaternion.copy(lean).invert()
+  J.train.rotation.x += .30
+  J.train.rotation.z -= .094
+  J.train.rotation.y += .16
+  J.train.scale.y = 1.055
+  J.cello.rotation.set(.02, 0, -.055)
+  const body = J.hips.position.clone().add(chest.position)
+
+  // Fold each elbow around the lap while keeping both grips still.
+  function rest(arm, fore, hand, wrist, pole, grip) {
+    const a = fore.position, c = hand.position
+    const to = wrist.clone().sub(body).sub(arm.position.clone().applyQuaternion(chest.quaternion))
+    const dir = to.clone().normalize()
+    const l = (a.lengthSq() - c.lengthSq() + to.lengthSq())/(2*to.length())
+    const elbow = pole.addScaledVector(dir,-pole.dot(dir)).normalize()
+      .multiplyScalar(Math.sqrt(Math.max(0,a.lengthSq()-l*l))).addScaledVector(dir,l)
+    const lower = to.sub(elbow)
+    const qa = arm.quaternion.clone().setFromUnitVectors(a.clone().normalize(),elbow.normalize())
+    const qb = fore.quaternion.clone().setFromUnitVectors(c.clone().normalize(),lower.normalize())
+    arm.quaternion.copy(chest.quaternion).invert().multiply(qa)
+    fore.quaternion.copy(qa).invert().multiply(qb)
+    hand.quaternion.copy(qb).invert().multiply(grip)
+  }
+  const along = vec(.96384955,-.23473578,.12606805)
+  const normal = vec(-.067684408,.241921896,.967932135)
+  const up = normal.clone().cross(along)
+  const pivot = J.cello.position
+  const onCello = (x,y,z) => vec(-.028,.325,.32).addScaledVector(along,x)
+    .addScaledVector(up,y).addScaledVector(normal,z).sub(pivot).applyQuaternion(J.cello.quaternion).add(pivot)
+
+  const palm = J.cello.quaternion.clone().multiply(J.handL.quaternion.clone().setFromAxisAngle(up,-.15)).multiply(J.handL.quaternion.clone().setFromAxisAngle(normal,.46))
+  rest(J.armL,J.foreL,J.handL,onCello(.132,.689,.143),vec(1,.33,.1),palm)
+  for(let i=0;i<4;i++) J['pad'+i].position.copy(onCello(.021,.669-.023*i,.144-.05936*(.669-.023*i-.343)+.003))
+  J.brace.position.copy(onCello(.11,.67,.06))
+  const outside = vec(-.365,-.798,.475).normalize()
+  const down = J.handR.quaternion.clone().setFromUnitVectors(along,outside)
+  down.premultiply(J.handR.quaternion.clone().setFromAxisAngle(outside,-.16))
+  const wrist = vec(-.463,.638,.113).sub(J.bow.position.clone().applyQuaternion(down))
+  rest(J.armR,J.foreR,J.handR,wrist,vec(-.59,-.57,-.9),down)
+}

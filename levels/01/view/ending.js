@@ -7,7 +7,7 @@ import {change} from './ending/portchange.js';
 import * as SHIP from './ending/zeppelin.js';
 import * as FILM from './ending/film.js';
 import {hum} from './ending/voice.js';
-import {onTheWay} from './ending/crew.js';
+import {onTheWay, GUEST as GUEST3} from './ending/crew.js';
 import {X as metres, S} from './kit.js';
 export const FILES = ['port', 'zeppelin', 'quay'], NEEDED = ['port', 'zeppelin'];
 const V = new T.Vector3(), clamp01 = v => Math.max(0, Math.min(1, v));
@@ -17,7 +17,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   const root = new T.Group(), port = figure('port'), ship = figure('zeppelin'), quay = have('quay') ? figure('quay') : null, hold = new T.Group(); root.visible = false; scene.add(root); root.add(port.root, hold); hold.rotation.order = 'YXZ'; hold.add(ship.root); const shore = new T.Group(); if (quay) { shore.add(quay.root); root.add(shore); shore.visible = false; } for (const m of [...port.meshes, ...ship.meshes, ...(quay?.meshes || [])]) if (m.material.uniforms2?.uArea) m.material.uniforms2.uArea.value = 0; // its flowers keep their own colours in every season
   const rests = f => { const rest = Object.fromEntries(f.joints.map(j => [j.name, {at: [...j.at]}])); return {rest, reset() { for (const n in rest) { const j = f.J[n]; j.position.set(...rest[n].at); j.rotation.set(0, 0, 0); j.scale.setScalar(1); } }}; }, portRest = rests(port), shipRest = rests(ship), quayRest = quay && rests(quay);
   const portLight = PORT3.makeLight?.(T, {shared}), shipAir = SHIP.makeAir?.(T, {shared}), sky = FILM.makeSky?.(T, {shared}); if (portLight) port.root.add(portLight.group); if (shipAir) hold.add(shipAir.group); if (sky) root.add(sky.group);
-  let f = null, at = -1, hid = null, busy = false;
+  let f = null, at = -1, hid = null, busy = false, turned = null;
   const flying = () => state === 'ending' || state === 'won', o = () => ({T, still, aspect: camera.aspect, from: (air?.from ?? 0) * S - root.position.x, dock: SHIP.DOCK, door: SHIP.DOOR, rail: SHIP.RAIL, time: now});
   const film = () => { const t = state === 'won' ? PORT.going + PORT.rest + won3 : ending; if (t !== at || !f) { at = t; f = FILM.going(t, o()); } return f; }; let won3 = 0, wide = false;
   const shipAt = s => { hold.position.set(s.x, s.y, s.z); hold.rotation.set(s.pitch || 0, s.yaw || 0, s.roll || 0); hold.visible = true; shipRest.reset(); SHIP.pose(ship.J, {t: now, power: 0, speed: 0, rudder: 0, climb: 0, door: 0, ropes: 0, ...s, rest: shipRest.rest, still}); ship.lod(0); hold.updateMatrixWorld(true); };
@@ -31,6 +31,12 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   return {
     get film() { return flying(); }, get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
     ship: hold, port: port.root, root, get now() { return f; }, fly() { shipAt({x: hold.position.x, y: hold.position.y, z: hold.position.z, yaw: hold.rotation.y, power: 1, speed: 1}); }, // for close-ups
+    // The musician on the gangway and aboard (rules/port.js: LEVEL.guest): where they are, in the world, or null while they are on the road.
+    guest(m) {
+      if (!gate || m.aboard === undefined) { turned = null; return null; } if (!flying()) root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true);
+      const s = onTheWay({t: m.aboard, x: m.from, aside: GUEST3.aside, guest: true, n: 0}, (gate.x - boss.x) * S, (m.from - boss.x) * S, SHIP.DOOR, SHIP.DOCK), on = s.on === 'ship'; V.set(s.x, s.y, s.z); (on ? hold : root).localToWorld(V); const yaw = (on ? hold.rotation.y : 0) + s.yaw;
+      turned ??= Math.PI / 2; turned += Math.atan2(Math.sin(yaw - turned), Math.cos(yaw - turned)) * 0.15; return {x: V.x, y: V.y, z: V.z, yaw: turned};
+    },
     // The soldiers on the gangway and aboard (rules/port.js: crew). They stay on the ship for the whole flight.
     crew(draw, dt, now) {
       if (!gate || !crew.length) return; if (!flying()) root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true);

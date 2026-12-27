@@ -61,3 +61,52 @@ export function play(J,b,H) {
     }
   }
 }
+
+export function locked(J,b,H) {
+  // A tooth catches twice, then gives way over the rest of eight beats.
+  const t = b/8 - Math.floor(b/8)
+  const ramp = (a,z) => {
+    const u = Math.max(0, Math.min(1, (t-a)/(z-a)))
+    return u*u*(3-2*u)
+  }
+  const catchUp = .003*ramp(.04,.062) + .004*ramp(.15,.17) - .007*ramp(.2,1)
+  const along = J.chest.position.clone().set(cs,0,-sn)
+  const forward = along.clone().set(sn,0,cs)
+  const drop = -.051 + catchUp
+  J.chest.position.y += drop
+  J.chest.quaternion.setFromAxisAngle(along,.26)
+  J.chest.rotateOnAxis(forward,.205)
+  J.head.position.y -= .044
+  J.head.quaternion.copy(J.chest.quaternion).invert()
+  J.head.rotateY(-.33)
+  J.head.rotateX(.21)
+  J.head.rotateZ(-.46)
+
+  // Settle the hands on the unpressed keys. Solve the elbows from
+  // the sagged shoulders while keeping both wrists still.
+  for (const side of ['R','L']) {
+    const right = side==='R'
+    const arm = J['arm'+side], fore = J['fore'+side], hand = J['hand'+side]
+    const upper = fore.position, lower = hand.position
+    const to = arm.position.clone().add(upper).add(lower)
+    // Draw the far wrist off the sharps and fan the two hands inward.
+    to.addScaledVector(along, right ? -.14 : .107)
+    to.addScaledVector(forward, right ? -.021 : -.133)
+    to.y += (right ? -.07065 : -.1195) - drop
+    to.applyQuaternion(J.chest.quaternion.clone().invert()).sub(arm.position)
+    const d = to.length(), axis = to.clone().normalize()
+    const a = (upper.lengthSq()-lower.lengthSq()+d*d)/(2*d)
+    const pole = upper.clone()
+    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    pole.applyAxisAngle(axis, right ? .54 : .214)
+    const elbow = pole.multiplyScalar(Math.sqrt(Math.max(0,upper.lengthSq()-a*a))).addScaledVector(axis,a)
+    arm.quaternion.setFromUnitVectors(upper.clone().normalize(),elbow.clone().normalize())
+    const turn = fore.quaternion.clone().setFromUnitVectors(lower.clone().normalize(),to.sub(elbow).normalize())
+    fore.quaternion.copy(arm.quaternion).invert().multiply(turn)
+    hand.quaternion.copy(J.chest.quaternion).multiply(turn).invert()
+    hand.rotateY(right ? .27 : -.274)
+    hand.rotateOnAxis(along, right ? -.446 : -.383)
+    hand.rotateOnAxis(forward, right ? .017 : -.084)
+    for (const i of [0,1]) J['digit'+side+i].quaternion.setFromAxisAngle(along, right ? -.255 : -.004)
+  }
+}
