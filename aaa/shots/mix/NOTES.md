@@ -1,0 +1,28 @@
+# Level 1: the mix from Arnaud's nine picks (27 December)
+
+Base: main dd5c3f0. Own code: `core/view/*`, `levels/01/view/{areas,world}.js`, five small pictures in `levels/01/tex` (1.27 MB). The title is main's, untouched.
+
+| Scene | Look | Judged at 2880 wide (drawn 2717 x 1251), whole and in pieces |
+| --- | --- | --- |
+| Title | main (musical title) | as main |
+| Town by day, forest, flooded garden, portal, boss | today | as today; different are only the flags with their mirror images and hairline edges of moving shadows and leaves |
+| Dusk, open night | Astra | passes: deep green trees, soft warm light, clear canal |
+| Night garden | Astra | passes: stone rock, calm trees, mushrooms mirrored in the canal |
+| Snow | Astra | passes: quiet blue shadows, warm sky, mirrored ice |
+
+`big/`: pairs today and mix. `film/`: today above, mix below, 1770 x 812 each, drawn as on a computer. `title-people.jpg` and `../../title-people.diff`: optional repair of Sella on main's title (not applied).
+
+Build for a private page (at most 512 files): `python3 aaa/tools/pack-mix.py BUILD/01 NEW/01`, 509 files or fewer.
+
+## Checks
+- Rules and whole games: the same as main. Levels 2 and 5: the same pictures (level 2 differed in 13 pictures in a first run, not in the repeat).
+- Figures against what is behind them, on the phone, before this work > mix: dusk 47.2 > 61.0, night garden 45.1 > 55.7, snow 93.2 > 116.0.
+- Biggest step of light in an evening, main > mix: computer 23.3 > 17.1, phone 28.3 > 23.7.
+- Time for one picture on a simulated phone, main > mix: town 4.5 > 4.5 ms, portal 5.5 > 5, boss 7 > 7. Slowed: town 21 > 21.5, portal 20 > 19.5, boss 28.5 > 30 (one run).
+
+## Not tested, weaker
+- No real iPhone. Slowed town draws 203 instead of 182 orders.
+- Rocks and snow slope keep the corners of their models, as in today's game.
+- Name check of the code was skipped (tool not installed).
+- Seen in the ending, on main too: a pale arch hangs in the sky left of the castle.
+- Main has moved on since (d4145d5: sunset and red moon when the first portal falls). Not in these pictures; joined in the next round.
