@@ -2,10 +2,10 @@
 // THE RULE OF THE FIGHT, in Arnaud's words: "you have very short time to shoot all of them at the same time, but you need 3 arrows, otherwise head grows back ... after a sec". One arrow takes one head off. A head is back TUNE.boss.regrow seconds after it fell. Only when all three are off at the same time has the hydra lost one of its lives (LEVEL.hits).
 // Any head can be shot at any time. But every few seconds the three breathe in: then they hold still, and each lies in another direction of the bow. Part 1: all in a row in front of her. Part 2: in front, diagonally up, straight up. Part 3: left, right, straight up.
 // boss.heads: [{x, y, cut, stun}], the middle of each head in rules px; cut: seconds until it has grown back, 0 while it is there. The picture hangs the necks on these places (view/hydra.js).
-const GOLEM = {top: 104, half: 46, coreX: 0, aim: 60}, HYDRA = {head: 21, bite: 30, high: 128, mid: BOSS_HOME, gap: 200};
+const GOLEM = {top: 104, half: 46, coreX: 0, aim: 60}, HYDRA = {head: 21, bite: 30, high: 128, mid: BOSS_HOME, gap: 200, back: [262, 215, 205]};
 const HOMES = [[96, 60], [118, 112], [58, 148]], WIDE = [[-128, 74], [128, 82], [14, 176]]; // where the heads sway: in front of the body, and in the last part on both sides of it [how far, how high]
 const OPEN = [ // where they hold still while they breathe in, seen from her: [px in front of her, px above her feet]
-  [[66, 21], [106, 21], [146, 21]],
+  [[66, 21], [119, 21], [172, 21]],
   [[112, 21], [96, 114], [0, 138]],
   [[108, 21], [-108, 21], [0, 138]],
 ];
@@ -28,7 +28,7 @@ function arrowMeetsBoss(a) {
   fall(Math.sign(x) || 1); sfx.block(); return true;
 }
 function cutHead(h) {
-  const b = boss, T = TUNE.boss; h.cut = h.long = T.regrow; h.stun = 0; b.cuts = (b.cuts || 0) + 1; b.flash = 0.12; sfx.kill(); hit(0.04, 4); burst(h.x, h.y, ['#bfe9ff', '#fff', '#8fe0b0'], 16, 170); burst(h.x, h.y, ['#7a5b3f', '#4f8f86', '#c98d45'], 12, 140);
+  const b = boss, T = TUNE.boss; h.cut = h.long = T.regrow; h.stun = 0; b.cuts = (b.cuts || 0) + 1; sfx.kill(); hit(0.04, 4); burst(h.x, h.y, ['#bfe9ff', '#fff', '#8fe0b0'], 16, 170); burst(h.x, h.y, ['#7a5b3f', '#4f8f86', '#c98d45'], 12, 140);
   b.bites = b.bites.filter(q => q.h !== h.i || q.done); if (b.mode === 'sweep' && h.i === b.sweeper) { b.mode = 'idle'; b.t = T.gap[2]; b.swept = 0; }
   if (b.heads.every(q => q.cut > 0)) allOff();
 }
@@ -45,12 +45,13 @@ function bossFalls() {
   const x = clamp(b.x, LEFT + 130, WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1}));
   gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 190, y: 120, q: BEST}); dropCoins(x - 170, 130, 12);
 }
+const reared = i => { const b = boss; return b.phase > 2 ? {x: b.x + [-104, 104, 6][i], y: b.y - [138, 146, 186][i]} : {x: b.x + b.face * (34 - i * 52), y: b.y - 146 - i * 20}; }; // wide apart, so that one can count who will bite
 // Where each head wants to be now, and how fast it goes there (per second).
 function headGoal(h) {
   const b = boss, i = h.i, f = b.face, sway = Math.sin(now * 1.7 + i * 2.1) * 9, nod = Math.sin(now * 2.3 + i * 1.3) * 8, home = b.phase > 2 ? {x: b.x + WIDE[i][0], y: b.y - WIDE[i][1]} : {x: b.x + f * HOMES[i][0], y: b.y - HOMES[i][1] - (b.phase - 1) * 14};
   if (b.mode === 'stoop' || b.breathing) { const o = b.open, [dx, up] = OPEN[b.phase - 1][i]; return {x: o.x + o.side * dx, y: o.y - up, fast: 7}; }
-  if (b.mode === 'biteWarn' && i < b.bites.length) return {x: b.x + f * (24 - i * 22), y: b.y - 146 - i * 14, fast: 6}; // reared far back: this one will bite
-  if (b.mode === 'bite') { const q = b.bites.find(q => q.h === i); if (q) return q.at > 0 ? {x: q.x - (Math.sign(q.x - b.x) || f) * 70, y: b.y - 150, fast: 9} : {x: q.x, y: b.y - 15, fast: h.stun > 0 || q.at > -0.34 ? 21 : 5}; }
+  if (b.mode === 'biteWarn' && i < b.bites.length) return {...reared(i), fast: 6}; // reared far back: this one will bite
+  if (b.mode === 'bite') { const q = b.bites.find(q => q.h === i); if (q && q.at > 0.2) return {...reared(i), fast: 7}; if (q && q.at > 0) return {x: q.x - (Math.sign(q.x - b.x) || f) * 46, y: b.y - 128, fast: 12}; if (q && (h.stun > 0 || q.at > -0.3)) return {x: q.x, y: b.y - 15, fast: 21}; if (q) return {...reared(i), y: b.y - 120 - i * 14, fast: 7}; }
   if (b.mode === 'beatWarn') return {x: b.x - f * (10 + i * 16) , y: b.y - 96 - i * 26, fast: 5}; // all three drawn back, cheeks full
   if (b.slammed > 0) return {x: b.x + f * (118 + i * 6), y: b.y - 26 - i * 24, fast: 17};
   if (b.mode === 'rainWarn') return {x: b.x + (i - 1) * 44, y: b.y - 158 - (i === 1 ? 22 : 0), fast: 5}; // mouths to the sky
@@ -109,7 +110,7 @@ function stepBoss(dt) {
       else { b.mode = 'beatWarn'; b.t = T.beatWarn; } } }
   else if (b.mode === 'hopWarn') { if (b.t <= 0) { b.mode = 'hop'; b.t = T.hop; b.from = b.x; } }
   else if (b.mode === 'hop') { const k = clamp(1 - b.t / T.hop, 0, 1); b.x = b.from + (b.to - b.from) * k * k * (3 - 2 * k); b.y = GROUND_Y - Math.sin(k * Math.PI) * 96; if (b.t <= 0) { b.x = b.to; b.y = GROUND_Y; look(); gustAlong(true); landed(); b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
-  else if (b.mode === 'stoop') { const o = b.open; walk(p.x + o.side * HYDRA.gap, 190); if (b.t > 0.22) { o.x = p.x; o.y = p.ground ? p.y : Math.min(GROUND_Y, o.y); } look(); if (b.t <= 0) { b.mode = 'breathe'; b.t = b.long; b.breathing = true; b.shut = 0; } }
+  else if (b.mode === 'stoop') { const o = b.open; walk(p.x + o.side * HYDRA.back[b.phase - 1], 210); if (b.t > 0.22) { o.x = p.x; o.y = p.ground ? p.y : Math.min(GROUND_Y, o.y); } look(); if (b.t <= 0) { b.mode = 'breathe'; b.t = b.long; b.breathing = true; b.shut = 0; } }
   else if (b.mode === 'breathe') { if (b.t <= 0) { b.breathing = false; b.shut = 1; b.mode = 'beatWarn'; b.t = T.beatWarn; b.full = true; } } // what it drew in comes out again
   else if (b.mode === 'biteWarn') { look(); if (b.t <= 0) { b.mode = 'bite'; b.t = 0.16 + b.phase * T.biteEvery + 0.5; } }
   else if (b.mode === 'bite') { stepBites(dt); const held = Math.max(...b.heads.map(h => h.stun)); if (held > 0) b.t = Math.max(b.t, held); if (b.t <= 0) { b.mode = 'idle'; b.bites = []; b.t = T.gap[b.phase - 1]; } }
