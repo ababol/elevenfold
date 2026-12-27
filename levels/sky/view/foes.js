@@ -2,13 +2,40 @@
 import {figure, M, load} from './models.js';
 import {flat} from './flat.js';
 import {leg, step, kick} from './foe-gait.js';
+import {X, Y} from './kit.js';
+import {views} from './view.js';
 const {sin, cos, PI, min, max, abs, exp} = Math, TAU = 2*PI;
 const clamp = x => max(0,min(1,x)), soft = x => { x = clamp(x); return x*x*(3-2*x); };
 export const STRIDE = {lamb: 1.12, ram: 1.58, kid: 1.07, brass: 1.28};
 export const file = kind => '../flock/' + kind;
+const lambSize = 1.18;
+// The arrow's origin is its tip. Put the beak one hand below it on the shaft.
+const gripLift = size => 2.2-.12*cos(.5)-.71*size;
+
+// hud.js projects the top of the hit box plus nine pixels. Match only those
+// anchors and keep the bar clear of the fleece or the whole wing stroke.
+function flockBars(project) {
+  return (x,y,z=0) => {
+    for (let i=0;i<mobs.length;i++) {
+      const m = mobs[i];
+      if (x !== X(m.x) || z !== (m.lane || 0) || (m.kind !== 'lamb' && m.kind !== 'finch')) continue;
+      const size = m.tough ? 1.1 : 1, h = MOBS[m.kind].h*size;
+      if (y !== Y(m.y-h-9)) continue;
+      if (m.kind === 'lamb') {
+        // The tough collar has two points above the wool.
+        const height = m.tough || m.thrown > 0 ? 1.28 : 1.15;
+        return project(x,Y(m.y-9)+height*lambSize*size,z);
+      }
+      const top = Y(m.y-9)+1.78*size;
+      return m.holds ? project(x,top+gripLift(size),0) : project(x,top,z);
+    }
+    return project(x,y,z);
+  };
+}
 export async function loadBeasts() {
   const names = Object.keys(FOES).map(file);
   await load(names);
+  views.project = flockBars(views.project);
   return names;
 }
 export function foe(kind, tough) {
@@ -39,15 +66,14 @@ function bird(J, m, s, f) {
   J.bell.rotation.x = .26*flap;
   if (grip) {
     const size = f.tough.value ? 1.1 : 1;
-    // The arrow's origin is its tip. Put the beak one hand below it on the shaft.
-    J.body.position.y += (2.2-.12*cos(.5))/size-.71;
+    J.body.position.y += gripLift(size)/size;
     J.body.position.z += (.65-.12*sin(.5))/size-.717;
     J.body.position.x -= (m.face || 1)*f.root.position.z/size;
   }
 }
 function sheep(J, m, s, f) {
   const lamb = f.kind === 'lamb', kid = f.kind === 'kid', ram = f.kind === 'ram', brass = f.kind === 'brass';
-  const o = f.life, h = o.height, t = s.time, scale = f.tough.value ? 1.1 : 1;
+  const o = f.life, h = o.height, t = s.time, scale = (f.tough.value ? 1.1 : 1)*(lamb ? lambSize : 1);
   const charge = ram && s.act, go = charge ? 1 : o.go;
   const stride = charge ? 3.18 : STRIDE[f.kind], phase = s.run/(stride*scale), w = phase*TAU;
   const warn = s.warn ? soft(1-m.t/MOBS[f.kind].warn) : 0;
@@ -142,6 +168,7 @@ function sheep(J, m, s, f) {
   J.tail.rotation.x = .28*sin(t*9+w)+.2*o.bob;
   J.bell.rotation.x = -.3*go*sin(w)+.27*sin(t*6)-nod;
   J.base.scale.set(1+squash*.35,1-squash,1+squash*.44);
+  if (lamb) J.base.scale.multiplyScalar(lambSize);
   J.fleece.scale.y = 1+.028*rest-.076*go*sin(2*w)-.06*o.bob;
   face(J,thrown || bare,open,t+(m.spawnX || 0)*.017);
   for(let i=0;i<4;i++) {

@@ -67,6 +67,12 @@ export function storm(root,halo) {
     }
     for(let i=0;i<8;i++)line(x,y,x+cos(i*.44)*.81,y+.11+sin(i*.44)*rnd(i),.22,.034,power);
   }
+  const start=new T.Vector3(),end=new T.Vector3();
+  function arc(face,side,x,y,a,b,w,power,seed,warm=0){
+    start.set(side*x,y,2.24).applyMatrix4(face);
+    end.set(side*a,b,2.24).applyMatrix4(face);
+    fork(start.x,start.y,end.x,end.y,max(start.z,end.z)+.49,w,power,side*seed,9,warm);
+  }
   return (b,s,t,cloud,lod,quiet)=>{
     count=0;limit=lod===0?4000:lod===1?2192:1456;
     light.visible=false;
@@ -115,12 +121,13 @@ export function storm(root,halo) {
       const {x,y}=s.finger,d=s.point*3.1-s.spark*.86;
       fork(x,y,x-1.06,y+d,.19,.047,strength*max(s.point,s.spark),7,13);
     }
-    if(s.wind>.1 || s.laugh>.15){
-      const power=strength*max(s.wind,s.laugh)*(.45+.12*sin(7*t));
+    const charge=max(s.wind,s.laugh,.58*s.stand);
+    if(charge>.05){
       for(let i=-1;i<=1;i+=2){
-        const x=-1.52+i*2.7,y=heightOffset(s)+4.48;
-        fork(x,y,x+i*1.72,y+1.68,-1.34,.029,power,i*19,14);
-        fork(x+i*.82,y+.87,x+i*2.5,y+.68,-1.34,.021,power,i*8,9,1);
+        const power=strength*charge*(.46+.23*sin(5*s.time+i));
+        arc(s.face,i,.89,.86,2.13,1.08,.04,power,5,1);
+        arc(s.face,i,1.51,-1.68,3.16,-2.36,.046,power,19);
+        arc(s.face,i,2.26,-1.97,2.77,-2.72,.028,power,8,1);
       }
     }
     if(s.inhale>0)for(let i=0;i<34;i++){

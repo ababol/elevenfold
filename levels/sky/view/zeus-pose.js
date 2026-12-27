@@ -31,9 +31,9 @@ function arm(rig,side,sign) {
     const up=laugh+point+wipe, reach=pinch+spark+flick;
     shoulder.rotation.z=sign*(.09*laugh-.07*draw);
     apply(shoulder); apply(cloak);
-    const size=.96+.1*stand, rx=.04-1.74*up+.61*reach+.13*pinch-.04*clap+.28*rest-.22*tickle+.24*cock;
-    const yaw=sign*(.21-.48*up-1.54*rest+.48*cock-1.79*clap+.58*roll+.78*spark);
-    const tilt=sign*(.18+.12*rest-.79*laugh-.64*point-.29*wipe-1.76*clap+.29*tickle*sin(t*12)-.17*wipe*sin(t*5)+.51*roll);
+    const size=.96+.1*stand, rx=.04-1.74*up+.61*reach+.13*pinch-.04*clap+.23*rest-.22*tickle+.24*cock;
+    const yaw=sign*(.21-.48*up-.146*rest+.48*cock-1.79*clap+.58*roll+.78*spark);
+    const tilt=sign*(.18-.16*rest-.79*laugh-.64*point-.56*wipe-1.76*clap+.29*tickle*sin(t*12)-.17*wipe*sin(t*5)+.51*roll);
     palm.rotation.set(rx,yaw,tilt,'ZXY');
     palm.scale.setScalar(size);
     wrist.set(sign*.44,-.26,-1.15).multiplyScalar(size).applyQuaternion(palm.quaternion);
@@ -49,8 +49,10 @@ function arm(rig,side,sign) {
     for(let i=0;i<4;i++){
       const d=digits[i], index=i===0;
       const curl=(index?-.66*point-.38*spark-.69*pinch-.98*flick+.42*snap+1.23*cock:1.04*point+1.24*reach+.33*cock);
-      d.rotation.set(.13-.84*laugh-.76*rest+curl+.32*roll-.88*clap+.05*sin(t*2.7+i)+tickle*.29*sin(t*12+i),
-        sign*(i-1)*.07*(laugh+tickle)-.54*pinch*(index?1:-.12)*(1-snap),sign*(i-1)*.12*laugh);
+      // Leave a lane into the cloud between the two middle fingertips.
+      const spread=(1.5-i)*rest;
+      d.rotation.set(.13-.84*laugh-.45*rest+curl+.32*roll-.88*clap+(index?-.53:.84)*wipe+.05*sin(t*2.7+i)+tickle*.29*sin(t*12+i),
+        sign*(i-1)*.07*(laugh+tickle)-.54*pinch*(index?1:-.12)*(1-snap),sign*(i-1)*.12*laugh+.25*spread);
       apply(d);
     }
     base.setFromMatrixPosition(shoulder.matrix);
@@ -108,34 +110,42 @@ export function animate(rig) {
     trunk.rotation.set(.01-.091*laugh-.11*hit,-.11+.045*sit,-.09*(1-sit)+.042*shake-.083*pinch+.072*s.cock-.091*s.flick-.05*s.spark+.075*point,'YXZ');
     trunk.scale.set(.99+.12*draw+.14*stand,.93+.07*stand,1+.12*draw);
     apply(trunk);
-    head.position.set(x+2.28*(1-sit)+.85*(sit-stand)-.55*look+.64*wipe+.42*daze*sin(t*3),6.36+3.94*sit+2.47*stand-2.67*(1-awake)+bend+.33*open-.49*rest,-5.51);
+    head.position.set(x+2.28*(1-sit)+.85*(sit-stand)-.55*look+1.65*wipe+.42*daze*sin(t*3),6.36+3.94*sit+2.47*stand-2.67*(1-awake)+bend+.33*open-.49*rest,-5.51);
     head.scale.setScalar(1.31-.16*sit+.03*stand);
     const lean=-.57*(1-sit)-.21*(sit-stand)-.13*s.spark+.1*s.cock-.12*s.flick-.06;
-    head.rotation.set(.11+.1*sit+.1*draw-.46*laugh+.054*shake-.22*hit-.2*yawn,-.074-.43*look+.14*laugh,
+    head.rotation.set(.11+.1*sit+.1*draw-.366*laugh+.064*shake-.22*hit-.2*yawn,-.074-.43*look+.14*laugh,
       lean+.06*shake+.18*daze*sin(t*3)+.19*point-.16*roll+.13*wipe,'YXZ');
     apply(head);
+    s.face=head.matrix;
     s.lip.set(0,-1.23,2.3).applyMatrix4(head.matrix);
     s.tear.set(.95,-.14,1.98).applyMatrix4(head.matrix);
     const smile=max(yawn,laugh,.6*draw);
+    u.laugh.value=laugh;
     jaw.rotation.x=.21*smile+.06*shake-.05*draw;
-    jaw.position.y=-1.15-.45*smile-.07*shake;
+    jaw.position.y=-1.15-.45*smile-.35*laugh-.07*shake;
     jaw.scale.y=1-.21*open;
     apply(jaw);
-    mouth.scale.set(.001+smile*(1-.46*draw),.001+smile*1.19+.13*shake,1);
-    teeth.scale.set(.001+.78*laugh,.001+.31*laugh,1);
+    mouth.position.set(0,-1.27-.13*laugh,-.02*shake+2.14+.23*laugh);
+    mouth.scale.set(.001+smile*(1-.46*draw)+.43*laugh,.001+smile*1.19+.71*laugh+.25*shake,1);
+    teeth.position.set(0,-1.13+.06*laugh,2.24+.27*laugh);
+    teeth.scale.set(.001+1.12*laugh,.001+.37*laugh,1);
     apply(mouth); apply(teeth);
     for(let i=0;i<2;i++){
       const {eye,iris,lid,beard,sign}=face[i];
       const blink=1-smooth(.974,1,sin(t*1.76));
-      const wide=(i?awake:awake*sit)*blink*(1-1.04*laugh-.77*yawn)*(1-.68*hit);
+      const wide=(i?awake:awake*sit)*lerp(blink,1,laugh)*(1-.27*laugh-.77*yawn)*(1-.68*hit);
       eye.scale.setScalar(smooth(.03,.24,wide));
       eye.scale.y=max(.001,wide);
+      eye.position.y=.13+.067*laugh;
+      eye.position.z=1.69+.11*laugh;
+      eye.scale.x*=1+.17*laugh;
+      iris.position.z=eye.position.z;
       iris.scale.x=iris.scale.z=eye.scale.x;
       iris.scale.y=eye.scale.y;
       iris.position.x=sign*.84-.062-.147*look+.12*daze*sin(t*5);
-      iris.position.y=.13-wide*(.048+.025*sit-.08*daze*cos(t*5));
+      iris.position.y=eye.position.y-wide*(.048+.025*sit-.08*daze*cos(t*5));
       lid.scale.setScalar(1-smooth(.05,.4,wide));
-      beard.rotation.z=sign*(.05*sin(t*1.7+i)+.39*open+.17*laugh);
+      beard.rotation.z=sign*(.05*sin(t*1.7+i)+.39*open+.34*laugh);
       apply(eye);apply(iris);apply(lid);apply(beard);
     }
     const e=sunAt();
@@ -151,7 +161,7 @@ export function animate(rig) {
     const lx=X(b.hand.x-b.x),ly=Y(b.hand.y);
     s.offer=fallen?smooth(2.85,4.52,age):0;
     s.palmY=fallen?handAt(gate.x)*S+rise:0;
-    left(s,lx,ly-3.4*(1-awake),-3.54+.54*pinch+1.36*wipe+2.55*s.clap,t);
+    left(s,lx,ly-3.4*(1-awake),-3.54+.45*rest+.54*pinch+1.36*wipe+2.55*s.clap,t);
     s.finger.set(.5,-1.92,1.2).applyMatrix4(j.digitL0.matrix);
     const meet=m==='clap'?1:m==='clapWarn'?smooth(.72,1,k):0;
     const rx=lerp(7.43+2*sit+stand+1.3*laugh-1.26*draw,lerp(3,-1.63,meet),s.clap);

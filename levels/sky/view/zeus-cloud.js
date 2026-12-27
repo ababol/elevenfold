@@ -123,43 +123,6 @@ function mantle(root,wool) {
     time.value=t;
   };
 }
-// The little orchards on his shoulders rise out of the cape with him.
-function orchard(root) {
-  const shape=new T.BufferGeometry(), vertices=[], index=[];
-  function limb(x,y,r,a,b,d){
-    const i=vertices.length/3;
-    vertices.push(x-r,y,0,x+r,y,0,a-d,b,0,a+d,b,0);
-    index.push(i,i+1,i+2,i+1,i+3,i+2);
-  }
-  limb(0,0,.38,-.16,1.3,.19);
-  limb(-.16,1.22,.19,.28,2.52,.11);
-  for(const sign of [-1,1]){
-    limb(-.1,1.04,.22,sign*1.14,1.72,.085);
-    limb(sign*1.14,1.69,.097,sign*1.66,2.79,.047);
-    limb(sign*.8,1.51,.1,sign*.91,2.46,.06);
-  }
-  shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  shape.setIndex(index);
-  const wood=new T.InstancedMesh(shape,new T.MeshBasicMaterial({color:'#984d61'}),2);
-  const transform=new T.Matrix4();
-  wood.frustumCulled=false;
-  root.add(wood);
-  return (put,t,crest,stand)=>{
-    wood.visible=stand>.01;
-    if(!wood.visible)return;
-    for(let i=0;i<2;i++){
-      const side=i*2-1,x=-1.24+side*7.56, y=crest+.21, scale=stand*(.94+.08*i);
-      wood.setMatrixAt(i,transform.makeScale(scale,scale,1).setPosition(x,y,-10.04));
-      for(let j=0;j<7;j++){
-        const a=j*2.39,dx=1.79*Math.cos(a);
-        put(x+scale*dx,y+(2.57+.56*Math.sin(a)-.11*dx*dx)*scale,-9.84+j*.043,
-          (3.44+.49*Math.cos(a*2))*scale,(2.57+.68*Math.sin(a))*scale,
-          .32*Math.cos(a)+.11*Math.sin(t+a),1.52,.48,.69);
-      }
-    }
-    wood.instanceMatrix.needsUpdate=true;
-  };
-}
 export function banks(root) {
   const wool=fleece(), R=rnd(411), geo=new T.PlaneGeometry(), tint=new T.Color(), stamp=new T.Object3D();
   const mesh=new T.InstancedMesh(geo,new T.ShaderMaterial({
@@ -191,7 +154,7 @@ export function banks(root) {
   mesh.frustumCulled=false;
   mesh.setColorAt(0,tint);
   root.add(mesh);
-  const trees=orchard(root), fall=mantle(root,wool), locks=[], v=new T.Vector3(), {sin,cos}=Math;
+  const fall=mantle(root,wool), locks=[], v=new T.Vector3(), {sin,cos}=Math;
   for(const side of [-1,1]) for(let i=0;i<32;i++){
     const a=R(), x=side*(i<13?2.29+1.19*a:.51+2.01*a);
     const y=i<13?-1.65+R()*3.32:i<25?-2.07-R()*1.23:2.33+.54*R()-.08*x*x;
@@ -212,8 +175,10 @@ export function banks(root) {
     n=0;
     for(let i=0;i<locks.length;i++){
       const q=locks[i], wag=.09*sin(t*1.6+i);
-      v.set(q.x,q.y+wag,q.z).applyMatrix4(head.matrix);
-      const w=q.w*head.scale.x;
+      const cheek=Math.abs(q.x)>2 && q.y>-1.9;
+      const sweep=cheek ? .39 : .24;
+      v.set(q.x+Math.sign(q.x)*sweep*s.laugh,q.y+wag+(cheek ? .09:-.28)*s.laugh,q.z).applyMatrix4(head.matrix);
+      const w=q.w*head.scale.x*(1-.18*s.laugh);
       put(v.x,v.y,v.z,w,w*q.h,q.a*1.27+head.rotation.z*.69);
     }
     // A curl on either side of the amber centre draws back at the opening.
@@ -231,7 +196,6 @@ export function banks(root) {
     put(-1.24,.29,-2.14,12.7,3.54+.28*stand,.023);
     const crest=.6+sit*4.3+stand*7.33+1.68*wind;
     fall(t,crest,lod);
-    trees(put,t,crest,stand);
     for(let i=-1;i<=1;i+=2){
       for(let j=0;j<6;j++){
         const f=j<3 ? .05*j:.68+(j-3)*.13;

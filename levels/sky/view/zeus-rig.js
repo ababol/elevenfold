@@ -20,21 +20,37 @@ export function rig(root, models, wool) {
     bones.push(b);
     matrices.push(new T.Matrix4());
   }
-  const u = {pose:{value:matrices}, wool:{value:wool}, sun:{value:new T.Vector4()}, sleep:{value:0}, flash:{value:0}};
+  const u = {pose:{value:matrices}, wool:{value:wool}, sun:{value:new T.Vector4()}, sleep:{value:0}, laugh:{value:0}, flash:{value:0}};
   const mesh = new T.Mesh(parts[0].solid[0], new T.ShaderMaterial({
     uniforms:u, vertexColors:true,
     vertexShader:`
     uniform mat4 pose[${bones.length}];
+    uniform float laugh;
     attribute vec2 _kj;
     varying vec3 vC,vP,vN,rest,eye;
     varying float kind;
     void main(){
       mat4 m=pose[int(_kj.y+.5)];
-      vP=(m*vec4(position,1.)).xyz;
+      vec3 point=position;
+      // Lift the cheek pads and the ends of the moustache together.
+      if(int(_kj.y+.5)==${bones.indexOf(joints.neck)}){
+        float x=abs(point.x), front=smoothstep(.95,1.74,point.z);
+        float cheek=front*smoothstep(.27,.96,x)*(1.-smoothstep(1.48,2.,x))
+                   *(1.-smoothstep(.19,.8,abs(point.y+.47)))*laugh;
+        point.y+=.21*cheek;
+        point.z+=.13*cheek;
+        point.x+=sign(point.x)*(.13*cheek+smoothstep(1.44,2.44,x)*.26*laugh);
+        point.y+=smoothstep(.36,.79,point.y)*front*.09*laugh;
+      }
+      vP=(m*vec4(point,1.)).xyz;
       mat3 axes=mat3(m);
       vec3 scale=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
       vN=normalize(axes*(normal/max(scale,vec3(.00001))));
       eye=cameraPosition-(modelMatrix*vec4(vP,1.)).xyz; vC=color; kind=_kj.x; rest=position;
+      if(int(_kj.y+.5)==${bones.indexOf(joints.laugh)}){
+        float tongue=1.-smoothstep(.31,.53,length(vec2(position.x,2.65*(position.y+1.69))));
+        vC+=laugh*tongue*vec3(.49,.048,.061);
+      }
       gl_Position=projectionMatrix*modelViewMatrix*vec4(vP,1.);
     }`,
     fragmentShader:`

@@ -11,3 +11,9 @@
 - See out/shots-day1-2_20_39_58_74.jpg and its -phone version for the sun. land.js sets the low arc on the shared sky and follows the original red moon transition.
 - Tall sails and ledges can briefly cross the disc. Phone backdrop strips can lag the clock after a developer time jump.
 - The closest clouds show some stretched shading and thin cutout edges. Distant mills and treetops are simpler than the pitch.
+- In out/shots-title_mills_hill-3-phone.jpg distant roofs still appear doubled in the mills view. Check this in motion on device.
+- Workshop cost before final cloud, foliage and mill polish, including the shared game with placeholder Zeus and foes, missing models/elite.glb.
+- Into part 2 the before, change and after medians were 7.6, 5.9 and 6.0 ms. Into part 3 they were 6.3, 5.6 and 5.2 ms. Worst 11.8 ms.
+- The same samples had medians of 319–398 draws, 588k–639k triangles and 2.2–3.1 ms in game code.
+- At the first roar 2.39 s, ShaderMaterial and cloth compiled late. Land shaders now have names to help identify the source.
+- The workshop timed out on the final cost rerun. Recheck after merging the other jobs. Physical iPhone 60 fps remains unverified.
