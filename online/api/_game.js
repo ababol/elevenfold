@@ -3,7 +3,7 @@
 //   {do: 'load', key, level}                 -> {text, mail}: the saved game, or null; whether links can be emailed
 //   {do: 'save', key, level, text}           -> {saved: true}, {newer: text}: another device was later, or {lost: true}: this game has ended in death somewhere
 //   {do: 'mail', key, to, path}              -> {sent: true}: the player's link, to one address. The address is used once and never kept, only a name for it that changes every day, to count
-//   {do: 'score', key, journey, name, kills} -> {id, counted, why}
+//   {do: 'score', key, journey, name, kills, device} -> {id, counted, why}: device is 'desktop', 'mobile' or 'tablet'; anything else is kept as unknown
 //   {do: 'board'}                            -> {rows}: fewest deaths, then fewest days, then the fastest time (Arnaud, 2026-12-26)
 import {createHash} from 'node:crypto';
 const LEVELS = 12, BIG = 300000, NEW_A_DAY = 60, SAVES_A_DAY = 20000, TOP = 200, MAILS = {player: 5, who: 10, address: 3, all: 90}; // emails a day; Resend sends 100 a day for free
@@ -12,10 +12,11 @@ const TABLES = [
   `create table if not exists saves (player bigint not null references players on delete cascade, level smallint not null, at bigint not null, over boolean not null, text text not null, primary key (player, level))`,
   `create table if not exists ended (player bigint not null references players on delete cascade, game text not null, at timestamptz not null default now(), primary key (player, game))`,
   `create table if not exists journeys (player bigint not null references players on delete cascade, id text not null, began_in smallint not null, deaths int not null, days int not null, time int not null, levels int not null default 0, began timestamptz not null default now(), name text, kills int, done timestamptz, primary key (player, id))`,
+  `alter table journeys add column if not exists device text`,
   `create index if not exists journeys_board on journeys (deaths, days, time) where done is not null`,
   `create table if not exists asked (who text not null, day date not null default current_date, what text not null, n int not null default 1, primary key (who, day, what))`,
 ];
-const whole = (v, most) => Number.isInteger(v) && v >= 0 && v <= most, word = v => typeof v === 'string' && /^\w{1,40}$/.test(v), no = (status, error) => ({status, error});
+const DEVICES = ['desktop', 'mobile', 'tablet'], whole = (v, most) => Number.isInteger(v) && v >= 0 && v <= most, word = v => typeof v === 'string' && /^\w{1,40}$/.test(v), no = (status, error) => ({status, error});
 export const nameOf = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 export function createGame(query, mail = null) {
@@ -50,13 +51,13 @@ export function createGame(query, mail = null) {
       await mail({to, link: `${site}${path}#resume-${key}`}); return {sent: true};
     },
     // A made up score doesn't get far: the numbers are the ones this service has seen grow while the game was saved, in every level, and nobody can have played longer than the time that has gone by.
-    async score({key, journey, name, kills}) {
+    async score({key, journey, name, kills, device}) {
       name = nameOf(name); if (!word(journey) || !name || !whole(kills, 1e7)) return no(400, 'not a score'); const player = await find(key); if (!player) return no(404, 'unknown player');
       const [j] = await query(`select *, extract(epoch from now() - began)::float8 as gone from journeys where player = $1 and id = $2`, [player, journey]); if (!j) return no(404, 'unknown journey'); if (j.done) return {id: `${player}-${journey}`, counted: true};
       const all = 2 ** (LEVELS + 1) - 2; if (j.began_in !== 1 || (j.levels & all) !== all) return {counted: false, why: 'levels'}; if (j.time > j.gone * 1.1 + 600 || j.time < LEVELS * 60) return {counted: false, why: 'time'};
-      await query(`update journeys set done = now(), name = $3, kills = $4 where player = $1 and id = $2`, [player, journey, name, kills]); return {id: `${player}-${journey}`, counted: true};
+      await query(`update journeys set done = now(), name = $3, kills = $4, device = $5 where player = $1 and id = $2`, [player, journey, name, kills, DEVICES.includes(device) ? device : null]); return {id: `${player}-${journey}`, counted: true};
     },
-    async board() { return {rows: (await query(`select player, id, name, deaths, days, time, kills from journeys where done is not null order by deaths, days, time, done limit ${TOP}`, [])).map(r => ({id: `${r.player}-${r.id}`, name: r.name, deaths: r.deaths, day: r.days, time: r.time, kills: r.kills}))}; },
+    async board() { return {rows: (await query(`select player, id, name, deaths, days, time, kills, device from journeys where done is not null order by deaths, days, time, done limit ${TOP}`, [])).map(r => ({id: `${r.player}-${r.id}`, name: r.name, deaths: r.deaths, day: r.days, time: r.time, kills: r.kills, device: r.device}))}; },
   };
   return async (ask, who = '', site = '') => {
     const f = Object.hasOwn(DO, ask?.do) && DO[ask.do]; if (!f) return no(400, 'what?'); if (ask.do !== 'board' && !/^[\w-]{22}$/.test(ask.key)) return no(400, 'no key'); if (/^(load|save)$/.test(ask.do) && !(whole(ask.level, LEVELS) && ask.level)) return no(400, 'no level');

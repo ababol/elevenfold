@@ -24,4 +24,4 @@ export async function openStore(level) {
   return {every: 30, set: text => late(doc.set({text}), 20), async get() { for (let i = 0; ; i++) { const s = await late(doc.get(), 12); if (s.exists) return s.data().text; if (!s.metadata?.fromCache) return null; if (i > 1) throw Error('not sure'); await wait(2); } }};
 }
 /** the leaderboard for everybody, on our own site */
-export const boardOnline = OURS ? {rows: async () => (await ask({do: 'board'})).rows, add: run => ask({do: 'score', journey: run.journey, name: run.name, kills: run.kills})} : null;
+export const boardOnline = OURS ? {rows: async () => (await ask({do: 'board'})).rows, add: run => ask({do: 'score', journey: run.journey, name: run.name, kills: run.kills, device: run.device})} : null;

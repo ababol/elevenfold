@@ -127,7 +127,7 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 
 - No accounts: the browser makes up a key, and the personal link (`#resume-KEY`) holds it. The database keeps only its hash. The link leads to the newest saved game, never to an older one, and a lost game stays lost on every device.
 - The browser saves every 5 s as always, the service once a minute and whenever play stops. When the service is down, the browser goes on alone.
-- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels, not those the page sends. So it fills only once all levels are on one address (`--site`).
+- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels, not those the page sends. So it fills only once all levels are on one address (`--site`). Each name also carries the kind of device it was put there from: desktop, mobile or tablet (`deviceNow` in `levels/12/board.js`).
 - Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
 - Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
 ## Phones and tablets: 60 pictures a second, never under 30
