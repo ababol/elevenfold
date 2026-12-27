@@ -242,5 +242,6 @@ const boss={
   }
 }
 import {day} from './day.js'
-export const shots={arrive,play,boss,day}
+import {strike} from './strike.js'
+export const shots={arrive,play,boss,day,strike}
 for(const [key,scene] of Object.entries(shots))shots[key+'off']={...scene,aaa:false}

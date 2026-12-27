@@ -36,29 +36,31 @@ void main(){
   }
   gl_FragColor=vec4(vec3(clamp(1.-sum*.36,0.,1.)),1.);
 }`;
+// Quarter-size bloom. Select before the four-tap reduction so a thin
+// discharge can radiate even when its neighbours are nearly black.
+// Alpha tracks the footprint of the light, independent of bloom controls.
 const hot = `
-float lampShare(vec4 p){
-  return max(clamp(p.a-1.,0.,1.),smoothstep(1.16,1.9,p.r)*smoothstep(.2,.7,p.r-p.b)*smoothstep(.2,.8,p.a));
-}`;
+float peak(vec3 c){return max(c.r,max(c.g,c.b));}
+float pane(vec4 s){return smoothstep(.02,.94,-s.a);}
+`;
 const bright = hot + `
 uniform sampler2D picture;
 uniform vec2 px;
 uniform float threshold;
 uniform vec3 source;
 void main(){
-  vec3 c=vec3(0.); float lamp=0.;
+  vec4 sum=vec4(0.);
   for(int i=0;i<4;i++){
     vec2 o=(vec2(i%2,i/2)*2.-1.)*px;
     vec4 tap=texture2D(picture,v+o);
-    if(dot(tap.rgb,vec3(1.))<1e6){
-      c+=min(tap.rgb,vec3(4.));
-      lamp+=lampShare(tap)*min(tap.r,4.);
-    }
+    if(!(dot(tap.rgb,vec3(1.))<1e6))continue;
+    float l=peak(tap.rgb), lamp=pane(tap);
+    vec3 hue=tap.rgb/max(.001,l);
+    hue=mix(hue*source,vec3(1.,.51,.086),lamp);
+    float gate=smoothstep(.98,1.7,l/mix(threshold,1.,lamp));
+    sum+=vec4(hue*min(4.,l)*gate,smoothstep(.70,1.31,l));
   }
-  c*=.25;
-  float l=max(c.r,max(c.g,c.b)), share=clamp(.25*lamp/max(c.r,.001),0.,1.);
-  c*=mix(source*smoothstep(.98,1.7,l/threshold),vec3(smoothstep(.98,1.7,l)),share);
-  gl_FragColor=vec4(c,c.r*share);
+  gl_FragColor=sum*.25;
 }`;
 const blur = `
 uniform sampler2D t;
@@ -77,18 +79,11 @@ vec3 film(vec3 c){
   float h=max(p-.55,0.),roll=.55+.45*h/(h+.57);
   return mix(c*min(1.,roll/p),vec3(roll),.10*h/(h+3.));
 }
-vec3 neutral(vec3 c){
-  float x=min(c.r,min(c.g,c.b));
-  c-=x<.08?x-6.25*x*x:.04;
-  float p=max(c.r,max(c.g,c.b));
-  if(p<.76)return c;
-  float np=1.-.24*.24/(p+.24-.76);
-  return mix(c*(np/p),vec3(np),1.-1./(.15*(p-np)+1.));
-}
 void main(){
   vec4 pixel=texture2D(picture,v);
+  if(!(dot(pixel.rgb,vec3(1.))<1e6))pixel=texture2D(picture,v+px*vec2(0.,2.));
+  if(!(dot(pixel.rgb,vec3(1.))<1e6))pixel=vec4(0.);
   vec3 c=pixel.rgb;
-  if(!(dot(c,vec3(1.))<1e6))c=texture2D(picture,v+px*vec2(0.,2.)).rgb;
   float d=metres(texture2D(zMap,v).r);
   if(shade>0. && d<55.){
     float s=0.,w=0.;
@@ -100,10 +95,16 @@ void main(){
     c*=1.-vec3(.945,.922,.85)*(1.-s/w)*shade*(1.-smoothstep(24.,51.,d));
   }
   vec4 a=texture2D(smallGlow,v),b=texture2D(largeGlow,v);
-  float local=max(lampShare(pixel),smoothstep(.003,.12,a.a+b.a)*smoothstep(road+1.,road+3.,d));
-  vec3 warm=c+glow*(a.rgb*.22+b.rgb*.20);
+  // Only direct radiance can drive a core. Blurred colour never feeds
+  // back into the selector. Wide bright fields keep their local colour.
+  float p=peak(pixel.rgb)*exposure;
+  float lamp=pane(pixel);
+  float small=1.-smoothstep(.34,.79,b.a);
   float mask=mix(.53,1.,smoothstep(road+3.,road+8.,d));
-  c=film((c+glow*mask*(a.rgb*.144+b.rgb*.16))*exposure);
+  vec3 halo=a.rgb*.144+b.rgb*.16;
+  halo+=small*(a.rgb*.095+b.rgb*.075);
+  halo+=lamp*a.rgb*.025;
+  c=film((c+glow*mask*halo)*exposure);
   const vec3 lum=vec3(.2126,.7152,.0722);
   float l=dot(c,lum);
   c=max(mix(vec3(l),c,saturation),0.);
@@ -111,15 +112,39 @@ void main(){
   c*=.93+.16*smoothstep(.04,.44,l);
   vec2 q=v-vec2(.5,.46);
   c*=1.+vignette*(.048-dot(q,q)*.49);
-  if(local>0.){
-    warm=neutral(max(vec3(0.),warm*exposure));
-    warm=max(mix(vec3(dot(warm,lum)),warm,saturation),0.);
-    c=mix(c,warm*(1.-dot(v-.5,v-.5)*.26*vignette),local);
+
+  // The film shoulder preserves pigment. Compact lights roll further
+  // towards white as their uncompressed radiance rises.
+  float emit=smoothstep(.12,.85,pixel.a);
+  // Additive ribbons carry extra coverage in alpha. Preserve their narrow
+  // shoulder even when MSAA has averaged the central stroke with the sky.
+  float wire=smoothstep(1.04,1.58,pixel.a)*(1.-smoothstep(.32,.68,a.a));
+  float core=small*emit*smoothstep(mix(1.14,.91,wire),mix(2.4,1.61,wire),p);
+  float warm=smoothstep(.04,.55,pixel.r-pixel.b);
+  vec3 white=mix(vec3(.96,.994,1.),vec3(1.,.985,.91),warm);
+  c=mix(c,white,core*(.935+.065*smoothstep(2.4,6.,p)));
+
+  if(lamp>0. && p>.75){
+    // Use neighbouring coverage to find the frame, including on a single
+    // merged GLB with many windows and no per-pane UVs.
+    vec2 stepUV=px*clamp(3.2/(px.y*900.),2.,5.);
+    float inside=0.;
+    for(int i=0;i<4;i++){
+      vec2 uv=v+(vec2(i%2,i/2)*2.-1.)*stepUV;
+      inside+=pane(texture2D(picture,uv))*.25;
+    }
+    float heat=smoothstep(.75,3.8,p);
+    float centre=smoothstep(.28,1.,inside);
+    vec3 rim=vec3(1.,.40+.16*heat,.052+.08*heat);
+    vec3 cream=vec3(1.,.72+.21*heat,.23+.43*heat);
+    vec3 gold=mix(rim,cream,centre);
+    gold=mix(gold,vec3(1.,.99,.91),smoothstep(5.,12.,p)*centre);
+    c=mix(c,gold,lamp*smoothstep(.75,1.9,p));
   }
   gl_FragColor=linearToOutputTexel(vec4(c,1.));
 }`;
 
-export function screen(stage, opt, road) {
+export function screenHDR(stage, opt, road) {
   const {r,canvas,L}=stage, {width:w,height:h}=canvas, curve=opt.curve||{};
   const main=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:4});
   main.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);
@@ -159,12 +184,11 @@ export function screen(stage, opt, road) {
       r.setRenderTarget(main);
       r.render(stage.scene,cam);
       if(shade)draw(contact,occ);
-      if(glow){
-        draw(pick,a);
-        filter(a,b,1,0); filter(b,a,0,1);
-        filter(a,c,1,0); filter(c,d,0,1);
-        filter(d,c,1,0);
-      }
+      // The occupancy mask is also used when glow is disabled.
+      draw(pick,a);
+      filter(a,b,1,0); filter(b,a,0,1);
+      filter(a,c,1,0); filter(c,d,0,1);
+      filter(d,c,1,0);
       draw(finish,null);
     },
     dispose(){
@@ -172,3 +196,5 @@ export function screen(stage, opt, road) {
     }
   };
 }
+
+export {screenHDR as screen};

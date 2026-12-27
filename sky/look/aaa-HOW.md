@@ -12,7 +12,7 @@ aaa: {
 ```
 Only set what you need. The example overrides the automatic air colour and look.envPower.
 - image uses 'sky', 'park', 'sunset', 'night' or null for the kit probe. imagePower .4–1.2, imageTint linear RGB.
-- environment .2–1 scales reflections on solids. figures .9–1.2 lights people and mob, enemy, monster, boss or Zeus model files.
+- environment .2–1 scales reflections on solids. figures .9–1.2 lights people and mob, enemy, monster, boss, Zeus, -ram or -king model files.
 - contact 0–1 controls depth shadows. Air starts 4 m behind the lane plus start (−2 to 20 m).
 - air.height 4–40 m, strength 0–1.3. Zero keeps look.fog. A high fog.near avoids double haze.
 - curve replaces look.tone. Keep exposure, saturation and contrast near 1 (.9–1.1). Exposure multiplies look.exposure.
@@ -22,10 +22,12 @@ Only set what you need. The example overrides the automatic air colour and look.
 - Give panes warm emission (try #ffad54 at 2). lamps.pool 0–1.5, reach .5–2, colour [1,.54,.2].
 - lamps.pools accepts road x values or [x,y,z] positions in metres. These get priority. Use real PointLights for moving sources.
 - Name GLB and Standard materials by substance. Examples include stone, marble, slate, paving, brick, tile, rock, wood, oak, plank, bark, bronze, copper, gold, iron, cloth, linen, robe, leather. Keep your base roughness. No UVs needed.
-- Leaf, leaves, fern, grass and foliage transmit light. leaves.through .2–.8. Skin, eyes, hair, glow, cloud and water get no grain.
-- Set material.userData.aaa=false to bypass surface edits. ShaderMaterial is untouched. Keep the Three shader include markers if patching Standard.
+- Leaf, leaves, fern, grass and foliage transmit light. leaves.through .2–.8. Glass, ice, crystal, skin, eyes, hair, statue faces, glow, cloud and water get no grain.
+- Set material.userData.aaa=false to bypass surface edits. Custom ShaderMaterial is untouched. Keep the Three shader include markers if patching Standard.
 - Custom shaders output linear HDR. No tone mapping or sRGB conversion. Brightest channel near 1 starts bloom, 1.7 gives full glow.
+- For a white bolt, let a thin core reach 2.4 or more and taper into colour below 1. Keep cloud bodies below 1.
 - Opaque surfaces write depth for contact. Use depthTest:true, depthWrite:false on translucent banks, rays and bolt ribbons.
 - To opt into air, import airGLSL from ../../aaa.js and prepend it to your fragment shader. Call fineAtmosphere(rgb, positiveViewDepth, worldY).
 - In extra(), bind fineAir, fineFog and fineRoad via airUniforms(stage). Use the actual view camera for the mirror.
 - Set mesh.userData.noMirror=true to hide an effect in the canal. Keep light count constant and animate intensity.
+- Keep one shade mode across a pitch. The kit caches model materials from the first shot. Actor blinks use the game’s random timer. Set window.KEEP=true in your shots module for repeatable open eyes.

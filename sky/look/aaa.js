@@ -2,13 +2,17 @@
 // [material name, tile in game-look, repeats per metre, slope, pigment]
 import * as T from 'three';
 import {load,probe} from './aaa-assets.js';
-import {screen} from './aaa-screen.js';
+import {screenHDR} from './aaa-screen.js';
 
-const skip=/skin|\bface|eye|pupil|iris|sclera|lip|tooth|teeth|tongue|beard|hair|brow|glow|cloud|water|foam|mist|spark|lightning|bolt|glass|window|pane|lamp|flame|wick|emiss|^ink|^line$|moonstone/i;
-const leaf=/leaf|leaves|foliage|fern|grass|blossom|petal|tuft|canopy/i;
+// Protect optically smooth and sculpted regions before testing substances.
+// In particular, "spinel" must not pick up "pine" and "ice" must not match "cornice".
+const smooth=/glass|(?:^|[^a-z])ice|icicle|icy|crystal|spinel|sapphire|opal|quartz|gemstone|citrine|zircon|diamond|cloud|mist|foam|water|porcelain/i;
+const skip=/skin|(?<!sur)face|head|statue|sculpture|mask|cheek|forehead|nose|mouth|chin|jaw|earlobe|curls|moustache|mustache|whisker|eye|pupil|iris|sclera|lip|tooth|teeth|tongue|beard|hair|brow(?!n)|glow|spark|lightning|bolt|window|pane(?!l)|lamp|flame|wick|emiss|^ink|^line$|moonstone/i;
+const leaf=name=>/leaf|leaves|foliage|fern|grass|blossom|petal|tuft|canopy/i.test(name) &&
+  !/(gold|silver|gilt|copper|brass|bronze|metal)/i.test(name);
 const surfaces=[
   [/bark|trunk|branch|root|cambium/i, 6,.42,1.10,.85],
-  [/wood|(?<!cl)oak|^ash$|plank|timber|board|beam|larch|pine|cedar|walnut|teak|mahogany/i, 4,.7,.84,.83],
+  [/wood|\boak|^ash$|plank|timber|board|beam|larch|\bpine|cedar|walnut|teak|mahogany/i, 4,.7,.84,.83],
   [/cloth|linen|flax|silk|cape|cloak|robe|fabric|weave|banner|toga|sash|velvet|wool|drape|canvas|leather/i, 8,.9,.61,.58],
   [/gold|gilt|silver|electrum/i, 1,.7,.30,.39],
   [/brass|bronze|copper|iron(?!stone)|steel|metal|verdigris|forge|latten|wrought|patina/i, 1,.8,.54,.64],
@@ -18,11 +22,20 @@ const surfaces=[
   [/stone|marble|slate|ashlar|granite|travertine|basalt|labradorite|masonry|brick|concrete|alabaster/i, 2,.55,.72,.61],
   [/rock|cliff|boulder|crag/i, 7,.3,1.12,.89]
 ];
-const surface=m=>skip.test(m.name)||leaf.test(m.name)||m.emissiveIntensity>0 && m.emissive && (m.emissive.r+m.emissive.g+m.emissive.b)>0
-  ? null : surfaces.find(([test])=>test.test(m.name));
+function surface(m){
+  if(smooth.test(m.name)||/[a-z]Ice/.test(m.name)||skip.test(m.name)||leaf(m.name)||m.transmission>0)return;
+  const model=models.get(m)||'';
+  if(/marble/i.test(m.name) && (figureModel(m)||/statue|bust|head|face/i.test(model)))return;
+  // The sculptors also use metal names for locks of hair on the three gods.
+  if(/^(quicksilver|storm (silver|steel)|rain silver|silver)$/i.test(m.name) &&
+      /zeus|head|-king$/i.test(model))return;
+  if(m.emissiveIntensity>0 && m.emissive && (m.emissive.r+m.emissive.g+m.emissive.b)>0)return;
+  return surfaces.find(([test])=>test.test(m.name));
+}
 const u=value=>({value});
 const vec=a=>new T.Vector3(...a);
 const models=new WeakMap();
+const figureModel=m=>/monster|enemy|mob|boss|zeus|midge|-(king|ram)$/i.test(models.get(m)||'');
 
 // Record the model identity only. Geometry and materials are shared between
 // shots, and shot.aaa is not available until light().
@@ -114,11 +127,15 @@ void fineTransmit(inout vec3 colour,vec3 base,vec3 n,vec3 V){
 
 function patch(m,shared,assets,actor,restore){
   const before=m.onBeforeCompile, key=m.customProgramCacheKey, id=key.call(m);
-  const leaves=leaf.test(m.name)&&!skip.test(m.name);
+  const leaves=leaf(m.name)&&!skip.test(m.name)&&!smooth.test(m.name);
   const tile=!actor && surface(m);
-  const figure=actor||/monster|enemy|mob|boss|zeus|midge/i.test(models.get(m)||'');
-  const spill=shared.finePools && !/glow|lamp|window|pane|wick|cloud|water|^line$/.test(m.name);
-  const code=[id,'fine',!!tile,leaves,figure,!!spill,actor].join('/');
+  const figure=actor||figureModel(m);
+  const spill=shared.finePools && !/glow|lamp|window|pane(?!l)|wick|cloud|water|^line$/i.test(m.name);
+  // The HDR target has a spare alpha channel on opaque fragments. Distinguish
+  // pigment from emission without inferring temperature from a red pixel.
+  const lamp=/window|pane(?!l)|lamp|lantern|wick|pilot|hearth|torch|iris|amber|glow[ _-]+(sun|ambrosia|core)/i.test(m.name);
+  const tag=!m.transparent && !m.premultipliedAlpha && !m.transmission;
+  const code=[id,lamp,tag,'fine',!!tile,leaves,figure,!!spill,actor].join('/');
   m.customProgramCacheKey=()=>code;
   m.onBeforeCompile=function(s,r){
     before.call(this,s,r);
@@ -153,7 +170,12 @@ function patch(m,shared,assets,actor,restore){
         ${figure?'outgoingLight*=fineFigures;':''}
         outgoingLight=fineAtmosphere(outgoingLight,vViewPosition.z,fineWorld.y);
       }
-      #include <opaque_fragment>`);
+      #include <opaque_fragment>
+      ${tag?`#ifdef OPAQUE
+        float fineE=max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));
+        gl_FragColor.a=smoothstep(.04,.65,fineE);
+        ${lamp?'if(totalEmissiveRadiance.r>1.3*totalEmissiveRadiance.b)gl_FragColor.a*=-1.;':''}
+      #endif`:''}`);
   };
   m.needsUpdate=true;
   // Drop cached shader uniforms before another shot reuses this GLB.
@@ -173,7 +195,7 @@ function sources(stage,opt){
       return;
     }
     const m=o.material;
-    if(!o.isMesh||!m?.emissive||!/window|pane|lamp|lantern|wick|pilot|hearth|torch/i.test(m.name))return;
+    if(!o.isMesh||!m?.emissive||m.userData.aaa===false||figureModel(m)||!/window|pane(?!l)|lamp|lantern|wick|pilot|hearth|torch/i.test(m.name))return;
     const c=m.emissive;
     if(c.r*m.emissiveIntensity<.08||c.r<c.b*1.2)return;
     const groups=[],pos=o.geometry.attributes.position;
@@ -199,17 +221,19 @@ function sources(stage,opt){
   return u(Array.from({length:4},(_,i)=>result[i]?new T.Vector4(...result[i].p.toArray(),result[i].weight):new T.Vector4(0,0,0,0)));
 }
 
-function water(o,opt,w){
+function water(o,opt,w,restore){
   const m=o.material, a=m.uniforms;
   // The planar image is already lit in linear space. Grade it just once.
+  // Reserve partial core strength for the reflection. The canal is opaque.
   const rt=a.img.value.renderTarget;
   if(rt && rt.width>w)rt.setSize(w,Math.round(w*9/16));
+  if(rt)restore.push(()=>rt.dispose());
   const mult=v=>v.map(n=>Number(n).toFixed(5)).join(',');
   m.fragmentShader=m.fragmentShader
     .replace('g *= rough',`g *= ${(opt.ripple??.74).toFixed(5)} * rough`)
     .replace('vec3 col = mix(body, im, m);',`im *= vec3(${mult(opt.mirror??[.91,.94,.98])});
       vec3 col = mix(body, im, m);`)
-    .replace('gl_FragColor = vec4(col, 1.);',`gl_FragColor=vec4(col*vec3(${mult(opt.tint??[1,1,1])})*${(opt.brightness??.96).toFixed(5)},1.);`);
+    .replace('gl_FragColor = vec4(col, 1.);',`gl_FragColor=vec4(col*vec3(${mult(opt.tint??[1,1,1])})*${(opt.brightness??.96).toFixed(5)},.46);`);
   m.needsUpdate=true;
 }
 export async function ready(stage,shot){
@@ -236,14 +260,14 @@ export async function ready(stage,shot){
   for(const {a} of stage.actors)a.root.traverse(o=>actors.add(o));
   scene.traverse(o=>{
     if(!o.isMesh)return;
-    if(o.userData.liquid && o.material.uniforms?.img)return water(o,opt.water,stage.canvas.width);
+    if(o.userData.liquid && o.material.uniforms?.img)return water(o,opt.water,stage.canvas.width,restore);
     for(const m of [].concat(o.material)){
       if(seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshToonMaterial)||m.userData.aaa===false)continue;
       seen.add(m);
       patch(m,shared,assets,actors.has(o),restore);
     }
   });
-  state.post=screen(stage,opt,shared.fineRoad);
+  state.post=screenHDR(stage,opt,shared.fineRoad);
 }
 export function render(stage,t){
   const state=stage.fineLook;
