@@ -76,7 +76,7 @@ return {
     danger(t, s) { return is(t, 2.7, 2.9) ? [{z: s.at[0], r: 3.1, y0: 0, y1: 3, n: 0}] : []; },
     slow(t, s, z) { return is(t, 1.05, 2.7) && abs(z - s.at[0]) < 3.2 ? .4 : 1; }}),
   // The Sleeping Hills (levels/sky), the Golden Fleece: it shakes, leaps high and comes down on the prey; from where it lands, its lightning runs along the road both ways. Leave the mark, then jump.
-  'sky': rule({name: 'The golden leap', over: true, dives: true, time: 3.2, until: 2.95, lock: [.95], reach: [3, 11], up: 1.05, down: 1.9, high: 4.6, speed: 8.5,
+  'sky': rule({name: 'The golden leap', over: true, dives: true, time: 3.2, until: 3.2, lock: [.95], reach: [3, 11], up: 1.05, down: 1.9, high: 4.6, speed: 8.5,
     move(t, s) { const u = k01((t - this.up) / (this.down - this.up)); return {z: s.at[0] * soft(u), y: 4 * u * (1 - u) * this.high}; },
     ring(t) { return is(t, 2, 2.95) ? 1.3 + this.speed * (t - 2) : null; }, // how far its lightning has run, to both sides
     warn(t, s) { return is(t, .95, 1.9) ? [{z: s.at[0], r: 1.5}] : []; },
