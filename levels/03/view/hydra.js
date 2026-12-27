@@ -274,7 +274,7 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   pitch=lerp(pitch,-.12,blow);
   pitch=lerp(pitch,1.36+(1-i)*.22,rain);
   if(sweeping) {
-    const turn=b.mode==='sweep'?smooth(tune.sweep*.8,tune.sweep*.33,b.t):b.mode==='sweepWarn'?0:1;
+    const turn=b.mode==='sweep'?smooth(tune.sweep*.634,tune.sweep*.222,b.t):b.mode==='sweepWarn'?0:1;
     dir=lerp(dir,b.sweepDir*(1-2*turn),sweeping);
     pitch=lerp(pitch,b.mode==='sweep' ? .03 : -.47,sweeping);
   }

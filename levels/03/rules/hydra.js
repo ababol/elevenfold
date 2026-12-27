@@ -61,7 +61,7 @@ function headGoal(h) {
   if (b.beam?.h === i) return {x: b.x + clamp((b.beam.x - b.x) * 0.42, -125, 125), y: b.y - (b.phase > 2 ? 150 : 128), fast: b.mode === 'beam' ? 3.5 : 4.5}; // it looks along its own beam
   return {x: home.x + sway, y: home.y + nod, fast: b.phase > 2 ? 3.4 : 4.4};
 }
-const sweepAt = () => { const b = boss, k = clamp(1 - b.t / TUNE.boss.sweep, 0, 1); return b.x + b.sweepDir * TUNE.boss.sweepReach * (1 - 2 * k); }; // from one side to the other, under its own trunk
+const swung = () => clamp(1 - boss.t / TUNE.boss.sweep, 0, 1), sweepAt = () => boss.x + boss.sweepDir * TUNE.boss.sweepReach * (1 - 2 * swung() ** 1.6); // from one side to the other, under its own trunk. It sets off slowly: whoever stands beside the head sees it go and can still jump
 function stepHeads(dt) {
   for (const h of boss.heads) {
     h.stun = Math.max(0, h.stun - dt); if (h.cut > 0 && boss.mode !== 'fallen') h.cut = Math.max(0, h.cut - dt);
@@ -89,6 +89,7 @@ function stepBites(dt) { // one head after the other comes down on its red place
 }
 function stepSweep(dt) {
   const b = boss, at = sweepAt(); if (near(at) && Math.random() < 0.5) burst(at, GROUND_Y - 4, ['#7a5b3f', '#5fb5a8', '#d9e6ea'], 4, 110);
+  if (swung() < 0.26) return; // the first 0.4 s only show that it goes: time to jump, also right beside the head
   each(() => { if (Math.abs(p.x - at) < 30 && p.y > GROUND_Y - TUNE.boss.sweepHigh && p.dodge <= 0) hurtPlayer(at); });
   for (const u of targets()) if (!b.swing.includes(u) && Math.abs(u.x - at) < 30) { b.swing.push(u); hurtUnit(u); }
 }
