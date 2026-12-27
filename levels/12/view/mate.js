@@ -30,3 +30,39 @@ export function play(J, b, H) {
   J.handR.rotation.z = -.086 * arc
   J.tresses.rotation.z = .026 * (arc-.5)
 }
+
+export function locked(J, b, H) {
+  const breath = H.wave(b, 8, 1)
+  // Close the painted vowel along the tilted axes of her face.
+  const up = {x:-.08638, y:.95627, z:-.27943}
+  const across = {x:.99468, y:.0986, z:.02996}
+  J.jaw.position.addScaledVector(up, .06565)
+  J.upperLip.position.addScaledVector(up, -.06565)
+  J.cornerL.position.addScaledVector(across, -.021)
+  J.cornerR.position.addScaledVector(across, .021)
+
+  J.chest.position.y += .008 * breath
+  J.chest.rotation.x = .06 - .012 * breath
+  // Gather the shoulders and the back of the loop, preserving face width.
+  J.chest.scale.x = .925
+  J.head.scale.x = 1 / J.chest.scale.x
+  J.head.position.y -= .028
+  J.head.rotation.set(.536, -.115, -.048)
+  J.tresses.position.add({x:.023, y:-.028, z:.028})
+  J.tresses.rotation.set(-.028, .103, .115)
+  J.tresses.scale.set(.88, .835, .98)
+
+  // Keep the ring at the gathered end of the linen.
+  J.armL.position.x -= .01
+  J.armL.position.z += .022
+  J.armL.rotation.set(.198, .068, -.259)
+  J.foreL.rotation.set(-.442, .182, .345)
+  J.handL.rotation.set(.161, -.366, -.064)
+  J.lamp.rotation.x = -J.chest.rotation.x
+
+  // The long drape travels with the forearm. Turn the palm separately.
+  J.armR.position.add({x:.029, y:-.049, z:.087})
+  J.armR.rotation.set(.273, 1.132, .095)
+  J.foreR.rotation.set(1.417, .784, -1.058)
+  J.handR.rotation.set(.062, .656, .238)
+}
