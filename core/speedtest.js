@@ -1,14 +1,15 @@
-// The speed test for a phone: open the game with ?speed at the end of its address. The real game runs by itself, with the steps it takes by itself when it is slow: a walk between the city and the first glasshouse, each part of the boss fight, a night with a red moon, and the walk four times more, with and without `awake`.
+// The speed test for a phone: open the game with ?speed at the end of its address. The real game runs by itself, with the steps it takes by itself when it is slow: a walk between the city and the first glasshouse, each part of the boss fight, a night with a red moon.
 // Then one picture is timed at the glasshouse, in the last part of the boss fight and in that night. With ?speed=parts it is timed at the glasshouse only, with one part after the other left out, to see what costs most. The table fits one screenshot, to be sent back.
 // It exists because no computer can stand in for a warm iPhone: the timings on a Mac promised 30 pictures a second twice, and the phone showed 19 (Arnaud's recordings of 26 December 2026). Not in the private pages (tools/build.js: ONLY_WEB).
 //   fps: pictures a second; low: the worst second; step: how simple the picture was, 0 to 2, s: the steady 30; ours: our own code in a picture, in ms; phone: how long a fixed little job takes, so it shows when the phone slows itself down.
-//   awake: an iPhone halves its own speed when it has little to do (tests of 27 December 2026: the little job takes 8 ms, then 16, then 8 again, and gets slower in a rest). In these stretches every picture is filled up with useless work to 9 ms. Only here, to see if it helps: in the game it would cost battery.
+// ?speed=why: the walk again and again with one thing changed, always with the same simple picture, to see what holds the pictures back once the phone has slowed itself down (tests of 27 December 2026: 46 pictures a second, though one picture takes 6 ms of a quick phone). Each line stands there twice, because the phone changes its speed by itself.
+//   finger: with a finger that moves on the screen, as in a real game. 1/4 points: less for the graphics chip. not drawn: our code alone. double: every picture is drawn twice; if that is quicker, the phone only slows down because it has little to do. late: how many of 100 pictures came more than 25 ms after the one before; beat: the middle time between two, in ms.
 //   ms: 3 or more pictures (`many`, as many as take about 45 ms) are drawn for each one the screen shows, so the pace of the screen doesn't hide what there is to spare, and nothing waits for the graphics chip, which would let it doze. +: more than with everything, measured before and after.
 // The clock of Safari has steps of 1 ms: a job of less than about 3 ms can't be timed, and its best time is never taken for less than 2 (the first version called a cold phone slow for this reason).
 import {debug as Q, draw3, views, quality} from './view/view.js';
 import {drawHud} from './view/hud.js';
 
-const S = Q.screen, CITY = -100, RUINS = 1830, AWAKE = 9; let many = 3;
+const S = Q.screen, CITY = -100, RUINS = 1830; let many = 3;
 const next = () => new Promise(requestAnimationFrame), num = v => v.toFixed(1).padStart(5);
 function phone() { let x = 1.1; const l = new Float64Array(256), t = performance.now(); for (let i = 0; i < 400000; i++) { x = Math.sin(x + i) * 1.3 + l[i & 255] * 0.1; l[(i * 7) & 255] = x; } window.probed = x; return Math.max(2, performance.now() - t); }
 
@@ -38,30 +39,35 @@ const jump = id => { devJump(id); views.snap = true; }, near = () => { const x =
 const walk = () => { devJump('day1'); p.x = CITY; cam = CITY - VIEW.w / 2; views.snap = true; return t => { const way = t / 20 % 2; p.x = CITY + (way < 1 ? way : 2 - way) * (RUINS + 90 - CITY); }; }; // 20 s each way, a little faster than she runs
 const again = () => { devJump('day1'); p.x = RUINS; cam = RUINS - VIEW.w / 2; views.snap = true; return t => { p.x = RUINS - 260 + Math.sin(t / 2.2) * 350; }; };
 const at = id => () => { jump(id); return near(); }, FIGHTS = JUMPS.filter(j => j.group === 'Fights' && /^boss/.test(j.id)).map(j => j.id);
-const SCENES = [['walk', 30, walk, 5], ...FIGHTS.map(id => [id, 12, at(id), 1]), ['red moon', 14, at('red'), 1], ...['walk', 'awake', 'walk', 'awake'].map(n => [n, 10, again, 1, n === 'awake'])]; // [name, seconds, begin, lines in the table, awake?]
+const line = (name, seconds, begin, lines = 1, o = {}) => ({name, seconds, begin, lines, ...o}), SCENES = [line('walk', 30, walk, 5), ...FIGHTS.map(id => line(id, 12, at(id))), line('red moon', 14, at('red')), line('walk', 10, again)]; // o: finger = ask for one, how = a part left out, twice = draw every picture twice
+const plain = () => line('walk', 9, again), finger = () => line('finger', 9, again, 1, {finger: true}), few = begin => line('1/4 points', 9, begin, 1, {how: smaller(0.5)}), twice = begin => line('double', 9, begin, 1, {twice: true}), boss3 = at(FIGHTS.at(-1));
+const WHY = [line('start', 18, walk, 2), finger(), plain(), finger(), plain(), few(again), twice(again), line('not drawn', 9, again, 1, {how: ours}), plain(), few(again), twice(again), line('last boss', 9, boss3), few(boss3), twice(boss3)];
 
 /* ---------- the test ---------- */
 const table = rows => rows.map(([n, ms, b, j]) => `${n.padEnd(23)}${num(ms)}  ${(ms - b >= 0 ? '+' : '-') + Math.abs(ms - b).toFixed(1).padStart(4)}  ${num(j)}`);
-export async function speedtest(quick = 1, parts = /speed=parts/.test(location.search)) { // quick: a shorter one, for our own tests
-  const box = document.createElement('div'), say = s => { box.textContent = s; }, please = 'Speed test, 3 minutes. Please leave the phone alone.\n'; box.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99;background:#0b1622e6;color:#fff;font:600 13px/1.4 "Nunito Sans",system-ui,sans-serif;padding:8px 14px;border-radius:9px;white-space:pre;text-align:center'; document.body.append(box);
+export async function speedtest(quick = 1, what = /speed=(\w+)/.exec(location.search)?.[1]) { // quick: a shorter one, for our own tests
+  const parts = what === 'parts', why = what === 'why', scenes = why ? WHY : SCENES, box = document.createElement('div'), say = s => { box.textContent = s; }, please = 'Speed test, 3 minutes. Please leave the phone alone.\n'; box.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99;background:#0b1622e6;color:#fff;font:600 13px/1.4 "Nunito Sans",system-ui,sans-serif;padding:8px 14px;border-radius:9px;white-space:pre;text-align:center'; document.body.append(box);
   const start = document.createElement('button'); start.textContent = 'Start the speed test'; start.style.cssText = 'display:block;margin:8px auto 2px;padding:9px 18px;border:0;border-radius:8px;background:#ffc93c;color:#13202c;font:inherit'; say('Hold the phone sideways, without screen recording.\nThe game plays by itself for 3 minutes.'); box.append(start); await new Promise(ok => start.addEventListener('click', ok, {once: true})); try { await navigator.wakeLock?.request('screen'); } catch {} // so that the phone doesn't go to sleep: nobody touches it
   window.save?.leave(); /* a game begun before stays saved as it was */ window.menu.close(); fps.show(false); hour = null; state = 'play'; const L = [], M = [], log = [], timed = [];
   // 1: the game as it is
   if (!parts) {
-    window.auto = true; let n = 0; for (const [name, seconds, begin, lines, awake] of SCENES) {
-      say(`${please}Step 1 of 2: the game as it is, ${++n} of ${SCENES.length}, ${name}`); const move = begin(), begun = await next(), rest = Math.min(1500, 1500 * quick * 4), length = seconds * quick * 1000 / lines; let from = null, second, sat, was, low = 1e9; // the jump there isn't part of the game: the first second and a half doesn't count
-      for (let t = begun, line = 0; line < lines; t = await next()) {
-        const mine = performance.now(); alive(); move((t - begun) / 1000); if (from === null) { if (t - begun < rest) continue; from = second = t; sat = was = window.painted; }
-        if (awake) while (performance.now() - mine < AWAKE - (window.work || 0));
-        if (t - second >= 1000) { low = Math.min(low, 1000 * (window.painted - sat) / (t - second)); second = t; sat = window.painted; }
-        if (t - from >= length) { const f = 1000 * (window.painted - was) / (t - from); log.push({name, fps: f, low: Math.min(low, f), step: quality.steady ? 's' : quality.level, work: window.work, phone: phone()}); line++; from = second = await next(); sat = was = window.painted; low = 1e9; }
+    window.auto = true; const set = quality.set; let n = 0; for (const {name, seconds, begin, lines, finger, how, twice} of scenes) {
+      if (why && n === 1) { quality.set(quality.most); quality.set = () => {}; } // from here on the same picture
+      box.style.fontSize = finger || n && scenes[n - 1].finger ? '20px' : '13px'; say(finger ? 'NOW: put a finger on the picture\nand keep moving it in small circles.' : n && scenes[n - 1].finger ? 'Let go now. Please leave the phone alone.' : `${please}${why ? '' : 'Step 1 of 2: '}${n + 1} of ${scenes.length}, ${name}${why && !n ? '\nIn 20 seconds it asks for your finger.' : ''}`); n++;
+      let down = false; const press = () => { down = true; }; if (finger) { addEventListener('pointerdown', press, {capture: true}); addEventListener('pointermove', press, {capture: true}); }
+      const move = begin(), back = how?.(), rest = Math.min(1500, 1500 * quick * 4), length = seconds * quick * 1000 / lines; let begun = await next(), from = null, second, sat, was, low = 1e9, last = begun, gaps = []; const asked = begun; // the jump there isn't part of the game: the first second and a half doesn't count
+      for (let t = begun, row = 0; row < lines; t = await next()) {
+        alive(); window.cap = why ? 60 : window.cap; move((t - asked) / 1000); if (finger && !down && t - asked < 20000 * quick) { begun = last = t; continue; } if (twice) draw3(0, false); if (from === null) { if (t - begun < rest) { last = t; continue; } from = second = t; sat = was = window.painted; }
+        if (t > last) gaps.push(t - last); last = t; if (t - second >= 1000) { low = Math.min(low, 1000 * (window.painted - sat) / (t - second)); second = t; sat = window.painted; }
+        if (t - from >= length) { const f = 1000 * (window.painted - was) / (t - from); gaps.sort((a, b) => a - b); log.push({name: finger && !down ? 'no finger' : name, fps: f, low: Math.min(low, f), step: quality.steady ? 's' : quality.level, late: 100 * gaps.filter(g => g > 25).length / gaps.length, beat: gaps[gaps.length >> 1], work: window.work, phone: phone()}); row++; from = second = last = await next(); sat = was = window.painted; low = 1e9; gaps = []; }
       }
+      back?.(); removeEventListener('pointerdown', press, {capture: true}); removeEventListener('pointermove', press, {capture: true});
     }
-    const all = log.reduce((a, l) => a + l.fps, 0) / log.length; L.push(`game: ${all.toFixed(0)} fps, worst second ${Math.min(...log.map(l => l.low)).toFixed(0)}`, '', '           fps low step ours phone', ...log.map(l => `${l.name.padEnd(10)}${String(Math.round(l.fps)).padStart(4)}${String(Math.round(l.low)).padStart(4)}   ${l.step}${num(l.work)}${num(l.phone)}`));
+    quality.set = set; box.style.fontSize = '13px'; const all = log.reduce((a, l) => a + l.fps, 0) / log.length; L.push(`game: ${all.toFixed(0)} fps, worst second ${Math.min(...log.map(l => l.low)).toFixed(0)}`, '', `            fps low step ours phone${why ? '  late  beat' : ''}`, ...log.map(l => `${l.name.padEnd(11)}${String(Math.round(l.fps)).padStart(4)}${String(Math.round(l.low)).padStart(4)}   ${l.step}${num(l.work)}${num(l.phone)}${why ? `${String(Math.round(l.late)).padStart(5)}%${l.beat.toFixed(1).padStart(6)}` : ''}`));
   }
   // 2: how long one picture takes
   window.auto = false; quality.set(1); const time = async (name, move) => { say(`${please}Step 2 of 2: ${name}`); await enough(quick, move); const all = await measure(2.4 * quick, move), j = phone(), back = ours(); let code; try { code = await measure(1.6 * quick, move); } finally { back(); } timed.push([name, all, code, j]); };
-  if (!parts) {
+  if (why); else if (!parts) {
     walk(); hour = ['day', 20]; await time('ruins', stroll);
     for (const id of [FIGHTS.at(-1), 'red'].filter(Boolean)) { hour = null; jump(id); const move = near(), t0 = performance.now(); hour = [clock.part, clock.t]; await time(id, () => move((performance.now() - t0) / 1000)); }
     M.push('one picture, in ms', '', '            all  code  phone', ...timed.map(([n, a, c, j]) => `${n.padEnd(10)}${num(a)} ${num(c)}  ${num(j)}`));
