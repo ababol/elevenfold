@@ -39,7 +39,13 @@ export function flowers(ctx,seed=88){
   let g=new T.BufferGeometry()
   g.setIndex(ix)
   for(let [k,d] of [['position',v],['color',c]])g.setAttribute(k,new T.Float32BufferAttribute(d,3))
-  return ctx.add(new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
+  // Shade at a covered sample so a subpixel petal tip cannot extrapolate
+  // a negative HDR colour from outside its triangle.
+  return ctx.add(new T.Mesh(g,new T.ShaderMaterial({
+   side:T.DoubleSide,vertexColors:true,
+   vertexShader:`centroid varying vec3 pigment;void main(){pigment=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`centroid varying vec3 pigment;void main(){gl_FragColor=vec4(clamp(pigment,vec3(.035,.02,.025),vec3(3.4)),1.);}`
+  })))
  }
  return {bunch,flush}
 }
@@ -153,7 +159,7 @@ export function footsteps(ctx,lane,prints,side=false){
  const R=ctx.rnd(32)
  return prints.map(([x,z],i)=>{
   let p=lane.point(x,z),f=flowers(ctx,140+i)
-  f.bunch([0,0,0],(side?.78:.49)+.16*R(),1)
+  f.bunch([0,0,0],(side?.78:.56)+.16*R(),1)
   const lamp=ctx.add(new T.Sprite(new T.SpriteMaterial({map,color:new T.Color(1.76,.61,.095),blending:T.AdditiveBlending,depthWrite:false})))
   lamp.position.set(p[0],p[1]+.053,p[2]+.042)
   lamp.scale.set(side?.75:.39,side?.31:.17,1)
@@ -162,7 +168,9 @@ export function footsteps(ctx,lane,prints,side=false){
   flower.position.set(p[0],p[1]-.017,p[2])
   const puffs=Array.from({length:5},(_,k)=>{
     let a=k*1.257
-    return lane.tuft(x+.21*cos(a),z+.155*sin(a),.108+.12*R(),.63,.028)
+    const puff=lane.tuft(x+.21*cos(a),z+.155*sin(a),.14+.14*R(),.71,.053)
+   puff.renderOrder=-288
+   return puff
   })
   return (weight,open=weight)=>{
    lane.stamp(i,weight)

@@ -42,16 +42,6 @@ export function charge(ctx,wheel){
  const ram=rams[0],other=rams[1],pivot=ctx.add(new T.Group())
  pivot.add(ram);ram.position.set(0,-1.13,0);ram.rotation.set(0,.27,0)
  const trot=stride(ram),walk=stride(other)
- const cover=bank(ctx,.31,.52,1.58,4.22,2.1,5,0,.98)
- cover.renderOrder=-608
- const cap=bank(ctx,.26,.7,1.32,2.79,1.53,3,0,.96)
- cap.renderOrder=-609
- const clouds=[]
- for(let i=0;i<14;i++){
-  const x=.23+(R()-.5)*3.94,z=.36+R()*.69
-  const p=lane.tuft(x,z,.58+R()*1.97,.41+R()*.35,.05,1)
-  clouds.push([p,p.position.y])
- }
  const landing=[]
  for(let i=0;i<19;i++){
   const a=R()*6.28
@@ -59,7 +49,7 @@ export function charge(ctx,wheel){
  }
  const shade=bank(ctx,-4.13,.97,-2.16,6.35,2.97,4,0,.14)
  shade.material.fragmentShader=shade.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*.37+vec3(.012,.017,.041);')
- shade.renderOrder=-598
+ shade.renderOrder=-526
  const shoot=flight(ctx,[-2.81,.899,.47],[-.65,.12,.5],1.61,1.98,1.54)
  const hit=impact(ctx,[-.65,.12,.78],.65),rise=lift(ctx)
  const shaft=stage.shafts[0],hero=stage.actors[0]
@@ -83,11 +73,6 @@ export function charge(ctx,wheel){
   hero.a.root.position.set(-4.922+1.707*q,-.068+.061*Math.abs(sin(q*3*PI)),.38)
   Object.assign(hero.st,{mode:q>.002&&q<.99?'run':'stand',run:q*3*PI/.082,speed:91,aim:t>1.01&&t<3.92?[1,.38-E(t,1.95,2.94)*1.12+E(t,3.03,3.97)*.83]:null,drawn:draw})
   if(!dt){hero.a.rest();for(let i=0;i<16;i++)hero.a.update(.04,hero.st)}
-  for(const [p,h] of clouds){p.position.y=h*swell;p.fade.value=.59*swell}
-  cover.fade.value=cap.fade.value=.27*swell
-  cover.position.y=.69*swell
-  cap.position.y=1.21*swell
-  cover.hot.set(.52,.61,.33*swell)
   trot(PI*3.5*E(t,0,2.45)+PI*2*hop,(.85-.52*hop)*(1-fall),.79*fall-.6*rebound)
   walk(PI*2.5*E(t,.14,3.18),.79*E(t,.14,.53)*(1-E(t,2.82,3.17)),.28*(fall-rebound))
   lane.pulse.set(-.65,.14+liftY,.74,.98*E(t,1.91,2.06)*(1-E(t,3.1,4.98)))
@@ -98,11 +83,12 @@ export function charge(ctx,wheel){
     // After the hill subsides the tip slips free, the fletching
     // turns down about it and the shaft beds into the cloud.
     const tip=new T.Vector3(0,0,1.54).applyQuaternion(planted).add(shaft.position)
-    const drop=E(t,5.11,5.57),bounce=.14*Math.sin(Math.PI*E(t,5.5,5.7))
+    const drop=E(t,4.97,5.39),bounce=.14*Math.sin(Math.PI*E(t,5.33,5.53))
     shaft.quaternion.slerp(dropped,drop-bounce)
     shaft.position.copy(tip).sub(new T.Vector3(0,0,1.54).applyQuaternion(shaft.quaternion))
-    shaft.position.y+=-.013*drop+.039*bounce
+    shaft.position.y+=-.032*drop+.039*bounce
     shaft.position.x+=.22*drop
+    shaft.position.z+=.37*drop
   }
   hit.position.y=.12+liftY;hit.set(E(t,1.945,2)*(1-E(t,2.79,3.16)))
   rise.set(.61*E(t,2.36,2.81)*(1-E(t,2.93,3.44)),E(t,3,3.45))

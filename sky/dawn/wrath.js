@@ -13,7 +13,7 @@ export function tempest(dew){
  look:{exposure:.739,sun:{dir:[-.68,.54,.19],power:3.74},fill:{power:1.26}},
  items:[{m:'own/dawn-risen',at:[0,0,0]},...treeProps],canals:[dew],
  people:[{name:'sella',at:[-8.14,-.12,.16],do:{wind:1.4}}],
- arrows:[{at:[0,0,0],dir:[1,0,0],color:'#ef4414',trail:0},{at:[-7.12,.83,.44],dir:[-.58,-1,0],s:1.23,color:'#fa5e2a',trail:0}],
+ arrows:[{at:[0,0,0],dir:[1,0,0],color:'#ef4414',trail:0}],
  extra:wrath}
 }
 function wrath(ctx){
@@ -30,7 +30,7 @@ function wrath(ctx){
  back.material.fragmentShader=back.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*.48+vec3(.02,.012,.05);')
  bank(ctx,16,2,-23,34,17,4,.06,.87)
  bank(ctx,2,-.12,-26,45,12,1,.26,.7)
- const screen=bank(ctx,-9.6,4.4,-5.24,9.83,6.4,6,.01,.23)
+ const screen=bank(ctx,-11.57,4.22,-12,11.9,7.75,6,.01,.23)
  screen.material.fragmentShader=screen.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*.34+vec3(.014,.025,.052);')
  const rays=shafts(ctx,-5.22,14.52,-6.47,-.44,.21)
  const fan=shafts(ctx,-6,14.7,-6.51,.44,.17)
@@ -42,14 +42,8 @@ function wrath(ctx){
   const x=i*2.35-16
   banks.push(bank(ctx,x,.72+.58*cos(x),-3.09+R(),5.62+R()*3.32,3.8+R()*1.97,i%6+1,0,.81))
  }
- const hill=[]
- for(let i=0;i<31;i++){
-   let x=-8.14+(R()-.5)*5.24,z=.56+R()*1.16
-   const o=lane.tuft(x,z,.99+R()*2,.46+R()*.38,-.046,.83)
-   hill.push([o,o.position.y])
- }
- const skirt=bank(ctx,-8.32,.42,1.68,6.73,2.38,1,0,.8)
- skirt.renderOrder=-533
+ // Part the meadow behind the cuffs before the forearms rise.
+ const outer=banks.filter(b=>b.position.x>7||b.position.x<-4).map(b=>[b,b.position.z])
  const mantle=add(new T.Group())
  for(let obj of scene.children.slice())if(obj!==mantle&&obj.getObjectByName('branches'))mantle.add(obj)
  const garden={...ctx,add:o=>(mantle.add(o),o)}
@@ -138,7 +132,13 @@ function wrath(ctx){
    teeth.visible=mouth.visible=laugh>.05
    teeth.scale.set(.676*laugh,.104*laugh,.09*laugh)
    mouth.scale.set(.88*laugh,.07+.362*laugh+.056*shake,.095)
-   for(let fn of arms)fn(up,draw,laugh,recoil,E(t,5.19,6.08))
+   const reach=E(t,.32,1.45)*(1-E(t,1.52,2.4))
+   for(let [b,z] of outer)b.position.z=z-6.1*(1-E(t,1.76,2.94))
+   arms[0](.2+.8*E(t,.14,1.79),draw,laugh,recoil,E(t,5.19,6.08))
+   arms[1](.38+.62*E(t,.16,1.87),draw,laugh,recoil,E(t,5.19,6.08))
+   node('shoulderR').rotation.z+=.133*(1-up)
+   node('elbowR').rotation.x-=.139*(1-up)
+   node('elbowL').rotation.x-=.183*reach
    for(let sign of [-1,1]){
     const eye=node(sign<0?'irisL':'irisR')
     eye.position.set(sign*.84,.119+.045*laugh,1.69+.103*laugh)
@@ -160,8 +160,6 @@ function wrath(ctx){
    mantle.position.set(1.59*(1-up),torso.position.y-13.29-4.42*(1-up),-1.21*laugh)
    for(let fall of falls)fall(t,torso,up,laugh)
    for(let b of banks)b.hot.set(.5,.46,burst*2.84*Math.exp(-.4*Math.abs(Math.abs(b.position.x-1.6)-(t-4.07)*16)))
-   for(let [p,h] of hill){p.position.y=h*lift;p.fade.value=.48*lift}
-   skirt.fade.value=.28*lift;skirt.position.y=lift*.72
    lane.swellTo(lift)
    lane.wave.set((t-4.11)*14,burst*1.56)
    lane.pulse.set(-8,y,.64,.48*lift+.72*burst)
@@ -170,7 +168,7 @@ function wrath(ctx){
    spark.intensity=26*burst
    halo.intensity=84*up+183*draw+154*burst
    forks.forEach(f=>f(t))
-   stage.shafts[1].position.y=.72+y*.78
+
    hero.a.root.position.set(-8.14,-.111+y,.16)
    hero.st.aim=t<7.68?[1,-.42+.27*lift]:null
    hero.st.drawn=E(t,4.96,6.01)*(1-E(t,6.34,6.45))

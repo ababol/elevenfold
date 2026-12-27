@@ -1,11 +1,10 @@
-**Dawn is finished.**
+**Dawn rebuilt.** The walking surface and rising hills now use the same cloud material as the distant banks. The snow-like mesh is gone.
 
 [Arrival](pitches/dawn/arrive.jpg) · [Play](pitches/dawn/play.jpg) · [Boss](pitches/dawn/boss.jpg) · [Wrath](pitches/dawn/wrath.jpg)  
-[Play film · 5.8 s](pitches/dawn/play.mp4) · [Wrath film · 9.2 s](pitches/dawn/wrath.mp4)
+[Play film](pitches/dawn/play.mp4) · [Wrath film](pitches/dawn/wrath.mp4)
 
-The ground now has broad, smooth billows. Sella is closer, with eight glowing footprints behind her. Zeus rises through the clouds, opens both eyes and laughs.
+The arrows, flower specks and disconnected hands are fixed. All four stills and both films pass the brightness and upper-frame saturation checks.
 
-All four stills are 1600 × 900, with mean brightness between 166 and 171. [Five-line ground recipe](pitches/dawn/GROUND.md)
+[Reusable cloud shader](pitches/dawn/cloud.js) · [Nine-line ground guide](pitches/dawn/GROUND.md)
 
-**Strongest:** the sleeping landscape and Zeus's transformation.  
-**Remaining weakness:** lightning partly obscures his cape. I would test that moment on a phone next.
+The strongest improvement is the cloud valley in Arrival. The remaining concern is mobile performance with overlapping cloud layers.

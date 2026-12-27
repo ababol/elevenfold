@@ -54,15 +54,15 @@ export function cape(ctx,side){
    const surge=ease(t,.23,1.08),settle=ease(t,1.03,2.56)
    const {x,y,z}=torso.position
    group.position.set(x+side*(6.35+.63*settle+.24*laugh),
-    (.52+(y-.97)*surge)+.69*(surge-settle),-3.63-3.48*settle-.91*laugh)
-   group.scale.set(1+.36*(surge-settle)+.19*settle,1+1.12*(surge-settle),1)
+    (.52+(y-.97)*surge)+1.12*(surge-settle),-7.11-1.42*(surge-settle)-.91*laugh)
+   group.scale.set(1+.36*(surge-settle)+.19*settle,1+.76*(surge-settle),1)
    flow.material.uniforms.spread.value=.45+.55*settle
    for(const [o,w,a,r] of wisps){
     const u=(a+t*(.22+.043*r))%1
     o.position.copy(group.position)
     o.position.x+=side*(w*3.86+u*.36+u*u*1.94+.31*Math.sin(6*u+w*12))
     o.position.y-=(group.position.y+.36)*u
-    o.position.z+=.74-3.36*settle+1.53*r+u*u*2.71
+    o.position.z+=-1.21-1.67*settle+1.53*r+u*u*2.71
     o.scale.set(1,Math.min(1,.17+group.position.y*.055)*Math.sin(Math.PI*u)**.47,1)
     o.rotation.z=side*(.04+u*.36)
     o.fade.value=.66*Math.sin(Math.PI*u)

@@ -6,9 +6,9 @@ import {bank,dawn,shafts} from './air.js'
 import {field} from './cloud.js'
 window.KEEP=true
 export const look={shade:'real',tone:'aces',sky:['#609cba','#91cadb','#ffc899'],clouds:0,
- sun:{dir:[-.68,.71,.27],color:'#ffdfb6',power:3.52},fill:{sky:'#c7dcff',ground:'#df9fae',power:1.04},
- fog:{color:'#ebb1bb',near:18,far:74},exposure:.83,bloom:{strength:.27,radius:.4,threshold:.92},
- aaa:{image:'sky',environment:.55,air:{strength:.16},curve:{saturation:.95,contrast:1.02}}}
+ sun:{dir:[-.68,.71,.27],color:'#ffdfb6',power:3.52},fill:{sky:'#cbbfff',ground:'#c694ce',power:1.04},
+ fog:{color:'#ebb1bb',near:18,far:74},exposure:.791,bloom:{strength:.27,radius:.4,threshold:.92},
+ aaa:{figures:1.0,image:'sky',environment:.55,air:{strength:.16},curve:{saturation:1.36,contrast:1.02}}}
 const dew={kind:'still',deep:'#f5b592',tint:'#ffe9e8',rough:.103,mirror:.37,flow:[.22,0],wave:1.25,glint:.2,y:-.54,area:[-45,-58,45,17]}
 const sleepTrees=[item('bough',14.16,.65,-8.6,1.32),item('bough',-7.37,.91,-3.65,1.27,-.88),item('bough',-6.1,1.43,-12,.88)]
 const arrive={camera:{pos:[1.12,2.44,6.64],look:[2.9,-.22,-14],fov:51},shadow:26,
@@ -35,16 +35,7 @@ const arrive={camera:{pos:[1.12,2.44,6.64],look:[2.9,-.22,-14],fov:51},shadow:26
  spring(ctx,far.point(5.79,7.09),-2.27,1.17)
  const shade=bank(ctx,-.54,1.21,-3.5,3.44,2.1,4,.02,.22)
  shade.material.fragmentShader=shade.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*.48+vec3(.014,.02,.059);')
- shade.renderOrder=-598
- for(let i=0;i<5;i++){
-   let x=-2.6+i*.8,[u,y,v]=near.point(x,1.94)
-   bank(ctx,u+.11,-.26,v,.89+.51*Math.cos(i),.84+.24*Math.cos(i),1+i%5,0,.79).renderOrder=-478+i
- }
- for(let i=0;i<11;i++){
-  let x=-2.6+i*1.32
-  near.tuft(x,1.28+.58*Math.sin(i),1.1+.63*Math.cos(i),.48,-.093)
-  far.tuft(x,6.85+.22*Math.sin(i),2.18,.54,-.076)
- }
+ shade.renderOrder=-534
  bank(ctx,-10.65,3.65,-22,9.34,6.64,4,.09,.92)
  bank(ctx,1.54,2.24,-22,8.35,5.6,3,.14,.95)
  
@@ -65,7 +56,7 @@ const arrive={camera:{pos:[1.12,2.44,6.64],look:[2.9,-.22,-14],fov:51},shadow:26
  }}
 const trees=[item('bough',10.9,.26,-6.5,1.36)]
 import {charge} from './play.js'
-const play={still:2.86,camera:{pos:[0,3.54,17.4],look:[0,2.32,0],fov:36.4},shadow:25,look:{exposure:.926,fill:{power:1.55},aaa:{curve:{saturation:.89}}},
+const play={still:2.86,camera:{pos:[0,3.54,17.4],look:[0,2.32,0],fov:36.4},shadow:25,look:{exposure:.926,fill:{power:1.55},aaa:{figures:1.0,curve:{saturation:1.438}}},
  people:[{name:'sella',at:[-3.215,-.1,.38],do:{wind:1.2}},
  {name:'archer-noor',at:[-7.11,3.14,-.12],do:{aim:[1,-.14],drawn:.87}}],
  items:[item('wall',-8.18,-.086,-.32),...trees,item('house',-13.35,.16,-7.77,1.52),item('house',10.2,.22,-13,1.02),
@@ -89,9 +80,8 @@ const play={still:2.86,camera:{pos:[0,3.54,17.4],look:[0,2.32,0],fov:36.4},shado
  }}
 import {wake,mane} from './zeus.js'
 const boss={camera:{pos:[-.25,3.54,21],look:[0,3.36,0],fov:38.2},shadow:30,shadowAt:[0,3,-4],
- look:{exposure:.829,sun:{dir:[-.81,.46,.39],power:3.26},fill:{power:.87}},
+ look:{aaa:{...look.aaa,curve:{saturation:1.602,contrast:1.02}},exposure:.829,sun:{dir:[-.81,.46,.39],power:3.26},fill:{power:.87}},
  people:[{name:'sella',at:[-8.47,.87,.34],do:{aim:[1,-.18],drawn:.93,wind:1.35}}],
- arrows:[{at:[-7.25,1.63,.65],dir:[-.55,-1,0],s:1.04,color:'#ff5d21',trail:0}],
  items:[item('zeus',0,0,0)],canals:[dew],
  lamps:[lamp(-7.9,1.45,1.19,1.74),lamp(-7.8,1.1,.76,1.12),lamp(-4.89,1.01,.26,11.8,"#81deff"),lamp(-1.5,6.42,1.62,25,'#ffe5c9',13)],
  extra(ctx){
@@ -125,4 +115,6 @@ const boss={camera:{pos:[-.25,3.54,21],look:[0,3.36,0],fov:38.2},shadow:30,shado
  f.flush()
  }}
 import {tempest} from "./wrath.js"
-export const shots={arrive,play,boss,wrath:tempest(dew)}
+const wrath=tempest(dew)
+wrath.look.aaa={...look.aaa,curve:{saturation:1.654,contrast:1.02}}
+export const shots={arrive,play,boss,wrath}

@@ -1,187 +1,242 @@
-import {bank} from './air.js'
+// Bake a depth relief once per cloud species. R,G hold normal lighting
+// and sky visibility, B is optical depth, A is coverage.
 import * as T from 'three'
+const cache=new Map()
+function relief(seed,rnd){
+ if(cache.has(seed))return cache.get(seed)
+ const R=rnd(seed), w=768,h=384,d=new Float32Array(w*h),pixels=new Uint8Array(w*h*4)
+ function puff(x,y,z,r,depth){
+   for(let j=Math.max(0,Math.floor(y-r));j<=y+r&&j<h;j++)for(let i=Math.max(0,Math.floor(x-r));i<=x+r&&i<w;i++){
+     let a=r*r-(x-i)**2-(y-j)**2
+     if(a<0)continue
+     let k=i+j*w,v=z+Math.sqrt(a),s=Math.max(0,1-Math.abs(d[k]-v)/9)
+     d[k]=Math.max(d[k],v)+2.25*s*s
+   }
+   if(!depth)return
+   for(let i=0;i<10;i++){
+    const a=6.28*R(),b=R()*.94+.06,l=Math.sqrt(1-b*b)*r
+    puff(x+Math.cos(a)*l*.91,y+Math.sin(a)*l*.89,z+b*r*.86,r*(.16+.255*R()),depth-1)
+   }
+ }
+ for(let i=-5;i<=5;i++){
+   let size=1-Math.abs(i)/6,r=43+size*(34+R()*46)
+   puff(384+i*59,112+.81*r+R()*24,-9,r,3)
+ }
+ for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
+   const k=i+j*w,v=d[k]
+   if(!v)continue
+   let x=0,y=0,light=0
+   for(const s of [1,3,7,15]){
+     x+=(d[k-s]-d[k+s])/(8*s)
+     y+=((d[k-w*s]||0)-(d[k+w*s]||0))/(8*s)
+   }
+   for(let s=5;s<230;s=Math.ceil(s*1.35)){
+     if(i<s||j+.61*s>=h)break
+     light=Math.max(light,(d[k-s+w*Math.floor(.61*s)]-v+.32*s)/(s+14))
+   }
+   pixels[4*k]=127+124*(-.82*x+.57*y)/Math.hypot(x,y,1)
+   pixels[4*k+1]=255*Math.exp(-2.8*light)
+   pixels[4*k+2]=Math.min(255,1.66*v)
+   pixels[4*k+3]=255*Math.min(1,v/8)
+ }
+ const tex=new T.DataTexture(pixels,w,h)
+ tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
+ cache.set(seed,tex);return tex
+}
+export const noise=`
+float hash(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float f(vec2 p){return n(p)*.51+n(p*2.15)*.27+n(p*4.38)*.15+n(p*9.12)*.07;}`
+// Position in metres. hot is local uv and intensity. air mixes in distance colour.
+export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efaf9e'){
+ const hot=new T.Vector3(.5,.4,0)
+ const mesh=add(new T.Mesh(new T.PlaneGeometry(w,h),new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{t:stage.uT,tex:{value:relief(seed,rnd)},air:{value:air},hot:{value:hot},sun:{value:sun},tint:{value:new T.Color(tint)},fade:{value:1}},
+  vertexShader:'varying vec2 p; void main(){p=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 p;uniform float t,air,sun,fade;uniform vec3 hot,tint;uniform sampler2D tex;
+  ${noise}
+  void main(){
+    vec2 a=p*vec2(2.,1.);vec2 q=a*20.-vec2(.13,.04)*t;
+    float v=f(q),b=f(q*2.7+v);
+    vec2 uv=p+.041*vec2(.5,1.)*(vec2(v,f(q+16.))-.5)+.011*(b-.5);
+    vec4 m=texture2D(tex,uv);
+    float alpha=smoothstep(.0,.082,min(p.x,1.-p.x))*m.a*smoothstep(.0,.11,m.b+.11*(b-.46))*smoothstep(.0,.075,min(p.y,1.-p.y));
+    if(alpha<.006)discard;
+    float l=m.r+.19*(v-.5)+.17*(b-.5),light=m.g;
+    vec3 col=mix(vec3(.068,.052,.223),vec3(.368,.261,.572),clamp(.24*l+.62*p.y+.18*m.b+.3*(v-.5),0.,1.));
+    col+=vec3(.17,.078,.071)*light;
+    float lit=pow(light,1.3)*smoothstep(.39,.92,l);
+    col=mix(col,vec3(.98,.615,.39),lit*sun);
+    col+=vec3(1.54,1.08,.56)*sun*pow(light,1.4)*exp(-4.3*m.b)*(.45+l);
+    col=mix(col,tint,air);
+    float r=length((p-hot.xy)*vec2(2.,1.));
+    col+=hot.z*vec3(.20,.64,1.45)*exp(-8.*r)*(.07+.95*v+.48*l)*(1.3-.72*m.b);
+    float peak=max(col.r,max(col.g,col.b));
+    col=max(col,vec3(peak*mix(.46,.32,smoothstep(.115,.47,peak))));
+    gl_FragColor=vec4(col,alpha*fade);
+  }`
+ })))
+ mesh.position.set(x,y,z);mesh.renderOrder=Math.round(-1000+z*10)
+ mesh.hot=hot;mesh.fade=mesh.material.uniforms.fade
+ return mesh
+}
 const {sin,cos,exp,max,min}=Math
-// A strip of billows in lane coordinates (distance along, distance across).
-// marks = [along,across,radius,load,light]. swell = [centre,radius,height].
+// Walking coordinates are distance along the bank, then distance across.
+// Only the banks draw. This low frequency profile also locates props.
 export function field(ctx,{entry=false,start=-18,end=18,left=-10,right=1.6,marks=[],swell=[0,1,0],far=false,seed=13,prints=[]}={}){
- const R=ctx.rnd(seed),A=far?230:entry?760:470,B=far?70:entry?266:142
- const pos=[],data=[],ix=[],wind=(x)=>entry?.69*sin(max(0,x)*.53)+.82*sin(max(0,x)*.27):.17*sin(x*1.72)
+ const R=ctx.rnd(seed+(far?312:0)),pulse=new T.Vector4(),wave=new T.Vector2(),glow=new T.Vector3(1.95,.788,.18)
+ const [cx,rx,dy]=swell,heads=[],stamps=[]
+ const wind=x=>.69*sin(max(0,x)*.53)+.82*sin(max(0,x)*.27)
  const world=(x,z)=>entry?[z+wind(x),-x]:[x,z]
- const dx=(end-start)/A,dz=(right-left+2)/B
- const H=new Float32Array((A+1)*(B+1)).fill(-2)
- // Blend low ellipsoidal caps before sampling. The skirts run past
- // each equator so that even a deep saddle has a continuous tangent.
- function dome(x,z,r,d,h){
-  for(let i=max(0,Math.floor((x-r*1.6-start)/dx));i<=A&&start+i*dx<x+r*1.6;i++){
-   let a=((start+i*dx-x)/r)**2
-   for(let j=max(0,Math.floor((z-d*1.6-left+1)/dz));j<=B&&left-1+j*dz<z+d*1.6;j++){
-    const u=a+((left-1+j*dz-z)/d)**2
-    const l=i*(B+1)+j,y=h-(.38+.23*d)*u*(1+.19*u),k=.51
-    H[l]=max(H[l],y)+.25*k*max(0,1-Math.abs(H[l]-y)/k)**2
-   }
-  }
- }
- for(let x=start-1;x<end+2;x+=1.52){
-  for(let z=left-1;z<right+2;z+=1.22){
-   const X=x+R()*.97,Z=z+R()*.82,h=.34+R()*.42
-   dome(X,Z,1.14+.92*R(),1.08+R()*.75,h)
-   const a=R()*6.28
-   dome(X+cos(a)*.96,Z+sin(a)*.94,.61+.6*R(),.62+.48*R(),h-.23+.29*R())
-  }
- }
- const heights=[],moving=[],base=[],feet=prints.map(()=>[])
- for(let i=0;i<=A;i++)for(let j=0;j<=B;j++){
-   let x=start+dx*i,z=left-1+dz*j,k=i*(B+1)+j,[u,v]=world(x,z)
-   let edge=min(z-left,right-z)+.095*sin(2.49*x)+.18*sin(x*1.53)
-   let flat=far?1:T.MathUtils.smoothstep(Math.abs(z),.45,2.38)
-   let h=(H[k]-.5)*(.36+.72*flat)+.043+.33*flat
-   h+=flat*(.14*cos(.69*x+z)+.09*sin(z-x*.52))
+ function base(x,z){
+   const f=T.MathUtils.smoothstep(Math.abs(z),.45,2.38)
+   let h=.03+.046*sin(1.71*x+z*.8)+f*(.43+.15*cos(.69*x+z)+.11*sin(z-x*.52))
    h+=far?.7+.69*sin(.8*z+x*.27)+.38*sin(x):max(0,-z-1)**2/(max(0,-z-1)+.75)*(entry?.39+.13*sin(x*.54+z*.42):.086+.039*sin(x*.65+z*.46))
-   h-=max(0,.73-edge)**2*1.37
-   let radius=((x-swell[0])/swell[1])**2+(z/1.49)**2
-   let growth=exp(-radius*1.5)
-   if(swell[2]>3)growth=exp(-radius*(.89+.65*radius))
-   h+=swell[2]*growth*(1+.095*(H[k]-.53))
-   let ao=entry?.79-(far?0:.45*exp(-1.13*(z+.43)**2)*exp(-.046*(x+.15)**2)):1,hot=0
-   if(growth>.001&&swell[2]&&i>0&&i<A&&j>0&&j<B){
-    moving.push(k)
-    base.push(swell[2]*growth*(1+.095*(H[k]-.53)))
-   }
-   for(let j=0;j<prints.length;j++){
-    const [X,Z]=prints[j],q=((x-X)/(entry?.329:.236))**2+((z-Z)/(entry?.228:.153))**2
-    if(entry&&q<2.11){
-     // Light through the sole, a cool undercut where cloud rolls back
-     // around the print and a few bright tips along its lip.
-     const rim=exp(-((q-1.11)**2)*4.7)
-     feet[j].push([k,-.118*exp(-q*1.91)+.044*exp(-((q-1.21)**2)*3.3),
-       .69*rim+.22*exp(-q*.93),3.12*exp(-q*3.7)+.09*exp(-((q-1.69)**2)*6)])
-    }
-    else if(!entry&&q<6)feet[j].push([k,-.108*exp(-q*1.14)+.064*exp(-((q-1.42)**2)*1.62),.74*exp(-q*.62),1.65*exp(-q*2.7)+.62*exp(-((q-.92)**2)*3)])
-   }
-   for(let [a,b,r,w,l] of marks){
-    let q=((x-a)**2+(z-b)**2)/r**2
-    h+=r*w*(.26*exp(-2*q)-.57*exp(-7*q))
-    ao*=1-.84*w*exp(-1.6*q)
-    hot+=l*exp(-3*q)
-   }
-   heights.push(h)
-   pos.push(u,h,v);data.push(ao,hot,H[k],growth*swell[2])
-   if(i*j)ix.push(k-B-2,k-B-1,k,k-B-2,k,k-1)
+   if(entry)h-=max(0,.61-min(z-left,right-z))**2*1.1
+   return h
  }
- let g=new T.BufferGeometry()
- g.setIndex(ix)
- g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- g.setAttribute('cloud',new T.Float32BufferAttribute(data,4))
- g.computeVertexNormals()
- // Dynamic slopes come from the displaced surface in the fragment shader.
- let wave=new T.Vector2(),pulse=new T.Vector4(),glow=new T.Vector3(1.95,.788,.18)
- let mat=new T.ShaderMaterial({uniforms:{wave:{value:wave},pulse:{value:pulse},glow:{value:glow}},
- vertexShader:`attribute vec4 cloud; varying vec4 c;varying vec3 p,N;
- void main(){p=position;c=cloud;N=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
- fragmentShader:`
- varying vec4 c;varying vec3 p,N;uniform vec2 wave;uniform vec4 pulse;uniform vec3 glow;
- void main(){
- vec3 m=normalize(N);
- float l=dot(m,normalize(vec3(-.69,.67,-.64)));
- float crest=smoothstep(.19,.81,c.z);
- float through=smoothstep(-.44,.83,l+.31*(crest-.5));
- float warm=through*through;
- vec3 col=mix(vec3(.124,.107,.253),vec3(.397,.322,.526),through*.65+.35*crest);
- col=mix(col,vec3(.99,.611,.46),warm*.69);
- col+=vec3(.33,.352,.297)*smoothstep(.59,1.,through)*(.43+.57*crest);
- col*=.6+.4*smoothstep(-.56,.14,p.y);
- col+=vec3(.47,.207,.086)*smoothstep(.1,2.2,c.w);
- col*=c.x;
- col+=vec3(1.95,.788,.18)*c.y+glow*pulse.w*exp(-1.68*distance(p,pulse.xyz));
- col+=wave.y*vec3(1.,.51,.19)*exp(-.73*abs(abs(p.x-1.6)-wave.x));
- col=mix(col,vec3(.48,.32,.49),.57*smoothstep(19.,53.,length(cameraPosition-p)));
- gl_FragColor=vec4(col,1.);
- }`})
- let o=ctx.add(new T.Mesh(g,mat))
+ const lift=(x,z)=>dy*exp(-(((x-cx)/rx)**2+(z/1.49)**2)*1.24)
  function point(x,z){
-  let [u,v]=world(x,z)
-  let i=Math.round((x-start)/dx),j=Math.round((z-left+1)/dz)
-  return [u,heights[i*(B+1)+j]||0,v]
+   const [u,v]=world(x,z)
+   return [u,base(x,z)+lift(x,z),v]
  }
- // Translucent relief breaks the contour at the water, along the hills and at the heel.
- function soft(o){
-   // Diffuse the few fringes into the slope.
-   o.material.fragmentShader=o.material.fragmentShader.replace('texture2D(tex,uv)','texture2D(tex,p+.18*(uv-p),1.85)').replace('v=f(q),b=f(q*2.7+v)','v=.5,b=.5')
-   o.fade.value=.66
- }
- function tuft(x,z,size,h=.64,dy=0,sun=.8){
-   let [u,y,v]=point(x,z)
-   const puff=bank(ctx,u,y+dy,v,size,size*h,1+Math.floor(R()*5),0,sun)
-   puff.material.fragmentShader=puff.material.fragmentShader.replace("alpha*fade","alpha*fade*smoothstep(.17,.58,p.y)")
-   if(size>.52){
-    // Fade against the billow sampled along the card's base. This also
-    // removes the hard cut where an edge fragment crosses a steep slope.
-    puff.geometry.dispose()
-    puff.geometry=new T.PlaneGeometry(size,size*h,24,1)
-    const A=puff.geometry.attributes.position,floor=[]
-    for(let i=0;i<A.count;i++){
-      const d=A.getX(i)
-      floor.push((entry?point(x,z+d):point(x+d,z))[1]-y-dy)
+ // Every layer samples the same normal, thickness and sky visibility as bank().
+ function plume(u,y,v,w,h,sun,alpha=1,tilt=0){
+   if(entry&&w>1.3&&!tilt){
+    if(far){u+=.93;y-=.44;h*=.9}
+    else if(u-wind(-v)<0){
+     u-=w>5?.71:.51
+     y-=.43
+     w*=.88
+     h*=.86
     }
-    puff.geometry.setAttribute('bed',new T.Float32BufferAttribute(floor,1))
-    const m=puff.material
-    m.vertexShader='attribute float bed;varying float dist;'+m.vertexShader.replace('p=uv;', 'p=uv;dist=position.y-bed;')
-    m.fragmentShader='varying float dist;'+m.fragmentShader.replace('alpha*fade','alpha*fade*smoothstep(0.,.19,dist)')
    }
-   soft(puff);puff.renderOrder=Math.round(-700+v*5)
-   return puff
+   if(!entry&&v<-.7){y-=.19;sun*=.61}
+   if(!entry&&w>1.3){
+    if(v>1.15){w*=1.17;y-=.11;h*=1.12}
+    else if(v<-.72){h*=.86;w*=1.19}
+   }
+   const p=bank(ctx,u,y,v,w,h,1+Math.floor(R()*6),0,sun)
+   p.renderOrder=Math.round(-520+v*10)
+   p.rotation.x=tilt;p.fade.value=alpha
+   const m=p.material
+   Object.assign(m.uniforms,{pulse:{value:pulse},wave:{value:wave},glow:{value:glow}})
+   m.vertexShader='varying vec3 wp;'+m.vertexShader.replace('p=uv;', 'p=uv;wp=(modelMatrix*vec4(position,1.)).xyz;')
+   m.fragmentShader='varying vec3 wp;uniform vec4 pulse;uniform vec2 wave;uniform vec3 glow;'+m.fragmentShader.replace('float peak=',`
+    col+=glow*pulse.w*exp(-1.75*distance(pulse.xyz,wp))*(.48+.85*m.b);
+    col+=wave.y*vec3(1.,.51,.19)*exp(-.73*abs(abs(wp.x-1.6)-wave.x));
+    float peak=`)
+    m.fragmentShader=m.fragmentShader.replace('float peak=',`
+      float cream=smoothstep(.35,.88,p.y+.13*(v-.5)+.19*(light-.5));
+      col*=mix(vec3(.69,.58,.97),vec3(1.,.945,.84),cream);
+      col+=cream*cream*vec3(.18,.12,.064);
+      float peak=`)
+    if(!entry&&v<-.7) m.fragmentShader=m.fragmentShader.replace('float peak=','col*=.63; float peak=')
+   if(!entry&&w>1.3&&v>1.15){
+    m.fragmentShader=m.fragmentShader.replace('float peak=',`
+      float sideLight=smoothstep(.35,.76,p.y+.19*(v-.5)+.19*(light-.5));
+      col*=mix(vec3(.85,.89,1.),vec3(1.,.96,.79),sideLight);
+      col+=sideLight*sideLight*vec3(.09,.065,.044);
+      float peak=`).replace('texture2D(tex,uv)','texture2D(tex,uv,.51)')
+   }
+   if(entry||v>1.15){
+    m.fragmentShader=m.fragmentShader.replace('float peak=',`
+      alpha*=smoothstep(-.559,-.41,wp.y+.24*(v-.5)+.095*(b-.5));
+      float peak=`)
+   }
+   return p
  }
- for(let i=0;i<33;i++){
-   let x=start+R()*(end-start),z=far?left+.43+R()*2:-(1.55+R()*5)
-   tuft(x,z,.6+R()**2*4.1,.38+R()*.27,-.11,.46+R()*.56)
+ function tuft(x,z,size,h=.64,d=0,sun=.88){
+   const [u,y,v]=point(x,z)
+   return plume(u,y+d,v,size,size*h,sun,.59)
  }
  if(!entry){
-  for(let i=0;i<23;i++){
-   let x=R()*26-13
-   let puff=bank(ctx,x,-.39+R()*.17+.086*sin(2.36*x),1.96+R()*.33,1.24+R()*2.1,.76+R()*.99,1+i%5,0,.48+.21*cos(x))
-   soft(puff);puff.renderOrder=-480+i
-   puff.material.fragmentShader=puff.material.fragmentShader.replace("alpha*fade","alpha*fade*smoothstep(.17,.58,p.y)")
+  for(let x=start;x<end;x+=2.21){
+   plume(x,.2+R()*.38,-3.9-R()*1.7,6+R()*4,2+1.6*R(),.7)
+   plume(x+.71,-.07+R()*.4,-1.15-R(),4.4+3*R(),1.72+R()*1.36,.88)
+  }
+  for(let x=start;x<end;x+=1.46){
+   plume(x,-.29+R()*.14,-.27,4.7+R()*1.71,1.56+R()*.51,1.12)
+   plume(x+R(),-.16+.05*sin(2*x),.68,3.8+1.83*R(),.94+R()*.27,1.13)
+   plume(x+.41,-.32+R()*.08,1.18+R()*.53,4.3+R()*1.8,1.31+R()*.44,.96)
+  }
+  for(let x=start;x<end;x+=2.14){
+   plume(x,-.39+.18*sin(x*1.52),1.86+R()*.72,3.31+R()*2,1.56+R()*.65,.82,.94)
+   plume(x+R(),-.39+R()*.08,2.53,1.73+R()*2,.92+R()*.57,.77,.48)
+  }
+  for(let x=start;x<end;x+=.64+R()*.62){
+   let p=plume(x,.009+R()*.08,.86,1.28+R()*.92,.55+R()*.29,1,.43)
+   p.material.vertexShader=p.material.vertexShader.replace('void main()', 'uniform float t;void main()').replace('vec4(position,1.);}', 'vec4(position+vec3(.113*sin(t*.71+wp.x),.035*cos(wp.x+t),0.),1.);}')
+  }
+  if(dy){
+   for(let i=0;i<12;i++){
+    let a=(R()-.5)*rx*1.32
+    let h=dy*(.63+.32*R())+1.6
+    let peak=dy*(.93-.74*(a/rx)**2)
+    let o=plume(cx+a,0,-.73+R()*.81,rx*(1.67+R()*.95),h,.77+.28*R())
+    heads.push([o,peak-.29*h])
+   }
+   // One lower head hugs the heels as the rear mass lifts.
+   if(dy>3||dy<1.5){
+     const brim=plume(cx,0,.57,2.1,.81,1.08,.91)
+     heads.push([brim,dy-.14])
+   }
+   for(let i=0;i<6;i++){
+    const a=rx*(R()-.5)*1.33
+    const o=plume(cx+a,0,.81+i*.15,rx*1.9,dy*.54+1.21,.86)
+    heads.push([o,dy*(.52-.82*(a/rx)**2)-.08-(dy<1.5?.22:0)])
+   }
+  }
+ }else{
+  for(let x=end;x>start;x-=1.16){
+   for(let z=far?left+.84:-7;z<right;z+=2.45){
+    if(!far&&z> -1.44)break
+    let [u,y,v]=point(x,z)
+    plume(u,y-.31,v,5.7+R()*2,2.26+R()*1.01,.92)
+   }
+   let z=far?left+.79:-1.98
+   let [u,y,v]=point(x,z)
+   plume(u,y-.05,v,3.55+R()*1.4,1.74+R()*.86,.93)
+   if(!far){
+    plume(wind(x)+1.81,-.052,v,1.88+1.15*R(),1.21+.9*R(),.95)
+    plume(wind(x)-.1,-.15,v,5.42,5.74,1.31,1,-1.45)
+   }
   }
  }
- if(!far){
-   for(let i=0;i<18;i++){
-    let x=start+R()*(end-start)
-    tuft(x,right-.47+R()*.63,.58+R()**2*1.62,.39+R()*.21,-.135)
+ function swellTo(k){
+   for(const [p,y] of heads){
+    p.position.y=-.34+(y+.34)*k
+    p.scale.y=.35+.65*k
+    p.fade.value=min(1,k*4)
    }
-   for(let i=0;i<42;i++){
-    let x=entry?R()*18-4:R()*24-12,z=i%2?-1.38-R()*.44:1.04+R()*.38
-    if(!entry&&Math.abs(x-swell[0])<2.8)continue
-    let o=tuft(x,z,.58+R()*1.34,.32+.14*R(),-.087,.71)
-    o.fade.value=.82
-   }
-   for(let [x,z,r] of marks){
-    for(let i=0;i<4;i++){
-     let a=R()*6.28
-     tuft(x+cos(a)*r*.58,z+sin(a)*r*.56,r*(.19+R()*.63),.65,.018+R()**3*.096,1.14)
+ }
+ swellTo(1)
+ for(const [x,z,r] of marks){
+  for(let j=0;j<4;j++)tuft(x+r*(R()-.5),z+.29,r*(.5+R()),.64,.045)
+ }
+ for(const [x,z] of prints){
+   const [u,y,v]=point(x,z)
+   let p=plume(u,y+.045,v,.83,.98,1,1,-1.32)
+   p.material.fragmentShader=p.material.fragmentShader.replace('float peak=',`
+    float d=length((p-.5)*vec2(2.8,2.5))+.16*(b-.5);
+    alpha*=1.-smoothstep(.59,.94,d);
+    col*=.36+.5*smoothstep(.4,.8,d);
+    col+=vec3(4.,1.54,.32)*exp(-8.*d*d);
+    float peak=`)
+   if(entry){
+    p.geometry.dispose()
+    p.geometry=new T.PlaneGeometry(.83,.98,24,24)
+    let pos=p.geometry.attributes.position
+    for(let i=0;i<pos.count;i++){
+      let d=(pos.getX(i)/.225)**2+(pos.getY(i)/.294)**2
+      pos.setZ(i,.066*exp(-5*(d-.86)**2)-.042*exp(-4*d))
     }
+    p.material.fragmentShader=p.material.fragmentShader.replace('alpha*=1.-smoothstep(.59,.94,d);','alpha=mix(.92,1.,v)*(1.-smoothstep(.54,.91,d+.21*(v-.5)));').replace('col*=.36+.5*smoothstep(.4,.8,d);','col*=.21+.91*smoothstep(.52,.87,d);').replace('4.,1.54,.32','3.7,1.54,.25')
    }
+   p.renderOrder=-290
+   stamps.push(p)
  }
- const P=g.attributes.position,C=g.attributes.cloud
- function swellTo(strength){
-  for(let i=0;i<moving.length;i++){
-   let k=moving[i]
-   P.setY(k,heights[k]+base[i]*(strength-1))
-   C.setW(k,data[4*k+3]*strength)
-  }
-  const n=g.attributes.normal
-  for(let k of moving){
-    const u=(P.getY(k+B+1)-P.getY(k-B-1))/(dx*2),v=(P.getY(k+1)-P.getY(k-1))/(dz*2)
-    const l=1/Math.hypot(u,1,v)
-    n.setXYZ(k,-u*l,l,-v*l)
-  }
-  n.needsUpdate=P.needsUpdate=C.needsUpdate=true
- }
- function stamp(i,w){
-  for(let [k,d,a,l] of feet[i]){
-   P.setY(k,heights[k]+d*w)
-   C.setX(k,data[4*k]*(1-w*a));C.setY(k,w*l)
-  }
-  P.needsUpdate=C.needsUpdate=true
- }
- return {o,point,pulse,tuft,glow,wave,swellTo,stamp}
+ function stamp(i,w){stamps[i].fade.value=w}
+ return {point,pulse,tuft,glow,wave,swellTo,stamp}
 }

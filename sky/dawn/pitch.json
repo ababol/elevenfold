@@ -32,7 +32,7 @@
     {"name": "The updraft", "what": "Light gathers around the arrow and streams up after the ram."},
     {"name": "Thunder", "what": "A spark runs from his fingers into the hills, then branches upward and shines again in the dew."}
   ],
-  "phone": "Keep the fine cloud mesh only near the feet and arrows. Batch the distant puffs and flowers, move one light along the bolt and draw the reflection at half size.",
+  "phone": "Draw fewer overlapping banks and share their cloud texture. Keep the small puffs near feet and arrows, move one light along the bolt and draw the reflection at half size.",
   "risk": "Two players can hide each other behind rising hills, so the front edge must stay low beside each archer.",
   "colour": ["#403650", "#fff1dc", "#ffcb91"],
   "captions": {
