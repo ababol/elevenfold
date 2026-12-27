@@ -19,7 +19,7 @@ export async function loadGlb(files, base = '', onPart = () => {}) {
     const r = await fetch(base + o.url); if (!r.ok) throw Error(`${name}: ${r.status}`); const g = await loader.parseAsync(await r.arrayBuffer(), ''); M[name] = convert(name, g.scene, o); onPart(name);
   })); return M;
 }
-export function convert(name, scene, {exact, size = 1, turn = 0, tint, kinds, hot = [], joints: keep = true, pivots = {}, lift = 1} = {}) {
+export function convert(name, scene, {exact, loose, size = 1, turn = 0, tint, kinds, hot = [], joints: keep = true, pivots = {}, lift = 1} = {}) {
   const top = new T.Group(); top.scale.setScalar(size); top.rotation.y = turn; top.add(scene); top.updateMatrixWorld(true);
   const joints = [{name: 'base', parent: null, at: [0, 0, 0], world: [0, 0, 0]}], of = new Map(), used = new Set(['base']), P = new T.Vector3();
   (function walk(o, parent) { let at = parent; const holds = o !== scene && o.name && !(o.isMesh && /^mesh_\d+(_\d+)?$/.test(o.name)) && !(o.isMesh && o.parent?.isGroup && o.parent.children.every(c => c.isMesh) && o.parent !== scene); // the pieces of one mesh with many materials belong to their parent
@@ -34,5 +34,5 @@ export function convert(name, scene, {exact, size = 1, turn = 0, tint, kinds, ho
       for (let i = 0; i < a.position.count; i++) { P.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld).toArray(pos, (v + i) * 3); P.fromBufferAttribute(a.normal, i).applyMatrix3(N3).normalize().toArray(nor, (v + i) * 3); const q = !glow && a.color; col.set([c.r * (q ? a.color.getX(i) : 1), c.g * (q ? a.color.getY(i) : 1), c.b * (q ? a.color.getZ(i) : 1)], (v + i) * 3); kj[(v + i) * 2] = kind; kj[(v + i) * 2 + 1] = joint; si[(v + i) * 4] = joint; sw[(v + i) * 4] = 255; }
       for (let i = 0; i < count; i++) idx[e++] = v + (g.index ? g.index.getX(from + i) : from + i); v += a.position.count; }
     const q = new T.BufferGeometry(); for (const [k, d, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['_kj', kj, 2]]) q.setAttribute(k, new T.BufferAttribute(d, n)); q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); q.setIndex(new T.BufferAttribute(idx, 1)); q.computeBoundingBox(); q.computeBoundingSphere(); out[part].push(q); }
-  return lighten(out, exact);
+  return lighten(out, exact, loose);
 }
