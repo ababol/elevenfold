@@ -35,10 +35,19 @@ export function createPage({onKeep}) {
   function play(k) {
     pressed = k; pressedAt = clock; if (window.KEEP) (window.heard ||= {})['page-' + k] = 1; sing(k); const t = at(); if (t < 0) return; const i = Math.round(t) % SLOTS; slots[i] = k; live.set(i, clock); lit[i] = clock; page.wrote++;
   }
+  // By finger or mouse the page is written on directly: a tap on the lines puts a note there (or takes it away again), a tap on a coloured arrow plays it, the words below are buttons, and a tap beside the page leaves it as it is.
+  const glass = document.createElement('div'); glass.style.cssText = 'position:absolute;inset:0;z-index:6;touch-action:none;cursor:pointer'; glass.hidden = true; let where = null; // where: what draw() has put in which place, in its own units
+  glass.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); if (!on || !where) return; const turned = document.documentElement.classList.contains('turned'), r = glass.getBoundingClientRect(), [px, py, w, h] = turned ? [e.clientY - r.top, r.right - e.clientX, r.height, r.width] : [e.clientX - r.left, e.clientY - r.top, r.width, r.height], x = px / w * where.W, y = py / h * where.HIGH; // held upright, a phone shows the game turned a quarter (controls.js)
+    const word = where.words.find(q => x > q.x - 12 && x < q.x + q.w + 12 && y > where.HIGH - 34); if (word) return page.press(word.code, []); if (x < where.x || x > where.x + where.w || y < where.y || y > where.y + where.h) return page.close();
+    if (x < where.left - 8) { const a = (Math.atan2(y - where.cy, x - where.cx) * 180 / Math.PI + 360) % 360, k = TURN.findIndex(t => Math.abs((t - a + 540) % 360 - 180) <= 22.5); return play(Math.max(0, k)); }
+    const i = Math.min(SLOTS - 1, Math.max(0, Math.round((x - where.first) / where.step))), k = Math.min(NOTES - 1, Math.max(0, Math.round((where.zero - y) / where.rise))); if (slots[i] === k) { slots[i] = null; return; } pressed = k; pressedAt = clock; sing(k); slots[i] = k; lit[i] = clock; live.set(i, clock); page.wrote++;
+  });
+  const cover = now => { if (now && !glass.isConnected) document.getElementById('game').append(glass); glass.hidden = !now; const pad = document.getElementById('touch'); if (pad) pad.style.visibility = now ? 'hidden' : ''; };
   const page = {
     wrote: 0, get on() { return on; }, get kept() { return !!song; }, get slots() { return slots; }, get heard() { return song?.at !== undefined ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - song.at) : null; }, get place() { return at(); },
     async open() {
-      if (on) return; on = true; slots = [...tune() || Array(SLOTS).fill(null)]; page.wrote = 0; live.clear(); told = -1; stop(song); song = null; if (!audio) return; bed = null;
+      if (on) return; on = true; cover(true); if (slots.every(k => k === null)) slots = [...tune() || slots]; /* a page they left with Escape is still as it was */ page.wrote = 0; live.clear(); told = -1; stop(song); song = null; if (!audio) return; bed = null;
       try { const [b, n] = await Promise.all([begin(BED), notes || sound(audio, 'music/page-notes.mp3')]); notes = n; if (!on) return stop(b); bed = b; began = b.at; } catch (e) { console.warn('The page stays silent', e); }
     },
     /** codes: the keys that are down now. Two arrows within 45 ms are one slanted one */
@@ -54,7 +63,7 @@ export function createPage({onKeep}) {
         s.buffer = b; w.buffer = written(audio, n, tune()); s.loop = w.loop = true; s.loopEnd = Math.min(LONG, b.duration); s.connect(me.gain); w.connect(g).connect(me.gain); s.start(t, SONG.from); w.start(t, SONG.from); me.at = t;
       } catch (e) { console.warn('The band is silent', e); song = null; }
     },
-    close() { if (!on) return; on = false; clearTimeout(waits?.timer); stop(bed); bed = null; }, end() { page.close(); stop(song); song = null; },
+    close() { if (!on) return; on = false; cover(false); clearTimeout(waits?.timer); stop(bed); bed = null; }, end() { page.close(); stop(song); song = null; },
     /** every picture. much: how loud it should be, 0 to 1 (the menu is open, the credits run) */
     tick(dt, much) {
       clock += dt; if (!audio) return; bed?.gain.gain.setTargetAtTime(BED.volume * much, audio.currentTime, 0.15); song?.gain.gain.setTargetAtTime(SONG.volume * much, audio.currentTime, 0.3); if (!on || !bed || !much) return;
@@ -63,16 +72,17 @@ export function createPage({onKeep}) {
     },
     /** the page itself, on the flat canvas over the picture (360 high) */
     draw({g, W, HIGH}, {round, text, clamp}) {
-      if (!on) return; const w = Math.min(W - 24, 520), h = 128, x = (W - w) / 2, y = HIGH - h - 34, left = x + 84, wide = w - 84 - 20, up = k => y + h - 24 - k * 11.4, now3 = at(), slim = w < 420;
+      if (!on) return; const w = Math.min(W - 24, 520), h = 128, x = (W - w) / 2, y = HIGH - h - 34, left = x + 84, wide = w - 84 - 20, up = k => y + h - 24 - k * 11.4, now3 = at(), slim = w < 420, finger = (document.getElementById('touch')?.hidden ?? true) === false;
       g.save(); g.shadowColor = 'rgba(40,20,10,.45)'; g.shadowBlur = 16; g.shadowOffsetY = 4; round(x, y, w, h, 7, '#fbf1da'); g.restore(); g.strokeStyle = 'rgba(178,132,72,.55)'; g.lineWidth = 1; g.beginPath(); g.roundRect(x + 4, y + 4, w - 8, h - 8, 5); g.stroke();
       g.strokeStyle = 'rgba(94,70,44,.34)'; g.lineWidth = 0.8; for (let i = 0; i < 5; i++) { const q = up(0.75 + i * 1.375); g.beginPath(); g.moveTo(left - 6, q); g.lineTo(left + wide, q); g.stroke(); } for (let b = 0; b <= BARS; b++) { const q = left - 6 + b * (wide + 6) / BARS; g.beginPath(); g.moveTo(q, up(0.75)); g.lineTo(q, up(6.25)); g.stroke(); }
       const xs = i => left + 4 + i * (wide - 8) / SLOTS; if (now3 >= 0) { const q = xs(now3), f = g.createLinearGradient(q - 26, 0, q, 0); f.addColorStop(0, 'rgba(255,186,88,0)'); f.addColorStop(1, 'rgba(255,186,88,.5)'); g.fillStyle = f; g.fillRect(Math.max(left - 6, q - 26), y + 12, Math.min(26, q - left + 6), h - 24); g.fillStyle = '#e2883a'; g.fillRect(q - 0.6, y + 12, 1.2, h - 24); }
       slots.forEach((k, i) => { if (k === null) return; const q = xs(i), r = up(k), glow = clamp(1 - (clock - (lit[i] ?? -9)) / 0.5, 0, 1); if (glow) { g.beginPath(); g.arc(q, r, 5 + glow * 6, 0, 7); g.fillStyle = `rgba(255,190,90,${0.55 * glow})`; g.fill(); } g.strokeStyle = '#3d2c22'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(q + 3.6, r - 1); g.lineTo(q + 3.6, r - 18); g.stroke(); g.save(); g.translate(q, r); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, 4.5, 3.3, 0, 0, 7); g.fillStyle = COLOUR[k]; g.fill(); g.strokeStyle = '#3d2c22'; g.lineWidth = 0.8; g.stroke(); g.restore(); });
+      where = {W, HIGH, x, y, w, h, left, first: xs(0), step: xs(1) - xs(0), zero: up(0), rise: 11.4, cx: x + 41, cy: y + h / 2, words: []};
       // the eight arrows, each in the colour of its note
       const cx = x + 41, cy = y + h / 2; for (let k = 0; k < NOTES; k++) { const a = TURN[k] * Math.PI / 180, hit = pressed === k ? clamp(1 - (clock - pressedAt) / 0.35, 0, 1) : 0; g.save(); g.translate(cx + Math.cos(a) * 21, cy + Math.sin(a) * 21); g.rotate(a); g.scale(1 + hit * 0.5, 1 + hit * 0.5); g.beginPath(); g.moveTo(7, 0); g.lineTo(-4, -5.4); g.lineTo(-4, 5.4); g.closePath(); g.fillStyle = COLOUR[k]; g.fill(); if (hit) { g.strokeStyle = '#3d2c22'; g.lineWidth = 1; g.stroke(); } g.restore(); }
-      if (!slots.some(k => k !== null)) text(slim ? 'Play with the arrows' : 'This page is empty. Play it with the arrows.', left + wide / 2, y + h / 2 + 5, slim ? 11 : 13, 'center', '#7a5b3c', false);
+      if (!slots.some(k => k !== null)) text(finger ? 'This page is empty. Tap a line.' : slim ? 'Play with the arrows' : 'This page is empty. Play it with the arrows.', left + wide / 2, y + h / 2 + 5, slim ? 11 : 13, 'center', '#7a5b3c', false);
       const cap = (word, q, r) => { round(q, r - 11.5, 15, 15, 3, '#f6efdb'); text(word, q + 7.5, r, 11, 'center', '#14363a', false); }, some = slots.some(k => k !== null), words = some ? [[keyName('KeyE'), 'Let the band play it'], [keyName('KeyW'), 'Empty page']] : [[keyName('KeyE'), 'Leave']]; g.font = '800 11px "Nunito Sans", system-ui, sans-serif';
-      const long = words.map(q => 21 + g.measureText(q[1]).width), all = long.reduce((a, b) => a + b, 0) + 22 * (words.length - 1); let q = W / 2 - all / 2; words.forEach(([k, t], i) => { cap(k, q, HIGH - 14); text(t, q + 21, HIGH - 14, 11); q += long[i] + 22; });
+      const long = words.map(q => 21 + g.measureText(q[1]).width), all = long.reduce((a, b) => a + b, 0) + 22 * (words.length - 1); let q = W / 2 - all / 2; words.forEach(([k, t], i) => { where.words.push({x: q, w: long[i], code: i ? 'KeyW' : 'KeyE'}); cap(k, q, HIGH - 14); text(t, q + 21, HIGH - 14, 11); q += long[i] + 22; });
     },
   };
   return page;

@@ -297,7 +297,7 @@ function build() {
   for (const n of ['pointercancel', 'lostpointercapture']) on(bow, n, e => { if (e.pointerId === aim?.id) endAim(); });
 }
 const loose = {timer: 0};
-// Simple: what the big button does now. pay: hold it and one coin after the other goes in. take: once. show: something is missing here; hold it and see where to get it. A monster close by: always jump.
+// Simple: what the big button does now. pay: hold it and one coin after the other goes in. take: once. use: the same, in paradise. show: something is missing here; hold it and see where to get it. A monster close by: always jump.
 let big = null, wipe = null, does = 'jump', changed = -999, saidBefore = 'jump';
 // Buying forgives a finger that comes early or late (Arnaud, 26 December 2026, from an iPhone: "sometimes i want to buy stuff on iphone but i jump mistakely"). Running, she is past a building in 0.3 seconds. So by touch:
 // the place where you can buy is wider (WIDE), and a little wider still once you are in it (KEPT); the button stays on paying for a moment after you left it; she stands still while you pay; and one tap too many after buying does nothing.
@@ -316,13 +316,14 @@ const danger = (q, [w, h]) => mobs.some(m => !m.dead && m.mode !== 'flee' && Mat
 const fighting = () => { try { const t = performance.now(); if (danger(her(), foe ? AWAY : CLOSE)) { foe = true; foeAt = t; } else if (t - foeAt > FREE) foe = false; } catch { foe = false; } return foe; };
 try { const own = spot; spot = () => device === 'touch' && simple && !(both() && two.playing) && fighting() ? null : own(); } catch {}
 function offer() {
+  if (rule() === 'paradise') return window.paradise?.near?.() ? 'use' : 'jump'; // the party of the last level has its own places
   const q = her(); if (rule() !== 'play' || !q?.ground) return 'jump';
   try {
     if (fighting()) return 'jump'; if (pay) return 'pay';
     const s = spot(); if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
   } catch { return 'jump'; }
 }
-const WORDS = {jump: 'Jump', pay: 'Hold to pay', take: 'Take', show: 'Hold to see'};
+const WORDS = {jump: 'Jump', pay: 'Hold to pay', take: 'Take', use: 'Use', show: 'Hold to see'};
 function offers(t) {
   let now = 0; try { now = pay ? pay.coins.length >= pay.cost ? 2 : 1 : 0; } catch {} if (paid === 2 && !now) spentAt = t; paid = now; // 1 some coins are in, 2 all of them
   if (big) { if (big.what === 'jump' || big.done || !fighting()) return; big.done = true; drop('finger big'); } const next = offer(); if (next === does) { leaving = 0; return; } // a monster comes while a finger pays: no more coins, and the button jumps again
@@ -346,7 +347,7 @@ function bigButton(b, zone, on) {
 }
 function swipe(x) { used('swipe'); if (guard() === 'KeyS') tap('KeyS'); else dodgeTo(Math.sign(x)); } // in the last moment before a shot hits her she catches it instead
 // One coin: one short press of E. It stops when the thing is bought, so that a held finger never buys the next one too.
-function coinIn() { coinAt = performance.now(); tap('KeyE'); if (big.what === 'take') big.done = true; }
+function coinIn() { coinAt = performance.now(); tap('KeyE'); if (big.what === 'take' || big.what === 'use') big.done = true; }
 function payOn(t) { if (!big || big.what !== 'pay' || big.done || t < big.next) return; big.next = t + 130; try { if (!pay) big.done = true; else if (pay.coins.length < pay.cost && run.coins) coinIn(); } catch { big.done = true; } } // pay is empty again: bought, or no coin to begin with
 // She stands still while a finger pays, and half a second after each coin, so that tapping coin by coin works while the other thumb still walks.
 function standStill(t) {
