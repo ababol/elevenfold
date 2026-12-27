@@ -16,6 +16,7 @@ import {file as foeFile, teeth, fallen} from './foes.js';
 import {makeChange, royalGate} from './change.js';
 import {archer, poseArcher} from './boss.js';
 import {makeForms, loadForms} from './forms3.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {openTitle} from './wine-title.js';
 
 /* ---------- Astra's models of this floor. One house and one workshop serve several trades; the banner beside the door says which ---------- */

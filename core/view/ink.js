@@ -42,7 +42,7 @@ export class Look {
   /** cleaner light: two soft steps of light and shade, and a bright edge on the side of the sun */
   light(mat, amount) {
     if (!mat.isMeshStandardMaterial) return; const before = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat), U = this.U;
-    mat.customProgramCacheKey = () => (key ? key() : '') + 'look' + amount + (mat.name === 'face'); mat.onBeforeCompile = (s, r) => { before?.call(mat, s, r); Object.assign(s.uniforms, U);
+    mat.customProgramCacheKey = () => (key ? key() : '') + (this.finish ? 'moon' : 'look') + amount + (mat.name === 'face'); mat.onBeforeCompile = (s, r) => { before?.call(mat, s, r); Object.assign(s.uniforms, U); if (this.finish) return this.finish(s, mat, amount);
       if(FINE){
         s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if(uFine>0.){

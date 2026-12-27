@@ -28,7 +28,7 @@ function quiet(gl) {
   const m4 = own('uniformMatrix4fv'), mats = new WeakMap(); gl.uniformMatrix4fv = (p, turn, a, ...more) => { if (p && !more.length) { const l = mats.get(p); if (!l || l.length !== a.length) mats.set(p, Float32Array.from(a)); else { if (same(l, a, a.length, 0)) return; l.set(a); } } m4(p, turn, a, ...more); };
 }
 // Phones: smooth edges for a few looks at the finished picture, after Timothy Lottes' FXAA: where the brightness jumps, the colours along the edge are mixed. Four samples for each point (as on a computer) cost a phone about a quarter of a picture.
-const EDGES = `float li(vec3 c){float l=dot(c,vec3(.3,.59,.11));return sqrt(l/(1.+l));}
+export const EDGES = `float li(vec3 c){float l=dot(c,vec3(.3,.59,.11));return sqrt(l/(1.+l));}
       vec3 smoother(vec3 m){float a=li(texture2D(t,v+px*vec2(-1.,-1.)).rgb),b=li(texture2D(t,v+px*vec2(1.,-1.)).rgb),c=li(texture2D(t,v+px*vec2(-1.,1.)).rgb),d=li(texture2D(t,v+px).rgb),e=li(m),lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.03,hi*.10))return m;
        vec2 w=vec2(-((a+b)-(c+d)),(a+c)-(b+d));w=clamp(w/(min(abs(w.x),abs(w.y))+max((a+b+c+d)*.03125,.0078125)),-6.,6.)*px;vec3 A=.5*(texture2D(t,v-w/6.).rgb+texture2D(t,v+w/6.).rgb),B=A*.5+.25*(texture2D(t,v-w*.5).rgb+texture2D(t,v+w*.5).rgb);float k=li(B);return k<lo||k>hi?A:B;}`;
 // Phones: whole surfaces first, then what is cut out of a picture (leaves), as Apple asks for: its chips leave out what is covered, but only by whole surfaces. Whole ones go by their surface, so that it changes less often, cut out ones from near to far.
