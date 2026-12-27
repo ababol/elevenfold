@@ -1,5 +1,6 @@
 // Aurora Works: the colours of its sky at each hour, and the materials only it has. There are none of level 1's gardens here; this file says so in the words the shared view and materials ask for.
 const smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const PALE = true; // even by day the moon is out
 export const AREA_GLSL = ['arF', 'arN', 'arW', 'arS', 'arA', 'arG', 'arL', 'arP'].map(n => `float ${n}(float x){return 0.;}`).join('') + '\n';
 // Colours of an hour: top, middle, horizon, northern lights, light (moon or lamp), its strength, light from above, from below, both, haze, exposure.
 // It is always night on the wheel. By day green northern lights stand over it and warm light falls on the brass; at dusk they turn violet; at night they burn low and red-gold lamps take over.

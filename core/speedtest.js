@@ -69,7 +69,7 @@ export async function speedtest(quick = 1, what = /speed=(\w+)/.exec(location.se
   window.auto = false; quality.set(1); const time = async (name, move) => { say(`${please}Step 2 of 2: ${name}`); await enough(quick, move); const all = await measure(2.4 * quick, move), j = phone(), back = ours(); let code; try { code = await measure(1.6 * quick, move); } finally { back(); } timed.push([name, all, code, j]); };
   if (why); else if (!parts) {
     walk(); hour = ['day', 20]; await time('ruins', stroll);
-    for (const id of [FIGHTS.at(-1), 'red'].filter(Boolean)) { hour = null; jump(id); const move = near(), t0 = performance.now(); hour = [clock.part, clock.t]; await time(id, () => move((performance.now() - t0) / 1000)); }
+    for (const id of [FIGHTS.at(-1), 'red'].filter(Boolean)) { hour = null; jump(id); if (clock.red) { step(STEP); clock.turn = null; clock.queue = []; } const move = near(), t0 = performance.now(); hour = [clock.part, clock.t]; await time(id, () => move((performance.now() - t0) / 1000)); }
     M.push('one picture, in ms', '', '            all  code  phone', ...timed.map(([n, a, c, j]) => `${n.padEnd(10)}${num(a)} ${num(c)}  ${num(j)}`));
   } else {
     walk(); hour = ['day', 20]; await enough(quick); const rows = []; let before = await measure(2.4 * quick), k = 0;

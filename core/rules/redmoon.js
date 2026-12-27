@@ -1,9 +1,9 @@
 // The red moon (Arnaud, 2026-12-26: "Like kingdom two crowns when you kill a portal you have a red moon and a big wave of enemy, with one elite enemy that is looting one item same rarity as boss").
-// Closing the first portal ends the day early. The moon of that night is red, a big wave comes out of the next portal, and in the middle of it one elite. It never runs away, stays until it is beaten, and drops one piece as good as the boss's.
+// Closing the first portal brings it at once, whatever the hour (Arnaud, 2026-12-27: "red moon should trigger directly once you destroy portal, it should quickly switch from day to redmoon (with a animation in the sky i mean sunset and red moon rising ofc)"): within RED.turn seconds the sun sets and the red moon rises, then a big wave comes out of the next portal, and in the middle of it one elite. It never runs away, stays until it is beaten, and drops one piece as good as the boss's.
 // One red moon in a game (Arnaud, 2026-12-26: "there should be only 1 red moon per game no? ... when i destroy the second, no portal left so no other monster can be summon"): closing the last portal brings none, and from then on nothing comes out any more.
-//   clock.red: a portal was closed, its night is still to come: {x: where that portal stood}. clock.bloody: the same while that night lasts.
+//   clock.red: a portal was closed, its night begins with the next step: {x: where that portal stood}. clock.bloody: the same while that night lasts. clock.turn: seconds since it began while the sky still turns, else null: nobody comes out yet and the night's own clock waits (view/redmoon.js draws it).
 //   A level says in LEVEL.elite what is special about its own: {name, model, like, and any number of ELITE}. model: true = Astra's, models/elite.glb and view/elite-moves.js. like: the monster of the level that stands in for it without one, or if the file doesn't come. Its big attack is the one with the level's number in rules/elite-attacks.js.
-const RED = {soon: 40, size: 1.4, army: 0.25, from: 6, least: 12, strong: 0.3, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // soon: so many seconds of the day are left once a portal is closed. size: so many times the monsters an ordinary night would bring now, never under `least`, and `army` more for each of your soldiers over `from` (Arnaud, 2026-12-26, with a big army: "red moon wave should be actually a bit harder it's too easy"). strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
+const RED = {turn: 5, calm: 12, size: 1.4, army: 0.25, from: 6, least: 12, strong: 0.3, at: 0.4, max: 120, crowd: 34, group: 2.4, gap: 0.35}; // turn: so many seconds the sky takes from the hour it was to the red moon. calm: then so many seconds under the red moon until the first monsters come out, because whoever closed the portal stands far outside. size: so many times the monsters an ordinary night would bring now, never under `least`, and `army` more for each of your soldiers over `from` (Arnaud, 2026-12-26, with a big army: "red moon wave should be actually a bit harder it's too easy"). strong: so many of the usual strong ones among them; the elite is strong enough. group: that much bigger are the groups they come in, gap: seconds between two of one group. at: when the elite comes, as part of the wave. max: such a night may last longer
 const ELITE = {name: 'The elite', hp: 10, least: 24, soldiers: 4, hide: 0.25, // soldiers: more life for each of your soldiers, never under `least`. hide: so much of a soldier's blow, a stone and the Eye gets through, all of it only while it is dazed; your own arrows always count in full, and `soft` times while it is dazed (Arnaud, 2026-12-26: "elite dying too easily": the army alone had it down in 10 to 15 seconds)
   speed: 40, hw: 32, h: 62, reach: 30, wall: 6, blow: 2, coins: 16, spiky: true, // blow: what a soldier loses
   arrive: 1.8, warn: 0.7, act: 0.5, rest: 0.9, every: 6, sees: 330, // warn, act: its usual blow. every: seconds between two big attacks
@@ -16,16 +16,13 @@ const BIG = ATTACKS[String(LEVEL.number).padStart(2, '0')], METRE = 20; // its b
 const [BIG_HITS, BIG_FAR] = (() => { const s = {at: BIG.lock.map(() => BIG.reach[1])}; let hits = 0, far = 0; for (let t = 0; t < BIG.until; t += STEP) for (const d of BIG.danger(t, s)) { hits ||= t; far = Math.max(far, d.z + d.r); } return [hits, far]; })(); // so long it winds up, so many metres it reaches
 let downedElites = []; // the ones that fall: {x, y, face, age}
 
-function resetRed() { clock.red = clock.bloody = null; downedElites = []; }
+function resetRed() { clock.red = clock.bloody = clock.turn = null; downedElites = []; }
 const bloodMoon = () => !!clock.bloody, eliteNow = () => mobs.find(m => m.elite);
-function callRedMoon(r) {
-  clock.red = {x: r.x};
-  if (clock.part === 'day') clock.t = Math.max(clock.t, TUNE.day - RED.soon);
-}
+function callRedMoon(r) { clock.red = {x: r.x}; }
 // What a portal leaves behind that has just been closed.
 function riftCloses(r) {
-  if (nextRift()) { if (rifts.filter(o => !o.open).length === 1) { say(r.x, 214, 'Rift closed. The moon rises red tonight!', '#ff8a75'); callRedMoon(r); } else say(r.x, 214, 'Rift closed!', '#cf9bff'); return; }
-  clock.red = null; clock.queue = []; clock.due = []; say(r.x, 214, 'Last rift closed. No more waves!', '#cf9bff'); // those that are out already fight on
+  if (nextRift()) { if (rifts.filter(o => !o.open).length === 1) { say(r.x, 214, 'Rift closed. A red moon rises!', '#ff8a75'); callRedMoon(r); } else say(r.x, 214, 'Rift closed!', '#cf9bff'); return; }
+  clock.red = clock.turn = null; clock.queue = []; clock.due = []; say(r.x, 214, 'Last rift closed. No more waves!', '#cf9bff'); // those that are out already fight on
 }
 const redSize = usual => Math.max(RED.least, Math.round(usual * RED.size + Math.max(0, units.length - RED.from) * RED.army));
 function eliteComes() {
