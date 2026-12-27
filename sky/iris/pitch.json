@@ -2,7 +2,7 @@
   "id":"iris",
   "name":"The Rain Gardens",
   "line":"Sella walks on clouds and shoots bridges of light across the sky.",
-  "place":"In the clear morning sky, cream clouds float above green fields and blue rivers. Drops hang beside the gardens, each with a little upside-down world inside.",
+  "place":"Through a gap in the morning clouds you can see tiny fields beside a blue river. Drops hang beside the gardens, each with a little upside-down world inside.",
   "liquid":{
     "what":"Clear rainwater carries slow bands of colour under its surface.",
     "does":"It mirrors the windows and the sky before spilling from one island to the next."
@@ -40,6 +40,6 @@
     "play":"One arrow makes a bridge and turns a moth into rain.",
     "boss":"Sella aims through the drop at the clasp on his breast.",
     "eagle":"The king spreads his cloak and takes flight.",
-    "wrath":"Sella climbs above the bolt and fires at the sun inside Zeus."
+    "wrath":"Zeus draws his bow of light as Sella takes aim through a drop."
   }
 }

@@ -2,42 +2,33 @@ import * as T from 'three'
 import {V,S,sat,fly,flash} from './motion.js'
 import {bridge,lenses,sparkle,thread} from './light.js'
 import {bank,shafts} from './cloud.js'
+import {rainMaterial,rainLight,shower} from './rainlight.js'
 import {bolt} from './bolt.js'
 
 // Each part evaporates at a moving front. The loose drops interpolate between
 // samples of the two animated surfaces, in world space.
-function dissolve(group,type){
+function dissolve(group,type,clock){
  const phase={value:1},cache=new Map()
  group.traverse(o=>{
   if(!o.isMesh)return
   let m=o.material
-  if(cache.has(m)){o.material=cache.get(m);return}
-  const name=m.name
+  if(type!==2&&cache.has(m)){o.material=cache.get(m);return}
   o.material=m.clone();cache.set(m,o.material);m=o.material
-  const portrait=/ivory|foam|silver|depth|umber|lightning|blue|eye/i.test(name)
-  const glass=type===2&&!portrait
-  if(type===2){
-   m.transparent=true;m.opacity=portrait?.94:.81
-   if(glass)m.color.lerp(new T.Color('#459bbe'),.76)
-   else m.color.lerp(new T.Color('#a9d8f6'),.23)
-   m.roughness=.21;m.metalness=.22
-   o.castShadow=false
-  }
+  const kind=type===2?rainMaterial(o,m):0
   m.onBeforeCompile=s=>{
-   s.uniforms.phase=phase
+   s.uniforms.phase=phase;if(clock)s.uniforms.time=clock
    s.vertexShader='varying vec3 drift;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ndrift=(modelMatrix*vec4(transformed,1.)).xyz;')
-   s.fragmentShader='varying vec3 drift;uniform float phase;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   s.fragmentShader='varying vec3 drift;uniform float phase,time;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     float ripple=.5+.16*sin(4.*drift.y+sin(drift.x*5.))+.18*cos(drift.x*6.4+drift.z*4.)+.086*sin(15.*drift.z+drift.y*16.);
     float a=phase-(.42*ripple+.58*clamp(${type===2?'drift.y*.092':'length(drift.xy-vec2(2.,5.))*.091'},0.,1.));
     if(a<0.)discard;
     outgoingLight+=vec3(1.71,.96,.29)*(1.-smoothstep(.0,.11,a));
     float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.1);
-    ${type===1?'outgoingLight+=vec3(1.,.72,.39)*(.24+.87*edge)*smoothstep(.2,8.,abs(drift.x-1.)) + vec3(.24,.18,.13)*smoothstep(.46,2.,abs(drift.x-1.));':''}
-    ${type===2?`outgoingLight+=vec3(.43,.88,1.34)*edge*${glass?'1.14':'.48'}+vec3(.13,.21,.23)*ripple;
-      diffuseColor.a*=smoothstep(-.4,1.26,drift.y);`:''}
+    ${type===1?'outgoingLight+=vec3(1.,.76,.42)*(.37+.64*edge)*smoothstep(1.,7.,abs(drift.x-1.)) + vec3(.22,.164,.1)*smoothstep(1.,2.8,abs(drift.x-1.))+vec3(1.,.54,.18)*1.05*exp(-.51*length(drift.xy-vec2(7.5,7.6)));':''}
+    ${type===2?rainLight(kind):''}
     #include <opaque_fragment>`)
   }
-  m.customProgramCacheKey=()=>'iris-phase'+type+glass
+  m.customProgramCacheKey=()=>'iris-phase'+type+kind
  })
  return a=>{phase.value=a*1.12;group.visible=a>.001}
 }
@@ -126,11 +117,15 @@ export function duel(ctx){
  const {scene,stage,add}=ctx,hero=stage.actors[0],arrow=stage.shafts[0]
  const [king,giant]=scene.children.filter(g=>g.getObjectByName('stride'))
  const eagle=scene.children.find(g=>g.getObjectByName('raptor'))
- const showKing=dissolve(king,0),showBird=dissolve(eagle,1),showGiant=dissolve(giant,2)
+ const showKing=dissolve(king,0),showBird=dissolve(eagle,1),showGiant=dissolve(giant,2,stage.uT),stream=shower(ctx)
  const spreads=[-1,1].map(s=>[s,eagle.getObjectByName('wing'+s)])
  giant.getObjectByName('clasp').visible=false
  const path=bridge(ctx,[-9.46,.01,.4],[-1.41,1.44,.4],2.19,.73)
  const beads=rain(ctx,eagle,giant),bow=longbow(ctx)
+ const sunDisk=add(new T.Mesh(new T.CircleGeometry(1.19,64),new T.MeshBasicMaterial({color:new T.Color(3.1,2.25,1.08),transparent:true,depthWrite:false})))
+ sunDisk.position.set(12.37,10.06,-9.6)
+ const corona=sparkle(ctx,[12.37,10.06,-9.55],8.3,'#ffcb71',2.52)
+ const wingLight=sparkle(ctx,[6.06,6.81,2.41],4.6,'#ffd58f',1.31)
  const step=bank(ctx,1.43,1.16,.11,3.81,1.34,4,.09,1)
  const cloud=bank(ctx,-9.41,9.96,-7,10.38,3.54,4,.09,.81)
  const currents=[-1,1].flatMap(sign=>[0,1,2].map(j=>{
@@ -142,14 +137,14 @@ export function duel(ctx){
    }
  }))
  shafts(ctx,-5,13,-8,.42,.13)
- const strike=bolt(ctx,[[-2.19,5.28,.03],[-2.64,3.83,.07],[-3.42,2.72,.05],[-3.04,2.66,.05],[-4.87,1.53,.01],[-6.34,1.32,.1],[-6.05,1.03,.1],[-8.34,.66,.08],[-9.44,.15,.13]],58,0)
+ const strike=bolt(ctx,[[-1.24,5.21,.03],[-2.64,3.83,.07],[-3.42,2.72,.05],[-3.04,2.66,.05],[-4.87,1.53,.01],[-6.34,1.32,.1],[-6.05,1.03,.1],[-8.34,.66,.08],[-9.44,.15,.13]],58,0)
  const spark=sparkle(ctx,[-9.42,.23,.48],2.47,'#9bdeff',2.4)
  const hitLamp=add(new T.PointLight('#86dfff',0,6)),aura=add(new T.PointLight('#ffb749',0,6))
  hitLamp.position.set(-9.44,.78,.56)
  const mist=bank(ctx,-9.41,.03,.69,4.34,1.81,5,.06,.82)
  const burst=sparkle(ctx,[1,5.25,.1],3.64,'#ffd98e',1.45)
  const drawLight=sparkle(ctx,[0,0,0],1.46,'#ffb458',1.7)
- const flare=sparkle(ctx,[0,0,0],2.84,'#ffae43',2.51)
+ const flare=sparkle(ctx,[0,0,0],2.84,'#ffae43',1.91)
  const ray=thread(ctx,[-4.99,4.08,.49],[-3.33,4.19,.49],'#ffb350',.025)
  showGiant(0);showBird(0);path.fx.amount.value=0;arrow.visible=false
  const drop=lenses(ctx),lens=drop([-3.33,4.19,.49],.53),heart=drop([0,0,0],.78)
@@ -157,10 +152,10 @@ export function duel(ctx){
  heart.material.fragmentShader=heart.material.fragmentShader.replace('gl_FragColor=vec4(c,1.);',`
  float disc=length(n.xy-vec2(-.04,-.087));
  float ring=exp(-92.*abs(disc-.535));
- c=c*.23+vec3(.81,.248,.01)*(.44+.61*f)+vec3(4.,2.85,.86)*(1.-smoothstep(.45,.5,disc))+
+ c=c*.23+vec3(.73,.154,.006)*(.44+.61*f)+vec3(5.,3.45,1.32)*(1.-smoothstep(.45,.5,disc))+
    vec3(1.38,.65,.14)*(ring+.6*exp(-5.*disc));
  gl_FragColor=vec4(c,1.);`)
- const returnRay=bridge(ctx,[-3.33,4.19,.48],[5.08,3.64,-.39],.035,.57)
+ const returnRay=bridge(ctx,[-3.33,4.19,.48],[5.53,3.52,-.39],.035,.57)
  stage.tick=t=>{
   const open=S(.41,1.91,t),morph=S(1.18,2.18,t),evap=S(3.52,4.54,t),gather=S(4.58,5.96,t)
   const draw=S(5.52,6.99,t),loose=S(7.03,7.36,t),recoil=S(8.43,8.87,t)*(1-S(8.89,9.91,t))
@@ -180,19 +175,22 @@ export function duel(ctx){
    wing.rotation.z=s*(.53*(1-morph)+.262*Math.cos((t-2.47)*3.47)-.105)
    wing.rotation.y=s*.18*Math.sin(t*3.47)
   }
+  const daylight=S(1.12,2.31,t)*(1-S(3.27,5.08,t))
+  sunDisk.material.opacity=daylight;flash(corona,daylight);flash(wingLight,daylight*.48)
   const sweep=S(1.84,3.98,t)
-  eagle.position.set(2.91-4.23*sweep,4.79+.41*Math.cos((t-2.42)*3.47),-2.61+1.79*sweep)
+  eagle.position.set(2.91-4.23*sweep,4.58+.41*Math.cos((t-2.42)*3.47),-2.61+1.79*sweep)
   eagle.scale.setScalar(.52+.339*morph+.043*Math.sin(t*2.7))
-  eagle.rotation.set(.019,-.14-.21*sweep,.073*Math.sin(sweep*6.28))
-  eagle.getObjectByName('raptor').rotation.y=-.19*sweep
-  giant.position.set(5.52+.37*recoil,8.02+.26*recoil+.095*Math.sin(t*2),-3.07)
+  eagle.rotation.set(.019,-.48-.19*sweep,.073*Math.sin(sweep*6.28))
+  eagle.getObjectByName('raptor').rotation.y=-.69-.11*sweep
+  giant.position.set(5.87+.37*recoil,8.02+.26*recoil+.095*Math.sin(t*2),-3.07)
+  giant.getObjectByName('linen').scale.x=1.09
   giant.rotation.y=-.165-.12*draw+.093*loose
   giant.getObjectByName('headTurn').rotation.x=.153-.14*recoil
   giant.getObjectByName('chin').rotation.x=.094*Math.sin(t*2.21)
   const tension=draw-loose
-  const grip=arm(giant,'L',V(-3,.26+.38*tension,1.29),V(-2.87,.1,1.52))
-  const nock=arm(giant,'R',V(-3.08+4.41*tension+5.33*loose, .075-2.21*loose+.72*tension,1.83),V(-3.31+1.01*loose,.69+.6*loose,1.67))
-  const target=giant.getObjectByName('clasp').localToWorld(V(0,0,1.2))
+  const grip=arm(giant,'L',V(-2.08,-1.34+.42*tension,2.38),V(-2.48,1.26,1.65))
+  const nock=arm(giant,'R',V(-3.08+1.91*tension+5.33*loose, .075-2.21*loose+.16*tension,1.83),V(-3.31+1.01*loose,.57+.6*loose,1.67))
+  const target=giant.getObjectByName('clasp').localToWorld(V(.23,-.27,1.2))
   heart.position.copy(target);heart.scale.setScalar(.796*gather*(1+recoil*.22));heart.visible=gather>.02
   flare.position.copy(target).z+=.85;flash(flare,gather*(.45+.93*recoil))
   aura.position.copy(target).z+=1.13;aura.intensity=gather*(4+12*recoil)
@@ -205,7 +203,7 @@ export function duel(ctx){
   currents.forEach(push=>push(t))
   cloud.hot.set(.57,.32,.84*k+.72*evap*(1-gather))
   flash(burst,Math.sin(evap*Math.PI)*.78+.38*Math.sin(morph*Math.PI))
-  beads(t)
+  stream(gather);beads(t)
   ctx.groundCloud.lift(S(4.7,5.64,t))
   const climb=S(4.49,6.82,t)
   path.fx.amount.value=S(3.93,5.36,t)

@@ -1,9 +1,11 @@
-**Iris, The Rain Gardens** is revised and rendered.
+**Iris, The Rain Gardens — final revision complete.**
 
 [Arrival](pitches/iris/arrive.jpg) · [Play](pitches/iris/play.jpg) · [Zeus](pitches/iris/boss.jpg) · [Eagle](pitches/iris/eagle.jpg) · [Wrath](pitches/iris/wrath.jpg)  
-[Play film, 6 seconds](pitches/iris/play.mp4) · [Wrath film, 10 seconds](pitches/iris/wrath.mp4) · [Pitch](pitches/iris/pitch.json)
+[Play film, 6s](pitches/iris/play.mp4) · [Wrath film, 10s](pitches/iris/wrath.mp4) · [Design](pitches/iris/pitch.json)
 
-**Strongest:** the billowing ground, luminous footprints, translucent bridges and white-gold eagle.  
-**Weakest:** Zeus’s curls remain quite sculptural, and the transformation could flow more naturally.  
-All five stills are 1600 × 900. Mean brightness ranges from 158 to 167.  
-Next, I would refine the feather-to-rain transition and test cloud performance on an iPhone.
+The ground now flows in broad, soft billows. Zeus dissolves into golden rain, and the eagle has a hooked profile with sunlight passing through its wings.
+
+All five stills are 1600 × 900. Mean brightness ranges from 162 to 167. Both films stay within target.
+
+**Strongest** — the eagle, rainbow bridges and sun-rain transformation.  
+**Remaining weakness** — the foreground clouds are smoother than the distant clouds. I would refine that transition next.

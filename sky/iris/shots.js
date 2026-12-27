@@ -1,4 +1,4 @@
-import {bridge,falls,lenses,sparkle,thread} from "./light.js"; import {blue} from "./cloud.js"
+import {bridge,falls,lenses,sparkle,thread} from "./light.js"; import {blue,valley} from "./cloud.js"
 import {shore,bank,shafts} from './cloud.js'
 import {playMotion} from './motion.js'
 import {bolt} from './bolt.js'
@@ -16,6 +16,7 @@ function morning(ctx){
  ctx.scene.traverse(o=>{
   const m=o.material
   if(!o.isMesh||!m?.color||m.userData.morning)return
+  if(/^linen pearl/.test(m.name))m.name="ivory pearl"
   if(/^fern/i.test(m.name))m.color.lerp(new ctx.T.Color('#94afa8'),.18)
   if(/^(cherry wood|oak grain)/i.test(m.name))m.color.lerp(new ctx.T.Color('#bc9689'),.24)
   m.userData.morning=true
@@ -31,19 +32,20 @@ const arrive={camera:{pos:[-8,2.14,1.26],look:[7,1.49,2.61],fov:36},shadow:19,
   iris('bell',16,2.27,15.46,1.13,-1.4),iris('belfry',17,2.06,13.74,.62,-1.65),
   iris('house',11,-.18,11.67,.99,-1.27),iris('bell',8,-.25,12.41,1.09,-1.58),
   iris('orchids',7,.1,8.35,1.03,-1.37),iris('orchids',5,.06,8.63,.88,-1.82),
-  {...iris('eagle',24,7.77,3.82,.33,-1.9),rz:.13},
+  {...iris('eagle',24,7.77,3.82,.356,-2.14),rz:.13},
  ],
  canals:[water],
  extra(ctx){morning(ctx)
   shore(ctx,-9,24,-.63,6.6,[[0,0,.49,.136,.33],[-.72,.05,.29,.15,1.81],[-1.39,-.17,.296,.14,1.37],[-2.01,.04,.274,.132,1.04]])
   shore(ctx,-9,28,10,5,[],32)
   const sentinel=ctx.scene.children.find(g=>g.getObjectByName('raptor'))
+  sentinel.getObjectByName("raptor").rotation.y=-.64
   sentinel.traverse(o=>{
-    if(o.isMesh&&/feather|plume|nape/.test(o.material.name)){
-      o.material.emissive.set('#ffdab0');o.material.emissiveIntensity=.49
+    if(o.isMesh&&/feather|plume|nape|amber bronze/.test(o.material.name)){
+      o.material=o.material.clone();o.material.emissive.set('#ffdab0');o.material.emissiveIntensity=.6;o.receiveShadow=false
     }
   })
-  foam(ctx);vista(ctx);bank(ctx,5,.77,-2.3,7,4.47,6,.12,.43).rotation.y=-1.52
+  valley(ctx,true);vista(ctx);bank(ctx,5,.77,-2.3,7,4.47,6,.12,.43).rotation.y=-1.52
   for(const [x,y,z,w,h] of [[37,2,-16,28,21],[58,7,37,23,10],[45,-4.41,4.87,72,13],[27,-.82,7.63,9.78,2.4],[32,.19,4.31,7.6,2.64],[12,0,-6,10,7],[17,0,-10,12,8],[24,-3,19,17,9],[9,-1,-5,9,5]]){
     bank(ctx,x,y,z,w,h,4,.2).rotation.y=-Math.PI/2
   }
@@ -63,17 +65,6 @@ const arrive={camera:{pos:[-8,2.14,1.26],look:[7,1.49,2.61],fov:36},shadow:19,
   sparkle(ctx,[-.76,.11,.08],.39,'#ffc45c',.84)
   sparkle(ctx,[23.5,7.53,3.71],1.5,'#ffb239',1.45)
  }}
-function foam(ctx){
- const r=ctx.rnd(87)
- for(let i=0;i<62;i++){
-  const x=r()*21-3,z=[2.5,7.44,-3.1][i%3],w=.52+r()*1.97
-  const p=bank(ctx,x,r()*.39-.27,z+.42*Math.sin(x*1.7),w,w*(.27+r()*.21),i%7,.12,.74)
-  p.rotation.y=-1.38
- }
- for(const [x,y,z,w] of [[-.27,.062,.36,.56],[.28,.071,.17,.38],[-.23,.09,.13,.31],[-1.33,.034,.42,.71],[-1.55,.062,-.71,.69],[-1.97,.062,-.55,.43],[-1.16,.038,-.88,.75],[-.21,.06,-.25,.25],[-.58,.087,.09,.21]]){
-  bank(ctx,x,y,z,w,w*.36,4,.04,.94).rotation.y=-1.53
- }
-}
 function vista(ctx){
  const r=ctx.rnd(20),yaw=-Math.PI*.5
  for(let i=0;i<20;i++){
@@ -115,13 +106,8 @@ function sky(ctx,hills){
 }
 function lane(ctx,press){
  ctx.groundCloud=shore(ctx,-20,20,-.93,5.25,press)
- let r=ctx.rnd(64)
- for(let j=0;j<68;j++){
-  const x=r()*29-14.5,z=j%3?1.58:-2.42,w=.31+2.4*r()
-  bank(ctx,x,z>0?-.24+.26*r():-.085+r()*.32,z+.39*Math.sin(1.7*x),w,w*(.27+r()*.21),j%7,.09,.83)
- }
  for(const [x,z,r] of press){
-  for(const s of [-1,1])bank(ctx,x+s*.73*r,.052,z+.26*r,.83*r,.38*r,2,.07,1)
+  if(x<=1.2)for(const s of [-1,1])bank(ctx,x+s*.73*r,.052,z+.26*r,.83*r,.38*r,2,.07,1)
   if(x<0&&r>.36&&r<.6){
     const puff=bank(ctx,x-.084,.063,z+.34,.64,.27,3,.064,.85)
     puff.renderOrder=1066
@@ -156,8 +142,8 @@ const boss={...side,camera:{pos:[0,3.39,20.72],look:[0,3.31,0],fov:35.4},
  arrows:[{at:[-1.19,3.95,.5],dir:[1,.45,.03],s:1.55,trail:0}],
  lamps:[{at:[-.57,6.67,1.34],color:"#8deaff",power:19,reach:7},{at:[3.12,5.89,1.31],color:'#ff9d33',power:6,reach:3}],
  extra(ctx){
-  sky(ctx,high)
-  lane(ctx,[[-7.55,.22,.47,.14,.6],[-8.23,.17,.26,.1,1.4],[2.32,-.19,1.26,.32,1.21],[4.28,-1.1,1.3,.36,1.35]])
+  sky(ctx,high);valley(ctx,false)
+  lane(ctx,[[-7.55,.22,.47,.14,.6],[-8.23,.17,.26,.1,1.4],[2.32,-.19,1.26,.32,.38],[4.28,-1.1,1.3,.36,.38]])
   shafts(ctx,-6,14,-10,.43,.144)
   for(const [x,y,z,w] of [[1.45,1.14,.11,3.87],[.43,1.22,.21,1.53],[1.31,1.36,.74,1.34],[4.12,.33,-.27,2.02]])bank(ctx,x,y,z,w,w*.36,4,.09,1)
   sparkle(ctx,[1.43,1.29,.86],1.22,"#ffaf48",.73)
@@ -171,14 +157,14 @@ const boss={...side,camera:{pos:[0,3.39,20.72],look:[0,3.31,0],fov:35.4},
   sparkle(ctx,[-.48,6.39,.49],1.31,'#8edbff',1.92)
  }}
 import {duel} from './sunrain.js'
-const wrath={...boss,still:8.21,
+const wrath={...boss,still:6.96,
  camera:{pos:[0,3.54,21.5],look:[0,3.44,0],fov:36.8},
  items:[...boss.items.filter(o=>o.at[0]<-11||o.at[0]>-9),iris('eagle',2,5,-2,.82),iris('zeus',5.52,8.02,-3.07,.72,-.2)],
- lamps:[],people:[{name:'sella',at:[-9.46,.01,.4],do:{aim:[1,-.027],wind:1}}],
+ lamps:[],people:[{name:'sella',at:[-9.46,.01,.4],do:{aim:[1,-.027],wind:1,drawn:.49}}],
  extra(ctx){
   sky(ctx,high)
-  lane(ctx,[[-9.46,.4,.42,.13,.61],[-10.15,.21,.23,.09,1.4],[2.25,0,1.15,.34,.72],[4,-1,1.3,.27,.87]])
-  for(const [x,y,z,w] of [[2.3,.3,-1,5.1],[4.32,.19,.01,4.51],[6.68,.22,-.31,5.42],[8.65,.53,-1.1,4.5]])bank(ctx,x,y,z,w,w*.46,2,.07,.87)
+  lane(ctx,[[-9.46,.4,.42,.13,.61],[-10.15,.21,.23,.09,1.4],[2.25,0,1.15,.23,.09],[4,-1,1.3,.2,.11]])
+
   duel(ctx)
  }}
 const eagle={...wrath,still:2.55,people:[{name:'sella',at:[-9.46,0,.4],do:{wind:1}}]}
