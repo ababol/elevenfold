@@ -1,0 +1,18 @@
+{
+  "town":   {"id": "day4", "wait": 2},
+  "tents":  {"id": "camp", "wait": 2},
+  "wade":   {"id": "camp", "x": 710, "wait": 1.9, "keys": [[0, "KeyD", 9]]},
+  "trail":  {"id": "camp", "x": 780, "wait": 3.4, "keys": [[0, "KeyD", 1.9], [2.0, "KeyA", 0.7]]},
+  "yard":   {"id": "yard", "wait": 2},
+  "herd":   {"id": "herd", "wait": 2.4},
+  "mown":   {"id": "mown", "wait": 2},
+  "grove":  {"id": "grove", "wait": 2},
+  "portal": {"id": "rift1", "wait": 1.5},
+  "dusk":   {"id": "night4", "wait": 0.5},
+  "night":  {"id": "night4", "wait": 9},
+  "red":    {"id": "red", "wait": 8},
+  "boss1":  {"id": "boss1", "wait": 2},
+  "boss2":  {"id": "boss2", "wait": 3},
+  "boss3":  {"id": "boss3", "wait": 3},
+  "title":  {"id": "title", "wait": 1}
+}

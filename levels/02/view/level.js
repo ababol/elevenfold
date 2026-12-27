@@ -38,7 +38,7 @@ export function createLevel(o) {
     things(dt, now) { if (sails) sails.rotation.z = -now * 0.35; },
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
-    late(dt, now) { fight.late(dt, now); },
+    late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
       eye.stage = (eye.stage ?? 0) + ((stage.on || stage.after && boss.crumble > 0 ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on || stage.after) eye.sx = X(stage.x);
@@ -46,7 +46,7 @@ export function createLevel(o) {
     },
     // Inside the castle you rise towards the open ceiling.
     leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
-    sky(n, L) { W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START))); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
+    sky(n, L) { W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START))); W.day?.(L); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt, pastimes) { W.wet(dt, focus.x, pastimes?.lines); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); }, // 'high' looks the same and costs twice as much
