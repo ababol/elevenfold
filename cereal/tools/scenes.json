@@ -17,5 +17,6 @@
   "boss1":  {"id": "boss1", "wait": 2},
   "boss2":  {"id": "boss2", "wait": 3},
   "boss3":  {"id": "boss3", "wait": 3},
-  "title":  {"id": "title", "wait": 1}
+  "title":  {"id": "title", "wait": 1},
+  "real":   {"id":"camp","x":580,"wait":1.6,"keys":[[0,"KeyD",9]]}
 }
