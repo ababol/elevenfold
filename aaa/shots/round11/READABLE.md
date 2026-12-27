@@ -25,9 +25,9 @@ Shade inside the plants (forest film), boss against its background, greenhouse l
 3.0 s far trees          sun 195 > 188  shade 88 > 99  step 107 > 89  colour 52 > 51  dark % 0 > 0
 4.3 s far trees          sun 198 > 203  shade 88 > 101  step 110 > 102  colour 67 > 73  dark % 1 > 0
 4.3 s bushes             sun 177 > 193  shade 50 > 50  step 127 > 142  colour 59 > 56  dark % 20 > 15
-boss                     light 100.4 > 95.4  spread 52.2 > 58.0  drawing 17.3 > 19.3  colour 94.8 > 91.2
-boss background          light 153.5 > 156.8  spread 40.2 > 36.8  drawing 12.1 > 10.7  colour 22.8 > 25.1
-boss lead                spread 1.30 > 1.58  drawing 1.43 > 1.80  colour 4.16 > 3.64
+boss                     light 100.4 > 97.4  spread 52.2 > 55.7  drawing 17.3 > 19.0  colour 94.8 > 94.3
+boss background          light 153.5 > 150.6  spread 40.2 > 35.9  drawing 12.1 > 10.5  colour 22.8 > 21.0
+boss lead                spread 1.30 > 1.55  drawing 1.43 > 1.81  colour 4.16 > 4.49
 title glass              light 138 > 140  warm 97 > 98  gold % 67 > 67
 title roof               light 93 > 96  warm 32 > 52  gold % 39 > 41
 title bushes beside      light 89 > 97  warm 14 > 25  gold % 21 > 26
@@ -35,6 +35,7 @@ title bank in front      light 73 > 76  warm 24 > 22  gold % 0 > 6
 title water below        light 80 > 80  warm -5 > -7  gold % 11 > 10
 title Sella              light 83 > 96  warm -33 > -38  gold % 8 > 5
 ```
+The boss picture is taken with the scene opened on its own, as in the film. Opened right after winter, it still carries some of the winter evening sky (background light 157, colour 25).
 Light by part of the picture (contrast.py: 2, 10, 25, 50, 75, 90, 98 % of the points)
 ```
 rift1_1
