@@ -1,0 +1,9 @@
+**The Sunlit Tide** is ready for review.
+
+[Arrival](pitches/horses/arrive.jpg) · [Gameplay](pitches/horses/play.jpg) · [Zeus](pitches/horses/boss.jpg) · [Pitch](pitches/horses/pitch.json)
+
+All three stills are 1600 × 900. Mean brightness is **158, 152 and 150**, within the requested range.
+
+**Strongest** — Zeus’s expression, the four-horse silhouette and the glowing footprints reflected in liquid sunlight.
+**Weakest** — Some foreground cloud edges still feel repetitive.
+**Next** — Refine those edges, then animate the charge, gallop and transformation for round two.
