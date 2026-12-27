@@ -174,6 +174,8 @@ export function solid(o = {}) {
           outgoingLight+=pool*vec3(.17,.089,.092)*(.28+max(0.,vUp));
         }
       }
+      // Save the dry surface before the wet-bank attenuation.
+      vec3 drySurface=outgoingLight;
       if(ki==15){
         outgoingLight-=totalSpecular*.88;
         float soft=smoothstep(.33,1.16,outgoingLight.g);
@@ -247,7 +249,7 @@ export function solid(o = {}) {
           float arch=pergola(vWP);
           if(ki==0||ki==1||ki==3){
             float cap=smoothstep(.15,.72,vUp);
-            outgoingLight=mix(outgoingLight,vec3(.22,.235,.205)+.18*cap,
+            outgoingLight=mix(outgoingLight,vec3(.39,.335,.25)+.21*cap,
               arch*(ki==3?.33:.79));
           }
           // Diffuse bounce from the marble softens thin seams under the climbing plants.
@@ -301,6 +303,18 @@ export function solid(o = {}) {
           outgoingLight+=uLocal.x*arF(vWP.x+10.)*vec3(.013,.023,.052)*(.36+.64*max(vUp,0.));
         }
       }` : ''}
+      if(uClearing>0.){
+        ${tag==='own' ? `
+        if(vWP.z>4. && vWP.y<0.){
+          // The raised pads sit above the water, with a translucent lip.
+          vec3 pad=drySurface*vec3(1.31,1.21,1.13)+diffuseColor.rgb*vec3(.15,.11,.08);
+          pad+=vec3(.24,.18,.085)*grazing*grazing;
+          outgoingLight=mix(outgoingLight,pad,uClearing);
+        }else if(ki==15 && vWP.y>1. && vWP.x>106.){
+          outgoingLight=mix(outgoingLight,drySurface*1.22,uClearing*.82);
+        }` : ''}
+        if(ki==3||ki==4)outgoingLight*=1.+uClearing*vec3(.09,.016,.06);
+      }
       if(ki==15 && uLocal.x>0. && vWP.z<2.8 && vWP.y>0.){
         float fruit=smoothstep(.03,.24,diffuseColor.r-diffuseColor.g);
         outgoingLight+=uLocal.x*(diffuseColor.rgb*(vec3(.115,.19,.235)+fruit*vec3(.50,.29,.12))
@@ -344,12 +358,18 @@ export function leaves(o = {}) {
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       thin*=.44+.56*leafVisibility;
       #endif
+      vec3 incident=outgoingLight;
+      vec3 scatter=diffuseColor.rgb*uSunCol;
+      float clearing=vWP.z<2.8 ? uClearing : 0.;
+      ${tag==='own' ? 'clearing*=smoothstep(102.,106.,vWP.x);' : ''}
+      // Only the transition between gardens needs both lighting models.
+      if(clearing<1.){
       outgoingLight-=.84*totalSpecular;
       outgoingLight+=diffuseColor.rgb*vec3(.95,1.08,.38)*uSunCol*thin*.56;
       // Lift sunlit upper clusters while keeping the understory cool.
       float leafUp=dot(normal,viewMatrix[1].xyz);
       float crown=smoothstep(-.4,.87,leafUp);
-      vec3 scatter=diffuseColor.rgb*uSunCol;
+
       outgoingLight+=scatter*(.08+.10*crown)*uCrownFill*smoothstep(1.7,3.8,vWP.y);
       outgoingLight*=mix(vec3(.60,.71,.88),vec3(1.12,1.13,1.035),crown);
       if(uHouse>0.){
@@ -424,30 +444,6 @@ export function leaves(o = {}) {
         outgoingLight*=1.-.22*uLocal.x*uLocal.w;
         outgoingLight+=(uLocal.z*vec3(.044,.067,.034)+uLocal.x*vec3(.012,.018,.021)+uDay*vec3(.01,.014,.008))*(1.-smoothstep(.0,.14,outgoingLight.g));
       }
-      if(uClearing>0. && vWP.z<2.8){
-        // Keep the undersides cool. Catch sunlight on the outward-facing sprays.
-        float sun=smoothstep(.0,.91,dot(normal,sv))*(.25+.75*leafVisibility);
-        float tip=smoothstep(.105,.39,outgoingLight.g)*(.71+.69*outgoingLight.g);
-        vec3 litLeaf=outgoingLight*vec3(.68,.69,.92)
-          +vec3(.534,.51,.198)*tip*(.095+.905*sun)*(.76+.33*crown);
-        float farTree=smoothstep(14.,55.,-vWP.z);
-        litLeaf=mix(litLeaf,vec3(.56,.64,.59),.13*farTree);
-        outgoingLight=mix(outgoingLight,litLeaf,uClearing);
-        // Allow pale stone to bounce into the hanging ivy and wisteria.
-        float ivy=pergola(vWP);
-        float shrub=smoothstep(-10.,-3.,vWP.z)*(1.-smoothstep(2.6,4.,vWP.y));
-        outgoingLight=mix(outgoingLight,vec3(.102,.15,.064)+.29*diffuseColor.rgb,
-          max(.87*ivy,.42*shrub*uClearing));
-        // Green leaves transmit much less blue than the skylight. Keep the
-        // cool distance cue, with deeper colour below the canopy.
-        float green=smoothstep(.0,.052,diffuseColor.g-diffuseColor.b);
-        float under=1.-smoothstep(.07,.46,outgoingLight.g);
-        float low=1.-smoothstep(2.4,5.6,vWP.y);
-        float top=mix(min(.53,.49*farTree),.14,under);
-        float blue=mix(mix(top,.31+.34*under,low),.18,ivy);
-        float lift=mix(.023+.042*under,.109+.145*under,low);
-        outgoingLight*=1.+uClearing*green*vec3(-.035+.10*under,lift,-blue);
-      }
       if(uLocal.x>0. && vWP.z<4.8){
         // The last sunlight grazes the crown. The shaded side sees open sky.
         float high=smoothstep(.6,5.5,vWP.y);
@@ -502,6 +498,33 @@ export function leaves(o = {}) {
         vec3 blush=outgoingLight*vec3(1.82,1.45,1.18)+vec3(.204,.129,.107)*crown;
         vec3 foliage=mix(mix(shade,depth,high),blush,bloom);
         outgoingLight=mix(outgoingLight,foliage,woods*smoothstep(1.1,2.4,vWP.y));`}
+      }
+        // A little warm sky fill in the town's distant trees.
+        float town=uDay*(1.-smoothstep(38.,64.,vWP.x))*smoothstep(12.,24.,-vWP.z);
+        outgoingLight+=town*vec3(.023,.013,.005);
+      }
+      // Pond and pergola share one daylight. Use the authored leaf colour
+      // and the original transmission through each shadowed spray.
+      if(clearing>0.){
+        float transmission=(.10+.5*back)*(.25+.75*leafVisibility);
+        vec3 foliage=incident+scatter*vec3(1.,1.02,.5)*transmission*.30;
+        float farTree=smoothstep(14.,55.,-vWP.z);
+        foliage=foliage*vec3(1.13,1.08,1.08)+vec3(.012,.019,.008);
+        // Preserve the leaf texture in the sun, with softer shadows at a distance.
+        float sun=smoothstep(.36,.67,foliage.g);
+        foliage=mix(foliage,vec3(.48,.57,.45),.12*farTree);
+        // The last row sits below the bright sky. Leave air in its hollows.
+        float skyline=smoothstep(45.,68.,-vWP.z);
+        foliage*=1.-skyline*.17;
+        foliage+=farTree*sun*mix(vec3(.35,.312,.149),vec3(.15,.128,.116),skyline);
+        float shrubs=(1.-smoothstep(4.,7.,vWP.y))*(1.-smoothstep(10.,19.,-vWP.z));
+        foliage+=shrubs*vec3(.02,.035,.002);
+        foliage.b*=1.-shrubs*.31;
+        foliage+=shrubs*sun*vec3(.025,.146,.016);
+        // Keep the violet sprays distinct from the supporting vines.
+        float flower=smoothstep(.016,.16,diffuseColor.b-diffuseColor.g);
+        foliage=mix(foliage,vec3(.212,.127,.258)+foliage*vec3(.55,.55,.80),flower);
+        outgoingLight=mix(outgoingLight,foliage,clearing);
       }
       float spring=arS(vWP.x);
       outgoingLight*=mix(vec3(1.),vec3(1.145,1.18,1.095),spring);

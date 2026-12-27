@@ -18,7 +18,13 @@ export function flat(f, geometries = []) {
   for (const o of f.meshes) { lineNormals(o.geometry);
     const m = o.material = new T.MeshStandardMaterial({vertexColors: true, roughness: .86, metalness: 0, envMapIntensity: .8, side: T.DoubleSide, shadowSide: T.BackSide}); m.name = 'foe';
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _kj; flat varying float vK, vQ; uniform vec3 uQuiet; varying vec3 vP; uniform vec2 uBehind;').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * uBehind.x + uBehind.y * gl_Position.w;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = _kj.x; vQ = _kj.y > uQuiet.y && _kj.y < uQuiet.z ? uQuiet.x : 0.; vP = position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      // At grazing angles a curved petal can cross its own shadow texel.
+    // Soften the depth test there, retaining full shadows from the dome ribs.
+    const softPetal=T.ShaderChunk.shadowmap_pars_fragment.replace('return step( compare, depth );',
+      `if(uPetals>0. && vP.y>7.)return smoothstep(-.0055,.001,depth-compare);
+       return step( compare, depth );`);
+    s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',softPetal);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform float uPetals; uniform vec3 uSeason; uniform vec2 uSleep;
         flat varying float vK, vQ; varying vec3 vP; uniform float uHot, uFade, uTough, uHurt, uTime2; uniform vec4 uFlash; float ch(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
         float cn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(ch(i), ch(i + vec3(1, 0, 0)), f.x), mix(ch(i + vec3(0, 1, 0)), ch(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ch(i + vec3(0, 0, 1)), ch(i + vec3(1, 0, 1)), f.x), mix(ch(i + vec3(0, 1, 1)), ch(i + vec3(1, 1, 1)), f.x), f.y), f.z); }${SURFACES.glsl}${SURFACES.drawn.glsl || ''}`)

@@ -96,6 +96,9 @@ export function makeSky(renderer, shared) {
     const forest=mood.forest||0;
     shared.uGarden.value=mood.night || 0;
     shared.uClearing.value=now.clearing=day*(mood.clearing || 0);
+    // Light through the gaps between the trees on the far bank.
+    u.mid.value.multiplyScalar(1+.045*now.clearing);
+    u.low.value.multiplyScalar(1+.052*now.clearing);
     shared.uGrove.value=day*(mood.flood||0)+forest*(1-dusk)*(1-night);
     const frost=shared.uFrost.value=mood.winter||0;
     now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);

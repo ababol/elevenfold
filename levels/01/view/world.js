@@ -130,6 +130,7 @@ export function makeWorld(scene, sky) {
         outgoingLight+=dry*uLocal.x*arF(q.x+11.)*vec3(.026,.049,.092);
         outgoingLight+=uClearing*r*vec3(.17,.067,.34)*violet(vW);
       }
+      outgoingLight*=1.-uClearing*smoothstep(10.,23.,-q.y)*vec3(.16,.09,-.05);
       // Brown earth in the wood. Keep the tiled floor under the glass untouched.
       outgoingLight*=1.-r*arG(q.x)*max(uLocal.z,uCrownFill)*vec3(.49,.53,.62);
       // The spring lawn retains its cast shadows and a little warm reflected light.
@@ -166,9 +167,11 @@ export function makeWorld(scene, sky) {
       if(spot.y<0. && warmSeason()){
         float season=arS(gx);
         float verge=smoothstep(-3.,-1.3,spot.y)*season;
-        keep=max(keep,verge*(.87+.42*fract(spot.w*9.)));
-        keep*=1.+.45*verge;
-        reach=.77*smoothstep(-2.2,-1.28,spot.y)*season;
+        // Cluster the blades in irregular clumps, leaving bare earth between.
+        float clump=smoothstep(.26,.65,vn(gq*1.95));
+        keep=max(keep,verge*(.62+.77*fract(spot.w*9.)));
+        keep*=1.+verge*(1.55*clump-1.);
+        reach=(.22+.58*clump)*smoothstep(-2.2,-1.28,spot.y)*season;
         // Scattered pale flower heads stay with the meadow as the boss walks.
         petals=season*smoothstep(.46,.69,vn(gq*1.6))*step(.39,fract(spot.w*3.1))*(1.-smoothstep(-2.2,-1.62,spot.y));
         keep+=.53*petals;
@@ -247,6 +250,8 @@ export function makeWorld(scene, sky) {
         vec3 hv=normalize(v+sunD);float nh=clamp(dot(nn,hv),0.,1.);
         float rough=.00095+.00064*smoothstep(.0,.08,length(n));
         float glitter=rough/(1.+rough-nh*nh);
+        // Keep the reflected sky subdued among the lily pads.
+        c*=1.-uClearing*vec3(.067,.27,.39)*smoothstep(.085,.36,c.g);
         c*=1.-bank*.35*(1.-af);
         c+=sunRadiance*glitter*glitter*.65*(1.-bank);
         c+=glint*pow(max(0.,h-.05),6.)*.021*near;
@@ -273,7 +278,7 @@ export function makeWorld(scene, sky) {
           c=mix(c,ice,aw);
         }
         c=mix(c,fogColor,smoothstep(60.,240.,dist)*.8);gl_FragColor=vec4(c,1.);}`}});
-  for (const k of ['uTime', 'uTownL', 'uTownR', 'uPools', 'uEmber', 'uGrove']) water.material.uniforms[k] = shared[k]; water.material.uniforms.sunD = sky.u.sunD; water.material.uniforms.sunRadiance = shared.uSunCol; water.material.uniforms.uGlobe = shared.uGlobe; // the reflector copies its settings, these must stay live
+  for (const k of ['uTime', 'uTownL', 'uTownR', 'uPools', 'uEmber', 'uGrove', 'uClearing']) water.material.uniforms[k] = shared[k]; water.material.uniforms.sunD = sky.u.sunD; water.material.uniforms.sunRadiance = shared.uSunCol; water.material.uniforms.uGlobe = shared.uGlobe; // the reflector copies its settings, these must stay live
   water.rotation.x = -Math.PI / 2; water.position.set(300, LAND.water, 25.5); scene.add(water); water.renderOrder = 4;
   // What the water mirrors is drawn before the picture, not in the middle of it: Apple's graphics cards would have to put the half-made picture aside and fetch it back.
   const reflect = water.onBeforeRender; water.onBeforeRender = () => {}; const swapped = [];
