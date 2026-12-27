@@ -32,12 +32,12 @@ export function makeStage({scene, renderer, camera, W, land}) {
         float grain=.86+.14*sin(q.x*1.7+sin(q.y*2.3))*sin(q.y*1.1);vec3 c=mix(vec3(.23,.075,.12),vec3(.36,.14,.13),smoothstep(-13.,13.,q.y))*grain;c=mix(c,vec3(.95,.55,.20),clamp(ink,0.,1.)*.62);
         float hem=smoothstep(.34,.22,min(abs(q.x-31.4),abs(q.x+31.4)));c=mix(c,vec3(1.1,.66,.24),hem);gl_FragColor=vec4(c*(shade+.12),1.);}`})); page.frustumCulled = false; page.visible = false; scene.add(page);
   // Takes a picture of the hall as it stands, without the people and the griffin.
-  const hidden = [];
+  const hidden = [], lamps = [];
   function takePicture() {
     const zoom = camera.zoom; camera.zoom *= .64; camera.updateProjectionMatrix();
     hidden.length = 0;
-    for (const o of scene.children) if (o.visible && !land.has(o)) { hidden.push(o); o.visible = false; }
-    const old = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; camera.updateMatrixWorld(); renderer.setRenderTarget(shot); renderer.render(scene, camera); renderer.setRenderTarget(old); renderer.autoClear = clear; for (const o of hidden) o.visible = true;
+    for (const o of scene.children) if (o.visible && !land.has(o)) { if (o.isPointLight) { lamps.push([o, o.intensity]); o.intensity = 0; } /* dark, but still counted: another number of lamps would need every drawing program anew */ else { hidden.push(o); o.visible = false; } }
+    const old = renderer.getRenderTarget(), clear = renderer.autoClear; renderer.autoClear = true; camera.updateMatrixWorld(); renderer.setRenderTarget(shot); renderer.render(scene, camera); renderer.setRenderTarget(old); renderer.autoClear = clear; for (const o of hidden) o.visible = true; for (const [l, k] of lamps.splice(0)) l.intensity = k;
     page.material.uniforms.view.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); page.position.set(camera.position.x, 6.6, -2.7); page.material.uniforms.way.value = -boss.face; camera.zoom = zoom; camera.updateProjectionMatrix();
   }
   /* ---------- loading ---------- */

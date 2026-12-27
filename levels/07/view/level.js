@@ -54,7 +54,7 @@ export function createLevel(o) {
     const wall = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 15, 14, 1, true), curtain('#ff7a30', 0.34, 14)), sheet = new T.Mesh(new T.PlaneGeometry(14, 9), curtain('#ff6a2a', 0.26, 22, 'smoothstep(0.,.45,u.x)*smoothstep(1.,.55,u.x)')), h = halo(RIFT_LIGHT, 6);
     wall.position.y = 7.5; sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5); h.position.set(-0.3, 1.9, -1); g.add(f.root, wall, sheet, h); g.userData = {f, h}; return g;
   }, 2);
-  const waves3 = crowd(crest, 10), wavesUp = upper(crest, 6), rocksUp = upper(rock, 8), ringsUp = upper(ring, 8), arrowsUp = upper(flight, 24);
+  const waves3 = crowd(crest, 10), wavesUp = upper(crest, 6), rocksUp = upper(rock, 8), ringsUp = upper(ring, 8), arrowsUp = upper(flight, 24); crowd(flight, 1); // never shown: only so that view/warm.js prepares it before the fight
   return {
     boss(dt) {
       phases.show(boss, dt, now, camera.position, clock.light > 1 ? 1 : 0); if (!golem?.root.visible || !boss.act) phases.hide();
