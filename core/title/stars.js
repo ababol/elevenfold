@@ -12,7 +12,7 @@ export function shootingStars(T, group) {
   });
   let next = 2.2, side = 0;
   // where they may start: the clear parts of the sky, never behind the name or the menu
-  const paths = tall => tall ? [[.93, .215, -.30, .085], [.52, .225, .30, .07], [.97, .47, -.25, .07]] : [[.98, .03, -.33, .16], [.66, .385, -.29, .075], [.63, .045, .33, .10]];
+  const paths = tall => tall ? [[.93, .215, -.30, .085], [.52, .248, .30, .07], [.97, .47, -.25, .07]] : [[.98, .03, -.33, .16], [.68, .385, -.245, .075], [.63, .045, .33, .10]];
   const start = (s, tall) => { const [x, y, dx, dy] = paths(tall)[side++ % 3]; s.x = x + (Math.random() - .5) * .04; s.y = y + (Math.random() - .5) * .03; s.dx = dx; s.dy = dy; s.t = 0; s.life = .85 + Math.random() * .35; };
   return {
     all, now(tall) { start(all[0], tall); },

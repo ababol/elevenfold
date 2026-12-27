@@ -31,6 +31,13 @@ function lantern(T,opening) {
   function lathe(profile,mat){
     mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),96),mat)
   }
+  stone.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 stepPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstepPos=position;')
+    s.fragmentShader='varying vec3 stepPos;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      float lit=exp(-.79*stepPos.x*stepPos.x)*smoothstep(1.4,1.9,stepPos.z);
+      outgoingLight+=vec3(1.05,.56,.14)*lit*(.14+.62*stepPos.y+.45*abs(normal.y));
+      #include <opaque_fragment>`)
+  }
   lathe([[2.56,-.1],[2.56,.135],[2.52,.16],[2.31,.16],[2.31,.28],[2.27,.31],[2.08,.31],[2.08,.43],[2.03,.46],[1.96,.46]],stone)
   lathe([[2,1.83],[2.07,1.87],[2.07,1.95],[2.12,2],[2.12,2.04],[1.94,2.07]],bronze)
   lathe([[2.08,1.94],[2.08,1.97],[2.11,1.99]],gilt)
@@ -79,12 +86,12 @@ function lantern(T,opening) {
         float k=exp(-angle*angle*1.58);
         float centre=exp(-2.2*angle*angle-1.6*(y-.74)*(y-.74));
         vec3 glow=mix(vec3(.29,.084,.028),vec3(1.02,.405,.071),k*.61+.39*n);
-        glow+=vec3(1.7,1.,.34)*centre;
+        glow+=vec3(1.86,1.56,.63)*centre;
         glow*=.73+.41*n;
         if(y>1.92){
           float t=atan((y-2.)/1.53,length(p.xz)*.5)*3.2;
           bars=max(line(fract(u+.5)-.5,.034),line(fract(t+.5)-.5,.046));
-          glow=mix(vec3(.81,.324,.08),vec3(.038,.085,.177),smoothstep(1.83,3.27,y+.45*n-.19));
+          glow=mix(vec3(.611,.271,.082),vec3(.032,.068,.129),smoothstep(1.95,3.06,y+.28*n-.12));
           glow*=.38+.53*k+.38*hash(vec2(floor(u),floor(t)));
           glow+=vec3(.07,.105,.15)*smoothstep(2.8,3.52,y)*n;
         }
@@ -95,9 +102,11 @@ function lantern(T,opening) {
           if(entry<.5){
             float side=sign(angle);
             vec2 herb=vec2(abs(angle)*2.,y-.42);
-            float leaves=plant((herb-vec2(.88,.02))*vec2(1.67,1.28+side*.21),side*5.);
-            leaves=max(leaves,plant((herb-vec2(1.93,0.))*vec2(1.4,1.12-side*.19),side*7.));
-            glow*=mix(1.,.105,leaves);
+            float leaves=plant((herb-vec2(.88,.02))*vec2(1.49,.89+side*.18),side*5.);
+            leaves=max(leaves,plant((herb-vec2(1.93,0.))*vec2(1.4,.84-side*.14),side*7.));
+            float farPlant=plant((herb-vec2(1.42,.01))*vec2(1.89,.8),side+8.);
+            glow*=mix(1.,.39,farPlant);
+            glow*=mix(1.,.068,leaves);
             glow*=.71+.38*hash(vec2(floor(u),floor(y*2.)));
           }else{
             glow+=vec3(.26,.17,.06);
@@ -126,7 +135,15 @@ function lantern(T,opening) {
             bars=max(bars,line(r-.36,.034));
           }
         }
-        vec3 iron=mix(vec3(.015,.021,.036),vec3(.046,.025,.02),k);
+        // The outer face reflects a blue sky. A second edge catches light
+        // inside the thickness of each pane.
+        float bevel=exp(-92.*abs(.337-r))+exp(-110.*abs(x-.022));
+        float gleam=pow(abs(sin(angle)),5.);
+        glow*=vec3(1.12,1.08,.82);
+        glow+=vec3(.48,.215,.042)*bevel*(1.-opening);
+        glow+=vec3(.19,.109,.029)*gleam*(1.-smoothstep(2.,2.8,y))+vec3(.10,.31,.64)*(.39*smoothstep(3.17,3.54,y))*(.47+n);
+        vec3 iron=mix(vec3(.012,.019,.045),vec3(.068,.031,.007),k);
+        iron+=vec3(.28,.11,.015)*smoothstep(.76,1.,n)*(1.-opening);
         gl_FragColor=vec4(mix(glow,iron,max(b,bars)),1.);
       }`
   }))
@@ -227,10 +244,11 @@ export function dress(c,life){
   }
 }
 
-export async function setup(c){
+export async function setup(c,{grade, nightProbe, uHouse}){
   const origin=c.origin||177.3
   c.pose={mode:'stand',yaw:.58,wind:.6}
-  const life=await alive(c,origin,.58)
+  const [life,probe]=await Promise.all([alive(c,origin,.58),nightProbe(c.sky.mesh.material)])
+  const resetGrade=grade(c.screen)
   const {T,group,camera,lamps,W}=c
   // Use a low shore with a clear view over the treetops. Restore
   // level transforms when the stage switches to another title.
@@ -257,14 +275,63 @@ export async function setup(c){
     uniforms:{...sky.uniforms,portrait:{value:0}},
     vertexShader:'varying vec3 clipPos;\n'+sky.vertexShader.replace('gl_Position=p.xyww;', 'clipPos=p.xyw;gl_Position=p.xyww;'),
     fragmentShader:`varying vec3 clipPos;uniform float portrait;
+      float h2(vec2 p);
       float starVisibility(){
         vec2 st=.5+vec2(.5,-.5)*clipPos.xy/clipPos.z;
         float cap=max(abs(st.y-mix(.27,.115,portrait))-mix(.12,.088,portrait),
                       st.x-mix(.601,.965,portrait));
-        float menu=max(abs(st.y-mix(.43,.26,portrait))-.103,st.x-mix(.27,.41,portrait));
-        return smoothstep(0.,.035,min(cap,menu));
+        float menu=max(abs(st.y-mix(.43,.26,portrait))-.103,st.x-mix(.40,.43,portrait));
+        float type=portrait>.5?max(abs(st.x-.405)-.325,abs(st.y-.15)-.07)
+                              :max(abs(st.x-.225)-.175,abs(st.y-.265)-.185);
+        return smoothstep(0.,.035,min(type,min(cap,menu)));
       }
-    `+sky.fragmentShader.replace('*night*(1.-k)*1.6','*night*(1.-k)*1.6*starVisibility()')
+      // Stars are fixed on the sky as the camera travels through the door.
+      float starsAt(vec2 st,float density,float chance){
+        vec2 g=st*density;
+        vec2 id=floor(g),r=fract(g)-.18-.64*vec2(h2(id+11.),h2(id+73.));
+        float w=length(fwidth(g))*.57;
+        float z=h2(id+vec2(.1,5.));
+        float size=.045+.058*pow(z,6.);
+        return step(chance,h2(id))*(1.-smoothstep(.0,size+w,length(r)))*(.17+1.6*pow(z,7.));
+      }
+    `+sky.fragmentShader.split('vec3 c=skyAt(q,1.-flat_);')[0]+`
+      vec2 st=vec2(atan(q.x,-q.z),asin(clamp(q.y,-1.,1.)));
+      float clear=starVisibility();
+      vec2 delta=q.xy-sunD.xy;
+      float radius=length(delta);
+      float halo=exp(-8.*radius);
+      float horizon=1.-smoothstep(.06,.48,q.y);
+      vec3 c=mix(vec3(.003,.009,.05),vec3(.025,.107,.40),horizon*horizon);
+      vec2 drift=st*vec2(3.2,9.)+vec2(.0016*t,0.);
+      float shelf=fb(drift+fb(drift*1.35)*.54);
+      float veil=fb(st*vec2(7.,24.)+shelf);
+      float cloud=smoothstep(.43,.75,shelf+.17*(veil-.45));
+      float silk=exp(-125.*pow(abs(st.x-.45+.46*(st.y-.31)),2.));
+      float dust=fb(st*22.+veil*2.);
+      c+=clear*silk*vec3(.195,.146,.323)*smoothstep(.28,.78,dust+.2*veil);
+      // The low-resolution mirror cannot resolve star points.
+      if(cameraPosition.y>0.)c+=clear*vec3(.72,.86,1.)*(starsAt(st,57.,.914)+.62*starsAt(st,110.,.949-.17*silk));
+      vec3 vapour=mix(vec3(.035,.08,.23),vec3(.29,.49,.9),halo);
+      float edge=smoothstep(.41,.6,veil)*(1.-smoothstep(.53,.79,shelf));
+      // The type mask belongs to the stars only. Light clouds radially.
+      c=mix(c,vapour*(.41+edge*.94),cloud*(.11+.48*(1.-smoothstep(.10,.36,radius))));
+      c+=vec3(.22,.44,.89)*(.30*halo+.42*exp(-65.*abs(radius-.068)));
+      // High peaks, then a lower wooded ridge behind the real trees.
+      if(st.y<.29){
+        float x=st.x;
+        float mountains=.139+.103*fb(vec2(x*4.8,4.7))+.009*n2(vec2(x*36.,7.));
+        float treeline=.09+.085*fb(vec2(x*7.,9.2))+.006*n2(vec2(x*139.,8.));
+        treeline+=.003*n2(vec2(x*395.,8.));
+        float slope=fb(vec2((x+.73*st.y)*13.,st.y*19.));
+        float air=1.-smoothstep(.085,.225,st.y);
+        vec3 peaks=mix(vec3(.018,.05,.171),vec3(.062,.164,.41),air);
+        peaks+=vec3(.012,.036,.088)*(slope-.47)*(2.+halo);
+        c=mix(c,peaks,1.-smoothstep(mountains-.002,mountains+.002,st.y));
+        vec3 woods=mix(vec3(.008,.028,.093),vec3(.042,.119,.292),1.-smoothstep(.057,.148,st.y));
+        c=mix(c,woods,1.-smoothstep(treeline-.001,treeline+.001,st.y));
+      }
+      gl_FragColor=vec4(c,1.);
+    }`
   })
   c.sky.mesh.material=clearSky
   // Mown paths at the water's edge and from the road to the steps.
@@ -272,6 +339,7 @@ export async function setup(c){
   lawn.customProgramCacheKey=()=> 'garden-lawn'
   lawn.onBeforeCompile=shader=>{
     grass.onBeforeCompile(shader)
+    shader.uniforms.uHouse=uHouse
     shader.vertexShader=shader.vertexShader.replace('float c=cos(spot',`
       float side=smoothstep(3.2,6.,abs(gx-uCam-1.6));
       float garden=smoothstep(1.,2.,abs(gx-uCam-5.8));
@@ -280,11 +348,28 @@ export async function setup(c){
       trim+=.46*smoothstep(1.,2.,abs(gx-uCam-1.42))*(1.-smoothstep(1.7,2.4,spot.y))*step(.5,spot.y);
       if(spot.y>0.)trim*=mix(.39,1.,smoothstep(.24,.72,abs(gx-uCam-.94)));
       keep*=trim*step(.29*(1.-wild),fract(spot.w*9.));
+      // Clumps of rushes grow out of the slope below the grass line.
+      float reed=smoothstep(2.84,3.04,gq.y)*smoothstep(.5,.71,vn(vec2(gx*2.35,3.7)));
+      reed*=smoothstep(.5,.93,abs(gx-uCam-.94));
+      keep=max(keep,reed*(.96+.94*fract(spot.w*5.)));
       float c=cos(spot`).replace('vT=position.y;',`
       transformed.xz=mix(gq,transformed.xz,mix(.215,.71,wild));
+      transformed.y-=smoothstep(2.86,3.16,spot.y)*.217;
       vT=position.y;`)
-    shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb=vG*mix(.42,1.38,vT);',
-      'diffuseColor.rgb=vG*vec3(.50,.78,.99)*mix(.52,1.06,vT);')
+    shader.vertexShader='varying vec2 lawnXZ;\n'+shader.vertexShader.replace('vT=position.y;', 'vT=position.y;lawnXZ=gq;')
+    shader.fragmentShader=shader.fragmentShader
+      .replace('mix(.42,1.38,vT)', 'mix(.68,.95,vT)')
+      .replace('outgoingLight+=diffuseColor.rgb', 'outgoingLight=(outgoingLight-totalSpecular*.93)*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb')
+    shader.fragmentShader='varying vec2 lawnXZ;uniform float uHouse;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float tip=pow(clamp(vT,0.,1.),4.);
+      vec2 d=lawnXZ-vec2(uHouse,-5.2);
+      float gold=exp2(-.14*dot(d,d));
+      float rush=smoothstep(2.86,3.12,lawnXZ.y);
+      float bankLight=1.-smoothstep(1.,2.63,abs(d.x+3.6));
+      outgoingLight+=bankLight*smoothstep(1.,2.4,lawnXZ.y)*vec3(.135,.145,.041)*vT;
+      outgoingLight+=rush*tip*(vec3(.067,.181,.235)+vec3(.72,.31,.047)*exp(-.51*(d.x+3.6)*(d.x+3.6)));
+      outgoingLight+=tip*(vec3(.018,.07,.155)*(.15+vG.g)+vec3(.94,.39,.066)*gold);
+      #include <opaque_fragment>`)
   }
   W.grass.material=lawn
   // Local contact shadows from the boots in the ground material. The
@@ -293,8 +378,30 @@ export async function setup(c){
   bank.customProgramCacheKey=()=> 'garden-bank'
   bank.onBeforeCompile=shader=>{
     earth.onBeforeCompile(shader)
+    shader.uniforms.uHouse=uHouse
     shader.uniforms.feet={value:c.at}
-    shader.fragmentShader='uniform vec3 feet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='uniform float uHouse;uniform vec3 uSunCol;uniform vec3 feet;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Radiance falls off along the path and picks out the damp edge.
+      vec2 path=vW.xz-vec2(uHouse,-5.7);
+      vec2 spread=path*vec2(.51,.28);
+      float fleck=smoothstep(.43,.69,vn(vW.xz*.61)+.33*(vn(vW.xz*2.7)-.5));
+      outgoingLight-=totalSpecular*.86;
+      outgoingLight+=gc*uSunCol*fleck*.23;
+      outgoingLight+=vec3(1.,.345,.066)*exp2(-.43*dot(spread,spread))*(.071+.86*gc);
+      outgoingLight*=1.-.24*road(vW.xz,0.)*step(abs(vW.z),3.);
+      outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g));
+      float ray=path.x+.42*path.y;
+      float lit=exp(-.42*ray*ray-.212*max(0.,path.y));
+      float rib=abs(fract(ray*1.04+.5)-.5);
+      // Broaden the pool toward the steps without changing the shadow beyond Sella.
+      vec3 spill=vec3(.81,.298,.05)*exp(-.69*ray*ray-.18*max(0.,path.y))*(.42+.58*smoothstep(.02,.135,rib));
+      vec3 lantern=vec3(.616,.312,.035)*lit*(.82+.18*smoothstep(.02,.135,rib));
+      outgoingLight+=mix(spill,lantern,smoothstep(-5.95,-4.72,path.x))*(.54+.7*gc);
+      float wetBank=smoothstep(2.69,3.15,vW.z);
+      outgoingLight*=mix(vec3(1.),vec3(.37,.57,.72),wetBank);
+      outgoingLight+=wetBank*vec3(.018,.051,.098)*smoothstep(.32,.84,vn(vec2(vW.x*6.,vW.z*9.-vW.y*17.)));
+      // Veins of light between long shadows on the damp verge.
+      outgoingLight*=1.-wetBank*.37*vn(vec2(vW.x*4.+vW.z*3.,vW.z*3.));
       vec2 offset=vW.xz-feet.xz;
       float sole=length((offset-vec2(.165,-.062))*vec2(1.,.72));
       sole=min(sole,length((offset-vec2(-.132,.105))*vec2(1.,.72)));
@@ -307,9 +414,9 @@ export async function setup(c){
   // Keep the dry lawn and the land beyond the shot as they are.
   const land=W.ground.geometry, shore=land.clone(), pos=shore.attributes.position
   for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i)-177.3, z=pos.getZ(i)
+    const x=pos.getX(i)-origin, z=pos.getZ(i)
     if(Math.abs(x)>14 || z<2.6 || z>3.7)continue
-    const edge=3.08+.085*Math.sin(.33*x)
+    const edge=3.06+.048*Math.sin(.64*x)
     const profile=-Math.max(0,z-edge+.19)*(1+Math.max(0,z-edge)*1.6)
     pos.setY(i,T.MathUtils.lerp(profile,pos.getY(i),smooth((Math.abs(x)-9)/5)))
   }
@@ -318,34 +425,90 @@ export async function setup(c){
   // Break up the mirror with short horizontal facets. Both the moon and
   // the glasshouse catch the wave tips in the existing river pass.
   const level=W.water.position.y, river=W.water.material
+  // On intervening phone frames reproject the saved mirror toward the
+  // glasshouse. The displacement is zero at the instant of capture.
+  const captured=new T.Vector3(), shift={value:new T.Vector3()}
   const glimmer=new T.ShaderMaterial({
-    uniforms:{...river.uniforms,lightsXZ:{value:new T.Vector3()},
+    uniforms:{...river.uniforms,shift,lightsXZ:{value:new T.Vector3()},bankRoll:{value:new T.Vector2()},
       ...Object.fromEntries(['fogColor','deep','shallow','glint'].map(k=>[k,{value:river.uniforms[k].value.clone()}]))},
-    vertexShader:river.vertexShader,
-    fragmentShader:'uniform vec3 lightsXZ;\n'+river.fragmentShader
-      .replace('n*=.055','n*=.073')
-      .replace('vec4 uv=vUv4;', `
+    vertexShader:c.phone?'uniform vec3 shift;'+river.vertexShader.replace('vW=w.xyz;',`
+      vW=w.xyz;
+      float travel=(w.z+5.)/max(.1,cameraPosition.z+5.);
+      vUv4-=textureMatrix*vec4(shift*travel,0.);`):river.vertexShader,
+    fragmentShader:'uniform vec2 bankRoll;uniform vec3 lightsXZ;\n'+river.fragmentShader.split('float hgt')[0]+`
+      float hgt(vec2 p){
+        float t=uTime*.5;
+        return vn(vec2(p.x*.65-t*.30,p.y*1.25))+.32*vn(vec2(p.x*1.37-t*.45,p.y*3.1+t*.12))
+             +.078*vn(p*vec2(3.5,8.)+vec2(-t*.7,t*.2));
+      }
+      void main(){
+        vec2 p=vW.xz;
+        if(p.y<2.)discard;
+        float t=uTime,e=.07,h=hgt(p);
+        vec2 n=vec2(hgt(p+vec2(e,0.))-h,hgt(p+vec2(0.,e))-h)/e;
+        n*=.037/(1.+length(cameraPosition-vW)*.012);
         vec2 st=p*vec2(5.5,23.);
         st.y+=.58*vn(p*3.+t*.08);
         float wave=vn(st+vec2(-.19*t,.28*t))*.67+vn(st*vec2(1.7,2.1)-t*.23)*.33;
-        n+=vec2(.1,.182)*(wave-.5);
-        vec4 uv=vUv4;`)
-      .replace('gl_FragColor=vec4(c,1.);',`
+        n+=vec2(.058,.096)*(wave-.5);
+        vec4 uv=vUv4;
+        // A broad slope in the foreground catches the high sky at the
+        // bottom of the picture. Hold the bank contact in place.
+        vec3 eye=cameraPosition-vW;
+        float reach=smoothstep(.12,bankRoll.y,eye.y/max(.1,eye.z));
+        uv.y-=bankRoll.x*reach*uv.w;
+        vec2 coord=uv.xy/uv.w+n*vec2(.21,.197);
+        vec3 refl=texture2D(tDiffuse,coord).rgb;
+        ${c.phone?'':`
+        vec2 spread=vec2(.0016,.0016+.021*abs(n.y));
+        refl=.5*refl+.25*(texture2D(tDiffuse,coord+spread).rgb+texture2D(tDiffuse,coord-spread).rgb);`}
+        vec3 v=normalize(eye);
         vec3 dx=vec3(-v.x/v.z)+lightsXZ;
         dx+=.14*(wave-.5)+.043*(h-.55);
         vec3 pools=exp(-dx*dx*vec3(155.,360.,600.));
         float facet=smoothstep(.57,.76,wave);
-        c*=vec3(.48,.54,.67);
-        c+=vec3(1.,.43,.074)*pools.x*(.085+1.16*facet);
-        c+=vec3(.64,.82,1.)*pools.y*(.033+.62*facet);
-        c+=vec3(1.,.61,.24)*pools.z*(.027+.48*facet);
-        gl_FragColor=vec4(c,1.);`)
+        // Let the silhouettes dissolve before they compete with the players.
+        vec3 c=mix(vec3(.004,.022,.146),refl*.79,.50-.23*reach);
+        c*=vec3(.8,.85,.96);
+        c*=1.-.44*smoothstep(.33,1.23,refl.g)*(1.-facet);
+        c+=vec3(.015,.031,.067)*(1.-smoothstep(3.1,3.8,vW.z))*(.12+vn(p*2.7+.065*t));
+        c+=vec3(1.,.603,.151)*pools.x*(.035+1.34*facet);
+        // Amber facets scatter through the blue surface below the lantern.
+        c*=1.-vec3(.16,.27,.68)*pools.x*(1.-.5*facet);
+        c.r+=.107*pools.x*refl.r;
+        c+=vec3(.64,.82,1.)*pools.y*(.007+.133*facet);
+        c+=vec3(1.,.61,.24)*pools.z*(.009+.14*facet);
+        gl_FragColor=vec4(c,1.);
+      }`
   })
+  // Widen the mirror's vertical field for the foreground waves.
+  const before=c.screen.before, mirror=W.water.getRenderTarget()
+  let fullMirror
+  // A finer reflection puts sharp moving patterns under the musicians.
+  // Remember any quality change made while the title was open.
+  c.screen.before=eye=>{
+    if(!c.phone && mirror.width>600){
+      fullMirror=[mirror.width,mirror.height]
+      mirror.setSize(600,300)
+    }
+    const lens=eye.projectionMatrix.elements, scale=lens[5]
+    lens[5]*=.55
+    try {
+      before(eye)
+      captured.copy(eye.position)
+      shift.value.set(0,0,0)
+    } finally { lens[5]=scale }
+  }
   W.water.material=glimmer
   W.water.position.y=-.19
   function restore(){
     group.removeEventListener('removed',restore)
     life.end()
+    resetGrade()
+    const map=probe.uniforms.nightMap.value
+    map.dispose()
+    map.image.close()
+    probe.dispose()
     releaseCloth()
     stars.end()
     lowered.forEach((g,i)=>g.position.y=heights[i])
@@ -365,6 +528,8 @@ export async function setup(c){
     bank.dispose()
     W.ground.geometry=land
     shore.dispose()
+    c.screen.before=before
+    if(fullMirror && mirror.width===600)mirror.setSize(...fullMirror)
     W.water.position.y=level
     W.water.material=river
     glimmer.dispose()
@@ -382,8 +547,8 @@ export async function setup(c){
   c.clear(origin,40)
   c.hour=2
   c.mood={top:'#091942',mid:'#143375',low:'#578cef',cloud:'#254981',sunC:'#000000',
-    sun:'#759fff',dir:[-.7,.7,-.32],strength:1.55,above:'#7299ef',below:'#465486',power:.98,
-    fog:'#183981',mist:[5,72],far:'#5267ae',stars:.37,lit:1,
+    sun:'#759fff',dir:[-.7,.7,-.32],strength:2.5265,above:'#7299ef',below:'#465486',power:.98,exposure:1.145,
+    fog:'#143678',mist:[8,105],far:'#5267ae',stars:.37,lit:1,
     water:{deep:'#173872',shallow:'#132e59',glint:'#adcaff'}}
   c.shadows=12
   W.motes.visible=false
@@ -396,8 +561,19 @@ export async function setup(c){
         return mix(mix(rnd(a),rnd(a+vec2(1,0)),b.x),mix(rnd(a+vec2(0,1)),rnd(a+1.),b.x),b.y);}
       void main(){
         float n=dust(v*4.)*.52+dust(v*9.)*.28+dust(v*23.)*.2;
-        float m=smoothstep(.48,.74,n)*.245+.08*length(v-.3);
-        gl_FragColor=vec4(vec3(1.11,1.08,1.02)-m*vec3(1.,.90,.69),1.);
+        // The maria are broad basalt plains with a ragged highland boundary.
+        vec2 p=v+(vec2(n,dust(v*7.))-.5)*.24;
+        float sea=min(length((p-vec2(-.34,.25))*vec2(.82,1.13))-.41,
+                      length((p-vec2(.31,.18))*vec2(.96,1.3))-.32);
+        sea=min(sea,length(p-vec2(-.58,-.19))-.22);
+        sea=min(sea,length(p-vec2(.64,.42))-.115);
+        sea=min(sea,length((p-vec2(.34,-.16))*vec2(.78,1.))-.16);
+        sea=min(sea,length(p-vec2(-.21,-.37))-.11);
+        float tycho=length(v-vec2(-.12,-.685));
+        float maria=1.-smoothstep(-.105,.035,sea+.2*(dust(v*15.)-.5));
+        float rim=sqrt(max(0.,1.-dot(v,v)));
+        float albedo=(1.025+.51*n+.15*dust(v*61.)-.863*maria-.25*exp(-125.*abs(tycho-.055)))*(.62+.4*rim);
+        gl_FragColor=vec4(vec3(1.04,1.05,1.08)*albedo,1.);
       }`
   }))
   group.add(moon)
@@ -414,7 +590,7 @@ export async function setup(c){
     if(mesh.material.name==='hair')ink.material.visible=false
   }
   const atHome={value:1}
-  // The moon key is on the left. Catch just the high-angle normals on
+  // Cool skylight bounces onto the left side. Catch the glasshouse on
   // the other side with a warm edge from the glasshouse.
   c.sella.root.traverse(({material:m})=>{
     if(!m?.isMeshStandardMaterial || m.name==='line')return
@@ -426,7 +602,23 @@ export async function setup(c){
       shader.fragmentShader='uniform float atHome;\n'+shader.fragmentShader
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         float edgeLight=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
-        outgoingLight+=edgeLight*${m.name==='cloth'?'mix(.06,1.,atHome)*':''}smoothstep(.15,.83,normal.x+.34*normal.y)*vec3(.79,.34,.084);
+        ${m.name==='face'?'':`
+        // The highlight runs across the locks. Garment fibres stay
+        // attached to the original pattern as she turns and sits.
+        ${m.name==='hair'?`
+        float lock=sin(183.*dress.x+69.*dress.z+sin(28.*dress.y));
+        outgoingLight*=vec3(.72,.76,.87)*(.94+.132*lock);
+        outgoingLight+=vec3(.114,.205,.41)*exp(-23.*pow(abs(normal.y-.47),2.))*(.67+.33*lock);
+        `:m.name==='cloth'?`
+        outgoingLight*=1.+.69*(fibre.b-.5);
+        float polish=pow(max(0.,dot(normal,normalize(vec3(-.58,.65,1.)))),18.);
+        outgoingLight+=vec3(.091,.15,.25)*polish*(1.-smoothstep(.07,.24,dress.y));
+        `:''}
+        float cool=smoothstep(-.19,.88,-normal.x+.48*normal.y);
+        float grazing=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),1.48);
+        outgoingLight+=vec3(.21,.49,1.08)*cool*(.05+grazing)*${m.name==='hair'?'.92':'1.08'};
+        `}
+        outgoingLight+=edgeLight*${m.name==='cloth'?'mix(.06,1.,atHome)*':''}smoothstep(.15,.83,normal.x+.34*normal.y)*vec3(.58,.26,.061);
         #include <opaque_fragment>
         // A dot on a seam now and then comes out without a colour and shows white: it takes the surface's own.
         float seam=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));
@@ -438,7 +630,7 @@ export async function setup(c){
     lamps[i].color.set(color)
     lamps[i].intensity=p
   }
-  lamp(0,2.08,1.94,2.48,7.8,'#ffb174')
+  lamp(0,2.08,1.94,2.48,4.65,'#ffb174')
   if(c.phone)lamp(1,5.98,.82,-4.42,6.15,'#ffbc72') // both lamps of the glasshouse in one: the other one is the camp fire (alive.js)
   else{
     lamp(1,6.16,.84,-4.78,3.8,'#ffba71')
@@ -462,13 +654,19 @@ export async function setup(c){
   const spill=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:{light,door,aspect},transparent:true,depthWrite:false,depthTest:false,
     blending:T.AdditiveBlending,
-    vertexShader:`varying vec2 uv0; void main(){uv0=position.xy;gl_Position=vec4(position.xy,0.,1.);}`,
+    // Three radii leave less than 0.02% of the glow outside this quad.
+    // Only the flight into the doorway needs it to fill the screen.
+    vertexShader:`varying vec2 uv0; uniform float light,aspect; uniform vec3 door;
+      void main(){
+        uv0=door.xy+position.xy*(3.*(.175+1.48*light))/vec2(aspect,1.);
+        gl_Position=vec4(uv0,0.,1.);
+      }`,
     fragmentShader:`varying vec2 uv0; uniform float light,aspect; uniform vec3 door;
       void main(){
         vec2 d=(uv0-door.xy)*vec2(aspect,1.);
-        float rad=.15+1.48*light;
+        float rad=.175+1.48*light;
         float warmth=exp(-dot(d,d)/(rad*rad));
-        gl_FragColor=vec4(vec3(1.,.63+.13*light,.205+.25*light)*warmth*light*(1.+light*5.),1.);
+        gl_FragColor=vec4(vec3(1.,.52+.24*light,.116+.32*light)*warmth*(.18+light*(.85+light*5.)),1.);
       }`
   }))
   spill.frustumCulled=false
@@ -478,8 +676,11 @@ export async function setup(c){
   const stars=shootingStars(T,group)
   let play=-1
   return {
-    on(e){if(e==='play')play=0;if(e==='begin'||e==='key')life.begin()},
-    life,stars,
+    on(e){
+      if(e==='play'){play=0;c.screen.fresh=true}
+      if(e==='begin'||e==='key')life.begin()
+    },
+    life,stars,moon,house,probe,
     frame(dt){
       if(play>=0)play+=dt
       const t=Math.max(0,Math.min(play/leave,1))
@@ -489,7 +690,6 @@ export async function setup(c){
       const side=1-Math.pow(1-q,1.41)
       opening.value=c.still?0:smooth((t-.48)/.25)
       light.value=c.still?smooth(t):.036*smooth((t-.75)/.105)+.964*smooth((t-.84)/.16)
-      spill.visible=light.value>0
       // Keep the lens level so the uprights stay parallel. Shift the
       // horizon down to leave room for the name in portrait.
       const a=camera.aspect, tall=a<=1.2?1:0
@@ -497,18 +697,23 @@ export async function setup(c){
       const z=mix(8.95,12,tall), h=.85+tall*.12, horizon=.628+tall*.077
       const cx=origin+.73*(1-smooth((a-1.25)/.53))+tall*1.93, cy=.547
       camera.position.set(mix(cx,origin+5.58,side),mix(cy,1.06,q)+.26*Math.sin(q*Math.PI),mix(z,-5.04,forward))
+      // Until takeoff the camera looks straight down -Z. Cull whole strips
+      // of grass beyond the widest point in each row.
+      if(play<0)W.graze(cx,(z+8)*a*h*.5,(z+19)*a*h*.5)
+      else W.graze(origin)
       const eye=camera.position
       eye.x=mix(eye.x,origin+6.32-.435*(eye.z+5.64),smooth((forward-.64)/.30))
+      // Reflect the camera displacement and express it in the water plane's axes.
+      shift.value.set(eye.x-captured.x,captured.z-eye.z,captured.y-eye.y)
       const turn=Math.atan2(origin+6.32-eye.x,eye.z+5.64)
       camera.rotation.y=-turn*smooth(t*1.31)
       camera.fov=Math.atan(h*.5)*360/Math.PI
       camera.setViewOffset(a,1,0,(.5-horizon)*(1-q),a,1)
       aspect.value=a
-      if(spill.visible){
-        camera.updateMatrixWorld()
-        door.value.set(origin+6.32,.985,-5.64).project(camera)
-        if(c.still)door.value.set(0,0,0)
-      }
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      door.value.set(origin+6.32,1.27,-5.64).project(camera)
+      if(c.still && play>=0)door.value.multiplyScalar(1-smooth(t))
       const x=.747-tall*.025, y=.218+tall*.179, size=.325-.076*tall
       const d=410
       Object.assign(c.castle,{x:cx+(x-.5)*a*h*d,y:cy+(horizon-y-.12*size)*h*d,z:z-d,size:size*d*h/140,turn:-.35,haze:.065,bob:.42})
@@ -523,6 +728,7 @@ export async function setup(c){
       // Her two small lights go with her, so she is lit the same everywhere.
       lamps[0].position.set(origin+2.08+dx,1.94,2.48+dz)
       lamps[3].position.set(origin-.14+dx,1.74,3.48+dz)
+      glimmer.uniforms.bankRoll.value.set((tall?.099:.104)*(1.-q),tall?.285:.32)
       glimmer.uniforms.lightsXZ.value.set((eye.x-house.position.x)/(eye.z-house.position.z),(eye.x-moon.position.x)/(eye.z-moon.position.z),(eye.x-c.castle.x)/(eye.z-c.castle.z))
     },
     last(s){s.last.uniforms.white.value=smooth((play/leave-.928)/.072)}
