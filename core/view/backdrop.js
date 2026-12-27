@@ -78,9 +78,9 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
       if (other) { let n = 0; const to = q.b.index.array; for (let i = 0; i < S.length; i++) if (had[i]) { to.set(S[i].l, n); n += S[i].l.length; } q.b.setDrawRange(0, n); q.b.index.clearUpdateRanges(); if (n) { q.b.index.addUpdateRange(0, n); q.b.index.needsUpdate = true; } } }
     m.geometry = q.b; cutNow.push(() => { m.geometry = g; });
   }
-  let crowds = [], looked = 0; // all crowds, looked up twice a second: going through the whole level for each part cost more than the parts
+  let crowds = [], tints = [], looked = 0; // all crowds, and the colours and numbers of the level's own GLSL, looked up twice a second: going through the whole level for each part cost more than the parts
   function cut(slot, F, casts) {
-    if (!api.parts) return; if (looked-- <= 0) { looked = 60; crowds = []; scene.traverse(o => { if (o.isInstancedMesh && !o.instanceColor && !o.morphTexture && !o.userData.twin) crowds.push(o); }); }
+    if (!api.parts) return; if (looked-- <= 0) { looked = 60; crowds = []; const of = new Set(); scene.traverse(o => { if (o.isInstancedMesh && !o.instanceColor && !o.morphTexture && !o.userData.twin) crowds.push(o); if (o.isMesh && o.material.isShaderMaterial) for (const k in o.material.uniforms) if (!/time|cam|^t$/i.test(k)) of.add(o.material.uniforms[k]); }); tints = [...of].filter(u => typeof u.value === 'number' || u.value?.isColor).map(u => [u, 'value']); }
     for (const o of crowds) if (o.visible && o.parent?.visible && (o.count > 1 || o.count && o.material.userData?.whole)) { const all = o.instanceMatrix, n = o.count, g = o.geometry; if (some(o, slot, F) && casts && o.castShadow) throwing.push([o, all, n, g]); } for (const o of api.tiles) if (o.visible) patch(o, slot, F);
   }
   // The shadows need more than the part on show, also what stands outside the picture: while they are drawn, a twin with all that the lamp sees stands in for the part.
@@ -113,10 +113,10 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
       else if (o === api.sky) back.push(o);
       for (const c of o.children) go(c); }; for (const o of scene.children) go(o);
   }
-  // All strips get the light of the first one: in the evening it changes from picture to picture, and where two strips meet there was a faint upright line in the sky.
+  // All strips get the light of the first one, and all colours and numbers of the level's own GLSL (haze, mist): in the evening and while a boss changes they move on from picture to picture, and where two strips meet there was a faint upright line in the sky.
   const get = (o, k) => o[k]?.isColor || o[k]?.isVector3 ? o[k].toArray() : o[k], put = (o, k, v) => { if (Array.isArray(v)) o[k].fromArray(v); else o[k] = v; };
   function kept(J, work) {
-    const l = [scene.fog && [scene.fog, 'color'], [scene, 'environmentIntensity'], ...Object.entries(api.sky?.material.uniforms || {}).filter(([k, u]) => k !== 't' && (typeof u.value === 'number' || u.value?.isColor || u.value?.isVector3)).map(([, u]) => [u, 'value']), ...api.lights.flatMap(l => ['color', 'groundColor', 'intensity'].filter(k => k in l).map(k => [l, k]))].filter(Boolean), now = l.map(q => get(...q));
+    const l = J.kept ||= [scene.fog && [scene.fog, 'color'], [scene, 'environmentIntensity'], ...Object.entries(api.sky?.material.uniforms || {}).filter(([k, u]) => k !== 't' && (typeof u.value === 'number' || u.value?.isColor || u.value?.isVector3)).map(([, u]) => [u, 'value']), ...api.lights.flatMap(l => ['color', 'groundColor', 'intensity'].filter(k => k in l).map(k => [l, k])), ...tints].filter(Boolean), now = l.map(q => get(...q));
     if (!J.light) { J.light = now; return work(); } l.forEach((q, i) => put(...q, J.light[i])); work(); l.forEach((q, i) => put(...q, now[i]));
   }
   const fits = c => { for (const d of [line, 400]) for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { V.set((x + c.projectionMatrix.elements[8]) / c.projectionMatrix.elements[0], (y + c.projectionMatrix.elements[9]) / c.projectionMatrix.elements[5], -1).multiplyScalar(d).applyMatrix4(c.matrixWorld); if (d > 300) V.sub(S.setFromMatrixPosition(c.matrixWorld)).add(U.from.value); V.applyMatrix4(U.to.value); if (Math.abs(V.x) > 1.004 || Math.abs(V.y) > 1.004) return false; } return true; };
@@ -142,7 +142,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     begin(camera, rest) { // answers whether it has drawn a strip
       if (!on) return false; const had = api.strips; line = camera.far; since++; age++; const every = api.swift ? Math.min(4, api.every) : api.moonrise ? Math.min(8, api.every) : api.every, moved = z => Math.abs(V.setFromMatrixPosition(camera.matrixWorld).z - line - z) > OVER;
       if (screen.fresh || age > 1e8 || moved(plane) || !fits(camera)) { since = Math.max(since, 1); start(every / 2); while (job) next(); age = 0; } // all at once: the first one, after a jump, or when the parting line has moved (it stands still in the world; where a level moves it, there is a new backdrop)
-      else if (age >= every / STRIPS && !rest) { age = 0; for (let i = api.swift || api.moonrise ? 2 /* the far land itself changes: strips of different moments would show */ : 1; i > 0; i--) { if (!job || moved(job.z)) start(every * 1.5); next(); } }
+      else if (age >= every / STRIPS && !rest) { age = 0; for (let i = api.swift ? 2 : 1; i > 0; i--) { if (!job || moved(job.z)) start(every * 1.5); next(); } }
       hide(back); sheet.visible = true; return api.strips > had;
     },
     end() { if (!on) return; sheet.visible = false; show(); cam.far = full; cam.updateProjectionMatrix(); on = false; }};
