@@ -49,7 +49,7 @@ export function createLevel(o) {
       if (have('globe')) dome().ready(); end3 ||= createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}); return end3?.ahead(hero);
     },
     end(dt, now, hero) { end3 ||= gate || season() === 3 ? createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}) : null; end3?.show(dt, now, {golem, hero}); },
-    film: () => end3?.film, more: () => end3?.more || 0, sella: (...a) => end3.sella(...a), look: c => end3.look(c), crew: (...a) => end3?.crew(...a),
+    film: () => end3?.film, more: () => end3?.more || 0, sella: (...a) => end3.sella(...a), look: c => end3.look(c), crew: (...a) => end3?.crew(...a), guest: m => end3?.guest(m),
     get ending() { return end3; }, get golems() { return golems; }, get golem() { return golem; },
   };
 }
