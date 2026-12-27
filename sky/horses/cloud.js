@@ -63,18 +63,42 @@ float hash(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.
 float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float f(vec2 p){return n(p)*.51+n(p*2.15)*.27+n(p*4.38)*.15+n(p*9.12)*.07;}`
 // Position in metres. hot is local uv and intensity. air mixes in distance colour.
-export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efbbad'){
+export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efbbad',road=null){
  const hot=new T.Vector3(.5,.4,0)
  const mesh=add(new T.Mesh(new T.PlaneGeometry(w,h),new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-  uniforms:{t:stage.uT,tex:{value:relief(seed,rnd)},air:{value:air},hot:{value:hot},sun:{value:sun},tint:{value:new T.Color(tint)},fade:{value:1}},
-  vertexShader:'varying vec2 p; void main(){p=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  defines:road?{SHORE:1}:{},uniforms:{...road,t:stage.uT,tex:{value:relief(seed,rnd)},air:{value:air},hot:{value:hot},sun:{value:sun},tint:{value:new T.Color(tint)},fade:{value:1}},
+  vertexShader:'varying vec2 p;varying vec3 world; void main(){p=uv;world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 p;uniform float t,air,sun,fade;uniform vec3 hot,tint;uniform sampler2D tex;
+  #ifdef SHORE
+   varying vec3 world;
+   uniform vec4 contact[10],pulse;
+   uniform vec3 glow;
+   uniform float span,top,drift;
+  #endif
   ${noise}
   void main(){
     vec2 a=p*vec2(2.,1.);vec2 q=a*20.-vec2(.13,.04)*t;
     float v=f(q),b=f(q*2.7+v);
     vec2 uv=p+.041*vec2(.5,1.)*(vec2(v,f(q+16.))-.5)+.011*(b-.5);
+    #ifdef SHORE
+    // Project the contact onto each piece of the bank along the camera ray.
+    vec3 ray=world-cameraPosition;
+    vec2 foot=world.xz-ray.xz*world.y/min(-.14,ray.y);
+    float heat=0.,shadow=0.,depth=0.;
+    uv.x+=drift*sin(.72*t+world.x+world.z);
+    for(int i=0;i<10;i++){
+      vec4 c=contact[i];
+      if(c.z<=0.)break;
+      float r=length(foot-c.xy)/c.z+.34*(b-.5);
+      float near=exp(-2.*abs(world.y)),d=length(world.xz-c.xy)/c.z;
+      float w=min(1.,abs(c.w)*2.);
+      shadow+=w*near*exp(-1.48*r*r);
+      depth+=w*.105*exp(-1.45*d*d);
+      heat+=max(0.,c.w)*near*(.89*exp(-2.9*r*r)+.54*exp(-10.*abs(r-.69)));
+    }
+    uv.y+=depth/span;
+    #endif
     vec4 m=texture2D(tex,uv);
     float alpha=smoothstep(.0,.082,min(p.x,1.-p.x))*m.a*smoothstep(.0,.11,m.b+.11*(b-.46))*smoothstep(.0,.147,min(p.y,1.-p.y));
     if(alpha<.006)discard;
@@ -87,6 +111,14 @@ export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efbbad'
     col=mix(col,tint,air);
     float r=length((p-hot.xy)*vec2(2.,1.));
     col+=hot.z*vec3(.126,.445,1.27)*exp(-8.*r)*(.07+.95*v+.48*l)*(1.3-.72*m.b);
+    #ifdef SHORE
+    alpha*=smoothstep(-.77,-.615,world.y+.087*(v-.5));
+    float lip=smoothstep(.35,.91,p.y);
+    col=mix(col,vec3(1.,.693,.472),top*(.1+.36*lip));
+    col*=mix(vec3(.69,.71,1.),vec3(1.),lip)*(1.-.69*min(1.,shadow));
+    col+=vec3(1.65,.642,.149)*heat*(.26+.54*m.b+.62*v);
+    col+=glow*pulse.w*exp(-1.47*distance(world,pulse.xyz))*(.21+1.23*v);
+    #endif
     float peak=max(col.r,max(col.g,col.b));
     col=max(col,vec3(peak*mix(.466,.243,smoothstep(.115,.47,peak))));
     gl_FragColor=vec4(col,alpha*fade);
@@ -118,7 +150,7 @@ export function shafts({add,stage},x,y,z,lean=.43,strength=.19){
 export function tide(ctx,entry,race=false){
  // Warm the blue skylight reflected through the stream.
  ctx.scene.children.filter(o=>o.userData.liquid).forEach(({material:m})=>{
-   m.fragmentShader=m.fragmentShader.replace('gl_FragColor = vec4(col, 1.);', 'col.r=max(col.r,1.53*col.g); col.b=max(col.b,.49*col.g); gl_FragColor=vec4(col,1.);')
+   m.fragmentShader=m.fragmentShader.replace('gl_FragColor = vec4(col, 1.);', 'col=col*vec3(1.05,1.024,.94)+vec3(.057,.053,.024); col.r=max(col.r,1.41*col.g); col.b=max(col.b,.511*col.g); gl_FragColor=vec4(col,1.);')
  })
  let {stage,rnd}=ctx,R=rnd(731),m=stage.sky.material
  m.fragmentShader=m.fragmentShader.replace('gl_FragColor =',`

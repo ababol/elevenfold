@@ -5,13 +5,13 @@ window.KEEP=true
 export const look={shade:'real',tone:'neutral',sky:['#879ee0','#ebb3b0','#ffda99'],clouds:0,
  sun:{dir:[-.78,.84,.42],color:'#ffe2be',power:3.37},fill:{sky:'#d5deff',ground:'#ffc6c6',power:1.04},
  fog:{color:'#e4a6ad',near:28,far:101},bloom:{threshold:1,strength:.26,radius:.4},
- aaa:{image:'sky',environment:.43,air:{strength:.33,colour:'#efa4af'},curve:{vignette:.59,saturation:.92},contact:.64}}
+ aaa:{figures:1.0,image:'sky',environment:.43,air:{strength:.33,colour:'#efa4af'},curve:{vignette:.59,saturation:.92},contact:.64}}
 const water={kind:'honey',deep:'#ffd682',tint:'#ffe9ca',rough:.18,wave:1.03,y:-.74,mirror:.52,area:[-28,-5,96,25]}
 const bend=x=>3.47+1.18*Math.sin(.28*x)+x*.078
 const steps=(x,z)=>Array.from({length:6},(_,i)=>[x-i*.68,z+(i%2?.13:-.13),i?.257:.47,i?1.26-i*.193:1.07])
 const arrive={
  camera:{pos:[-12.4,2.48,.44],look:[4,1.47,3.91],fov:39},shadow:19,shadowAt:[3,0,0],
- people:[{name:'sella',at:[-3,-.147,0],do:{yaw:1.46,wind:1.1}}],canals:[{...water,tint:"#ffd2aa",deep:"#ffd989",mirror:.31}],
+ people:[{name:'sella',at:[-3,-.147,0],do:{yaw:1.46,wind:1.1}}],canals:[{...water,tint:"#fff2ca",deep:"#ffdf88",mirror:.54}],
  extra(ctx){
    tide(ctx,true);harbour(ctx)
    let path=steps(-3,0)
@@ -59,10 +59,10 @@ shots.play=play
 function race(wrath){
  const trail=Array.from({length:8},(_,i)=>[-5.46-.744*i,i%2?.115:-.115,.19,1])
  return {
-  still:wrath?5.11:0,
+  still:wrath?5.11:0,look:{exposure:wrath?.944:.987},
   camera:{pos:[0,3.54,wrath?24.46:22.61],look:[0,wrath?4.18:3.53,0],fov:36.4},shadow:18,shadowAt:[0,3,0],
   canals:[{...water,area:[-28,.65,28,12]}],
-  items:[item('driver',5.38,.05,-1.52),...team.map(a=>item('crest',...a))],
+  items:[item('sun',5.38,.05,-1.52),...team.map(a=>item('crest',...a))],
   people:[{name:'sella',at:[-9.83,-.124,0],do:{aim:wrath?null:[1,-.38],drawn:wrath?0:.76,wind:2}}],
   arrows:wrath?[{at:[0,1,0],dir:[1,1,0],trail:0}]:[],
   extra(ctx){
@@ -98,27 +98,6 @@ function harbour(ctx){
  bankEnd(15,.36,16.04,8,2.6,5)
  bankEnd(17,.09,21.39,12,4.12,2)
  bankEnd(31,1.12,-4.05,16,5.19,3)
- bankEnd(3,-.21,10.54,3.66,1.87,3)
- bankEnd(-4.39,-.21,-1.51,2.34,1.02,6,.02)
- bankEnd(-1.28,-.35,-1,2.46,1.15,1,.02)
- bankEnd(10,.18,4,4.32,1.69,5)
- bankEnd(6,.03,3.08,3.04,1.24,6)
- bankEnd(1,.018,2.13,3.92,1.58,4)
- // Short scallops following the bend at the two nearest water edges.
- const lastCurl=bankEnd(-5.71,-.54,6.11,1.52,1.06,5,.06,.65)
- lastCurl.renderOrder=1262
- lastCurl.material.fragmentShader=lastCurl.material.fragmentShader.replace('texture2D(tex,uv)','texture2D(tex,uv,2.1)')
- for(let [x,y,z,w,h,i] of [[-6.57,-.32,1.86,1.69,1.26,4],[-5.66,-.274,2.139,1.79,1.15,3],[-4.67,-.287,2.316,1.75,1.21,6],[-3.72,-.34,2.56,1.27,1.33,1],[-3.26,-.46,2.22,1.47,.76,4],[-5.46,-.08,6.51,1.54,1.27,1],[-4.51,-.115,6.63,2.23,1.54,3],[-3.65,-.04,6.989,1.93,1.63,5],[-2.65,-.21,7.352,2.44,1.51,2]]){
-    const puff=bankEnd(x,y,z,w,h,i,.04,.79)
-    puff.material.fragmentShader=puff.material.fragmentShader.replace('texture2D(tex,uv)','texture2D(tex,uv,1.62)')
-    puff.fade.value=.84;puff.renderOrder=1190-Math.round(10*x)
- }
- bankEnd(-3.74,-.114,1.87,1.64,.77,2)
- bankEnd(-2.51,.018,2.14,2.43,.973,4)
- bankEnd(-2.18,-.087,7.37,3.57,1.471,1)
- bankEnd(-1.6,.089,8.45,3.37,1.26,3)
- bankEnd(1.34,.04,9.12,3.08,1.38,1)
- bankEnd(4.01,.22,10.48,4.38,1.53,6)
  bankEnd(24.61,1.8,24.5,6.63,3.7,2)
  
  bankEnd(19,.12,0,9.9,3.06,5)

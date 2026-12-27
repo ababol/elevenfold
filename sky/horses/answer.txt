@@ -1,9 +1,10 @@
-**The Sunlit Tide — final round complete.**
+**The Sunlit Tide — revised and rendered.**
 
 [Arrival](pitches/horses/arrive.jpg) · [Play](pitches/horses/play.jpg) · [Boss](pitches/horses/boss.jpg) · [Wrath](pitches/horses/wrath.jpg)  
-[Play film · 5.8 s](pitches/horses/play.mp4) · [Wrath film · 9.2 s](pitches/horses/wrath.mp4) · [Design](pitches/horses/pitch.json)
+[Play film](pitches/horses/play.mp4) · [Wrath film](pitches/horses/wrath.mp4)
 
-**Strongest:** the solid ivory horses, laughing Zeus, glowing footprints and wave transformation.  
-**Weakest:** the nearest cloud bank still looks slightly firm, and the rear horses overlap their manes.  
-All four stills are 1600 × 900. Measured brightness stays within 157–175 across both films and all stills.  
-**Next:** refine those cloud edges and test performance on an iPhone.
+The walking bank now uses the wave’s cloud material throughout. Zeus has Dawn’s original laughing head, animated eyes, mouth and cloud beard.
+
+All four stills and 450 film frames pass the brightness and saturation limits.
+
+**Remaining weakness:** the rear horses overlap in profile. The complete team draws 77,862 triangles. I’d simplify the rear pair before mobile testing.

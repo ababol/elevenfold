@@ -1,3 +1,4 @@
+import {smile} from './laugh.js'
 import {courser,breaker} from './surf.js'
 import {bank} from './cloud.js'
 import {runner,pulse} from './run.js'
@@ -22,12 +23,20 @@ export function king(ctx,field,trail,wrath){
  const torso=find('torso'),head=find('head'),wheel=find('wheel'),hull=find('chariot')
  const driver=scene.children.find(o=>o.getObjectByName('torso'))
  const herd=scene.children.filter(g=>g.getObjectByName('barrel'))
+ const grin=smile(ctx,head)
  const ride=herd.map((g,i)=>courser(ctx,g,i))
  const reins=herd.map(()=>line(ctx,[[0,0,0],[1,0,0],[2,0,0]],.022,0xd99039,.62))
- const wave=breaker(ctx,-5.91,3.78,-8.56,27.3,17.4)
+ const wave=breaker(ctx,-2.16,2.38,-8.56,22.3,11.4)
  let lee=bank(ctx,-6.69,.67,-1.028,10.93,5.51,3,.053,.18)
- lee.renderOrder=1263;lee.fade.value=.72
- let spume=bank(ctx,3.98,.6,.79,16.91,6.12,2,0,.81);spume.renderOrder=1241
+ lee.renderOrder=1041;lee.fade.value=.72
+ let spume=bank(ctx,3.98,.6,.79,16.91,6.12,2,0,.81)
+ spume.renderOrder=1118
+ // Fade the tall breaker into the near bank before the canal clips it.
+ function softenBase(o){
+   o.material.fragmentShader='varying vec3 world;\n'+o.material.fragmentShader.replace(
+     'alpha*fade','alpha*fade*smoothstep(-.61,.12,world.y+.29*(v-.5))')
+ }
+ softenBase(spume)
  // The rolling bank is opaque across the team before the necks break through.
  const curtain=[[-2.8,24,17,5],[6.02,25,18.3,3],[2.5,26,17,4]].map(([x,w,h,n],i)=>{
     let o=bank(ctx,x,-12,3.53+i*.13,w,h,n,0,.81)
@@ -38,18 +47,19 @@ export function king(ctx,field,trail,wrath){
         // A second roll under the lip keeps the cloud deep as it lifts.
         vec4 under=texture2D(tex,vec2(.13+.74*uv.x, .37+.65*uv.y));
         vec4 m=mix(under,texture2D(tex,uv),smoothstep(.26,.46,uv.y));`)
-      .replace('vec4(col,alpha*fade)', 'vec4(col*vec3(.817,.813,.867),alpha*fade)')
+      .replace('vec4(col,alpha*fade)', 'vec4(max(vec3(.015),mix(vec3(dot(col,vec3(.28,.6,.12))),col,1.235))*vec3(.793,.778,.854),alpha*fade)')
       .replace('if(alpha<.006)discard;', 'alpha=max(alpha,smoothstep(.04,.21,min(p.x,1.-p.x))*smoothstep(.0,.06,p.y)*(1.-smoothstep(.39,.58,p.y))); if(alpha<.08)discard;')
     o.renderOrder=1300+i
     return [o,x,i]
  })
  const banks=[[-5.17,1.31,-1.92,12,6.37,2],[-4.11,2.39,-3.26,11.31,6.24,4],[11.51,.94,-2.14,12.9,6.12,3],[9.2,2.26,-3.49,14,7.33,5]].map(([x,y,z,w,h,n])=>{
-   const o=bank(ctx,x,y,z,w,h,n,.014,.96);o.renderOrder=1170+z
+   const o=bank(ctx,x,y,z,w,h,n,.014,.96);o.renderOrder=1090+z
+   softenBase(o)
    return [o,y]
  })
  const spray=[-6,-3.66,-1.1,1.53,4.46,7.23,9.88].map((x,i)=>{
     const g=bank(ctx,x,.136,i<2?-1.27:.93,4.87,2.445,i%5+1,0,.87)
-    g.renderOrder=1245
+    g.renderOrder=i<2?1056:1140
     return g
  })
  const edge=add(new T.DirectionalLight(0xffde96,1.72));edge.position.set(-4,3,-7)
@@ -83,7 +93,7 @@ export function king(ctx,field,trail,wrath){
    const hit=wrath?pulse(t,5.321,5.47,5.639,6.042):0
    const answer=wrath?pulse(t,7.343,7.57,7.64,8.39):0
    const rest=wrath?E(t,6.11,7.19):0
-   const laugh=.23+.44*pulse(t,3.54,4.53,4.87,5.6)
+   const laugh=wrath?.49+.46*pulse(t,3.54,4.53,5.25,5.93):.964,shake=laugh*sin((t-4.25)*12.2)
    const phase=wrath?t:.03
    // Cull the hidden team inside the wave. Contact shading must not
    // trace its outline on the near side of the water.
@@ -96,22 +106,21 @@ export function king(ctx,field,trail,wrath){
    wheel.scale.setScalar(.826+.498*u+.033*answer)
    wheel.updateMatrixWorld(true)
    const center=wheel.getWorldPosition(V());flare.position.copy(center);flare.position.z+=.98;flare.intensity=8+39*answer
-   torso.position.set(-.33-4.18*u+.15*back-.21*drop,4.52-4.22*u-.79*tide+.077*sin(phase*3.1)+answer*.19,.12-.26*u)
-   torso.rotation.set(.052+.19*drop-.152*answer,-.26+.26*u+.22*back-.22*drop,-.203+.234*u-.046*back+.083*drop-.151*answer)
-   torso.scale.set(.814+.632*u,.879+.442*u,.99+.4*u)
-   head.rotation.set(.007-.16*laugh+.11*drop-.092*answer,-.28-.14*u+.064*sin(phase*2),.052-.052*cos(t*3))
-   head.scale.setScalar(.576-.027*u)
-   find('jaw').rotation.x=.023+(.12+.099*sin(phase*12))*laugh+.088*answer
-   find('beardL').rotation.z=.21+.08*cos(4*t)
-   find('beardR').rotation.z=.192+.11*sin(4*t)
+   torso.position.set(-.33-4.18*u+.15*back-.21*drop,4.52-3.79*u-.79*tide+.077*sin(phase*3.1)+answer*.19,.12-.26*u)
+   torso.rotation.set(.052-.035*u+.132*drop-.152*answer,-.26+.26*u+.22*back-.22*drop,-.203+.222*u-.021*back+.059*drop-.106*answer)
+   torso.scale.set(.814+.362*u,.879+.368*u,.99+.4*u)
+   head.position.set(-.09,4.52+.151*u+.047*shake,.54)
+   head.rotation.set(.19-.34*laugh+.055*shake+.113*drop,-.11-.08*u+.041*sin(phase*2),.163-.216*u+.054*shake,'YXZ')
+   head.scale.setScalar(.561-.101*u)
+   grin(laugh,shake,back,!covered)
    for(let j=0;j<3;j++){
      let cloak=find('cloak'+j)
      cloak.rotation.z=.236+.119*cos(3*t-.93*j)
      cloak.scale.x=1.03-.39*u
    }
-   find('shoulderR').rotation.z=.39-.806*u-.142*drop+.076*sin(t*3.7)
+   find('shoulderR').rotation.z=.39-1.036*u-.142*drop+.076*sin(t*3.7)
    find('elbowR').rotation.z=.19-1.11*u
-   find('shoulderL').rotation.z=.164-.35*u-1.22*back-.55*drop-.25*rest-.091*sin(t*3.07)
+   find('shoulderL').rotation.z=.164-.35*u-1.262*back-.55*drop-.25*rest-.091*sin(t*3.07)
    find('elbowL').rotation.z=-.121+u*.36+.13*drop+.134*back+.21*rest
    find('wristL').rotation.z=-.31*back+.35*drop
    find('fingersL').rotation.z=-.49*letGo+.41*back
@@ -136,7 +145,7 @@ export function king(ctx,field,trail,wrath){
    grip.fade.value=.8*crown+.78*charge
    pool.fade.value=pulse(t,5.32,5.61,5.96,6.75)
    pool.hot.set(.47,.46,hit*2.64)
-   wave(t,1.02-.49*u+.12*tide+.037*sin(t),.1+.88*charge)
+   wave(t,1.02-.42*u+.12*tide+.037*sin(t),.1+.88*charge)
    for(let [o,x,i] of curtain){
      let surge=pulse(t,.87+i*.16,2.34+i*.09,2.99+i*.05,4.23+i*.11)
      o.position.y=-11.76+17.51*surge
@@ -166,7 +175,7 @@ export function king(ctx,field,trail,wrath){
      }
    }
    spray.forEach((g,i)=>{
-    g.position.y=.032+.071*cos(i+3.64*t)+(.42+.23*sin(i*1.9+t))*u+.84*tide
+    g.position.y=-.124+.071*cos(i+3.64*t)+(.31+.23*sin(i*1.9+t))*u+.84*tide
     g.scale.y=.74+(.62+.23*cos(i*2.7))*u+.83*tide
     g.hot.set(.43,.64,.26+hit*(1-i/7)+.63*tide)
    })

@@ -2,7 +2,7 @@
   "id": "horses",
   "name": "The Sunlit Tide",
   "line": "Run on the clouds and race the four horses of Zeus.",
-  "place": "Boats with rose and cream sails ride the clouds in the afternoon sun. Above the blue shadows, steps of cloud climb to a palace of light.",
+  "place": "Boats with rose and cream sails ride the clouds in the afternoon sun. Above the lilac hollows, steps of cloud climb to a palace of light.",
   "liquid": {
     "what": "Liquid sunlight runs between the banks.",
     "does": "It mirrors the horses and their sparks. Anything that dips into it shines gold for a few seconds."
@@ -25,7 +25,7 @@
   ],
   "boss": {
     "name": "Zeus, the Charioteer",
-    "look": "Zeus leans back in a cream robe and a rose cloak as four ivory horses pull his chariot.",
+    "look": "Zeus leans back with a laugh, his rose cloak flying behind the four ivory horses.",
     "weak": "The amber hub of the sun wheel.",
     "phases": [
       {
@@ -68,7 +68,7 @@
       "what": "A small cloud lights up behind his fingers as he grips the bolt."
     }
   ],
-  "phone": "Keep the fine cloud mesh just under the feet and draw the banks with a small set of shaded cloud images. Share one horse model, draw the mirror at half size and move one light along the bolt.",
+  "phone": "Reuse the same six cloud images for the bank, hair and spray. On a phone, draw fewer layers behind the feet, share one horse model and draw the mirror at half size.",
   "risk": "The four manes can hide the path of a shot when the horses bunch together.",
   "colour": [
     "#302c50",
