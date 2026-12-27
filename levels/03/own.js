@@ -2,7 +2,7 @@
 import {SPOUTS} from './view/world.js';
 import {wind} from './wind.js';
 export {seeBoss, hearBoss} from './boss-sounds.js';
-// Breathing Wood by day, Lux in Tenebris at night, the Gate Rook's own song (all picked by Arnaud). files: the first one the browser can read is used
+// Breathing Wood by day, Lux in Tenebris at night, the boss's own song (all picked by Arnaud). files: the first one the browser can read is used
 export const MUSIC = {
   explore: {files: [{file: 'music/level-03.ogg', from: 0, loop: 42.622708}, {file: 'music/level-03.mp3', from: 0.15, loop: 42.622708}], volume: 0.2},
   fight: {files: [{file: 'music/fight.ogg', from: 0, loop: 64}, {file: 'music/fight.mp3', from: 0.15, loop: 64}], volume: 0.22},
@@ -16,7 +16,7 @@ export const VOICES = {chick: bird('chick-warn', 'chick-leap', 'chick-down'), ne
 const before = new WeakMap(), near = (x, reach) => Math.max(0, 1 - Math.abs(x - p.x) / reach);
 export function hearFirst({a, at, loop}) {
   const play = state === 'play'; loop('canal-loop', play ? 0.16 : 0); loop('spout-loop', play ? 0.4 * Math.max(0, ...SPOUTS.map(x => near(x, 260))) ** 1.5 : 0);
-  if (a.block) { const beak = mobs.find(m => m.kind === 'needle' && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (beak) at('needle-clang', beak.x, 0.8); else if (awake() && Math.abs(boss.x - p.x) < 260) at('wing-stick', p.x, 0.55); if (beak || awake() && Math.abs(boss.x - p.x) < 260) a.block = 0; }
+  if (a.block) { const beak = mobs.find(m => m.kind === 'needle' && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (beak) at('needle-clang', beak.x, 0.8); else if (awake() && Math.abs(boss.x - p.x) < 260) at('arrow-ground', p.x, 0.8); if (beak || awake() && Math.abs(boss.x - p.x) < 260) a.block = 0; }
   for (const m of mobs) { const was = before.get(m), now = {floats: !!m.floats, bare: m.kind === 'hen' && m.open > 0}; before.set(m, now); if (!was) continue; if (m.kind === 'chick' && now.floats && !was.floats) at('chick-float', m.x, 0.6); if (now.bare && !was.bare) at('hen-roof', m.x, 0.8); }
   for (const g of drafts) {
     const was = before.get(g)?.mode, close = g.boss ? 1 : near(g.x, 400); before.set(g, {mode: g.mode}); if (!was || was === g.mode) continue;

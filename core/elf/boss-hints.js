@@ -9,7 +9,7 @@
     2: (() => { // the rein that is still free, or the eye once he is down
       const rein = () => { if (kneels()) return eyeAt(); for (const i of [0, 1]) for (let d = 20; d < 200; d += 12) for (const s of [b().face, -b().face]) { const x = b().x + s * d, h = bossReinAt(i, x); if (h >= 0 && h < 15) return {x, y: GROUND_Y - h}; } return eyeAt(); };
       return [{parts: [1], say: 'Shoot both red reins, then his blue eye', ...spotOf(rein)}, {parts: [2], say: 'When he is dizzy, shoot both reins, then his eye', ...spotOf(rein)}, {parts: [3], say: 'When he bows, shoot both reins, then his eye', ...spotOf(rein)}]; }),
-    3: [{parts: [1, 2, 3], say: 'When it bends down, shoot low, under its wings', at: () => b().x, high: 1.4, up: 3.4, beside: 5}],
+    3: [{parts: [1, 2, 3], say: 'Three heads, three arrows, before one grows back', at: () => b().heads[0].x, high: 2.4, up: 3.4, beside: 5}],
     4: [{parts: [1], say: 'Climb on your arrows in its log. Shoot the fire', at: () => logX(), high: 5, beside: 4},
       {parts: [2], say: 'When the saw is stuck, jump and shoot into the fire', at: () => b().x + b().face * 30, high: 8, up: 1, beside: 6}, {parts: [3], say: 'When it hangs low, jump and shoot into the fire', at: () => b().x, high: 8, up: 1, beside: 6}],
     5: [{parts: [1], say: 'Shoot the arm it plants. Climb up and shoot the eye', at: () => b().post.x, high: 5, side: -1, beside: 4}, {parts: [2], say: 'When its eye comes out of the water, shoot it', at: () => eyeOf().x, high: 6, beside: 5},
@@ -26,7 +26,7 @@
   };
   function spotOf(f) { return {at: () => f().x, high: 1.2, up: 3.6, beside: 4}; }
   // While the boss changes its shape nobody can hit it: that time doesn't count.
-  const CHANGES = ['roam', 'fallen', 'roar', 'break', 'storm', 'burst', 'rise', 'hoist', 'swallow', 'pour', 'enter', 'drink', 'turnHall', 'lampsOut', 'ram', 'grow', 'change'];
+  const CHANGES = ['roam', 'fallen', 'roar', 'break', 'storm', 'burst', 'rise', 'hoist', 'swallow', 'pour', 'enter', 'drink', 'turnHall', 'lampsOut', 'ram', 'grow', 'change', 'reel'];
   // What has been said is kept in the browser. Without storage (private window) it holds until the page is closed.
   const LV = typeof LEVEL === 'undefined' ? 1 : LEVEL.number || 1, KEY = 'elevenfold-tips-' + LV, said = new Set(); try { for (const id of JSON.parse(localStorage.getItem(KEY)) || []) said.add(id); } catch {}
   const keepTip = id => { if (said.has(id)) return; said.add(id); try { localStorage.setItem(KEY, JSON.stringify([...said])); } catch {} };
