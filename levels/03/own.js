@@ -2,7 +2,7 @@
 import {SPOUTS} from './view/world.js';
 import {wind} from './wind.js';
 export {seeBoss, hearBoss} from './boss-sounds.js';
-// Breathing Wood by day, Lux in Tenebris at night, the Gate Rook's own song (all picked by Arnaud). files: the first one the browser can read is used
+// Breathing Wood by day, Lux in Tenebris at night, the boss's own song (all picked by Arnaud). files: the first one the browser can read is used
 export const MUSIC = {
   explore: {files: [{file: 'music/level-03.ogg', from: 0, loop: 42.622708}, {file: 'music/level-03.mp3', from: 0.15, loop: 42.622708}], volume: 0.2},
   fight: {files: [{file: 'music/fight.ogg', from: 0, loop: 64}, {file: 'music/fight.mp3', from: 0.15, loop: 64}], volume: 0.22},
