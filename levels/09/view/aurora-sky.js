@@ -44,7 +44,7 @@ export function makeSky(renderer, shared) {
     const a = night < 0.5 ? new T.Vector3(...SUN.day).lerp(new T.Vector3(...SUN.dusk), Math.max(dusk, night * 2)) : new T.Vector3(...SUN.night); if (night > 0.35 && night < 0.65) now.strength *= 0.35 + 0.65 * Math.abs(night - 0.5) / 0.15; u.sunD.value.copy(a).normalize(); now.light.copy(u.sunD.value);
     if (path) { // east and west lie at the edges of the picture, so it crosses the whole sky you see. Before it rises and after it sets it hides in the clouds.
       const fight = awake() || gate ? 1 : 0; late = Math.abs(path.sun - was) > 0.1 ? fight : late + (fight - late) * 0.015; was = path.sun;
-      const moon = night >= 0.5, k = moon ? path.moon : T.MathUtils.lerp(path.sun, 0.66, late), up = Math.sin(Math.PI * T.MathUtils.clamp(k, 0, 1)), side = Math.cos(Math.PI * T.MathUtils.clamp(k, 0, 1)), sink = moon ? (1 - night) * 2 : night * 2, turn = side * path.wide, high = 0.05 + 0.15 * up - sink * 0.14;
+      const moon = night >= 0.5, k = moon ? path.moon : T.MathUtils.lerp(path.sun, 0.66, late), up = Math.sin(Math.PI * T.MathUtils.clamp(k, 0, 1)), side = Math.cos(Math.PI * T.MathUtils.clamp(k, 0, 1)), sink = moon ? (1 - night) * 2 : night * 2, turn = side * path.wide, high = path.high ?? 0.05 + 0.15 * up - sink * 0.14;
       u.sunD.value.set(Math.sin(turn) * Math.cos(high), Math.sin(high), -Math.cos(turn) * Math.cos(high)); now.light.set(side * 0.75, 0.42 + 0.34 * up, 0.55).normalize(); }
     return now;
   }

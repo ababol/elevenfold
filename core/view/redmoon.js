@@ -1,5 +1,6 @@
 // What rules/redmoon.js knows, drawn: the red sky and moon, the red marks where the elite's big attack will hurt, and the elite itself.
 //   const red3 = createRedMoon({scene, S, X, Y, low, seen, actor, crowd, still});
+//   red3.turn(was)                  while the sky turns to the red moon (clock.turn): where it is now, from redTurn below; was: how it stood when the portal fell
 //   red3.hour(n, sky, dt, at once)   dyes the light the sky has just worked out (view/sky.js: hour), and its colours
 //   red3.water(uniforms)            the same for the water
 //   red3.show(now)                   the marks on the ground, and glowing balls where it hurts for an elite without a model of its own
@@ -11,11 +12,24 @@ import {foe, poseFoe, file as foeFile} from './foes.js';
 import {have} from './models.js';
 import {loadElite} from './elite.js';
 const C = h => new T.Color(h), TINT = {top: C('#16030c'), mid: C('#5c0f1c'), low: C('#c0402a'), cloud: C('#7a1f2a'), sunC: C('#c8210f'), sun: C('#ff6a4a'), above: C('#d8707a'), below: C('#5a2a34'), fog: C('#5e1a20')}, WET = [C('#2a0a14'), C('#6a2226'), C('#ff8a70')], HOW = 0.82;
+// The sky from the hour it was to the red moon, in RED.turn seconds: the sun sets, the red moon rises. Only a function of time, so it looks the same on every device.
+// t: seconds since the portal fell. was: {light, across, high}: the same three at that moment. Gives, in the same object each time:
+//   light: 0 day, 1 dusk, 2 night. From 1.5 on the disc in the sky is the moon.
+//   across: where the disc stands, 0 in the east (right edge) to 1 in the west (left edge). high: its height in radians; under -0.08 it is behind the hills, 0.2 is the top of the picture
+//   red: how red all light, mist and water are, 0 to 1. disc: how much the disc is the big red moon, 0 to 1
+// It must begin with `was` and red 0, and end with MOON, so that nothing jumps.
+const MOON = {light: 2, across: 0.347, high: 0.182, red: 1, disc: 1}, now3 = {...MOON}, ease = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+export function redTurn(t, was) {
+  const D = RED.turn, night = was.light > 1.5, down = ease(0, D * 0.42, t), up = ease(D * 0.46, D, t), rises = t > D * 0.45;
+  now3.light = night ? 2 : was.light + (1 - was.light) * ease(0, D * 0.34, t) + ease(D * 0.34, D * 0.62, t);
+  now3.across = rises ? MOON.across - 0.05 * (1 - up) : was.across; now3.high = rises ? -0.1 + (MOON.high + 0.1) * up : was.high + (-0.1 - was.high) * down;
+  now3.red = ease(D * 0.2, D * 0.8, t); now3.disc = rises ? 1 : 0; return now3;
+}
 export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}) {
-  let k = 0, shown = 0;
-  const wanted = () => state !== 'play' && state !== 'pause' ? k : clock.bloody ? 1 : clock.red && clock.part === 'dusk' ? 0.75 : clock.red && clock.part === 'day' && clock.t > TUNE.day - 14 ? 0.35 : 0;
+  let k = 0; const turn = was => redTurn(clock.turn, was);
+  const wanted = () => state !== 'play' && state !== 'pause' ? k : clock.bloody ? 1 : 0;
   function hour(n, u, dt, snap) {
-    const goal = wanted(); k = snap ? goal : k + Math.max(-dt / 4, Math.min(dt / 4, goal - k)); if (u.red) u.red.value = k; if (k <= 0) return; const w = k * HOW;
+    const goal = wanted(), turns = clock.turn != null; k = turns ? now3.red : snap ? goal : k + Math.max(-dt / 4, Math.min(dt / 4, goal - k)); if (u.red) u.red.value = turns ? now3.disc : k; if (k <= 0) return; const w = k * HOW;
     for (const c of ['top', 'mid', 'low', 'cloud', 'sunC']) u[c]?.value.lerp(TINT[c], w); n.sun.lerp(TINT.sun, w); n.hemi[0].lerp(TINT.above, w * 0.75); n.hemi[1].lerp(TINT.below, w * 0.75); n.fog.lerp(TINT.fog, w);
     n.strength *= 1 + 0.25 * k; n.power *= 1 + 0.12 * k; // red light looks darker: a little more of it, so that everybody stays easy to see
   }
@@ -65,5 +79,5 @@ export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}
     stand(a, m.x, m.y, deep(m, 0) + ELITE.z, dt); m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * 0.05); m.was = m.x; lod(a, m.x); const warn = q.mode === 'warn' && m.mode !== 'arrive', size = Math.max(1.2, ELITE.h / K.h);
     poseFoe(a, q, {run: m.walked, time: now, moving: Math.abs(m.vx) > 4 && q.mode === 'walk', warn: q.mode === 'warn', act: q.mode === 'act', stun: m.mode === 'stun'}, dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(size); rest?.(m, a); return true;
   }
-  return {hour, water, show, load, elite, fallen, get strength() { return k; }};
+  return {turn, hour, water, show, load, elite, fallen, get strength() { return k; }};
 }

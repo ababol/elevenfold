@@ -860,13 +860,14 @@ const wild = () => WILD[Math.min(town.walls.length, WILD.length) - 1]; // the mo
 function comesOut(kind, more) { const x = comesFrom(); spawnMob(kind, x, more); burst(x, standAt(x) - 40, ['#cf9bff', '#fff'], 14, 100); }
 const nightPlan = nth => NIGHT.first + NIGHT.more * nth + (NIGHT.grow || 0) * nth ** 2;
 function startNight() {
-  clock.part = 'night'; clock.t = 0; clock.paid = false; clock.bloody = nextRift() ? clock.red : null; clock.red = null; sfx.horn();
+  const already = clock.part === 'night'; // a portal closed at night: the red moon and its wave take the place of what was still to come
+  clock.part = 'night'; clock.t = 0; clock.paid = false; clock.queue = []; clock.bloody = nextRift() ? clock.red : null; clock.turn = clock.bloody ? 0 : null; clock.red = null; sfx.horn();
   mobs = mobs.filter(m => !m.stray || Math.abs(m.x - p.x) < 720); for (const m of mobs) if (m.stray) m.mode = 'flee'; // the loners on the road are gone by night: nothing stands between you and your town
   if (!nextRift()) return; // no portal, no wave: a short, quiet night
   const drawn = NIGHT.army ? Math.round(Math.max(0, units.length - NIGHT.army.from) * NIGHT.army.each) : 0;
   // Every night brings more than the one before, and later ones have more life too, however rich the town is (Arnaud, 2026-12-25). Every garden brings its own kinds.
   const nth = hard() - 1, plan = nightPlan(nth); // nth: how many nights came before, those of earlier levels count for less
-  clock.wave = Math.max((clock.wave || 0) + 1, Math.round(plan * NIGHT.freed ** rifts.filter(r => !r.open).length));
+  if (!already || !clock.wave) clock.wave = Math.max((clock.wave || 0) + 1, Math.round(plan * NIGHT.freed ** rifts.filter(r => !r.open).length));
   const usual = clock.wave + drawn, size = Math.min(NIGHT.most, clock.bloody ? redSize(usual) : usual), kinds = wild(), group = NIGHT.group * (clock.bloody ? RED.group : 1), groups = Math.ceil(size / group), over = Math.min(TUNE.spawnOver, groups * 8), few = clock.bloody ? RED.strong : 1;
   for (let i = 0; i < size; i++) { const n = Math.floor(i / group); clock.queue.push({at: n / groups * over + i % group * (clock.bloody ? RED.gap : 0.6), kind: Math.random() < (hard() - 3) * (NIGHT.heavy || 0) * few ? pick(LEVEL.heavy) : LETTER[kinds[(i * 3 + clock.day + n) % kinds.length]], tough: Math.random() < (hard() - TOUGH.from + 1) * TOUGH.chance * few}); }
   if (clock.bloody) clock.queue.push({at: over * RED.at, elite: true});
@@ -875,7 +876,7 @@ function startNight() {
 function dawn() {
   clock.day++; clock.part = 'day'; clock.t = 0; clock.queue = []; sfx.dawn();
   for (const m of mobs) if (m.elite) { m.wave = false; m.raid = true; } else if (m.wave) m.mode = 'flee'; // the elite stays until it is beaten
-  clock.bloody = null; clock.raids = 0; dawnFolk(); newWares(); town.hall.hp = Math.min(town.hall.max, town.hall.hp + 3);
+  clock.bloody = clock.turn = null; clock.raids = 0; dawnFolk(); newWares(); town.hall.hp = Math.min(town.hall.max, town.hall.hp + 3);
   for (const u of units) u.hp = u.max;
   each(() => { p.hp = K.dawn ? K.maxHp : Math.min(K.maxHp, p.hp + 1); if (K.shield) p.shield = true; });
   roamers(); buildLand(); posts(); say(p.x, p.y - 62, `Day ${clock.day}`, '#ffd766');
@@ -891,7 +892,7 @@ function hunters(dt) {
 function stepClock(dt) {
   // light: 0 day, 1 dusk, 2 night
   const goal = awake() || gate ? 1 : clock.part === 'day' ? 0 : clock.part === 'dusk' ? 1 : 2;
-  clock.light = toward(clock.light, goal, dt / 4);
+  clock.light = toward(clock.light, goal, dt * (clock.turn != null ? 2 / RED.turn : 0.25));
   for (const w of [...town.walls, town.hall]) w.hit = Math.max(0, w.hit - dt);
   for (const w of [...town.walls, ...town.towers]) w.age += dt;
   for (const w of town.walls) { w.raised += dt; w.calm = (w.calm ?? 9) + dt; } openDoors();
@@ -901,12 +902,13 @@ function stepClock(dt) {
     if (!o.build) { buildLand(); chord([440, 554, 659, 880]); }
   }
   if (awake() || gate) return; // time waits for the Gatekeeper
-  clock.t += dt;
+  if (clock.red) startNight();
+  if (clock.turn != null) { if ((clock.turn += dt) >= RED.turn) clock.turn = null; } else clock.t += dt;
   if (clock.due) { for (const d of clock.due) if ((d.in -= dt) <= 0) comesOut(d.kind, {raid: true}); clock.due = clock.due.filter(d => d.in > 0); }
   if (clock.part === 'day' && clock.raids < (hard() < 3 ? 0 : 1) && clock.t > TUNE.raidsAt[0]) { clock.raids++; raid(); }
   if (clock.part === 'day' && clock.t > TUNE.day) { clock.part = 'dusk'; clock.t = 0; sfx.horn(); }
   else if (clock.part === 'dusk' && clock.t > TUNE.dusk) startNight();
-  else if (clock.part === 'night') {
+  else if (clock.part === 'night' && clock.turn == null) {
     if (clock.queue.length && clock.queue[0].at > clock.t && !mobs.some(m => m.wave)) { const d = clock.queue[0].at - clock.t; for (const q of clock.queue) q.at -= d; } // all beaten: the next ones come at once
     while (clock.queue.length && clock.queue[0].at <= clock.t && mobs.filter(m => m.wave).length < (clock.bloody ? RED.crowd : TUNE.crowd)) { const q = clock.queue.shift(); if (q.elite) eliteComes(); else comesOut(q.kind, {wave: true, tough: q.tough}); }
     hunters(dt);
@@ -957,7 +959,7 @@ function goalText() {
   if (gate) return words(LEVEL.way) || 'Climb the stairs to the next floor';
   if (awake()) return words(LEVEL.how) || 'Climb on your arrows and hit its core from above';
   if (eliteNow()) return `Beat ${ELITE.name.replace(/^The /, 'the ')}: it carries ${RARITY[BEST].name.toLowerCase()} gear`;
-  if (clock.red) return 'The moon rises red tonight: a big wave is coming';
+  if (clock.red || clock.turn != null) return 'A red moon rises: a big wave is coming';
   if (clock.part === 'dusk') return `Night ${clock.day} is coming`;
   if (clock.part === 'night') return clock.queue.length || mobs.some(m => m.wave) ? 'Hold the wall' : 'Night is almost over';
   if (mobs.some(m => m.raid)) return 'Beat the raiders before they reach your walls';
