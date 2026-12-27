@@ -3,7 +3,7 @@
 //   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for. --two: the title screen offers "Play as two"; without it player two's files stay out
 //   "Next floor" after a won game leads to the page of the next level ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
 //   --online: for our own site on Vercel, with online/ beside the game: saved games reach other devices by a personal link, and there is one leaderboard for everybody
-//   --band, or "band": true in level.json: this build knows all musicians of the Twelve, not only its own: people/band.glb and view/mates.js, made from levels/*/people/mate.glb and levels/*/view/mate.js (loadBand() in core/view/people.js)
+//   Every level knows the musicians who are free when you come to it (levels 1 to n - 1), for the music hall. With --band, or "band": true in level.json, it knows all of the Twelve. people/band.glb and view/mates.js, made from levels/*/people/mate.glb and levels/*/view/mate.js (loadBand() in core/view/people.js)
 //   A build with --two, --site or --alone also has the icon for a phone's home screen (core/home/)
 // A level never replaces a file of the core: if both have the same path, the build stops. "without" in level.json: files of the core this level never loads, such as ["models/hall-*"].
 'use strict';
@@ -21,10 +21,10 @@ function join(to, page, text) {
     const list = [...run.matchAll(/src="([^"]+)"/g)].map(m => m[1]), one = `rules/all-${++n}.js`; fs.writeFileSync(path.join(to, one), list.map(f => `// ${f}\n${text(f)}`).join('\n')); for (const f of list) fs.rmSync(path.join(to, f)); saved += list.length - 1; return `<script src="${one}"></script>\n`; });
   fs.writeFileSync(path.join(to, 'index.html'), joined); return saved;
 }
-// All musicians who are picked, in one file each for their models and their playing. They are too many files otherwise, and most levels don't need them.
-function band(to) {
+// These musicians (whose numbers `wanted` says yes to), in one file each for their models and their playing. They are too many files otherwise.
+function band(to, wanted) {
   const at = {}, models = [], code = []; let size = 0;
-  for (const n of fs.readdirSync(path.join(root, 'levels')).filter(d => /^\d\d$/.test(d)).sort()) {
+  for (const n of fs.readdirSync(path.join(root, 'levels')).filter(d => /^\d\d$/.test(d) && wanted(+d)).sort()) {
     const [glb, js] = ['people/mate.glb', 'view/mate.js'].map(f => path.join(root, 'levels', n, f)); if (!fs.existsSync(glb) || !fs.existsSync(js)) continue;
     const model = fs.readFileSync(glb), text = fs.readFileSync(js, 'utf8'); if (/^\s*import\b/m.test(text)) throw Error(`levels/${n}/view/mate.js imports something: the band can't take it along`);
     at[+n] = [size, model.length]; models.push(model); size += model.length; const all = [...text.matchAll(/^export (?:function|const|let) (\w+)/gm)].map(m => m[1]); code.push(`${+n}: (() => {\n${text.replace(/^export /gm, '')}\nreturn {${all.join(', ')}};\n})()`);
@@ -32,7 +32,7 @@ function band(to) {
   fs.writeFileSync(path.join(to, 'people/band.glb'), Buffer.concat(models)); fs.writeFileSync(path.join(to, 'view/mates.js'), `// Made by tools/build.js from levels/*/view/mate.js. AT: where each model lies in people/band.glb, [from, how long]\nexport const AT = ${JSON.stringify(at)};\nexport const MATES = {\n${code.join(',\n')}\n};\n`);
 }
 function build(n) {
-  const after = String(+n + 1).padStart(2, '0'), last = !fs.existsSync(path.join(root, 'levels', after)), next = last || ALONE ? '' : SITE ? `../${after}/` : JSON.parse(fs.readFileSync(path.join(root, 'levels', after, 'level.json'), 'utf8')).page || '', own = path.join(root, 'levels', n), ownFiles = files(own).filter(f => !NOT.has(f)), info = JSON.parse(fs.readFileSync(path.join(own, 'level.json'), 'utf8')), to = path.join(out, n);
+  const ALL = BAND || !!JSON.parse(fs.readFileSync(path.join(root, 'levels', n, 'level.json'), 'utf8')).band, after = String(+n + 1).padStart(2, '0'), last = !fs.existsSync(path.join(root, 'levels', after)), next = last || ALONE ? '' : SITE ? `../${after}/` : JSON.parse(fs.readFileSync(path.join(root, 'levels', after, 'level.json'), 'utf8')).page || '', own = path.join(root, 'levels', n), ownFiles = files(own).filter(f => !NOT.has(f)), info = JSON.parse(fs.readFileSync(path.join(own, 'level.json'), 'utf8')), to = path.join(out, n);
   const both = ownFiles.filter(f => coreFiles.includes(f)); if (both.length) throw Error(`level ${n} has files that belong to the core: ${both.join(', ')}`);
   for (const f of [...info.styles, ...info.rules, ...info.late]) if (!ownFiles.includes(f)) throw Error(`level ${n}: level.json names ${f}, which is not there`);
   const lines = (list, tag) => list.map(f => tag(f) + '\n').join(''), script = f => `<script src="${f}"></script>`;
@@ -45,8 +45,8 @@ function build(n) {
   for (const f of shared) if (f !== 'index.html') put(core, f); for (const f of ownFiles) put(own, f);
   fs.writeFileSync(path.join(to, 'index.html'), page);
   const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
-  fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE, band: BAND || !!info.band})};\n`);
-  if (BAND || info.band) band(to);
+  fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE, band: ALL || +n > 1})};\n`);
+  if (ALL || +n > 1) band(to, m => ALL || m < +n);
   if (ONLINE) { const service = path.join(root, 'online'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
   let all = files(to).length; if (all > MOST) all -= join(to, page, text); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }

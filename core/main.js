@@ -72,10 +72,21 @@ window.showOpening = () => { if (audio) fetchStory().catch(() => {}); intro.star
 addEventListener('pointerdown', () => intro.skip());
 // The pause screen says what to do now, and how far the road to the castle is built (goal/goal.js).
 const openPause = () => { goal?.show({say: goalLine(), walls: town.walls.filter(w => w.hp > 0).length, of: LINES.length, boss: gate ? 'beaten' : awake() ? 'awake' : 'asleep'}); menu.open('pause'); };
+// The band in the music hall (rules/hall.js) is heard near it, instead of the level's song: the menu's song with everybody who was free when you came to this level. It goes on while nobody hears it, so whoever comes back finds it further on.
+let hall = null; const HALL_SONG = {volume: 0.5, under: 0.04, loop: 128}; // under: what is left of the level's song right in front of the hall
+window.hallBeat = () => hall?.source && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - hall.since) % hall.source.loopEnd * 1.5 : null; // where the song is, in beats: the players keep to it (view/band.js)
+function hearHall(near) {
+  if (hall) return hall.gain.gain.setTargetAtTime(near * HALL_SONG.volume, audio.currentTime, 0.5); if (!near) return;
+  const n = LEVEL.number - 1, me = hall = {gain: audio.createGain()}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
+  Promise.resolve(window.menuSong?.(n) || fetch(`music/band-${String(n).padStart(2, '0')}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b))).then(b => {
+    const s = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(); me.since = audio.currentTime; me.source = s;
+  }).catch(e => { console.warn('The band can not be heard', e); setTimeout(() => { if (hall === me) hall = null; }, 20000); });
+}
 function mixMusic() {
-  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state) && !solo, playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore';
+  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state) && !solo, playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore', near = on ? hallNear() : 0;
+  hearHall(near); const under = hall?.source ? 1 - near * (1 - HALL_SONG.under) : 1; // the level's song makes room only once the band can really be heard
   if (on && playing !== played) { if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
-  for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume : 0, audio.currentTime, on ? 0.9 : 0.4);
+  for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume * under : 0, audio.currentTime, on ? 0.9 : 0.4);
 }
 
 // The freed musician (rules/band.js) plays: alone, then with everybody who is free. The level's song waits meanwhile.
