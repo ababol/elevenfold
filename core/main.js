@@ -119,7 +119,7 @@ addEventListener('blur', leave); addEventListener('pagehide', () => save.keep(tr
 let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
-const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: 8, rest: 0};
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: 8, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
@@ -132,11 +132,12 @@ function follow(dt) {
   } else { pace.from = null; pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && quality.level > 0) { to(quality.level - 1); pace.raised = true; } }
 }
 // Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. Going up again is a trial: if it fails within 6 s, the next one waits twice as long.
+// The steady 30 is the very last resort, after more than 3 s below 37 pictures with the simplest picture, and is left again after 5 s (10, 20, 40 when that fails): an iPhone with little to do halves its own speed, so 30 pictures kept it slow, and the trial of 60 woke it up (Arnaud's speed test of 27 December 2026).
 function followPhone(m, span) {
   const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
-  if (quality.steady) { pace.good = m < 0.0345 ? pace.good + span : 0; if (pace.good >= Math.max(15, pace.need)) { to(quality.most); pace.raised = true; } return; }
-  if (m > SLOW) { if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } to(m > 0.045 ? last : m > 0.028 ? Math.min(last, step + 2) : step + 1); return; }
-  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
+  if (quality.steady) { pace.good += span; if (pace.good >= pace.again) { to(quality.most); pace.raised = true; pace.again = Math.min(40, pace.again * 2); } return; }
+  pace.weak = m > 0.027 ? pace.weak + 1 : 0; if (m > SLOW) { if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } if (step < quality.most) to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
+  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
 function frame(t) {

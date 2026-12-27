@@ -22,7 +22,8 @@ const PARTS = [
   ['no shadows, no mirror', both(noShadows, noMirror)], ['no far land', noFar], ['1/4 of the points', smaller(0.5)], ['hardly any points', smaller(0.1)], ['no ground', () => hide(o => o === Q.W.ground)], ['no water', () => hide(o => o === Q.W.water)], ['no plants', () => hide(o => o.isInstancedMesh)], ['no buildings', () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry && o !== Q.sky3?.mesh)],
   ['our code only', () => { const R = Q.renderer, was = R.render; R.render = () => {}; return () => { R.render = was; }; }]
 ];
-const alive = () => { p.hp = K.maxHp; state = 'play'; };
+// Nobody defends the town here, and a quick phone plays through a whole night in part 2: the walls and the hall are mended all the time (Arnaud, 27 December 2026: "my town fell during iPhone test"). In part 2 the clock stands still too, so that every part is measured in the same light with as many monsters.
+let noon = null; const alive = () => { p.hp = K.maxHp; state = 'play'; town.hall.hp = town.hall.max; for (const w of town.walls) if (w.hp > 0) w.hp = w.max; if (noon !== null) { clock.part = 'day'; clock.t = noon; } };
 async function measure(seconds) { // ms for one picture
   const go = () => { for (let i = 0; i < many; i++) { alive(); p.x = RUINS + Math.sin(performance.now() / 2600) * 90; step(STEP); draw3(1 / 60, false); drawHud(true); } }; for (let i = 0; i < 8; i += 24 / many) { await next(); go(); }
   const from = await next(); let t = from, n = 0; while (t - from < seconds * 1000) { go(); n += many; t = await next(); } return (t - from) / n;
@@ -32,7 +33,7 @@ async function measure(seconds) { // ms for one picture
 export async function speedtest(quick = 1) { // quick: a shorter one, for our own tests
   const box = document.createElement('div'), say = s => { box.textContent = s; }; box.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99;background:#0b1622e6;color:#fff;font:600 13px/1.4 "Nunito Sans",system-ui,sans-serif;padding:8px 14px;border-radius:9px;white-space:pre;text-align:center'; document.body.append(box);
   const start = document.createElement('button'); start.textContent = 'Start the speed test'; start.style.cssText = 'display:block;margin:8px auto 2px;padding:9px 18px;border:0;border-radius:8px;background:#ffc93c;color:#13202c;font:inherit'; say('Hold the phone sideways, without screen recording.\nThe game plays by itself for 3 minutes.'); box.append(start); await new Promise(ok => start.addEventListener('click', ok, {once: true})); try { await navigator.wakeLock?.request('screen'); } catch {} // so that the phone doesn't go to sleep: nobody touches it
-  window.menu.close(); fps.show(false); devJump('day1'); p.x = CITY; cam = CITY - VIEW.w / 2; state = 'play'; views.snap = true; window.auto = true;
+  window.save?.leave(); /* a game begun before stays saved as it was */ window.menu.close(); fps.show(false); noon = null; devJump('day1'); p.x = CITY; cam = CITY - VIEW.w / 2; state = 'play'; views.snap = true; window.auto = true;
   // 1: the game as it is
   const log = [], length = PLAY * quick * 1000, begun = await next(); const early = []; let probe = begun, from = begun, second = begun, at = window.painted, sat = at, low = 1e9, last = begun, best = 1e9;
   for (let t = begun; t - begun < length; t = await next()) {
@@ -43,9 +44,10 @@ export async function speedtest(quick = 1) { // quick: a shorter one, for our ow
   }
   // Is it heat, or does the phone only save?
   window.auto = false; say('Speed test. Please leave the phone alone.\nIt rests for 5 seconds.'); const tired = phone(); await new Promise(ok => setTimeout(ok, 5000 * quick)); const rested = phone(); let touched = 0;
-  say('Please put a finger on the picture and keep it there.'); if (await new Promise(ok => { const down = () => { clearTimeout(late); ok(true); }, late = setTimeout(() => { removeEventListener('pointerdown', down, true); ok(false); }, 12000 * quick); addEventListener('pointerdown', down, {once: true, capture: true}); })) { say('Thank you. Keep the finger there ...'); many = 3; quality.set(1); await measure(4 * quick); touched = phone(); say('You can let go now.'); await new Promise(ok => setTimeout(ok, 1500 * quick)); }
+  box.style.fontSize = '20px'; say('NOW: please put a finger on the picture\nand keep it there.'); if (await new Promise(ok => { const down = () => { clearTimeout(late); ok(true); }, late = setTimeout(() => { removeEventListener('pointerdown', down, true); ok(false); }, 20000 * quick); addEventListener('pointerdown', down, {once: true, capture: true}); })) { say('Thank you. Keep the finger there ...'); many = 3; quality.set(1); await measure(4 * quick); touched = phone(); say('You can let go now.'); await new Promise(ok => setTimeout(ok, 1500 * quick)); }
+  box.style.fontSize = '13px';
   // 2: what each part takes
- quality.set(1); const rows = [], state3 = []; many = 3; many = Math.min(16, Math.max(3, Math.ceil(45 / await measure(1.2 * quick)))); many = Math.min(16, Math.max(many, Math.ceil(45 / await measure(0.8 * quick)))); // twice: the first time a quick device shows only the pace of its screen
+ noon = 20; quality.set(1); const rows = [], state3 = []; many = 3; many = Math.min(16, Math.max(3, Math.ceil(45 / await measure(1.2 * quick)))); many = Math.min(16, Math.max(many, Math.ceil(45 / await measure(0.8 * quick)))); // twice: the first time a quick device shows only the pace of its screen
   let before = await measure(2.4 * quick), k = 0; state3.push(phone());
   for (const [name, f] of PARTS) { say(`Speed test, 3 minutes. Please leave the phone alone.\nStep 2 of 2: ${++k} of ${PARTS.length}, ${name}`); const back = f(); let ms; try { ms = await measure(2.4 * quick); } finally { back?.(); } const j = phone(), after = await measure(2.4 * quick); rows.push([name, ms, (before + after) / 2, j]); before = after; }
   const OS = /OS (\d+[_\d]*)/.exec(navigator.userAgent)?.[1] || '?', all = log.reduce((a, l) => a + l.fps, 0) / log.length, base = rows.reduce((a, r) => a + r[2], 0) / rows.length, half = Math.ceil(log.length / 2);
