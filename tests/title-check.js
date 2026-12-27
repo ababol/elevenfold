@@ -256,6 +256,8 @@ function measure({second,mute,exitAt}) {
   V.titleOn('begin');
   // Only fast-forward the unmeasured lead-in on the silent page.
   // The handoff and all three measured rounds still run at 60 Hz.
+  // The figures of the musicians are not in the game yet: here every freed one is there to sit down.
+  c.seated=()=>true;
   let seats;
   let index=0, previous=0, strokes=0, replies=0;
   for(let frame=0;frame<(start+128)*60;){
