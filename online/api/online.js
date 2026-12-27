@@ -6,11 +6,11 @@ import {createHash} from 'node:crypto';
 import {createGame} from './_game.js';
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL, sql = url && neon(url), game = sql && createGame((text, values) => sql.query(text, values), process.env.RESEND_API_KEY ? mail : null);
-const FROM = process.env.MAIL_FROM || 'Elevenfold <play@email-elevenfold.babol.io>';
+const FROM = process.env.MAIL_FROM || 'ElevenFold <play@email-elevenfold.babol.io>';
 async function mail({to, link}) {
-  const lines = ['Open this link on any device to continue your game of Elevenfold:', 'It always leads to your newest saved game. Keep it to yourself: whoever has it can play your game.', 'You get this email because somebody typed your address into the game. If that wasn\'t you, just ignore it. We don\'t keep your address.'];
+  const lines = ['Open this link on any device to continue your game of ElevenFold:', 'It always leads to your newest saved game. Keep it to yourself: whoever has it can play your game.', 'You get this email because somebody typed your address into the game. If that wasn\'t you, just ignore it. We don\'t keep your address.'];
   const html = `<div style="font:16px/1.5 sans-serif;color:#1d2a4d;max-width:480px"><p>${lines[0]}</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#ffc976;color:#17213f;font-weight:bold;text-decoration:none">Continue my game</a></p><p>${lines[1]}</p><p style="font-size:13px;color:#66708c">${lines[2]}</p></div>`;
-  const r = await fetch('https://api.resend.com/emails', {method: 'POST', headers: {authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json'}, body: JSON.stringify({from: FROM, to: [to], subject: 'Continue your game of Elevenfold', html, text: `${lines[0]}\n${link}\n\n${lines[1]}\n\n${lines[2]}`})});
+  const r = await fetch('https://api.resend.com/emails', {method: 'POST', headers: {authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json'}, body: JSON.stringify({from: FROM, to: [to], subject: 'Continue your game of ElevenFold', html, text: `${lines[0]}\n${link}\n\n${lines[1]}\n\n${lines[2]}`})});
   if (!r.ok) throw Error(`Resend says ${r.status}: ${(await r.text()).slice(0, 200).replace(/\S+@\S+/g, '(address)')}`);
 }
 const answer = (status, body) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});

@@ -8,6 +8,7 @@ import {gatekeeper, poseGate, brokenArm, dropArm} from './boss.js';
 import {makeGlobe, seasonAt, weather, MODELS as GLOBE_MODELS} from './globe.js';
 import {change as changeBoss} from './bosschange.js';
 import {createEnding, FILES as ENDING_FILES} from './ending.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {createOpening} from '../opening/opening.js';
 
 export const SOON = ['boss', 'boss-rock'], LATER = ['boss-spring', 'boss-autumn', ...GLOBE_MODELS, ...ENDING_FILES], DRAWN = ['boss']; // models: loaded with the town, and after everything else. DRAWN: which of SOON get the drawn look

@@ -16,6 +16,7 @@ import {nautilus, poseNautilus} from './boss.js';
 import {loadIsle, makeIsle, redZone} from './isle.js';
 import {makeBubbles} from './bubbles.js';
 import {openTitle as springTitle} from './spring-title.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 
 /* ---------- the buildings. One house and one workshop serve several trades; the banner beside the door says which ---------- */
 export const BUILT = ['hall', 'home-a', 'home-b', 'builder-hut', 'bowmaker', 'armourer', 'workshop', 'gate-wall', 'town-wall', 'archer-tower', 'lamp', 'ledge'];

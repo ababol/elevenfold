@@ -1,4 +1,4 @@
-// Elevenfold, level 5, Pearl Lowlands: the tide and the waves, and what is special about its monsters. The Kraken is in kraken.js.
+// ElevenFold, level 5, Pearl Lowlands: the tide and the waves, and what is special about its monsters. The Kraken is in kraken.js.
 // THE RULE OF THE FLOOR: the tide takes the place of day and night. At low tide you walk and build on the sea floor. At high tide (night) only the high quay stays dry: monsters swim up to it, and whoever is outside swims too.
 // By day waves run home along the sea floor. They carry loose arrows into the net at the quay, carry Sella if she stands in them, and bring the crabs.
 

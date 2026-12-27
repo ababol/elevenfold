@@ -1,4 +1,4 @@
-// Elevenfold: the people. Villagers join at the camp, live in the houses, and learn a trade: archer, builder or farmer.
+// ElevenFold: the people. Villagers join at the camp, live in the houses, and learn a trade: archer, builder or farmer.
 // folk = everyone without a weapon: {job: 'free' | 'builder' | 'farmer', x, task}. A task sends a free villager somewhere to become something.
 let folk, camp, jobs, farms, chests, trees;
 

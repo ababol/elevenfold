@@ -1,4 +1,4 @@
-# Elevenfold
+# ElevenFold
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 
@@ -58,7 +58,7 @@ A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` c
 
 What `createLevel` in `view/level.js` may hand back is all optional: search `core/view/view.js` for `own3.` to see each one. Three that move things: `floor(x, y)` is how many metres the ground under somebody is moved up (a raft that is lifted), `depth(o, z)` is how far in front of the road Sella, a monster or a stuck arrow is drawn, `hour(n)` may change the light right after the sky has set it. `DYES` in `core/view/people.js` and `DYE` in `core/view/recruit-banners.js` give a job another colour (level 10: archers in saffron).
 
-What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind and in front of the road that the boss fills, `[-5.5, 2.5]` if not said). `view/world.js` may return `place`, a group that holds the town's buildings and the Eye, for a level whose land can move. `setDoor(level, {place})` in `view/gates.js` says where the gate's doors stand in the level's own walls. In `own.js`, `STEP` names the sound of a step.
+What `view/level.js` may export for the picture: `FAR_LAND` (phones: metres behind the road from which the far land is a sliding picture, 8 if not said), `BOSS_DEPTH` (the metres behind and in front of the road that the boss fills, `[-5.5, 2.5]` if not said). `view/world.js` may return `place`, a group that holds the town's buildings and the Eye, for a level whose land can move. `setDoor(level, {place})` in `view/gates.js` says where the gate's doors stand in the level's own walls. In `own.js`, `STEP` names the sound of a step.
 
 ## From level to level
 
@@ -68,6 +68,19 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 - `came` holds who comes along, set before the first `reset()`. Every level is a page of its own, so `main.js` reads it from the address, `#came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<the trail, see "The saved game">`, and "Next level" on the panel writes it. The address of the next level is `page` in its `level.json`; `--site` leads to `../NN/` instead, for all levels side by side on one site, `--alone` leaves the button out.
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the level before".
+
+## The band
+
+The story, approved by Arnaud on 27 December 2026: twelve musicians carried a small flame, the gift to make things, to give it to everyone. The Keepers of the castle were afraid of that and locked them up, one on each level. Once a level's boss has fallen, its musician sits on the way to the gate in a cage of light. Come near, and the cage opens, their flame is lit and they play again. From then on the song of the menu plays with them.
+
+- `core/rules/band.js`: who plays what (`BAND`), and `mate`, the musician of this level. `window.band.joined()` lists the levels whose musicians are free, for the menu and the title. `core/view/band.js` draws the cage, the flame and the notes.
+- The army leaves the musician the road for `MATE.clear` seconds before it walks on through the gate (`core/rules/march.js`).
+- `LEVEL.mateAt()`: where they wait, for a level whose way to the gate is no ordinary road. Without it: `MATE.before` in front of the gate.
+- `LEVEL.traitor` (level 12 only): what the last one says, who let the Keepers in. No cage, and coming near is not enough. Whoever stops and gives them a flame (E) takes them along; whoever walks past goes up without them. There is no menu and no hint for this choice, and nothing outside the game may give it away.
+- The musicians are by Astra, picked by Arnaud on a page. A level's own is `levels/NN/people/mate.glb` with its motion in `levels/NN/view/mate.js` (`play(J, b, H)`: b counts beats; `locked(J, b, H)`: how they sit in the cage, and without it they hold still), and `export * as MATE from './mate.js'` in `view/level.js`. A level without one shows a wanderer. A private page holds 512 files, and level 1 is full.
+- Paradise in level 12 (`levels/12/view/page.js`): with the voice there is an empty page to the left of the stage. The eight directions of the arrow keys play eight notes that fit the song everywhere; with a finger or a mouse the notes are put on the page directly. The four bars you play there become the tune the band plays, in paradise and in the menu, kept as `elevenfold-tune` in the browser. Without the voice the microphone on the stage stays empty and there is no page.
+
+The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of levels 1 to NN, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`.
 
 ## The saved game
 
@@ -96,11 +109,11 @@ A drawing order costs a phone more than the points it covers, so everything here
 - `core/view/groundsheet.js` (level 1): the ground is painted once onto a sheet that goes round with the camera and is only looked up in the picture. Nothing in the ground's own GLSL may move with the time; what changes now and then (paving, seasons) belongs into `uniforms`.
 - `core/view/blades.js` (level 1's grass, level 2's wheat): every blade is lit once, as one point of a small picture, and its corners in the world only look up the finished colour. The number of corners in a picture, and how much each one carries, counts on an iPhone more than the points they cover.
 - `core/view/lean.js`: cheaper reflections, lamps and leaf shadows in all of three.js's surfaces.
-- `core/view/backdrop.js`: what lies more than `BEHIND` metres behind the road is drawn anew every 12 pictures (8 at a steady 30), in four strips, and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. While a boss stands deeper than that line, the level answers `behind()` with a line behind its back (level 2's giant): a body the line cuts through is drawn twice, and its back moves in steps. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
+- `core/view/backdrop.js`: what lies more than 8 metres behind the road (`FAR_LAND` in `view/level.js`; near the boss `BEHIND`, 12 or more) is drawn anew every 12 pictures (8 at a steady 30), in four strips, and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A plant of a crowd (materials `solid()` and `leaves()`) is drawn whole, on the side the middle of its crown is on; everything else that reaches over the line is drawn in both, so keep big things clear of it. What the level knows better than the measuring says it with `userData.rear3` (always behind) or `userData.span3 = [from, to]` (a row of grass). A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. While a boss stands deeper than that line, the level answers `behind()` with a line behind its back (level 2's giant): a body the line cuts through is drawn twice, and its back moves in steps. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
 - `core/view/own-lamps.js`: a level never adds a `PointLight`. With one lamp more every drawing program is made anew, and the picture stands still. It says `ownLamp(colour, metres)` and gets one of the lamps that always shine.
 - While the boss goes into its next part, the far land is drawn every 2nd picture, because the sky changes with it.
 - Mirror and shadows: every 4th picture each, never in the same one.
-- The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30, which lets a warm phone cool down. It tries 60 again after 15 s, and later each time it fails.
+- The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30 as the very last resort, because an iPhone with little to do slows itself down and then stays slow. It tries 60 again after 5 s, and later each time it fails.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
 ## The icon on a phone's home screen

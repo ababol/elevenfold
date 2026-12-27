@@ -10,16 +10,17 @@ const COMMANDS = [
   {keys: ['KeyC'], does: 'Change the camera'},
   {keys: ['Escape'], does: 'Pause'},
 ];
-const MENU_MUSIC = {file: 'music/menu.mp3', loop: 128, volume: 0.55}; // loop: length in seconds of its 48 bars
+// The menu song grows with the band (rules/band.js): once alone, then with every musician who is free. All versions have the same notes at the same places. loop: length in seconds of the 48 bars; joins: seconds in which a new musician fades in
+const MENU_MUSIC = {file: n => n ? `music/band-${String(n).padStart(2, '0')}.mp3` : 'music/menu.mp3', loop: 128, volume: 0.55, joins: 2.5}, musicians = () => window.band?.joined().length || 0;
 
-export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'Elevenfold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
+export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'ElevenFold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
   const stop = new AbortController(), opt = {signal: stop.signal};
   const caps = {ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→', Escape: 'Esc'};
   const cap = code => `<kbd data-key="${code}">${caps[code] || code.slice(3)}</kbd>`;
   const row = c => `<dt>${c.arrows ? `<span class="arrows">${['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map(cap).join('')}</span>` : (c.hold ? 'Hold ' : '') + c.keys.map(cap).join('') + (c.or ? ' or ' + c.or.map(cap).join('') : '')}</dt><dd>${c.does}</dd>`;
   const jumpRow = (name, list) => `<div class="jumps"><h3>${name}</h3><div>${list.map(j => `<button data-jump="${j.id}">${j.name}</button>`).join('')}</div></div>`; // only in the pause menu, and apart from the two entries of the player
   root.tabIndex = -1;
-  root.innerHTML = `<h1 class="logo" aria-label="Elevenfold">${logo}</h1>
+  root.innerHTML = `<h1 class="logo" aria-label="ElevenFold">${logo}</h1>
     <div class="view" data-view="start"><button class="start">Press any key</button></div>
     <div class="view" data-view="main"><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="anew" hidden>${mark}<span>New game</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="kept" hidden></p><button class="elsewhere" data-do="link" hidden>Continue on another device</button><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
@@ -33,19 +34,24 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   /* ---------- music and sounds ---------- */
-  let audio, music, buffer, wanted = false, sleep, since = 0;
+  let audio, music, playing = null, wanted = false, sleep, since = 0; // playing: {n: with how many musicians, source, gain}
   // Where the song is, in beats: 90 a minute, 4 to a bar, 48 bars. null while it can't be heard. Sella plays along with it on the title screen.
-  window.menuBeat = () => audio && buffer && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % buffer.loopEnd * 1.5 : null;
-  const file = fetch(MENU_MUSIC.file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
-  file.catch(e => console.error('Menu music did not load', e));
+  window.menuBeat = () => audio && playing && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % playing.source.loopEnd * 1.5 : null;
+  const load = n => { const f = {n, data: fetch(MENU_MUSIC.file(n)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })}; f.data.catch(e => console.error('Menu music did not load', e)); return f; };
+  let file = load(musicians());
   function setUp() {
     if (audio) return;
     audio = new (window.AudioContext || window.webkitAudioContext)();
-    music = audio.createGain(); music.gain.value = 0; music.connect(audio.destination);
-    file.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
-      if (!audio || !b) return; // the menu was closed for good meanwhile
-      buffer = audio.createBufferSource(); buffer.buffer = b; buffer.loop = true; buffer.loopEnd = Math.min(MENU_MUSIC.loop, b.duration);
-      buffer.connect(music); buffer.start(); since = audio.currentTime; mix();
+    music = audio.createGain(); music.gain.value = 0; music.connect(audio.destination); sing();
+  }
+  // Starts the song, or lets a new musician join: the fuller song goes on at the very place where the other one is, and takes over.
+  function sing() {
+    const f = file, was = playing; if (!audio || was?.n === f.n) return;
+    f.data.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
+      if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
+      const source = audio.createBufferSource(), gain = audio.createGain(), now = audio.currentTime, t = now + MENU_MUSIC.joins; source.buffer = b; source.loop = true; source.loopEnd = Math.min(MENU_MUSIC.loop, b.duration); source.connect(gain).connect(music);
+      if (was) { gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, t); was.gain.gain.setValueAtTime(1, now); was.gain.gain.linearRampToValueAtTime(0, t); was.source.stop(t); was.source.onended = () => was.gain.disconnect(); } else since = now;
+      source.start(now, was ? (now - since) % source.loopEnd : 0); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); f.data = Promise.resolve(null); mix();
     }).catch(e => console.error('Menu music did not start', e));
   }
   // Fades the music in with the menu and out with the game. It picks up where it left off.
@@ -95,7 +101,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   function personal() { // the link holds the key to the saved game (cloud.js)
     const send = matchMedia('(pointer: coarse)').matches && navigator.share, url = saved.link, mail = saved.mail, box = api.card(`<h2>Your personal link</h2><p>Open it on your phone, tablet or computer to continue this game there. Keep it to yourself: whoever has it can play your game.</p><input class="link" readonly aria-label="Your personal link"><div class="row"><button class="go">${send ? 'Send it to myself' : 'Copy link'}</button><button>Back</button></div>${mail ? '<div class="row mail"><input type="email" class="link" placeholder="Your email" aria-label="Your email" autocomplete="email" maxlength="200"><button>Email it to me</button></div><p class="told" role="status"></p>' : ''}`, back), [go, away, post] = box.querySelectorAll('button'), [field, to] = box.querySelectorAll('input'); field.value = url; away.onclick = back;
-    go.onclick = async () => { if (send) return void navigator.share({title: 'My Elevenfold game', url}).catch(() => {}); try { await navigator.clipboard.writeText(url); } catch { field.select(); document.execCommand('copy'); } go.textContent = 'Copied'; setTimeout(() => { go.textContent = 'Copy link'; }, 1800); };
+    go.onclick = async () => { if (send) return void navigator.share({title: 'My ElevenFold game', url}).catch(() => {}); try { await navigator.clipboard.writeText(url); } catch { field.select(); document.execCommand('copy'); } go.textContent = 'Copied'; setTimeout(() => { go.textContent = 'Copy link'; }, 1800); };
     if (mail) post.onclick = async () => { const told = box.querySelector('.told'), say = t => { told.textContent = t; }; if (post.disabled) return; if (!to.value.trim() || !to.checkValidity()) { say('Please type your email address.'); return to.focus(); } post.disabled = true; say('Sending.'); try { await mail(to.value); say('Sent. Look in your inbox, and in spam too.'); } catch (e) { post.disabled = false; say(e.status === 429 ? 'That was enough for today. Please copy the link instead.' : e.status === 400 ? 'This address doesn\'t work. Is it written correctly?' : 'It couldn\'t be sent. Please copy the link instead.'); } };
   }
   /** the entries and the line below them, by what is saved */
@@ -151,7 +157,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
     open(next) {
       mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; refresh(); if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
-      wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
+      if (musicians() !== file.n) { file = load(musicians()); sing(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },

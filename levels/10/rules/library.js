@@ -1,4 +1,4 @@
-// Elevenfold, level 10, The Library of Silk: what its monsters do with the silk (rules/silk.js). Its places and numbers are in rules/level.js.
+// ElevenFold, level 10, The Library of Silk: what its monsters do with the silk (rules/silk.js). Its places and numbers are in rules/level.js.
 const PRESS = {shut: 1.9, open: 1.7}, pressOpen = m => m.gap > 0 || m.mode === 'stun' || m.mode === 'warn' || m.mode === 'act';
 LEVEL.shielded = m => m.kind === 'press' && !pressOpen(m);
 // Who stands behind a page and has somebody on the other side takes aim through a hole: [lowest, highest] height it can reach.

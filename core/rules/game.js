@@ -1,4 +1,4 @@
-// Elevenfold: the rules every level shares. x is a body's centre, y its feet. Tuning lives in data.js and in the level's own level.js, drawing in view/.
+// ElevenFold: the rules every level shares. x is a body's centre, y its feet. Tuning lives in data.js and in the level's own level.js, drawing in view/.
 // LEVEL holds what a level changes: numbers, words, and functions this file calls at fixed moments (see README.md). Nothing set = as in level 1.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goal, v - by);
@@ -48,7 +48,7 @@ function reset() {
   rifts = RIFTS.map((x, i) => ({x, hp: TUNE.riftHp[i], max: TUNE.riftHp[i], hit: 0, open: true, anger: 0, call: 0}));
   mobs = []; arrows = []; shots = []; embers = []; bits = []; coins = []; bags = []; units = [];
   stats = {kills: 0, caught: 0, time: 0, loot: 0}; freeze = 0; shake = 0; ending = 0; cam = p.x - VIEW.w / 2;
-  LEVEL.reset?.(); pay = guide = hold = null; resetFolk(); resetOrb(); resetWays(); resetSiege(); resetRed(); calmBoss(); beasts = []; beastsAt = 0; roamers(); equipChanged(); buildLand(); newWares(); arrive();
+  LEVEL.reset?.(); pay = guide = hold = null; resetFolk(); resetOrb(); resetWays(); resetSiege(); resetRed(); resetBand(); calmBoss(); beasts = []; beastsAt = 0; roamers(); equipChanged(); buildLand(); newWares(); arrive();
 }
 const wallHp = stage => STAGES[stage].wall, nextRift = () => rifts.find(r => r.open); // rifts stand in a row, the first open one is the one you meet
 const newWall = (line, age = 99) => ({side: 1, line, x: LINES[line], stage: 0, from: 0, raised: 99, hp: wallHp(0), max: wallHp(0), hit: 0, age}); // like a tower, a new wall starts at level 1, whatever the base
@@ -168,7 +168,7 @@ function spots() {
       hirePlace(add, o.x, `${o.name}: hire ${T.name}`, T.cost, f => { folk = folk.filter(q => q !== f); recruit(o, f.look); }, {reach: 34});
     }
   }
-  if (town.build <= 0) { waySpots(add, work); siegeSpots(add); } folkSpots(add, work); merchantSpots(add); orbSpot(add);
+  if (town.build <= 0) { waySpots(add, work); siegeSpots(add); } folkSpots(add, work); merchantSpots(add); orbSpot(add); bandSpots(add);
   if (p.hp < K.maxHp) add(PRIEST.x, 'The priest heals 1 heart', TUNE.heal, () => { p.hp++; p.healed = now; sfx.dawn(); burst(p.x, p.y - 22, ['#fff6d0', '#ffd766', '#ff9a8f'], 22, 90); }, {reach: 40});
   // The place of the ballista house before it stands there: what to do first, the level of the base, then the wall around it.
   const siege = workshop(); if (!shops().includes(siege)) add(siege.x, 'The siege workshop comes here', 0, null, {reach: 44, last: 30, lock: town.stage < siege.level ? 'hall' : 'wall'});
@@ -748,7 +748,7 @@ const aloft = () => units.filter(u => u.lift > 9);
 // A knight: walks up to an enemy and cuts it down, then goes back to its place.
 // The boss has fallen: who doesn't come along to the next level (march.js) stops at the foot of the stairs and looks up at you.
 function waitBelow(u, dt, T) {
-  const at = gate.foot - 70 - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
+  const at = Math.min(gate.foot - 160, mate ? mate.x - 76 : 1e9) - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
   if (Math.abs(gap) > 4) { const v = (u.x > gate.foot - 10 ? Math.max(T.speed, 230) : T.speed) * dt; u.mode = 'go'; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else { u.mode = 'stand'; u.face = 1; }
 }
 // Blades don't hurt the boss, but it flinches.
@@ -931,7 +931,7 @@ function stepCamera(dt) {
   cam += (clamp(goal - VIEW.w / 2, LEFT - VIEW.w / 2, WORLD.max - VIEW.w / 2) - cam) * Math.min(1, dt * 3.4);
 }
 function step(dt) {
-  if (state === 'ending') { if (LEVEL.ending) LEVEL.ending(dt); else { now += dt; ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
+  if (state === 'ending') { stepBand(dt); if (LEVEL.ending) LEVEL.ending(dt); else { now += dt; ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
   if (state === 'play' && trip) { now += dt; stepTrip(dt); return; }
   if (state === 'play' && guide) { now += dt; stepGuide(dt); return; }
   if (state === 'play' && freeze > 0) { freeze -= dt; return; }
@@ -943,6 +943,7 @@ function step(dt) {
   stats.time += dt; stepClock(dt); LEVEL.step?.(dt); stepPlayer(dt); stepArmy(); stepDuty(dt); stepBeasts(dt);
   for (const m of [...mobs]) if (state === 'play' && !m.dead) stepMob(m, dt);
   if (gate && !march) chooseMarch();
+  stepBand(dt);
   for (const u of [...units]) stepUnit(u, dt * eliteTime(u.x));
   stepFolk(dt); stepCarried(dt);
   if (state === 'play') stepArrows(dt);
@@ -952,6 +953,7 @@ function step(dt) {
 }
 const words = w => typeof w === 'function' ? w() : w; // LEVEL.way: how to leave once the boss has fallen, LEVEL.how: how to hurt it, LEVEL.wake: the last thing to do before the fight
 function goalText() {
+  if (gate && locked() && !LEVEL.traitor) return 'Free the musician the Keepers locked up here';
   if (gate) return words(LEVEL.way) || 'Climb the stairs to the next floor';
   if (awake()) return words(LEVEL.how) || 'Climb on your arrows and hit its core from above';
   if (eliteNow()) return `Beat ${ELITE.name.replace(/^The /, 'the ')}: it carries ${RARITY[BEST].name.toLowerCase()} gear`;
