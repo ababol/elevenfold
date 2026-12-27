@@ -21,7 +21,7 @@
     "phases": [
       {"name":"The judge","what":"Gold lights up in his eyes as he turns one palm up to gather lightning.","do":"Catch his throw and jump to shoot through the bronze into the crack."},
       {"name":"The first step","what":"Dust falls as he pushes up from the armrests and steps away from the broken throne.","do":"Stick arrows in his robe and climb to catch his next throw at chest height."},
-      {"name":"The open statue","what":"Cloud holds his shape between floating plates of bronze and ivory as he draws back his shoulder.","do":"Catch the low bolt and fire up into the crack while his hand is down."}
+      {"name":"The open statue","what":"Cloud holds his shape between floating plates of bronze and ivory as he draws back his shoulder.","do":"Catch the low bolt. As he lifts his empty hand, shoot up into the crack."}
     ],
     "end":"He sinks back onto the throne and the crack seals in gold. The cloud wall parts and daylight reaches the town."
   },

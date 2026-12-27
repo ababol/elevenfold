@@ -154,9 +154,9 @@ shots.boss={camera:{pos:[-.51,2.66,20.44],look:[0,4.14,0],fov:42.86},still:1,sha
  }
 }
 
-function wrath(ctx,sky){
+async function wrath(ctx,sky){
  const {stage}=ctx,z=judge(ctx),{node}=z
- const cloud=tempest(ctx,sky,z)
+ const cloud=await tempest(ctx,sky,z)
  patina(node('torso').parent)
  const move=rise(ctx,z)
  move(8,0,0,0,0)
@@ -179,7 +179,7 @@ function wrath(ctx,sky){
  const strike=bolt(ctx,63,.911,5,1.083),core=bolt(ctx,205,.36,3,.77),hold=bolt(ctx,143,.26,2)
  const bow=[-4.661,1.695,.62]
  const answer=launch(ctx,bow,z.chest(),5.02,5.668,true)
- const point=ctx.add(new T.PointLight('#5cffe4',0,14))
+ const point=ctx.add(new T.PointLight('#f0fff4',0,14))
  const shield=glint(ctx,2.1),groundHit=glint(ctx,2.97),groundLamp=ctx.add(new T.PointLight("#69fff1",0,6))
  stage.tick=seconds=>{
   const t=seconds-2.09
@@ -189,9 +189,9 @@ function wrath(ctx,sky){
   const charge=ramp(t,1.1,3.05)*(1-ramp(t,3.46,4.19)),hit=ramp(t,3.38,3.75),fade=1-ramp(t,3.91,4.19)
   const held=ramp(t,3.668,3.91)*(1-ramp(t,5.022,5.34)),hurt=ramp(t,5.58,5.69)*(1-ramp(t,5.74,6.52))
   move(seconds,wind,punch,recoil,charge)
-  const p=z.hand(),heart=z.chest()
+  const palm=z.hand(),p=[palm[0]-.426,palm[1]+.183,palm[2]-.16],heart=z.chest()
   cloud(.986*ramp(t,.21,2.33)-.126*ramp(t,6.45,7.99),.17+charge*.64+hurt*.414)
-  z.shine(.14+hurt*1.5,charge*.356,ramp(seconds,.49,1.49),ramp(seconds,.23,.62)*(1-ramp(seconds,.97,1.6))*3.8)
+  z.shine(.14+hurt*1.5,charge*.055,ramp(seconds,.49,1.49),ramp(seconds,.23,.62)*(1-ramp(seconds,.97,1.6))*3.8)
   sky.pulse.set(-.409+draw*.453,.205+.089*wind,.23+.99*charge)
   const end=mix(p,bow,hit)
   forks[0]([-.74,19.5,-4],p,range(t,1.55,2.74),charge*.88)
@@ -200,7 +200,7 @@ function wrath(ctx,sky){
   strike(p,bow,hit,fade*1.14)
   core(p,bow,hit,fade*.32)
   head(end,hit*fade*.35)
-  point.position.set(p[0]+1.63,p[1]+1,p[2]+1.5);point.intensity=38*charge
+  point.position.set(p[0]+1.63,p[1]+1,p[2]+1.5);point.intensity=13*charge
   sella(ctx,seconds,5.84,7.11,[1,-1])
   hold([-5.012,2.12,.65],[-4.306,1.19,.668],1,held)
   shield(bow,held*.721)
@@ -217,7 +217,7 @@ shots.wrath={camera:{pos:[-2.41,2.21,21.84],look:[.41,5.437,0],fov:48.2},shadow:
  items:[...court.filter(i=>i.at[0]<0||i.m.endsWith('road')),{...pose,at:[6.77,0,-4.06],ry:-.422}],canals:[pool],arrows:[arrow],
  people:[{name:'sella',s:1.19,at:[-5.211,0,.465],do:{yaw:1.26,wind:1.7,mode:'stand'}}],
  lamps:[lamp(-5.85,2.46,-.77,9,'#ffecbd',4),lamp(-5.4,2.73,2.12,6),lamp(2.31,13.13,2.3,19,'#defafa')],
- async extra(ctx){wet(ctx);sunbreak(ctx,-5.377,-2.36,9,.73);wrath(ctx,await storm(ctx,false,-.185))}
+ async extra(ctx){wet(ctx);sunbreak(ctx,-5.377,-2.36,9,.73);await wrath(ctx,await storm(ctx,false,-.185))}
 }
 function cables(x,y,z,angle,n,s=.6){
  return chain(z,y,0,angle,n,s).map(i=>({...i,at:[x,i.at[1],i.at[0]],ry:-Math.PI/2,rz:0,rx:-angle}))

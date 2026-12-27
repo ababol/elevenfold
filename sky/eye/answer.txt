@@ -1,10 +1,9 @@
-Rebuilt **Rain Court** and retook all four stills and both films.
+**Rain Court is ready.** Zeus now rises to the top of the frame, leaning over Sella with a dense storm body, illuminated clouds, floating armour and ivory hands. His hair has individually carved strands.
 
-[Arrival](pitches/eye/arrive.jpg) · [Play](pitches/eye/play.jpg) · [Seated Zeus](pitches/eye/boss.jpg) · [Wrath](pitches/eye/wrath.jpg)  
+[Arrival](pitches/eye/arrive.jpg) · [Play](pitches/eye/play.jpg) · [Boss](pitches/eye/boss.jpg) · [Wrath](pitches/eye/wrath.jpg)  
 [Watch the catch](pitches/eye/play.mp4) · [Watch Zeus rise](pitches/eye/wrath.mp4)
 
-The strongest moment is the ten-second rise, from silent statue to storm giant, followed by Sella’s answer.
-The sky now has layered depth, and over 99% of sampled sky pixels stay below your saturation limit.
-I checked every still at full size and both films around the strikes.
-The remaining weakness is the brightness around Zeus’s throwing hand. I’d test that timing on a phone next.
-Mobile performance and Astra 6.3 remain unverified.
+All four stills are 1600 × 900. Both films were rendered with final `aaa.js` and reviewed across all 468 frames. The pitch now matches the return shot.
+
+**Strongest moment:** Zeus towering over Sella as she catches his lightning.  
+**Next check:** readability and performance on an actual iPhone.

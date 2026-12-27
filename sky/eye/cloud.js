@@ -90,71 +90,102 @@ export async function storm({stage},wide=false,centre=-.286){
  m.needsUpdate=true
  return {banks,pulse}
 }
-// The same banks cling to the moving skeleton. mix controls the continuous change of material.
-export function tempest(ctx,{banks},judge){
+// The opaque core keeps its shadow and covers the throne. Dense, soft billows
+// are anchored in joint space. Their atlas stores sun, sky, depth and opacity.
+export async function tempest(ctx,sky,{node}){
+ const banks=await Promise.all([0,1,2].map(i=>new T.TextureLoader().loadAsync(new URL('billow'+i+'.png',import.meta.url).href)))
  const power={value:0},phase={value:0},time=ctx.stage.uT
- const {node}=judge
- // Mix into the original lit surface, so that the plates can open in any order.
- const skin=m=>{
-  m.customProgramCacheKey=()=> 'rain-skin'
-  m.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{power,phase,time,cloud:{value:banks[0]}})
-   s.vertexShader='varying vec3 localPos;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalPos=position;')
-   s.fragmentShader='varying vec3 localPos; uniform float power,time,phase; uniform sampler2D cloud;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`{
-   vec3 p=localPos;
-   vec2 q=vec2(p.x*.42+p.z*.21,p.y*.65)+.016*time;
-   vec3 b=texture2D(cloud,.5+.28*sin(q*3.1)).rgb;
-   vec3 N=normal;float r=pow(max(0.,1.-abs(dot(N,normalize(vViewPosition)))),2.1);
-   float light=max(0.,dot(N,normalize(vec3(-.8,1.,.19))));
-   float spark=abs(sin(q.y*3.+q.x*6.+4.*b.r+1.68*b.g));
-   vec3 col=vec3(.014,.021,.044)+vec3(.099,.163,.239)*light*(.28+1.72*b.r)+r*vec3(.244,.44,.54);
-   col+=vec3(.25,.79,.78)*(power*.74+.185)*(.18*b.g+r*.44+(1.-smoothstep(.0,.115,spark))*.46);
-   outgoingLight=mix(outgoingLight,col,smoothstep(.04,.9,phase*1.35-.41*b.r));
-   }
-   #include <opaque_fragment>`)
+ const scatter=`
+ uniform float power,time,phase;
+ uniform sampler2D cloud;
+ vec3 scatterLight(vec3 b,float seed,vec2 uv){
+   float direct=.58*b.r+.41*b.g;
+   float turn=.5+.5*sin(seed+time*1.95);
+   float path=length(uv-.5+vec2(.158*cos(time*1.85+seed),.17*sin(seed-time*1.36)));
+   float pulse=exp(-path*6.)*(.46+.54*turn);
+   vec3 c=vec3(.012,.019,.033)+direct*direct*vec3(.361,.451,.56)+direct*vec3(.046,.065,.09);
+   c+=vec3(.342,.932,.782)*(.079+power*1.35)*pulse*(.17+.77*b.b+.62*b.r);
+   return c;
+ }`
+ for(const part of ['torso','shoulder','cloak','elbow','hip','knee']){
+  for(const suffix of part==='torso'?['']:['Cast','Rest']){
+   node(part+suffix+'Mesh').traverse(o=>{
+    if(!o.isMesh||/gold|glow|green bronze/.test(o.material.name))return
+    if(part==='torso'&&!/black bronze|robe/.test(o.material.name))return
+    if(part==='knee'&&!/antique bronze/.test(o.material.name))return
+    if((part==='shoulder'||part==='elbow')&&!/ivory/.test(o.material.name))return
+    const m=o.material=o.material.clone()
+    m.customProgramCacheKey=()=> 'rain-mass'
+    m.onBeforeCompile=s=>{
+     Object.assign(s.uniforms,{power,phase,time,cloud:{value:banks[2]}})
+     s.vertexShader='varying vec3 localPos;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalPos=position;')
+     s.fragmentShader='varying vec3 localPos;\n'+scatter+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`{
+      vec2 uv=.5+.224*sin(localPos.xy*1.58+localPos.z*.81+time*.143);
+      vec3 b=texture2D(cloud,uv).rgb;
+      vec3 c=scatterLight(b,localPos.y*.31,uv);
+      outgoingLight=mix(outgoingLight,c*.68,smoothstep(.04,.91,phase));
+     }
+     #include <opaque_fragment>`)
+    }
+   })
   }
-  return m
  }
- const parts=['torso','shoulderCast','shoulderRest','cloakCast','cloakRest','elbowCast','elbowRest','neck','hipCast','hipRest','kneeCast','kneeRest']
- for(const name of parts){
-  node(name+'Mesh').traverse(o=>{
-   if(!o.isMesh||/gold|glow|green bronze/.test(o.material.name))return
-   if(name.startsWith('knee')&&!/bronze/.test(o.material.name))return
-   if(name==='neck'&&!/silver|steel/.test(o.material.name))return
-   if(name.startsWith('elbow')&&!/ivory/.test(o.material.name))return
-   o.material=skin(o.material.clone())
-  })
- }
+ const plane=new T.PlaneGeometry(1,1)
  let layer=0
- function puff(parent,x,y,z,w,h,i,angle=0){
-  const m=new T.ShaderMaterial({uniforms:{a:{value:banks[i]},power,time,phase,lower:{value:parent.startsWith('knee')?1:0}},transparent:true,side:T.DoubleSide,depthWrite:false,
-    vertexShader:`varying vec2 v;void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform float power,time,phase,lower;uniform sampler2D a;
-     void main(){vec4 b=texture2D(a,v+.012*sin(15.*v.yx+time*.9));
-     vec3 col=vec3(.005,.016,.034)+vec3(.143,.279,.344)*b.r+vec3(.179,.312,.31)*b.g;
-     col+=vec3(.214,.824,.664)*(power*.246+.036)*(b.r*.58+b.g*.59+.33*(1.-b.b));
-     gl_FragColor=vec4(col,b.a*min(1.,phase*1.04));}`})
-  const o=new T.Mesh(new T.PlaneGeometry(w,h),m)
-  o.renderOrder=1+.1*layer++
-  o.position.set(x,y,z);o.rotation.z=angle;o.rotation.y=.32
+ function puff(parent,x,y,z,w,h,angle=0,light=1,lift=0){
+  const n=layer++,m=new T.ShaderMaterial({
+   uniforms:{lift:{value:lift},cloud:{value:banks[n%3]},power,time,phase,seed:{value:n*2.39},size:{value:new T.Vector4(w,h,angle,light)}},
+   transparent:true,depthWrite:false,
+   vertexShader:`varying vec2 v;uniform vec4 size;uniform float seed,phase,time,lift;
+    void main(){
+     v=uv;
+     vec4 origin=modelViewMatrix[3];
+     float a=size.z+.066*sin(seed+time*.83);
+     vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy*size.xy);
+     origin.xy+=q*length(modelMatrix[0].xyz)*(.69+.31*phase);
+     origin.z+=lift*length(modelMatrix[0].xyz);
+     gl_Position=projectionMatrix*origin;
+    }`,
+   fragmentShader:scatter+`varying vec2 v; uniform float seed;uniform vec4 size;
+    void main(){
+     vec2 q=v+.009*sin(18.*v.yx+time*.83+seed)+.009*cos(11.*v.xy-time);
+     vec4 b=texture2D(cloud,q);
+     vec3 col=scatterLight(b.rgb,seed,q)*size.w;
+     float f=1.-smoothstep(.31,.5,length(q-.5));
+     gl_FragColor=vec4(col,b.a*f*smoothstep(0.,.91,phase));
+    }`})
+  const o=new T.Mesh(plane,m)
+  o.renderOrder=1+n*.04
+  o.position.set(x,y,z);o.frustumCulled=false
   node(parent).add(o)
  }
- // Wind escapes from the seams and streams out behind the limbs.
+ puff('neck',.87,.21,-.864,6.45,4.52,.16)
+ puff('torso',1.73,3.54,-1.7,5.55,4.51,-.296,.96)
+ puff('torso',.87,.22,-.91,9.21,6.51,-.14,.63)
+ puff('torso',.369,-1.47,-1.18,7.44,6.02,-.26,.49)
  for(const s of [-1,1]){
   const side=s<0?'Cast':'Rest'
-  puff('torso',s*2.15,2.27,-.82,5.08,4.25,s>0?1:0,-s*.35)
-  puff('torso',s*2.34,.09,-.34,4.04,3.864,1,-s*.938)
-  puff('shoulder'+side,.77*s,-.69,.65,2.952,2.282,1,-s*.49)
-  puff('elbow'+side,.24*s,.21,.724,2.86,2.122,2,.52*s)
-  puff('knee'+side,.377*s,1.126,.651,3.024,2.319,2,.34*s)
-  puff('knee'+side,.38*s,-1.446+.32*s,.545,3.164,1.91,s>0?1:0,1.12*s)
-  puff('knee'+side,.473*s,-2.681,.018,4.482,2.32,s>0?0:1,.366*s)
+  puff('torso',s*2.23,2.38,-.253,4.42,5.67,-s*.426,.81)
+  puff('torso',s*2.26,.05,-.063,4.32,4.69,.75,.69)
+  puff('torso',s*1.9,-1.062,.114,4.28,4.7,-s*.69,.62)
+  puff('torso',s*1.69,1.166,1.194,3.21,2.826,s*.489,.72)
+  puff('shoulder'+side,.281*s,-.185,.318,4.12,3.69,.12)
+  puff('shoulder'+side,.782*s,-1.19,.692,2.991,2.532,-s*.56)
+  puff('elbow'+side,.096*s,-.074,.039,3.22,3.08,s*.343,.91,.94)
+  puff('elbow'+side,.31*s,.086,.766,2.524,2.35,s*.925,1.08,.56)
+  puff('knee'+side,.16*s,1.839,.584,3.706,4.32,-s*.16,.73)
+  puff('knee'+side,.41*s,.89,.953,3.504,2.959,.223*s,.94,.22)
+  puff('knee'+side,-.16*s,-.475,.484,3.435,2.99,-.58*s,.89,.32)
+  puff('knee'+side,.34*s,-1.68,.375,3.357,3.519,.547*s,1.03,.27)
+  puff('knee'+side,-.073*s,-2.324,.711,3.246,2.458,.155*s,.89,.216)
+  puff('knee'+side,.557*s,-2.863,-.212,4.852,2.46,.06*s,.94)
  }
- puff('torso',.43,1.06,1.31,5.92,1.78,1,.26)
- puff('neck',.66,.57,-.61,6.01,3.84,2,.18)
- puff('neck',1.76,-.266,.35,4.51,2.58,0,-.047)
- puff('neck',-1,.413,.18,2.37,2.254,1,-.185)
- return (k,h)=>{power.value=h;phase.value=k}
+ puff('torso',-.795,.829,1.659,4.463,2.785,-.236,.79,.50)
+ puff('torso',.327,-.219,1.462,5.183,3.52,.243,.74,.54)
+ return (k,h)=>{
+  phase.value=k;power.value=h
+  for(const side of ['Cast','Rest'])node('cloak'+side).scale.y=1-k*.56
+ }
 }
 // Continue the shaft down from the infinite wall, to a pool on the paving.
 export function sunbreak({add,stage},x,z,h,energy=1){
