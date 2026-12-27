@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Puts one level together: core/ first, then levels/NN/ on top, into build/NN. That folder is the whole game of that level and can be served as it is.
 //   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for. --two: the title screen offers "Play as two"; without it player two's files stay out
-//   "Next level" after a won game leads to the page of the next level ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
+//   "Next floor" after a won game leads to the page of the next level ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
 //   --online: for our own site on Vercel, with online/ beside the game: saved games reach other devices by a personal link, and there is one leaderboard for everybody
 //   A build with --two, --site or --alone also has the icon for a phone's home screen (core/home/)
 // A level never replaces a file of the core: if both have the same path, the build stops. "without" in level.json: files of the core this level never loads, such as ["models/hall-*"].

@@ -1,7 +1,7 @@
 // What runs on the TV in paradise: the credits. One long picture is painted once and then only pushed upwards, so it costs nothing while you watch.
 // To change the credits: LINES. '#' = big, '-' = a heading, anything else is a line; '' = a gap.
 import * as T from 'three';
-export const LINES = ['#ElevenFold', 'Twelve floors, one archer', '', '', '-A game by', 'Arnaud Babol', '', '-3D models', 'Astra 6.3', '', '-Code, worlds and rules', 'Claude Opus 5.6', '', '-Music, voices of things, noise', 'ElevenLabs', '', '',
+export const LINES = ['#ElevenFold', 'Eleven floors, one archer', '', '', '-A game by', 'Arnaud Babol', '', '-3D models', 'Astra 6.3', '', '-Code, worlds and rules', 'Claude Opus 5.6', '', '-Music, voices of things, noise', 'ElevenLabs', '', '',
   '#The cast', '', '-The archer', 'Sella', '', '-The people of the camp', 'Wren  ·  Tobin  ·  Noor  ·  Idris', 'Mei  ·  Ren  ·  Marta  ·  Aldo', 'and their children', '', '-Monsters, now friends', 'Lens Rat and her pup', 'Star Midge  ·  Moon Sail', 'Dial Mantis  ·  Ring Beetle', '', '-The one who was very angry', 'The Long Comet', '', '',
   '#The floors', '', 'The Glasshouse Garden', 'The Threshing Plain', 'The Breathing Wood', 'The Hanging Sawmill', 'The Pearl Lowlands', 'Cormorant Night', 'Canyon of Twins', 'Bubble Trench', 'Aurora Works', 'The Library of Silk', 'The Last Hunt', 'Night Meridian', '', '',
   '#Made with', '', 'three.js, MIT licence', 'meshoptimizer, MIT licence', 'Figtree, Nunito Sans and Cinzel,', 'SIL Open Font License', '', '', 'No dragon was hurt.', 'It only wanted to dance.', '', '', '#Thank you', 'for climbing all the way up', '', '', ''];

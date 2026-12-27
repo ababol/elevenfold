@@ -12,6 +12,7 @@ import {file as foeFile} from './foes.js';
 import {frame, hinges, prepareChange, change, makeExit, showExit} from './change.js';
 import {kraken, poseKraken, readyBoss} from './boss.js';
 import {WILD_FILES, readyWild, wildReady, makeWild, poseWild, mirrorWild} from './wild.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {ledge};
 export {openTitle} from './quay-title.js';
 

@@ -84,7 +84,7 @@ export function createSave({arrived = null, two = () => false, changed = () => {
     },
     /** what the pause menu says about it */
     get note() {
-      if (two() || !/^(play|paused)$/.test(state)) return ''; if (!game) return live() ? `This game isn't saved. Your saved game, on day ${live().day}, is still there.` : 'This game isn\'t saved.';
+      if (two() || !/^(play|paused)$/.test(state)) return ''; if (!game) return live() ? `This game isn't saved. Your saved game, on ${live().level === 1 ? 'the ' : ''}${floorName(live().level)}, day ${live().day}, is still there.` : 'This game isn\'t saved.';
       return asking ? '' : (store || works && !window.claude?.use) ? 'Your game is saved. You can close it and continue later.' : 'Your game can\'t be saved here. It ends when you close this page.';
     },
   };

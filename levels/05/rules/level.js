@@ -42,7 +42,7 @@ const LEVEL = {number: 5, id: 'tide', name: 'Pearl Lowlands', boss: 'the Net Kra
   elite: {name: 'The Pearl Admiral', model: true, like: 'turtle', hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   dry: true, // nobody fishes: the sea is where the monsters come from
-  way: 'Walk up to the pearl gate', wake: 'Wake the Net Kraken with the Eye', done: 'The sixth floor of the castle comes next.', leaving: ['The pearl gate is open', 'The next floor is waiting'],
+  way: 'Walk up to the pearl gate', wake: 'Wake the Net Kraken with the Eye', done: 'The fifth floor of the castle comes next.', leaving: ['The pearl gate is open', 'The next floor is waiting'],
   how: () => boss.phase === 2 ? 'Jump over its rush. Shoot the eye when it comes out of the water' : boss.phase === 3 ? 'Climb the pillar on your arrows and shoot the eye' : 'Shoot arrows into the arm it plants, climb up and shoot the eye',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4475}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it

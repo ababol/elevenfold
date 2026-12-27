@@ -78,6 +78,6 @@ const LEVEL = {number: 6, id: 'canal', name: 'Cormorant Night', boss: 'The Long 
     {group: 'Fights', id: 'boss1', name: 'Boss', day: 8, town: 5, rifts: 2, x: LINES[LAST] - 40, more: () => settleBirds()},
     {group: 'Fights', id: 'boss2', name: 'Boss, second part', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, army: true, more: () => { settleBirds(); devBoss(2); }},
     {group: 'Fights', id: 'boss3', name: 'Boss, last part', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, army: true, more: () => { settleBirds(); devBoss(3); }},
-    {group: 'Fights', id: 'ending', name: 'Way to the castle', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, more: () => { settleBirds(); devBoss(3); boss.hits = LEVEL.hits[2] - 1; hitCore(); p.x = boss.x - 330; mobs = []; }},
+    {group: 'Fights', id: 'ending', name: 'Way to the next floor', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, more: () => { settleBirds(); devBoss(3); boss.hits = LEVEL.hits[2] - 1; hitCore(); p.x = boss.x - 330; mobs = []; }},
   ],
 };
