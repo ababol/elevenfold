@@ -101,7 +101,7 @@ export function createLevel(o) {
       if (slot.kind === 'hall' && M[`vane-${level}`]) { const vane = model(`vane-${level}`); vane.position.set(...M[`vane-${level}`].pivot); slot.model.add(vane); doors.push({slot, vane, plates: []}); }
     },
     things(dt, now) {
-      bubbles3.update(springs, bubbles, focus.x, dt, now, clamp01(clock.light - 1), renderer.domElement.height);
+      bubbles3.update(springs, bubbles, focus.x, dt, now, clamp01(clock.light - 1), screen.h);
       for (const {slot, vane, plates} of doors) { if (vane) vane.rotation.y = 0.5 + 0.5 * Math.sin(now * 0.31) + 0.16 * Math.sin(now * 1.3); const w = slot.wall, hurt = w ? 1 - w.hp / w.max : 0;
         for (const q of plates) { q.t = hurt < q.limit ? 0 : q.t + dt; const turn = Math.min(1, (q.t / 0.55) ** 2), drop = Math.max(0, q.t - 0.55); q.m.rotation.set(q.k < 2 ? turn * 0.94 : 0, 0, q.k < 2 ? 0 : turn * -0.76); q.m.position.y = q.y - drop * drop * 14; q.m.visible = drop < 0.8; } }
     },

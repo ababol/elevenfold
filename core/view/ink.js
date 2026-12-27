@@ -64,7 +64,7 @@ export class Look {
       ${FINE ? `vec3 source=outgoingLight;
       if(uFine<1.){
       ` : ''}outgoingLight += diffuseColor.rgb * uFill; // as the townspeople have it, so her face is never black
-      vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.40, .72, edge) * uRim * ${(.5 * amount).toFixed(3)}; float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1., (most < .86 ? most : .86 + .17 * (1. - exp(-(most - .86) / .17))) / max(most, 1e-3));${FINE ? `
+      vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.40, .72, edge) * uRim * ${(.5 * amount).toFixed(3)}; outgoingLight = max(outgoingLight, 0.); /* at an edge a colour can come out below nothing, and the next line would turn that into a white dot */ float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1., (most < .86 ? most : .86 + .17 * (1. - exp(-(most - .86) / .17))) / max(most, 1e-3));${FINE ? `
       }
       if(uFine>0.){
       vec3 base=outgoingLight;
