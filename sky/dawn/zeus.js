@@ -46,6 +46,12 @@ import {bank} from './air.js'
 import {fleece,weave} from './fleece.js'
 // The curls hold their profile near the eyes. Outward the same relief
 // as the ground takes over and small free plumes break up the contour.
+// The carved locks and their vapour tips share the same lilac shadows and ivory light.
+const pearl=`
+ vec3 pearl(vec3 c){
+   float y=dot(c,vec3(.24,.66,.10));
+   return y*mix(vec3(1.117,.902,1.34),vec3(1.148,.97,.864),smoothstep(.225,.696,y));
+ }`
 export function mane(ctx,head,sleep=false){
  head.updateWorldMatrix(true,true)
  const R=ctx.rnd(411)
@@ -55,14 +61,14 @@ export function mane(ctx,head,sleep=false){
   if(!skin&&!/rain silver|cloud blue|foam/.test(name))return
   o.material=new T.ShaderMaterial({uniforms:{wool:{value:fleece(ctx.rnd)}},
    vertexShader:`varying vec3 p,n;void main(){p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec3 p,n;${weave}
+   fragmentShader:`varying vec3 p,n;${weave}${pearl}
     void main(){
      vec3 m=normalize(n);
      float l=dot(m,normalize(vec3(-.72,.92,.44)));
      vec3 v=vapour(p*.74,m,l);
      vec3 body=mix(vec3(.12,.106,.23),vec3(.86,.694,.582),smoothstep(-.86,1.,l));
      vec3 col=mix(body,v,${skin?'.3':'.67'});
-     col*=${skin?'vec3(1.23,.78,.56)':name.startsWith('cloud')?'vec3(.71,.71,.87)':'vec3(1.)'};
+     col=${skin?'col*vec3(1.23,.78,.56)':name.startsWith('cloud')?'pearl(col*.76)':'pearl(col)'};
      gl_FragColor=vec4(col,1.);
     }`})
  })
@@ -73,6 +79,7 @@ export function mane(ctx,head,sleep=false){
   const z=i<22?1.83:i<39?2.54:1.55
   const w=(.6+1.68*R())*(i>=39?.86:1)
   const o=bank(ctx,0,0,0,w,w*(.48+.38*R()),i%6+1,.04,.79)
+  o.material.fragmentShader=pearl+o.material.fragmentShader.replace('vec4(col,alpha*fade)','vec4(pearl(col),alpha*fade)')
   o.renderOrder=-859+i;o.fade.value=.82
   locks.push([o,new T.Vector3(x,y,z)])
  }

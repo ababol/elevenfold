@@ -48,7 +48,13 @@ float hash(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.
 float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float f(vec2 p){return n(p)*.51+n(p*2.15)*.27+n(p*4.38)*.15+n(p*9.12)*.07;}`
 // Position in metres. hot is local uv and intensity. air mixes in distance colour.
-export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efaf9e'){
+// Blossom crowns share the relief only. Keep their original pigment.
+const blossom='vec3(.068,.052,.223),vec3(.368,.261,.572)'
+const lilac='vec3(.108,.083,.205),vec3(.394,.305,.509)'
+const shadows={lilac,morning:'vec3(.113,.091,.204),vec3(.394,.318,.506)',
+ sunlit:'vec3(.132,.109,.182),vec3(.388,.342,.473)'}
+export function bank({stage,add,rnd,petals=false,cloudPalette='lilac'},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efaf9e'){
+ const highSun=!petals&&cloudPalette==="sunlit"
  const hot=new T.Vector3(.5,.4,0)
  const mesh=add(new T.Mesh(new T.PlaneGeometry(w,h),new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
@@ -64,10 +70,10 @@ export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efaf9e'
     float alpha=smoothstep(.0,.082,min(p.x,1.-p.x))*m.a*smoothstep(.0,.11,m.b+.11*(b-.46))*smoothstep(.0,.075,min(p.y,1.-p.y));
     if(alpha<.006)discard;
     float l=m.r+.19*(v-.5)+.17*(b-.5),light=m.g;
-    vec3 col=mix(vec3(.068,.052,.223),vec3(.368,.261,.572),clamp(.24*l+.62*p.y+.18*m.b+.3*(v-.5),0.,1.));
-    col+=vec3(.17,.078,.071)*light;
+    vec3 col=mix(${petals?blossom:shadows[cloudPalette]},clamp(.24*l+.62*p.y+.18*m.b+.3*(v-.5),0.,1.));
+    col+=vec3(${highSun?'.148,.093,.092':'.17,.078,.071'})*light;
     float lit=pow(light,1.3)*smoothstep(.39,.92,l);
-    col=mix(col,vec3(.98,.615,.39),lit*sun);
+    col=mix(col,vec3(${highSun?'.902,.65,.521':'.98,.615,.39'}),lit*sun);
     col+=vec3(1.54,1.08,.56)*sun*pow(light,1.4)*exp(-4.3*m.b)*(.45+l);
     col=mix(col,tint,air);
     float r=length((p-hot.xy)*vec2(2.,1.));
@@ -84,8 +90,9 @@ export function bank({stage,add,rnd},x,y,z,w,h,seed=1,air=0,sun=1,tint='#efaf9e'
 const {sin,cos,exp,max,min}=Math
 // Walking coordinates are distance along the bank, then distance across.
 // Only the banks draw. This low frequency profile also locates props.
-export function field(ctx,{entry=false,start=-18,end=18,left=-10,right=1.6,marks=[],swell=[0,1,0],far=false,seed=13,prints=[]}={}){
+export function field(ctx,{entry=false,start=-18,end=18,left=-10,right=1.6,marks=[],swell=[0,1,0],far=false,backLight=false,seed=13,prints=[]}={}){
  const R=ctx.rnd(seed+(far?312:0)),pulse=new T.Vector4(),wave=new T.Vector2(),glow=new T.Vector3(1.95,.788,.18)
+ const highSun=ctx.cloudPalette==="sunlit"
  const [cx,rx,dy]=swell,heads=[],stamps=[]
  const wind=x=>.69*sin(max(0,x)*.53)+.82*sin(max(0,x)*.27)
  const world=(x,z)=>entry?[z+wind(x),-x]:[x,z]
@@ -112,7 +119,7 @@ export function field(ctx,{entry=false,start=-18,end=18,left=-10,right=1.6,marks
      h*=.86
     }
    }
-   if(!entry&&v<-.7){y-=.19;sun*=.61}
+   if(!entry&&v<-.7){y-=.19;sun*=backLight?1.27:.61}
    if(!entry&&w>1.3){
     if(v>1.15){w*=1.17;y-=.11;h*=1.12}
     else if(v<-.72){h*=.86;w*=1.19}
@@ -129,14 +136,14 @@ export function field(ctx,{entry=false,start=-18,end=18,left=-10,right=1.6,marks
     float peak=`)
     m.fragmentShader=m.fragmentShader.replace('float peak=',`
       float cream=smoothstep(.35,.88,p.y+.13*(v-.5)+.19*(light-.5));
-      col*=mix(vec3(.69,.58,.97),vec3(1.,.945,.84),cream);
+      col*=mix(${highSun?'vec3(.876,.847,.924),vec3(.958,.959,.942)':'vec3(.82,.785,.945),vec3(1.,.949,.827)'},cream);
       col+=cream*cream*vec3(.18,.12,.064);
       float peak=`)
-    if(!entry&&v<-.7) m.fragmentShader=m.fragmentShader.replace('float peak=','col*=.63; float peak=')
+    if(!entry&&v<-.7&&!backLight) m.fragmentShader=m.fragmentShader.replace('float peak=','col*=.63; float peak=')
    if(!entry&&w>1.3&&v>1.15){
     m.fragmentShader=m.fragmentShader.replace('float peak=',`
       float sideLight=smoothstep(.35,.76,p.y+.19*(v-.5)+.19*(light-.5));
-      col*=mix(vec3(.85,.89,1.),vec3(1.,.96,.79),sideLight);
+      col*=mix(${highSun?'vec3(.93,.94,1.),vec3(.993,.972,.903)':'vec3(.85,.89,1.),vec3(1.,.96,.79)'},sideLight);
       col+=sideLight*sideLight*vec3(.09,.065,.044);
       float peak=`).replace('texture2D(tex,uv)','texture2D(tex,uv,.51)')
    }
@@ -232,7 +239,7 @@ export function field(ctx,{entry=false,start=-18,end=18,left=-10,right=1.6,marks
       let d=(pos.getX(i)/.225)**2+(pos.getY(i)/.294)**2
       pos.setZ(i,.066*exp(-5*(d-.86)**2)-.042*exp(-4*d))
     }
-    p.material.fragmentShader=p.material.fragmentShader.replace('alpha*=1.-smoothstep(.59,.94,d);','alpha=mix(.92,1.,v)*(1.-smoothstep(.54,.91,d+.21*(v-.5)));').replace('col*=.36+.5*smoothstep(.4,.8,d);','col*=.21+.91*smoothstep(.52,.87,d);').replace('4.,1.54,.32','3.7,1.54,.25')
+    p.material.fragmentShader=p.material.fragmentShader.replace('alpha*=1.-smoothstep(.59,.94,d);','alpha=mix(.92,1.,v)*(1.-smoothstep(.54,.91,d+.21*(v-.5)));').replace('col*=.36+.5*smoothstep(.4,.8,d);','col*=.12+.91*smoothstep(.52,.87,d);col+=vec3(.32,.16,.012)*exp(-3.3*d*d);').replace('4.,1.54,.32','5.45,2.84,.22')
    }
    p.renderOrder=-290
    stamps.push(p)

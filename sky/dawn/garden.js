@@ -66,14 +66,14 @@ export function orchard(ctx,trees){
  for(let {at:[x,y,z],s,ry} of trees){
   for(let i=0;i<10;i++){
    let a=i*2.39
-   const o=bank(ctx,x+(i?cos(a)*1.6:0)*s,y+(i?3.16+.63*cos(a*2):4.12)*s,z+1.63*s+.45*s*sin(a),s*(2.81+R()*1.7),s*(2.02+R()),1+i%5,.07,.83)
+   const o=bank({...ctx,petals:true},x+(i?cos(a)*1.6:0)*s,y+(i?3.16+.63*cos(a*2):4.12)*s,z+1.63*s+.45*s*sin(a),s*(2.81+R()*1.7),s*(2.02+R()),1+i%5,.07,.83)
    o.material.fragmentShader=o.material.fragmentShader.replace('col=mix(col,tint,air);','col=mix(col,tint,air)*vec3(1.09,.44,.55)+vec3(.132,.009,.012);')
    o.renderOrder=-810+i
   }
   // Small sprays at the ends of the lower boughs, below the main crown.
   for(let j=0;j<10;j++){
    let a=j*2.39,h=2.78+.73*cos(a*2),r=2.19+.58*cos(3*a),ang=a-ry
-   let o=bank(ctx,x+cos(ang)*r*s,y+s*(h+.17),z+s*(sin(ang)*r+.19),1.44*s,.94*s,2+j%4,.01,.82)
+   let o=bank({...ctx,petals:true},x+cos(ang)*r*s,y+s*(h+.17),z+s*(sin(ang)*r+.19),1.44*s,.94*s,2+j%4,.01,.82)
    o.material.fragmentShader=o.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*vec3(1.05,.38,.54)+vec3(.11,.006,.018);')
    o.renderOrder=-780+j
   }
@@ -160,7 +160,7 @@ export function footsteps(ctx,lane,prints,side=false){
  return prints.map(([x,z],i)=>{
   let p=lane.point(x,z),f=flowers(ctx,140+i)
   f.bunch([0,0,0],(side?.78:.56)+.16*R(),1)
-  const lamp=ctx.add(new T.Sprite(new T.SpriteMaterial({map,color:new T.Color(1.76,.61,.095),blending:T.AdditiveBlending,depthWrite:false})))
+  const lamp=ctx.add(new T.Sprite(new T.SpriteMaterial({map,color:side?new T.Color(1.76,.61,.095):new T.Color(2.1,1.16,.045),blending:T.AdditiveBlending,depthWrite:false})))
   lamp.position.set(p[0],p[1]+.053,p[2]+.042)
   lamp.scale.set(side?.75:.39,side?.31:.17,1)
   lamp.renderOrder=42
@@ -174,7 +174,7 @@ export function footsteps(ctx,lane,prints,side=false){
   })
   return (weight,open=weight)=>{
    lane.stamp(i,weight)
-   lamp.material.opacity=weight*(side?.91:.21)
+   lamp.material.opacity=weight*(side?.91:.54)
    flower.scale.setScalar(Math.max(.001,open))
    for(let o of puffs){o.fade.value=weight*.76;o.scale.setScalar(.35+weight*.48)}
   }

@@ -41,7 +41,7 @@ const arrive={camera:{pos:[1.12,2.44,6.64],look:[2.9,-.22,-14],fov:51},shadow:26
  
  orchard(ctx,sleepTrees)
  for(let i=0;i<4;i++){
-   const crown=bank(ctx,-4.03+i*.38,5.22-.14*i,-.37,2.4,1.71,2+i,.05,.79)
+   const crown=bank({...ctx,petals:true},-4.03+i*.38,5.22-.14*i,-.37,2.4,1.71,2+i,.05,.79)
    crown.material.fragmentShader=crown.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*vec3(1.11,.45,.51)+vec3(.11,.006,.02);')
    crown.renderOrder=-722+i
  }
@@ -65,6 +65,7 @@ const play={still:2.86,camera:{pos:[0,3.54,17.4],look:[0,2.32,0],fov:36.4},shado
  canals:[dew],lamps:[lamp(-6.14,1.19,1.48,6),lamp(-.12,2.44,1.65,7,'#ffc079'),lamp(1.5,4.2,1.39,3),lamp(-4.3,4,1.39,2.41)],
  arrows:[{at:[0,0,0],dir:[1,0,0],trail:0,color:'#fc4119'}],
  extra(ctx){
+ ctx={...ctx,cloudPalette:"morning"}
  dawn(ctx,.24,.123,-.094,.168)
  const back=bank(ctx,-9,2.4,-22,26,17,4,.02,.28)
  back.material.fragmentShader=back.material.fragmentShader.replace('col=mix(col,tint,air);','col=col*.56+vec3(.012,.017,.041);')
@@ -99,7 +100,7 @@ const boss={camera:{pos:[-.25,3.54,21],look:[0,3.36,0],fov:38.2},shadow:30,shado
  const pad=rig.node('fingersL').localToWorld(new ctx.T.Vector3(.43,-1.69,1.97))
  bolt(ctx,pad.toArray(),[-5.22,.13,.21],.038,43,3)
  impact(ctx,[-5.22,.13,.21],.57)
- const lane=field(ctx,{left:-7,swell:[-8.47,1.75,1.06],marks:[[-8.47,.34,.47,1,.41],[-9.17,.33,.31,.52,.73]]})
+ const lane=field(ctx,{backLight:true,left:-7,swell:[-8.47,1.75,1.06],marks:[[-8.47,.34,.47,1,.41],[-9.17,.33,.31,.52,.73]]})
  lane.glow.set(.27,1.09,2.25)
  lane.pulse.set(-5.22,.06,.22,1.43)
  const spark=strikeLight(ctx,-4.97,1.34,.32)

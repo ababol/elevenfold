@@ -17,6 +17,7 @@ export function tempest(dew){
  extra:wrath}
 }
 function wrath(ctx){
+ ctx={...ctx,cloudPalette:"sunlit"}
  const {scene,stage,add}=ctx,R=ctx.rnd(103)
  dawn(ctx,-.232,.25,-.568,.323)
  for(let side of [-1,1]){
@@ -35,7 +36,7 @@ function wrath(ctx){
  const rays=shafts(ctx,-5.22,14.52,-6.47,-.44,.21)
  const fan=shafts(ctx,-6,14.7,-6.51,.44,.17)
  const {torso,neck,heart,node,light}=wake(ctx),locks=mane(ctx,neck)
- const lane=field(ctx,{start:-22,end:22,swell:[-8.14,2.74,4.43],left:-7,marks:[[-8.14,.16,.47,1,.29]]})
+ const lane=field(ctx,{backLight:true,start:-22,end:22,swell:[-8.14,2.74,4.43],left:-7,marks:[[-8.14,.16,.47,1,.29]]})
  verge(ctx,lane,10.72)
  const banks=[],falls=[cape(ctx,-1),cape(ctx,1)]
  for(let i=0;i<16;i++){
