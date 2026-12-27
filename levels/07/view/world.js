@@ -11,7 +11,7 @@ import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
-export const LAND = {from: -90, to: 338, water: -0.72, cast: 4.9, twin: 0, twinFrom: 1e5, twinTo: 1e5};
+export const LAND = {from: -138, to: 338, water: -0.72, cast: 4.9, twin: 0, twinFrom: 1e5, twinTo: 1e5};
 export const NATURE = ['rock-a', 'rock-b', 'rock-c'];
 const own = {still: false}, ROCK = {kinds: {'*': 'rock', 'glow*': 'ember'}, joints: false}, PLANT = {kinds: {'*': 'leafy'}, joints: false};
 const SMALL = ['tree-a', 'tree-b'], FANS = ['fan-a', 'fan-b', 'fan-c'], CLIFFS = ['mesa-a', 'mesa-b', 'butte'];
@@ -104,7 +104,7 @@ export function makeWorld(scene, sky) {
   const marks = W.marks = [], mark = (name, x, z, o = {}) => { const g = still(name, 0, {solid: o.solid}); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); scene.add(g); marks.push({g, x, wild: !!o.wild}); return g; };
   for (const [x, z, s, t] of [[-14, -17, 0.8, 0.2], [58, -17.5, 0.85, -0.3], [112, -17, 0.8, 0.35], [166, -18, 0.9, 0], [212, -17, 0.8, -0.3], [246, -21, 1, 0.2], [284, -21, 1.05, -0.1]]) mark('cave-homes', x, z, {s, turn: t, sink: 0.4});
   for (const [x, z, s, t] of [[137, -21, 0.9, 0.2], [190, -21, 0.9, 0.1], [264, -24, 1, -0.15]]) mark('arch', x, z, {s, turn: t, sink: 0.5, solid: strata});
-  for (const [x, z, t, s] of [[-46, -8, 1.2, 0.8], [-52, 9, 1.7, 0.7], [-44, -22, 0.4, 1]]) mark('mesa-a', x, z, {turn: t, s, sink: 0.5, solid: strata}); mark('way-in', -30.8, 0); // the gate of the floor below, where Sella came in
+  for (const [x, z, t, s] of [[-69.2, -8, 1.2, 0.8], [-75.2, 9, 1.7, 0.7], [-67.2, -22, 0.4, 1]]) mark('mesa-a', x, z, {turn: t, s, sink: 0.5, solid: strata}); mark('way-in', -54, 0); // the gate of the floor below, where Sella came in
   for (const [x, z, t, s] of [[319, -9, -1.3, 0.75], [321, 7, -1.6, 0.7], [315, -26, -0.6, 1.1]]) mark('mesa-b', x, z, {turn: t, s, sink: 0.5, solid: strata});
 
   /* ---------- trees that can be cut stand along the road. Inside the town they move behind its wall ---------- */

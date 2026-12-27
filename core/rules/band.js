@@ -7,17 +7,17 @@ const BAND = ['guitar', 'accordion', 'flute', 'hand drums', 'handpan', 'koto', '
 const MATE = {near: 58, waits: 2.2, before: 84, solo: 21.3, clear: 3.6}; // near: how close she has to come. waits: seconds after the boss fell before the cage can open. before: how far before the gate they sit. solo: how long music/freed-NN.mp3 is. clear: seconds the army leaves them the road before it walks on
 let mate = null;
 window.band = {
-  key: `elevenfold-band-${String(LEVEL.number).padStart(2, '0')}`, here: false, all: false, // here: freed while this page is open, for a browser that keeps nothing. all: the developer menu shows everybody
+  key: `elevenfold-band-${String(LEVEL.number).padStart(2, '0')}`, here: false, // here: freed while this page is open, for a browser that keeps nothing
   get own() { try { return this.here || localStorage.getItem(this.key) === '1'; } catch { return this.here; } },
   keep() { this.here = true; try { localStorage.setItem(this.key, '1'); } catch {} },
   /** the levels whose musicians are free. Who stands on level 5 has freed the first four: there is no other way here */
   joined() { return BAND.slice(0, LEVEL.number - (this.own ? 0 : 1)).map(b => b.n); },
   /** the same, and whoever was freed further up in an earlier game */
-  everybody() { return BAND.map(b => b.n).filter(n => this.all || this.joined().includes(n) || (() => { try { return localStorage.getItem(`elevenfold-band-${String(n).padStart(2, '0')}`) === '1'; } catch { return false; } })()); },
+  everybody() { return BAND.map(b => b.n).filter(n => this.joined().includes(n) || (() => { try { return localStorage.getItem(`elevenfold-band-${String(n).padStart(2, '0')}`) === '1'; } catch { return false; } })()); },
   /** "The guitar plays", "The hand drums play" */
   says: (does, n = LEVEL.number) => `The ${BAND[n - 1].plays} ${does}${/drums$/.test(BAND[n - 1].plays) ? '' : 's'}`,
 };
-function resetBand() { mate = null; window.band.all = false; }
+function resetBand() { mate = null; }
 function freeMate() {
   if (!mate || mate.free !== null) return; mate.free = 0; const y = standAt(mate.x); burst(mate.x, y - 26, ['#ffe9b0', '#ffb65c', '#bfd4ff', '#fff'], 34, 150); window.feel?.('free');
 } // main.js plays the music and remembers it

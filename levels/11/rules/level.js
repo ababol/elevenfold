@@ -40,7 +40,7 @@ TUNE.boss = { // lists: one number for each part of the fight. Part 1 is the Arc
   tineWarn: 1.15, rakeWarn: 1.05, bellWarn: 1, leapWarn: 0.95, bigDraw: 1.55, pluckWarn: 0.95, shakeWarn: 0.85, sinkWarn: 0.8};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 11, id: 'hunt', name: 'The Last Hunt', boss: 'The White Archer', dry: true,
+const LEVEL = {number: 11, hall: true, id: 'hunt', name: 'The Last Hunt', boss: 'The White Archer', dry: true,
   elite: {name: 'The Huntmaster', model: true, like: 'boar', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 4, 3], // ten hits, a third less than the 15 before (Arnaud, 2026-12-24). The stag gives three an opening: with 3 it would be over after one climb
   way: 'Go through the royal gate', wake: 'Wake the White Archer with the Eye', done: 'The top of the castle comes next.', leaving: ['The royal gate stands open', 'Only the top of the castle is left'],

@@ -80,7 +80,6 @@ const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House
     {group: 'Fights', id: 'boss2', name: 'Boss, second part', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, army: true, more: () => devBoss(2)},
     {group: 'Fights', id: 'boss3', name: 'Boss, last part', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, army: true, more: () => devBoss(3)},
     {group: 'Fights', id: 'ending', name: 'The zeppelin to the castle', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, more: () => { devBoss(3); boss.hits = TUNE.boss.hitsPerPhase - 1; hitCore(); p.x = boss.x - 330; mobs = []; }},
-    {group: 'Fights', id: 'band', name: 'The zeppelin with the whole band', day: 8, town: 5, rifts: 2, x: BOSS_HOME - 420, more: () => { JUMPS.find(j => j.id === 'ending').more(); window.band.all = true; }},
   ],
 };
 Object.assign(TUNE, {riftHp: [2, 2]}); // how many beams each portal takes

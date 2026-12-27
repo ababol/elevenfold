@@ -41,7 +41,7 @@ TUNE.boss = {
   pin: [9, 7.5, 6.5], kneels: 4.6, rein: 290, sight: 460, roam: 30, chase: [24, 32], flinch: 0.3, calls: [13, 10, 9], guards: [3, 5, 6], wallShare: 0.25, losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 2, id: 'plain', name: 'The Threshing Plain', boss: 'Old Barley',
+const LEVEL = {number: 2, hall: true, id: 'plain', name: 'The Threshing Plain', boss: 'Old Barley',
   elite: {name: 'The Moon Reaper', model: true, like: 'drumox', hw: 20, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   mateAt: () => gate.foot - 132, // the musician sits clear of what the boss drops

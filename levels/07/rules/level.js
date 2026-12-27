@@ -41,7 +41,7 @@ TUNE.boss = {
   waveSpeed: 285, waveReach: 520, rockGravity: 500, fireLife: 2.6, arrowHold: 12, call: 14, guards: 1, sight: 400, topTime: 4, flinch: 0.3, losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 7, id: 'canyon', name: 'Canyon of Twins', boss: 'The Fossil Eater',
+const LEVEL = {number: 7, hall: true, id: 'canyon', name: 'Canyon of Twins', boss: 'The Fossil Eater',
   elite: {name: 'The Moonsting', model: true, like: 'crab', hw: 27, h: 71}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 4, 5], // a third less than at first (Arnaud, 2026-12-25). A plain shot into its water body's eye in the second part counts half
   way: 'Walk up to the door in the cliff', wake: 'Wake the Fossil Eater with the Eye', done: 'The seventh floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The canyon lies behind you'],

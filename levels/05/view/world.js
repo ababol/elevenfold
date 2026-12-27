@@ -12,7 +12,7 @@ import {inside} from './inside.js';
 import {LOOK, weigh} from './areas.js';
 
 const rgb = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
-export const LOW = -BED * S, LAND = {from: -72, to: 328, water: () => Y(sea.y), rest: LOW - 0.6}, NATURE = []; // water: where a float lies on it, rest: where it stands at the lowest
+export const LOW = -BED * S, LAND = {from: -120, to: 328, water: () => Y(sea.y), rest: LOW - 0.6}, NATURE = []; // water: where a float lies on it, rest: where it stands at the lowest
 const own = {still: false}, HARD = {joints: false}, WEED = {'*': 'enamel'};
 const TREES = ['coral-tree-a', 'coral-tree-b'], STACKS = ['stack-a', 'stack-b', 'stack-c'];
 const FILES = {quay: HARD, 'quay-end': HARD, bed: HARD, 'oyster-a': HARD, 'oyster-b': HARD, spat: HARD, wrack: HARD, kelp: HARD, marker: HARD, net: HARD, 'way-in': {}, 'ledge-a': HARD, 'ledge-b': HARD, 'ledge-c': HARD, 'coral-tree-a': {}, 'coral-tree-b': {}, ...Object.fromEntries(STACKS.map(k => [k, {joints: false, kinds: {'basalt*': 'stone', 'kelp crust': 'enamel'}}]))};
@@ -125,7 +125,7 @@ export function makeWorld(scene, sky) {
 
   /* ---------- landmarks: the diving bell Sella came in with, rocks at both ends ---------- */
   const marks = W.marks = [], mark = (name, x, z, o = {}) => { if (!M[name]) return; const g = still(name, 0); g.position.set(x, o.y ?? groundAt(x, z), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); scene.add(g); marks.push({g, x}); return g; };
-  if (M['way-in']) { const f = figure('way-in'); f.J.door.rotation.y = 1.25; f.root.position.set(-30.4, 0, -2.6); f.root.rotation.y = 0.35; f.root.scale.setScalar(0.95); scene.add(f.root); marks.push({g: f.root, x: -30.4}); } for (const [x, z, t, k] of [[-44, -4, 1.2, 1.3], [-52, 3, 0.4, 1.4]]) mark('stack-a', x, z, {turn: t, s: k, y: LOW - 1});
+  if (M['way-in']) { const f = figure('way-in'); f.J.door.rotation.y = 1.25; f.root.position.set(-53.6, 0, -2.6); f.root.rotation.y = 0.35; f.root.scale.setScalar(0.95); scene.add(f.root); marks.push({g: f.root, x: -53.6}); } for (const [x, z, t, k] of [[-67.2, -4, 1.2, 1.3], [-75.2, 3, 0.4, 1.4]]) mark('stack-a', x, z, {turn: t, s: k, y: LOW - 1});
   for (const [x, z, t, k] of [[306, -9, -1.3, 1.5], [313, 2, -1.6, 1.5], [297, -24, -0.6, 1.9], [271, -27, 0.6, 1.7]]) mark('stack-b', x, z, {turn: t, s: k, y: LOW - 1});
 
   /* ---------- coral trees that can be cut. Where the quay grows over them they are gone ---------- */

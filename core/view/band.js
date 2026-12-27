@@ -65,3 +65,29 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 
 }
 /** The stand-in while they are locked up (sitting, head down) and once they are free: up, a cheer, then swaying on the beat with their lamp. */
 export const matePose = (m, now) => m.free === null ? {mode: 'sit', time: now * 0.5, seed: 0.3, face: LEVEL.traitor ? -1 : 1, yaw: LEVEL.traitor ? -2.5 : undefined} : m.free < 1.9 ? {mode: 'cheer', time: now, seed: 0.2, face: 1} : {mode: 'talk', says: 1, time: m.free * BEAT * 3.1416 / 2.1, seed: 0, yaw: 0.28 * Math.sin(m.free * BEAT * 1.5708)};
+
+/** Fetches the musicians of a build's band (loadBand() in people.js) and hands the pictures of these ones to the graphics card one by one, so that nothing stops when they are first seen. Gives {level: {play, locked}}. */
+export async function bringBand({renderer, newPerson, loadBand}, levels) {
+  const all = await loadBand(), seen = new Set(), pause = () => new Promise(ok => setTimeout(ok, 30));
+  for (const n of levels) { const a = all?.[n] && newPerson(`mate-${n}`); a?.root.traverse(m => { for (const k of ['map', 'normalMap']) if (m.material?.[k]) seen.add(m.material[k]); }); await pause(); }
+  for (const t of seen) { renderer.initTexture(t); await pause(); } return all;
+}
+
+/** The band in the music hall: everybody who was free when you came to this level plays in their seat (rules/hall.js, view/hall.js). They keep to the song you hear (main.js: hallBeat). While the band is silent they come to rest with their instrument in their hands. */
+export function createHallBand({actor, move, renderer, newPerson, loadBand, lightReady}) {
+  const make = name => newPerson(name, false, true); // 55,000 triangles each, and they are never large on the screen here
+  let all = null, busy = false, beat = 0, pace = 0; const keys = Array.from({length: 13}, (_, n) => ({n}));
+  return {
+    /** where they are in the song, in beats: the petals of the hall breathe with it */
+    get beat() { return beat; },
+    /** players: the levels whose musicians sit there. Called once everything the level itself needs has come */
+    bring(players) { if (busy) return; busy = true; lightReady().then(() => bringBand({renderer, newPerson: make, loadBand}, players)).then(m => { all = m; }).catch(e => { console.warn('Band missing', e); setTimeout(() => { busy = false; }, 20000); }); },
+    /** seat(n): {x, y, z, turn} in metres, plays: false while the band is silent */
+    show(players, seat, plays, dt, now) {
+      if (!all) return this.bring(players);
+      pace += ((plays ? 1 : 0) - pace) * Math.min(1, dt * 2.5); beat += dt * BEAT * pace; const heard = plays && window.hallBeat?.();
+      if (heard != null && heard !== false) { const off = ((heard - beat) % 192 + 288) % 192 - 96; beat += Math.abs(off) > 2 ? off : off * Math.min(1, dt * 3); } // 192 beats: the whole song
+      for (const n of players) { const s = all[n] && seat(n), a = s && actor(keys[n], `mate-${n}`, () => make(`mate-${n}`)); if (!a) continue; a.root.position.set(s.x, s.y, s.z); a.root.rotation.y = s.turn || 0; const o = ownPose(all[n], {free: 128 + beat / BEAT}, now), pose = o.pose; o.pose = f => { pose(f); f.root.rotation.y = s.turn || 0; }; move(a, o, dt); }
+    },
+  };
+}

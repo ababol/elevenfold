@@ -9,7 +9,7 @@ import * as FILM from './ending/film.js';
 import {hum} from './ending/voice.js';
 import {onTheWay, left, lift, BAND as BAND3, GUEST as GUEST3} from './ending/crew.js';
 import {newPerson, loadBand} from './people.js';
-import {ownPose} from './band.js';
+import {ownPose, bringBand} from './band.js';
 import {X as metres, S} from './kit.js';
 export const FILES = ['port', 'zeppelin', 'quay'], NEEDED = ['port', 'zeppelin'];
 const V = new T.Vector3(), clamp01 = v => Math.max(0, Math.min(1, v));
@@ -28,7 +28,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   let mates = null, asked = false, who = [], looked = -9, beat3 = null; // beat3: seconds from the clock to the song of the one who was freed here
   async function fetchMates() {
     if (asked || !NAMES.band || !who.length) return; asked = true;
-    try { const all = await loadBand(), seen = new Set(), pause = () => new Promise(ok => setTimeout(ok, 30)); for (const n in BAND3) { const a = all?.[n] && newPerson(`mate-${n}`); a?.root.traverse(m => { for (const k of ['map', 'normalMap']) if (m.material?.[k]) seen.add(m.material[k]); }); await pause(); } for (const t of seen) { renderer.initTexture(t); await pause(); } mates = all; } catch (e) { console.warn('Band missing', e); setTimeout(() => { asked = false; }, 5000); }
+    try { mates = await bringBand({renderer, newPerson, loadBand}, Object.keys(BAND3)); } catch (e) { console.warn('Band missing', e); setTimeout(() => { asked = false; }, 5000); }
   }
   // What stands at the castle's door: the landing place and the wings of the door (models/quay.glb), in the castle's own frame. FILM.quay moves it.
   const shoreAt = f => { const c = f?.castle; shore.visible = !!(quay && f?.above && c); if (!shore.visible) return; shore.position.set(c.x, c.y, c.z); shore.rotation.y = c.yaw || 0; shore.scale.setScalar(c.scale || 1); quayRest.reset(); FILM.quay?.(quay.J, {...f, now, rest: quayRest.rest, still}); quay.lod(0); };

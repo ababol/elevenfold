@@ -12,6 +12,7 @@ import {MeshoptSimplifier as Simplifier} from '../vendor/meshopt_simplifier.modu
 const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map();
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
 export const detail = {lines: true}; // the drawn lines go when the computer is slow
+export const lightReady = () => Simplifier.ready;
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => { if (!files.has(name)) await dress(name, await loader.loadAsync(`people/${name}.glb`)); }));
 async function dress(name, g) {
@@ -50,7 +51,7 @@ export function lighter(g, part = .25) {
   const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, .03, ['Permissive']);
   const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(index), 1)); g.boundingSphere || g.computeBoundingSphere(); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.userData = {...g.userData, light: b, fine: g}; return g.userData.light = b;
 }
-export function newPerson(name, friend = false) { // friend: player two. name: or a file made by dressed() in gear.js
+export function newPerson(name, friend = false, light = PHONE) { // friend: player two. light: the lighter body while they are small on the screen (once await lightReady() is done). name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
   const {extra, shut} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
   body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face;
@@ -84,7 +85,7 @@ export function newPerson(name, friend = false) { // friend: player two. name: o
       w.b.parent.getWorldQuaternion(Q).invert(); D.copy(w.at).applyQuaternion(Q); w.b.rotation.set(-D.z * 1.1 + Math.max(-.4, Math.min(.4, -D.y)) * .4, 0, D.x * 1.1); }
     fresh = false;
   }
-  const flash = {w: 0}, bodies = PHONE ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry)]) : []; let lines = true; for (const [o, , light] of bodies) o.geometry = light; for (const [ink, o, copies] of look.hulls) if (!copies) ink.geometry = o.geometry; // who never asks for her light (the merchant) stays with the light body
+  const flash = {w: 0}, bodies = light ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry)]) : []; let lines = true; for (const [o, , light] of bodies) o.geometry = light; for (const [ink, o, copies] of look.hulls) if (!copies) ink.geometry = o.geometry; // who never asks for her light (the merchant) stays with the light body
   const me = {root, J, friend, flash, look, own, blinks: true, get yaw() { return f.yaw; }, set yaw(v) { f.yaw = v; }, rest() { fresh = true; },
     update(dt, s) { // own.tool: how far the tool tips up while standing or walking; toolWork, toolSwing, toolGuard: while digging, hammering and guarding
       const to = s.mode === 'work' ? own.toolWork || 0 : s.mode === 'swing' ? (own.toolSwing || 0) + (s.axe ? 0 : wrist3(s)) : s.mode === 'slash' ? 0 : s.mode === 'guard' ? -(own.toolGuard ?? 0) : -(own.tool || 0); tip += (to - tip) * (1 - Math.exp(-dt * (s.mode === 'swing' ? 45 : 12))); moveBody(dt, s); J.tool.rotation.x = tip;

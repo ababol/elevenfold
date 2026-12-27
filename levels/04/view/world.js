@@ -12,7 +12,7 @@ import {tone} from './town.js';
 import {AREA_GLSL, weigh} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
-export const WATER = -0.46, BANK = -12.2, LAND = {from: -90, to: 326, water: WATER, cast: 4.9};
+export const WATER = -0.46, BANK = -12.2, LAND = {from: -138, to: 326, water: WATER, cast: 4.9};
 export const NATURE = [];
 export const KILNS = [];
 const own = {}, SMALL = ['small-a', 'small-b'], g = (k, o = {}) => ({url: `mill/${k}.glb`, joints: false, ...o});
@@ -78,7 +78,7 @@ export function makeWorld(stage3, sky) {
     plant(near, cx + 12, {shadow: true, r: 50, wild: true}); plant(isle, cx + 12, {r: 72}); plant(far, cx + 12, {r: 100});
   }
   // Shores of slate under the far pines and the islands
-  { const mat = new T.MeshStandardMaterial({color: '#3c4a70', roughness: 1, flatShading: true}), hill = (z0, z1, high, at) => { const p = [], ix = [], n = Math.ceil((LAND.to - LAND.from + 160) / 3); for (let i = 0; i <= n; i++) { const x = LAND.from - 80 + i * 3, k = at(x); [[z0 + rnd(i, 7) * 1.6, WATER - 0.4], [z0 - 1.6 - rnd(i, 8), k * high * (0.5 + 0.3 * rnd(i, 9))], [(z0 + z1) / 2, k * high * (0.85 + 0.3 * rnd(i, 10))], [z1, k * high]].forEach(([z, y]) => p.push(x + (rnd(i, z) - 0.5) * 1.5, k <= 0 ? -2 : y, z)); if (i) for (let j = 0; j < 3; j++) { const a = (i - 1) * 4 + j, b = i * 4 + j; ix.push(a, b, a + 1, a + 1, b, b + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); };
+  { const mat = new T.MeshStandardMaterial({color: '#3c4a70', roughness: 1, flatShading: true}), hill = (z0, z1, high, at) => { const p = [], ix = [], n = Math.ceil((LAND.to - LAND.from + 160) / 3); for (let i = 0; i <= n; i++) { const x = LAND.from - 80 + i * 3, k = at(x), j = i - 16; [[z0 + rnd(j, 7) * 1.6, WATER - 0.4], [z0 - 1.6 - rnd(j, 8), k * high * (0.5 + 0.3 * rnd(j, 9))], [(z0 + z1) / 2, k * high * (0.85 + 0.3 * rnd(j, 10))], [z1, k * high]].forEach(([z, y]) => p.push(x + (rnd(j, z) - 0.5) * 1.5, k <= 0 ? -2 : y, z)); if (i) for (let j = 0; j < 3; j++) { const a = (i - 1) * 4 + j, b = i * 4 + j; ix.push(a, b, a + 1, a + 1, b, b + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new T.Mesh(g, mat); m.frustumCulled = false; scene.add(m); };
     hill(-31.5, -42, 0.9, x => Math.max(0, Math.min(1, (0.5 + 0.5 * Math.sin(x * 0.052 + 0.6) - 0.56) * 6))); hill(-53, -78, 2.2, () => 1); }
   /* ---------- the lake: one mirror from the far shore to our side of the road ---------- */
   const canal = W.canal = createLiquid(T, {preset: 'silver', x: (LAND.from + LAND.to) / 2, length: LAND.to - LAND.from + 160, farZ: -56, nearZ: 34, y: WATER, own: false, most: [960, 640]}); canal.uniforms.style.value.x = 1.02; canal.uniforms.style.value.z = 0.8; canal.mesh.renderOrder = 1; canal.mesh.layers.set(1); scene.add(canal.mesh); W.mirror = (renderer, camera) => canal.mesh.visible && canal.mirror(renderer, stage3, camera);
@@ -87,7 +87,7 @@ export function makeWorld(stage3, sky) {
   /* ---------- landmarks: kilns on their piles, mill wheels, islands of slate ---------- */
   const marks = W.marks = [], mark = (name, x, z, o = {}) => { const g = still(name, 1, {shadow: false}); g.position.set(x, o.y ?? WATER + 0.3, z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); scene.add(g); marks.push({g, x, wild: !!o.wild}); return g; };
   own.kilns = KILNS; own.wheels = []; for (const [x, z, s, t] of [[-26, -21, 1.1, 0.25], [20, -23, 1.25, -0.2], [62, -20, 1.05, 0.3], [104, -22, 1.2, -0.25], [139, -20, 1, 0.2], [214, -19.5, 1.05, -0.3], [256, -22, 1.15, 0.35], [302, -23, 1.3, -0.35]]) { const m = mark('kiln', x, z, {s, turn: t, y: WATER + 1.6}); own.kilns.push({x, z, s}); const w = new T.Group(), q = still('wheel', 0, {shadow: false}); for (const o of q.children) o.position.y = -2.24; w.add(q); w.position.set(x + Math.cos(t) * 8.6 * s, WATER + 1.7, z + 0.6); w.rotation.y = t; w.scale.setScalar(1.15); scene.add(w); marks.push({g: w, x}); own.wheels.push(q); SPOUTS.push((x + 8.6 * s) * 20); }
-  mark('way-in', -31.4, -0.6, {y: 0}); // the shed at the end of the stairs from the floor below: here Sella came in
+  mark('way-in', -54.6, -0.6, {y: 0}); // the shed at the end of the stairs from the floor below: here Sella came in
   for (const [x, z, s, t] of [[-42, -26, 1.1, 0.4], [0, -28, 1, 1.1], [44, -29, 1.2, 0], [86, -27, 1.1, 2.4], [122, -29, 1.3, 0.6], [160, -28, 1.1, 1.8], [197, -29, 1.2, 0.2], [234, -28, 1.1, 2.9], [278, -34, 1.5, 0.1], [322, -26, 1.3, 1.3]]) mark('spur', x, z, {s, turn: t, y: WATER - 1.2});
   own.racks = many('rack', [[-70, -1.0], [89.5, 0.3], [95, -0.4], [113.5, 0.2], [119, -0.3], [146, 0.4], [204, 0.2], [222.5, -0.3]].map(([x, t]) => ({x, y: 0, z: -7.6, s: 1, turn: t * 0.3})), 0, {shadow: true}); scene.add(own.racks);
   // Smoke and sparks from the chimneys, crimson and amber leaves over the water

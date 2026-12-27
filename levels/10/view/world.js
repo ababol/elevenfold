@@ -10,7 +10,7 @@ import {loadGlb} from './glb.js';
 import {AREA_GLSL, LOOK as C} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
-export const LAND = {from: -92, to: 340, water: -0.32, twin: 0}; // nobody fishes here (LEVEL.dry)
+export const LAND = {from: -140, to: 340, water: -0.32, twin: 0}; // nobody fishes here (LEVEL.dry)
 export const NATURE = [];
 // What the materials of Astra's library are made of; names that start with "glow" shine.
 export const SURFACES = {'glow*': 'ember', 'rosewood*': 'wood', 'ash*': 'wood', 'ebony*': 'wood', 'antique*': 'brass', 'ormolu*': 'brass', 'spine*': 'cloth', 'vellum*': 'plaster', 'lacquer*': 'enamel', 'satin*': 'cloth', 'warp*': 'cloth', 'brocade*': 'cloth', 'mulberry*': 'cloth', 'dye*': 'cloth', 'leaf*': 'leafy', 'paper*': 'plaster'};
@@ -89,9 +89,9 @@ export function makeWorld(scene, sky) {
   { // the dyers' silks: coloured lengths that hang to dry behind the road before the fourth outer wall. Flat to the picture and off the floor, so nobody takes one for a page that stops arrows
     const DYES = ['#2f7f86', '#d99a2e', '#3d4fa8', '#c2415a', '#5f9a5a', '#e0b45c', '#7a3f9a'];
     for (let i = 0; i < 7; i++) { const u = {uDye: {value: new T.Color(DYES[i])}, uSeed: {value: i * 1.7}, uTime: shared.uTime}, mat = solid({tag: 'dyedsilk', side: T.DoubleSide, patch: s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('void main()', 'uniform float uSeed;\nvoid main()').replace('#include <project_vertex>', 'transformed.z+=.16*sin(uTime*.8+position.y*.9+uSeed)*(1.-clamp(position.y/6.6,0.,1.));\n#include <project_vertex>'); s.fragmentShader = s.fragmentShader.replace('void main()', 'uniform vec3 uDye;\nvoid main()').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=uDye*1.35;'); }}), g = new T.Group(); for (const q of M.page.solid) { const m = new T.Mesh(q, mat); m.castShadow = i % 2 === 0; m.receiveShadow = true; g.add(m); } g.position.set(172.6 + i * 2.35, 1.5 + [0.5, 0, 0.9, 0.3, 0.7, 0.1, 0.6][i], -6.4 - (i % 3) * 0.7); g.rotation.y = -0.12 + (i % 2) * 0.24; g.scale.set(0.62, 0.86, 0.62); scene.add(g); marks.push({g, x: g.position.x, wild: true, r: 44}); } lamp(171, 0, -5.6, 1.2); lamp(188.4, 0, -5.8, 1.2); }
-  for (const x of [247.5, 258, 269, 280, 291, 301]) lamp(x, 0, -11.6, 1.6); for (const [x, y] of [[-34, 0], [-30.5, 0]]) lamp(x, y, -2.9, 1.2);
+  for (const x of [247.5, 258, 269, 280, 291, 301]) lamp(x, 0, -11.6, 1.6); for (const [x, y] of [[-57.2, 0], [-53.7, 0]]) lamp(x, y, -2.9, 1.2);
   { // the hatch Sella came up through, a closed end of the hall on both sides
-    for (const [x, t] of [[-42, 1], [306, -1]]) for (const z of [-4, ...(x > 225 ? [12] : []), -12, 4]) { const g = mark('gallery', x, z - 1, {turn: t * Math.PI / 2, r: 70}); g.traverse(m => { m.castShadow = false; }); } mark('stair', -36.5, -4.6, {turn: 0.5}); mark('way-in', -24, -4.6); W.lamps.push([-25.2, 1.2, -3.3]); }
+    for (const [x, t] of [[-65.2, 1], [306, -1]]) for (const z of [-4, ...(x > 225 ? [12] : []), -12, 4]) { const g = mark('gallery', x, z - 1, {turn: t * Math.PI / 2, r: 70}); g.traverse(m => { m.castShadow = false; }); } mark('stair', -59.7, -4.6, {turn: 0.5}); mark('way-in', -47.2, -4.6); W.lamps.push([-48.4, 1.2, -3.3]); }
   { // behind and above everything: the dark of the building, so that no gap shows the sky
     const dark = W.dark = new T.MeshBasicMaterial({color: '#1d1438', side: T.DoubleSide}), wall = new T.Mesh(new T.PlaneGeometry(LAND.to - LAND.from + 80, 40), dark), roof = new T.Mesh(new T.PlaneGeometry(LAND.to - LAND.from + 80, 70), dark); wall.position.set((LAND.from + LAND.to) / 2, 10, -46); roof.rotation.x = Math.PI / 2; roof.position.set((LAND.from + LAND.to) / 2, 15.4, -15); for (const m of [wall, roof]) { m.frustumCulled = false; scene.add(m); } }
   { // low things on the camera's side of the canal: piles of books and scrolls, never high enough to hide the road
