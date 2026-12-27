@@ -1,7 +1,7 @@
 // The picture on its way to the screen: soft contact shadows, bloom around lights, and the final colours.
 import {paintBlades} from './blades.js';
 import * as T from 'three';
-import {joints} from './models.js';
+import {fit, joints} from './models.js';
 import {FINE, PHONE, shared} from './mat.js';
 // Bones go to the graphics chip before the picture, all at once. three.js sends each person's bones when it comes to draw them, and again for the mirror and the picture: each time Apple's graphics chips have to put the half-made picture aside
 // (45 MB on an iPhone) and fetch it back, up to 25 times in one pass. That kept the phone so busy that it slowed itself down (recordings of 26 December 2026).
@@ -163,7 +163,7 @@ export class Screen {
   bones = scene => sendBones(this.r, scene);
   pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene, camera) {
-    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, back = this.backdrop; let due = !!this.before && (all || turn === 0), shadows = all || turn === (this.turns >> 1); skip = true; scene.updateMatrixWorld(); skip = false; scene.matrixWorldAutoUpdate = false; if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; paintBlades(r, camera); const busy = back?.begin(camera); this.fresh = false; if (PHONE && !all) { // one big job in a picture: a strip of the far land, the mirror or the shadows. What finds the place taken waits, three pictures at most
+    const r = this.r, B = this.blur.uniforms, L = this.last.uniforms; const S = r.shadowMap, all = this.fresh || this.turns < 2 || !this.sun?.shadow.map, turn = this.turn++ % this.turns, back = this.backdrop; let due = !!this.before && (all || turn === 0), shadows = all || turn === (this.turns >> 1); skip = true; scene.updateMatrixWorld(); skip = false; scene.matrixWorldAutoUpdate = false; if (PHONE && this.turn & 1) fit(camera, this.h); if (!this.late) sendBones(r, scene); /* late: as three.js does it, for tests/cost.js */ S.autoUpdate = false; S.needsUpdate = !this.sun?.shadow.map; paintBlades(r, camera); const busy = back?.begin(camera); this.fresh = false; if (PHONE && !all) { // one big job in a picture: a strip of the far land, the mirror or the shadows. What finds the place taken waits, three pictures at most
       const w = this.waits; w.mirror = due || w.mirror ? w.mirror + 1 : 0; w.shadows = shadows || w.shadows ? w.shadows + 1 : 0; due = w.mirror > (busy ? 3 : 0); shadows = !due && w.shadows > (busy ? 3 : 0); if (due) w.mirror = 0; if (shadows) w.shadows = 0; } if (due) this.before(camera); // the mirror in the water, with the shadows of the picture before
     // The render clears by itself, after the shadows: cleared before, a graphics card like Apple's puts the empty picture aside and fetches it back.
     S.needsUpdate = shadows && !this.keepShadows; r.autoClear = true; r.setRenderTarget(this.main); back?.cut(camera, S.needsUpdate); joints.on = true; r.render(scene, camera); joints.on = false; back?.uncut(); r.autoClear = false; scene.matrixWorldAutoUpdate = true; picture = 0;
