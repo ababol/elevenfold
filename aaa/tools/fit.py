@@ -10,3 +10,4 @@ t=lambda v:'/'.join('%.0f'%c for c in v)+' (%.0f)'%(v.max()-v.min())
 for s,bx in B.items():
     for n,x in bx.items():
         a,b=(q(f'{D}/{s}-{v}.jpg',x) for v in ('today','astra')); print(f'{n:18} light {a[3]:.0f} > {b[3]:.0f}   sun {t(a[0])} > {t(b[0])}   shade {t(a[1])} > {t(b[1])}   black {a[2]:.1f} > {b[2]:.1f} %')
+print("NOTE: more for this round in repo/aaa/brief/round13-more.md, please read it once")
