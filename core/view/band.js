@@ -30,7 +30,7 @@ export function ownPose({play, locked}, m, now) {
     if (k < 1) { home(f); locked(f.J, now * BEAT * 0.5, H); f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i] ||= {p: J.position.clone(), q: J.quaternion.clone(), s: J.scale.clone()}; o.p.copy(J.position); o.q.copy(J.quaternion); o.s.copy(J.scale); }); }
     if (k > 0) { home(f); play(f.J, b, H); if (k < 1) f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i]; J.position.lerp(o.p, 1 - k); J.quaternion.slerp(o.q, 1 - k); J.scale.lerp(o.s, 1 - k); }); }
     if (f.J.flame) { const w = Math.sin(now * 4.7) * 0.5 + Math.sin(now * 11 + 1) * 0.3; f.J.flame.scale.set(1 + w * 0.05, 1 + w * 0.12, 1 + w * 0.05).multiplyScalar(Math.max(0.001, lit)); f.J.flame.rotation.z = w * 0.07; }
-    f.root.rotation.y = 0;
+    f.root.rotation.y = LEVEL.traitor ? -2.5 * (1 - ease(free / 0.9)) : 0; // the last one looks away until she gets the flame
   }};
 }
 
