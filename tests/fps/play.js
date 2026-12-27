@@ -12,7 +12,7 @@
   const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key: code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true}));
   // what the player does: runs to and fro, jumps, shoots
   const HELD = new Set(), hold = (code, on) => { if (HELD.has(code) !== on) { on ? HELD.add(code) : HELD.delete(code); key(code, on); } }, free = () => { for (const c of [...HELD]) hold(c, false); };
-  const act = (t, way) => { hold('KeyD', way > 0 || way === 0 && t % 7 < 3); hold('KeyA', way === 0 && t % 7 >= 3.5 && t % 7 < 6.5); hold('KeyW', t % 2.3 < 0.25); const s = t % 1.1 < 0.2; hold('ArrowRight', s && t % 7 < 3.3); hold('ArrowLeft', s && t % 7 >= 3.3); hold('ArrowUp', s && t % 4.4 < 2.2); };
+  const act = (t, way) => { hold('KeyD', way > 0 || way === 0 && t % 7 < 3); hold('KeyA', way === 0 && t % 7 >= 3.5 && t % 7 < 6.5); hold('KeyW', t % 2.3 < 0.25); hold('KeyE', !!G('atExit()')); const s = t % 1.1 < 0.2; hold('ArrowRight', s && t % 7 < 3.3); hold('ArrowLeft', s && t % 7 >= 3.3); hold('ArrowUp', s && t % 4.4 < 2.2); };
   // How busy the computer itself is: one small calculation, always the same, in every 8th picture. "mac" in the results: how many times slower than the best ever seen here (kept in localStorage). Over 1.5, other programs disturb the numbers.
   const probe = () => { const t = performance.now(); let x = 1.1; for (let i = 0; i < 20000; i++) x = Math.sin(x + i) * 1.3; window.probed = x; return performance.now() - t; }, busy = l => { const m = [...l].sort((a, b) => a - b)[l.length >> 1]; best = Math.min(best, m); try { localStorage.setItem('fps-best', best); } catch {} return +(m / best).toFixed(2); };
   // What ran during a slow picture: the way down through the heaviest calls

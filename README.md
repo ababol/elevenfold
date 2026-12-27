@@ -73,6 +73,13 @@ By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight st
 - The surfaces are in `mat.js` and `ink.js`, the light and sky in `sky.js`, the last touch in `screen.js`, the flags in `recruit-banners.js` (as dark as before, with folds that move very slightly: Arnaud's words).
 - Phones leave it out when the programs are built, until a real iPhone shows that it has the time. `?look=new` in the address switches it on there; `?speed&look=new` times it.
 
+## The way out
+
+Arnaud, 27 December 2026: "we should hold E to leave", so that nobody leaves a level by mistake before the loot is picked up. In every level the way out (`gate`, and the zeppelin in level 1) only takes who stands in it and holds E for `TUNE.leave` seconds; on a phone the big button says "Hold to leave", on a controller it is the upper button. Gear that lies there goes first, and the same press never does both.
+
+- `atExit()` (`core/rules/boss.js`): she stands in it. `leavesNow()`: and has held E long enough. A boss calls `climbOut()` as before; a level with an ending of its own asks `leavesNow()` (`levels/01/rules/port.js`). `p.leave` counts the seconds for each player.
+- The sign over it is `wayOut` in `core/view/hud.js`.
+
 ## From level to level
 
 `core/rules/march.js`. When the boss has fallen, up to 2 mounted knights and 18 others go to the gate by themselves and through it; in level 1 they board the zeppelin and stay on its decks for the flight (`levels/01/rules/port.js`, `view/ending/crew.js`). The next level begins the morning after, with them. Coins and gear stay behind. Whoever loses starts the level again on day 1, without the army that came along.
@@ -180,6 +187,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
+| `node tests/leave.js build/*` | nobody leaves a level by mistake: walking into the way out, standing there, quick presses and picking up gear are not enough, holding E is |
 | `node tests/save.js build/NN` | every scene of a level, saved and opened again, goes on exactly where it was, and a save of an older version opens |
 | `node tests/save-page.js build/NN` | the same in the real page: closing, continuing, dying, a new game, the next level, claude.ai's database |
 | `node tests/online.js`, `node tests/online-page.js FOLDER/01` | the service, and two devices with one personal link in the real page. Both need `@electric-sql/pglite` from npm (`LITE=`), the second a build with `--online` |
