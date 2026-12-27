@@ -18,7 +18,7 @@ export async function loadField() {
 
 const storm={value:0}, lift={value:0};
 const trackWidth=PHONE?40:64, cells=PHONE?3:4;
-const vary = 'varying vec3 tip, foot; varying vec2 grain; varying float height_, bias_, rootMat, mist_;';
+const vary = 'varying vec3 tip, foot; varying vec2 grain; varying float height_, bias_, rootMat, mist_, blueFloor_;';
 const wind = `
 float breeze(vec2 q){
   // A crest travels about five metres a second. A smaller recoil follows.
@@ -48,7 +48,7 @@ function crop(scene, atlas, common) {
   material.onBeforeCompile = s => {
     Object.assign(s.uniforms,shared,sheet.uniforms,atlas);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-      uniform float redMoon; uniform vec2 airLine; attribute vec4 spot; attribute vec2 card;
+      uniform float redMoon, contactShade; uniform vec2 airLine; attribute vec4 spot; attribute vec2 card;
       uniform sampler2D tracks,clearings; uniform float storm; uniform vec3 uPlayer; uniform float trackCentre; uniform vec3 uSunCol,uSunDir; uniform float uNight;
       ${vary} ${sheet.vertex} ${base} ${wind}`)
     .replace('#include <begin_vertex>',`
@@ -230,17 +230,27 @@ function crop(scene, atlas, common) {
       // A little warm bounce in the unlit channels of the straw.
       tip=mix(tip,vec3(dot(tip,vec3(.28,.61,.11))),.166+.073*storm+.275*redMoon+.075*step(1.,spot.w));
       foot=mix(foot,vec3(dot(foot,vec3(.28,.61,.11))),.245+.068*storm+.335*redMoon+.075*step(1.,spot.w));
-      // Keep the straw's gold under the lamp and moon light sampled by the sheet.
+      // Warm the glancing light on the verge. The bank catches the blue canal reflection.
+      blueFloor_=.041*redMoon;
       float moon=smoothstep(.48,1.,uNight);
-      vec3 tint=mix(vec3(1.375,1.267,1.13),vec3(1.115,1.05,1.21),far_);
-      tint=mix(tint,vec3(1.48,1.05,.80),redMoon);
+      float verge=step(1.96,z), bank=step(6.,z);
+      vec3 olive=mix(vec3(1.285,1.174,.83),vec3(1.16,1.055,.946),far_);
+      olive=mix(olive,vec3(1.37,1.24,1.047),verge);
+      olive=mix(olive,vec3(${PHONE?"1.43,.822,.353":"1.14,.783,.37"}),bank);
+      vec3 coal=mix(vec3(1.235,.76,.463),vec3(1.56,.916,.529),verge);
+      // The simpler phone presets omit contact shadows.
+      float unshaded=1.-smoothstep(0.,.8,contactShade);
+      coal*=1.-.112*unshaded*verge;
+      vec3 tint=mix(olive,coal,redMoon);
       if(spot.w>1.){
         // The turning field recedes from the road in world space.
         float distance_=smoothstep(10.,45.,-(modelMatrix*vec4(q.x,0.,z,1.)).z);
-        vec3 gold=mix(vec3(.77,.84,.568),vec3(.98,1.14,1.45),distance_);
-        vec3 ember=mix(vec3(.56,.55,.24),vec3(.67,.75,.93),distance_);
-        tip*=mix(gold,ember,storm);
-        foot*=mix(gold,ember,storm);
+        blueFloor_=mix(.055,mix(.060,.041,distance_),storm);
+        vec3 gold=mix(vec3(${PHONE?".636,.689,.398":".69,.745,.431"}),vec3(1.036,1.093,.924),distance_);
+        vec3 ember=mix(vec3(.54,.51,.21),vec3(.608,.66,.57),distance_);
+        vec3 sunset=mix(gold,ember,storm)*(1.-.046*unshaded*(1.-distance_));
+        tip*=sunset;
+        foot*=sunset;
       }
       // Diffuse sky on the back of the husks preserves detail under the red moon.
       tip+=vec3(.006,.016,.018)*uNight;
@@ -272,6 +282,8 @@ function crop(scene, atlas, common) {
       diffuseColor.rgb*=(1.-excess/(.69+excess)*excess/(.454+excess));
       // Even at night a sliver of reflected light reaches the lower leaves.
       diffuseColor.rgb+=vec3(.008,.013,.013)*uNight;
+      // Keep reflected light in the darkest husks through the display curve.
+      diffuseColor.b=max(diffuseColor.b,blueFloor_);
       // Leave a little sky in the distance. Undo the air mix before its grey component.
       if(mist_>0.){
         vec3 straw=(diffuseColor.rgb-airLight*(.375*mist_))/(1.-.4*mist_);
@@ -340,7 +352,7 @@ function clearings(W){
 
 export function plant(W,scene,common){
   const atlas={storm,ears:{value:ears},clearings:{value:clearings(W)}};
-  W.fieldAir=({apart_,air},redMoon)=>Object.assign(atlas,{airLine:apart_,airLight:air,redMoon});
+  W.fieldAir=({apart_,air,shade},redMoon)=>Object.assign(atlas,{contactShade:shade,airLine:apart_,airLight:air,redMoon});
   W.tracks=tracks(atlas,W);
   Object.assign(soilTracks,{tracks:atlas.tracks,trackCentre:atlas.trackCentre});
   const {group,add}=crop(scene,atlas,common);
