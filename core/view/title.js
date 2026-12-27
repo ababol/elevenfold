@@ -5,12 +5,19 @@ import * as T from 'three';
 import {shared, solid, leaves, glass, PHONE} from './mat.js';
 import {M, load, still as model, many, figure, relod} from './models.js';
 import {groundAt, LAND} from './world.js';
-import {newPerson, loadPeople} from './people.js';
+import {newPerson, loadPeople, loadBand} from './people.js';
 import {ownPose} from './band.js';
 import * as OWN from './level.js';
 import {arrow} from './arrow.js';
 import {setup} from '../title/title.js';
 const clamp = v => Math.max(0, Math.min(1, v)), V = new T.Vector3(), far = new T.Color();
+
+// {level: {make(): a promise of the figure, pose(seconds)}}: this level's own musician, or all of them in a build with the whole band.
+function friends() {
+  const one = (load, name, find) => { let how; return {make: () => load().then(all => { how = find(all); return how && newPerson(name); }), pose: free => ownPose(how, {free}, free)}; };
+  if (NAMES.band) return Object.fromEntries(Array.from({length: 12}, (_, i) => [i + 1, one(loadBand, `mate-${i + 1}`, all => all[i + 1])]));
+  return OWN.MATE ? {[LEVEL.number]: one(() => loadPeople(['mate']), 'mate', () => OWN.MATE)} : {};
+}
 
 export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky, lamps, W, land, water, mixed, still, quality}) {
   // keep what the picture changes
@@ -19,7 +26,7 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
   for (const o of hidden) o.visible = false; scene.add(sella.root, group); W.graze(0); W.lay(0); W.trees([], () => false); for (const l of lamps) { l.intensity = 0; l.distance = 13; l.decay = 2; }
   Object.assign(camera, {fov: 42}); camera.up.set(0, 1, 0); camera.rotation.set(0, 0, 0); W.castle.visible = true; W.castle.userData.first.value = 0; shadow.far = 160; screen.last.uniforms.white.value = 0;
   const c = {T, phone: PHONE, scene, camera, group, W, M, screen, renderer, shared, sky, lamps, still, sella, groundAt, load, model, many, figure, relod, arrow, solid, leaves, glass, joined: () => window.JOINED ?? window.band?.joined?.() ?? [] /* the levels whose musicians are free (core/rules/band.js) */, focus: 166 + LAND.twin, origin: 177.3 + LAND.twin, hour: 0.12, mood: {}, castle: {x: 260, y: 90, z: -380}, pose: {mode: 'stand', yaw: 0, wind: 1}, at: new T.Vector3(166 + LAND.twin, 0, 0), shadows: 26, off: new Set(),
-    mates: OWN.MATE ? {[LEVEL.number]: {make: () => loadPeople(['mate']).then(() => newPerson('mate')), pose: free => ownPose(OWN.MATE, {free}, free)}} : {}, // who can sit at the fire once they are free (title/guests.js)
+    mates: friends(), // who can sit at the fire once they are free (title/guests.js)
     add(name, x, y, z, o = {}) { const g = model(name, o.lod || 0); g.position.set(x, y ?? groundAt(x, z), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); group.add(g); return g; },
     clear(x, r) { for (const m of W.marks) if (Math.abs(m.x - x) < r) c.off.add(m); }, wide: () => camera.aspect > 1};
   const made = await setup(c); let n = 0, clock = 0, open = true;
