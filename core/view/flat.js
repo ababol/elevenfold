@@ -35,7 +35,12 @@ export function flat(f, geometries = []) {
           float peak=max(c.r,max(c.g,c.b));
           float light=smoothstep(.036,.35,peak);
           vec3 pigment=smoothstep(.04,.55,c/max(.001,peak));
-          gl_FragColor.rgb=c*mix(.44,1.43,light)*(.62+.38*pigment);
+          gl_FragColor.rgb=c*mix(.36,1.15,light)*(.54+.46*pigment);
+          // Keep the shadowed side of the upper petals crimson even
+          // where the broad lacquer highlight catches the sky.
+          float petal=smoothstep(6.,8.,vP.y)*smoothstep(.12,.49,diffuseColor.r-diffuseColor.g);
+          float direct=reflectedLight.directDiffuse.r/max(.01,diffuseColor.r);
+          gl_FragColor.rgb*=1.-petal*vec3(.68,.82,.60)*(1.-smoothstep(.04,.64,direct));
         }
         if (ki == 13) { float lit = 1.; if (uSleep.x > 0.) lit = max(1. - uSleep.x, smoothstep(0., .06, uSleep.y * 1.06 - ch(floor(vP * vec3(.8, .55, .8)) + 3.))); gl_FragColor.rgb = mix(vec3(.055, .085, .13) + gl_FragColor.rgb * .10, mix(gl_FragColor.rgb, diffuseColor.rgb * 1.65, .9), lit); } if (ki == 14) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.9, .10, .42) * (.8 + .2 * sin(uTime2 * 24.)), uHot);
         if (uSleep.x > 0.) { vec3 upV = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float n = cn(vP * 1.6) * .3 + cn(vP * 5.) * .1, drift = 1. - smoothstep(.0, .5, vP.y - 2.7 - n * 3.), cap = smoothstep(.04, .34, dot(normal, upV) + (n - .2) * 1.9 - .05); float s = max(cap, drift) * smoothstep(0., .25, uSleep.x - n * .8 * (1. - uSleep.x)); if (ki != 13 || cap > .5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.80, .88, .97) * (.35 + .65 * clamp(dot(gl_FragColor.rgb, vec3(.6)) + .45, 0., 1.)), s); }

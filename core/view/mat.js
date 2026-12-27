@@ -50,7 +50,7 @@ float warmSpill(vec3 p){
   vec2 off=(p.yz-vec2(1.35,-1.))*vec2(.91,.67);
   return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
 }`;
-export const shared = {nextSky:{value:null},skyMix:{value:0},uClearing:{value:0},uGarden:{value:0},uLocal:{value:new T.Vector4()},uCrownFill:{value:0},uGrove:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
+export const shared = {nextSky:{value:null},skyMix:{value:0},uClearing:{value:0},uGarden:{value:0},uLocal:{value:new T.Vector4()},uCrownFill:{value:0},uGrove:{value:0},uSpring:{value:0},uDay:{value:0},uHouse:{value:0}, uFrost:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)}, uEmber:{value:0},uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
   ['enamel', 0, 0.55, 0.0, 0.40, 0.7, 0.25, 0, 0], ['brass', 1, 0.8, 0.94, 0.235, 0.6, 0.0, 0, 0], ['iron', 1, 0.6, 0.55, 0.46, 0.7, 0.2, 0, 0], ['stone', 2, 0.55, 0.0, 0.7, 1.0, 0.75, 0, 0], ['plaster', 3, 0.4, 0.0, 0.92, 0.9, 0.2, 0, 0],
@@ -379,9 +379,10 @@ export function leaves(o = {}) {
       // Restore green chroma in daylight without raising the canopy luminance.
       float leaf=uGrove*smoothstep(.01,.095,outgoingLight.g-outgoingLight.b)*mix(.77,1.10,uDay);
       outgoingLight*=vec3(1.-.067*leaf,1.+.025*leaf,1.-.385*leaf);
-      if(vWP.y<1.6 && vWP.z<0.){
-        float shade=arG(vWP.x);
-        outgoingLight=mix(outgoingLight,outgoingLight*.78/(1.+outgoingLight.g*1.12)+vec3(.016,.039,.014),shade);
+      // Ground cover and crown occlusion share the same forest boundary.
+      float wood=arG(vWP.x);
+      if(wood>0. && vWP.y<1.6 && vWP.z<0.){
+        outgoingLight=mix(outgoingLight,outgoingLight*.78/(1.+outgoingLight.g*1.12)+vec3(.016,.039,.014),wood);
       }
       if(vWP.z>3.){
         float low=1.-smoothstep(-.71,-.47,vWP.y);
@@ -465,14 +466,15 @@ export function leaves(o = {}) {
         float facing=smoothstep(-.32,.85,dot(normal,sv));
         float tuft=open*(.51+.49*facing);
         float nearLeaf=1.-smoothstep(8.,25.,-vWP.z);
-        float wood=arG(vWP.x);
         float occlusion=(.44+.56*nearLeaf)*(1.-.24*uDay*(1.-wood))*(1.-smoothstep(.09,.76,tuft));
         outgoingLight*=1.-daylight*vec3(.73,.65,.82)*occlusion;
         // The veil of distant trees receives skylight through the canopy.
         // Compress its highlights more than those of isolated young trees.
-        float wall=wood*(1.-smoothstep(-10.,-5.,vWP.z));
-        outgoingLight=mix(outgoingLight,outgoingLight*.38/(1.+1.4*outgoingLight.g)+vec3(.023,.039,.013),wall*daylight);
-        outgoingLight+=daylight*wood*vec3(.01,.014,.006)*(1.-open);
+        if(wood>0.){
+          float wall=wood*(1.-smoothstep(-10.,-5.,vWP.z));
+          outgoingLight=mix(outgoingLight,outgoingLight*.38/(1.+1.4*outgoingLight.g)+vec3(.023,.039,.013),wall*daylight);
+          outgoingLight+=daylight*wood*vec3(.01,.014,.006)*(1.-open);
+        }
         ${tag==='own' ? `
         // Light skips the recesses between the citrus sprays.
         float potted=daylight*arF(vWP.x+10.)*(1.-smoothstep(3.,4.,vWP.y));

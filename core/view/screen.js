@@ -77,12 +77,12 @@ export class Screen {
         // Keep glow off the playing plane, including dark outlines.
         float bloom=apart_.x>0.?smoothstep(apart_.x+4.,apart_.x+8.,d):.65;
         c+=bloom*(texture2D(b1,v).rgb*${PHONE?'.055':'.144'}+texture2D(b2,v).rgb*${PHONE?'.19':'.16'});c*=tint*exposure;c=film(c);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,sat+.06*daylight),0.);
-        // Let spring mist settle behind the boss and the fighting lane.
+        // The cached landscape has no live depth. Its whole plane is
+        // beyond the spring lawn, while the dome and fighters are near.
         if(spring>0. && apart_.x>0.){
-          // Preserve unlit recesses and the sky above the dome.
-          float mist=spring*smoothstep(apart_.x+4.,apart_.x+9.,d);
-          float veil=smoothstep(.02,.16,l)*(1.-smoothstep(.59,.86,l));
-          c=mix(c,.65*c+vec3(.07*l+.065*veil),mist*veil);
+          float distant=rest>.5 ? step(.99999,sceneZ) : smoothstep(apart_.x+12.,apart_.x+18.,d);
+          vec3 soft=c*.885+vec3(.038,.039,.044)-.086*l;
+          c=mix(c,soft,spring*distant*smoothstep(.035,.16,l));
         }
         // Preserve dark chroma and lift the centre of the playing lane.
         c*=.93+.16*smoothstep(.04,.44,l);

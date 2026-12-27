@@ -85,11 +85,14 @@ export function makeSky(renderer, shared) {
       const moon = night >= 0.5, k = moon ? path.moon : path.sun, up = Math.sin(Math.PI * T.MathUtils.clamp(k, 0, 1)), side = Math.cos(Math.PI * T.MathUtils.clamp(k, 0, 1)), sink = moon ? (1 - night) * 2 : night * 2, turn = side * path.wide, high = 0.04 + 0.16 * up - sink * 0.12;
       u.sunD.value.set(Math.sin(turn) * Math.cos(high), Math.sin(high), -Math.cos(turn) * Math.cos(high)); // Keep the disc's bearing. Lift the shadow caster to clear the distant hills.
       now.light.copy(u.sunD.value); now.light.y=.39+.56*up; now.light.normalize();
-      now.light.lerp(qDir.set(.88*side,.24+.42*up,.5).normalize(),day).normalize();
-      now.strength*=1.38-.36*(mood.winter||0)-.59*day;
+      // Spring light comes through the front of the dome. Its ribs and
+      // the overlapping petals then cast shadows across the flower.
+      const spring=mood.spring||0;
+      now.light.lerp(qDir.set(.88*side,.24+.42*up,.5).normalize(),day+spring).normalize();
+      now.strength*=1.38-.36*(mood.winter||0)-.59*day-.46*spring;
       now.exposure*=1.-.14*(mood.winter||0); }
     // The valley receives sky bounce from above and the colour of the canopy below.
-    now.spring=mood.spring||0;
+    now.spring=shared.uSpring.value=mood.spring||0;
     const forest=mood.forest||0;
     shared.uGarden.value=mood.night || 0;
     shared.uClearing.value=now.clearing=day*(mood.clearing || 0);
