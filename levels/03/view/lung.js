@@ -11,7 +11,7 @@ import {X, Y, S, rnd, clamp01, lerp, smooth} from './kit.js';
 const {sin, cos, PI, abs, exp, min, max} = Math, soft = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const FILES = ['slab-a', 'slab-b', 'slab-c'], v1 = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
 export async function loadPhases() {
-  await loadGlb({...Object.fromEntries(FILES.map(n => [n, {url: `wood/${n}.glb`, kinds: {'*': 'enamel'}}])), 'lung-rib': {url: 'wood/lung-rib.glb', kinds: {'*': 'bark'}}, 'lung-fold': {url: 'wood/lung-fold.glb', joints: false}});
+  await loadGlb({...Object.fromEntries(FILES.map(n => [n, {url: `wood/${n}.glb`, kinds: {'*': 'enamel'}}])), 'lung-rib': {url: 'wood/lung-rib.glb', kinds: {'*': 'bark'}}, 'lung-fold': {url: 'wood/lung-fold.glb', joints: false, exact: true}});
   for (const n of FILES) prepare(M[n]);
 }
 export const changing = b => b.phase > 1 && b.mode === 'roar'; // the hydra goes into its next part

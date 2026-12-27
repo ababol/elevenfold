@@ -10,7 +10,7 @@ const FILES = {'home-a-0': {...HOUSE, size: 0.68}, 'home-b-0': {...HOUSE, size: 
   ...Object.fromEntries(LEVELS.flatMap(i => [[`hall-${i}`, {url: `canyon/hall-${i + 1}.glb`}], [`wall-${i}`, {url: `canyon/wall-${i + 1}.glb`, joints: false}], [`wall-${i}.1`, {url: `canyon/wall-${i + 1}.1.glb`, joints: false}], [`archer-tower-${i}`, {url: `canyon/tower-${i + 1}.glb`, joints: false, size: TOWER_SIZE}]]))};
 const WALL_SIZE = [0.8, 0.9, 0.85, 0.8], merge = list => mergeGeometries(list.map(g => { const q = new T.BufferGeometry(); for (const n of ['position', 'normal', 'color', '_kj']) q.setAttribute(n, g.attributes[n]); q.setIndex(g.index); return q; }));
 export async function loadBase() {
-  await Promise.all([loadGlb(FILES), loadGlb({portal: {url: 'canyon/portal.glb'}, 'way-out': {url: 'canyon/way-out.glb'}})]);
+  await Promise.all([loadGlb(FILES), loadGlb({portal: {url: 'canyon/portal.glb'}, 'way-out': {url: 'canyon/way-out.glb', exact: true}})]);
   const done = new Set(); for (const n in FILES) for (const g of M[n].solid) { const c = g.attributes.color, k = g.attributes._kj; if (done.has(c)) continue; done.add(c); for (let i = 0; i < c.count; i++) if (k.getX(i) !== 13) c.setXYZ(i, c.getX(i) * 1.15, c.getY(i) * 1.15, c.getZ(i) * 1.15); } // a little lighter than Astra's studio picture
   for (const i of LEVELS) {
     split(`hall-${i}`, 'vane', `vane-${i}`, `hall-${i}`); const w = WALL_SIZE[i], near = M[`wall-${i}`].solid[0], far = M[`wall-${i}.1`].solid[0], put = (g, x, y, z, at) => g.clone().scale(x, y, z).translate(0, 0, at);

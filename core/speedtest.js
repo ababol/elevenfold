@@ -21,7 +21,7 @@ const smaller = k => () => { const w = S.w, h = S.h; S.size(w * k | 0, h * k | 0
 const edges = k => () => { const n = S.samples; S.antialias(k); return () => S.antialias(n); };
 const both = (...l) => () => { const back = l.map(f => f()); return () => { for (const f of back.reverse()) f?.(); }; }, noFar = () => { const B = Q.backdrop; if (!B) return; const was = B.every; B.every = 1e9; return () => { B.every = was; }; };
 const noGlow = () => { const was = S.pass; S.pass = function (m, to) { if (m !== S.bright && m !== S.blur) was.call(S, m, to); }; return () => { delete S.pass; }; }, noCards = () => { if (!Q.cards) return; const was = Q.cards.shoot; Q.cards.shoot = () => {}; return () => { Q.cards.shoot = was; }; }; // noCards: the small people stand still
-const smallCanvas = () => { const R = Q.renderer, c = R.domElement, w = c.width, h = c.height; R.setSize(Math.round(w / 1.2), Math.round(h / 1.2), false); return () => R.setSize(w, h, false); }, within = (o, root) => { for (; o; o = o.parent) if (o === root) return true; return false; };
+const smallCanvas = () => { const R = Q.renderer, c = R.domElement, w = c.width, h = c.height; R.setSize(Math.round(w / 1.2), Math.round(h / 1.2), false); return () => R.setSize(w, h, false); };
 const isGrass = o => !!o.geometry?.attributes.spot;
 const PARTS = [
   ['no grass', () => hide(isGrass)], ['no bodies', () => hide(o => o.isSkinnedMesh)], ['edges half smoothed', edges(2)], ['edges not smoothed', edges(0)],
@@ -69,7 +69,7 @@ let spot = null; const boss3 = t => at(FIGHTS.at(-1))(t), again = () => { devJum
 const at = id => () => { jump(id); return near(); }, FIGHTS = JUMPS.filter(j => j.group === 'Fights' && /^boss/.test(j.id)).map(j => j.id);
 const line = (name, seconds, begin, lines = 1, o = {}) => ({name, seconds, begin, lines, ...o}), SCENES = [line('walk', 30, walk, 5), ...FIGHTS.map(id => line(id, 12, at(id))), line('red moon', 14, at('red')), line('walk', 10, again)],
   left = (name, how) => line(name, 6, () => { const x = spot ??= p.x; return t => { p.x = x + Math.sin(t / 1.3) * 60; }; }, 1, {how, closer: true}), asIs = () => left('as it is'),
-  CLOSER = FIGHTS.length ? [line('its change', 7, () => { spot = null; return boss3(); }, 1, {closer: true}), asIs(), left('3/4 points', smaller(0.866)), left('small canvas', smallCanvas), asIs(), left('no far land', noFar), left('no shadow, mirror', both(noShadows, noMirror)), asIs(), left('no small people', noCards), left('no boss', () => hide(o => within(o, Q.golem?.root))), asIs(), left('no glow', noGlow)] : []; // o: finger = ask for one, how = a part left out, twice = draw every picture twice
+  CLOSER = FIGHTS.length ? [line('its change', 7, () => { spot = null; return boss3(); }, 1, {closer: true}), asIs(), left('3/4 points', smaller(0.866)), left('small canvas', smallCanvas), asIs(), left('no far land', noFar), left('no shadow, mirror', both(noShadows, noMirror)), asIs(), left('no small people', noCards), asIs(), left('no glow', noGlow)] : []; // o: finger = ask for one, how = a part left out, twice = draw every picture twice
 const plain = () => line('walk', 9, again), finger = () => line('finger', 9, again, 1, {finger: true}), few = begin => line('1/4 points', 9, begin, 1, {how: smaller(0.5)}), twice = begin => line('double', 9, begin, 1, {twice: true});
 const WHY = [line('start', 18, walk, 2), finger(), plain(), finger(), plain(), few(again), twice(again), line('not drawn', 9, again, 1, {how: ours}), plain(), few(again), twice(again), line('last boss', 9, boss3), few(boss3), twice(boss3)];
 

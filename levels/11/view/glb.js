@@ -6,7 +6,7 @@
 import * as T from 'three';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
-import {M} from './models.js';
+import {M, lighten} from './models.js';
 import {KINDS} from './mat.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), KIND = Object.fromEntries(KINDS.map((k, i) => [k[0], i]));
 const WORDS = [[/^glow\b/i, 'ember'], [/brass|gold/i, 'brass'], [/iron|steel|bronze|metal|copper/i, 'iron'], [/oak|wood|larch|plank|timber|board|^ash$|^heart/i, 'wood'], [/bark|trunk/i, 'bark'], [/roof|tile/i, 'tile'], [/plaster|flour|chalk|lime\b/i, 'plaster'], [/stone|granite|marble|flint/i, 'stone'], [/cloth|flax|canvas|web|linen|strap|harness|felt|mane|coat|fur/i, 'cloth'], [/glass/i, 'pane'], [/leaf|leaves|straw|wheat|awn|foliage/i, 'leafy']];
@@ -17,7 +17,7 @@ export async function loadGlb(files, base = '', onPart = () => {}) {
     const r = await fetch(base + o.url); if (!r.ok) throw Error(`${name}: ${r.status}`); const g = await loader.parseAsync(await r.arrayBuffer(), ''); M[name] = convert(name, g.scene, o); onPart(name);
   })); return M;
 }
-export function convert(name, scene, {size = 1, turn = 0, tint, kinds, hot = [], joints: keep = true, pivots = {}} = {}) {
+export function convert(name, scene, {exact, size = 1, turn = 0, tint, kinds, hot = [], joints: keep = true, pivots = {}} = {}) {
   const top = new T.Group(); top.scale.setScalar(size); top.rotation.y = turn; top.add(scene); top.updateMatrixWorld(true);
   const joints = [{name: 'base', parent: null, at: [0, 0, 0], world: [0, 0, 0]}], of = new Map(), used = new Set(['base']), P = new T.Vector3();
   (function walk(o, parent) { let at = parent; const holds = o !== scene && o.name && !(o.isMesh && o.parent?.isGroup && o.parent.children.every(c => c.isMesh) && o.parent !== scene); // the pieces of one mesh with many materials belong to their parent
@@ -35,5 +35,5 @@ export function convert(name, scene, {size = 1, turn = 0, tint, kinds, hot = [],
     const shapes = {}; let first = 0; for (const {o} of bag) { const g = o.geometry, N = g.attributes.position.count, names = Object.entries(o.morphTargetDictionary || {}); N3.getNormalMatrix(o.matrixWorld); const L3 = new T.Matrix3().setFromMatrix4(o.matrixWorld);
       for (const [n, k] of names) { const s = shapes[n] ||= [new Float32Array(nv * 3), new Float32Array(nv * 3)], a = g.morphAttributes.position[k], b = g.morphAttributes.normal?.[k]; for (let i = 0; i < N; i++) { P.fromBufferAttribute(a, i).applyMatrix3(L3).toArray(s[0], (first + i) * 3); if (b) P.fromBufferAttribute(b, i).applyMatrix3(N3).toArray(s[1], (first + i) * 3); } } if (names.length) out.shaped = [...out.shaped || [], joints[of.get(o)].name]; first += N; }
     const q = new T.BufferGeometry(); if (Object.keys(shapes).length) { q.morphTargetsRelative = true; const list = i => Object.entries(shapes).map(([n, s]) => { const a = new T.BufferAttribute(s[i], 3); a.name = n; return a; }); q.morphAttributes = {position: list(0), normal: list(1)}; } for (const [k, d, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['_kj', kj, 2]]) q.setAttribute(k, new T.BufferAttribute(d, n)); q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); q.setIndex(new T.BufferAttribute(idx, 1)); q.computeBoundingBox(); q.computeBoundingSphere(); out[part].push(q); }
-  return out;
+  return lighten(out, exact);
 }

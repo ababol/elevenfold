@@ -14,7 +14,7 @@ export const LAND = {from: -140, to: 340, water: -0.32, twin: 0}; // nobody fish
 export const NATURE = [];
 // What the materials of Astra's library are made of; names that start with "glow" shine.
 export const SURFACES = {'glow*': 'ember', 'rosewood*': 'wood', 'ash*': 'wood', 'ebony*': 'wood', 'antique*': 'brass', 'ormolu*': 'brass', 'spine*': 'cloth', 'vellum*': 'plaster', 'lacquer*': 'enamel', 'satin*': 'cloth', 'warp*': 'cloth', 'brocade*': 'cloth', 'mulberry*': 'cloth', 'dye*': 'cloth', 'leaf*': 'leafy', 'paper*': 'plaster'};
-const lib = (name, o = {}) => ({url: `silk/${name}.glb`, joints: false, kinds: SURFACES, ...o}), SMALL = ['small-a', 'small-b'];
+const lib = (name, o = {}) => ({url: `silk/${name}.glb`, joints: false, kinds: SURFACES, exact: name === 'page' || undefined /* waves in the wind */, ...o}), SMALL = ['small-a', 'small-b'];
 export async function loadLand(onPart) {
   await loadGlb({...Object.fromEntries(['gallery', 'gallery-far', 'ceiling', 'page', 'rent-a', 'rent-b', 'rent-c', 'vine', 'desks', 'stair', 'lamp-table', 'way-in', 'bank', 'bank-near'].map(n => [n, lib(n)])), lamp: lib('lamp', {size: 1.12}), wheel: lib('wheel', {joints: true}), ...Object.fromEntries([60, 45, 35].map((w, i) => [`ledge-${i}`, lib(`shelf-${w}`)])), /* hanging shelves to stand on (rules: RUINS) */ 'small-a': lib('small-a', {joints: true}), 'small-b': lib('small-b', {joints: true}), feather: lib('feather')}, '', onPart);
   for (const k of SMALL) split(k, 'trunk', k + '-top', k + '-stump'); 
