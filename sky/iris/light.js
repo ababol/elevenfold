@@ -12,16 +12,17 @@ export function bridge({add,stage},from,to,rise,thick,amount=1,opacity=1){
  void main(){
  float u=q.x,y=(q.y-.5)*3.,d=abs(y);
  if(u>amount)discard;
- vec3 c=.54+.5*cos(vec3(-1.3,1.,3.)+5.3*y);
- c=c*c*.87+vec3(.19,.132,.18);
- float lip=abs(y-.51);
- c+=vec3(2.,1.62,.92)*exp(-lip*52.)+vec3(.78,.93,1.)*exp(-abs(y+.48)*80.);
- c+=vec3(.5,.4,.3)*pow(.5+.5*cos(y*72.+.7*sin(u*24.-t)),8.);
- float a=.68*(1.-smoothstep(.41,.59,d))+.22*exp(-3.9*abs(d-.49));
+ y+=.016*sin(u*20.-t)*sin(y*4.);
+ vec3 c=.54+.49*cos(vec3(-1.3,1.,3.)+4.78*y);
+ c=c*c*.99+vec3(.23,.18,.23);
+ float lip=abs(y+.37+.015*sin(24.*u-t));
+ float star=pow(max(0.,cos(u*273.-t*.45)*sin(u*87.+t*.67)),16.);
+ c+=vec3(1.34,1.48,1.55)*exp(-lip*31.)*(1.+3.*star)+vec3(.28,.29,.26)*exp(-lip*5.);
+ float a=.49*exp(-2.87*y*y)+.26*exp(-lip*18.);
  gl_FragColor=vec4(c,opacity*a*smoothstep(.0,.041,u)*smoothstep(0.,.042,amount-u));
  }`})
  const m=add(new T.Mesh(g,mat));m.renderOrder=1080
- return at
+ at.mesh=m;at.fx=mat.uniforms;return at
 }
 export function falls({add,stage},x,y,z,w,h,angle=0){
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,uniforms:{t:stage.uT},
@@ -67,12 +68,13 @@ export function sparkle({add},p,r,color='#ffde89',k=1){
  fragmentShader:`varying vec2 q;uniform vec3 color;void main(){vec2 v=abs(q);float l=length(v);
  float a=exp(-6.*l)+.78*exp(-23.*l)+.78*exp(-55.*min(v.x,v.y)-4.*l);
  gl_FragColor=vec4(color,a*(1.-smoothstep(.64,1.,l)));}`})))
- m.position.set(...p);m.scale.setScalar(r*2);m.renderOrder=1110
+ m.position.set(...p);m.scale.setScalar(r*2);m.renderOrder=1110;return m
 }
 export function thread({add},p,q,c,w){
  const a=V(p),b=V(q)
- for(const [d,opacity] of [[1,1],[2.5,.36],[5,.13]]){
+ const parts=[];for(const [d,opacity] of [[1,1],[2.5,.36],[5,.13]]){
   const m=add(new T.Mesh(new T.CylinderGeometry(w*d,w*d,b.distanceTo(a),8),new T.MeshBasicMaterial({color:c,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending})))
-  m.position.lerpVectors(a,b,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());b.set(...q);m.renderOrder=1100
+  m.position.lerpVectors(a,b,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());b.set(...q);m.renderOrder=1100;parts.push(m)
  }
+ return parts
 }

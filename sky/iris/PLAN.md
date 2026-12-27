@@ -5,9 +5,10 @@ Play. One rising sweep across a quiet blue opening. Dark wall and creatures, min
 Read the lit drop, the arrow breaking a flying creature into rain, then the ram below. The wall glows twice.
 Boss. One tall fan of feathers and a long diagonal of lightning. Bronze face in ivory, middle aqua, gold sun.
 Read Zeus's eyes, his clasp, then the drop in Sella's line. The water repeats his feet and the end of the bolt.
-Later wrath. A drawn bow almost fills the sky. Blue rain body, pale cloud, white string. Bow, clasp, answering shot.
+Eagle. One wingspan over the canal, dark talons, gold vanes and bright shoulders. Follow the eyes to the clasp and down to Sella.
+Wrath. A drawn bow almost fills the sky. Blue rain body, pale cloud, white string. Bow, clasp, answering shot.
 Clouds. Blend unequal lobes into a continuous bank, with fine curls, translucent skirts and lilac hollows.
 Boots compress the top, pushing a cuff of vapour outward. Prints hold light as they rise again.
 King steps down in long feather robes. They spread sideways as the eagle. Wings scatter into sun rain and rise as an archer.
-Later play film. 0–1 draw, 1–2 strike drop, 2–3 bridge catches bird, 3–4 climb, 4–6 rain settles.
-Later wrath film. 0–2 inhale, 2–3 draw, 3–4 gather, 4–5 release and light the water, 5–6 counter, 6–8 settle.
+Play film. 0–1 draw, 1–2 strike drop, 2–3 bridge catches moth, 3–4 climb, 4–6 rain settles.
+Wrath film. 0–2 spread, 2–3.5 sweep, 3.5–6 rain reforms as an archer, 6–7 draw, 7–8 strike, 8–10 answer and settle.

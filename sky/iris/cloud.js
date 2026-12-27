@@ -1,5 +1,6 @@
 // Bake a depth relief once per cloud species. R,G hold normal lighting
 // and sky visibility, B is optical depth, A is coverage.
+import {fleece,weave} from './fleece.js'
 import * as T from 'three'
 const cache=new Map()
 function relief(seed,rnd){
@@ -87,35 +88,16 @@ export function shore({stage,add,rnd},x0,x1,z0,width,feet=[],seed=18){
  const R=rnd(seed),cos=Math.cos,sin=Math.sin
  const low=stage.quality<1
  const nx=Math.ceil((x1-x0)*(low?7:16)),nz=Math.ceil(width*(low?10:22))
- const columns=Array.from({length:nx+1},()=>[])
- const column=x=>nx*(x-x0)/(x1-x0)
- for(let i=0;i<4;i++){
-   let size=[1.6,.68,.26,.115][i]
-   for(let j=0;j<(x1-x0)*width/(size*size)*.46;j++){
-     let x=x0+R()*(x1-x0),z=(R()-.5)*width,r=size*(.35+R())
-     const b={x,z,r,h:r*(.14+R()*.38),v:R()*.7+.46}
-     if(low&&r<.1)continue
-     const end=Math.min(nx,column(x+r*1.35))
-     for(let c=Math.max(0,Math.ceil(column(x-r*1.35)));c<=end;c++)columns[c].push(b)
-   }
- }
- const g=new T.PlaneGeometry(1,1,nx,nz)
- const p=g.attributes.position
- const sat=a=>Math.min(1,Math.max(0,a))
+ const g=new T.PlaneGeometry(1,1,nx,nz),p=g.attributes.position
+ const wool=fleece(rnd),data=wool.image.data
+ const release={value:0}
  for(let i=0;i<=nx;i++){
-   let x=x0+(x1-x0)*i/nx,near=columns[i]
+   let x=x0+(x1-x0)*i/nx
    for(let j=0;j<=nz;j++){
-     let u=2*j/nz-1,z=u*width*.5,edge=Math.abs(u),a=Math.max(0,edge-.66)/.34
-     let h=0
-     for(const b of near){
-       const d=((x-b.x)/(b.r*1.35))**2+((z-b.z)/(b.r*b.v))**2
-       if(d>=1)continue
-       const top=b.h*Math.sqrt(1-d),k=.27*b.r
-       h=Math.max(h,top)+.25*k*sat(1-Math.abs(h-top)/k)**2
-     }
-     let roll=.13*sin(x*1.6-z)+.095*cos(2.4*z+x)+.11*sin(z*3.1+x*2.35)+.035*sin(z*9+x*3)*cos(x*6-z)
-     let y=(h+roll)*(.24+1.12*edge**1.5)-.048-1.36*a**2.6
-     z+=z0+u**3*(.43*sin(x*1.7)+.16*cos(x*3.34)+.09*sin(x*6.2))
+     let u=2*j/nz-1,z=u*width*.5+z0
+     const edge=Math.abs(u),a=Math.max(0,edge-.66)/.34
+     const h=data[4*((Math.floor(x*76)&511)+512*(Math.floor(z*76)&511))+3]/255
+     let y=(h-.58)*(.16+.51*edge**2)-.067-.91*a*a
      for(const [fx,fz,r,d] of feet){
        let l=Math.hypot(x-fx,z-fz)/r
        y+=d*(.42*Math.exp(-((l-1)**2)*9)-Math.exp(-l*l*2.7))
@@ -129,18 +111,22 @@ export function shore({stage,add,rnd},x0,x1,z0,width,feet=[],seed=18){
  const mat=new T.MeshStandardMaterial({name:'cloud silk',roughness:1})
  mat.userData.aaa=false
  mat.onBeforeCompile=s=>{
-   s.uniforms.press={value:contacts};s.uniforms.t=stage.uT
-   s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nwp=transformed;')
-   s.fragmentShader='varying vec3 wp;uniform float t;uniform vec4 press[12];\n'+noise+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 uvp=wp.xz+wp.y*vec2(.31,1.);
-    float a=f(uvp*1.8-vec2(.06*t,0.)),b=f(uvp*6.+a);
-    float h=wp.y+.21*(a-.5)+.1*(b-.5);
+   s.uniforms.release=release;s.uniforms.press={value:contacts};s.uniforms.wool={value:wool};s.uniforms.t=stage.uT
+   s.vertexShader='varying vec3 wp;uniform float release;uniform vec4 press[12];\n'+s.vertexShader.replace('#include <project_vertex>',`
+    float l=distance(transformed.xz,press[0].xy)/max(.001,press[0].z);
+    transformed.y+=release*.13*(exp(-l*l*2.7)-.42*exp(-9.*pow(abs(l-1.),2.)));
+    #include <project_vertex>
+    wp=transformed;`)
+   s.fragmentShader='varying vec3 wp;uniform float t;uniform vec4 press[12];\n'+noise+weave+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 uvp=wp.xz;
+    float a=f(uvp*1.8-vec2(.036*t,0.)),b=f(uvp*6.+a);
+    vec2 q=uvp*.148+.019*vec2(a,b);
+    vec4 billow=texture2D(wool,q),fine=texture2D(wool,q*3.+.15*billow.a);
+    vec4 d=mix(billow,fine,.36);
     float sun=clamp(dot(reflectedLight.directDiffuse,vec3(.46,.45,.25)),0.,1.);
-    vec3 silk=mix(vec3(.12,.09,.221),vec3(.3,.34,.58),smoothstep(-.8,.14,h));
-    silk=mix(silk,vec3(.54,.77,.8),smoothstep(-.39,.31,h)*(.33+.57*a));
-    silk=mix(silk,vec3(.94,.794,.58),sun*.64*smoothstep(-.17,.3,h+.076+.095*sin(wp.x+wp.z*2.)));
-    silk+=vec3(.29,.26,.19)*smoothstep(.0,.24,h);
-    silk*=.425+.39*a+.27*b;
+    float key=.48*d.z+.47*d.w-.37*(d.x+d.y-1.)+.26*sun+.21*(b-.5)+.4*wp.y;
+    vec3 silk=mix(vec3(.108,.105,.246),vec3(.412,.53,.72),smoothstep(.08,.72,key));
+    silk=mix(silk,vec3(1.,.876,.69),smoothstep(.68,1.15,key));
     for(int i=0;i<12;i++){
       vec4 c=press[i];if(c.z<0.)break;float l=distance(wp.xz,c.xy)/c.z;
       silk*=1.-.73*exp(-1.35*l*l);
@@ -150,6 +136,58 @@ export function shore({stage,add,rnd},x0,x1,z0,width,feet=[],seed=18){
     #include <opaque_fragment>`)
  }
  const mesh=add(new T.Mesh(g,mat));mesh.receiveShadow=true
+ // Stagger the visible billows across the entire depth of the walking line.
+ const side=stage.cam.position.z>14,ctx={add,stage,rnd}
+ for(let i=0;i<(x1-x0)*(low?4:9);i++){
+   const x=x0+R()*(x1-x0),z=z0+(R()-.5)*width
+   if(!side && (x<-3||x>20||z>9.6))continue
+   const tracks=feet.some(([fx,fz,r])=>Math.hypot((x-fx)*.73,z-fz)<1.36*r)
+   if(tracks&&Math.abs(z)<.59&&x<0){R();R();R();R();R();continue}
+   const e=Math.abs((z-z0)*2/width),mid=Math.abs(z)<.68
+   const w=(.38+R()**2*2.7)*(mid?.59:1),h=w*(.29+R()*.22)
+   const top=(mid?.005:.062)+h*(mid?.12:.31)*R()+e*.12-(z>1.17&&side?.17:0)
+   const m=bank(ctx,x,top-h*.36,z,w,h,i%7,.09,.83+R()*.21)
+   m.rotation.y=side?0:-1.55
+   m.renderOrder=1012+Math.floor((side?z:-x)*2)
+   m.fade.value=.72+R()*.27
+ }
+ let toe,tufts=[]
+ for(const [index,[x,z,r,d,L]] of feet.entries()){
+   if(L>.3&&r<.59){
+     const print=add(new T.Mesh(new T.PlaneGeometry(3*r,2.14*r),new T.ShaderMaterial({
+       transparent:true,depthWrite:false,uniforms:{warm:{value:L}},
+       vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+       fragmentShader:`varying vec2 q;uniform float warm;void main(){
+         float d=length(q+vec2(.032*sin(5.*q.y),.056*sin(6.*q.x)));
+         float rim=exp(-98.*pow(abs(d-.54),2.)),hollow=exp(-6.*d*d);
+         vec3 c=mix(vec3(.123,.092,.183),vec3(.72,.29,.061),.63-.37*q.y);
+         c+=vec3(1.38,.83,.33)*rim*(.85+.49*q.y);
+         gl_FragColor=vec4(c,min(.93,warm*(rim*.67+.73*hollow)));
+       }`
+     })))
+     print.position.set(x,.094,z);print.rotation.x=-1.57;print.renderOrder=1064
+     if(!index)toe=print
+   }
+
+   for(let j=0;j<10;j++){
+    let a=j*.628,w=(.31+.64*R())*r
+    let m=bank(ctx,x+Math.cos(a)*r*.69,.032+.083*r*R(),z+Math.sin(a)*r*.69,w,w*.46,j%6,.09,.86)
+    m.rotation.y=side?0:-1.55;m.renderOrder=1057
+    m.hot.set(.5,.4,L*.53)
+    if(!index)tufts.push([m,m.position.clone()])
+   }
+ }
+ mesh.lift=(u)=>{
+   release.value=u
+   const pulse=4*u*(1-u),L=feet[0][4]*(1-u)*(1+1.23*pulse)
+   contacts[0].w=L
+   if(toe)toe.material.uniforms.warm.value=L
+   for(const [p,a] of tufts){
+    p.position.copy(a);p.position.y+=pulse*.18
+    p.position.x+=pulse*(a.x-feet[0][0])*.53
+    p.fade.value=1-u;p.hot.z=L*.59
+   }
+ }
  return mesh
 }
 export function blue(ctx){
@@ -163,6 +201,14 @@ export function blue(ctx){
  vec3 c=mix(vec3(.92,.73,.47),vec3(.192,.49,.59),smoothstep(-.116,.104,h));
  c=mix(c,vec3(.147,.318,.455),smoothstep(.05,.4,h));
  c=mix(c,vec3(.235,.285,.48),1.-smoothstep(-.36,-.122,h));
+ vec2 map=v.xz/max(.027,-v.y);
+ float river=abs(map.x-.55+sin(map.y*2.7)*.47+sin(map.y*4.)*.18+f(map*4.)*.42);
+ float field=n(floor(map*vec2(11.,5.)+1.6*f(map*2.))*.713);
+ float land=f(map*.75+.55*f(map*2.));
+ vec3 earth=mix(vec3(.053,.21,.21),vec3(.381,.67,.21),land);
+ earth*=.59+.42*f(map*7.)+.32*field;
+ earth=mix(vec3(.038,.293,.562)+.1*f(map*7.),earth,smoothstep(.38,.405,land)*smoothstep(.079,.111,river));
+ c=mix(c,earth,.78*(1.-smoothstep(-.127,-.044,v.y)));
  float w=f(p*vec2(5.,54.)+vec2(.1,f(7.*p))-.016*t);
  c+=vec3(.28,.24,.21)*smoothstep(.53,.87,w);
  gl_FragColor=vec4(c,1.);
