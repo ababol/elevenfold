@@ -24,3 +24,10 @@ html[data-title] #menu[data-mode=pause] .view[data-view=main]:has(.goal){inset:0
 @media(prefers-reduced-motion:reduce){.goal *,.goal .over::before,.goal .over::after{animation-duration:.01s!important;animation-delay:0s!important}}
 /* the opening shot: no buttons on the picture */
 html[data-film] #touch{opacity:0;pointer-events:none}
+/* the band's hall stands to the right of the goal (core/bandstand/), and above it on an upright screen */
+@media(min-aspect-ratio:6/5){
+  html[data-title] #menu[data-mode=pause] .view[data-view=main]:has(.goal){inset:0 56% 0 0;padding:24px 0 24px clamp(20px,3vw,60px)}
+  .goal h2{font-size:clamp(22px,2.5vw,44px)}.goal .road{width:min(38vw,640px)}.goal .over::before,.goal .over::after{width:clamp(30px,4vw,80px)}
+}
+@media(min-aspect-ratio:6/5) and (max-height:460px){.goal h2{font-size:20px}.goal .road{width:36vw}}
+@media(max-aspect-ratio:6/5){html[data-title] #menu[data-mode=pause] .view[data-view=main]:has(.goal){justify-content:flex-start;padding-top:calc(9vh + min(92vw,46vh*1.475)*.678 + 70px)}}
