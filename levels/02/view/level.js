@@ -46,7 +46,7 @@ export function createLevel(o) {
     },
     // Inside the castle you rise towards the open ceiling.
     leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
-    sky(n, L) { W.around(camera, n, clamp01((focus.x - X(WORLD.min)) / X(WORLD.max - WORLD.min))); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
+    sky(n, L) { W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START))); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt, pastimes) { W.wet(dt, focus.x, pastimes?.lines); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); }, // 'high' looks the same and costs twice as much

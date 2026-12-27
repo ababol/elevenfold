@@ -87,6 +87,17 @@ The story, approved by Arnaud on 27 December 2026: twelve musicians carried a sm
 
 The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of levels 1 to NN, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`.
 
+## The music hall
+
+Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and "it should not appear on ground floor level since there is no musician". So at the left end of levels 2 to 12 stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the levels before stands in it.
+
+- `LEVEL.hall: true` in `rules/level.js` says that a level has it. The road then begins 465 pixels further left, and `LEFT`, `YARD` and `WORLD.min` move along (`core/rules/hall.js`). Nothing else of the level moves. `START` is where the road began without it: what is counted from the start of the road, like the trees that saved games know by their place, is counted from there.
+- `hallPlayers()`: who stands in it. `hallNear()`: 0 to 1, how close you are to a hall that plays; 0 at night, under a red moon and while the boss is awake. No rule depends on them, so two players need not agree on it.
+- `core/view/hall.js` draws it: the petals open as you come near, a flame burns before everyone who is there, one lamp lights the stage in the dark. `hall3.seat(n)` is where musician n stands, in metres. `many()` in `core/view/models.js` leaves out plants that would grow through it.
+- The scenery of a level (`LAND.from` in its `view/world.js`) reaches 48 metres further left than before, always by whole steps of its loops, so that no tree or house of the old land looks different. The way in, where Sella comes from, stands at the new end.
+- Level 1 leaves its two files out (`without` in `level.json`).
+- Developer menu, Places: "Music hall".
+
 ## The saved game
 
 `core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.

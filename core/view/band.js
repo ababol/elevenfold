@@ -77,6 +77,8 @@ export async function bringBand({renderer, newPerson, loadBand}, levels) {
 export function createHallBand({actor, move, renderer, newPerson, loadBand}) {
   let all = null, busy = false, beat = 0, pace = 0; const keys = Array.from({length: 13}, (_, n) => ({n}));
   return {
+    /** where they are in the song, in beats: the petals of the hall breathe with it */
+    get beat() { return beat; },
     /** players: the levels whose musicians sit there. Called once everything the level itself needs has come */
     bring(players) { if (busy) return; busy = true; bringBand({renderer, newPerson, loadBand}, players).then(m => { all = m; }).catch(e => { console.warn('Band missing', e); setTimeout(() => { busy = false; }, 20000); }); },
     /** seat(n): {x, y, z, turn} in metres, plays: false while the band is silent */

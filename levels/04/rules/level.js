@@ -43,7 +43,7 @@ TUNE.boss = {
   unbolt: 1.85, hoist: 3, punchWarn: 1.05, punchLock: 0.32, punch: 0.75, sweepWarn: 1.2, sweep: 0.85, swingWarn: 1.25, swing: 1.9, breath: 3.9, clawGap: 0.55, fall: 4.65};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 4, id: 'mill', name: 'The Hanging Sawmill', boss: 'The Master of Tongs',
+const LEVEL = {number: 4, hall: true, id: 'mill', name: 'The Hanging Sawmill', boss: 'The Master of Tongs',
   red: {strong: 0}, // the red moon's wave: no strong ones, its elite and logs are enough (tests/games.js)
   elite: {name: 'The Sawhorn', model: true, like: 'hound', soldiers: 5, z: 1.7, hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. z: in front of the logs on the ropeway, which would hide it. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 3, 3],

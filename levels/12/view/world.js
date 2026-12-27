@@ -10,7 +10,7 @@ import {loadGlb} from './glb.js';
 import {LOOK} from './areas.js';
 import {FILES} from './art.js';
 
-export const LAND = {from: -44, to: 330, water: -0.62};
+export const LAND = {from: -92, to: 330, water: -0.62};
 export const NATURE = ['rock-a', 'rock-b'];
 export const SPOUTS = []; // no water falls into this canal
 export const CANAL = {from: 2.72, to: 9.72, water: -0.5, bed: -1.7};

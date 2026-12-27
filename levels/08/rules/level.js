@@ -47,7 +47,7 @@ TUNE.boss = {
   arrowHold: [12, 8, 6], sight: 400, topTime: 4, flinch: 0.3, wallShare: 0.25, losesYou: 6, waveSpeed: 285, waveReach: 560, rockGravity: 500, fireLife: 2.6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 8, id: 'trench', name: 'Bubble Trench', boss: 'The Old Nautilus',
+const LEVEL = {number: 8, hall: true, id: 'trench', name: 'Bubble Trench', boss: 'The Old Nautilus',
   red: {size: 1.2, strong: 0}, // the red moon's wave: this level's nights are the biggest already. With 1.4 the computer player (tests/games.js) lost 7 of 8 games in it
   elite: {name: 'The Crescent Hammerhead', model: true, like: 'crab', hw: 38, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [6, 6, 6], // a plain arrow takes 1, one out of a bubble 2 (it was 9: a third less life, Arnaud, 2026-12-24)

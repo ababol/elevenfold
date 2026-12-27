@@ -2,7 +2,7 @@
 // The rules and the picture (view/world.js) ask the same function, so feet, arrows and coins are where you see them.
 const RISE = 8.4, CAMP_END = [1080, 1480]; // how much higher the middle is, in pixels; the wide square of the camp and the merchant
 const PIECES = (() => {
-  const stops = [...new Set([-700, ...LINES, ...LEVEL.rings.map(g => g.x), ...CAMP_END, 5920 + 440])].sort((a, b) => a - b), out = [];
+  const stops = [...new Set([-1180, -700, ...LINES, ...LEVEL.rings.map(g => g.x), ...CAMP_END, 5920 + 440])].sort((a, b) => a - b), out = [];
   for (let i = 0; i < stops.length - 1; i++) { const a = stops[i], b = stops[i + 1], n = Math.max(1, Math.round((b - a) / 240)), camp = a >= CAMP_END[0] && b <= CAMP_END[1]; for (let k = 0; k < n; k++) out.push({a: a + (b - a) * k / n, b: a + (b - a) * (k + 1) / n, camp, line: LINES.findIndex(l => b <= l)}); }
   return out;
 })();

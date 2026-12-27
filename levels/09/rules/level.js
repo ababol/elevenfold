@@ -48,7 +48,7 @@ const FIGHT = {from: LINES[LAST] + 110, to: WORLD.max - 90}; // the hand never c
 const BRANCHES = [1420, 1540, 2790, 3060, 3440, 3640, 4070, 4600]; // trees whose branch hangs over the road: the bats' places. None within 140 px of a wall, or it can't be rebuilt
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 9, id: 'aurora', name: 'Aurora Works', boss: 'The Pruning Hand',
+const LEVEL = {number: 9, hall: true, id: 'aurora', name: 'Aurora Works', boss: 'The Pruning Hand',
   elite: {name: 'The Magnet Ape', model: true, like: 'anvil', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2], // 8, a third less than the 12 it had (Arnaud, 2026-12-24, every boss)
   way: 'Step through the clockwork gate', wake: 'Wake the Pruning Hand with the Eye', done: 'The great wheel turns freely again. The stairs lead up to the ninth floor.', leaving: ['You climbed to the next floor', 'The ninth floor of the castle is waiting'],
