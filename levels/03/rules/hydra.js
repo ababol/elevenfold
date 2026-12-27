@@ -2,7 +2,7 @@
 // THE RULE OF THE FIGHT, in Arnaud's words: "you have very short time to shoot all of them at the same time, but you need 3 arrows, otherwise head grows back", later with a longer timer, as he found it a bit hard. One arrow takes one head off. A head is back TUNE.boss.regrow seconds after it fell. Only when all three are off at the same time has the hydra lost one of its lives (LEVEL.hits).
 // Any head can be shot at any time. But every few seconds the three breathe in: then they hold still, and each lies in another direction of the bow. Part 1: all in a row in front of her. Part 2: in front, diagonally up, straight up. Part 3: left, right, straight up.
 // boss.heads: [{x, y, cut, stun}], the middle of each head in rules px; cut: seconds until it has grown back, 0 while it is there. The picture hangs the necks on these places (view/hydra.js).
-const GOLEM = {top: 104, half: 46, coreX: 0, aim: 60}, HYDRA = {head: 21, bite: 25, high: 128, mid: BOSS_HOME, gap: 200, back: [262, 215, 205]};
+const GOLEM = {top: 104, half: 60, coreX: 0, aim: 60}, HYDRA = {head: 21, trunk: 46, bite: 25, high: 128, mid: BOSS_HOME, gap: 200, back: [262, 215, 205]};  // half: the Eye on the last wall must still reach the sleeping hydra (BOSS_HOME - half), or nobody could wake it
 const HOMES = [[96, 60], [118, 112], [58, 148]], WIDE = [[-128, 74], [128, 82], [14, 176]]; // where the heads sway: in front of the body, and in the last part on both sides of it [how far, how high]
 const OPEN = [ // where they hold still while they breathe in, seen from her: [px in front of her, px above her feet]
   [[66, 21], [119, 21], [172, 21]],
@@ -24,16 +24,16 @@ function arrowMeetsBoss(a) {
   const b = boss; if (['fallen', 'roar', 'reel'].includes(b.mode)) return false; const fall = back => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.lift = null; a.fell = 0; a.vx = back * 95; a.vy = -120; };
   const h = b.heads.filter(h => !h.cut && Math.hypot(a.x - h.x, a.y - h.y) < HYDRA.head + (b.breathing ? 3 : 0)).sort((q, r) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(a.x - r.x, a.y - r.y))[0];
   if (h) { fall(Math.sign(p.x - h.x) || 1); cutHead(h); return true; } // the arrow comes back towards her
-  const x = a.x - b.x, up = b.y - a.y; if (b.breathing || a.age < 0.03 || up < 0 || up > GOLEM.top - 26 || Math.abs(x) > GOLEM.half * (1 - up / GOLEM.top * 0.5)) return false; // its trunk: nothing to win there
+  const x = a.x - b.x, up = b.y - a.y; if (b.breathing || a.age < 0.03 || up < 0 || up > GOLEM.top - 26 || Math.abs(x) > HYDRA.trunk * (1 - up / GOLEM.top * 0.5)) return false; // its trunk: nothing to win there
   fall(Math.sign(x) || 1); sfx.block(); return true;
 }
 function cutHead(h) {
   const b = boss, T = TUNE.boss; h.cut = h.long = T.regrow; h.stun = 0; b.cuts = (b.cuts || 0) + 1; sfx.kill(); hit(0.04, 4); burst(h.x, h.y, ['#bfe9ff', '#fff', '#8fe0b0'], 16, 170); burst(h.x, h.y, ['#7a5b3f', '#4f8f86', '#c98d45'], 12, 140);
   b.bites = b.bites.filter(q => q.h !== h.i || q.done); if (b.mode === 'sweep' && h.i === b.sweeper) { b.mode = 'idle'; b.t = T.gap[2]; b.swept = 0; }
   if (b.beam?.h === h.i) { b.beam = null; b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } // no mouth, no beam
-  if (b.heads.every(q => q.cut > 0)) allOff();
+  if (b.heads.every(q => q.cut > 0)) hitCore();
 }
-function allOff() {
+function hitCore() {
   const b = boss, T = TUNE.boss; b.hits++; b.flash = 0.35; b.breathing = false; b.shut = 1; b.swept = 0; b.bites = []; b.beam = null; sfx.caught(); hit(0.14, 9); burst(b.x, b.y - 80, ['#bfe9ff', '#fff', '#5fc8ff'], 34, 220); window.feel?.('core'); waves = []; rocks = []; quills = [];
   if (b.hits < LEVEL.hits[b.phase - 1]) { b.mode = 'reel'; b.t = T.reel; for (const h of b.heads) h.cut = h.long = T.reel; return; } // it staggers without a head, then all three grow together
   b.hits = 0; if (b.phase === 3) return bossFalls();
