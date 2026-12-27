@@ -11,7 +11,7 @@ if (require.main === module) (async () => {
   for (const size of ['1280x720','390x844','890x780']) {
     const [width,height] = size.split('x').map(Number);
     const p = await b.newPage({viewport:{width,height},deviceScaleFactor:1});
-    p.on('pageerror', e => { console.error('ERROR',e); process.exitCode = 1; }); await p.addInitScript(() => { window.KEEP = true; });
+    p.on('pageerror', e => { console.error('ERROR',e); process.exitCode = 1; }); await p.addInitScript(() => { window.KEEP = true; Object.defineProperty(navigator, 'getGamepads', {value: () => [], configurable: true, writable: true}); });
     await p.route('**/*', r => { const f = path.join(root, decodeURIComponent(new URL(r.request().url()).pathname)), g = f.endsWith(path.sep) ? path.join(f, 'index.html') : f; if (!g.startsWith(root) || !fs.existsSync(g)) return r.fulfill({status: 404, body: ''}); r.fulfill({path: g, contentType: types[path.extname(g)] || 'application/octet-stream'}); });
     await p.goto('http://s.test/?t=a1'); await p.waitForFunction('window.stage?.menu', null, {timeout: 90000});
     const quiet = () => p.evaluate(() => { const S = stage.screen, r = S.render; S.render = () => {}; for (let i = 0; i < 15; i++) draw(1 / 30); S.render = r; }); await quiet(); await p.keyboard.press('KeyX');
