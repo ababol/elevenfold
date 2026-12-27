@@ -5,8 +5,8 @@ function ease(a,b,t){
 }
 const beat = (a,b,c,t) => ease(a,b,t)-ease(b,c,t)
 export const clips = {
-  idle:{time:4,loop:true}, come:{time:1}, go:{time:.8}, fly:{time:1,loop:true},
-  point:{time:.5}, 'point-loop':{time:3,loop:true}, happy:{time:1.2}, warn:{time:1.6,loop:true}
+  idle:{time:4,loop:true}, come:{time:1}, go:{time:.8}, fly:{time:5,loop:true},
+  point:{time:.5}, 'point-loop':{time:4.6,loop:true}, happy:{time:2.1}, warn:{time:1.6,loop:true}
 }
 export const light = '#fff5bf'
 
@@ -25,93 +25,70 @@ export function pose(J,clip,t,o={}){
   let yaw = 0
   for(let root=body.parent;root;root=root.parent) yaw+=root.rotation.y
   const side = -sin(2*yaw)
-  const idle=clip==='idle', pointing=clip==='point-loop', warn=clip==='warn'
-  const f=clip==='fly' ? (o.speed ?? 1) : 0, wave=sin(TAU*t)*f, drag=sin(TAU*(t-.21))*f
-  const point=clip==='point', down=o.down ?? 0
-  const p=pointing ? 1 : point ? ease(.076,.426,t) : 0
-  const look=pointing ? 1 : point ? ease(0,.27,t) : 0
-  const shift=point ? ease(.016,.348,t) : p
-  const swing=point ? beat(.087,.281,.425,t) : 0
-  const cock=point ? beat(0,.08,.23,t) : 0
-  const glance=pointing ? ease(1.34,1.81,t)-ease(2.16,2.77,t) : 0
-  const joy=clip==='happy'
-  const jump=joy ? beat(.14,.525,1.086,t) : 0
-  const spring=joy ? beat(0,.146,.34,t) : 0
-  const cheer=joy ? beat(.235,.54,.99,t) : 0
-  const lag=joy ? beat(.31,.731,1.2,t) : 0
-  const w=warn ? sin(TAU*t/1.6) : 0
-  const alert=warn ? beat(.064,.239,.55,t)+.68*beat(.56,.71,1,t) : 0
-  const breath=idle ? sin(t*TAU/4) : pointing ? sin(t*TAU/3)*.51 : 0
+  const u=o.clock ?? t, down=o.down ?? 0
+  const p=o.point ?? (clip==='point-loop' ? 1 : clip==='point' ? ease(0,.5,t) : 0)
+  const warn=o.warn ?? (clip==='warn' ? 1 : 0)
+  const joy=o.happy ?? (clip==='happy' ? sin(Math.PI*t/clips.happy.time)**2 : 0)
+  const glance=p*(o.glance ?? beat(1.34,2,2.77,t))
+  const breath=sin(u*1.32-.38), drag=sin(u*1.32-.96)
   const come=clip==='come', go=clip==='go'
-  const unfold=come ? ease(.16,.762,t) : go ? 1-ease(.243,.682,t) : 1
-  const opened=come ? ease(.34,1,t) : go ? 1-ease(.16,.585,t) : 1
-  const bow=go ? beat(0,.21,.56,t) : 0
-  const settle=come ? beat(.461,.742,1,t) : 0
-  const tuck=1-opened
-  const tilt=.075*p-.69*f+.061*wave+.15*jump-.16*spring-(warn ? .31-.119*alert : 0)-.36*tuck-.16*bow
-  const turn=side*(.57+.095*p-.32*f)
-  body.rotation.set(0,turn,tilt,'YXZ')
-  body.position.set(-.363*shift-.354*f-.086*jump,
-    .041*breath+.031*wave+.201*jump-.073*spring+.052*alert-.041*p+.053*settle+(warn ? .035 : 0),0)
-  head.rotation.set(0,-side*(.793-.32*look+.32*glance-.47*f),
-    .047-.13*tilt-look*(.13+.55*down)*(1-.9*glance)+.36*f+.192*cheer-.2*spring
-    +.025*breath-.395*bow-.31*tuck+(warn ? .14+.16*alert : 0))
-  const blink=idle ? beat(2.26,2.345,2.48,t) : 0
-  const close=Math.max(blink,Math.min(1,cheer*1.35),tuck,bow)
+  const open=come ? t/clips.come.time : go ? 1-t/clips.go.time : 1
+  const unfold=ease(.16,.76,open), tuck=1-ease(.18,1,open)
+
+  // Project the road onto the shoulders so the loose ends keep trailing through a turn.
+  const turn=side*(.57+.095*p)
+  const along=cos(yaw+turn), across=sin(yaw+turn)
+  const glide=o.glide ?? (clip==='fly' ? (o.speed ?? 1)*side : 0)
+  const trail=o.trail ?? glide, f=glide*along, lag=trail*along, rise=o.rise ?? 0
+  const tilt=.06*p-.17*f+.07*joy-.18*warn-.25*tuck+.021*breath
+  body.rotation.set(.17*glide*across,turn,tilt,'YXZ')
+  body.position.set(-.17*p-.11*f,.016*breath-.024*p,0)
+  head.rotation.set(0,-side*(.79-.32*p+.32*glance-.08*warn),
+    .047-.26*tilt-(p-.9*glance)*(.13+.55*down)+.13*joy+.033*breath-.22*tuck+.12*warn)
+  const blink=beat(2.26,2.355,2.52,u%5.3)*(1-joy)
+  const close=Math.max(blink,joy,tuck)
   eyes.scale.y=1-.995*close
   J.lids.scale.setScalar(Math.max(.001,ease(.68,.94,close)))
-  J.expression.scale.setScalar(warn ? .001 : 1)
-  J.concern.scale.setScalar(warn ? 1 : .001)
-  J.browR.rotation.x=warn ? .29+.11*alert : -.068*glance
+  J.expression.scale.setScalar(Math.max(.001,1-warn))
+  J.concern.scale.setScalar(Math.max(.001,warn))
+  J.browR.rotation.x=.32*warn-.068*glance
   J.browL.rotation.x=-J.browR.rotation.x
-  knot.rotation.z=.092*breath+.24*f-.124*drag-.17*lag+.18*settle
-  mantle.rotation.z=-.109-.072*breath-.46*f+.129*drag+(warn ? 2.363+.057*w : 0)-.32*lag+.75*tuck
-  legR.rotation.z=.038-.15*f-.075*breath-.58*lag-.52*tuck
-  legL.rotation.z=-.069-.407*f+.06*breath+.21*lag+.39*tuck
-  free.rotation.z=-.38-.63*f+.054*breath+1.79*cheer+(warn ? 1.46+.085*w : 0)+1.4*tuck
-  if(warn) {
-    // Cup the lamp from below, with the turned hem above the glove.
-    mantle.rotation.z+=.305
-    mantle.rotation.y=-.086
-    mantle.scale.setScalar(.85)
-    free.rotation.y=.77
-    free.scale.x=1.23
-  }
+  knot.rotation.x=-.22*trail*across
+  knot.rotation.z=.09*drag+.22*lag-.09*joy+.1*rise
+  mantle.rotation.z=-.109-.09*drag-.38*lag+2.668*warn-.14*joy+.65*tuck+.12*rise
+  mantle.rotation.x=.38*trail*across
+  mantle.rotation.y=-.086*warn
+  mantle.scale.setScalar(1-.15*warn)
+  legR.rotation.z=.038-.24*lag-.075*drag-.16*joy-.42*tuck+.09*rise
+  legL.rotation.z=-.069-.41*lag+.06*drag+.12*joy+.32*tuck-.07*rise
+  legR.rotation.x=.24*trail*across
+  legL.rotation.x=.41*trail*across
+  free.rotation.z=-.38-.36*lag+.054*breath+1.64*joy+1.46*warn+1.2*tuck
+  free.rotation.y=.77*warn
+  free.scale.x=1+.23*warn
 
   // Aim along the line from fist to globe, including the offset of the hook.
   const steep=ease(.78,1.4,down)
-  const x=.429-.108*p+.055*steep*p-.085*swing-.108*f-(warn ? .168 : 0)
-  const y=-.09+.142*f+.106*cheer-.022*p+.089*steep*p+.012*breath-(warn ? .074 : 0)
-  const z=-.135-.064*p-(.088+.087*sin(yaw)**2)*(1-p)*(1-f)*(warn ? 0 : 1)
+  const x=.429-.108*p+.055*steep*p-.168*warn
+  const y=-.09+.06*f*(1-p)+.106*joy-.022*p+.089*steep*p+.012*breath-.074*warn
+  const z=-.135-.064*p-(.088+.087*sin(yaw)**2)*(1-p-warn)
   grip.position.set(x,y,z)
   const reach=Math.hypot(x,z+.135)
   arm.rotation.y=-Math.atan2(z+.135,x)
   arm.rotation.z=Math.atan2(y-.04,reach)
   arm.scale.x=Math.hypot(y-.04,reach)/.409
-  const slide=(.078+.068*steep)*p-.063*f-.184*jump-.099*swing-(warn ? .137 : 0)
+  const slide=(.078+.068*steep)*p-.1*joy-.137*warn
   wood.position.y=slide
-  grip.rotation.z=-.012+.021*breath*(1-p)+.12*cock-.46*cheer+
-    p*(-Math.atan2(.714+slide,.13)-down+.012-tilt)+f*(-.544+.058*wave)+(warn ? .12-.077*alert : 0)
+  grip.rotation.z=(-.012+.021*breath)*(1-p)-.36*joy+.12*warn+
+    p*(-Math.atan2(.714+slide,.13)-down-tilt)
 
   // The lamp bud is the first thing to open, and the last to disappear.
-  const size=Math.max(.001,unfold+.048*settle)
-  const lamp=come ? ease(0,.194,t) : go ? 1-ease(.633,.8,t) : 1
+  const size=Math.max(.001,unfold), lamp=Math.max(.001,ease(0,.194,open))
   body.scale.setScalar(size)
-  J.glass.scale.setScalar(Math.max(.001,lamp)/size)
-  J.lit.scale.setScalar(Math.max(.001,lamp))
-  if(come || go){
-    body.position.x+=.094*(1-unfold)
-    body.position.y+=.19*(1-unfold)
-  }
-}
-
-export const flight={
-  time:d=>.48+d*.073,
-  at(d,k){
-    const dip=beat(0,.107,.253,k), arc=beat(.135,.488,.939,k)
-    return {k:ease(.06,.983,k),up:Math.min(d*.1,.84)*(arc-.15*dip-.066*beat(.819,.924,1,k)),
-            lean:.106*dip-.097*beat(.12,.292,.63,k)+.128*beat(.64,.855,1,k)}
-  }
+  J.glass.scale.setScalar(lamp/size)
+  J.lit.scale.setScalar(lamp)
+  body.position.x+=.094*(1-unfold)
+  body.position.y+=.14*(1-unfold)
 }
 
 // One travelling thread with seed-like beads and one pool of light.

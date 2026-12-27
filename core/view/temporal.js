@@ -41,8 +41,8 @@ export function arrowMotion(root) {
     const source=o.material;
     if(!copies.has(source)){
       const m=source.clone();
-      m.onBeforeCompile=s=>trackSkin(s,shift);
-      m.customProgramCacheKey=()=> 'projectile';
+      m.onBeforeCompile=(s,r)=>{ source.onBeforeCompile(s,r); trackSkin(s,shift); };
+      m.customProgramCacheKey=()=> 'projectile:'+source.customProgramCacheKey();
       copies.set(source,m);
     }
     o.material=copies.get(source);

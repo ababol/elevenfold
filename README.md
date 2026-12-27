@@ -1,4 +1,4 @@
-# Elevenfold
+# ElevenFold
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 
@@ -58,7 +58,7 @@ A level says in `LEVEL.elite` what its own is like, with any number of `ELITE` c
 
 What `createLevel` in `view/level.js` may hand back is all optional: search `core/view/view.js` for `own3.` to see each one. Three that move things: `floor(x, y)` is how many metres the ground under somebody is moved up (a raft that is lifted), `depth(o, z)` is how far in front of the road Sella, a monster or a stuck arrow is drawn, `hour(n)` may change the light right after the sky has set it. `DYES` in `core/view/people.js` and `DYE` in `core/view/recruit-banners.js` give a job another colour (level 10: archers in saffron).
 
-What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind and in front of the road that the boss fills, `[-5.5, 2.5]` if not said). `view/world.js` may return `place`, a group that holds the town's buildings and the Eye, for a level whose land can move. `setDoor(level, {place})` in `view/gates.js` says where the gate's doors stand in the level's own walls. In `own.js`, `STEP` names the sound of a step.
+What `view/level.js` may export for the picture: `FAR_LAND` (phones: metres behind the road from which the far land is a sliding picture, 8 if not said), `BOSS_DEPTH` (the metres behind and in front of the road that the boss fills, `[-5.5, 2.5]` if not said). `view/world.js` may return `place`, a group that holds the town's buildings and the Eye, for a level whose land can move. `setDoor(level, {place})` in `view/gates.js` says where the gate's doors stand in the level's own walls. In `own.js`, `STEP` names the sound of a step.
 
 ## From level to level
 
@@ -69,9 +69,22 @@ What `view/level.js` may export for the picture: `BOSS_DEPTH` (the metres behind
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the level before".
 
+## The band
+
+The story, approved by Arnaud on 27 December 2026: twelve musicians carried a small flame, the gift to make things, to give it to everyone. The Keepers of the castle were afraid of that and locked them up, one on each level. Once a level's boss has fallen, its musician sits on the way to the gate in a cage of light. Come near, and the cage opens, their flame is lit and they play again. From then on the song of the menu plays with them.
+
+- `core/rules/band.js`: who plays what (`BAND`), and `mate`, the musician of this level. `window.band.joined()` lists the levels whose musicians are free, for the menu and the title. `core/view/band.js` draws the cage, the flame and the notes.
+- The army leaves the musician the road for `MATE.clear` seconds before it walks on through the gate (`core/rules/march.js`).
+- `LEVEL.mateAt()`: where they wait, for a level whose way to the gate is no ordinary road. Without it: `MATE.before` in front of the gate.
+- `LEVEL.traitor` (level 12 only): what the last one says, who let the Keepers in. No cage, and coming near is not enough. Whoever stops and gives them a flame (E) takes them along; whoever walks past goes up without them. There is no menu and no hint for this choice, and nothing outside the game may give it away.
+- The musicians are by Astra, picked by Arnaud on a page. A level's own is `levels/NN/people/mate.glb` with its motion in `levels/NN/view/mate.js` (`play(J, b, H)`: b counts beats; `locked(J, b, H)`: how they sit in the cage, and without it they hold still), and `export * as MATE from './mate.js'` in `view/level.js`. A level without one shows a wanderer. A private page holds 512 files, and level 1 is full.
+- Paradise in level 12 (`levels/12/view/page.js`): with the voice (Nerys) there is an empty page to the left of the stage. The eight directions of the arrow keys play eight notes that fit the song everywhere; with a finger or a mouse the notes are put on the page directly. The four bars you play there become the tune the band plays, in paradise and in the menu, kept as `elevenfold-tune` in the browser. With her, Nerys sings at the microphone; without her it stays empty and there is no page.
+
+The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of levels 1 to NN, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`.
+
 ## The saved game
 
-`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
+`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, level 3, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
 
 - It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
 - Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.
@@ -93,11 +106,18 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 A drawing order costs a phone more than the points it covers, so everything here saves orders. In the last part of level 1's boss fight there were about 725 a picture; now there are about 270. All of it runs only where `PHONE` is true; a computer draws as before.
 
 - `core/view/stickers.js`: small people, monsters and animals are drawn now and then into an album and stand in the world as pictures. A new kind of small figure joins through `SMALL` in `view.js`; one with an `update()` of its own needs nothing else, one that is posed from outside asks `cards.waits` and `cards.paid` as the monsters do.
-- `core/view/backdrop.js`: what lies more than `BEHIND` metres behind the road is drawn every 8th picture and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
+- `core/view/groundsheet.js` (level 1): the ground is painted once onto a sheet that goes round with the camera and is only looked up in the picture. Nothing in the ground's own GLSL may move with the time; what changes now and then (paving, seasons) belongs into `uniforms`.
+- `core/view/blades.js` (level 1's grass, level 2's wheat): every blade is lit once, as one point of a small picture, and its corners in the world only look up the finished colour. The number of corners in a picture, and how much each one carries, counts on an iPhone more than the points they cover.
+- `core/view/lean.js`: cheaper reflections, lamps and leaf shadows in all of three.js's surfaces.
+- `core/view/backdrop.js`: what lies more than 8 metres behind the road (`FAR_LAND` in `view/level.js`; near the boss `BEHIND`, 12 or more) is drawn anew every 12 pictures (8 at a steady 30), in four strips, and slides with the camera in between. The camera then sees no further than that line (`camera.far`), so whoever works with `camera.far` asks for it in every picture, after the camera has its place. A plant of a crowd (materials `solid()` and `leaves()`) is drawn whole, on the side the middle of its crown is on; everything else that reaches over the line is drawn in both, so keep big things clear of it. What the level knows better than the measuring says it with `userData.rear3` (always behind) or `userData.span3 = [from, to]` (a row of grass). A level whose last pass asks how far the far land is answers `flat()` with true meanwhile (level 6's woodblock print); `BACKDROP = false` in `level.js` does without. While a boss stands deeper than that line, the level answers `behind()` with a line behind its back (level 2's giant): a body the line cuts through is drawn twice, and its back moves in steps. Something in the far land that moves fast would move in steps: put it into `backdrop.stays` or nearer.
 - `core/view/own-lamps.js`: a level never adds a `PointLight`. With one lamp more every drawing program is made anew, and the picture stands still. It says `ownLamp(colour, metres)` and gets one of the lamps that always shine.
 - While the boss goes into its next part, the far land is drawn every 2nd picture, because the sky changes with it.
 - Mirror and shadows: every 4th picture each, never in the same one.
-- The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30, which lets a warm phone cool down. It tries 60 again after 15 s, and later each time it fails.
+- `quiet()` in `core/view/screen.js`: three.js sends some things to the graphics chip again and again although nothing changed (settings of pictures, colours, places of lamps, matrices). On phones those repeats are left out: a fifth of all orders. It remembers what it last sent, so nobody else may talk to the chip around it.
+- The hour of the day, the haze and the lamps (`light()` in `view.js`) move on in every 3rd picture, and a lamp that is out stands at the camera, because each change goes to about 20 drawing programs.
+- An arrow is one mesh and one line (`arrow.js`), not 14 meshes: a boss has a dozen of them in it.
+- The steps (`LIGHT` in `view.js`, `followPhone` in `main.js`): four at 60 pictures a second, then a steady 30 as the very last resort, because an iPhone with little to do slows itself down and then stays slow. It tries 60 again after 5 s, and later each time it fails.
+- The proof is a real phone: the game's address with `?speed` (`core/speedtest.js`), one screenshot after 3 minutes. `?speed=parts` shows what each part of a picture costs. The timings of a computer say nothing about it.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
 ## The icon on a phone's home screen
@@ -141,5 +161,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |
 | `node tests/cost.js build/01 name slow` (then `fights`: all three parts of the boss fight; `boss`: its last part, thing by thing) | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. 60 pictures a second need 16.7 ms, 30 need 33.3. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |
+| `node tests/fps/serve.js`, then `http://localhost:8461/NN/?fps` in Chrome and `FPS.all()` in its console | how smooth a level really is on this computer: title, opening shot, every scene, the changes of the boss and the ending, played at real speed; `FPS.table()` names what falls low, `build/fps/` keeps all numbers. Needs `node tools/build.js all --site` first. `tests/fps/run.js` does the same without a window, for several levels |
+| `node tests/late.js build/NN why=1` | which drawing programs are still made during play, scene by scene. Each one can stop the picture for up to a third of a second. On computers all of them are made during the title screen: a new model that is neither in the scene nor in a `crowd()` goes on the `WARM` list in `view.js`, a later body of a boss into `ahead()` of the level's own part |
 | `node tests/controls.js URL keys` (`pad`, `touch`, `sideways`, `simple`, `ipad`, `samsung`, `feel`) | keyboard, controller, phone and tablet work in this level; `TABLET=1` plays `simple` on a tablet |
 | `node tests/names.js build/01` | no name is used that nobody defines (level 1 has 32 known ones, all guarded) |

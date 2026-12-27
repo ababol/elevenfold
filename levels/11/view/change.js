@@ -1,5 +1,6 @@
 // The same four feet, poll and mask in two skeletons. Work in metres in
 // the stag's frame (+Z forward). The camera, ink and shadow see one pose.
+import {tooFar} from './nearest.js';
 import * as T from 'three';
 import {YAW} from './hunt-bow.js';
 
@@ -342,14 +343,25 @@ function copper(f,a) {
     }
     const at=name==='body'?1.67:name==='rump'?1.29:
       (name.startsWith('fore')?.24:0)+(name.endsWith('L')?.12:0)+(/Foot/.test(name)?.49:/Thigh/.test(name)?1:.73);
-    strips.push({offsets:Int32Array.from(offsets),at,last:0});
+    const light=name==='body' || name==='rump';
+    const cast=light ? (name==='body'?2.63:2.26) : 1.06+(/Thigh/.test(name)?.58:/Foot/.test(name)?0:.24)
+      +.11*name.startsWith('hind')+.08*name.endsWith('L');
+    strips.push({offsets:Int32Array.from(offsets),at,cast,light,last:0});
   }
   return t=>{
     for(const r of strips) {
-      const dye=ease(t,r.at,r.at+.64);
+      // Negative time is the last change. The hooves go bronze first,
+      // then the flanks take on the warm white of the passage.
+      const dye=t<0 ? -ease(-t,r.cast,r.cast+(r.light?.89:.5)) : ease(t,r.at,r.at+.64);
       if(r.last===dye) continue;
       r.last=dye;
       for(const i of r.offsets) {
+        if(dye<0) {
+          color.array[i]=mix(home[i],r.light?3.6:.83,-dye);
+          color.array[i+1]=mix(home[i+1],r.light?2.54:.32,-dye);
+          color.array[i+2]=mix(home[i+2],r.light?1.26:.046,-dye);
+          continue;
+        }
         color.array[i]=home[i]*(1-.55*dye);
         color.array[i+1]=home[i+1]*(1-.90*dye);
         color.array[i+2]=home[i+2]*(1-.94*dye);
@@ -457,9 +469,9 @@ function bowPose(bow,b) {
 
 export function makeChange(forms) {
   let clipHer,clipStag,dye,band,stagHit,bowed,spring,proud,wear;
-  let her,stag,a,s,A,S,hit,low,idle,open,active=0;
+  let her,stag,a,s,A,S,hit,low,idle,open,ending,active=0;
   const base=M(), unit=M();
-  function prepare(f) {
+  function prepare(f,palace) {
     if (her) return;
     her=f; stag=forms.made.stag;
     wear=.55*(LEVEL.hits[0]+LEVEL.hits[1])/LEVEL.hits.reduce((a,b)=>a+b,0);
@@ -471,6 +483,7 @@ export function makeChange(forms) {
     low=sample(her,'kneel',.81);
     spring=sample(her,'grow',0,true);
     proud=sample(her,'roam',0,true);
+    ending=lastHunt(forms,her,a,A,hit,proud,sample(her,'open',1,true),clipHer,dye,stitch(f,A,palace.top));
     stagHit=bank(stag);
     bowed=sample(stag,'open',1);
     idle=sample(stag,'idle',0);
@@ -478,6 +491,7 @@ export function makeChange(forms) {
   }
   function clear(b) {
     if (!active) return;
+    if(active===4) ending.reset();
     clipHer(true); clipStag(true); dye(0); band.value=0;
     for (const n of a.list) n.o.matrixAutoUpdate=true;
     for (const n of s.list) n.o.matrixAutoUpdate=true;
@@ -589,5 +603,458 @@ export function makeChange(forms) {
     for(const n of a.list) { n.p.applyQuaternion(q); n.r.premultiply(q); }
     write(a); write(s); dye(t); band.value=t; clipHer(); clipStag();
   }
-  return {prepare,clear,pose,bowPose};
+  function finish(b,palace,near) {
+    // A completed save needs the open gate alone. It never has to
+    // manufacture an impact pose or run the movement backwards.
+    if(palace.t>=3.96) {
+      clear(b);
+      her.root.visible=false;
+      return;
+    }
+    if(active && active!==4) clear(b);
+    if(active!==4) ending.strike(b);
+    active=4;
+    ending.draw(b,palace,near);
+  }
+  function finishBow(bow) { return ending.bend(bow); }
+  return {prepare,clear,pose,bowPose,finish,finishBow};
+}
+
+// Split the bronze by connected ornament, so a shaft, cornice or scroll
+// never tears in two. All pivots below are in the gate's bind space.
+function hinges(model) {
+  const {joints}=model;
+  if (joints.some(j=>j.name==='post0')) return;
+  const g=model.solid[0], {position:p,skinIndex:skin}=g.attributes;
+  const body=joints.findIndex(j=>j.name==='body');
+  const first=joints.length;
+  function socket(name,x,y,z) { joints.push({name,parent:'body',at:[x,y,z],world:[x,y,z]}); }
+  for(let i=0;i<4;i++) socket('post'+i,i<2?-1.61:1.61,0,i%2?2.41:-2.41);
+  socket('arch',0,5.75,0); socket('roof',0,6,0); socket('crown',0,6.45,0);
+  socket('passage',1.85,3,0); socket('lamp',0,7.88,0);
+  const links=Int32Array.from({length:p.count},(_,i)=>i);
+  function find(i) {
+    while(links[i]!==i) i=links[i]=links[links[i]];
+    return i;
+  }
+  for(let i=0;i<g.index.count;i+=3) {
+    const j=find(g.index.getX(i));
+    links[find(g.index.getX(i+1))]=j;
+    links[find(g.index.getX(i+2))]=j;
+  }
+  const boxes=[], top=model.roofParts=new Int8Array(p.count).fill(-1);
+  for(let i=0;i<p.count;i++) {
+    const j=find(i);
+    (boxes[j] ||= new T.Box3()).expandByPoint(v.fromBufferAttribute(p,i));
+  }
+  for(let i=0;i<p.count;i++) {
+    const j=skin.getX(i);
+    if(j!==body && joints[j].parent!=='body') continue;
+    if(joints[j].name.startsWith('door')) continue;
+    const box=boxes[find(i)];
+    const {x,y,z}=box.getCenter(v);
+    const key=x>1.5 && Math.abs(z)<2 && y<4.4 ? 7 :
+      y>7.7 && Math.abs(z)<.5 ? 8 : y>6.48 ? 6 : y>5.86 ? 5 :
+      y>4.65 || box.max.x-box.min.x>2.5 || box.max.z-box.min.z>2.5 ? 4 :
+      (x>0?2:0)+(z>0?1:0);
+    // Keep the glowing glass on its original lamp joint. Only the
+    // bronze cap and uprights of its frame belong to the mask.
+    const frame=key===8 && (box.max.y>8.15 || box.min.y<7.7);
+    if(key===6 || frame) {
+      top[i]=z>2 && Math.abs(x)>1 ? (x<0?2:3) : box.min.y>7.5 ? 1 : 0;
+    }
+    skin.setX(i,first+(frame?6:key));
+  }
+  skin.needsUpdate=true;
+}
+
+export function royalGate(model,figure,halo,scene) {
+  hinges(model);
+  const f=figure('way-out'), J=f.J, light=halo('#ffd98a',7);
+  const posts=[J.post0,J.post1,J.post2,J.post3], doors=[J.doorL,J.doorR];
+  light.position.set(1,2.4,0); f.root.add(light); scene.add(f.root);
+  f.root.visible=false;
+  const out={show,t:0,x:0,turn:Q(),top:canopy(f,model.roofParts)};
+  function show(g,b,seen) {
+    f.root.visible=!!seen;
+    if(!g) { out.top.fold(0); return; }
+    const t=out.t=g.open || !b.crumble ? 4.65 : b.long-b.crumble;
+    const yaw=.43*(1-ease(t,3.38,4.62));
+    out.turn.setFromAxisAngle(up,yaw);
+    out.x=(g.x-b.x)*.05+2.4;
+    f.root.position.set(g.x*.05+2.4,0,0);
+    f.root.quaternion.copy(out.turn);
+    f.root.visible=seen && t>1.13;
+    for(let i=0;i<4;i++) {
+      const k=t-.106*(b.face<0?i:3-i), n=posts[i];
+      const width=ease(k,1.13,1.98);
+      n.scale.set(width,ease(k,1.13,2.48),width);
+    }
+    const arch=ease(t,2.08,3.02), roof=ease(t,2.5,3.42);
+    J.arch.scale.setScalar(arch);
+    J.roof.scale.set(roof,ease(t,2.84,3.6),roof);
+    out.top.fold(t);
+    const open=ease(t,3.91,4.62);
+    for(let i=0;i<2;i++) {
+      const n=doors[i], k=t-.13*i, fall=ease(k,1.93,3.04);
+      n.position.y=4.18*(1-fall);
+      n.position.z=(i?-1:1)*mix(.25,2.08,fall);
+      n.position.x=-2.26*fall;
+      n.rotation.y=(i?-1:1)*(1.45*open+.67*(1-fall));
+      n.scale.set(ease(k,1.93,2.68),fall,ease(k,1.96,2.84));
+    }
+    const white=ease(t,3.02,3.94);
+    J.passage.scale.set(white,ease(t,3.02,3.68),white);
+    J.lamp.scale.setScalar(ease(t,3.69,4.05));
+    light.visible=t>3.74; light.scale.setScalar(8*ease(t,3.74,4.56));
+  }
+  return out;
+}
+
+// One bend per bay of the great bow. The upper return traces the lintel,
+// the buried return comes round the sill. Both end inside the far post.
+const upper=[[-1.7,4.5],[-1.72,5.55],[-1.15,6.12],[-.45,6.27],[.4,6.27],[1.22,6.12],[1.7,5.58],[1.7,4.85],[1.7,4.24]];
+const lower=[[-1.7,4.5],[-1.7,3.22],[-1.7,1.8],[-1.68,.54],[-1.12,.15],[0,.12],[1.15,.15],[1.68,.54],[1.7,1.38]];
+function gild(f,time) {
+  const m=f.mesh.material, before=m.onBeforeCompile;
+  m.customProgramCacheKey=()=> 'hunt-filigree';
+  m.onBeforeCompile=(shader,r)=>{
+    before.call(m,shader,r);
+    shader.uniforms.uWeave=time;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+      uniform float uWeave;`).replace('#include <color_vertex>',`#include <color_vertex>
+      if(uWeave>0.) {
+        float k = smoothstep(0.,.78,uWeave-1.53-.042*(position.x+12.48));
+        vColor.rgb=mix(vColor.rgb,vec3(.88,.4,.046)*(.58+min(1.,vColor.r*3.)),k);
+      }`);
+  };
+}
+function lastHunt(forms,her,a,A,hit,proud,sunk,clip,dye,drape) {
+  const garden=forms.garden, time={value:0}, base=M().makeRotationY(-YAW);
+  const old=garden.limbs.map(f=>bank(f)), rest=garden.limbs.map(f=>bank(f));
+  const rows=garden.limbs.map((f,i)=>{
+    gild(f,time);
+    f.root.updateMatrix(); f.root.parent.updateMatrix();
+    return {f, inv:M().multiplyMatrices(f.root.parent.matrix,f.root.matrix).invert(),
+      links:bays.map(name=>rest[i].by[name]), arc:i?lower:upper};
+  });
+  const ends=[V(),V()], middle=V(), tip=V(), goal=V(), cursor=V(), rot=Q(), tilt=Q();
+  const face=[A.head,A.mask], tail=[A.tail1,A.tail2,A.tail3,A.tail4];
+  const exposed={mode:'open',garden:true,t:1,length:3,face:-1,seed:.3};
+  let portal,side,slack,facing;
+  function strike(b) {
+    const live=her.s.garden && her.s.mode==='open' && garden.out;
+    facing=live ? her.root.scale.x : -b.face;
+    side=Math.sign(facing) || -b.face;
+    if(!live) {
+      blend(her,sunk,sunk,0);
+      garden.out=garden.motion.reset(exposed);
+    }
+    read(her,hit);
+    for(let i=0;i<2;i++) {
+      read(rows[i].f,old[i]); ends[i].copy(garden.out.ties[i]);
+    }
+    slack=garden.out.sag; middle.copy(garden.out.string);
+  }
+  function reset() {
+    drape(0);
+    time.value=0;
+    for(const row of rows) for(const n of row.links) n.o.matrixAutoUpdate=true;
+  }
+  // Gate coordinates to mirrored archer space. The door threshold is
+  // on the hit mark, with the royal pavilion extending down the ride.
+  function point(out,x,y,z) {
+    out.set(x,y,z).applyQuaternion(portal.turn);
+    out.x=(out.x+portal.x)*side;
+    return out;
+  }
+  function tuck(n,x,y,z,k,from,to) {
+    n.p.lerp(point(goal,x,y,z),ease(k,from,to));
+    size(n,1-ease(k,mix(from,to,.34),to));
+  }
+  function draw(b,palace,near) {
+    portal=palace;
+    const t=time.value=palace.t;
+    her.root.visible=near;
+    if(!her.root.visible) return;
+    her.root.position.set(b.x*.05,0,0);
+    forms.side=her.root.scale.x=mix(facing,side,ease(t,0,.62));
+    her.root.rotation.y=0; her.rig.rotation.y=-YAW;
+    her.flash.w=b.flash>0?.5:0;
+    her.shine=her.shines.value=hit.shine*(1-ease(t,0,.43));
+    her.glow.visible=her.shine>.01; her.glow.scale.setScalar(5*her.shine);
+    her.hurt.value=hit.hurt*(1-ease(t,.27,1.33));
+    const stand=ease(t,.08,1.12);
+    blend(her,hit,proud,stand);
+    her.J.body.position.y+=.36*pulse(t,.32,1.08,1.82);
+    her.J.head.rotation.x-=.28*pulse(t,.42,1.15,2.1);
+    her.J.arrow.visible=her.J.bow.visible=her.J.plate0.visible=her.J.plate1.visible=false;
+    resolve(a,base);
+    // Transfer her weight over the threshold before her legs set.
+    const stride=side*portal.x*ease(t,.47,1.81);
+    for(const n of a.list) n.p.x+=stride;
+    for(let i=0;i<4;i++) {
+      const h=A[legs[i]], post=(i+2)%4;
+      const k=t-.106*(side>0?post:3-post);
+      const x=(i<2?1:-1)*side*1.61, z=i%2?2.41:-2.41;
+      const step=ease(k,.52,1.42);
+      h.foot.p.lerp(point(goal,x,.27,z),step);
+      h.foot.p.y+=.48*pulse(k,.52,.99,1.42);
+      h.shin.p.lerp(point(goal,x,h.hock?3:2.63,z),ease(k,.66,1.74));
+      if(h.hock) h.hock.p.lerp(point(goal,x,1.45,z),ease(k,.64,1.57));
+      h.p.lerp(point(goal,x,4.72,z),ease(k,.89,2.03));
+      align(h,h.p,h.shin.p,h.shin.o.position,1);
+      h.s.x=h.s.z=1-.46*ease(k,1.09,1.89);
+      const next=h.hock || h.foot;
+      align(h.shin,h.shin.p,next.p,next.o.position,1);
+      if(h.hock) align(h.hock,h.hock.p,h.foot.p,h.foot.o.position,1);
+      size(h.foot,1-ease(k,1.24,1.78));
+      if(h.hock) size(h.hock,1-ease(k,1.39,1.94));
+      size(h.shin,1-ease(k,1.49,2.21)); size(h,1-ease(k,1.78,2.44));
+    }
+    for(let i=0;i<4;i++) tuck(tail[i],1.61*side,3.9-i*.78,2.41,t+.12*i,1.17,2.33);
+    for(let i=0;i<A.arms.length;i++) tuck(A.arms[i],-1.65*side,4.76,i<4?2.41:-2.41,t-.06*(i%4),1.01,2.49);
+    for(const n of A.skirts) {
+      const left=n.o.name.startsWith('skirtL');
+      const k=t-(left?0:.13);
+      n.p.lerp(point(goal,-2.26,4.67,left?1:-1),ease(k,1.22,2.71));
+      hinge(n,-1.12*ease(k,1.4,2.36));
+      size(n,1-ease(k,2.24,3.06));
+    }
+    tuck(A.rump,1.85,3.15,.25,t,1.53,3.16);
+    A.body.p.lerp(point(goal,1.85,3,0),ease(t,1.94,3.58));
+    A.body.r.slerp(identity,ease(t,2.26,3.43));
+    A.body.s.y*=1+.59*pulse(t,2.46,3.36,3.96);
+    size(A.body,1-ease(t,3.29,3.87));
+    tuck(A.torso,0,5.81,0,t,1.61,3.26);
+    tuck(A.neck,0,7.24,0,t,1.56,3.32);
+    for(const n of A.train) {
+      const k=t+.055*n.order;
+      const gather=ease(k,1.87,3.36);
+      n.p.lerp(point(goal,(n.order-1)*.52*side,7.77-(n.order-1)*.49,.6*n.order),gather);
+    }
+    const upright=ease(t,2.04,2.74);
+    for(const n of face) {
+      const mask=n===A.mask;
+      const height=mask ? mix(7.92,8.05,upright) : mix(7.39,7.58,upright);
+      n.p.lerp(point(goal,0,height,mask ? .72*upright : 0),ease(t,1.35,3.39-.52*upright));
+      n.p.y+=1.01*pulse(t,1.04,2.31,3.43-.28*upright);
+      n.r.slerp(identity,ease(t,1.41,3.12-.34*upright));
+    }
+    drape(t,portal,side);
+    tilt.setFromAxisAngle(up,YAW);
+    for(const n of a.list) { n.p.applyQuaternion(tilt); n.r.premultiply(tilt); }
+    write(a); clip(); dye(-t);
+  }
+  function bend(bow) {
+    const t=portal.t, stand=ease(t,.08,1.12);
+    const o=bow.motion.reset(bowRest);
+    for(let i=0;i<2;i++) {
+      const row=rows[i], f=row.f;
+      read(f,rest[i]);
+      blend(f,old[i],rest[i],stand);
+      o.ties[i].lerp(ends[i],1-stand);
+      if(t<.89) {
+        for(const n of row.links) n.o.matrixAutoUpdate=true;
+        continue;
+      }
+      const arc=row.arc;
+      rot.identity();
+      point(tip,arc[0][0]*side,arc[0][1],2.41).applyMatrix4(row.inv);
+      for(let j=0;j<8;j++) {
+        const node=row.links[j].o, k=t-.034*j;
+        const u=ease(k,.89,2.57);
+        if(!j) {
+          cursor.copy(node.position);
+          cursor.add(v.set(side*portal.x*ease(t,.89,1.81),0,0).applyQuaternion(q.copy(f.root.quaternion).invert()).divide(f.root.scale));
+          cursor.lerp(tip,u);
+        }
+        point(goal,arc[j+1][0]*side,arc[j+1][1],2.41).applyMatrix4(row.inv);
+        d.subVectors(goal,tip); tip.copy(goal);
+        const length=d.length()/3.2;
+        rot.multiply(node.quaternion);
+        // Turn towards the road first, then curl the tips down. This
+        // selects the inward arc even for a tip turning through 180°.
+        q.setFromAxisAngle(v.set(0,0,1),i?PI/2:-PI/2);
+        tilt.copy(rot).slerp(q,pulse(k,.89,1.83,2.57)*.57);
+        q.setFromUnitVectors(axis,d.normalize());
+        tilt.slerp(q,u);
+        const fold=ease(t+.055*j,2.39,3.54);
+        const thin=max(.0001,mix(1,.48,u)*(1-fold));
+        const span=mix(1,length,u), mat=row.links[j].mat;
+        // Pinch the last line of each shrinking strip into its gold
+        // fitting. A long zero-width strip can still leave an ink line.
+        const along=span*max(.0001,1-ease(fold,.68,1));
+        mat.compose(cursor,tilt,v.set(along,thin,thin));
+        node.matrixAutoUpdate=false;
+        if(!j) node.matrix.copy(mat);
+        else node.matrix.multiplyMatrices(inv.copy(row.links[j-1].mat).invert(),mat);
+        node.matrixWorldNeedsUpdate=true;
+        cursor.add(v.set(3.2*span,0,0).applyQuaternion(tilt));
+      }
+    }
+    o.string.lerp(middle,1-stand); o.sag=mix(slack,o.sag,stand);
+    o.wine=1-ease(t,.13,.73);
+    return o;
+  }
+  return {strike,draw,bend,reset};
+}
+
+// The pavilion has a hipped roof, a lantern and two bronze figures on
+// the front eave. Store its actual surface before bending any of it.
+function canopy(f,kind) {
+  const g=f.mesh.geometry, {position:p,color:c}=g.attributes;
+  const roof=[], surfaces=[[],[],[],[]];
+  for(let i=0;i<p.count;i++) {
+    const type=kind[i];
+    if(type<0) continue;
+    const pos=V().fromBufferAttribute(p,i), rgb=V().fromBufferAttribute(c,i);
+    const {x,y}=pos;
+    const u=min(1,max(0,(7.58-y)/1.42));
+    const at=type>1 ? 3.03+.13*min(1,(8.4-y)/2) : type===1 ? 3.02 : 2.26+.29*u;
+    const start=type>1 ? V().set(x<0?-1.84:1.47,8.64,.72)
+      : type===1 ? V().set(0,7.77,0) : V().set(0,6.16,0);
+    roof.push({i,pos,rgb,type,at,u,start});
+  }
+  for(let j=0;j<g.index.count;j+=3) {
+    const i=g.index.getX(j), k=kind[i];
+    if(k<0) continue;
+    const b=g.index.getX(j+1), h=g.index.getX(j+2);
+    surfaces[k].push({tri:new T.Triangle(V().fromBufferAttribute(p,i),V().fromBufferAttribute(p,b),V().fromBufferAttribute(p,h)),
+      r:V().fromBufferAttribute(c,i),s:V().fromBufferAttribute(c,b),t:V().fromBufferAttribute(c,h)});
+  }
+  let last=-1;
+  function fold(t) {
+    if(t===last) return;
+    if(t<2.26 || t>=3.82) {
+      if(last>=2.26 && last<3.82) {
+        for(const a of roof) { a.pos.toArray(p.array,3*a.i); a.rgb.toArray(c.array,3*a.i); }
+        p.needsUpdate=c.needsUpdate=true;
+      }
+      f.J.crown.scale.setScalar(t>=3.82?1:0);
+    } else {
+      f.J.crown.scale.setScalar(1);
+      for(const a of roof) {
+        const k=ease(t,a.at,a.at+(a.type ? .59 : .54));
+        v.lerpVectors(a.start,a.pos,k);
+        if(a.type>1) v.y+=.14*pulse(t,3.18,3.51,3.82);
+        v.toArray(p.array,3*a.i);
+        const turn=a.type ? ease(t,3.32,3.77) : harden(t,a.u);
+        if(a.type) v.set(1.7,.78,.08);
+        else v.set(.88,.01,.038);
+        v.lerp(a.rgb,turn).toArray(c.array,3*a.i);
+      }
+      p.needsUpdate=c.needsUpdate=true;
+    }
+    last=t;
+  }
+  return {surfaces,fold};
+}
+
+function harden(t,u) { return ease(t,2.92+.52*u,3.21+.52*u); }
+
+// Project each section onto the bronze at load time. The three cords
+// of velvet each have four strands, with four overlapping links per
+// strand. Their longitudinal coordinate runs from the ridge to the hem.
+function stitch(f,A,top) {
+  const {position:p,color:c,skinIndex}=f.mesh.geometry.attributes;
+  const pieces=[], mat=M(), sample=V(), bary=V(), gold=V().set(2.6,1.34,.09);
+  const sockets=f.joints.map(j=>j.name.startsWith('mesh_')?j.parent:j.name);
+  // Only the six long branches go out to the corners. The ears and
+  // velvet hood are separate islands even where they meet the brow.
+  const twigs=new Set(), links=new Map(), idx=f.mesh.geometry.index;
+  const counts=new Uint32Array(sockets.length);
+  for(let i=0;i<p.count;i++) counts[skinIndex.getX(i)]++;
+  function root(i) {
+    while(links.has(i)) i=links.get(i);
+    return i;
+  }
+  for(let i=0;i<idx.count;i+=3) {
+    if(sockets[skinIndex.getX(idx.getX(i))]!=='head') continue;
+    const a=root(idx.getX(i)), b=root(idx.getX(i+1)), d=root(idx.getX(i+2));
+    if(a!==b) links.set(b,a);
+    if(a!==d) links.set(d,a);
+  }
+  for(let i=0;i<p.count;i++) {
+    if(sockets[skinIndex.getX(i)]==='head' && Math.abs(p.getX(i))>.96) twigs.add(root(i));
+  }
+  for(const n of [...A.train,A.head,A.mask]) {
+    const name=n.o.name, cloth=name.startsWith('hair');
+    const bind=V().fromArray(f.joints.find(j=>j.name===name).world), points=[];
+    const count=cloth ? sockets.reduce((sum,key,j)=>sum+(key===name?counts[j]:0),0)/4 : 0;
+    for(let i=0;i<p.count;i++) {
+      if(sockets[skinIndex.getX(i)]!==name) continue;
+      const pos=V().fromBufferAttribute(p,i), rgb=V().fromBufferAttribute(c,i);
+      const {x,y,z}=v.subVectors(pos,bind);
+      const tine=n===A.head && twigs.has(root(i));
+      const type=cloth ? 0 : tine ? (x<0?2:3) : 1;
+      const u=cloth ? min(1,max(0,(n.order-1-z/1.53)/4)) : min(1,max(0,(.59-z)/1.55));
+      const guide=V();
+      if(cloth) {
+        const strand=Math.floor(points.length/count), half=(strand<2?1:-1);
+        const lane=name.charCodeAt(4)-65;
+        const across=(x-(.45-.30*strand))*.66;
+        const angle=(lane*2+strand%2+.5)*PI/6+across;
+        const r=.29+1.98*u;
+        guide.set(half*r*Math.sin(angle),7.6-1.42*(2*u-u*u)+y*.14,r*1.17*Math.cos(angle));
+      } else if(tine) {
+        guide.set(Math.sign(x)*(1.56+.3*(x*x-1)),6.39+1.92*u,2.42+.18*(y-1));
+      } else guide.set(x*.63,7.95+.49*y,.31+.19*z);
+      let nearest=Infinity;
+      const end=V(), tone=V();
+      for(const face of top.surfaces[type]) {
+        if(tooFar(face.tri,guide,nearest)) continue;
+        face.tri.closestPointToPoint(guide,sample);
+        const dist=sample.distanceToSquared(guide);
+        if(dist>=nearest || !face.tri.getBarycoord(sample,bary)) continue;
+        nearest=dist;
+        end.copy(sample);
+        tone.copy(face.r).multiplyScalar(bary.x).addScaledVector(face.s,bary.y).addScaledVector(face.t,bary.z);
+      }
+      // Fan the two branches in the plane of the face before they
+      // turn down to the near corners of the angled pavilion.
+      if(tine) guide.set(x*.92+(x<0?-1.65:1.13)*u,
+        7.97+Math.sin(PI*u)*.56+.64*(y-.66*u),.62+.24*u+.19*x*x);
+      const at=cloth ? 2.05+.39*u : tine ? 2.53+.12*(1-u) : 3.11-.09*y;
+      points.push({i,pos,rgb,guide,end,tone,at,u,tine});
+    }
+    pieces.push({n,points,bind,cloth});
+  }
+  // Only the paired positions and colours are needed after loading.
+  top.surfaces=null;
+  let dirty=false, last=0;
+  return (t,gate,side)=>{
+    const prior=last;
+    last=t;
+    if(t<=2.05 || t>=3.81) {
+      if(t>=3.81) for(const b of pieces) b.n.o.visible=false;
+      if(!dirty) return;
+      for(const b of pieces) for(const a of b.points) {
+        a.pos.toArray(p.array,3*a.i); a.rgb.toArray(c.array,3*a.i);
+      }
+      dirty=false;
+    } else {
+      for(const b of pieces) {
+        const n=b.n;
+        // Go back through the live joint to bind space, so the ink
+        // and the canal reflection use the very same folded surface.
+        mat.compose(n.p,n.r,n.s).invert();
+        for(const a of b.points) {
+          if(t<=a.at && prior<=a.at) continue;
+          const k=ease(t,a.at,a.at+(b.cloth ? .74 : .63));
+          const set=b.cloth ? harden(t,a.u) : a.tine ? ease(t,3.18+.21*(1-a.u),3.76) : ease(t,3.33,3.77);
+          v.lerpVectors(a.guide,a.end,set);
+          if(b.cloth) v.y+=.23*(1-set)+.28*pulse(t,a.at,a.at+.41,a.at+.9);
+          v.applyQuaternion(gate.turn);
+          v.x=(v.x+gate.x)*side;
+          v.applyMatrix4(mat).add(b.bind).lerp(a.pos,1-k).toArray(p.array,3*a.i);
+          v.copy(a.rgb);
+          if(a.tine) v.lerp(gold,k);
+          v.lerp(a.tone,set).toArray(c.array,3*a.i);
+        }
+      }
+      dirty=true;
+    }
+    p.needsUpdate=c.needsUpdate=true;
+  };
 }

@@ -17,6 +17,7 @@ import {poseLantern, poseInk} from './shape-motion.js';
 import {makeBirds, wetZ} from './bird.js';
 import {woodblock} from './print.js';
 import {openTitle as title} from './title-boat.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {BUILT} from './houses.js';
 
 export const first = () => Promise.all([loadLand(), loadHouses()]);
@@ -38,7 +39,7 @@ export function createLevel(o) {
   tonePlain(); const {scene, camera, screen, W, focus, still, crowd, halo, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o, V = new T.Vector3(), Cc = new T.Color(), soft = halo('#fff', 1).material.map;
   const sparks = W.sparks, birds = birds3 = makeBirds(scene, {sparks, canal: W.canal}), print = woodblock(screen), list = all => all.filter(q => seen(q.x)); let count = 0, dark = 0, vane = null;
   /* ---------- the Long Whisker ---------- */
-  let whisker = null, arm = null, lantern = null, ink = null, ready = false, red = 0, out = null; const MID = {2: 2.45, 3: 2.75}; // the height of the boats below it is b.y (the rules), its middle is MID metres higher
+  let whisker = null, arm = null, lantern = null, ink = null, ready = false, red = 0; const MID = {2: 2.45, 3: 2.75}; // the height of the boats below it is b.y (the rules), its middle is MID metres higher
   const change = fishChange(o);
   const danger = new T.Mesh(new T.PlaneGeometry(13, 3.4), new T.MeshBasicMaterial({map: soft, color: new T.Color(3, 0.1, 0.08), transparent: true, depthWrite: false, ...LIGHTEN, fog: false})); danger.rotation.x = -Math.PI / 2; danger.position.y = 0.07; danger.visible = false; scene.add(danger); // where the lantern is about to crash down
   const drawn = n => have(n) ? flat(figure(n), M[n].solid) : {root: new T.Group()}, both = () => have('lantern-moon') && have('living-ink');
@@ -53,7 +54,7 @@ export function createLevel(o) {
       f.bead.visible = mouthOpen() && b.shut <= 0; f.bead.scale.setScalar(3.6 + Math.sin(now * 9) * 0.4); poseLantern(f, b, now, dt, r && {z: Math.abs(r.x - b.x) * S, low: (GROUND_Y - b.y) * S + MID[2] - 0.1});
       f.root.position.set(X(b.x), Y(b.y) + MID[2] + 0.12 * Math.sin(now * 1.7) * Math.min(1, b.high / 30), -1.2); behindRoad(f.behind.value); if (b.flash > 0) f.flash.set(1, 1, 1, 0.5); else f.flash.set(1.9, 0.07, 0.05, 0.62 * red * beat);
     }
-    if (is === 3) { const f = ink, fell = b.mode === 'fallen'; poseInk(f, fell ? {...b, t: Math.max(0, b.crumble), length: 1.6} : b, now, dt, fell ? 0 : 1 - b.hits / LEVEL.hits[2]); f.root.position.set(X(b.x) - b.face * 3.4, Y(b.y) + MID[3] - 7 * b.deep, -1.2); behindRoad(f.behind.value); f.flash.w = b.flash > 0 ? 0.5 : 0; }
+    if (is === 3) { const f = ink; poseInk(f, b, now, dt, 1 - b.hits / LEVEL.hits[2]); f.root.position.set(X(b.x) - b.face * 3.4, Y(b.y) + MID[3] - 7 * b.deep, -1.2); behindRoad(f.behind.value); f.flash.w = b.flash > 0 ? 0.5 : 0; }
     if (lantern) lantern.root.visible = is === 2; if (ink) ink.root.visible = is === 3 && b.deep < 0.99;
   }
   function catfishAt(dt, near) {
@@ -66,12 +67,6 @@ export function createLevel(o) {
     }
     if (!b.arm && !arm && (arm = brokenWhisker())) scene.add(arm.root); if (arm) { if (b.arm) arm.age = 0; else dropWhisker(arm, dt, now, LAND.water); arm.root.visible = !b.arm && Math.abs(X(b.lostAt) - focus.x) < 60; arm.root.position.x = X(b.lostAt); }
   }
-  function wayOut(dt) { // the bridge its whiskers held up comes down, and its doors open
-    if (gate && !out && have('way-out')) { out = figure('way-out'); out.open = 0; out.halo = halo('#ffd9a0', 7); out.halo.position.set(0, 2.2, 0); out.root.add(out.halo); scene.add(out.root); } if (!out) return;
-    out.root.visible = !!gate && seen(gate.x, 60); if (!gate) { out.open = 0; return; }
-    out.open += ((gate.open ? 1 : 0) - out.open) * (1 - Math.exp(-dt * 2.2)); const e = smooth(0, 1, (1.6 - boss.crumble) / 1.5), J = out.J; out.root.position.set(X(gate.x), 0, 0); J.span.position.y = out.joints.find(j => j.name === 'span').at[1] + 4.5 * (1 - e);
-    for (let i = 0; i < 4; i++) J['whisk' + i]?.scale.set(1, Math.max(0.05, 1 - 0.55 * e), 1); J.doorL.rotation.y = 1.55 * out.open; J.doorR.rotation.y = -1.55 * out.open; out.halo.visible = out.open > 0.05; out.halo.scale.setScalar(7 * out.open);
-  }
   /* ---------- what it throws ---------- */
   const drop = new T.SphereGeometry(0.42, 18, 12), dropMat = new T.MeshStandardMaterial({color: '#8fd4ff', emissive: '#4fb0ff', emissiveIntensity: 0.7, roughness: 0.12, transparent: true, opacity: 0.86}), balls = crowd(() => { const g = new T.Group(); g.add(new T.Mesh(drop, dropMat), halo('#7cc8ff', 1.7)); return g; }, 10);
   const lamps = crowd(() => { const f = drawn('small-lantern'); f.root.add(halo('#ffb35a', 2.2)); return f.root; }, 10), pools = crowd(() => { const m = new T.Mesh(new T.PlaneGeometry(1.5, 1), new T.MeshBasicMaterial({map: soft, color: new T.Color(1.6, 0.75, 0.22), transparent: true, depthWrite: false, ...LIGHTEN})); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; return m; }, 8);
@@ -81,7 +76,7 @@ export function createLevel(o) {
   function thrown() {
     curls(list(waves.filter(w => !w.ink)), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.95 + Math.sin(now * 24) * 0.1, 1); if (count % 5 === 0) sparks.splash(X(w.x), 2.4, 0.4); });
     inkWaves(list(waves.filter(w => w.ink)), (m, w) => { const k = (w.tall ? 1.55 : 0.8) * Math.min(1, 0.3 + Math.abs(w.x - w.from) / 90); m.position.set(X(w.x), 0, 0); m.scale.set(0.8 * k, k, 1.6); m.rotation.y = w.d > 0 ? 0 : Math.PI; });
-    inkBolts(strokes, (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, s.d > 0 ? 0 : Math.PI, 0.2 * Math.sin(now * 20)); }); inkBlots(boss.shape === 3 && (boss.deep > 0.3 || boss.rising) ? [boss] : [], (m, b) => { m.position.set(X(b.x), 0.04, 0.2); m.scale.setScalar(1.6 + 0.2 * Math.sin(now * 9)); });
+    inkBolts(strokes, (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, s.d > 0 ? 0 : Math.PI, 0.2 * Math.sin(now * 20)); if (gate) change.takeInk(m,s); else m.scale.setScalar(1); }); inkBlots(boss.shape === 3 && (boss.deep > 0.3 || boss.rising) ? [boss] : [], (m, b) => { m.position.set(X(b.x), 0.04, 0.2); m.scale.setScalar(1.6 + 0.2 * Math.sin(now * 9)); });
     const lit = list(rocks.filter(r => r.lamp)); lamps(lit, (m, r) => { m.position.set(X(r.x), Y(r.y) + 0.2, 0); m.rotation.z = 0.35 * Math.sin(now * 5 + r.goal); }); pools(lit, (m, r) => { m.position.x = X(r.goal); m.scale.setScalar(1.5 + 2 * clamp01(1 - (GROUND_Y - r.y) / 330)); });
     balls(list(rocks.filter(r => r.water)), (m, r) => { const w = Math.sin(now * 17 + r.goal) * 0.12; m.position.set(X(r.x), Y(r.y), 0); m.children[0].scale.set(1 + w, 1 - w, 1 + w); });
   }
@@ -90,6 +85,7 @@ export function createLevel(o) {
   function fireworks(dt) {
     if (state !== 'play' && state !== 'ending') return; const night = clock.part === 'night';
     if (party.part !== clock.part) { if (party.part && !o.fresh) sparks.show(focus.x, night ? 4 : party.part === 'night' ? 5 : 0); party.part = clock.part; }
+    if (gate && !gate.open && boss.crumble > 1.15) { party.fell = false; return; }
     if (gate && !party.fell) sparks.show(focus.x, 5); party.fell = !!gate; if ((night || gate || awake()) && (party.next -= dt) < 0) { party.next = (gate ? 2.5 : 9) + Math.random() * 7; sparks.show(focus.x, 1 + (Math.random() < 0.4)); }
   }
   // Where an arrow is that floats, or that a bird has; one that falls beside the road drifts to the front of the boats on its last metre.
@@ -100,7 +96,7 @@ export function createLevel(o) {
   const portals = crowd(() => portal(o), 2);
   const platforms = crowd(() => model('scaffold'), 6); // behind a palisade the archers stand on a scaffold
   return {
-    boss(dt) { const near = seen(boss.x, 60) && !(boss.mode === 'fallen' && !boss.crumble); count++; change.restore(); catfishAt(dt, near); shapes(dt, near); wayOut(dt); },
+    boss(dt) { const near = seen(boss.x, 60) && !(boss.mode === 'fallen' && (gate?.open || !boss.crumble)); count++; change.restore(); change.wayOut(seen); catfishAt(dt, near); shapes(dt, near); },
     things(dt, now) {
       platforms(town.walls.filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1 && seen(w.x)), (m, w) => m.position.set(X(w.x - 24), 0, -2.2)); if (vane) vane.rotation.z = -now * 0.7; if (!dt) return; // no time passes: only what a travel portal shows
       for (const b of birds.birds) b.eye = focus.x; birds.update(flock, dt, now); W.rafts(boss, dt); fireworks(dt); sparks.update(dt, camera.aspect); thrown();

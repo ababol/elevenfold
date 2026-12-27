@@ -1,16 +1,16 @@
 import {boots} from './pose.js'
 import {alive} from './alive.js'
 import {shootingStars} from './stars.js'
-export const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -3 692 106" fill="#ffedcc" fill-rule="evenodd"><g transform="translate(0 0)"><path d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g>
+export const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -3 723 106" fill="#ffedcc" fill-rule="evenodd"><g transform="translate(0 0)"><path d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g>
 <g transform="translate(68 0)"><path d="M0 100V20Q0 0 19 0V84H55V90Q55 100 45 100Z"/></g>
 <g transform="translate(131 0)"><path d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g>
 <g transform="translate(194 0)"><path d="M0 0H8Q20 0 22 12L36 76L51 12Q53 0 65 0H72L47 101H25Z"/></g>
 <g transform="translate(268 0)"><path d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g>
 <g transform="translate(336 0)"><path d="M0 100V21Q0 0 18 0L52 63V19Q52 0 70 0V100H51L18 40V100Z"/></g>
 <g transform="translate(417 0)"><path d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V100Z"/></g>
-<g transform="translate(477 0)"><path fill="#ed9436" d="M12 12H60V88H12Z"/><path fill="#ffcb6b" d="M12 37H60V65H12Z"/><path d="M0 37C0 13 14 -1.5 36 -1.5S72 13 72 37V63C72 87 58 101.5 36 101.5S0 87 0 63Z M18 37C18 23 25 15 36 15S54 23 54 37V63C54 77 47 85 36 85S18 77 18 63Z"/><path fill="none" stroke="#ffedcc" stroke-width="4" d="M16 37H56M16 66H56M36 13V87M20 20L36 37L52 20"/></g>
-<g transform="translate(560 0)"><path d="M0 100V20Q0 0 19 0V84H55V90Q55 100 45 100Z"/></g>
-<g transform="translate(623 0)"><path d="M0 100V25Q0 0 25 0H30C54 0 69 14 69 38V62C69 86 54 100 30 100Z M19 27V84H29C43 84 50 76 50 62V38C50 24 43 16 30 16Q19 16 19 27Z"/></g>
+<g transform="translate(477 0)"><path fill="#e07f3a" d="M16.5 50a35 35 0 1 0 70 0a35 35 0 1 0 -70 0Z"/><path fill="#f7ad4e" d="M26 53.4a25.5 25.5 0 1 0 51 0a25.5 25.5 0 1 0 -51 0Z"/><path fill="#ffdf98" d="M35.5 56.8a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z"/><path d="M0 50a51.5 51.5 0 1 0 103 0a51.5 51.5 0 1 0 -103 0ZM17.1 50a34.4 34.4 0 1 0 68.8 0a34.4 34.4 0 1 0 -68.8 0Z"/></g>
+<g transform="translate(591 0)"><path d="M0 100V20Q0 0 19 0V84H55V90Q55 100 45 100Z"/></g>
+<g transform="translate(654 0)"><path d="M0 100V25Q0 0 25 0H30C54 0 69 14 69 38V62C69 86 54 100 30 100Z M19 27V84H29C43 84 50 76 50 62V38C50 24 43 16 30 16Q19 16 19 27Z"/></g>
 </svg>`
 export const mark = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffc15e" d="M1 22a21 21 0 0 1 21-21v21Z"/><path fill="none" stroke="#142342" stroke-width="2" d="M10 22a12 12 0 0 1 12-12M6 6l16 16"/></svg>`
 export const leave = 1.6
@@ -664,10 +664,10 @@ export async function setup(c){
         door.value.set(origin+6.32,1.27,-5.64).project(camera)
         if(c.still && play>=0)door.value.multiplyScalar(1-smooth(t))
       }
-      const x=.747-tall*.025, y=.218+tall*.159, size=.325-.076*tall
+      const x=.747-tall*.025, y=.218+tall*.179, size=.325-.076*tall
       const d=410
       Object.assign(c.castle,{x:cx+(x-.5)*a*h*d,y:cy+(horizon-y-.12*size)*h*d,z:z-d,size:size*d*h/140,turn:-.35,haze:.065,bob:.42})
-      moon.position.set(cx+((x-.5)*a-.103)*h*730,cy+(horizon-y+.080)*h*730,z-730)
+      moon.position.set(cx+((x-.5)*a-.103+tall*.062)*h*730,cy+(horizon-y+.080)*h*730,z-730)
       moon.scale.setScalar(.086*h*730)
       const place=(sx,sy,far,out)=>out.set(cx+(sx-.5)*a*h*far,cy+(horizon-sy)*h*far,z-far)
       place.high=h*745

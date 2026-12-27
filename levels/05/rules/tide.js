@@ -1,4 +1,4 @@
-// Elevenfold, level 5, Pearl Lowlands: the tide and the waves, and what is special about its monsters. The Kraken is in kraken.js.
+// ElevenFold, level 5, Pearl Lowlands: the tide and the waves, and what is special about its monsters. The Kraken is in kraken.js.
 // THE RULE OF THE FLOOR: the tide takes the place of day and night. At low tide you walk and build on the sea floor. At high tide (night) only the high quay stays dry: monsters swim up to it, and whoever is outside swims too.
 // By day waves run home along the sea floor. They carry loose arrows into the net at the quay, carry Sella if she stands in them, and bring the crabs.
 
@@ -9,7 +9,13 @@ const quayEnd = () => { const e = edge(1) + COURT; return e > DECK[0] - SLIP * 1
 const quay = {end: 0}; // kept once a tick: floor() is asked very often
 const slope = (x, a, b) => x < a ? clamp((a - x) / SLIP, 0, 1) : x > b ? clamp((x - b) / SLIP, 0, 1) : 0;
 const STAIR = {run: 150, high: 84}, bedAt = x => GROUND_Y + BED * Math.min(slope(x, -1e5, quay.end), quay.end >= DECK[1] ? 1 : slope(x, ...DECK)); // the stairs to the pearl gate: length and height, as Astra built them (9 m, 4.2 m)
-LEVEL.floor = x => { if (!gate || x < gate.foot) return bedAt(x); const up = clamp((1.6 - boss.crumble) / 1.5, 0, 1); return Math.min(bedAt(x), SEA - Math.max(0, Math.min(STAIR.high, (x - gate.foot) * 0.667 + 3) - 180 * (1 - up) ** 2)); };
+const stairDrop = left => 180 * (1 - clamp((2.65 - left) / 1.6, 0, 1)) ** 2;
+LEVEL.floor = x => {
+  if (!gate || x < gate.foot || x >= gate.x + 42) return bedAt(x);
+  // Come back down over the last column if she walks past the mirror.
+  const height = Math.min(STAIR.high, (x - gate.foot) * 0.667 + 3, (gate.x + 42 - x) * 3.5);
+  return Math.min(bedAt(x), SEA - Math.max(0, height - stairDrop(gate.open ? 0 : boss.crumble)));
+};
 
 /* ---------- the tide ---------- */
 const TIDE = {low: SEA + 13, high: GROUND_Y + 5, day: 0.2, ebb: 5, every: [12, 10], first: 7, speed: 255, wide: 30, tall: 30, drift: 105, haul: 0.9};

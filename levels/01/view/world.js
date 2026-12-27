@@ -3,8 +3,10 @@ import * as T from 'three';
 import {Reflector} from '../vendor/Reflector.js';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, blendSky, poolsGLSL, solid, leaves, glass, PHONE} from './mat.js';
-import {M, PARTS, still, many, relod} from './models.js';
+import {nearFirst, M, PARTS, still, many, relod} from './models.js';
 import {AREAS, AREA_GLSL, GLOWS, weigh, clears, inPassage, hill, moved, site} from './areas.js';
+import {createGroundSheet} from './groundsheet.js';
+import {bladeSheet} from './blades.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 // Beyond the end of the level lies a copy of the old garden around metre 166, `twin` metres further: the title screen stands there, whatever the level gets at 166.
@@ -67,12 +69,14 @@ export function makeWorld(scene, sky) {
   const gp = [], gi = []; zs.forEach(z => xs.forEach(x => gp.push(x, groundAt(x, z), z)));
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { /* column by column: a stretch of road is one run of the list */ const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.computeVertexNormals();
-  const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.6}), 'ground', s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTownL,uTownR,uStage,uFrom,uSpread;uniform vec3 uSunCol;vec3 gN;float gR;${poolsGLSL}${GROUND}${ROAD}${gardenLight}`).replace('#include <color_fragment>', `
+  // The phone sheet spans multiple biomes. Bake seam depth by location,
+  // leaving the light and weather out of the cache key.
+  const sheetRoad = PHONE ? ROAD.replace('uClearing','arF(p.x)') : ROAD;
+  const grove = 'gc*=mix(vec3(1.),vec3(.92,1.025,.61),uGrove*smoothstep(4.,8.,-q.y));';
+  const HEAD = `precision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTownL,uTownR,uStage,uFrom,uSpread;vec3 gN;float gR;${GROUND}${sheetRoad}`, LOOK = `
       vec2 q=vW.xz;float it=inTown(q.x),mid=step(-3.,q.y)*step(q.y,3.),rd=road(q,it),r=rd*mid;vec3 g1=dt(10.,q*.55),g0=dt(9.,q*.3),g2;float ro;
-      vec3 gc=grassCol(q)*mix(.62,1.12,g1.z*.5)*mix(.8,1.15,vn(q*1.7));gN=vec3(g1.xy*.7,0.);gR=.95;
-      float bare=smoothstep(.62,.8,vn(q*.33+11.)+.25*(vn(q*2.1)-.5))*.55*mix(1.,1.3,it);vec3 so=mix(${lin('#7d6a4b')},${lin('#a08a60')},vn(q*1.1))*g0.z*.5*1.8;gc=mix(gc,so,bare*.7);gc*=mix(vec3(1.),vec3(.92,1.025,.61),uGrove*smoothstep(4.,8.,-q.y));
+      gc=grassCol(q)*mix(.62,1.12,g1.z*.5)*mix(.8,1.15,vn(q*1.7));gN=vec3(g1.xy*.7,0.);gR=.95;
+      float bare=smoothstep(.62,.8,vn(q*.33+11.)+.25*(vn(q*2.1)-.5))*.55*mix(1.,1.3,it);vec3 so=mix(${lin('#7d6a4b')},${lin('#a08a60')},vn(q*1.1))*g0.z*.5*1.8;gc=mix(gc,so,bare*.7);${PHONE ? '' : grove}
       vec3 rc;if(it>.5)rc=pave(q,abs(q.x)<uSpread?uStage:uFrom,g2,ro);else{rc=dirt(q,g2);ro=.97;}
       gc=mix(gc,gc*.62,smoothstep(.4,.0,abs(rd-.35))*.6*mid);gN=mix(gN,vec3(g2.xy,0.),r);gR=mix(gR,ro,r);
       float ar=(vn(q*.7)-.5)*3.,af=arF(q.x+ar),aw=arW(q.x+ar),an_=arN(q.x+ar),low=max(step(2.,q.y),step(q.y,-1.5)*step(.02,arF(q.x)));
@@ -85,7 +89,18 @@ export function makeWorld(scene, sky) {
       float damp=(1.-aw)*r*smoothstep(.54,.77,vn(q*vec2(.47,.85))+.13*g0.z-.12);
       gR=mix(gR,.49,damp*.39);gN*=1.-damp*.38;
       gc*=1.-damp*.19;
-      
+      gN.z=r;`;
+  const sheet = W.sheet = PHONE ? createGroundSheet({geometry: gg, uniforms: Object.fromEntries(['uDetail', 'uTownL', 'uTownR', 'uStage', 'uFrom', 'uSpread', 'uGlobe'].map(k => [k, shared[k]])), head: HEAD, body: 'vec3 gc=vec3(0.);' + LOOK, across: xs, column: (zs.length - 1) * 6, near: 2.4, far: -14, bank: [2.4, 5.2]}) : null;
+  const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.6}), 'ground', s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + (sheet?.vertex || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;' + (sheet?.place || '')); if (sheet) Object.assign(s.uniforms, sheet.uniforms);
+    // Keep the live lighting identical on both paths. On a sheet hit
+    // use coverage from the cache and recover only the broad biome weights.
+    const surface = sheet ? `${sheet.wrap(LOOK)}
+      vec2 q=vW.xz;float it=inTown(q.x),r=gN.z,af=arF(q.x),aw=arW(q.x),an_=arN(q.x);
+      float cliff=smoothstep(-.10,-.32,vW.y)*step(2.,q.y);
+      ${grove}` : 'vec3 gc;' + LOOK;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec3 uSunCol;${poolsGLSL}${sheet?.fragment || ''}${HEAD}${gardenLight}`).replace('#include <color_fragment>', `${surface}
       diffuseColor.rgb=gc;`).replace('#include <opaque_fragment>', `
       // Sun flecks scattered under the canopy.
       float fleck=smoothstep(.43,.69,vn(q*.61)+.33*(vn(q*2.7)-.5));
@@ -151,17 +166,15 @@ export function makeWorld(scene, sky) {
       outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),aw*(.82*r+.47*cliff));
       outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-aw));
       #include <opaque_fragment>`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.83);');
-  })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; scene.add(ground);
+  })); ground.receiveShadow = true; ground.renderOrder = 5; /* after what stands on it: costly surfaces last, so covered parts cost nothing */ ground.frustumCulled = false; sheet?.use(ground); scene.add(ground);
 
   /* ---------- grass: one patch of blades that travels with the camera ---------- */
-  const PATCH = 76, blade = new T.InstancedBufferGeometry(), COUNT = 90000;
-  blade.setAttribute('position', new T.Float32BufferAttribute([-0.03, 0, 0, 0.03, 0, 0, -0.022, 0.5, 0, 0.022, 0.5, 0, 0, 1, 0], 3)); blade.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]); blade.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  const PATCH = 76, blade = new T.InstancedBufferGeometry(), COUNT = 90000, V = PHONE ? [[-0.037, 0], [0.037, 0], [0, 1]] : [[-0.03, 0], [0.03, 0], [-0.022, 0.5], [0.022, 0.5], [0, 1]]; // phones: a blade is about 2 points wide and 14 high there, so one triangle of the same area does
+  blade.setAttribute('position', new T.Float32BufferAttribute(V.flatMap(([x, y]) => [x, y, 0]), 3)); blade.setIndex(PHONE ? [0, 1, 2] : [0, 1, 2, 2, 1, 3, 2, 3, 4]); blade.setAttribute('normal', new T.Float32BufferAttribute(V.flatMap(() => [0, 1, 0]), 3));
   // The blades lie in cells of 4.75 m, near and far ones apart, so that only cells inside the picture are drawn. They travel with the camera, so which place a cell has changes: see W.graze.
-  const CELLS = PHONE ? 6 : 16 /* phones: fewer orders count more than fewer blades */, FAR = -7, WIDE = PATCH / CELLS, sorted = Array.from({length: CELLS * 2}, () => []); for (let i = 0; i < COUNT; i++) { const back = rnd(i, 2) ** 1.3, front = rnd(i, 5) < 0.2, x = rnd(i, 1) * PATCH, z = front ? 1.45 + rnd(i, 6) ** 0.7 * 1.72 : -1.2 - back * 17; sorted[Math.min(CELLS - 1, x / WIDE | 0) + (z < FAR ? CELLS : 0)].push(x, z, 0.14 + rnd(i, 3) ** 1.6 * 0.3, rnd(i, 4) * 6.28); }
-  const grassMat = inject(new T.MeshStandardMaterial({side: T.DoubleSide, roughness: 0.8, envMapIntensity: 0.5}), 'grass', s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${gardenLight}`).replace('#include <begin_vertex>', `#include <begin_vertex>
-      float gx=mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam;vec2 gq=vec2(gx,spot.y);float gi=inTown(gx);
-      float keep=(1.-smoothstep(.0,.25,road(gq,gi)))*mix(1.,.55,gi);keep*=mix(.5,1.45,vn(gq*.22+5.))*mix(.6,1.25,vn(gq*1.3))*(1.-smoothstep(29.,37.,abs(gx-uCam)));keep*=(1.-arW(gx+(vn(gq)-.5)*4.)*(1.-.45*step(.80,vn(gq*1.1+9.))))*(1.-smoothstep(.05,.25,arF(gx))*step(gq.y,-1.7))*(1.-arP(gx)*step(gq.y,-1.5))*(1.+.25*arN(gx))*(1.+arL(gx)*(.35+.55*step(gq.y,-1.7)*vn(gq*.3+vec2(uTime*.25*uWind,0.))));
+  const CELLS = PHONE ? 6 : 16 /* phones: fewer orders count more than fewer blades */, ROWS = PHONE ? [-8, -12] : [-7] /* phones: where the far land may begin (core/view/view.js: BEHIND); a row lies wholly on one side of that */, WIDE = PATCH / CELLS, sorted = Array.from({length: CELLS * (ROWS.length + 1)}, () => []); for (let i = 0; i < COUNT; i++) { const back = rnd(i, 2) ** 1.3, front = rnd(i, 5) < 0.2, x = rnd(i, 1) * PATCH, z = front ? 1.45 + rnd(i, 6) ** 0.7 * 1.72 : -1.2 - back * 17; sorted[Math.min(CELLS - 1, x / WIDE | 0) + ROWS.filter(r => z < r).length * CELLS].push(x, z, 0.14 + rnd(i, 3) ** 1.6 * 0.3, rnd(i, 4) * 6.28); }
+  const PLACE = `float gx=mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam;vec2 gq=vec2(gx,spot.y);`, KEEP = `float keep=(1.-smoothstep(.0,.25,road(gq,gi)))*mix(1.,.55,gi);keep*=mix(.5,1.45,vn(gq*.22+5.))*mix(.6,1.25,vn(gq*1.3));keep*=(1.-arW(gx+(vn(gq)-.5)*4.)*(1.-.45*step(.80,vn(gq*1.1+9.))))*(1.-smoothstep(.05,.25,arF(gx))*step(gq.y,-1.7))*(1.-arP(gx)*step(gq.y,-1.5))*(1.+.25*arN(gx))*(1.+arL(gx)*(.35+.55*step(gq.y,-1.7)*vn(gq*.3+vec2(uTime*.25*uWind,0.))));`, HUE = 'vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);vG=mix(vG,vec3(1.16,.60,.77),petals*smoothstep(.16,.76,vT));';
+  const springGrass = `
       // Spring grass reaches the roots along the back edge of the road.
       float petals=0.,reach=0.;
       if(spot.y<0. && warmSeason()){
@@ -176,16 +189,38 @@ export function makeWorld(scene, sky) {
         petals=season*smoothstep(.46,.69,vn(gq*1.6))*step(.39,fract(spot.w*3.1))*(1.-smoothstep(-2.2,-1.62,spot.y));
         keep+=.53*petals;
       }
+`;
+  const standard = () => new T.MeshStandardMaterial({side: T.DoubleSide, roughness: 0.8, envMapIntensity: 0.5});
+  const blades = PHONE ? bladeSheet({
+    scene, uniforms: shared, lit: standard(),
+    head: `uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uSunCol;${GROUND}${gardenLight}`,
+    body: `${PLACE}float gi=inTown(gx);${KEEP}${springGrass}
+      float vT=.65;vec3 vG;${HUE}
+      hue=vG;held=keep;at=vec3(gx,spot.z*keep*.405,spot.y+reach);
+      glow=(vec3(.075)+vec3(1.,1.05,.5)*.065)*uSunCol;`,
+    light: '(outgoingLight-totalSpecular*.93)*.62'
+  }) : null;
+  const grassOf = (m, tag, blades) => inject(m, tag, s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${gardenLight}${blades?.vertex || ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      ${PLACE}${blades ? 'vec4 blade=bladeOf();float keep=blade.a,reach=0.;if(spot.y<0. && warmSeason())reach=(.22+.58*smoothstep(.26,.65,vn(gq*1.95)))*smoothstep(-2.2,-1.28,spot.y)*arS(gx);' : `float gi=inTown(gx);${KEEP}${springGrass}`}keep*=1.-smoothstep(29.,37.,abs(gx-uCam));
       float c=cos(spot.w*.5-1.5),n2=sin(spot.w*.5-1.5);if(keep<.34)keep=0.;keep*=.81;float hh=spot.z*keep,lean=(fract(spot.w*3.7)-.5)*1.1;transformed=vec3(position.x*c,position.y*hh,position.x*n2);
       float bend=position.y*position.y;float gust=vn(vec2(gx*.16-uTime*.8,spot.y*.2))-.4;
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       transformed.z+=reach;
-      vT=position.y;vG=grassCol(gq)*mix(vec3(1.),vec3(.9,1.035,.63),uGrove*smoothstep(2.,5.,abs(gq.y)))*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);vG+=poolAt(gq)*(.11+.26*vT);vG=mix(vG,vec3(1.16,.60,.77),petals*smoothstep(.16,.76,vT));`);
+      vT=position.y;${blades ? 'vG=blade.rgb;' : HUE}`);
+    if (blades) {
+      Object.assign(s.uniforms, blades.uniforms);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vG;varying float vT;uniform vec4 uLocal;uniform float uDay,uClearing;`)
+        .replace('#include <color_fragment>', `diffuseColor.rgb=vG*mix(.68,.95,vT)
+          +vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay
+          +vT*uLocal.x*vec3(.004,.016,.022)+uClearing*(vec3(.008,.051,-.008)+vT*vec3(.075,.116,.001));`);
+      return;
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;uniform vec4 uLocal;uniform float uDay,uClearing;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.68,.95,vT);').replace('#include <opaque_fragment>', 'outgoingLight-=totalSpecular*.93;outgoingLight=outgoingLight*.62+diffuseColor.rgb*.075*uSunCol;outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;outgoingLight+=vec3(.069,.10,.049)*uLocal.z+vec3(.031,.046,.042)*uLocal.x+vec3(.014,.021,.01)*uDay+vT*uLocal.x*vec3(.004,.016,.022);\n      outgoingLight+=uClearing*(vec3(.008,.051,-.008)+vT*vec3(.075,.116,.001));\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
-  }); W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => W.grass.children[0].material, set: m => { for (const o of W.grass.children) o.material = m; }}); // the title screen gives it another one
-  sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); // Far grass is only a few pixels high. It needs a tip but no bend joint.
-    if(i>=CELLS)g.setIndex([0,1,4]); else g.index=blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
+  }), full = grassOf(standard(), 'grass'), grassMat = blades ? grassOf(new T.MeshBasicMaterial({side: T.DoubleSide, userData: {blades: true}}), 'grass-lit', blades) : full; W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => full, set: m => { for (const o of W.grass.children) o.material = m === full ? grassMat : m; }}); // the title screen gives it another one
+  sorted.forEach((spots, i) => { const g = new T.InstancedBufferGeometry(); if(!PHONE && i>=CELLS)g.setIndex([0,1,4]); else g.index = blade.index; for (const k of ['position', 'normal']) g.setAttribute(k, blade.attributes[k]); g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; const m = new T.Mesh(g, grassMat); blades?.part(m, spots); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS, span3: PHONE && [ROWS[i / CELLS | 0] ?? -99, ROWS[(i / CELLS | 0) - 1] ?? 99]}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
   W.thick = k => { for (const m of W.grass.children) m.geometry.instanceCount = Math.round(m.userData.all * k); }; // k: how much of the grass, 0 to 1
   W.graze = (x, near = 99, far = 99) => { for (const m of W.grass.children) { const d = ((m.userData.x - x + PATCH / 2) % PATCH + PATCH) % PATCH - PATCH / 2; m.visible = Math.abs(d) < (m.userData.far ? far : near) + WIDE / 2 + 0.6; } }; // how far to each side the picture reaches at the near and the far grass
   W.lay = (x, r = 1e4) => { const at = v => { let n = 0; while (n < xs.length - 1 && xs[n] < v) n++; return n; }, one = (zs.length - 1) * 6, a = Math.max(0, at(x - r) - 1), b = Math.min(xs.length - 1, at(x + r) + 1); gg.setDrawRange(a * one, (b - a) * one); }; // the stretch of ground in the picture
@@ -386,7 +421,8 @@ export function makeWorld(scene, sky) {
     for (let i = 0; i < n; i++) for (let j = 0; j < rows - 1; j++) { const A = at(i, j), B = at(i + 1, j), E = at(i, j + 1), F = at(i + 1, j + 1);
       for (const tri of [[A, B, E], [B, F, E]]) { const u = new T.Vector3(...tri[1].slice(0, 3)).sub(new T.Vector3(...tri[0].slice(0, 3))), v = new T.Vector3(...tri[2].slice(0, 3)).sub(new T.Vector3(...tri[0].slice(0, 3))), nn = u.cross(v).normalize(), y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3, light = clamp01(0.5 + nn.y * 0.4 - nn.x * 0.36 * Math.sign(-tri[0][2] || 1) + nn.z * 0.12);
         q.copy(a).multiplyScalar(0.72 + light * 0.5); if (snow && y > high * 0.36 + (rnd(i, j + 5) - 0.5) * high * 0.12 - light * high * 0.1) q.copy(w).multiplyScalar(0.55 + light * 0.42); q.lerp(h, clamp01(1 - (y + 8) / (high * 0.55)) * 0.75); q.lerp(h, 0.28); for (const p of tri) { pos.push(p[0], p[1], p[2]); c.push(q.r, q.g, q.b); } } }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); const m = new T.Mesh(g, farMat({side: T.DoubleSide})); m.frustumCulled = false; W.far.add(m); W.farMats.push(m.material);
+    const mat = farMat({side: T.DoubleSide}), parts = PHONE ? 12 : 1, step = Math.ceil(n / parts) * (rows - 1) * 18; W.farMats.push(mat); // phones: the ring in pieces, so that what lies beside and behind the camera isn't drawn
+    for (let i = 0; i < pos.length; i += step) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos.slice(i, i + step), 3)); g.setAttribute('color', new T.Float32BufferAttribute(c.slice(i, i + step), 3)); const m = new T.Mesh(g, mat); m.frustumCulled = parts > 1; W.far.add(m); }
   }
   range(620, 104, 330, 1.3, '#7d9ab4', '#cfdde6', '#c3dbe2', 13); range(500, 74, 300, 7.7, '#7ba3a6', '#c9dadf', '#bcd6d8', 11); range(400, 40, 220, 4.1, '#6f9468', null, '#b4cfc2', 7);
 
@@ -411,7 +447,7 @@ export function makeWorld(scene, sky) {
       for (const q of pools.values()) {
         const more = q.from.castShadow ? 11 : 4, on = q.list.filter(({c, m}) => { if (!c.g.visible) return false; const s = m.boundingSphere; return !W.sees || !s || Math.abs(s.center.x - x) < s.radius + W.sees(s.center.z - s.radius) + more; }), sig = on.map(e => q.list.indexOf(e)).join(); // more: the picture moves on before the next look, and shadows fall into it from outside
         if (sig === q.last && !dirty) continue; q.last = sig; let n = 0; const to = q.one.instanceMatrix; for (const {m} of on) { to.array.set(m.instanceMatrix.array.subarray(0, m.count * 16), n * 16); n += m.count; }
-        q.one.count = n; q.one.visible = n > 0; to.clearUpdateRanges(); if (n) { to.addUpdateRange(0, n * 16); to.needsUpdate = true; }
+        if (n && q.from.name === 'leaf') nearFirst(to.array, n); q.one.count = n; q.one.visible = n > 0; to.clearUpdateRanges(); if (n) { to.addUpdateRange(0, n * 16); to.needsUpdate = true; }
       } dirty = false; };
     const update = W.update, trees = W.trees; let at = 0; W.update = (x, ...o) => { update(x, ...o); gather(at = x); }; W.trees = (...o) => { trees(...o); dirty = true; gather(at); }; // cut trees take the thin ones beside them along
   }

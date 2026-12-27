@@ -59,11 +59,12 @@ function stepHoist(dt) {
 const sweepAt = k => HOIST.sweepFrom + (HOIST.sweepTo - HOIST.sweepFrom) * clamp(k, 0, 1) ** 1.25; // how far each claw is from the middle
 function ramAt(k) { const r = boss.ram, a = HOIST.swing * Math.cos(Math.PI * k) * r.side; r.a = a; r.dir = -r.side; r.x = boss.x + HOIST.rope * Math.sin(a); r.y = HOIST.swingLow + HOIST.rope * (1 - Math.cos(a)); }
 
-// It falls into the lake far below, and the raft comes down to the road again.
+// The rail hooks brake the raft. Pay once on landing, open only after the bars clear.
 function hoistFalls(dt) {
-  const T = TUNE.boss, b = boss; b.crumble = Math.max(0, b.crumble - dt); const k = T.fall - b.crumble; b.aloft = 1 - ease01((k - 2.9) / 1.7);
-  if (k > 1.7 && !b.splash) { b.splash = true; window.feel?.('slam'); if (!calm) shake = 9; (sfx.logDrop || sfx.wall)(); }
-  if (b.aloft > 0.02) { p.x = clamp(p.x, b.x - HOIST.half, b.x + HOIST.half); return; }
+  const T = TUNE.boss, b = boss; b.crumble = Math.max(0, b.crumble - dt); const k = T.fall - b.crumble; b.aloft = 1 - ease01((k - .84) / 2.94);
+  if (k >= 3.64 && !b.splash) { b.splash = true; window.feel?.('slam'); if (!calm) shake = 9; (sfx.logDrop || sfx.wall)(); }
+  if (b.aloft >= .09) for (const u of units) if (u.follow) u.x = Math.min(u.x, b.x - HOIST.half - 54);
+  if (b.aloft > 0) { each(() => { p.x = clamp(p.x, b.x - HOIST.half, b.x + HOIST.half); }); return; }
   b.aloft = 0; if (!b.paid) { b.paid = true; chestLoot({x: gate.x - 200, y: 120, q: BEST}); dropCoins(gate.x - 180, 130, 12); } if (b.crumble <= 0) gate.open = true;
 }
 
@@ -85,8 +86,8 @@ function hoistFalls(dt) {
     return false;
   };
   bossFalls = function () {
-    if (!lifted()) return first.bossFalls(); window.feel?.('fall'); const b = boss; b.mode = 'fallen'; b.crumble = TUNE.boss.fall; b.open = true; b.offAt = b.x; b.splash = b.paid = false; b.ram = null; shed(); each(() => { if (p.on?.boss) { p.on = null; p.ground = false; } });
-    const x = Math.min(b.x + 145, WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1})); gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand();
+    if (!lifted()) return first.bossFalls(); window.feel?.('fall'); const b = boss; b.mode = 'fallen'; b.crumble = TUNE.boss.fall; b.open = true; for (const m of mobs) m.mode = 'flee'; b.offAt = b.x; b.splash = b.paid = false; b.ram = null; shed(); each(() => { if (p.on?.boss) { p.on = null; p.ground = false; } });
+    const x = Math.min(b.x, WORLD.max - 130), steps = [...Array(6)].map(() => ({x, y: 900, w: 1, h: 1})); gate = {x, y: GROUND_Y, steps, foot: x - 60, lift: false, open: false}; buildLand();
   };
   stepBoss = function (dt) {
     const b = boss;
@@ -96,7 +97,12 @@ function hoistFalls(dt) {
       if (b.phase === 3 && b.mode === 'roar') { tick(dt); if (b.t <= 0) hoistBegins(); return; }
     }
     if (b.phase < 2 || b.mode === 'roar') { if (b.phase > 1 && b.t - dt <= 0) { tick(dt); return b.phase === 2 ? sawBegins() : hoistBegins(); } return first.stepBoss(dt); }
-    if (b.mode === 'fallen') { if (!b.splash || b.aloft > 0 || !b.paid) { tick(dt); hoistFalls(dt); return; } return first.stepBoss(dt); }
+    if (b.mode === 'fallen') {
+      if (!dt) return;
+      if (!gate.open) { tick(dt); hoistFalls(dt); }
+      if (gate.open) each(() => { if (state === 'play') climbOut(); });
+      return;
+    }
     const wasX = logX(), wasLift = b.lift, bx = b.x; tick(dt);
     if (b.phase === 3) { b.aim = toward(b.aim, b.face, dt * 1.7); return stepHoist(dt); }
     b.away = Math.abs(p.x - b.x) > 780 ? b.away + dt : 0; if (b.away > TUNE.boss.losesYou) { say(p.x, p.y - 60, 'The Master of Tongs fell asleep again'); return calmBoss(b.x); }
@@ -110,6 +116,12 @@ sleepUntilEye(); // it sleeps standing on its rails until the Eye has shone on i
 
 /* ---------- a phone, where Sella shoots by herself (controls/controls.js) ---------- */
 Object.assign(LEVEL, {
+  // Wait on the unbroken road until the raft is level with the planks.
+  marches(u, dt) {
+    if (boss.mode !== 'fallen' || boss.aloft < .09) return false;
+    if (dt) walkMarch(u, boss.x - HOIST.half - 54 - u.back, dt, Math.max(TROOPS[u.kind].speed, MARCH.hurry), 1);
+    return true;
+  },
   aims: 'At the Master of Tongs she shoots steps into its log, then into the open furnace', warns: ['grabWarn', 'coalWarn', 'cutWarn', 'rollWarn', 'punchWarn', 'sweepWarn', 'swingWarn'],
   aim({fly}) {
     const b = boss, half = lifted() ? 24 : CRANE.front, side = lifted() ? Math.sign(p.x - b.x) || 1 : b.face, wood = lifted() ? hangLog.map(hangX) : [logX()], top = lifted() ? CRANE.low + CRANE.log : logTop(), low = lifted() ? CRANE.low : CRANE.low + b.lift;

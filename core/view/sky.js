@@ -2,6 +2,7 @@
 import * as T from 'three';
 import * as AREAS from './areas.js';
 import {PHONE, probes} from './mat.js';
+import {softLight} from './lean.js';
 const C = h => new T.Color(h);
 // top, middle, horizon, cloud, sun colour, sun strength, light from above, light from below, strength of both, mist, exposure
 export const HOURS = {
@@ -66,7 +67,7 @@ export function makeSky(renderer, shared) {
     c+=weights.z*vec3(2.6,.89,.16)*pow(lunar,30.)*(1.-night);
     c+=night*vec3(.11,.23,.48)*(pow(lunar,55.)+.9*pow(lunar,290.));float s=max(dot(q,sunD),0.);if(flat_<.5){${AREAS.DISC || 'c+=sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*1.58+pow(s,600.)*.4,night);'} ${AREAS.DISC ? '' : redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its clouds are worked out */ mesh.frustumCulled = false;
-  const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = '';
+  const pm = new T.PMREMGenerator(renderer), es = new T.Scene(), em = new T.Mesh(mesh.geometry, mat); em.frustumCulled = false; es.add(em); let env = null, made = ''; const soft = PHONE ? softLight(renderer) : null;
   // now.dir: where the sun or moon stands in the picture. now.light: where its light comes from; the same side and height, with a steeper elevation for short readable shadows.
   const qDir=new T.Vector3(), now = {light: new T.Vector3(0, 1, 0), hemi: [C('#fff'), C('#fff')], power: 1, sun: C('#fff'), strength: 1, fog: C('#fff'), exposure: 1, dir: u.sunD.value, night: 0}, q = C('#fff');
   // k: {dusk, night} from 0 to 1. path: {sun, moon, wide}: how far each is on its way from the east (0, right) to the west (1, left); without it both stand still, as on the title screen.
@@ -150,17 +151,19 @@ export function makeSky(renderer, shared) {
     u.flat_.value = 1;
     const tm = renderer.toneMapping;
     renderer.toneMapping = T.NoToneMapping;
-    const next = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 64 : 128});
+    const next = pm.fromScene(es, 0.015, 0.1, 10, {size: 128});
     renderer.toneMapping = tm;
     u.flat_.value = 0;
     if (!env) {
       env = next;
+      soft?.(env);
       keepBackdrop(renderer, env);
     } else if (own || first) {
       refill(next.texture);
       next.dispose();
     } else {
       age = 0;
+      soft?.(next);
       pending = next;
       shared.nextSky.value = next.texture;
     }
@@ -168,6 +171,6 @@ export function makeSky(renderer, shared) {
   }
   // The new light is copied into the picture everything already uses. A new picture made every surface in the game look up its shader again: a stop of about 50 ms, many times in every dawn, dusk and change of land.
   const paste = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false, uniforms: {from: {value: null}}, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D from;void main(){gl_FragColor=texelFetch(from,ivec2(gl_FragCoord.xy),0);}'})), flatEye = new T.Camera(), ps = new T.Scene(); paste.frustumCulled = false; ps.add(paste);
-  function refill(texture) { const to = renderer.getRenderTarget(); paste.material.uniforms.from.value = texture; renderer.setRenderTarget(env); renderer.render(ps, flatEye); renderer.setRenderTarget(to); }
+  function refill(texture) { const to = renderer.getRenderTarget(); paste.material.uniforms.from.value = texture; renderer.setRenderTarget(env); renderer.render(ps, flatEye); renderer.setRenderTarget(to); soft?.(env); }
   return {mesh, u, now, hour, mirror, advance};
 }

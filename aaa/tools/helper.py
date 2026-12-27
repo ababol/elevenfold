@@ -12,7 +12,7 @@ def run(a,sec,keep=3500,**e):
 def shots(build,phone,spots,out,pre='b_',up=False): return run(['node',T+'/shoot.js',build,out,('390x844' if up else '844x390') if phone else '1280x590',spots,pre],300,**({'PHONE':'1'} if phone else {}))
 def work(a):
     k=a[0]; rest=a[1:]; phone='phone' in rest; up='upright' in rest; rest=[x for x in rest if x not in ('phone','upright')]
-    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel','fit') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
+    if k not in ('shots','motion','time','rules','read','film','blend','title','tone','contrast','feel','fit','look','cost','late','safari','others') or not all(re.fullmatch(SPOT,x) for x in rest): return 'order not understood: '+' '.join(a)[:200]
     if k=='tone': return 'contrast in out/phone (from the last shots phone), today > round 8 > now\n'+run([PY,T+'/tone.py',H+'/out/phone',H+'/round8/phone'],60,9000)
     if k=='blend': return 'buildings and shadows in out/phone (from the last shots phone), today > now\n'+run([PY,T+'/blend.py',H+'/out/phone'],60,9000)
     s=run(['node','tools/build.js','01','--out',H+'/now'],90); b=H+'/now/01'
@@ -71,7 +71,21 @@ o.save(d+'/boss-close.jpg',quality=92)
         d=H+'/out/page'; r=run(['node',T+'/shoot.js',b,d,'1311x603','rift1@1,day4@2,flood@1,night4@3'],200,PHONE='1')
         r+=run([PY,'-c',"import sys,glob,os,shutil\nfrom PIL import Image\nfor f in glob.glob(sys.argv[1]+'/b_*.png'):\n n=os.path.basename(f)[2:-4]; Image.open(f).convert('RGB').save(f'{sys.argv[1]}/{n}-astra.jpg',quality=92); shutil.copy(f'{sys.argv[2]}/{n}-today.jpg',sys.argv[1])",d,R+'/aaa/shots/round8/page'],60)
         return r+run([PY,T+'/contrast.py',d],60,9000)+run([PY,T+'/leafcolour.py',d],60,9000)+'pictures: out/page'
-    if k=='rules': return run(['bash','tests/same.sh',H+'/before/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
+    WK={'PW':os.environ.get('PW','playwright'),'NODE_PATH':os.path.dirname(os.environ.get('PW',''))}
+    if k=='look':  # beside round 14: is the look still the same?
+        d='phone' if phone else 'computer'; new=f'{H}/out/look-{d}'; shutil.rmtree(new,ignore_errors=True)
+        return shots(b,phone,','.join(rest) or ALL,new)+run([PY,T+'/against14.py',f'{H}/round14/{d}',new,f'{H}/out/pairs14-{d}'],60,9000)+f'round 14 above, now below: out/pairs14-{d}/'
+    if k=='cost':  # one picture on a phone, main against now, one after the other
+        w=[x for x in rest if x in ('fights','boss')]
+        return ''.join(f'== {n}\n'+run(['node','tests/cost.js',x,n,'slow']+w,280,9000,**WK) for n,x in (('main',H+'/main/01'),('now',b)))
+    if k=='late': return ''.join(f'== {n}\n'+run(['node','tests/late.js',x,'seconds=6'],280,9000,PHONE='1',**WK) for n,x in (('main',H+'/main/01'),('now',b)))
+    if k=='safari': return ''.join(f'== {n}\n'+run(['node','tests/safari.js',x,n],200,9000,**WK) for n,x in (('main',H+'/main/01'),('now',b)))
+    if k=='others':  # do levels 2 and 5 still look as on main?
+        r=''
+        for l in ('02','05'):
+            s=run(['node','tools/build.js',l,'--out',H+'/now'],90); r+=f'== level {l}\n'+run(['node','tests/same-pictures.js',f'{H}/main/{l}',f'{H}/now/{l}',f'out={H}/out/others-{l}'],280,9000)
+        return r+'pictures that differ: out/others-02, out/others-05 (-old = main)'
+    if k=='rules': return run(['bash','tests/same.sh',H+'/main/01',b,'seeds=1','seconds=15','games=1'],600)+(run(['node','tests/names.js',b],100) if os.path.isdir(os.environ.get('LINT','/tmp/lint/node_modules')+'/eslint') else 'names check left out: eslint is not on this machine\n')
     if phone: return '== before\n'+run(['node','tests/cost.js',H+'/before/01','before','slow'],400,9000)+'== now\n'+run(['node','tests/cost.js',b,'now','slow'],400,9000)
     return '== before\n'+run(['node',T+'/time.js',H+'/before/01'],200)+'== now\n'+run(['node',T+'/time.js',b],200)
 for d in ('orders','out','logs'): os.makedirs(f'{H}/{d}',exist_ok=True)

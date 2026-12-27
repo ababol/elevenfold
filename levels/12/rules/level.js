@@ -46,7 +46,7 @@ const LEVEL = {number: 12, close: 50 /* the low platforms float 66 above the roa
   hits: [2, 3, 4], // for each form of the dragon
   dry: true, wet: [0, 7000], // wet: hares and deer stay on the bridge, there is no meadow behind it
   wallHalf: 17, // wallHalf: the tops of these walls are 1.7 m wide
-  wake: 'Wake the Long Comet with the Eye', way: () => gate.open ? 'Climb the stairs to the top' : 'The dragon turns into stars',
+  wake: 'Wake the Long Comet with the Eye', way: () => gate.open ? 'Climb the stairs to the top' : 'The dragon becomes the way up',
   how: () => boss.phase === 1 ? 'Let your arrows circle in the amber ring' : boss.phase === 3 ? 'Shoot away from it: your arrow flies round the world' : boss.mode === 'cold' ? 'Shoot its heart now' : 'Dodge until it is out of breath',
   done: 'All eleven floors of the castle are free. There is only morning above you now.', leaving: ['You reached the top of the castle', 'All eleven floors are free, and morning comes'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
@@ -73,7 +73,7 @@ const LEVEL = {number: 12, close: 50 /* the low platforms float 66 above the roa
     {group: 'Fights', id: 'boss2', name: 'Boss, second part', day: 8, town: 5, rifts: 2, x: 5250, army: true, more: () => devBoss(2)},
     {group: 'Fights', id: 'boss3', name: 'Boss, last part', day: 8, town: 5, rifts: 2, x: 5250, army: true, more: () => devBoss(3)},
     {group: 'Fights', id: 'ending', name: 'After the boss', day: 8, town: 5, rifts: 2, x: 5250, more: () => { calmBoss(); boss.phase = 3; boss.vx = -90; bossFalls(); mobs = []; }},
-    {group: 'Fights', id: 'paradise', name: 'Paradise', day: 8, town: 5, rifts: 2, x: 5250, more: () => { window.paradise?.(); }}, // the party at the top (view/party.js)
+    {group: 'Fights', id: 'paradise', name: 'Paradise with the voice', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: 30}; window.paradise?.(); }}, {group: 'Fights', id: 'paradise11', name: 'Paradise without the voice', day: 8, town: 5, rifts: 2, x: 5250, more: () => { mate = {x: 5250, age: 9, free: null}; window.paradise?.(); }}, // the party at the top (view/party.js)
   ],
 };
 // The warnings last as long as the dragon's movements before them: the same seconds as TELL in view/dragon-tells.js. Two hits in one pass for who is really quick (Arnaud, 2026-12-24): the first makes it reel, so for `reel` seconds the head goes through the ring slowly.

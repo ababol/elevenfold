@@ -1,4 +1,4 @@
-import {pools} from './change.js';
+import {pools, fallProgress} from './change.js';
 // The second and third phase of the Fossil Eater as one sees them (rules/phases.js says what happens): the two giant hoops with their water, the serpent of water and bone (Astra: water-serpent.js),
 // and the twin canyon that hangs upside down over the road. Everything in `over` is built standing on y = 0 like the world below; the group turns it over: y becomes HIGH - y.
 import * as T from 'three';
@@ -57,16 +57,16 @@ export function makePhases(scene, shared, crowd, makeHoops) {
       const up2 = act === 2 ? smooth(0, 0.62, k) : act === 3 && b.mode === 'enter' ? 1 - smooth(0, 0.3, k) : 0; for (const h of hoops) { h.g.rotation.x = 0; h.g.visible = !!b.morph || up2 > 0.001; if (!h.g.visible) continue; h.g.position.set(X(b.cx + h.side * ARENA2.hoop), 5.1 - 12.5 * (1 - up2) + (up2 < 1 ? Math.sin(now * 50 + h.side) * 0.04 : 0), WATER);
         const stir = !b.wave && (b.mode === 'leapWarn' && h.side === b.side || b.mode === 'swap') ? 0.7 * (1 - (now * 1.9) % 1) : 0; /* the water heaves where it is about to come out */ h.u.wave.value = b.wave ? b.wave.t : stir; h.u.at.value = b.wave ? ((GROUND_Y - b.wave.y) * S - 5.1) / 4.75 : 0; h.u.dusk.value = dusk; const lit = act === 2 && eyeOpen() && h.side === -b.side ? 1 : 0; h.u.hot.value += (lit - h.u.hot.value) * 0.12; pools(h,b,k); }
       const want = act === 3 && on ? smooth(0.1, 0.8, k) : 0; if (act === 2 && !built && M['giant-hoop']) build(); // made while nobody looks, before it is needed
-      lift = act === 3 && b.mode === 'enter' ? want : lift + (want - lift) * (1 - Math.exp(-dt * 1.6)); if (act === 3 && !built) build(); if (act !== 3) lift = 0;
-      over.visible = lift > 0.004; over.position.set(over.visible ? X(b.cx) : 0, HIGH + (1 - lift) * 17 + (!b.morph && lift > 0 && lift < 0.98 ? Math.sin(now * 40) * 0.03 : 0), 0);
+      lift = b.mode === 'fallen' ? 1 - smooth(.015,.42,fallProgress(b)) : act === 3 && b.mode === 'enter' ? want : lift + (want - lift) * (1 - Math.exp(-dt * 1.6)); if (act === 3 && !built) build(); if (act !== 3) lift = 0;
+      over.visible = lift > 0.004; over.position.set(over.visible ? X(b.cx) : 0, HIGH + (1 - lift) * 17 + (on && !b.morph && lift > 0 && lift < 0.98 ? Math.sin(now * 40) * 0.03 : 0), 0);
       return !!on;
     },
     upper: upHoops,
     // The serpent itself. f: the model with skull and rattle (view/boss.js)
     serpent(f, b, now, dt) {
-      if (!make) return null; if (b.morph) { was=null; serpent.group.visible=true; return serpent.change(f,b); }
-      f.wboss=b; const modes = {idle: 'guard', roar: 'guard'}, mode = modes[b.mode] || b.mode, own = mode === 'guard' || mode === 'open'; f.wage = f.wmode === mode ? (f.wage || 0) + dt : 0; f.wmode = mode; const length = own ? 99 : mode === 'fallen' ? 1.6 : b.len;
-      const s = {phase: b.act, mode, t: own ? 99 - f.wage : mode === 'fallen' ? b.crumble : Math.max(0, b.t), length, cx: X(b.cx), side: b.side, playerX: X(p.x), aimX: X(b.aim ?? p.x), up: b.up || 0, hurt: b.flash};
+      if (!make) return null; if (b.morph || b.mode === 'fallen') { was=null; serpent.group.visible=true; return serpent.change(f,b); }
+      f.wboss=b; const modes = {idle: 'guard', roar: 'guard'}, mode = modes[b.mode] || b.mode, own = mode === 'guard' || mode === 'open'; f.wage = f.wmode === mode ? (f.wage || 0) + dt : 0; f.wmode = mode; const length = own ? 99 : b.len;
+      const s = {phase: b.act, mode, t: own ? 99 - f.wage : Math.max(0, b.t), length, cx: X(b.cx), side: b.side, playerX: X(p.x), aimX: X(b.aim ?? p.x), up: b.up || 0, hurt: b.flash};
       if (was !== b || f.wact !== b.act || (mode === 'open' && !b.taken && b.len-b.t-f.wage > .3)) { serpent.reset(s); was = b; f.wact = b.act; } serpent.group.visible = true; serpent.update(Math.min(dt, 0.1), s); return serpent;
     },
     hide() { if (serpent) serpent.group.visible = false; },

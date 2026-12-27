@@ -20,7 +20,7 @@ function forget() { if (/^#came-/.test(location.hash)) try { history.replaceStat
 byId('next').addEventListener('click', () => { const t = save.total(); byId('next').href = `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
 function won() {
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
-  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
+  panel(`Level ${LEVEL.number} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
 }
 window.won = won;
 function play(how) { // how: 'anew' when the player gives the saved game up
@@ -73,11 +73,20 @@ addEventListener('pointerdown', () => intro.skip());
 // The pause screen says what to do now, and how far the road to the castle is built (goal/goal.js).
 const openPause = () => { goal?.show({say: goalLine(), walls: town.walls.filter(w => w.hp > 0).length, of: LINES.length, boss: gate ? 'beaten' : awake() ? 'awake' : 'asleep'}); menu.open('pause'); };
 function mixMusic() {
-  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state), playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore';
+  if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state) && !solo, playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore';
   if (on && playing !== played) { if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
   for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume : 0, audio.currentTime, on ? 0.9 : 0.4);
 }
 
+// The freed musician (rules/band.js) plays: alone, then with everybody who is free. The level's song waits meanwhile.
+let solo = null, soloFile = null; const FREED = `music/freed-${String(LEVEL.number).padStart(2, '0')}.mp3`;
+function hearBand() {
+  if (!mate) { if (solo) { solo.gain.gain.setTargetAtTime(0, audio.currentTime, 0.3); solo.source?.stop(audio.currentTime + 1.5); solo = null; } return; }
+  if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
+  if (mate.free !== null) window.band.keep(); if (solo) { solo.gain.gain.setTargetAtTime(soundOn && !menu.mode && /play|ending|won/.test(state) ? 0.6 : 0, audio.currentTime, 0.1); return; }
+  if (mate.free === null || mate.free > 1.5 || !audio) return; const me = solo = {gain: audio.createGain()}; me.gain.connect(audio.destination); mixMusic();
+  soloFile.then(b => { if (!b || solo !== me) { if (solo === me) solo = null; return; } const s = me.source = audio.createBufferSource(); s.buffer = b; s.connect(me.gain); s.onended = () => { me.gain.disconnect(); if (solo === me) solo = null; }; s.start(); if (window.KEEP) (window.heard ||= {})[FREED] = 1; });
+}
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
 const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
@@ -110,7 +119,7 @@ addEventListener('blur', leave); addEventListener('pagehide', () => save.keep(tr
 let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
-const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: 8, rest: 0};
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: 8, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
@@ -123,18 +132,19 @@ function follow(dt) {
   } else { pace.from = null; pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && quality.level > 0) { to(quality.level - 1); pace.raised = true; } }
 }
 // Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. Going up again is a trial: if it fails within 6 s, the next one waits twice as long.
+// The steady 30 is the very last resort, after more than 3 s below 37 pictures with the simplest picture, and is left again after 5 s (10, 20, 40 when that fails): an iPhone with little to do halves its own speed, so 30 pictures kept it slow, and the trial of 60 woke it up (Arnaud's speed test of 27 December 2026).
 function followPhone(m, span) {
   const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
-  if (quality.steady) { pace.good = m < 0.0345 ? pace.good + span : 0; if (pace.good >= Math.max(15, pace.need)) { to(quality.most); pace.raised = true; } return; }
-  if (m > SLOW) { if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } to(m > 0.045 ? last : m > 0.028 ? Math.min(last, step + 2) : step + 1); return; }
-  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
+  if (quality.steady) { pace.good += span; if (pace.good >= pace.again) { to(quality.most); pace.raised = true; pace.again = Math.min(40, pace.again * 2); } return; }
+  pace.weak = m > 0.027 ? pace.weak + 1 : 0; if (m > SLOW) { if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } if (step < quality.most) to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
+  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
 function frame(t) {
   requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (window.cap && t - last < 1000 / window.cap - 6) return; const begun = performance.now(); window.painted++;
   const dt = (t - last) / 1000; last = t; owed = Math.min(owed + dt, 0.1);
   if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
-  if (!coop.on) save.tick(dt); hear(dt);
+  if (!coop.on) save.tick(dt); hear(dt); hearBand();
   if (!intro.on) follow(dt); // before the drawing: a finer or simpler picture changes the canvas, and a canvas that changes its size is empty until it is drawn
   draw3(dt, menu.mode === 'title'); drawHud(menu.mode !== 'title' && !intro.on); if (menu.mode !== 'title') { drawElf(elf()); intro.draw(pen); } byId('hud').style.opacity = 1 - (views.white || 0);
   if (++ticks % 15 === 0) mixMusic();

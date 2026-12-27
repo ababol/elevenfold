@@ -2,7 +2,7 @@
 // Once the boss has fallen, up to 2 mounted knights and 18 others walk to the gate by themselves and through it. The next level begins the morning after, with them and with the day this one ended on. Whoever loses starts the level again on day 1, without them.
 // Every level is a page of its own: main.js reads who came from the address of the page and hands it over in `came`. Without it (level 1, or a level opened by itself) nothing here changes a game.
 const MARCH = {riders: 2, others: 18, weighs: 0.6, // weighs: how much the days before count: this part of the days the earlier levels took on average. So a slow journey makes every later level harder, and a quick one stays winnable to the end
-  pace: 135, hurry: 250, climbs: 120, hop: 30, wait: 44, rank: 14, horse: 46, // px a second: on the way to the gate, while they catch up, up steps. hop: how far before a step they jump. wait: how far before the stairs the first one waits. rank, horse: room for one of them
+  pace: 135, hurry: 250, climbs: 120, hop: 30, wait: 134, rank: 14, horse: 46, // px a second: on the way to the gate, while they catch up, up steps. hop: how far before a step they jump. wait: how far before the stairs the first one waits. rank, horse: room for one of them
   far: 620, light: 30}; // far: who is further away than this comes running in from just beside the picture. light: how far before the gate its light takes them
 // came: {level: the level they left, day, rider, knight, kip}, or null. march: who goes, chosen when the boss falls: {day: the first day of the next level, rider, knight, kip: how many, through: how many are gone}
 let came = null, march = null;
@@ -26,8 +26,8 @@ function chooseMarch() {
 const wayUp = (x, u) => { let y = LEVEL.climb?.(x) ?? standAt(x, u); for (const s of gate.steps || []) if (s.stair && s.y < y && x > s.x - 2 && x < s.x + s.w + 2) y = s.y; return y; };
 // One of them on the way: to a place before the stairs, then up and into the light. LEVEL.marches(u, dt): true = the level has moved this one itself (level 1: aboard the zeppelin).
 function stepMarcher(u, dt) {
-  const T = TROOPS[u.kind]; u.hurt = Math.max(0, u.hurt - dt); u.lift = Math.max(0, (u.lift || 0) - 190 * dt); u.hop = 0; if (LEVEL.marches?.(u, dt)) return;
-  const place = gate.foot - MARCH.wait - u.back; if (u.x < gate.foot - 10) u.lined = true; const goes = gate.open && u.lined; walkMarch(u, goes ? gate.x : place, dt, goes && u.x > place - 60 ? MARCH.pace : Math.max(T.speed, MARCH.hurry), 1);
+  const T = TROOPS[u.kind]; u.hurt = Math.max(0, u.hurt - dt); u.lift = Math.max(0, (u.lift || 0) - 190 * dt); u.hop = 0; if (bandHeard() && LEVEL.marches?.(u, dt)) return;
+  const place = Math.min(gate.foot - MARCH.wait, mate ? mate.x - 50 : 1e9) - u.back; if (u.x < gate.foot - 10) u.lined = true; const goes = gate.open && u.lined && bandHeard(); /* they let the musician play their first notes (band.js) */ walkMarch(u, goes ? gate.x : place, dt, goes && u.x > place - 60 ? MARCH.pace : Math.max(T.speed, MARCH.hurry), 1);
   if (!goes) return; const left = Math.abs(gate.x - u.x); u.light = clamp(1 - left / MARCH.light, 0, 1);
   if (left < 3) { march.through++; units.splice(units.indexOf(u), 1); burst(gate.x, u.y - 24, ['#fff', '#ffe9b0', '#bfe9ff'], 7, 80); if (near(gate.x)) tone(620 + march.through * 22, 900 + march.through * 30, 0.12, 'triangle', 0.025); }
 }

@@ -8,6 +8,7 @@ import {gatekeeper, poseGate, brokenArm, dropArm} from './boss.js';
 import {makeGlobe, seasonAt, weather, MODELS as GLOBE_MODELS} from './globe.js';
 import {change as changeBoss} from './bosschange.js';
 import {createEnding, FILES as ENDING_FILES} from './ending.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {createOpening} from '../opening/opening.js';
 
 export const SOON = ['boss', 'boss-rock'], LATER = ['boss-spring', 'boss-autumn', ...GLOBE_MODELS, ...ENDING_FILES], DRAWN = ['boss']; // models: loaded with the town, and after everything else. DRAWN: which of SOON get the drawn look
@@ -42,13 +43,18 @@ export function createLevel(o) {
       if (arm3) { if (b.arm) arm3.age = 0; arm3.root.visible = !b.arm && golem === golems.boss && Math.abs(X(b.lostAt) - focus.x) < 60 && !(b.mode === 'fallen' && !b.crumble); arm3.hurt.value = golem.hurt.value; if (!b.arm) dropArm(arm3, dt); arm3.root.position.set(X(b.lostAt), 0, -1.3); stump.visible = !b.arm; const hot = b.mode === 'fireWarn' ? 4.2 : 2.3; stump.position.set(5.6, 6.6 - hot * 0.35 - b.dip * 0.05, 0.6).add(golem.stump); stump.children[0].scale.setScalar(hot); stump.children[1].scale.setScalar(hot * 0.7); stump.children[2].scale.setScalar(hot * 3 + Math.sin(now * 9) * 0.4); }
     }
   }
+  const dome = () => globe3 ||= makeGlobe(scene, {shared, have, model, crowd, halo, flame});
   return {
     boss: showBoss,
-    things(dt, now) { globe3 ||= makeGlobe(scene, {shared, have, model, crowd, halo, flame}); globe3.update(dt, now, o.fresh); },
+    things(dt, now) { dome().update(dt, now, o.fresh); },
     glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); }, // its open heart lights the road
     lit(one) { one(golem, 5, 9); for (const k in golems) if (golems[k] !== golem && golems[k].root.visible) one(golems[k], 5, 9); one(arm3, 2, 9); if (globe) for (const f of globe3?.figures || []) one(f, 0.8, 2); },
     eye: () => ({about: !turning() ? 0 : globe.to === 2 && !(globe.morph > 0) ? 1 : 0.42, tall: awake() ? [0, 0, 0.35, 1][season()] : 0}), // the whole dome while it grows
     // the port and the zeppelin (ending.js), made when the last part of the fight begins
+    ahead(hero) { // before the game begins: the bodies of the other seasons, the port and the zeppelin
+      for (const n of SEASONS) if (n && have(n) && !golems[n]) { const g = golems[n] = gatekeeper(n); g.root.visible = false; scene.add(g.root); }
+      if (have('globe')) dome().ready(); end3 ||= createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}); return end3?.ahead(hero);
+    },
     end(dt, now, hero) { end3 ||= gate || season() === 3 ? createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}) : null; end3?.show(dt, now, {golem, hero}); },
     film: () => end3?.film, more: () => end3?.more || 0, sella: (...a) => end3.sella(...a), look: c => end3.look(c), crew: (...a) => end3?.crew(...a),
     get ending() { return end3; }, get golems() { return golems; }, get golem() { return golem; },

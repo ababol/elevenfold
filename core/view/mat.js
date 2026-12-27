@@ -2,6 +2,7 @@
 // comes from its kind (stone, wood, brass ...), so whole buildings are drawn in three goes.
 import * as T from 'three';
 import * as LANDS from './areas.js';
+import {lean} from './lean.js';
 const {AREA_GLSL} = LANDS;
 // SURFACES in a level's areas.js: materials only it has. kinds: more rows for KINDS below. glsl: functions. still: {colour, shine} for things that stand still, drawn: {glsl, shine, uniforms(figure)} for the drawn look (view/flat.js); ki is the number of the kind. bare: kinds without a line round them
 export const SURFACES = {kinds: [], glsl: '', still: {}, drawn: {}, bare: [], ...LANDS.SURFACES};
@@ -11,6 +12,7 @@ const C = h => new T.Color(h);
 // A phone or a tablet (Arnaud, 2026-12-26: the same on both; controls/controls.js knows which), see LIGHT in view.js. Its shadows are looked up 4 times for each point, not 16 (a quarter of all the drawing time, leaves twice): on its small picture the edge looks the same.
 export const PHONE = window.controls ? !!window.controls.glass : matchMedia('(pointer: coarse)').matches;
 if (PHONE) { const k = 'shadowmap_pars_fragment', s = T.ShaderChunk[k], a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), b = s.indexOf('( 1.0 / 9.0 );', a); if (a > 0 && b > 0) T.ShaderChunk[k] = s.slice(0, a) + 'shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );' + s.slice(b + 14); }
+if (PHONE) lean();
 // Estimate penumbra width from the distance to the blocker. Keep the four
 // bilinear taps at contacts and spread the pattern across distant shadows.
 if (!PHONE) {
@@ -60,7 +62,11 @@ export const KINDS = [
 const N = KINDS.length, f = v => v.toFixed(3), table = `const vec4 KA[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[1])},${f(k[2])},${f(k[3])},${f(k[4])})`)});const vec4 KB[${N}]=vec4[${N}](${KINDS.map(k => `vec4(${f(k[5])},${f(k[6])},${f(k[7])},${f(k[8])})`)});`;
 // A building that lost some of its life: dark cracks that spread, and holes where boards, tiles and glass fell out. uHurt: 0 whole to 1 broken.
 export const wreck = () => solid({tag: 'wreck', side: T.DoubleSide, patch: s => { s.fragmentShader = s.fragmentShader.replace('outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack)', 'outgoingLight=mix(outgoingLight,vec3(.02,.014,.012),min(1.,gCrack*1.3))').replace('float burnt=', 'if((ki==5||ki==6||ki==10||ki==12||ki==19||ki==0)&&cn(vP*vec3(2.1,1.5,2.1)+31.)<uHurt*.52-.12)discard;float burnt=').replace('smoothstep(.006,.022+.012*uHurt,line)', 'smoothstep(.004,.018+.016*uHurt,line)').replace('smoothstep(.02,.13,line)', 'smoothstep(.01,.075,line)').replace('jag=cn(vP*3.1)*.16', 'jag=cn(vP*3.1)*.16+(cn(vP*9.)-.5)*.13+(cn(vP*23.)-.5)*.05'); }});
-export const TRI = `
+export const TRI = PHONE ? `
+float finishMap;
+float triLod(sampler2DArray t,vec3 p){vec3 a=dFdx(p),b=dFdy(p);return .5*log2(max(max(dot(a,a),dot(b,b)),1e-12))+log2(float(textureSize(t,0).x))-.25;}
+vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){float lod=triLod(t,p);vec3 w=pow(abs(n),vec3(4.));w=max(w/(w.x+w.y+w.z)-.12,0.);w/=w.x+w.y+w.z;bump=vec3(0.);vec4 s;float g=0.;finishMap=-.8; // phones: only the sides that count, most often one of three
+ if(w.x>0.){s=textureLod(t,vec3(p.z,-p.y,l),lod);bump+=vec3(0.,1.-s.g*2.,s.r*2.-1.)*w.x;g+=s.b*w.x;finishMap+=s.a*w.x;}if(w.y>0.){s=textureLod(t,vec3(p.x,-p.z,l),lod);bump+=vec3(s.r*2.-1.,0.,1.-s.g*2.)*w.y;g+=s.b*w.y;finishMap+=s.a*w.y;}if(w.z>0.){s=textureLod(t,vec3(p.x,-p.y,l),lod);bump+=vec3(s.r*2.-1.,1.-s.g*2.,0.)*w.z;g+=s.b*w.z;finishMap+=s.a*w.z;}return vec3(g);}` : `
 float finishMap;
 vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec4 a=texture(t,vec3(p.z,-p.y,l)),b=texture(t,vec3(p.x,-p.z,l)),c=texture(t,vec3(p.x,-p.y,l));finishMap=dot(w,vec3(a.a,b.a,c.a))-.8;
  vec2 A=a.rg*2.-1.,B=b.rg*2.-1.,D=c.rg*2.-1.;bump=vec3(0.,-A.y,A.x)*w.x+vec3(B.x,0.,-B.y)*w.y+vec3(D.x,-D.y,0.)*w.z;return vec3(a.b*w.x+b.b*w.y+c.b*w.z);}`;
@@ -72,8 +78,8 @@ export function loadTextures(base = '') {
     const t = new T.Texture(await get('tex/' + name + '.png'));
     t.flipY = t.generateMipmaps = false; t.minFilter = t.magFilter = T.NearestFilter;
     t.wrapS = T.RepeatWrapping; t.needsUpdate = true; probes[name].value = t;
-  }), get('tex/detail.png').then(im => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 2 : 4; t.needsUpdate = true; shared.uDetail.value = t; }),
-    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 2 : 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
+  }), get('tex/detail.png').then(im => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; shared.uDetail.value = t; }),
+    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
 }
 const leafMap = {value: null}, leafMats = new Set();
 // Keep the regular probe bound. Only sample its successor during a change of light.
@@ -94,6 +100,14 @@ export function blendSky(s) {
     `+skyChunk);
 }
 const common = (m, s) => { Object.assign(s.uniforms, shared, m.uniforms2); blendSky(s); };
+// Phones (backdrop.js): a plant belongs wholly to the near picture (whole 1) or to the far land (whole 2), also where its crown reaches over the line between the two. What reaches too far in the one is pressed against its far end; what reaches out of the other, up to 10 m, lies in the thin layer between its near end and the line.
+const WHOLE = v => !PHONE ? v : v.replace('#include <common>', `#include <common>
+      #ifdef USE_INSTANCING
+      attribute float whole;
+      #endif`).replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_INSTANCING
+      if(whole>.5){float w_=gl_Position.w,p2=projectionMatrix[2][2],p3=projectionMatrix[3][2],line_=p3/(p2-1.)/.97;if(whole<1.5)gl_Position.z=min(gl_Position.z,w_*.9998);else if(w_<line_)gl_Position.z=w_*((1.-p2+p3/line_)*max(0.,1.-(line_-w_)*.1)-1.);}
+      #endif`);
 // Leaves and grass bend with the wind: more at the top than at the foot.
 const sway = `{vec3 w0=vec3(0.);
 #ifdef USE_INSTANCING
@@ -116,7 +130,7 @@ export function solid(o = {}) {
       #ifdef USE_INSTANCING
       q_=instanceMatrix*q_;
       #endif
-      vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`);
+      vWP=(modelMatrix*q_).xyz;}${sways ? sway : ''}`); s.vertexShader = WHOLE(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;uniform sampler2DArray uDetail;uniform float uDay,uHouse,uNight,uTime,uHot,uFade,uTough,uEdge,uHurt;uniform vec3 uSunCol,uSunDir;uniform vec4 uFlash;uniform vec3 uMoss;flat varying float vK;varying vec3 vP,vN0,vWP;varying float vUp;uniform float uArea;float gSnow=0.;${poolsGLSL}${AREA_GLSL}${table}${TRI}${SURFACES.glsl}
       vec3 gBump;vec4 gA,gB;float gLight,gMoss,gCrack=0.;
@@ -136,7 +150,7 @@ export function solid(o = {}) {
         float burnt=zone*(1.-smoothstep(.02,.13,line));gCrack=zone*(1.-smoothstep(.006,.022+.012*uHurt,line));diffuseColor.rgb*=mix(vec3(1.),vec3(.20,.17,.17),burnt*.85);diffuseColor.rgb*=1.-uHurt*.22*cn(vP*.8+3.);}
       if(uTough>.5){if(ki==13)diffuseColor.rgb=vec3(.52,.13,1.);else if(ki==0||ki==14)diffuseColor.rgb*=vec3(.30,.22,.42);}
       diffuseColor.rgb*=mix(1.,gLight,.78);${SURFACES.still.colour || ''}
-      gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*(uHouse>0.?.8:.45));
+      ${PHONE ? 'gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9);if(gMoss>.01)gMoss*=smoothstep(.42,.62,textureLod(uDetail,vec3(vP.xz*.11+vP.y*.05,10.),triLod(uDetail,vP*.11)).b+.10*gB.y);' : 'gMoss=gB.y*smoothstep(.45,.95,vUp+(gLight-1.)*.9)*smoothstep(.42,.62,texture(uDetail,vec3(vP.xz*.11+vP.y*.05,10.)).b+.10*gB.y);'}diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.55+.6*gLight)*(.35+dot(diffuseColor.rgb,vec3(.6))),gMoss*(uHouse>0.?.8:.45));
       if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(ki==2?-.21:.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
        if(af>.01)diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.58,.46),af*smoothstep(-.15,-.45,vWP.y+.12*cn(vWP*2.)));}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gA.w+finishMap*.78+(1.-gLight)*.22*(gA.w>.1?1.:0.)+gMoss*.5+gSnow*.5,.05,1.);')
@@ -327,7 +341,7 @@ export function solid(o = {}) {
       }
       if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
-  m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
+  m.userData.whole = PHONE; m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
 }
 export function leaves(o = {}) {
   const {tag = '', still = false, patch, ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, map: leafMap.value, alphaTest: 0.42, side: T.DoubleSide, roughness: 0.62, metalness: 0, envMapIntensity: 0.55, ...rest}); leafMats.add(m); m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}, uFade: {value: 0}, uArea: {value: /castle|own/.test(tag) ? 0 : 1}};
@@ -336,7 +350,7 @@ export function leaves(o = {}) {
       #ifdef USE_INSTANCING
       q_=instanceMatrix*q_;
       #endif
-      vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway));
+      vWP=(modelMatrix*q_).xyz;}` + (still ? '' : sway)); s.vertexShader = WHOLE(s.vertexShader);
     // One shadowed sun. Keep its visibility for the transmitted light too.
     const leafShadow=T.ShaderChunk.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );',
       `// Diffuse sky light reaches the high leaves between shadow updates.
@@ -356,6 +370,7 @@ export function leaves(o = {}) {
       // sunlight that comes through the leaf from behind
       .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=(.18+.75*back)*(.4+.6*abs(dot(normal,sv)));
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      ${PHONE ? 'leafVisibility=sunShade;' : ''}
       thin*=.44+.56*leafVisibility;
       #endif
       vec3 incident=outgoingLight;
@@ -530,7 +545,7 @@ export function leaves(o = {}) {
       outgoingLight*=mix(vec3(1.),vec3(1.145,1.18,1.095),spring);
       outgoingLight*=1./(1.+.26*max(0.,max(outgoingLight.g,outgoingLight.r)-.39));}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
-  m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
+  m.userData.whole = PHONE; m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
 }
 export function glass(o = {}) {
   const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = true; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};

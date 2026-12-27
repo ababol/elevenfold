@@ -9,9 +9,10 @@ import {loadLand, ledge, LAND, LOW} from './world.js';
 import {BUILT as HOUSES, loadBuildings, toneFirst, toneLater, hangDoor, vane} from './buildings.js';
 import {MIST, KEYS, OPEN} from './areas.js';
 import {file as foeFile} from './foes.js';
-import {frame, hinges, prepareChange, change} from './change.js';
+import {frame, hinges, prepareChange, change, makeExit, showExit} from './change.js';
 import {kraken, poseKraken, readyBoss} from './boss.js';
 import {WILD_FILES, readyWild, wildReady, makeWild, poseWild, mirrorWild} from './wild.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {ledge};
 export {openTitle} from './quay-title.js';
 
@@ -33,21 +34,15 @@ function rift({halo, beamMat}) {
 const SEA_COLOURS = {deep: ['#0a6076', '#2a4a78', '#08466a'], sky: ['#2f9fb4', '#8a6aa8', '#2a7a9e'], tint: ['#cffcff', '#f0d8f4', '#bfeaff']}; // at low tide, at dusk and at high tide
 
 export function createLevel(o) {
-  const {scene, camera, renderer, screen, W, focus, crowd, halo, beamMat, seen, behindRoad, sky3, mixed} = o; toneFirst(); hangDoor(); let golem = null, gate3 = null, wheel = null;
+  const {scene, camera, renderer, screen, W, focus, crowd, halo, beamMat, seen, behindRoad, sky3, mixed} = o; toneFirst(); hangDoor(); const gate3 = makeExit(scene, halo); let golem = null, wheel = null;
   scene.environmentIntensity = 0.8; W.mirror = (r, c) => mirrorWild(golem?.wild, r, scene, c) || W.canal.mesh.visible && W.canal.mirror(r, scene, c);
   const quills = crowd(() => { const g = new T.Group(); g.add(model('ink'), halo('#8a5cff', 1.9)); return g; }, 12); // the ink that the Kraken spits
   const portals = crowd(() => rift(o), 2);
   const wake = () => { const g = kraken(); g.glow = halo('#4dffa0', 5); g.root.add(g.glow); scene.add(g.root); if (wildReady()) { g.wild = makeWild(W.canal); prepareChange(g); scene.add(g.wild.root); renderer.compileAsync(g.wild.root, camera, scene).catch(() => {}); } return g; };
-  // The pearl gate on its basalt stairs, the way to the next floor: it comes up when the Kraken falls, and its two shells open when it is still.
-  function showGate(dt) {
-    if (gate && !gate3) { gate3 = figure('way-out'); gate3.open = 0; gate3.halo = halo('#ffe2a0', 9); gate3.halo.position.set(2.4, 6.06, 0.5); gate3.root.add(gate3.halo); scene.add(gate3.root); }
-    if (!gate3) return; gate3.root.visible = !!gate && seen(gate.x, 60); if (!gate) { gate3.open = 0; return; }
-    gate3.open += ((gate.open ? 1 : 0) - gate3.open) * (1 - Math.exp(-dt * 2.2)); const up = clamp01((1.6 - boss.crumble) / 1.5), k = smooth(0, 1, gate3.open); gate3.root.visible &&= up > 0.12; /* until then it is deep below the sand */ gate3.root.position.set(X(gate.x) - 3 + (up < 1 ? Math.sin(now * 55) * 0.05 : 0), LOW - 9 * (1 - up) ** 2, 0); gate3.J.leafL.rotation.y = 2.44 * k; gate3.J.leafR.rotation.y = -2.44 * k; gate3.halo.visible = gate3.open > 0.05; gate3.halo.scale.setScalar(9 * gate3.open);
-  }
   return {
     rifts(list) { portals(list, (m, r) => { m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), Y(floorAt(r.x)), 0); m.userData.show(r, o.still ? 0 : now); }); return true; },
     boss(dt) {
-      const b = boss, near = seen(b.x, 62) && !(b.mode === 'fallen' && b.crumble <= 0.02); if (near && !golem && have('kraken-arm')) golem = wake();
+      const b = boss, near = seen(b.x, 62) && !(b.mode === 'fallen' && (gate?.open || b.crumble <= 0.02)); if (near && !golem && have('kraken-arm')) golem = wake();
       if (golem) { golem.root.visible = near; if (golem.wild) golem.wild.root.visible = near; }
       if (near && golem) for (const f of golem.parts) behindRoad(f.behind.value);
       if (golem?.wild) change(golem, near ? b : null, now, dt, behindRoad, poseWild);
@@ -56,7 +51,7 @@ export function createLevel(o) {
         if (!wild) poseKraken(golem, b, now, dt);
         const e = eyeOf(); golem.glow.visible = b.open > 0.5 && b.shut <= 0 && !wild; golem.glow.position.set(X(e.x) + 1, Y(e.y), -5); golem.glow.scale.setScalar(13 + Math.sin(now * 9) * 0.8);
       }
-      showGate(dt);
+      showExit(gate3, golem?.wild, b, gate, LOW, near, seen);
     },
     lit(one) { if (golem) for (const f of [...golem.parts, ...golem.wild?.parts || []]) if (f.root.visible && f.root.parent.visible) one({root: {visible: true, position: MIDDLE.set(X(boss.x), 2, 0)}, lit: f.lit}, 0, 9); }, // an arm is laid along its bones, its own place says nothing
     glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) {

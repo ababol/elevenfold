@@ -19,13 +19,14 @@ export function makeGlobe(scene, {shared, have, model, crowd, halo, flame}) {
     figures = [], drawn = name => () => { const g = new T.Group(); if (have(name)) { for (const q of M[name].solid) if (!q.attributes.skinIndex) { const n = q.attributes.position.count, w = new Uint8Array(n * 4); for (let i = 0; i < n; i++) w[i * 4] = 255; q.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(n * 4), 4)); q.setAttribute('skinWeight', new T.BufferAttribute(w, 4, true)); } const f = flat(figure(name), M[name].solid); figures.push(f); g.add(f.root); } return g; }; // drawn like the enemies, with a line round it
   const roots3 = crowd(drawn('boss-root'), 14), blooms3 = crowd(drawn('boss-bloom'), 5), seeds3 = crowd(drawn('boss-seed'), 6), pods3 = crowd(drawn('boss-seed'), 2), shards3 = crowd(drawn('boss-shard'), 6), petals3 = crowd(() => model('boss-petal'), 26);
   let storm = 0; shared.uFall.value = 0;
-  return {root, figures, update(dt, now, snap) {
+  const ready = () => { if (!ribs) { ribs = have('globe') ? model('globe') : plain(); if (have('globe')) for (const m of ribs.children) m.material = iron; root.add(ribs); } };
+  return {ready, root, figures, update(dt, now, snap) {
     const g = globe, u = shared.uGlobe.value, turn = g?.stage === 'turn', k = turn ? g.morph : 1, now3 = n => g ? (g.season === n && !turn ? 1 : 0) + (turn ? (g.from === n ? 1 - smooth(0.1, 0.85, k) : 0) + (g.to === n ? smooth(0.1, 0.85, k) : 0) : 0) : 0;
     if (!g) { u.set(0, 0, 0, 0); root.visible = false; broke = -1; } else if (turn) u.set(X(g.x0), -4 + 98 * k ** 1.7, g.from, g.to); else u.set(X(g.x0 ?? g.x), 200, g.season, g.season);
     weather.spring = now3(2); weather.autumn = now3(3); weather.warm = Math.min(1, weather.spring + weather.autumn);
     storm += ((g?.storm || 0) - storm) * (snap ? 1 : 1 - Math.exp(-dt * 4)); shared.uFall.value += dt * (1 - 0.35 * weather.spring + storm * 5); shared.uStorm.value = storm;
     if (g) {
-      if (!ribs) { ribs = have('globe') ? model('globe') : plain(); if (have('globe')) for (const m of ribs.children) m.material = iron; root.add(ribs); }
+      ready();
       mid.value = X(g.x); grow.value = turn && g.to === 2 ? Math.min(1, g.t / GLOBE.grow) : 1; // it grows out of the ground: first the ring, then the ribs and the glass
       root.visible = g.stage !== 'broken'; root.position.set(X(g.x), 0, -1); pane.uniforms.a.value = 0.45 + 0.55 * clamp01((cut.value + 1) / 27); pane.uniforms.light.value.set('#e6f3ff').lerp(PINK, weather.spring).lerp(GOLD, weather.autumn);
       if (g.stage === 'broken') { // it flies apart

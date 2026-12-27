@@ -11,8 +11,10 @@ export function createChosen(scene, renderer) {
   light.frustumCulled = false; light.renderOrder = 6; light.visible = false; light.layers.set(1); scene.add(light);
   const pool = [], drawn = new Map(); let shown = 0, key = null;
   const stand = (q, m) => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.geometry = m.geometry; q.matrixWorld.copy(m.matrixWorld); q.visible = true; };
+  // Its two drawing programs, for things and for people, made ahead (view.js, makeWarm): with one point each, in the small picture they are used in.
+  const first = () => { const g = new T.BufferGeometry(), at = (n, k, A = Float32Array) => g.setAttribute(n, new T.BufferAttribute(new A(3 * k), k)); at('position', 3); at('skinIndex', 4, Uint16Array); at('skinWeight', 4); const body = new T.SkinnedMesh(g, white), was = renderer.getRenderTarget(); body.bind(new T.Skeleton([new T.Bone()])); renderer.setRenderTarget(target); for (const q of [new T.Mesh(g, white), body]) { const own = new T.Scene(); own.add(q); renderer.compile(own, new T.PerspectiveCamera()); } renderer.setRenderTarget(was); };
   // what: null, or {key, x: [x, y, z] of its middle, objects: [Object3D with up to date world matrices], figure: a drawn figure (flat.js)}
-  return {get key() { return key; }, light, update(what, camera, now, dt, still) {
+  return {get key() { return key; }, light, first, update(what, camera, now, dt, still) {
     const next = what?.key ?? null; if (next !== key) { key = next; shown = still ? 1 : 0; } shown = Math.min(1, shown + dt * 6); light.visible = !!what; if (!what) return;
     for (const q of shape.children) q.visible = false; let n = 0;
     for (const o of what.objects || []) o.traverse(m => { if (!m.isMesh || !m.visible) return; if (!pool[n]) shape.add(pool[n] = new T.Mesh(m.geometry, white)); stand(pool[n++], m); });

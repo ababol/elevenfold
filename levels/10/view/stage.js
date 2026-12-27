@@ -9,7 +9,7 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {flat, prepare} from './flat.js';
 import {createGriffinMotion} from './griffin-motion.js';
-import {hangSilk, lights, curtain, project} from './change.js';
+import {hangSilk, lights, curtain, project, bindBook} from './change.js';
 import {shadowPose} from './shadow-pose.js';
 import {silk, tornSilk, anchorCuts} from './great-silk.js';
 import {SURFACES} from './world.js';
@@ -87,20 +87,26 @@ export function makeStage({scene, renderer, camera, W, land}) {
     { const blank = box(5.9, 4.5, 0.05, mat('#4d2220'), -3.05, 2.4, 0.05, left); blank.castShadow = false; }
     const rod = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 4.9, 14), mat('#b04f31', {metalness: 0.4})); rod.position.set(seam, 2.45, 0.12); root.add(rod); for (const h of [0.2, 1.3, 3.6, 4.6]) { const o = new T.Mesh(new T.TorusGeometry(0.19, 0.04, 6, 18), mat('#ffd075', {metalness: 0.5})); o.rotation.x = Math.PI / 2; o.position.set(seam, h, 0.12); root.add(o); }
     const door = new T.Mesh(new T.PlaneGeometry(5.6, 4.5), new T.ShaderMaterial({uniforms: {a: {value: 0}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float a;void main(){vec2 q=u-vec2(.5,.45);gl_FragColor=vec4(mix(vec3(.5,.16,.05),vec3(2.4,1.25,.45),exp(-dot(q,q)*5.))*a+vec3(.03,.01,.03),1.);}'})); door.position.set(seam + 3.05, 2.35, -0.62); root.add(door);
-    set.turn = open => { right.rotation.y = -0.06 - 0.8 * smooth(0, 1, open); left.rotation.y = 0.14; door.material.uniforms.a.value = open; if (leaf.J.eye) { leaf.J.eye.rotation.y = still_ ? 0 : 0.4 * Math.sin(now * 0.7); } const ink = clamp01((now - (set.born ??= now)) / 2.2); leaf.flash.set(1, 0.72, 0.4, 0.95 * (1 - smooth(0.25, 1, ink))); }; return set;
+    S.bind = bindBook(set, left, right, rod, door, shadow, bays, bird, clawArm.root, shafts, back, renderer, SIZE, still_);
+    return set;
   }; const still_ = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* ---------- each picture ---------- */
   S.update = dt => {
     if (!S.ready) return; const b = boss, T0 = TUNE.boss, e = b.mode === 'turnHall' ? T0.turnHall - b.t : b.mode === 'lampsOut' ? T0.lampsOut - b.t : 9, new_ = b !== last; last = b;
     if (b.mode === 'turnHall' && (new_ || seen !== 'turnHall')) { all.visible = false; W.hush?.(false); takePicture(); S.taken = b; } seen = b.mode; const play = b.phase > 1 && b.mode !== 'roam', ends = b.mode === 'fallen';
     page.visible = b.mode === 'turnHall' && S.taken === b && e < 3.86; if (page.visible) page.material.uniforms.curl.value = lerp(22, -46, smooth(0.46, 3.84, e) ** 1.15);
-    S.silkDown = b.phase < 3 || !play ? 0 : ends ? (S.fell = Math.min(1, (S.fell || 0) + dt / 1.5), S.silkDown) : (S.fell = 0, smooth(.84, 2.19, e)); const gone = ends ? S.fell : 0; all.visible = play && gone < 1; S.paper = play && (b.phase === 2 || b.phase === 3 && (e < 2.85 && !ends)) && !ends; paperHall.visible = S.paper;
+    if (S.bind(S, b, ends && gate, cloth)) {
+      all.visible = bays.visible; paperHall.visible = false;
+      W.hush?.(S.silkDown === 1); return;
+    }
+    S.silkDown = b.phase < 3 || !play ? 0 : smooth(.84, 2.19, e);
+    all.visible = play; S.paper = play && (b.phase === 2 || b.phase === 3 && e < 2.85); paperHall.visible = S.paper;
     if (S.paper) moon.position.x = b.x * 0.05 - 9 + 0.12 * Math.sin(now * 0.5);
-    S.dark = !play ? 0 : b.phase === 3 ? ends ? 1 - gone : lights(e) : 0; /* one lamp for each snap of its beak */ S.lit = b.phase === 3 && play ? (ends ? 1 - smooth(0, 0.6, gone) : smooth(1.17, 2.76, e)) : 0; S.behind = b.phase === 3 && play ? smooth(2.92, 3.67, e) : 0;
-    bays.visible = b.phase === 3 && play && S.silkDown > 0 && gone < 1; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown) - (gone ? 24 * gone * gone : 0); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
-    W.hush?.(S.paper || bays.visible && S.silkDown >= 1 && !gone); showTowers();
+    S.dark = !play ? 0 : b.phase === 3 ? lights(e) : 0; /* one lamp for each snap of its beak */ S.lit = b.phase === 3 && play ? smooth(1.17, 2.76, e) : 0; S.behind = b.phase === 3 && play ? smooth(2.92, 3.67, e) : 0;
+    bays.visible = b.phase === 3 && play && S.silkDown > 0; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
+    W.hush?.(S.paper || bays.visible && S.silkDown >= 1); showTowers();
     if (b.mode === 'lampsOut' && bays.visible) lampX = project(shadow,b,e,renderer,SIZE,S.lit);
-    else if (bays.visible && S.lit > 0 && !ends) showShadow(dt); else if (!bays.visible || ends) { clawArm.root.visible = bird.root.visible = false; for (const m of shafts) m.visible = false; if (cloth) cloth.visible = !ends; if (!bays.visible) shadow.of = null; if (ends && !tears.length && cloth) { all.remove(cloth); cloth = null; clothKey = ''; } }
+    else if (bays.visible && S.lit > 0) showShadow(dt); else if (!bays.visible) { clawArm.root.visible = bird.root.visible = false; for (const m of shafts) m.visible = false; shadow.of = null; }
   };
   S.shadowed = () => S.ready && boss.phase === 3 && S.behind >= 1 && boss.mode !== 'fallen';
   S.dim = (sun, sky) => { if (S.dark > 0) { sun.intensity *= 1 - 0.8 * S.dark; sky.intensity *= 1 - 0.62 * S.dark; scene.environmentIntensity = 0.75 * (1 - 0.6 * S.dark); } };

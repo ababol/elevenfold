@@ -7,12 +7,14 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {Look} from './ink.js';
+import {PHONE} from './mat.js';
+import {MeshoptSimplifier as Simplifier} from '../vendor/meshopt_simplifier.module.js';
 const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map();
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
 export const detail = {lines: true}; // the drawn lines go when the computer is slow
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => {
-  if (files.has(name)) return; const g = await loader.loadAsync(`people/${name}.glb`), more = await blinkOf(g); oneCloth(g.scene); const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); files.set(name, {scene: g.scene, ...more});
+  if (files.has(name)) return; const g = await loader.loadAsync(`people/${name}.glb`), more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); files.set(name, {scene: g.scene, ...more});
 }));
 // How a figure wants to be drawn, and its picture with closed eyes.
 export async function blinkOf(g) {
@@ -35,12 +37,20 @@ function dye(scene, {h, s}) {
   scene.traverse(o => { const c = o.isMesh && /^(cloth|leather|metal)$/.test(o.material.name) && o.geometry.attributes.color; if (!c) return;
     for (let i = 0; i < c.count; i++) { C.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(HSL, T.SRGBColorSpace); if (HSL.h > 0.66 && HSL.h < 0.9 && HSL.s > 0.1) { C.setHSL(h, s, Math.min(0.72, HSL.l * 1.35 + 0.1), T.SRGBColorSpace); c.setXYZ(i, C.r, C.g, C.b); } } });
 }
+// Phones: the same body in about a quarter of the triangles, for when it is small on the screen: 30,000 of them, and the line round it, stood on a hundred points of height. All points stay as they are, so joints, colours and pictures fit; only fewer triangles use them.
+const SMALL = 0.36; // up to which part of the picture's height
+export function lighter(g, part = .25) {
+  if (g.userData.light) return g.userData.light; const p = g.attributes.position, c = g.attributes.color, n = p.count; if (!g.index || !Simplifier.supported || g.index.count < 1500) return g;
+  const at = new Float32Array(n * 3), more = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (c) more.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); }
+  const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, .03, ['Permissive']);
+  const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(index), 1)); g.boundingSphere || g.computeBoundingSphere(); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.userData = {...g.userData, light: b, fine: g}; return g.userData.light = b;
+}
 export function newPerson(name, friend = false) { // friend: player two. name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
   const {extra, shut} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
   body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face;
   for (const o of meshes) {
-    const m = o.material, line = m.name === 'line'; o.frustumCulled = false; o.castShadow = !line; o.receiveShadow = m.name !== 'face'; m.side = T.DoubleSide; m.shadowSide = T.BackSide; m.flatShading = !!own.flat && !/face|line/.test(m.name); m.envMapIntensity = .8; m.emissive.set('#ffffff'); m.emissiveIntensity = 0;
+    const m = o.material, line = m.name === 'line'; o.frustumCulled = o.isSkinnedMesh; /* models.js, joints */ o.castShadow = !line; o.receiveShadow = m.name !== 'face'; m.side = T.DoubleSide; m.shadowSide = T.BackSide; m.flatShading = !!own.flat && !/face|line/.test(m.name); m.envMapIntensity = .8; m.emissive.set('#ffffff'); m.emissiveIntensity = 0;
     if (o.geometry.attributes._shine) shine(m); if (o.geometry.attributes._glow) glow(m); if (m.name === 'face') { face = {m, open: m.map}; m.map.anisotropy = 8; m.roughness = 1; } if (m.name === 'face' || m.name === 'skin') skinLight(m, own.skin ?? .5);
     o.userData.ink = line ? {hull: false, tone: .3} : m.name === 'face' ? {tone: own.face ?? .85, back: .012} : m.name === 'hair' ? {tone: 1, back: own.hairBack ?? .010} : {tone: 1, back: .004};
   }
@@ -69,14 +79,14 @@ export function newPerson(name, friend = false) { // friend: player two. name: o
       w.b.parent.getWorldQuaternion(Q).invert(); D.copy(w.at).applyQuaternion(Q); w.b.rotation.set(-D.z * 1.1 + Math.max(-.4, Math.min(.4, -D.y)) * .4, 0, D.x * 1.1); }
     fresh = false;
   }
-  const flash = {w: 0}; let lines = true;
+  const flash = {w: 0}, bodies = PHONE ? meshes.filter(o => o.isSkinnedMesh).map(o => [o, o.geometry, lighter(o.geometry)]) : []; let lines = true; for (const [o, , light] of bodies) o.geometry = light; for (const [ink, o, copies] of look.hulls) if (!copies) ink.geometry = o.geometry; // who never asks for her light (the merchant) stays with the light body
   const me = {root, J, friend, flash, look, own, blinks: true, get yaw() { return f.yaw; }, set yaw(v) { f.yaw = v; }, rest() { fresh = true; },
     update(dt, s) { // own.tool: how far the tool tips up while standing or walking; toolWork, toolSwing, toolGuard: while digging, hammering and guarding
       const to = s.mode === 'work' ? own.toolWork || 0 : s.mode === 'swing' ? (own.toolSwing || 0) + (s.axe ? 0 : wrist3(s)) : s.mode === 'slash' ? 0 : s.mode === 'guard' ? -(own.toolGuard ?? 0) : -(own.tool || 0); tip += (to - tip) * (1 - Math.exp(-dt * (s.mode === 'swing' ? 45 : 12))); moveBody(dt, s); J.tool.rotation.x = tip;
       if (own.shield && s.mode === 'cheer') { J.armL.rotation.set(-1, 0, .35); J.foreL.rotation.set(-.35, 0, 0); } // both arms up would push the shield through the head
       for (const o of meshes) o.material.emissiveIntensity = flash.w;
     },
-    lit(cam, renderer, at, light) { look.update(cam, renderer, 1.7, at, light); if (lines !== detail.lines || !lines) { lines = detail.lines; for (const [ink] of look.hulls) ink.visible = lines; } }}; return me;
+    lit(cam, renderer, at, light) { if (bodies.length) { const small = 1.7 / (2 * Math.max(.1, at.distanceTo(cam.position)) * Math.tan(cam.fov * PI / 360) / cam.zoom) < SMALL; for (const [o, fine, light] of bodies) o.geometry = small ? light : fine; } look.update(cam, renderer, 1.7, at, light); if (lines !== detail.lines || !lines) { lines = detail.lines; for (const [ink] of look.hulls) ink.visible = lines; } }}; return me;
 }
 
 /* ---------- moving joints ---------- */

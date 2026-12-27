@@ -18,7 +18,7 @@ calmBoss = function (x = BOSS_HOME) {
 LEVEL.eyeLit = h => !boss.act && eyeOpen() && h.hi.x === boss.x; // the pair before the open eye shines
 LEVEL.how = () => eyeOpen() ? eyeHint() : 'Stay clear until its eye opens';
 LEVEL.frame = () => { // where the view looks: at her and the whole serpent, or her and the way out
-  if (gate) return p.x + clamp((gate.x - p.x) / 2, -170, 170) + 10; if (!awake() || Math.abs(boss.x - p.x) >= 460) return undefined;
+  if (gate) return lerpTo(p.x + clamp((gate.x - p.x) / 2, -170, 170) + 10, boss.x, clamp(boss.crumble / boss.len * 1.7, 0, 1)); if (!awake() || Math.abs(boss.x - p.x) >= 460) return undefined;
   return boss.act ? boss.cx : coiled() ? (Math.min(p.x - 60, boss.x - 140) + Math.max(p.x + 60, boss.x + 230)) / 2 : lerpTo(p.x, clamp(boss.to, p.x - 260, p.x + 260), 0.4);
 };
 wakeBoss = function () { if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, 60, 'It is awake!', '#ffb0a0'); bossDoes('roar', 1.3); sfx.kill(); if (!calm) shake = 6; };
@@ -47,14 +47,17 @@ hitCore = function (power = 1) {
 };
 // Its body lies down as a gentle ramp to the cave door in the cliff, close to her, so that the door is in the picture. The hoops that stood there go down with it.
 bossFalls = function () {
-  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.mode = 'fallen'; boss.crumble = 1.6; shed();
-  const x0 = Math.min(Math.max(boss.x - 160, p.x + 60), WORLD.max - 270), steps = [...Array(6)].map((_, i) => ({x: x0 + i * 26, y: 297 - i * 15, w: i === 5 ? 110 : 26, h: 12, stair: true, solid: true}));
-  gate = {x: steps[5].x + 68, y: steps[5].y, steps, firm: true, foot: x0, lift: p.x > x0 - 5, open: false}; hoops = hoops.filter(h => h.i !== 90 && ![h.lo, h.hi].some(o => o.x > x0 - 30 && o.x < x0 + 300)); buildLand(); chestLoot({x: x0 - 60, y: 200, q: BEST}); dropCoins(x0 - 40, 220, 14);
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; bossDoes('fallen', 4.65); boss.crumble = boss.len; shed();
+  const x0 = clamp(boss.x - 198, LEFT, WORLD.max - 270), steps = [...Array(6)].map((_, i) => ({x: x0 + i * 26, y: 297 - i * 15, w: i === 5 ? 110 : 26, h: 12, stair: true, solid: true}));
+  gate = {x: steps[5].x + 68, y: steps[5].y, steps, firm: false, foot: x0, lift: false, open: false}; for (const h of hoops) if (h.i === 90) h.shut = true; buildLand(); chestLoot({x: x0 - 60, y: 200, q: BEST}); dropCoins(x0 - 40, 220, 14);
 };
 stairsStop = function (b, half, feet) { // she walks up, no need to jump
-  if (b === p && gate.lift) return; const end = gate.steps[5].x + gate.steps[5].w - half; if (b === p && b.x > end) { b.x = end; b.vx = Math.min(0, b.vx); }
-  const s = gate.steps.findLast(s => b.x > s.x - half * 0.4); if (!s || b.x > end + 1 || feet <= s.y + 0.5) return;
-  if (feet - s.y < 20 && b.vy >= 0) { b.y = s.y; b.vy = 0; b.ground = true; b.on = s; } else { b.x = s.x - half; b.vx = Math.min(0, b.vx); }
+  // One-way from below. Anyone under the landing can walk out on either side.
+  const last = gate.steps[5], end = last.x + last.w - half;
+  if (b === p && feet <= last.y + .5 && b.x > end && b.x <= last.x + last.w && b.vx > 0) { b.x = end; b.vx = 0; }
+  const s = gate.steps.findLast(s => b.x > s.x - half * 0.4);
+  if (!s || b.x > s.x + s.w || b.vy < 0 || b.y < s.y) return;
+  if (feet <= s.y + .5 || (feet - s.y < 20 && b.vx > 0)) { b.y = s.y; b.vy = 0; b.ground = true; b.on = s; }
 };
 function slam() { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; const d = p.x < boss.x + 40 ? -1 : 1, x = boss.x - 100 + d * 40; waves.push({x, from: x, d, own: true}); burst(x, 306, ['#d99a62', '#8a4a5a', '#fff'], 16, 160); } // own: drawn by view/level.js
 function spit() { const e = eyeAt(), n = 3; for (let i = 0; i < n; i++) { const goal = clamp(p.x + (i - (n - 1) / 2) * 62, LEFT, WORLD.max - 10), t = 1.15 + i * 0.09, x = e.x - 50, y = e.y + 20; rocks.push({x, y, goal, vx: (goal - x) / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); } }
@@ -67,10 +70,12 @@ const nextRing = () => RINGS.filter(x => x !== boss.x).sort((a, b) => Math.abs(a
 function opens() { const T = TUNE.boss, b = boss; bossDoes('open', T.open[b.phase - 1] + (b.phase === 1 && !b.hits ? 1.2 : 0)); b.shut = T.drops; b.taken = 0; b.parried = false; } // longer until the first hit, so there is time to see it
 function leaves() { const b = boss; allOff(); shed(); b.to = nextRing(); b.from = b.x; bossDoes('dive', TUNE.boss.dive); }
 stepBoss = function (dt) {
-  const T = TUNE.boss, b = boss; if (b.morph && !dt) return; b.flash = Math.max(0, b.flash - dt); b.shut = b.mode === 'open' ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
+  const T = TUNE.boss, b = boss; if ((b.morph || b.mode === 'fallen') && !dt) return; b.flash = Math.max(0, b.flash - dt); b.shut = b.mode === 'open' ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); return; }
   if (b.mode === 'fallen') {
-    b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; if (b.crumble > 0 && Math.random() < 0.3) burst(b.x + (Math.random() - 0.4) * 240, 312 - Math.random() * 180 * b.crumble / 1.6, ['#e8cfa0', '#b7793f', '#ffb52e', '#fff'], 4, 80);
+    b.t = b.crumble = Math.max(0, b.crumble - dt); if (b.crumble <= b.len * .28) gate.firm = true;
+    if (b.crumble <= b.len * .68 && hoops.at(-1)?.i === 90) hoops.pop();
+    if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
   b.away = Math.abs(p.x - b.x) > 900 ? b.away + dt : 0; if (b.away > T.losesYou && coiled()) { shed(); say(p.x, p.y - 60, 'The Fossil Eater lost sight of you'); return calmBoss(); }

@@ -6,9 +6,10 @@ import {MAT, have, still as model} from './models.js';
 import {loadLand, loadBase, loadBoss, SAILS} from './world.js';
 import {barley, poseBarley} from './foes.js';
 import {loadThreshing, makeThreshing} from './threshing.js';
-import {frameChange} from './change.js';
+import {frameChange, stairDepth} from './change.js';
 import {makeZones} from './zones.js';
-import {STAIR_FILES, makeStairs} from './stairs.js';
+import {STAIR_FILES} from './stairs.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 
 export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower']; // Astra's own for this level, loaded by loadBase
 export const first = loadLand, later = async () => { for (const level of [1, 2, 3]) await loadBase(level); await loadBoss(); await loadThreshing(); return ['bull', 'calf', 'ox', 'barley']; };
@@ -19,18 +20,18 @@ const CANAL = {deep: ['#1f5f78', '#4a4658', '#0c1f36'], sky: ['#8fc4dc', '#e0a58
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, land, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o;
-  const zones = makeZones(scene), stairs = makeStairs(o), fight = makeThreshing({scene, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
+  const zones = makeZones(scene), fight = makeThreshing({scene, halo: o.halo, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
   W.mirror = (renderer, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(renderer, scene, c); };
   let bull = null, sails = null; const body = () => { const g = barley(); scene.add(g.root); return g; };
   return {
     boss(dt) {
-      const b = boss, near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble); if (near && !bull && have('barley')) bull = body(); if (bull) bull.root.visible = near;
-      if (near && bull && !stage.on) { bull.lod(Math.min(1, quality3.coarse)); const fall = b.mode === 'fallen' ? 1.6 - b.crumble : 0, shakes = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; bull.root.position.set(X(b.x) + shakes, Y(b.y) - fall * 5.5, 0); bull.root.rotation.z = fall * 0.05; behindRoad(bull.behind.value); poseBarley(bull, b, now, dt); bull.flash.w = b.flash > 0 ? 0.5 : 0; }
+      const b = boss, near = seen(b.x, 60) && b.mode !== 'fallen'; if (near && !bull && have('barley')) bull = body(); if (bull) bull.root.visible = near;
+      if (near && bull && !stage.on) { bull.lod(Math.min(1, quality3.coarse)); const shakes = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; bull.root.position.set(X(b.x) + shakes, Y(b.y), 0); behindRoad(bull.behind.value); poseBarley(bull, b, now, dt); bull.flash.w = b.flash > 0 ? 0.5 : 0; }
       if (fight.boss(dt, now, behindRoad, bull) && bull) bull.root.visible = false;
       if (bull) bull.hurt.value = o.fresh ? bossHurt() : bull.hurt.value + (bossHurt() - bull.hurt.value) * (1 - Math.exp(-dt * 5));
-      zones(dt); stairs();
+      zones(dt);
     },
-    glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); },
+    glow(add) { if (boss.mode !== 'burst' && awake() && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); },
     lit(one) { one(bull, 5, 9); for (const f of fight.figures) one(f, 5, 9); },
     // The sails of the great halls turn in the wind.
     dressed(slot, level) { if (slot.kind !== 'hall') return; sails = null; const part = SAILS[level]; if (!part) return; sails = new T.Mesh(part.geometry, MAT.solid); sails.name = 'sails'; sails.castShadow = true; sails.position.set(...part.at); slot.model.add(sails); },
@@ -38,10 +39,10 @@ export function createLevel(o) {
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
     late(dt, now) { fight.late(dt, now); },
-    eye: () => ({aside: stage.on}), deep: () => stage.on ? 34 : 0,
+    depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
-      eye.stage = (eye.stage ?? 0) + ((stage.on ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on) eye.sx = X(stage.x);
-      return frameChange(boss, {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)});
+      eye.stage = (eye.stage ?? 0) + ((stage.on || stage.after && boss.crumble > 0 ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on || stage.after) eye.sx = X(stage.x);
+      return frameChange(boss, {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)}, k);
     },
     // Inside the castle you rise towards the open ceiling.
     leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
@@ -52,3 +53,4 @@ export function createLevel(o) {
     get golem() { return bull; }, get fight() { return fight; },
   };
 }
+export const FAR_LAND = 12; // phones: the gusts run through the wheat up to 12 m behind the road, and in the far picture (view/backdrop.js) they would run in steps

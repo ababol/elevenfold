@@ -1,53 +1,76 @@
-// The speed test for a phone: open the game with ?speed at the end of its address. It plays by itself at the first glasshouse until the phone slows itself down, then leaves out one part of the picture after the other and shows what each saves, to be sent back as a screenshot.
+// The speed test for a phone: open the game with ?speed at the end of its address. The real game runs by itself, with the steps it takes by itself when it is slow: a walk between the city and the first glasshouse, each part of the boss fight, a night with a red moon, and the walk four times more, with and without `awake`.
+// Then one picture is timed at the glasshouse, in the last part of the boss fight and in that night. With ?speed=parts it is timed at the glasshouse only, with one part after the other left out, to see what costs most. The table fits one screenshot, to be sent back.
 // It exists because no computer can stand in for a warm iPhone: the timings on a Mac promised 30 pictures a second twice, and the phone showed 19 (Arnaud's recordings of 26 December 2026). Not in the private pages (tools/build.js: ONLY_WEB).
-//   free: ms from one picture to the next, drawn as fast as the phone can (never under 16.7, the screen's own pace). whole: ms until one picture is completely finished, one at a time. ours: ms of our own code in it.
-//   The four probes are always the same little jobs, so they show how fast the phone itself is at that moment: js = our own kind of code, orders = 300 tiny drawing orders, points = 10 large plain sheets, corners = 900,000 corners.
+//   fps: pictures a second; low: the worst second; step: how simple the picture was, 0 to 2, s: the steady 30; ours: our own code in a picture, in ms; phone: how long a fixed little job takes, so it shows when the phone slows itself down.
+//   awake: an iPhone halves its own speed when it has little to do (tests of 27 December 2026: the little job takes 8 ms, then 16, then 8 again, and gets slower in a rest). In these stretches every picture is filled up with useless work to 9 ms. Only here, to see if it helps: in the game it would cost battery.
+//   ms: 3 or more pictures (`many`, as many as take about 45 ms) are drawn for each one the screen shows, so the pace of the screen doesn't hide what there is to spare, and nothing waits for the graphics chip, which would let it doze. +: more than with everything, measured before and after.
+// The clock of Safari has steps of 1 ms: a job of less than about 3 ms can't be timed, and its best time is never taken for less than 2 (the first version called a cold phone slow for this reason).
 import {debug as Q, draw3, views, quality} from './view/view.js';
 import {drawHud} from './view/hud.js';
 
-const R = Q.renderer, S = Q.screen, gl = R.getContext(), one = new Uint8Array(4), AT = 1830, HEAT = 75, SLOWED = 1.8;
-const next = () => new Promise(requestAnimationFrame), mid = l => [...l].sort((a, b) => a - b)[l.length >> 1], num = v => v.toFixed(1).padStart(5), finished = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
-
-/* ---------- the probes ---------- */
-const program = (v, f) => { const q = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, '#version 300 es\nprecision highp float;' + s); gl.compileShader(x); gl.attachShader(q, x); } gl.linkProgram(q); if (!gl.getProgramParameter(q, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(q)); return q; };
-const plain = program('uniform vec4 a;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*a.z+a.xy;gl_Position=vec4(p,a.w,1.);}', 'uniform vec4 c;out vec4 o;void main(){vec3 k=c.rgb;for(int i=0;i<8;i++)k=fract(k*1.7+gl_FragCoord.xyx*.013);o=vec4(k,1.);}'), dots = program('void main(){float i=float(gl_VertexID);gl_Position=vec4(2.+fract(sin(i)*43.),2.+fract(cos(i)*17.),fract(i*.1),1.);}', 'out vec4 o;void main(){o=vec4(1.);}');
-const empty = gl.createVertexArray(), a = gl.getUniformLocation(plain, 'a'), c = gl.getUniformLocation(plain, 'c');
-const jobs = {
-  js: () => { let x = 1.1; const l = new Float64Array(256); for (let i = 0; i < 120000; i++) { x = Math.sin(x + i) * 1.3 + l[i & 255] * 0.1; l[(i * 7) & 255] = x; } window.probed = x; },
-  orders: () => { gl.useProgram(plain); for (let i = 0; i < 300; i++) { gl.uniform4f(a, -1, -1, 0.002, 0); gl.uniform4f(c, i / 300, 0.2, 0.4, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); } },
-  points: () => { gl.useProgram(plain); for (let i = 0; i < 10; i++) { gl.uniform4f(a, -1, -1, 4, 0); gl.uniform4f(c, i / 10, 0.2, 0.4, 1); gl.enable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3); } },
-  corners: () => { gl.useProgram(dots); gl.drawArrays(gl.TRIANGLES, 0, 900000); }
-};
-function probe() { const out = {}; for (const [k, f] of Object.entries(jobs)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(empty); finished(); const t = performance.now(); f(); if (k !== 'js') finished(); out[k] = performance.now() - t; } R.resetState(); return out; }
+const S = Q.screen, CITY = -100, RUINS = 1830, AWAKE = 9; let many = 3;
+const next = () => new Promise(requestAnimationFrame), num = v => v.toFixed(1).padStart(5);
+function phone() { let x = 1.1; const l = new Float64Array(256), t = performance.now(); for (let i = 0; i < 400000; i++) { x = Math.sin(x + i) * 1.3 + l[i & 255] * 0.1; l[(i * 7) & 255] = x; } window.probed = x; return Math.max(2, performance.now() - t); }
 
 /* ---------- the parts of a picture ---------- */
-const hide = test => { const l = []; Q.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite) && test(o)) { l.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => { for (const [o, m] of l) o.layers.mask = m; }; }, onlyLast = () => { const pass = S.pass; S.pass = function (m, to) { if (m === this.last) pass.call(this, m, to); }; return () => { delete S.pass; }; };
+const hide = test => { const l = []; Q.scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite) && test(o)) { l.push([o, o.layers.mask]); o.layers.mask = 0; } }); return () => { for (const [o, m] of l) o.layers.mask = m; }; };
 const smaller = k => () => { const w = S.w, h = S.h; S.size(w * k | 0, h * k | 0); return () => S.size(w, h); }, noMirror = () => { const was = S.before; S.before = () => false; return () => { S.before = was; }; }, noShadows = () => { S.keepShadows = true; return () => { S.keepShadows = false; }; };
-let paper = true, picture3 = true; const both = (...l) => () => { const back = l.map(f => f()); return () => { for (const f of back.reverse()) f?.(); }; }, noFar = () => { const B = Q.backdrop; if (!B) return; const was = B.every; B.every = 1e9; return () => { B.every = was; }; };
+const edges = k => () => { const n = S.samples; S.antialias(k); return () => S.antialias(n); };
+const both = (...l) => () => { const back = l.map(f => f()); return () => { for (const f of back.reverse()) f?.(); }; }, noFar = () => { const B = Q.backdrop; if (!B) return; const was = B.every; B.every = 1e9; return () => { B.every = was; }; };
+const isGrass = o => !!o.geometry?.attributes.spot;
 const PARTS = [
-  ['finest', () => { quality.set(0); return () => quality.set(3, true); }], ['no lights at all', () => { const l = []; Q.scene.traverse(o => { if (o.isLight && o.visible) { l.push(o); o.visible = false; } }); return () => { for (const o of l) o.visible = true; }; }, 1], ['no shadows', noShadows], ['no mirror', noMirror],
-  ['no far land anew', noFar], ['no glow', onlyLast], ['rough edges', () => { const n = S.samples; S.antialias(0); return () => S.antialias(n); }],
-  ['1/4 of the points', smaller(0.5)], ['1/100 of the points', smaller(0.1)], ['no glass, no haze', () => hide(o => [o.material].flat().some(m => m?.transparent))],
-  ['no plants', () => hide(o => o.isInstancedMesh)], ['no buildings', () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry && o !== Q.sky3?.mesh)], ['no people', () => hide(o => o.isSkinnedMesh || o.geometry?.isInstancedBufferGeometry)],
-  ['no signs (2D sheet)', () => { paper = false; const h = document.getElementById('hud'); h.style.display = 'none'; return () => { paper = true; h.style.display = ''; }; }], ['near land only', both(noShadows, noMirror, noFar, onlyLast)], ['our code only', () => { const was = R.render; R.render = () => {}; return () => { R.render = was; }; }], ['nothing', () => { picture3 = false; paper = false; return () => { picture3 = paper = true; }; }]
+  ['no grass', () => hide(isGrass)], ['no bodies', () => hide(o => o.isSkinnedMesh)], ['edges half smoothed', edges(2)], ['edges not smoothed', edges(0)],
+  ['no shadows, no mirror', both(noShadows, noMirror)], ['no far land', noFar], ['1/4 of the points', smaller(0.5)], ['hardly any points', smaller(0.1)], ['no ground', () => hide(o => o === Q.W.ground)], ['no water', () => hide(o => o === Q.W.water)], ['no plants', () => hide(o => o.isInstancedMesh)], ['no buildings', () => hide(o => !o.isInstancedMesh && !o.isSkinnedMesh && !o.geometry?.isInstancedBufferGeometry && o !== Q.sky3?.mesh)],
+  ['our code only', () => { const R = Q.renderer, was = R.render; R.render = () => {}; return () => { R.render = was; }; }]
 ];
-let t0 = 0; function picture() { const b = performance.now(); if (picture3 || paper) { p.hp = K.maxHp; p.x = AT + Math.sin((b - t0) / 2600) * 90; state = 'play'; step(STEP); step(STEP); } if (picture3) draw3(1 / 60, false); if (paper) drawHud(true); return performance.now() - b; }
-async function measure(seconds) { // [free, whole, ours]
-  for (let i = 0; i < 8; i++) { await next(); picture(); } const gaps = [], ours = [], whole = []; let last = await next(); const until = last + seconds * 600; do { ours.push(picture()); const t = await next(); gaps.push(t - last); last = t; } while (last < until);
-  for (let i = 0; i < 12; i++) { finished(); const t = performance.now(); picture(); finished(); whole.push(performance.now() - t); await next(); } return [gaps.reduce((x, y) => x + y, 0) / gaps.length, whole.reduce((x, y) => x + y, 0) / whole.length, mid(ours)];
+// Nobody defends the town here, and a quick phone plays through a whole night while pictures are timed: the walls and the hall are mended all the time (Arnaud, 27 December 2026: "my town fell during iPhone test"). The clock then stands still too, so that everything is measured in the same light with as many monsters.
+let hour = null; const alive = () => { p.hp = K.maxHp; state = 'play'; town.hall.hp = town.hall.max; for (const w of town.walls) if (w.hp > 0) w.hp = w.max; if (hour) [clock.part, clock.t] = hour; };
+const stroll = () => { p.x = RUINS + Math.sin(performance.now() / 2600) * 90; };
+async function measure(seconds, move = stroll) { // ms for one picture
+  const go = () => { for (let i = 0; i < many; i++) { alive(); move(); step(STEP); draw3(1 / 60, false); drawHud(true); } }; for (let i = 0; i < 8; i += 24 / many) { await next(); go(); }
+  const from = await next(); let t = from, n = 0; while (t - from < seconds * 1000) { go(); n += many; t = await next(); } return (t - from) / n;
 }
+const enough = async (quick, move) => { many = 3; for (const s of [1.2, 0.8]) many = Math.min(16, Math.max(many, Math.ceil(45 / await measure(s * quick, move)))); }; // twice: the first time a quick device shows only the pace of its screen
+const ours = PARTS.at(-1)[1];
+
+/* ---------- the scenes ---------- */
+const jump = id => { devJump(id); views.snap = true; }, near = () => { const x = p.x; return t => { p.x = x + Math.sin(t / 1.3) * 60; }; }; // to and fro where the jump puts her
+const walk = () => { devJump('day1'); p.x = CITY; cam = CITY - VIEW.w / 2; views.snap = true; return t => { const way = t / 20 % 2; p.x = CITY + (way < 1 ? way : 2 - way) * (RUINS + 90 - CITY); }; }; // 20 s each way, a little faster than she runs
+const again = () => { devJump('day1'); p.x = RUINS; cam = RUINS - VIEW.w / 2; views.snap = true; return t => { p.x = RUINS - 260 + Math.sin(t / 2.2) * 350; }; };
+const at = id => () => { jump(id); return near(); }, FIGHTS = JUMPS.filter(j => j.group === 'Fights' && /^boss/.test(j.id)).map(j => j.id);
+const SCENES = [['walk', 30, walk, 5], ...FIGHTS.map(id => [id, 12, at(id), 1]), ['red moon', 14, at('red'), 1], ...['walk', 'awake', 'walk', 'awake'].map(n => [n, 10, again, 1, n === 'awake'])]; // [name, seconds, begin, lines in the table, awake?]
 
 /* ---------- the test ---------- */
-export async function speedtest() {
-  const box = document.createElement('div'), say = s => { box.textContent = s; }; box.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99;background:#0b1622e6;color:#fff;font:600 13px/1.4 "Nunito Sans",system-ui,sans-serif;padding:8px 14px;border-radius:9px;white-space:pre;text-align:center'; document.body.append(box);
-  const start = document.createElement('button'); start.textContent = 'Start the speed test'; start.style.cssText = 'display:block;margin:8px auto 2px;padding:9px 18px;border:0;border-radius:8px;background:#ffc93c;color:#13202c;font:inherit'; say('Hold the phone sideways, without screen recording.\nThe game plays by itself for 2 to 3 minutes.'); box.append(start); await new Promise(ok => start.addEventListener('click', ok, {once: true})); try { await navigator.wakeLock?.request('screen'); } catch {} // so that the phone doesn't go to sleep: nobody touches it
-  window.auto = false; window.menu.close(); fps.show(false); devJump('day1'); p.x = AT; cam = AT - VIEW.w / 2; state = 'play'; views.snap = true; const quick = step; t0 = performance.now(); quality.set(0); for (let i = 0; i < 30; i++) { picture(); await next(); }
-  const log = [], first = probe(); let slow = false, begun = performance.now(), last = await next(), from = last, n = 0, work = 0, hits = 0;
-  while (performance.now() - begun < HEAT * 1000) { work += picture(); n++; last = await next(); if (last - from < 3000) continue; const q = probe(); log.push([Math.round((last - begun) / 1000), 1000 * n / (last - from), work / n, q]); for (const k in first) first[k] = Math.min(first[k], q[k]); hits = q.js > first.js * SLOWED || q.orders > first.orders * SLOWED ? hits + 1 : 0; if (hits > 1) { slow = true; break; } say(`Speed test, 2 to 3 minutes. Please leave the phone alone.\nStep 1 of 2: until the phone slows down (${Math.round((last - begun) / 1000)} of ${HEAT} s)`); from = last = await next(); n = work = 0; }
-  quality.set(3, true); const rows = []; let base = await measure(3), k = 0; rows.push(['simplest', base, probe()]);
-  for (const [name, f] of PARTS) { say(`Speed test. Please leave the phone alone.\nStep 2 of 2: ${++k} of ${PARTS.length}, ${name}`); const back = f(); try { rows.push([name, await measure(2.4), probe()]); } finally { back?.(); } if (k % 4 === 0) rows.push(['simplest', await measure(2.4), probe()]); }
-  window.auto = false; const pr = q => Object.values(q).map(num).join(''), OS = /OS (\d+[_\d]*)/.exec(navigator.userAgent)?.[1] || '?';
-  const L = [`${slow ? 'SLOWED DOWN after ' + log.at(-1)[0] + ' s' : 'did not slow down'}  iOS ${OS}  ${gl.drawingBufferWidth}x${gl.drawingBufferHeight}`, `  s  fps ours |   js ord  pnt  crn`, ...log.filter((_, i) => i % 2 === 0 || i > log.length - 3).slice(-16).map(([s, v, w, q]) => `${String(s).padStart(3)} ${String(Math.round(v)).padStart(4)}${num(w)}|${pr(q)}`)], M = ['                     free whole  ours |   js  ord  pnt  crn', ...rows.map(([w, m, q]) => `${w.padEnd(20)}${m.map(num).join(' ')} |${pr(q)}`)];
-  window.speed = {slow, log, rows, text: [...L, '', ...M].join('\n')}; box.remove(); const out = document.createElement('div'); out.id = 'speed'; out.style.cssText = 'position:fixed;inset:0;z-index:99;background:#0b1622;color:#fff;display:flex;gap:14px;justify-content:center;align-items:flex-start;padding:10px max(12px,env(safe-area-inset-left)) 6px;overflow:auto;font:600 min(10.5px,2.9vh)/1.32 ui-monospace,Menlo,monospace;white-space:pre;-webkit-user-select:text;user-select:text';
-  const left = document.createElement('div'), right = document.createElement('div'); left.textContent = 'DONE. Please send a screenshot of this.\n\n' + L.join('\n'); right.textContent = M.join('\n'); out.append(left, right); document.body.append(out); document.getElementById('touch')?.style.setProperty('display', 'none');
+const table = rows => rows.map(([n, ms, b, j]) => `${n.padEnd(23)}${num(ms)}  ${(ms - b >= 0 ? '+' : '-') + Math.abs(ms - b).toFixed(1).padStart(4)}  ${num(j)}`);
+export async function speedtest(quick = 1, parts = /speed=parts/.test(location.search)) { // quick: a shorter one, for our own tests
+  const box = document.createElement('div'), say = s => { box.textContent = s; }, please = 'Speed test, 3 minutes. Please leave the phone alone.\n'; box.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99;background:#0b1622e6;color:#fff;font:600 13px/1.4 "Nunito Sans",system-ui,sans-serif;padding:8px 14px;border-radius:9px;white-space:pre;text-align:center'; document.body.append(box);
+  const start = document.createElement('button'); start.textContent = 'Start the speed test'; start.style.cssText = 'display:block;margin:8px auto 2px;padding:9px 18px;border:0;border-radius:8px;background:#ffc93c;color:#13202c;font:inherit'; say('Hold the phone sideways, without screen recording.\nThe game plays by itself for 3 minutes.'); box.append(start); await new Promise(ok => start.addEventListener('click', ok, {once: true})); try { await navigator.wakeLock?.request('screen'); } catch {} // so that the phone doesn't go to sleep: nobody touches it
+  window.save?.leave(); /* a game begun before stays saved as it was */ window.menu.close(); fps.show(false); hour = null; state = 'play'; const L = [], M = [], log = [], timed = [];
+  // 1: the game as it is
+  if (!parts) {
+    window.auto = true; let n = 0; for (const [name, seconds, begin, lines, awake] of SCENES) {
+      say(`${please}Step 1 of 2: the game as it is, ${++n} of ${SCENES.length}, ${name}`); const move = begin(), begun = await next(), rest = Math.min(1500, 1500 * quick * 4), length = seconds * quick * 1000 / lines; let from = null, second, sat, was, low = 1e9; // the jump there isn't part of the game: the first second and a half doesn't count
+      for (let t = begun, line = 0; line < lines; t = await next()) {
+        const mine = performance.now(); alive(); move((t - begun) / 1000); if (from === null) { if (t - begun < rest) continue; from = second = t; sat = was = window.painted; }
+        if (awake) while (performance.now() - mine < AWAKE - (window.work || 0));
+        if (t - second >= 1000) { low = Math.min(low, 1000 * (window.painted - sat) / (t - second)); second = t; sat = window.painted; }
+        if (t - from >= length) { const f = 1000 * (window.painted - was) / (t - from); log.push({name, fps: f, low: Math.min(low, f), step: quality.steady ? 's' : quality.level, work: window.work, phone: phone()}); line++; from = second = await next(); sat = was = window.painted; low = 1e9; }
+      }
+    }
+    const all = log.reduce((a, l) => a + l.fps, 0) / log.length; L.push(`game: ${all.toFixed(0)} fps, worst second ${Math.min(...log.map(l => l.low)).toFixed(0)}`, '', '           fps low step ours phone', ...log.map(l => `${l.name.padEnd(10)}${String(Math.round(l.fps)).padStart(4)}${String(Math.round(l.low)).padStart(4)}   ${l.step}${num(l.work)}${num(l.phone)}`));
+  }
+  // 2: how long one picture takes
+  window.auto = false; quality.set(1); const time = async (name, move) => { say(`${please}Step 2 of 2: ${name}`); await enough(quick, move); const all = await measure(2.4 * quick, move), j = phone(), back = ours(); let code; try { code = await measure(1.6 * quick, move); } finally { back(); } timed.push([name, all, code, j]); };
+  if (!parts) {
+    walk(); hour = ['day', 20]; await time('ruins', stroll);
+    for (const id of [FIGHTS.at(-1), 'red'].filter(Boolean)) { hour = null; jump(id); const move = near(), t0 = performance.now(); hour = [clock.part, clock.t]; await time(id, () => move((performance.now() - t0) / 1000)); }
+    M.push('one picture, in ms', '', '            all  code  phone', ...timed.map(([n, a, c, j]) => `${n.padEnd(10)}${num(a)} ${num(c)}  ${num(j)}`));
+  } else {
+    walk(); hour = ['day', 20]; await enough(quick); const rows = []; let before = await measure(2.4 * quick), k = 0;
+    for (const [name, f] of PARTS) { say(`${please}${++k} of ${PARTS.length}, ${name}`); const back = f(); let ms; try { ms = await measure(2.4 * quick); } finally { back?.(); } const j = phone(), after = await measure(2.4 * quick); rows.push([name, ms, (before + after) / 2, j]); before = after; }
+    M.push(`one picture at the ruins: ${(rows.reduce((a, r) => a + r[2], 0) / rows.length).toFixed(1)} ms`, '', '                          ms      +  phone', ...table(rows)); timed.push(...rows);
+  }
+  hour = null; L.unshift(`iOS ${/OS (\d+[_\d]*)/.exec(navigator.userAgent)?.[1] || '?'}  ${Q.renderer.domElement.width}x${Q.renderer.domElement.height}`);
+  window.speed = {log, timed, many, text: [...L, '', ...M].join('\n')}; box.remove(); const out = document.createElement('div'); out.id = 'speed'; out.style.cssText = 'position:fixed;inset:0;height:100dvh;box-sizing:border-box;z-index:99;background:#0b1622;color:#fff;display:flex;gap:4vw;justify-content:center;align-items:flex-start;padding:6px max(10px,env(safe-area-inset-left));overflow:auto;white-space:pre;-webkit-user-select:text;user-select:text';
+  const left = document.createElement('div'), right = document.createElement('div'); left.textContent = L.join('\n'); right.textContent = 'DONE. Please send a screenshot of this.\n\n' + M.join('\n'); out.append(left, right); document.body.append(out); const fit = () => { out.style.font = `600 ${Math.min(12, (out.clientHeight - 12) / (L.length + 0.5) / 1.25)}px/1.25 ui-monospace,Menlo,monospace`; }; fit(); addEventListener('resize', fit); document.getElementById('touch')?.style.setProperty('display', 'none');
 }

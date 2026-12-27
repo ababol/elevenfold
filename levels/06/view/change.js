@@ -1,6 +1,7 @@
 // The Long Whisker. Both rigs share one swimming frame, with the origin
 // midway along the lantern. +Z points through the lips, +Y towards the sky.
 import * as T from 'three';
+import {figure,have} from './models.js';
 import {X, Y, lerp, smooth} from './kit.js';
 import {poseLantern, poseInk} from './shape-motion.js';
 import {poseCatfish} from './boss.js';
@@ -175,6 +176,11 @@ function surface(f,code,panels=false) {
   m.onBeforeCompile=(s,r)=>{
     before.call(m,s,r);
     s.uniforms.changeK=u;
+    if(code===wetInk){
+      s.vertexShader='attribute float brushPart; varying float stroke_;\n'+s.vertexShader
+        .replace('#include <project_vertex>', 'stroke_=brushPart;\n#include <project_vertex>');
+      s.fragmentShader='varying float stroke_;\n'+s.fragmentShader;
+    }
     if(code===lightSkin){
       s.vertexShader='attribute float coat; varying vec3 swim; flat varying float zone_;\n'+s.vertexShader
         .replace('#include <project_vertex>', 'swim=transformed; zone_=coat;\n#include <project_vertex>');
@@ -392,9 +398,13 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
   const target={mode:'float',face:1,open:0,length:1,t:1};
   const tear=V();
   let cat,paper,brush,rope,round,lit,wet,sheen,peel,run,trimCat,trimPaper;
-  let active=0,previous=0,facing=0;
+  let active=0,previous=0,facing=0, fallFace=0, shrine, lastStroke;
+  function wayOut(seen) {
+    if(!shrine && have('way-out')) shrine=pavilion(scene,halo,renderer,camera);
+    if(shrine) shrine.show(seen,active===4?fallFace:boss.face);
+  }
   function prepare(f,g,h) {
-    cat=rig(f); paper=rig(g); brush=rig(h);
+    cat=rig(f); paper=rig(g); brush=rig(h); lastStroke=paintShrine(brush);
     trimCat=retirement(f,catEnd); trimPaper=retirement(g,paperEnd);
     rope=cords(f); round=belly(f);
     lit=surface(f,lightSkin);
@@ -407,10 +417,14 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
     renderer.compileAsync(moon,camera,scene).catch(()=>{});
   }
   function restore() {
-    if (!active || active===boss.phase && changingFish()) return;
+    if (!active) return;
+    if(active===4){
+      if(gate && !gate.open && boss.crumble>0) return;
+      lastStroke.reset();
+    } else if(active===boss.phase && changingFish()) return;
     cat.reset(); paper.reset(); brush.reset();
     if (active===2) { rope.reset(); round(0); trimCat(0); }
-    else { peel(0); run(0,1); trimPaper(0); }
+    else if(active===3) { peel(0); run(0,1); trimPaper(0); }
     lit.value=wet.value=sheen.value=0; moon.visible=false;
     cat.f.life.yaw=null;
     if (boss.shape===1) cat.f.life.motion.reset(boss);
@@ -420,6 +434,28 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
   }
   function draw(near,time) {
     const b=boss;
+    if(near && paper && gate && !gate.open && b.mode==='fallen' && b.crumble>0){
+      const h=brush.f;
+      if(!active){
+        if(previous!==3 || !h.s.motion.mode){
+          target.mode=b.struckPose || 'idle'; target.open=b.struckOpen||0; target.face=b.face;
+          brush.reset(); h.s.motion.mode=''; poseInk(h,target,time,1,1/LEVEL.hits[2]);
+          h.root.position.set(X(b.x)-b.face*3.4,Y(b.y)+2.75,-1.2);
+        }
+        fallFace=h.root.quaternion.y<0?-1:1;
+        brush.save(); active=4;
+      }
+      cat.f.root.visible=paper.f.root.visible=false;
+      h.flash.set(1,1,1,b.flash>0?.5:0);
+      behindRoad(h.behind.value);
+      // Release the fight's depth bias before the fins cross the planks.
+      const sweep=smooth(.337,.389,fallProgress())*(1-smooth(.662,.699,fallProgress()));
+      h.behind.value.x=lerp(h.behind.value.x,1,sweep);
+      h.behind.value.y*=1-sweep;
+      sheen.value=1+fallProgress();
+      lastStroke.draw(fallProgress(),fallFace);
+      return true;
+    }
     if (!near || !paper || !changingFish()) {
       previous=near ? b.shape : 0; facing=b.face;
       return false;
@@ -469,6 +505,14 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
     return true;
   }
   function sky(P) {
+    if(gate && boss.mode==='fallen'){
+      const k=fallProgress(), wash=smooth(.025,.36,k);
+      P.x=wash===1?0:1+wash;
+      camera.updateMatrixWorld();
+      point.set(X(boss.x)-(active===4?fallFace:boss.face)*2.7,Y(boss.y)+3,-1.2).project(camera);
+      P.y=.5+.5*point.x; P.z=.5+.5*point.y; P.w=1/camera.aspect;
+      return;
+    }
     if(active===3 && P.x>0 && P.x<1) {
       camera.updateMatrixWorld();
       point.copy(tear).project(camera);
@@ -481,6 +525,14 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
     return active===2 ? v*smooth(.69,.93,1-boss.t/boss.length) : v;
   }
   function frame(at) {
+    if(gate && !gate.open && boss.crumble>0){
+      const k=fallProgress(), follow=smooth(.03,.46,k)*(1-smooth(.655,1,k));
+      const dx=X(gate.x)-at.cx;
+      at.cx+=max(-11,min(11,dx))*.82*follow;
+      at.dist*=1-(.51-.105*smooth(.492,.697,k))*follow*(1-smooth(6,14,abs(dx)));
+      at.cy=lerp(at.cy,3.55-1.42*smooth(.46,.694,k),.91*follow);
+      return at;
+    }
     if (!changingFish()) return at;
     const k=1-boss.t/boss.length, follow=smooth(0,.29,k)*(1-smooth(.71,1,k));
     const dx=X(boss.x)-at.cx;
@@ -488,7 +540,14 @@ export function fishChange({scene,camera,sky3,halo,behindRoad,renderer}) {
     at.dist*=1-.115*follow*(1-smooth(5,12,abs(dx)));
     return at;
   }
-  return {prepare,restore,draw,sky,light,frame};
+  function takeInk(m,s){
+    const t=smooth(.018,.235,fallProgress());
+    m.position.x=lerp(m.position.x,X(boss.x)-boss.face*2,t);
+    m.position.y=lerp(m.position.y,4,t)+sin(PI*t)*(1.5+s.d*.55);
+    m.position.z=-1.2*t;
+    m.scale.setScalar(1-t);
+  }
+  return {prepare,restore,draw,sky,light,frame,wayOut,takeInk};
 }
 
 // A crooked split in the paper. Ink soaks down, then runs along the
@@ -516,6 +575,33 @@ const stain = `
   gl_FragColor.rgb=c;`;
 
 const wetInk = `
+  if(k>1. && ki!=13){
+    float age=k-1., gloss=smoothstep(.058,.21,age);
+    float rim=pow(1.-min(1.,abs(normal.z)),2.);
+    float edge=age-.408+.026*vP.z+.019*vP.y;
+    vec3 shine=vec3(.008,.025,.073)+vec3(.07,.22,.35)*rim;
+    if(stroke_>.5) shine+=vec3(.027,.043,.09);
+    gl_FragColor.rgb+=gloss*shine;
+    float line=1.-smoothstep(.008,.061,abs(edge));
+    gl_FragColor.rgb+=vec3(.74,.27,.045)*line*(.115+.28*rim);
+    if(stroke_>1.5 && stroke_<2.5){
+      gl_FragColor.rgb+=vec3(.48,.097,.012)*smoothstep(.23,.44,age);
+      float stain=smoothstep(.414,.504,age+.026*vP.y);
+      vec3 post=mix(vec3(.015,.018,.062),vec3(.203,.011,.019),stain);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,post+rim*vec3(.095,.031,.023),smoothstep(.316,.411,age));
+    }
+    if(stroke_>.5 && stroke_<1.5){
+      vec3 fin=vec3(.024,.068,.142)+vec3(.035,.076,.12)*rim;
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,fin,smoothstep(.35,.47,age));
+    }
+    if(stroke_>2.5 && (stroke_<3.5 || age>.337)){
+      float ribs=abs(fract(vP.z*5.)-.5);
+      vec3 wood=mix(vec3(.048,.014,.042),vec3(.37,.037,.019),smoothstep(.08,.18,ribs));
+      wood+=vec3(.48,.17,.028)*(1.-smoothstep(.012,.061,ribs));
+      vec3 undercoat=mix(gl_FragColor.rgb,vec3(.012,.036,.087)+.12*gl_FragColor.rgb,smoothstep(.25,.419,age));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(undercoat,wood,smoothstep(.349,.529,age+.024*vP.y)),stroke_>3.5?smoothstep(.337,.439,age):1.);
+    }
+  }
   float sheen=smoothstep(.35,.52,k)*(1.-smoothstep(.745,.956,k));
   if(ki==13 && vP.y>.64) gl_FragColor.rgb+=vec3(.39,.003,.001)*sheen;
   if(ki!=13) {
@@ -653,4 +739,405 @@ function pour(paper,brush,k,b,tear) {
   G.tail1.scale.setScalar(smooth(.39,.588,k));
   G.tailFin.rotation.z+=.57*proud;
   G.finTop.scale.setScalar(smooth(.548,.718,k));
+}
+
+// Last painting. The gate is fixed from the hit onwards. A completed
+// save has no live clock and goes directly to the original open pose.
+const fallProgress=()=>gate.open || !boss.crumble ? 1 : 1-boss.crumble/boss.length;
+const lacquer=`
+  float along=vP.x*.032*sign(changeK-1.5);
+  float clock=mod(changeK,2.);
+  float dry=smoothstep(.471,.642,clock+along-.038*(4.-vP.y));
+  // Bring the lacquer down the posts while the shutters are still wet.
+  float post=smoothstep(.42,.55,clock+.025*(vP.y-3.1));
+  float finish=smoothstep(.471,.642,.699+along-.038*(4.-vP.y));
+  float brush=smoothstep(.42,.49,clock)*(1.-smoothstep(.664,.699,clock));
+  dry=mix(dry,max(dry,post*finish),brush*smoothstep(.0,.3,vP.y)*(1.-smoothstep(3.55,4.,vP.y)));
+  vec3 sumi=vec3(.009,.013,.042)+vec3(.035,.076,.16)*pow(1.-abs(normal.z),2.);
+  gl_FragColor.rgb=mix(sumi,gl_FragColor.rgb,dry);`;
+
+// One rigid socket for each course of tiles, post, lantern and run of
+// boards. Keep the existing door hinges. All bind transforms are identity
+// at the finished size, including for the shared shadow and outline.
+function pavilion(scene,halo,renderer,camera){
+  const f=figure('way-out'), m=f.mesh, J=f.J, geo=m.geometry=m.geometry.clone();
+  const {position:p,_kj,skinIndex}=geo.attributes, index=geo.index.array;
+  const bones=m.skeleton.bones.slice(), parts=new Map(), buckets=new Map();
+  const home=f.joints.map(j=>j.name.startsWith('mesh_')?j.parent:j.name);
+  const root=new Int32Array(p.count), byPosition=new Map();
+  function find(i){while(root[i]!==i)i=root[i]=root[root[i]];return i;}
+  for(let i=0;i<p.count;i++){
+    const key=_kj.getY(i)+'/'+p.getX(i)+'/'+p.getY(i)+'/'+p.getZ(i);
+    if(!byPosition.has(key)) byPosition.set(key,i);
+    root[i]=byPosition.get(key);
+  }
+  for(let i=0;i<index.length;i+=3){
+    const a=find(index[i]);
+    root[find(index[i+1])]=a; root[find(index[i+2])]=a;
+  }
+  for(let i=0;i<p.count;i++){
+    const r=find(i);
+    if(!parts.has(r)) parts.set(r,{box:new T.Box3(),ids:[]});
+    const part=parts.get(r);
+    part.ids.push(i); part.box.expandByPoint(point.fromBufferAttribute(p,i));
+  }
+  const leaves=[J.doorL,J.doorR,J.beyond].map(j=>({j,at:j.position.clone()}));
+  const curls=[J.whisk0,J.whisk1,J.whisk2,J.whisk3].map(j=>({j,y:j.position.y}));
+  for(const {box,ids} of parts.values()){
+    const owner=home[_kj.getY(ids[0])];
+    if(owner!=='base' && owner!=='span') continue;
+    const {x,y,z}=box.getCenter(point), side=x<0?-1:1;
+    let kind, lane;
+    if(box.min.y>4.03){
+      kind=box.min.y>5?'ridge':'tile'; lane=Math.round(x*3);
+    }else if(box.min.y>3.32 && (box.max.y>3.78 || abs(x)<1.2 && abs(z)<1.6)){
+      kind='eave'; lane=Math.round(x*2);
+    }else if(box.max.y>2.26 && box.min.y>2.23){
+      kind='lamp'; lane=z>0?1:-1;
+    }else if(box.max.y>1.82 || box.min.y>.56 && abs(z)<2.05 && abs(x)<2){
+      kind='post'; lane=side;
+    }else{
+      kind=box.max.y>.14?'rail':'deck'; lane=Math.round(z);
+    }
+    const key=kind+lane;
+    if(!buckets.has(key)){
+      const j=new T.Bone(); f.rig.add(j);
+      buckets.set(key,{kind,lane,j,id:bones.length}); bones.push(j);
+    }
+    const id=buckets.get(key).id;
+    for(const i of ids) skinIndex.setX(i,id);
+  }
+  f.rig.updateMatrixWorld(true);
+  m.bind(new T.Skeleton(bones),new T.Matrix4());
+  m.skeleton.computeBoneTexture();
+  const sections=Array.from(buckets.values()), dry=surface(f,lacquer);
+  // Only submit the pieces already reached by the brush. Keep long
+  // runs of tiles and individual planks in a single draw.
+  const begins=home.map(name=>name.startsWith('door') ? .399 : name==='beyond' ? .756 : .675);
+  for(const {kind,id,lane} of sections){
+    begins[id]=kind==='tile'?.283-.011*abs(lane):kind==='ridge'?.435:
+      kind==='eave'?.304-.012*abs(lane):kind==='post'?.421:
+      kind==='deck'?.505:kind==='rail'?.548+.011*abs(lane):.653;
+  }
+  const batches=new Map();
+  for(let i=0;i<index.length;i+=3){
+    const t=begins[skinIndex.getX(index[i])];
+    if(!batches.has(t))batches.set(t,[]);
+    batches.get(t).push(index[i],index[i+1],index[i+2]);
+  }
+  let count=0;
+  const cuts=Array.from(batches.keys()).sort((a,b)=>a-b).map(t=>{
+    const ids=batches.get(t);
+    index.set(ids,count);count+=ids.length;
+    return {t,count};
+  });
+  const glow=halo('#ffd9a0',7);
+  glow.position.set(0,2.2,0); f.root.add(glow); scene.add(f.root);
+  renderer.compileAsync(f.root,camera,scene).catch(()=>{});
+  f.root.visible=false;
+  let previous=-1, facing=0;
+  function show(seen,face){
+    f.root.visible=!!gate && seen(gate.x,60);
+    if(!gate){previous=-1;return;}
+    const k=fallProgress();
+    f.root.position.set(X(gate.x),0,0);
+    f.root.visible=f.root.visible && k>cuts[0].t;
+    if(k===previous && facing===face) return;
+    previous=k; facing=face;
+    let n=0;
+    for(const cut of cuts){ if(k<=cut.t)break; n=cut.count; }
+    geo.setDrawRange(0,n);
+    dry.value=k<1?k+(face>0?2:0):0;
+    for(const {kind,lane,j} of sections){
+      let t, x=0,y=4.14,z=0;
+      switch(kind){
+        case 'tile':
+          t=smooth(.283-.011*lane*face,.545-.011*lane*face,k);
+          x=lane*.21; y=4.44; break;
+        case 'ridge':
+          t=smooth(.435,.593,k); y=5.25; break;
+        case 'eave':
+          t=smooth(.304-.012*lane*face,.51-.012*lane*face,k);
+          x=lane*.34; break;
+        case 'post':
+          // Grow down the centreline of the brush, then widen the braces.
+          t=smooth(.421+(lane<0?.022:0),.536+(lane<0?.022:0),k);
+          x=lane*.88; z=lane*1.41; y=4.2; break;
+        case 'deck':
+          // All stringers travel with the planks above. Scale about the
+          // threshold so the far end never emerges separately below it.
+          t=smooth(.505,.632,k);
+          const along=abs(lane), settle=smooth(.655,.696,k);
+          const endScale=smooth(.463+.013*along,.639+.014*along,k);
+          const wide=lerp(smooth(.505+.006*along,.596+.006*along,k),endScale,settle);
+          const span=lerp(.917*t,endScale,settle);
+          j.scale.set(max(.0001,wide),max(.0001,span),max(.0001,span));
+          j.position.set(0,.05*(1-endScale)*settle,0);
+          continue;
+        case 'rail':
+          t=smooth(.548+.011*abs(lane),.72+.012*abs(lane),k);
+          y=-.15; break;
+        case 'lamp':
+          t=smooth(.653,.805,k); x=lane===1?.21:-1.73; y=3.33; z=lane===1?2.03:-1.07; break;
+      }
+      const foot=kind==='post', roof=kind==='tile';
+      const w=foot?smooth(.424+(lane<0?.022:0),.574,k):t;
+      const h=roof?t*(1+.085*pulse(t,.47,.86,1)):t;
+      j.scale.set(max(.0001,w),max(.0001,h),max(.0001,w));
+      j.position.set(x*(1-w),y*(1-h),z*(1-w));
+    }
+    const open=smooth(.805,.982,k);
+    for(const {j,at} of leaves){
+      const t=j===J.beyond?smooth(.756,.831,k):lerp(smooth(.399,.6,k),smooth(.485,.706,k),smooth(.687,.704,k));
+      j.position.copy(at); j.position.y+=3.58*(1-t);
+      const width=j===J.beyond?t:lerp(smooth(.399,.484,k),t,smooth(.6,.65,k));
+      j.scale.set(max(.001,width),max(.001,t),max(.001,width));
+    }
+    for(const {j,y} of curls){
+      const t=smooth(.675,.812,k);
+      j.position.y=y*t;
+      j.scale.set(t,.45*t,t);
+    }
+    J.doorL.rotation.y=1.55*open; J.doorR.rotation.y=-1.55*open;
+    glow.visible=open>.001; glow.scale.setScalar(7*open);
+  }
+  return {show};
+}
+
+// The swimming fish has open spaces between the strokes. Bridge them
+// with one wet film before they part. Each closed section has a matching
+// section in the lintel or the two leaves, all sampled at load time.
+function inkFilm(f){
+  const geo=new T.BufferGeometry(), rings=[], ids=[], colors=[];
+  const sides=24, rows=16;
+  for(let r=0;r<=rows;r++){
+    const h=r/rows, radius=Math.sqrt(4*h*(1-h)), ring=[];
+    for(let i=0;i<sides;i++){
+      const a=i*2*PI/sides,c=cos(a),s=sin(a),j=r*sides+i,next=r*sides+(i+1)%sides;
+      const x=Math.sign(c)*Math.sqrt(abs(c)),z=Math.sign(s)*Math.sqrt(abs(s));
+      ring.push({x:c*radius,z:s*radius,u:x,v:z});
+      const rim=.19+.71*abs(c)**4+.26*(r%4===0)+.16*cos(12*h+3*c);
+      colors.push(.004+.014*rim,.009+.04*rim,.035+.073*rim);
+      if(r)ids.push(j-sides,next-sides,j,j,next-sides,next);
+    }
+    rings.push({h,ring});
+  }
+  for(let i=1;i<sides-1;i++){
+    const top=rows*sides;
+    ids.push(0,i,i+1,top,top+i+1,top+i);
+  }
+  // Lay the web between the rays of the near fin. Each run of boards
+  // catches its section in turn, from the threshold to the water.
+  const web=[], bodyCount=ids.length;
+  for(let r=0;r<=20;r++){
+    const d=r/20, row=[];
+    for(let i=0;i<=16;i++){
+      const j=colors.length/3, u=i/8-1, ridge=i%2===0;
+      row.push({j,u,tip:1-.23*u*u,flute:ridge?.032:0});
+      const light=.16+.18*abs(u)+.26*d+(ridge?.22:0)+(r===20?.32:0);
+      colors.push((r===20?.18:.042)*light,.106*light,.221*light);
+      if(r && i)ids.push(j-18,j-17,j,j-18,j,j-1);
+    }
+    web.push({row,d});
+  }
+  const pos=new T.BufferAttribute(new Float32Array(colors.length),3);
+  geo.setAttribute('position',pos);
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3)); geo.setIndex(ids);
+  geo.boundingSphere=new T.Sphere(V(),10);
+  const skin=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  skin.material.onBeforeCompile=s=>{
+    s.uniforms.depthBias=f.behind;
+    s.vertexShader='uniform vec2 depthBias;\n'+s.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\ngl_Position.z=gl_Position.z*depthBias.x+depthBias.y*gl_Position.w;');
+  };
+  skin.frustumCulled=skin.visible=false; f.root.add(skin);
+  let last=-1, facing=0;
+  return (k,face)=>{
+    skin.visible=k>.33 && k<.664;
+    if(!skin.visible || last===k && face===facing)return;
+    last=k; facing=face;
+    const start=k<.591?0:bodyCount;
+    geo.setDrawRange(start,(k>.411?ids.length:bodyCount)-start);
+    if(k>.411){
+      const swing=smooth(.411,.534,k), reach=smooth(.437,.61,k);
+      for(const {row,d} of web){
+        const caught=smooth(.491+.129*d,.549+.115*d,k);
+        const span=swing*lerp(.54+1.84*d,2.67,reach)*lerp(1,.933,caught);
+        for(const {j,u,tip,flute} of row){
+          const z=d*lerp(.18,6.68,reach)*lerp(tip,.924,caught);
+          const height=.17+1.33*(1-swing)+d*(.23*(1-reach)+flute+.085*u*u);
+          const y=lerp(height,-.134,caught)-.043*max(0,z-2.2)**2;
+          const x=span*u+(1-swing)*face*.4;
+          pos.setXYZ(j,-face*z,y-4.15,face*x);
+        }
+      }
+    }
+    if(start){pos.needsUpdate=true;return;}
+    const fill=smooth(.33,.378,k), flat=smooth(.354,.513,k), seal=smooth(.441,.591,k);
+    const base=lerp(2.1,.045,smooth(.361,.51,k));
+    const arch=pulse(k,.333,.397,.54);
+    let i=0;
+    for(const {h,ring} of rings){
+      const y=lerp(4,lerp(base,lerp(5.33,4.14,flat),h),fill);
+      const lip=smooth(.75,1,h);
+      const width=1.4+lip*.91, thick=lerp(.38+.49*lip,0,seal);
+      for(const {x,z,u,v} of ring){
+        const along=u*width, across=v*thick;
+        const dry=smooth(.427,.556,k+.041*h+.016*u);
+        const X1=lerp(face*.54+3.45*x,.531*along-.847*across,flat);
+        const Z1=lerp(.93*z,.847*along+.531*across,flat);
+        // The last rings roll out beneath the first courses of tiles.
+        const sheet=arch*smooth(.52,.875,h);
+        const curve=.37*x*x+.22*x*z;
+        const H=lerp(y+curve*fill*(1-flat),3.29+2.01*h+.18*u*u,sheet);
+        const X2=lerp(X1*(1-dry),2.64*u,sheet);
+        const Z2=lerp(Z1*(1-dry),1.31*v,sheet);
+        pos.setXYZ(i++,-face*Z2*fill,H-4.15,face*X2*fill);
+      }
+    }
+    pos.needsUpdate=true;
+  };
+}
+
+// Turn the last swimming pose side-on. In this frame the fish's +Z
+// follows the road, and its lateral axis runs along the bridge.
+function paintShrine(brush){
+  const f=brush.f, geo=f.mesh.geometry, {position:p,_kj}=geo.attributes;
+  const home=p.array.slice(), zones=new Map(), film=inkFilm(f);
+  const sockets=Object.fromEntries(f.joints.map(j=>[j.name,V().fromArray(j.world)]));
+  const labels=new T.BufferAttribute(new Float32Array(p.count),1);
+  geo.setAttribute('brushPart',labels);
+  for(let i=0;i<p.count;i++){
+    const bone=f.joints[_kj.getY(i)], name=bone.name.startsWith('mesh_')?bone.parent:bone.name;
+    const a=3*i,x=home[a],y=home[a+1],z=home[a+2], side=x<0?-1:1;
+    let group, u,v,w, start,end,fold,finish, origin;
+    // Targets are (along road, above deck, across bridge).
+    if(name.startsWith('eye')){
+      group='eye'+side; start=.222;end=.473;fold=.728;finish=.808;
+      u=(z-5.02)*.86; v=3.14+(y-1.18)*.86; w=(abs(x)-2.17)*.86;
+    }else if(name.startsWith('whisker')){
+      // Unroll each link into the same ribbon, retaining its width.
+      const n=+name.at(-1), a=sockets[name], b=n<5?sockets[name.slice(0,-1)+(n+1)]:null;
+      const dx=b?abs(b.x)-abs(a.x):0,dy=b?b.y-a.y:-1.84,dz=b?b.z-a.z:.24;
+      const t=max(0,min(1,((x-a.x)*side*dx+(y-a.y)*dy+(z-a.z)*dz)/(dx*dx+dy*dy+dz*dz)));
+      const d=(n-1+t)*.2, hook=smooth(0,.41,d), down=smooth(.395,1,d);
+      const radial=n===5?abs(x)-abs(a.x):y-a.y-t*dy;
+      group='brush'+side; start=.195;end=.43;fold=.541;finish=.609;
+      // Project each curved link onto the same round post. Keep its
+      // angular order, removing the taper and bulb at the brush tip.
+      const off=radial-(n===4?.126*sin(PI*t):0);
+      const depth=z-a.z-t*dz-(n===5?.041:0);
+      const radius=.145/max(.028,Math.hypot(off,depth));
+      u=1.43-.55*hook+off*radius*smooth(.28,.49,d);
+      v=4.22+.16*sin(PI*hook)-4.16*down+radial*(1-down);
+      w=1.41+depth*radius;
+      origin={u:2.58-1.7*hook+.4*sin(PI*down)+1.4*radial*down,
+        v:4.18+.46*sin(PI*hook)-4.07*down+1.42*radial*(1-down),
+        w:1.48+.38*sin(PI*down)+(z-a.z-t*dz)};
+      labels.setX(i,2);
+    }else if(name==='finL'||name==='finR'){
+      group='step'+side; start=.339;end=.53;fold=.531;finish=.658; labels.setX(i,1);
+      const reach=min(1,max(0,(3.27-z)/3.43));
+      u=(y+.73)*4.65; v=.13+.022*u; w=.23+reach*6.51;
+    }else if(name.startsWith('tail')||name==='ink5'||name==='finTop'){
+      group='ridge'; start=.221;end=.449;fold=.451;finish=.539;
+      origin={u:.83*(z+3),v:5.12+.32*y,w:-.6*x};
+      u=.41*(z+2.2); v=5.07+.12*y; w=-.58*x;
+    }else if(name==='jaw'||name==='ink6'||name==='pearl'||name==='ink1'||name==='ink3'){
+      labels.setX(i,3);
+      group='door'; start=.228;end=.475;fold=.526;finish=.682;
+      u=max(-.84,min(.84,x*.83));
+      v=max(.13,min(3.6,3.59+1.78*y-.38*(z-3)));
+      w=u*1.5+.09*(z-4);
+      if(name==='ink3'){
+        const q=.66*(z-1.5);
+        origin={u:q,v:.14+.25*y+1.55*smooth(.3,1.9,q),w:.35+abs(x)*.84};
+        labels.setX(i,4);
+      }
+      if(name==='pearl'){v=3.89+y*.25; w*=.15;}
+    }else{
+      group='back'; start=.232;end=.474;fold=.45;finish=.617;
+      u=(z-1.2)*.565; v=4.42+.37*y+.27*cos(u*1.72); w=-x*.84;
+    }
+    if(!zones.has(group)) zones.set(group,{group,side,start,end,fold,finish,points:[],last:-1});
+    zones.get(group).points.push({a,u,v,w,origin});
+  }
+  const pieces=Array.from(zones.values());
+  const trim=retirement(f,name=>{
+    if(name.startsWith('eye')) return .81;
+    if(name.startsWith('whisker')) return .632;
+    if(name==='finTop'||name==='ink5'||name.startsWith('tail')) return .54;
+    if(name.startsWith('fin')) return .66;
+    if(name==='jaw'||name==='ink6'||name==='ink1'||name==='pearl') return .683;
+    return .616;
+  });
+  function draw(k,face){
+    film(k,face);
+    f.root.visible=k<.81;
+    trim(k);
+    if(!f.root.visible)return;
+    const bow=pulse(k,.012,.098,.237);
+    brush.reset();
+    f.root.position.set(X(gate.x),4.15-.43*bow,0);
+    f.root.rotation.y=face*PI/2;
+    f.rig.rotation.x=.54*bow-.24*pulse(k,.095,.179,.257);
+    f.J.body.scale.set(1,1-.16*bow,1);
+    brush.blend(1-smooth(0,.228,k));
+    // Carry the eye over the surface as the snout recedes. The far eye
+    // feeds the back lantern and the near one comes in front of the doors.
+    let dirty=false;
+    for(const part of pieces){
+      const {group,side,start,end,fold,finish,points}=part;
+      const near=side===-face, eye=group.startsWith('eye'), brushTip=group.startsWith('brush'), step=group.startsWith('step');
+      const delay=brushTip && !near ? .022 : 0;
+      const t=smooth(start+delay,end+delay,k), close=smooth(fold+delay,finish+delay,k);
+      const roll=eye?smooth(.428,.66,k):0;
+      const stamp=t+close+roll+(step?smooth(.437,.61,k):0)+(brushTip?smooth(.337,.437,k):0);
+      if(part.last===stamp && part.face===face || stamp===0 && part.last<0)continue;
+      part.last=stamp; part.face=face; dirty=true;
+      let tx=0,ty=4.27,tz=0;
+      if(eye){tx=near?.21:-1.73;ty=3.14;tz=near?2.03:-1.07;}
+      else if(brushTip){tx=near?.88:-.88;ty=2;tz=near?1.41:-1.41;}
+      else if(step){ty=-.28;}
+      else if(group==='door')ty=1.87;
+      else if(group==='ridge')ty=5.28;
+      // Keep the lifted fish intact until the bow is over.
+      const join=smooth(.337,.437,k);
+      const reach=step?smooth(.437,.61,k):0;
+      const old=brushTip?smooth(.195+delay,.469+delay,k):group==='ridge'?smooth(.221,.49,k):smooth(.327,.563,k);
+      for(const {a,u,v,w,origin} of points){
+        let X1=u*face,Y1=v,Z1=w*face;
+        if(eye){
+          X1=u*face*(near?1-.3*roll:.6)+lerp(face*1.95,tx,roll);
+          Z1=lerp(near?3.11:-1.42,tz+(near?1:-1)*.56,roll)+(near?w:-w);
+          Y1+=1.38*(1-roll)-.26*sin(PI*roll)-.24*(v-3.14)*roll;
+        }else if(brushTip){
+          X1=u*(near?1:-1); Z1=w*(near?1:-1);
+        }else if(step){
+          const depth=w*(.29+.71*reach)*(1-.042*u*u*reach);
+          Z1=near?depth:-depth;
+          X1=u*(1-.18*reach);
+          Y1=v-.043*max(0,depth-2.2)**2+.28*(1-reach)*w/6.74;
+          ty=-.115-.043*max(0,depth-2.2)**2; tz=Z1*.96; tx=X1*.76;
+        }
+        if(group==='door'){X1=u; Z1=w;}
+        p.array[a]=lerp(home[a],-face*lerp(Z1,tz,close),t);
+        p.array[a+1]=lerp(home[a+1],lerp(Y1,ty,close)-4.15,t);
+        p.array[a+2]=lerp(home[a+2],face*lerp(X1,tx,close),t);
+        if(origin && join<1){
+          const ridge=group==='ridge', sideZ=ridge?face:near?1:-1;
+          const sideX=brushTip?sideZ:face;
+          p.array[a]=lerp(lerp(home[a],-face*origin.w*sideZ,old),p.array[a],join);
+          p.array[a+1]=lerp(lerp(home[a+1],origin.v-4.15,old),p.array[a+1],join);
+          p.array[a+2]=lerp(lerp(home[a+2],face*origin.u*sideX,old),p.array[a+2],join);
+        }
+      }
+    }
+    if(dirty)p.needsUpdate=true;
+  }
+  function reset(){
+    film(0,1); trim(0); p.array.set(home);p.needsUpdate=true;
+    for(const part of pieces)part.last=-1;
+  }
+  return {draw,reset};
 }
