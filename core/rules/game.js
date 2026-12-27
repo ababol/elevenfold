@@ -748,7 +748,7 @@ const aloft = () => units.filter(u => u.lift > 9);
 // A knight: walks up to an enemy and cuts it down, then goes back to its place.
 // The boss has fallen: who doesn't come along to the next level (march.js) stops at the foot of the stairs and looks up at you.
 function waitBelow(u, dt, T) {
-  const at = gate.foot - 160 - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
+  const at = Math.min(gate.foot - 160, mate ? mate.x - 76 : 1e9) - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
   if (Math.abs(gap) > 4) { const v = (u.x > gate.foot - 10 ? Math.max(T.speed, 230) : T.speed) * dt; u.mode = 'go'; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else { u.mode = 'stand'; u.face = 1; }
 }
 // Blades don't hurt the boss, but it flinches.

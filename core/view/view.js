@@ -6,7 +6,7 @@ import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
 import {createSecond} from './friend.js'; // the aviator, when two play
-import {newPerson, loadPeople, FACES, JOBS, detail} from './people.js'; // Sella and the townspeople. Everything about them is in showPeople()
+import {newPerson, loadPeople, havePerson, FACES, JOBS, detail} from './people.js'; // Sella and the townspeople. Everything about them is in showPeople()
 import {dressed, warm, icon} from './gear.js';
 import {flat, prepare} from './flat.js';
 import {createElf} from '../elf/elf.js';
@@ -16,7 +16,7 @@ import {animal} from './animals.js';
 import {playPose} from './play.js';
 import {createPastimes} from './pastimes.js';
 import {createMerchant} from './merchant.js';
-import {createBand, matePose} from './band.js';
+import {createBand, matePose, ownPose} from './band.js';
 import {ball} from './ball.js';
 import {arrow} from './arrow.js';
 import {banner as linen, swayBanners} from './recruit-banners.js';
@@ -88,7 +88,7 @@ export async function prepare3() {
 }
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
-  const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
+  const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); if (OWN.MATE) await loadPeople(['mate']); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
     for (const n of [...SIEGE_FILES, ...(OWN.LATER || [])]) await load([n]).then(() => prepare(M[n])).catch(() => {}); for (const n of await OWN.later?.() || []) prepare(M[n]); await red3.load(); };
   const areas = async () => {
     await Promise.all(AREA_MODELS.map(n => load([n]).catch(() => {}))); // a piece that is not there is left out
@@ -210,7 +210,7 @@ const targets = crowd(() => { const m = new T.Mesh(new T.RingGeometry(0.55, 0.8,
 
 /* ---------- everyone ---------- */
 const actors = new Map(), spare = {}, cards = PHONE ? createStickers({renderer, scene, camera, sun, lights: [sky, ...lights]}) : null, SMALL = new RegExp(`^(foe|rider-|hare$|deer$|small-|teen-|(${JOBS.join('|')})-)`); // cards: small figures as live stickers
-const band3 = createBand({scene, halo, flame, beamMat, LIGHTEN, still}); let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
+const band3 = createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide: OWN.MATE ? 1.3 : 1}); let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
 function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; if (cards && !f.key && SMALL.test(key)) { if (f.update) cards.slow(f); f.small = true; f.quick = key.startsWith('foe') ? 2 : 1; } f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
 function retire(o, a) { a.root.visible = false; a.gone?.(); spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
@@ -264,7 +264,7 @@ function showPeople(dt) { cards?.plan(dt, side3() ? LIGHT[quality.level].cards +
     stand(a, f.x, f.y, farm ? -4.9 + (f.row || 0) * 0.5 : chop ? -1.9 : (-0.55 - f.seed * 1.1) * (1 - (f.bank || 0)) + (LAND.bank ?? 2.66) * (f.bank || 0), dt); move(a, {mode: fishes ? 'fish' : f.mode === 'go' ? 'run' : chop ? 'swing' : f.mode === 'work' ? 'work' : f.mode === 'cheer' ? 'cheer' : f.job === 'free' && !f.task && !f.home && clock.part === 'night' && f.mode === 'stand' && f.seed > 0.4 ? 'sit' : 'stand', run: f.run, speed: f.flee > 0 ? 190 : 100, time: now, seed: f.seed, beat: f.beat, axe: f.mode === 'chop', face: f.face, pull: fishes && f.fish.t > f.fish.bite + 1.2 ? 1 : 0, yaw: fishes ? f.face * 0.62 : f.wet && f.mode === 'go' && f.bank < 1 && f.bank > 0.02 ? f.face * 0.2 : f.mode === 'chop' ? Math.PI - f.face * 0.5 : chop ? f.face * 1.75 : undefined}, dt); flash(a, f.hurt > 1.1 ? 0.8 : 0); pouch(a, f); if (fishes) { a.root.updateMatrixWorld(true); pastimes.fish(f, a, dt, now); }
   }
   if (shop) { if (two.on) two.show(two.nearer(MERCHANT.x)); const s = state === 'play' ? spot() : null; shop.show(seen(MERCHANT.x), MERCHANT.x, wares, s?.ware ? wares.indexOf(s.ware) : -1, now, dt, clamp01(clock.light * 0.6), {mode: now - soldAt < 1.2 ? 'cheer' : s?.ware ? 'offer' : 'keep'}); if (two.on) two.show(); }
-  if (mate && seen(mate.x)) { const a = someone(mate, 'wanderer', LEVEL.number), y = standAt(mate.x); if (a) { stand(a, mate.x, y, band3.back, dt); move(a, matePose(mate, now), dt); } band3.show(mate, [X(mate.x), Y(y) + (own3.floor?.(mate.x, y) || 0)], a, dt, now); } else band3.show(null);
+  if (mate && seen(mate.x)) { const own = OWN.MATE && havePerson('mate'), a = own ? actor(mate, 'mate', () => newPerson('mate')) : someone(mate, 'wanderer', LEVEL.number), y = standAt(mate.x); if (a) { stand(a, mate.x, y, band3.back, dt); move(a, own ? ownPose(OWN.MATE, mate, now) : matePose(mate, now), dt); } band3.show(mate, [X(mate.x), Y(y) + (own3.floor?.(mate.x, y) || 0)], a, dt, now); } else band3.show(null);
   if (seen(PRIEST.x)) { const a = someone(PRIEST, 'mender', PRIEST.look), since = now - (p.healed ?? -9); if (a) { stand(a, PRIEST.x, 312, -1.2, dt); move(a, {mode: since < 1.1 ? 'cheer' : 'stand', time: now, seed: 0.4, face: p.x < PRIEST.x ? -1 : 1}, dt); } }
   if (seen(camp.x)) for (const o of camp.guests) { const i = o.seat, way = o.way, a = someone(o, 'wanderer', o.look); if (!a) continue; stand(a, campSpot(o), standAt(campSpot(o)), -1.45, dt); move(a, way > 0 ? {mode: 'run', speed: 70, time: now, seed: i * 0.3, run: 330 - way, face: -1} : {mode: !pastimes ? i < 2 ? 'sit' : 'talk' : ['roast', 'stir', 'eat'][i] || 'talk', says: camp.guests.length > 1 && camp.guests[Math.floor(now / 3.4) % camp.guests.length] === o, time: now, seed: i * 0.3, face: i && i < 4 ? -1 : 1}, dt); if (pastimes && way <= 0 && i < 3) { a.root.updateMatrixWorld(true); pastimes.hold(a, ['roast', 'ladle', 'bowl'][i], 1.45, 0.3 + 0.05 * Math.sin(now * 0.8), i === 1 ? [X(camp.x + 74) + 0.1 + 0.07 * Math.sin(now * 2.6), 0.84, -1.72 + 0.09 * Math.cos(now * 2.6)] : null); } } if (pastimes) { if (seen(camp.x)) pastimes.pot(X(camp.x + 74), -1.75); } // two sit by the fire, the third stands, and they talk in turns
   siege3.show(dt, now, seen, views.snap); for (const d of downed) if (seen(d.unit.x)) siege3.fall(d, dt, now);

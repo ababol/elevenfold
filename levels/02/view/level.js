@@ -9,6 +9,7 @@ import {loadThreshing, makeThreshing} from './threshing.js';
 import {frameChange, stairDepth} from './change.js';
 import {makeZones} from './zones.js';
 import {STAIR_FILES} from './stairs.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 
 export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower']; // Astra's own for this level, loaded by loadBase
 export const first = loadLand, later = async () => { for (const level of [1, 2, 3]) await loadBase(level); await loadBoss(); await loadThreshing(); return ['bull', 'calf', 'ox', 'barley']; };
