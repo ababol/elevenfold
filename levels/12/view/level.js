@@ -22,6 +22,7 @@ import {makeParty} from './party.js';
 import {loadParadise} from './paradise.js';
 import {morning} from './areas.js';
 import {views} from './view.js';
+export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {makeSky} from './night-sky.js';
 export {openTitle} from './night-title.js';
 export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
