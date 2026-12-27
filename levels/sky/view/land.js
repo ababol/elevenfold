@@ -1,4 +1,5 @@
 // What the land of the Sleeping Hills adds to every picture: light and air of the hours, the dew canal, what stands on the buildings. view/level.js joins it with Zeus.
+import {PHONE} from './mat.js';
 import {tracks} from './land-life.js';
 import {arches} from './land-light.js';
 import {lerp, smooth, X} from './kit.js';
@@ -56,6 +57,7 @@ export function createLand(options) {
 // Keep the shared light probe and red moon. A lower, shallower arc stays in the side camera.
 export function makeSky(renderer,shared) {
   const sky=sharedSky(renderer,shared),mat=sky.mesh.material,base=sky.hour;
+  if(!PHONE)mat.defines.CLEAR_SUN=1;
   sky.hour=o=>{
     const n=base(o),path=o.path;
     if(path&&path.high==null) {

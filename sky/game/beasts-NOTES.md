@@ -1,20 +1,14 @@
 # The Sleeping Hills · Beasts
-Nine game files, 672,357 bytes. No new textures, dependencies or rule changes.
-levels/sky/view/foes.js loads and poses the five. foe-gait.js plants the hooves.
-levels/sky/view/elite-moves.js poses the Golden Fleece and draws its lightning.
-Rebuild with node sky/game/beasts-src/flock.mjs using mesh.mjs and the local meshopt encoder.
-Each model has one painted skin. Triangles from near to far, before phone simplification
-- flock/lamb.glb   1285 / 1191 / 883
-- flock/ram.glb    5835 / 3735 / 1860
-- flock/finch.glb  1410 / 968 / 724
-- flock/kid.glb    4573 / 3107 / 1830
-- flock/brass.glb  5492 / 3612 / 1985
-- models/elite.glb 8080 / 4008 / 2299, plus 432 instanced triangles during the hit
-All boss parts beaten and both co-op worlds matched. Checked desktop and phone poses, zero dt and lightning bounds.
-Workshop cost on Mac, boss fight and transitions in this copy, median 6.0–8.1 ms, worst 13.1 ms.
-Two late programs during part 1 roar at 2.39 s, ShaderMaterial and cloth. Check warm-up in the combined level.
-Twenty trotting animals took 0.063 ms median for poses alone in local Node. Sustained iPhone FPS unverified.
-The land in this copy still uses green trees and smooth ground. Check hoof depth against the combined clouds.
-The Kid hands the shot to core's ember at release. A separate airborne storm would need an ember hook in core/view/view.js.
-The finch lifts to the held arrow tip. Its body can sit above its health bar. The smallest horn bands soften on phones.
-See out/code-dawn-hill-0_31-near.jpg and out/code-gold-hill-0_8_1_48_2_4-phone.jpg in the beasts workshop.
+Nine game files, 673,447 bytes. Only levels/sky/view/foes.js changed this pass.
+Cloudlet is 18% larger about its feet. Collision sizes, other models and the Kid’s ember are unchanged.
+The finch bar clears the wing stroke and shares the beak’s lift when carrying an arrow.
+The two bar offsets match the projection in core/view/hud.js:117. Recheck if its nine-pixel gap changes.
+Checked hoof contact on flat cloud and a swell in close and emulated phone views.
+Workshop pictures include out/code-feet-hill-0-near.jpg and out/code-bars-hill-0-phone.jpg.
+Rules passed once. All parts beaten and both co-op worlds matched in all three fights.
+At roar 2.39 s only the sky copy compiled late in the joined run, core/view/sky.js:160–161.
+The earlier cloth delay did not recur. See core/view/people.js:33,65 and core/view/ink.js:45.
+Both programs belong to core and remain unchanged. No late flock program appeared.
+Near triangles for lamb, ram, finch, kid, brass and elite are 1,285 / 5,835 / 1,410 / 4,573 / 5,492 / 8,080.
+Earlier Mac fight medians were 6.0–8.1 ms before joining. Physical iPhone frame time remains unverified.
+Rebuild the models with node sky/game/beasts-src/flock.mjs from repo/.

@@ -118,8 +118,8 @@ export function storm(root,halo) {
       }
     }
     if(s.spark>.1 || s.point>.1){
-      const {x,y}=s.finger,d=s.point*3.1-s.spark*.86;
-      fork(x,y,x-1.06,y+d,.19,.047,strength*max(s.point,s.spark),7,13);
+      const {x,y,z}=s.finger,d=s.point*3.1-s.spark*.86;
+      fork(x,y,x-1.06,y+d,z+.27,.061,strength*max(s.point,s.spark),7,13);
     }
     const charge=max(s.wind,s.laugh,.58*s.stand);
     if(charge>.05){

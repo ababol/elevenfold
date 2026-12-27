@@ -1,7 +1,7 @@
 // Star flowers root at the cloud line and open as a fold lifts them.
 import * as T from 'three';
 import {shared,PHONE} from './mat.js';
-import {X,rnd} from './kit.js';
+import {X,Y,rnd} from './kit.js';
 import {uHills,HILLS} from './hills.js';
 export function meadow(scene) {
   const pos=[],col=[],indices=[];
@@ -12,10 +12,13 @@ export function meadow(scene) {
     col.push(...c,...d,...c,...d);
     indices.push(v,v+1,v+2,v+2,v+1,v+3);
   }
-  for(let i=0;i<13;i++) leaf(0,-.055,i*2.39,.17+rnd(i,2)*.29,.34,.046,[.044,.037,.122],i%3?[.077,.29,.315]:[.67,.23,.19]);
-  const gold=[3.6,1.63,.37];
-  leaf(0,0,0,.61,.09,.015,[.14,.056,.11],[1,.41,.13]);
-  for(let i=0;i<7;i++)leaf(.09,.59,i*.898,.118,.146,.057,gold,[2.67,1.99,1.31]);
+  // A fan of short leaves and two whorls of luminous petals share one mesh.
+  for(let i=0;i<5;i++)leaf(0,-.045,i*2.39,.12+rnd(i,2)*.17,.23,.034,[.075,.068,.122],i%2?[.16,.32,.32]:[.5,.242,.19]);
+  leaf(0,0,0,.61,.09,.014,[.29,.156,.13],[1.45,.75,.22]);
+  for(let i=0;i<8;i++){
+    const inner=i%2;
+    leaf(.09,.585,i*.7854,inner?.179:.103,inner?.139:.214,.072,[3.45,1.77,.57],[4.3,3.8,2.94]);
+  }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(indices);
   const player=new T.Vector2();
@@ -27,29 +30,44 @@ export function meadow(scene) {
     centroid varying vec3 c;
     void main(){
       vec3 at=instanceMatrix[3].xyz;
-      float h=hillY(at.x),d=at.x-player.x;
+      float h=at.y>2.?0.:hillY(at.x),d=at.x-player.x;
       vec3 v=position;
-      if(v.y>.56)v.xz=(v.xz-vec2(.09,0.))*(.76+.74*smoothstep(0.,2.,h))+vec2(.09,0.);
+      if(v.y>.56)v.xz=(v.xz-vec2(.09,0.))*(.94+.49*smoothstep(0.,2.,h))+vec2(.09,0.);
+      if(v.y<.35)v.xz*=.56+.42*sin(at.x*14.);
       v.x+=v.y*v.y*(.18*sin(t*1.7+at.x*4.)+.64*player.y*exp(-2.*d*d));
       vec3 q=(instanceMatrix*vec4(v,1.)).xyz;
-      q.y+=h*(at.z>1.? .27:.81);
+      q.y+=h*(at.z>2.? .035:.81);
       c=color*mix(vec3(1.),vec3(.39,.48,.85),night*step(color.r,1.))*(1.+h*.23);
       gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
     }`,
     fragmentShader:'centroid varying vec3 c;void main(){gl_FragColor=vec4(clamp(c,0.,4.),1.);}'});
-  const m=new T.InstancedMesh(g,mat,512),d=new T.Object3D();
+  const m=new T.InstancedMesh(g,mat,768),d=new T.Object3D();
   scene.add(m);m.frustumCulled=false;
+  function lily(x,y,z,s,turn){
+    d.position.set(x,y,z);d.rotation.y=turn;d.scale.setScalar(s);
+    d.updateMatrix();m.setMatrixAt(m.count++,d.matrix);
+  }
   return {
     plant(x,r){
       m.count=0;
+      for(const l of RUINS){
+        const mid=X(l.x+l.w/2);
+        if(Math.abs(x-mid)>r)continue;
+        for(let i=0;i<5;i++){
+          const side=i<3?-1:1;
+          lily(mid+side*(X(l.w)*.46-.31*(i%3)),Y(l.y)-.025,.18+.18*rnd(l.x,i),.46+.47*rnd(i,l.x),i*2.35);
+        }
+      }
       for(let j=Math.floor(x-r);j<x+r;j++){
-        const density=(j>237?.26:j>30&&j<90?.93:.54)*(PHONE?.76:1);
+        const density=(j>237?.26:j>30&&j<90?.92:.64)*(PHONE?.82:1);
         if(rnd(j,33)>density)continue;
-        for(let i=0;i<3;i++){
-          const side=i===2;
-          d.position.set(j+.64*rnd(j,i),side?.07:.31,side?1.95:-1-rnd(j,4)*.8);
-          d.rotation.y=rnd(i,j)*6.28;d.scale.setScalar((side?.62:1.04)*(.48+rnd(j+i,5)));
-          d.updateMatrix();m.setMatrixAt(m.count++,d.matrix);
+        const bank=rnd(j,17)>.56;
+        for(let i=0;i<(bank?3:2);i++){
+          const pick=rnd(j,i+7),shore=bank?i!==2:i===1;
+          const along=j+.34*i+.19*rnd(j,i);
+          if(!shore&&Math.abs(along-X(LEVEL.merchant))<3)continue;
+          lily(along,shore?.005:.18,shore?2.54:-1.05-rnd(j,4)*.64,
+            (shore?.74:1.04)*(.54+pick*.84),rnd(i,j)*6.28);
         }
       }
       m.instanceMatrix.needsUpdate=true;

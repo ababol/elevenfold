@@ -8,6 +8,7 @@ function chunk(data, type) {
   b.writeUInt32LE(b.length - 8); b.write(type,4); b.set(data,8); return b;
 }
 for (const name of ['far-mill','far-sail','far-bough','basket','bough','lamp','ledge','mill','parapet','sail','stump']) {
+  if(process.argv.length>3&&!process.argv.slice(3).includes(name))continue;
   const file = fs.readFileSync('/private/tmp/sky-'+name+'.glb'), end = 20 + file.readUInt32LE(12);
   const g = JSON.parse(file.subarray(20,end)), data = file.subarray(end+8), out = [];
   let length = 0, tris = 0;

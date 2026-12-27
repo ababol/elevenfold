@@ -88,6 +88,7 @@ export function wheels(scene) {
   }
   return {
     dressed(slot,i) {
+      if(slot.kind==='bench')slot.m.position.y=.23;
       const s=slot.kind==='hall'?palace[i]:sizes[slot.kind];
       if (s||slot.kind==='lamp') slots.set(slot,s);
     },

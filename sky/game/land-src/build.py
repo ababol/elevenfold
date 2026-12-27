@@ -18,6 +18,10 @@ white=mat('lime plaster','#ffedcf')
 red=mat('rose cloth','#c14453')
 def pole(p,r,m):return tube('rib',p,r,m,6,res=2)
 def part(name,n):
+ if '--' in sys.argv and name not in sys.argv[sys.argv.index('--')+1:]:
+  bpy.ops.object.select_all(action='SELECT')
+  bpy.ops.object.delete()
+  return
  o=join(list(bpy.context.scene.objects),name)
  painted(o,.15,4,.09,.16)
  shadows(o,.78,9,.82)
@@ -127,14 +131,12 @@ for x in [-.875,.875]:
  box('window',(.52,1.12,.76),(x,0,1.45),m=warm)
 for z,m in [(.5,wood),(2.32,jade),(2.5,rim)]:box('cornice',(4.01,1.22,.16),(0,0,z),m=m)
 part('parapet',420)
-box('lime',(6,1.36,.29),(0,0,-.21),m=white,bevel=.12)
-for i in range(8):
- x=i*.75-2.625
- box('slab',(.74,1.48,.14),(x,0,-.07),m=white,bevel=.047,seg=1)
- for j in range(4):
-  a=j*1.72
-  pole([(x,.35,-.1),(x+cos(a)*.12,.35+sin(a)*.09,.15),(x+cos(a)*.27,.35+sin(a)*.23,.23)],[.045,.04,0],jade)
-part('ledge',960)
+# Only the soft stone lip shows between the lilies and the hanging cloud.
+box('lime',(6,1.13,.26),(0,0,-.157),m=white,bevel=.12)
+for i in range(7):
+ x=(i-3)*.84
+ box('slab',(.85,1.12,.12),(x,0,-.06),m=white,bevel=.05,seg=1)
+part('ledge',420)
 # The same forms seen across the valley, with the ribs painted by the bands.
 def level(r,z,h,m,r2=None):
  cyl('band',r,h,(0,0,z),m=m,seg=12,r2=r2)

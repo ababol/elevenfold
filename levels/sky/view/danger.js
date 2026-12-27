@@ -15,7 +15,7 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*p;
 }`;
 const HEAD='varying vec2 u;varying vec4 data;uniform float uTime;const vec3 RED=vec3(1.5,.035,.045);';
-const FLOOR = `void main(){float k=data.x,run=data.y,faint=data.z,w=data.w;vec2 m=vec2(min(u.x,1.-u.x)*w,min(u.y,1.-u.y)*${DEEP.toFixed(1)});float side=min(m.x,m.y),edge=1.-smoothstep(.05,.13,side),along=run>0.?u.x:1.-u.x,full=1.-smoothstep(k*.5-.02,k*.5+.02,abs(u.x-.5)),a=mix(.24,.6,full);
+const FLOOR = `void main(){float k=data.x,run=data.y,faint=data.z,w=data.w;vec2 m=vec2(min(u.x,1.-u.x)*w,min(u.y,1.-u.y)*${DEEP.toFixed(1)});float side=min(m.x,m.y),edge=1.-smoothstep(.075,.17,side),along=run>0.?u.x:1.-u.x,full=1.-smoothstep(k*.5-.02,k*.5+.02,abs(u.x-.5)),a=mix(.31,.67,full);
   if(run!=0.){float q=fract((along*w-abs(u.y-.5)*1.6)/1.5-uTime*1.6);a=mix(.16,.5,smoothstep(.5,.56,q)*(1.-smoothstep(.94,1.,q)))*(.5+.5*k);if(faint>.5){a*=.87*(1.-smoothstep(.51,1.12,along));edge*=.63*(1.-smoothstep(.37,.95,along));}}
   gl_FragColor=vec4(RED,max(a,edge*.95));}`;
 // Nine staggered lightning trees are the largest warning in the rules.
@@ -35,7 +35,7 @@ export function makeDangers(scene,uTime) {
     fields.visible=fields.count>0;
     for(let i=0;i<fields.count;i++){
       const d=list[i],w=Math.max(.1,(d.b-d.a)*S);
-      fields.setMatrixAt(i,matrix.makeScale(w,1,1).setPosition(X((d.a+d.b)/2),.083,0));
+      fields.setMatrixAt(i,matrix.makeScale(w,1,1).setPosition(X((d.a+d.b)/2),.16,0));
       mark.setXYZW(i,d.k,d.run||0,d.faint?1:0,w);
     }
     if(fields.visible) mark.needsUpdate=fields.instanceMatrix.needsUpdate=true;
