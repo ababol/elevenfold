@@ -15,7 +15,9 @@ Only set what you need. The example overrides the automatic air colour and look.
 - environment .2–1 scales reflections on solids. figures .9–1.2 lights people and mob, enemy, monster, boss, Zeus, -ram or -king model files.
 - contact 0–1 controls depth shadows. Air starts 4 m behind the lane plus start (−2 to 20 m).
 - air.height 4–40 m, strength 0–1.3. Zero keeps look.fog. A high fog.near avoids double haze.
-- curve replaces look.tone. Keep exposure, saturation and contrast near 1 (.9–1.1). Exposure multiplies look.exposure.
+- curve works with look.tone. Keep exposure, saturation and contrast near 1 (.9–1.1). Exposure multiplies look.exposure.
+- At load, a single comparison against the original kit sets a fixed colour and brightness correction for the shot.
+- The correction limits large changes to exposure and saturation. Sky and water recede. Compact lights retain their colour.
 - glow 0–1.2 and threshold .7–1.5 multiply look.bloom.strength and threshold. radius is unused. Vignette 0–1.2.
 - water.brightness .8–1.1, ripple .45–1, tint and mirror linear RGB multiply the canal and its reflected image.
 - Lamps use up to four fixed pools from warm emissive window, pane, lamp, lantern, wick, pilot, torch or hearth materials and warm shot.lamps.

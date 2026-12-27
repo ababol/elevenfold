@@ -72,6 +72,8 @@ void main(){
 }`;
 const last = depth + hot + `
 uniform sampler2D picture, ao, smallGlow, largeGlow;
+uniform float aces;
+uniform vec2 balance;
 uniform float shade, road, exposure, saturation, contrast, glow, vignette;
 vec3 film(vec3 c){
   c=max(c,vec3(0.)); c*=(c+.007)/(c+.062);
@@ -104,12 +106,22 @@ void main(){
   vec3 halo=a.rgb*.144+b.rgb*.16;
   halo+=small*(a.rgb*.095+b.rgb*.075);
   halo+=lamp*a.rgb*.025;
-  c=film((c+glow*mask*halo)*exposure);
+  vec3 radiance=max(c+glow*mask*halo,vec3(0.));
+  vec3 pigment=film(radiance*exposure);
+  // Anchor the midtones to the kit. Keep pigment on the coloured
+  // shoulders of bright, concentrated light sources.
+  #ifdef TONE_MAPPING
+    vec3 base=toneMapping(radiance*exposure/max(toneMappingExposure,.0001));
+    c=mix(base,pigment,.13+.37*small*smoothstep(.72,1.6,p));
+  #else
+    c=pigment;
+  #endif
   const vec3 lum=vec3(.2126,.7152,.0722);
   float l=dot(c,lum);
-  c=max(mix(vec3(l),c,saturation),0.);
   c=max(vec3(0.),(c-.18)*contrast+.18);
-  c*=.93+.16*smoothstep(.04,.44,l);
+  float spread=smoothstep(.98,1.53,glow);
+  float dark=1.-smoothstep(.07,.38,l);
+  c*=1.047+(.145+.05*spread)*dark*aces;
   vec2 q=v-vec2(.5,.46);
   c*=1.+vignette*(.048-dot(q,q)*.49);
 
@@ -141,10 +153,52 @@ void main(){
     gold=mix(gold,vec3(1.,.99,.91),smoothstep(5.,12.,p)*centre);
     c=mix(c,gold,lamp*smoothstep(.75,1.9,p));
   }
-  gl_FragColor=linearToOutputTexel(vec4(c,1.));
+  vec3 rgb=linearToOutputTexel(vec4(c,1.)).rgb;
+  // Work in display space so that reducing chroma preserves luma.
+  // .46 is reserved by the opaque canal shader, including in close views.
+  float distant=smoothstep(road+2.,road+14.,d);
+  float reflection=1.-smoothstep(.005,.04,abs(pixel.a-.46));
+  float accent=max(lamp,small*emit*smoothstep(.62,1.42,p));
+  float quiet=max(distant,reflection);
+  float calm=mix(.042,.101,aces)+spread*.103;
+  float colour=mix((1.-calm*(.33+.67*quiet))*balance.x*saturation,1.,accent);
+  rgb=mix(vec3(dot(rgb,lum)),rgb,colour);
+  gl_FragColor=vec4(rgb*mix(balance.y,1.,accent),1.);
 }`;
 
-export function screenHDR(stage, opt, road) {
+// One measurement at load. Sample actual pixels (no filtering across edges)
+// and lock the result for the whole clip. Never adapt to a passing flash.
+function measure(canvas){
+  const w=384,h=216,ctx=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(canvas,0,0,w,h);
+  const bytes=ctx.getImageData(0,0,w,h).data;
+  let sat=0,slope=0,luma=0,value=0;
+  for(let i=0;i<bytes.length;i+=4){
+    const r=bytes[i],g=bytes[i+1],b=bytes[i+2];
+    const y=.2126*r+.7152*g+.0722*b, v=Math.max(r,g,b);
+    if(!v)continue;
+    const s=(v-Math.min(r,g,b))/v;
+    sat+=s;
+    // Local derivative of HSV saturation under a luma-preserving mix.
+    slope+=s*y/v;
+    luma+=y;
+    value+=v;
+  }
+  return {sat,slope,luma,value};
+}
+function match(ref,shot,gain){
+  const clamp=T.MathUtils.clamp;
+  // Allow the artist's controls some room on both sides of the target.
+  // Leave a margin for subsampling and JPEG colour conversion.
+  const goal=clamp(shot.sat,.978*ref.sat,.982*ref.sat);
+  const chroma=clamp(1+(goal-shot.sat)/Math.max(1,shot.slope),.82,1.16);
+  const peak=shot.luma+chroma*(shot.value-shot.luma);
+  const brightness=.65*ref.luma/Math.max(1,shot.luma)+.35*ref.value/Math.max(1,peak);
+  gain.set(chroma,clamp(1+.85*(brightness-1),.9,1.12));
+}
+
+export function screenHDR(stage, opt, road, activate) {
   const {r,canvas,L}=stage, {width:w,height:h}=canvas, curve=opt.curve||{};
   const main=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:4});
   main.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType);
@@ -157,9 +211,9 @@ export function screenHDR(stage, opt, road) {
     source:u(new T.Vector3(...(curve.source??[1,1,1])))},bright);
   const soft=pass({t:u(null),dir:u(new T.Vector2())},blur);
   const contact=pass(common,occlusion);
-  const finish=pass({...common,ao:u(occ.texture),smallGlow:u(a.texture),largeGlow:u(c.texture),
+  const finish=pass({...common,aces:u(+(L.tone==="aces")),ao:u(occ.texture),smallGlow:u(a.texture),largeGlow:u(c.texture),
     exposure:u(1),glow:u(glow),shade:u(shade),contrast:u(curve.contrast??1),
-    saturation:u(1.06*(curve.saturation??1)),vignette:u(curve.vignette??1)},last);
+    balance:u(new T.Vector2(1,1)),saturation:u(curve.saturation??1),vignette:u(curve.vignette??1)},last);
   const plane=new T.BufferGeometry();
   plane.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   plane.setAttribute('uv',new T.Float32BufferAttribute([0,0,2,0,0,2],2));
@@ -178,6 +232,13 @@ export function screenHDR(stage, opt, road) {
   return {
     render(){
       const {cam}=stage;
+      let ref;
+      if(activate){
+        stage.comp.render();
+        ref=measure(canvas);
+        activate();
+        activate=null;
+      }
       common.clipZ.value.set(cam.near,cam.near/cam.far);
       common.lens.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
       finish.uniforms.exposure.value=r.toneMappingExposure*(curve.exposure??1);
@@ -190,6 +251,10 @@ export function screenHDR(stage, opt, road) {
       filter(a,c,1,0); filter(c,d,0,1);
       filter(d,c,1,0);
       draw(finish,null);
+      if(ref){
+        match(ref,measure(canvas),finish.uniforms.balance.value);
+        draw(finish,null);
+      }
     },
     dispose(){
       for(const x of [main,occ,a,b,c,d,pick,soft,contact,finish,plane])x.dispose();

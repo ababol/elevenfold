@@ -241,7 +241,10 @@ export async function ready(stage,shot){
   if(!state)return;
   const {opt,restore}=state,{air,lamps,leaves}=opt,{L,scene}=stage;
   const assets=await state.assets;
-  await probe(stage,opt,assets);
+  // Prepare the sky probe without replacing the kit's light until we have
+  // sampled it from the actual shot camera, after the first animation tick.
+  const next={L,r:stage.r,scene:{}};
+  await probe(next,opt,assets);
   scene.updateMatrixWorld(true);
   const fog=air.colour?new T.Color(air.colour):new T.Color(L.fog.color).lerp(new T.Color(L.fill.sky),.48).multiplyScalar(.53);
   state.air.fineAir.value.set(air.start??0,air.height??18,(air.strength??.65)*(1-.74*(shot.night??0)));
@@ -256,18 +259,26 @@ export async function ready(stage,shot){
   };
   const emitters=sources(stage,lamps);
   if(emitters)shared.finePools=emitters;
-  const actors=new Set(),seen=new Set();
-  for(const {a} of stage.actors)a.root.traverse(o=>actors.add(o));
-  scene.traverse(o=>{
-    if(!o.isMesh)return;
-    if(o.userData.liquid && o.material.uniforms?.img)return water(o,opt.water,stage.canvas.width,restore);
-    for(const m of [].concat(o.material)){
-      if(seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshToonMaterial)||m.userData.aaa===false)continue;
-      seen.add(m);
-      patch(m,shared,assets,actors.has(o),restore);
+  function activate(){
+    if(next.env){
+      stage.env?.dispose();
+      stage.env=next.env;
+      scene.environment=next.env.texture;
     }
-  });
-  state.post=screenHDR(stage,opt,shared.fineRoad);
+    scene.environmentIntensity=next.scene.environmentIntensity;
+    const actors=new Set(),seen=new Set();
+    for(const {a} of stage.actors)a.root.traverse(o=>actors.add(o));
+    scene.traverse(o=>{
+      if(!o.isMesh)return;
+      if(o.userData.liquid && o.material.uniforms?.img)return water(o,opt.water,stage.canvas.width,restore);
+      for(const m of [].concat(o.material)){
+        if(seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshToonMaterial)||m.userData.aaa===false)continue;
+        seen.add(m);
+        patch(m,shared,assets,actors.has(o),restore);
+      }
+    });
+  }
+  state.post=screenHDR(stage,opt,shared.fineRoad,activate);
 }
 export function render(stage,t){
   const state=stage.fineLook;
