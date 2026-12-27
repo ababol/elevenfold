@@ -16,7 +16,7 @@ export const VOICES = {chick: bird('chick-warn', 'chick-leap', 'chick-down'), ne
 const before = new WeakMap(), near = (x, reach) => Math.max(0, 1 - Math.abs(x - p.x) / reach);
 export function hearFirst({a, at, loop}) {
   const play = state === 'play'; loop('canal-loop', play ? 0.16 : 0); loop('spout-loop', play ? 0.4 * Math.max(0, ...SPOUTS.map(x => near(x, 260))) ** 1.5 : 0);
-  if (a.block) { const beak = mobs.find(m => m.kind === 'needle' && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (beak) at('needle-clang', beak.x, 0.8); else if (awake() && Math.abs(boss.x - p.x) < 260) at('wing-stick', p.x, 0.55); if (beak || awake() && Math.abs(boss.x - p.x) < 260) a.block = 0; }
+  if (a.block) { const beak = mobs.find(m => m.kind === 'needle' && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (beak) at('needle-clang', beak.x, 0.8); else if (awake() && Math.abs(boss.x - p.x) < 260) at('arrow-ground', p.x, 0.8); if (beak || awake() && Math.abs(boss.x - p.x) < 260) a.block = 0; }
   for (const m of mobs) { const was = before.get(m), now = {floats: !!m.floats, bare: m.kind === 'hen' && m.open > 0}; before.set(m, now); if (!was) continue; if (m.kind === 'chick' && now.floats && !was.floats) at('chick-float', m.x, 0.6); if (now.bare && !was.bare) at('hen-roof', m.x, 0.8); }
   for (const g of drafts) {
     const was = before.get(g)?.mode, close = g.boss ? 1 : near(g.x, 400); before.set(g, {mode: g.mode}); if (!was || was === g.mode) continue;
