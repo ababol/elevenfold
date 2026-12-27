@@ -17,7 +17,7 @@ if (PHONE) lean();
 export const poolsGLSL=`
 uniform vec4 uPools;
 uniform vec2 uLocal; // lamp weight outside the seasonal gardens, night fraction
-uniform float uEmber;
+uniform float uEmber,uBlood;
 float warmSpill(vec3 p){
   vec4 d=p.x-uPools;
   vec2 nearest=min(d.xy*d.xy,d.zw*d.zw);
@@ -25,7 +25,7 @@ float warmSpill(vec3 p){
   return exp2(-.33*(min(nearest.x,nearest.y)+dot(off,off)));
 }`;
 export const probes = {park:{}, sunset:{}, night:{}, sky:{}};
-export const shared = {uFine:{value:0}, uFinish:{value:null}, uEmber:{value:0},
+export const shared = {uBlood:{value:0}, uFine:{value:0}, uFinish:{value:null}, uEmber:{value:0},
   uFrost:{value:0}, uGarden:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)},
   uLocal:{value:new T.Vector2()},
   uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
@@ -229,6 +229,19 @@ export function solid(o = {}) {
         // The blue skylight reaches the cavities, the sun passes through exposed edges.
         outgoingLight+=uSunCol*(.12+grazing*.62)*max(gSnow,.45);
       }
+        if(uBlood>0. && ki!=11 && ki!=12){
+          // Coloured bounce on stone and wood. Leave the lamps and emissive windows warm.
+          vec3 warm=outgoingLight*vec3(1.10,.71,.83);
+          warm.r+=.23*max(outgoingLight.g,outgoingLight.b);
+          if(ki==15){
+            // Solid foliage (palms and canal pads) shares the leaf palette.
+            float green=smoothstep(.0,.06,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
+            warm=mix(warm,vec3(.014,.001,.006)+dot(outgoingLight,vec3(.25,.60,.15))*vec3(1.86,.46,.31),green);
+          }
+          // Keep the mushrooms' own emission distinct from the red ambient.
+          warm=mix(warm,outgoingLight,smoothstep(.22,.85,outgoingLight.b-outgoingLight.r));
+          outgoingLight=mix(outgoingLight,warm,uBlood);
+        }
         outgoingLight=mix(base,outgoingLight,uFine);
       }
       ` : ''}if(ki==14){outgoingLight=mix(outgoingLight,vec3(2.3,.12,.6)*(.75+.25*sin(uTime*24.)),uHot);}if(uEdge>0.){float ed=1.-clamp(dot(normalize(vViewPosition),normal),0.,1.);outgoingLight+=(vec3(.16,.20,.24)+uSunCol*.22)*smoothstep(.55,.95,ed)*uEdge;}if(gCrack>0.)outgoingLight=mix(outgoingLight,vec3(2.1,.62,.12)*(.75+.25*sin(uTime*3.+vP.y*1.7)),gCrack);outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
@@ -315,6 +328,13 @@ export function leaves(o = {}) {
           outgoingLight+=uLocal.x*(vec3(.23,.115,.033)*warmSpill(vWP)*(.15+pigment));
           outgoingLight+=uLocal.x*(1.-green)*pigment*vec3(.21,.12,.19);
         }
+      }
+      if(uBlood>0.){
+        // Keep the painted tufts and their broad shading, from wine underneath
+        // to copper at the top. The same light reaches the pads and snowy leaves.
+        float value=max(0.,dot(outgoingLight,vec3(.25,.60,.15)));
+        vec3 copper=vec3(.014,.001,.006)+value*mix(vec3(1.43,.14,.40),vec3(2.53,.71,.23),crown);
+        outgoingLight=mix(outgoingLight,copper,uBlood);
       }
       outgoingLight=mix(base+diffuseColor.rgb*vec3(1.,1.02,.5)*uSunCol*thin*.30,outgoingLight,uFine);
       }else

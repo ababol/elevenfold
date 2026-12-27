@@ -42,8 +42,8 @@ export function makeSky(renderer, shared) {
     ${AREAS.DISC || 'if(red<1.)c+=(1.-red)*sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);'} ${redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
   if (FINE) {
     Object.assign(u,{park:probes.park, sunset:probes.sunset, sky:probes.sky, nightMap:probes.night,
-      weights:{value:new T.Vector3()}, uFine:shared.uFine, uEmber:shared.uEmber});
-    mat.fragmentShader='uniform float uFine,uEmber;\n'+mat.fragmentShader
+      weights:{value:new T.Vector3()}, uFine:shared.uFine, uEmber:shared.uEmber, uBlood:shared.uBlood});
+    mat.fragmentShader='uniform float uFine,uEmber,uBlood;\n'+mat.fragmentShader
       .replace('if(detail>.5&&night>.01)',`
   // The warm band stays above the silhouette as the sun drops below the hills.
   if(uEmber>.001){
@@ -78,16 +78,17 @@ export function makeSky(renderer, shared) {
         float lunar=max(0.,dot(q,sunD));
         c*=1.-night*.21*uFine;
         c+=uFine*(weights.z*vec3(2.6,.89,.16)*pow(lunar,30.)*(1.-night)
-           +night*vec3(.11,.23,.48)*(pow(lunar,55.)+.9*pow(lunar,290.)));
+           +night*(1.-red)*vec3(.11,.23,.48)*(pow(lunar,55.)+.9*pow(lunar,290.)));
       }
+      if(uBlood>0.)c*=mix(vec3(1.),vec3(1.07,.57,.72),uBlood);
       float s=max(dot(q,sunD),0.);if(flat_`)
       .replace('gl_FragColor=vec4(c,1.);',`
-      if(flat_>.5 && uFine>0.){
+      if(flat_>.5 && uFine>0. && uBlood<1.){
       vec3 photo=mix(hdr(park,q,.184)*vec3(1.43,1.38,1.53),hdr(sky,q,.846)*1.35,weights.z);
       photo=mix(photo,hdr(sunset,q,.061)*vec3(.44,.25,.36),weights.x);
       photo=mix(photo,hdr(nightMap,q,.1)*vec3(.38,.75,1.55),weights.y);
       vec3 tint=mix(ground,mix(low,mid,smoothstep(.0,.45,q.y)),smoothstep(-.25,.04,q.y));
-        c=mix(c,photo*(.65+.55*sqrt(tint))+tint*.15,uFine);
+        c=mix(c,photo*(.65+.55*sqrt(tint))+tint*.15,uFine*(1.-uBlood));
       }
       gl_FragColor=vec4(c,1.);`);
   }
@@ -131,7 +132,7 @@ export function makeSky(renderer, shared) {
       now.fog.lerp(q.set('#9ebce6'),frost*(1-night)*.82);
       now.strength*=1+.34*frost*(1-night);
       const ember=shared.uEmber.value=T.MathUtils.smoothstep(dusk,.64,1)*(1-T.MathUtils.smoothstep(night,.5,.92))*
-        (1-Math.max(mood.night||0,mood.winter||0))*fine;
+        (1-Math.max(mood.night||0,mood.winter||0))*fine*(1-(path?.turnFade||0));
       now.hemi[0].lerp(q.set('#879eee'),ember);
       now.hemi[1].lerp(q.set('#554366'),ember);
       now.fog.lerp(q.set('#ab7299'),ember*.85);

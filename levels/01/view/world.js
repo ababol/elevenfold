@@ -111,6 +111,11 @@ export function makeWorld(scene, sky) {
           outgoingLight+=(1.-smoothstep(2.2,3.55,pos.y))*(uLocal.x*vec3(.018,.026,.037)+glow*lane*.19);
           outgoingLight=mix(outgoingLight,vec3(.51,.61,.79),snow*(.82*lane+.47*smoothstep(-.10,-.32,vW.y)));
           outgoingLight*=mix(vec3(1.),vec3(1.,.86,.68),smoothstep(.28,.92,outgoingLight.g)*(1.-snow));
+          if(uBlood>0.){
+            vec3 dusk=outgoingLight*vec3(1.04,.48,.60);
+            dusk.r+=.37*max(outgoingLight.g,outgoingLight.b);
+            outgoingLight=mix(outgoingLight,dusk,uBlood);
+          }
           outgoingLight=mix(original,outgoingLight,uFine);
         }
         #include <opaque_fragment>`);
@@ -129,7 +134,13 @@ export function makeWorld(scene, sky) {
   const grassOf = (m, tag, blades) => inject(m, tag, s => {
     if(FINE){
       s.vertexShader='uniform float uFine;\n'+s.vertexShader;
-      s.fragmentShader='uniform float uFine,uGarden;uniform vec2 uLocal;\n'+s.fragmentShader;
+      s.fragmentShader=`
+        uniform float uFine,uGarden,uBlood;
+        uniform vec2 uLocal;
+        vec3 redGrass(vec3 c){
+          float lit=dot(c,vec3(.28,.55,.17));
+          return mix(c,lit*vec3(1.35,.35,.30),uBlood*.84);
+        }\n`+s.fragmentShader;
     }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${FINE ? gardenLight : ""}${blades?.vertex || ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       ${PLACE}${blades ? 'vec4 blade=bladeOf();float keep=blade.a;' : `float gi=inTown(gx);${KEEP}`}keep*=1.-smoothstep(29.,37.,abs(gx-uCam));
@@ -138,12 +149,13 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;${blades ? 'vG=blade.rgb;' : HUE}${FINE ? `
-      if(uFine>0. && arN(gx)>.01)vG+=uFine*poolAt(gq)*(.11+.26*vT);` : ''}`); if (blades) Object.assign(s.uniforms, blades.uniforms); if (blades) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;').replace('#include <color_fragment>', FINE ? 'diffuseColor.rgb=vG*mix(.42,1.38,vT);if(uFine>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vG*mix(.44,.62,vT)+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden,uFine);' : 'diffuseColor.rgb=vG*mix(.42,1.38,vT);'); return; }
+      if(uFine>0. && arN(gx)>.01)vG+=uFine*poolAt(gq)*(.11+.26*vT);` : ''}`); if (blades) Object.assign(s.uniforms, blades.uniforms); if (blades) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;').replace('#include <color_fragment>', FINE ? 'diffuseColor.rgb=vG*mix(.42,1.38,vT);if(uFine>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vG*mix(.44,.62,vT)+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden,uFine);if(uBlood>0.)diffuseColor.rgb=redGrass(diffuseColor.rgb);' : 'diffuseColor.rgb=vG*mix(.42,1.38,vT);'); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.42,1.38,vT);').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
     if(FINE)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', `
       if(uFine>0.){
         vec3 soft=(outgoingLight-totalSpecular*.93)*.62+diffuseColor.rgb*.075*uSunCol+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden;
         outgoingLight=mix(outgoingLight,soft,uFine);
+        if(uBlood>0.)outgoingLight=redGrass(outgoingLight);
       }
       #include <opaque_fragment>`);
   }), full = grassOf(standard(), 'grass'), grassMat = blades ? grassOf(new T.MeshBasicMaterial({side: T.DoubleSide, userData: {blades: true}}), 'grass-lit', blades) : full; W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => full, set: m => { for (const o of W.grass.children) o.material = m === full ? grassMat : m; }}); // the title screen gives it another one
@@ -169,7 +181,7 @@ export function makeWorld(scene, sky) {
   for (const k of ['uTime', 'uTownL', 'uTownR']) water.material.uniforms[k] = shared[k]; water.material.uniforms.sunD = shared.uSunDir; water.material.uniforms.uGlobe = shared.uGlobe; // the reflector copies its settings, these must stay live
   if(FINE){
     const m=water.material;
-    for(const k of ['uFine','uEmber','uPools','uLocal'])m.uniforms[k]=shared[k];
+    for(const k of ['uFine','uEmber','uBlood','uPools','uLocal'])m.uniforms[k]=shared[k];
     m.uniforms.sunRadiance=shared.uSunCol;
     m.uniforms.disc=sky.u.sunD;
     m.uniforms.mirrorScale={value:1};
@@ -197,6 +209,7 @@ export function makeWorld(scene, sky) {
           // and glints from the exposed canal cannot reach it.
           vec3 silt=mix(deep,shallow,.28*near)*glint*vec3(.33,.40,.16);
           vec3 pond=silt+pool*vec3(.45,1.23,.49)*(.2+.49*fres);
+          if(uBlood>0.)pond=mix(pond,vec3(pond.r+.63*pond.g,.26*pond.g,.52*pond.b),uBlood);
           gl_FragColor=vec4(pond/(1.+2.2*pond),1.);
           return;
         }
@@ -223,6 +236,12 @@ export function makeWorld(scene, sky) {
           float drift=vn(p*vec2(.28,.75)+11.)+.16*vn(p*2.3)+.29*bank;
           ice=mix(ice,vec3(.80,.87,.95)*glint,smoothstep(.57,.74,drift)*.87);
           c=mix(c,ice,aw);
+        }
+        if(uBlood>0.){
+          // Preserve the ripple contrast and bright lamp reflections.
+          vec3 wine=c*vec3(1.2,.39,.39)+vec3(.043,.001,.004);
+          wine.r+=.30*max(c.g,c.b);
+          c=mix(c,wine,uBlood*(1.-.84*smoothstep(.15,.83,c.r)));
         }
         c=mix(c,fogColor,smoothstep(60.,240.,dist)*.8);gl_FragColor=vec4(c,1.);}`;
     const wave=m.userData.evening.slice(m.userData.evening.indexOf('float hgt('))

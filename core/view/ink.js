@@ -54,8 +54,8 @@ export class Look {
           metalnessFactor=mix(metalnessFactor,trim,uFine);
           roughnessFactor=mix(roughnessFactor,mix(mix(roughnessFactor,.56,hide),.32,trim),uFine);`}
         }`);
-        Object.assign(s.uniforms,{uFine:shared.uFine,uEmber:shared.uEmber,uGarden:shared.uGarden,uFrost:shared.uFrost,uLocal:shared.uLocal});
-        s.fragmentShader='uniform float uFine,uEmber,uGarden,uFrost; uniform vec2 uLocal;\n'+s.fragmentShader;
+        Object.assign(s.uniforms,{uFine:shared.uFine,uBlood:shared.uBlood,uEmber:shared.uEmber,uGarden:shared.uGarden,uFrost:shared.uFrost,uLocal:shared.uLocal});
+        s.fragmentShader='uniform float uFine,uBlood,uEmber,uGarden,uFrost; uniform vec2 uLocal;\n'+s.fragmentShader;
       }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTone, uRim, uSunLum, uFill, uSoft; uniform vec3 uKey, uRimC;').replace('#include <opaque_fragment>', `{ vec3 W = vec3(.2126, .7152, .0722), A = max(diffuseColor.rgb, vec3(.002)) * RECIPROCAL_PI; float t = uTone * ${amount.toFixed(2)};
       ${FINE ? 't*=1.-.62*uFine;' : ''}// what falls on her, in two clear steps: shade, light, and a little highlight. Its colour stays that of the sun, the moon or the lamp
@@ -82,6 +82,13 @@ export class Look {
       ${mat.name==='face'?'':'outgoingLight*=1.-.35*uFrost*(1.-smoothstep(.14,.86,keyValue));'}
       outgoingLight+=(outgoingLight*(uGarden*.51+uLocal.x*.355))*(smoothstep(.035,.30,keyValue)-.29);
       outgoingLight=max(vec3(0.),mix(vec3(dot(outgoingLight,W)),outgoingLight,1.+.30*uLocal.x));
+      ${mat.name==='foe'?`
+      // Keep dark hides distinct from the copper trees behind them.
+      if(uBlood>0.){
+        float lit=smoothstep(.04,.25,keyValue);
+        outgoingLight*=1.+uBlood*(.37*lit-.15);
+        outgoingLight+=uBlood*sheen*vec3(.039,.016,.027);
+      }`:''}
       float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
       if(peak>1.1)outgoingLight*=(1.1+.35*(1.-exp(-(peak-1.1)/.35)))/peak;
       outgoingLight=mix(base,outgoingLight,uFine);

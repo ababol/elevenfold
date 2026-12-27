@@ -355,16 +355,44 @@ function light(L, dt = 0, viewer = focus.x) { // 0 day, 1 dusk, 2 night
   const fine = shared.uFine.value = !FINE || awake() ? 0 :
     Math.max(smooth(0, 1, clock.light), regions.gardenMix(viewer)) *
     (gate ? smooth(0,4,mate?.age || 0) : 1);
+  // A turn owns the sunset. Ease out an existing dusk instead of layering two skies.
+  path.turnFade = before ? smooth(0, .13 * RED.turn, clock.turn) : 0;
   L = shownLight = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: land, path}); own3.hour?.(n); /* the level can change the light itself here */
   sky3.u.t.value = shared.uTime.value;
   // A phone can miss every sixth frame while it lights the four strips together.
   // Change the reflection at twilight, not when the cache happens to expire.
-  if (before && !before.reflected && clock.turn >= 0.47 * RED.turn) { red3.reflect(sky3, path.wide); before.reflected = true; }
+  if (before && !before.reflected && clock.turn >= 0.47 * RED.turn) {
+    // Bake the red sky without the normal blue night panorama.
+    shared.uBlood.value = 1;
+    red3.reflect(sky3, path.wide);
+    before.reflected = true;
+  }
   if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh);
+  // The disc appears first. Only the light weight colours the scenery, including dawn.
+  const blood = shared.uBlood.value = fine && !film3() ? n.red : 0;
+  if (blood) {
+    if (!before && !clock.bloody && clock.part === 'day') {
+      // The clock crosses from moon to sun two seconds into the four-second fade.
+      const rise = smooth(1.5, 2, L);
+      sky3.u.red.value = smooth(1.50, 1.64, L);
+      if (L >= 1.5) {
+        const h = lerp(-.14, red3.moon.high, rise);
+        const angle = Math.cos(Math.PI * path.moon) * path.wide;
+        sky3.u.sunD.value.set(Math.sin(angle)*Math.cos(h), Math.sin(h), -Math.cos(angle)*Math.cos(h));
+      }
+    }
+    n.fog.g *= 1 - .52*blood;
+    n.fog.b *= 1 - .41*blood;
+    n.hemi[0].b *= 1 - .48*blood;
+    n.hemi[1].b *= 1 - .38*blood;
+    n.sun.b *= 1 - .35*blood;
+    n.exposure *= 1 - .09*blood;
+  }
   if (!before && (frameNo % 6 === 1 || views.fresh)) sky3.mirror(scene, undefined, views.fresh);
   views.fresh = false;
   const lunar = smooth(.15,.91,n.night)*(1-Math.max(land.night,land.winter));
   scene.environmentIntensity = .75 + fine*(.06-.77*lunar);
+  if (blood) scene.environmentIntensity = lerp(scene.environmentIntensity, .44, blood);
   sunDir.copy(n.light); shared.uSunDir.value.copy(n.light); shared.uSunCol.value.copy(n.sun).multiplyScalar(n.strength * 0.3); shared.uNight.value = Math.max(clamp01(L * 0.8 - 0.35), mood.night * 0.75); scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], mood[k]), 40); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], mood[k]), 330); if (PHONE) { scene.fog.near = Math.round(scene.fog.near * 4) / 4; scene.fog.far = Math.round(scene.fog.far); } /* in steps nobody sees: each change goes to 20 drawing programs */
   sun.color.copy(n.sun); sun.intensity = n.strength; sky.color.copy(n.hemi[0]); sky.groundColor.copy(n.hemi[1]); sky.intensity = n.power; scene.fog.color.copy(n.fog); screen.exposure = n.exposure;
   const w = W.water.material.uniforms; w.fogColor.value.copy(n.fog); mixed(w.deep.value, water.deep, L); mixed(w.shallow.value, water.shallow, L); mixed(w.glint.value, water.glint, L); red3.water(w); mixed(V3c, water.far, L); V3c.lerp(Cc.set('#4a6fa0'), mood.night * 0.7 * (1 - clamp01(L - 1))); for (const m of W.farMats) m.color.copy(V3c); own3.sky?.(n, L); W.castle.userData.haze.value.copy(n.fog).lerp(sky3.u.mid.value, 0.35);
@@ -457,7 +485,7 @@ function lookThrough(dt) {
 }
 let litBackdrop = null, unlit = 0; // phones: hour of the day, haze and lamps move on in every third picture. Each new colour has to go to 20 drawing programs
 export function draw3(dt, showTitle) {
-  dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = 0; titleReady(); night?.draw(dt); return; }
+  dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = shared.uBlood.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
   shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
     // Four strips make one backdrop. Catch the steep part of the sunset
