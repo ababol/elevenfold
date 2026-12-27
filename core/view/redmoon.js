@@ -8,6 +8,7 @@
 //   red3.elite(m, dt, tools)         the elite and the effect of its big attack
 //   red3.fallen(d, dt, tools)        one that has been beaten (downedElites)
 import * as T from 'three';
+import * as AREAS from './areas.js';
 import {foe, poseFoe, file as foeFile} from './foes.js';
 import {have} from './models.js';
 import {loadElite} from './elite.js';
@@ -17,23 +18,88 @@ const C = h => new T.Color(h), TINT = {top: C('#16030c'), mid: C('#5c0f1c'), low
 //   light: 0 day, 1 dusk, 2 night. From 1.5 on the disc in the sky is the moon.
 //   across: where the disc stands, 0 in the east (right edge) to 1 in the west (left edge). high: its height in radians; under -0.08 it is behind the hills, 0.2 is the top of the picture
 //   red: how red all light, mist and water are, 0 to 1. disc: how much the disc is the big red moon, 0 to 1
+//   warm: the sunset, ember: how far from gold to orange, blue: the short violet twilight. down and up follow the two lights.
 // It must begin with `was` and red 0, and end with MOON, so that nothing jumps.
-const MOON = {light: 2, across: 0.347, high: 0.182, red: 1, disc: 1}, now3 = {...MOON}, ease = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+const MOON = {light: 2, across: AREAS.RED_ACROSS ?? 0.715, high: AREAS.RED_HIGH ?? 0.137, red: 1, disc: 1, warm: 0, ember: 1, blue: 0, down: 1, up: 1}, now3 = {...MOON};
+const ease = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 export function redTurn(t, was) {
-  const D = RED.turn, night = was.light > 1.5, down = ease(0, D * 0.42, t), up = ease(D * 0.46, D, t), rises = t > D * 0.45;
-  now3.light = night ? 2 : was.light + (1 - was.light) * ease(0, D * 0.34, t) + ease(D * 0.34, D * 0.62, t);
-  now3.across = rises ? MOON.across - 0.05 * (1 - up) : was.across; now3.high = rises ? -0.1 + (MOON.high + 0.1) * up : was.high + (-0.1 - was.high) * down;
-  now3.red = ease(D * 0.2, D * 0.8, t); now3.disc = rises ? 1 : 0; return now3;
+  if (t >= RED.turn) return Object.assign(now3, MOON);
+  const f = t / RED.turn, pale = was.light >= 1.5 || AREAS.PALE, fall = ease(0, pale ? 0.31 : 0.43, f);
+  const sink = fall * (0.32 + 0.68 * fall), start = pale ? 0.32 : 0.43;
+  // Change sides below the horizon. Ease out longer than we ease in.
+  const cross = ease(start, start + 0.06, f), rise = ease(start + 0.04, 1, f), up = rise * (1.65 - 0.65 * rise);
+  const set = AREAS.SUN_GAP && !pale ? was.across + (AREAS.SUN_GAP - was.across) * ease(0, 0.27, f) : was.across + (0.51 - was.across) * 0.48 * fall;
+  now3.across = set + (MOON.across + 0.032 * (1 - up) - set) * cross;
+  now3.high = was.high - (was.high + 0.15) * sink + (MOON.high + 0.15) * up;
+  now3.light = was.light >= 1 ? was.light + (2 - was.light) * sink : was.light + (1 - was.light) * ease(0, 0.25, f) + ease(0.25, 0.47, f);
+  now3.warm = pale ? 0 : (1 - 0.25 * was.light) * ease(0, 0.13, f) * (1 - ease(0.30, 0.45, f));
+  now3.ember = ease(0.13, 0.30, f); now3.blue = ease(pale ? 0 : 0.31, start + 0.04, f) * (1 - ease(start + 0.10, 0.76, f));
+  now3.red = ease(start + 0.10, 0.91, f); now3.disc = cross; now3.down = fall; now3.up = up; return now3;
+}
+// The last sunlight turns from honey to copper before the blue hour.
+const GOLD = {top: C('#453c97'), mid: C('#dc7747'), low: C('#ffdc71'), cloud: C('#ffca62'), sunC: C('#ffcd65'), fog: C('#ffbe67')};
+const FIRE = {top: C('#291656'), mid: C('#872954'), low: C('#ff601b'), cloud: C('#ed542b'), sunC: C('#ff631e'), fog: C('#e36239')};
+const BLUE = {top: C('#0a1039'), mid: C('#252672'), low: C('#854c99'), cloud: C('#503988'), sunC: C('#708bfd'), fog: C('#413e83')};
+const TWILIGHT = C('#aa95dc'), SKY = ['top', 'mid', 'low', 'cloud', 'sunC'], colour = C('#fff'), lowLight = new T.Vector3();
+function sunset(c, key, r, warm = r.warm, blue = r.blue) {
+  if (warm) c.lerp(colour.copy(GOLD[key]).lerp(FIRE[key], r.ember), warm);
+  if (blue) c.lerp(BLUE[key], blue * 0.72);
 }
 export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}) {
-  let k = 0; const turn = was => redTurn(clock.turn, was);
+  let k = 0, turning = false, firstLight;
+  function turn(was) { firstLight = was.dir; return redTurn(clock.turn, was); }
+  // Bake the red sky once while neither disc lights the town. The sky we see keeps moving.
+  const saved = SKY.map(() => C('#fff')), dir = new T.Vector3();
+  function reflect(sky, wide) {
+    const u = sky.u, angle = Math.cos(Math.PI * MOON.across) * wide, h = MOON.high;
+    dir.copy(u.sunD.value); u.sunD.value.set(Math.sin(angle) * Math.cos(h), Math.sin(h), -Math.cos(angle) * Math.cos(h));
+    for (let i = 0; i < SKY.length; i++) {
+      const c = SKY[i]; saved[i].copy(u[c].value); u[c].value.lerp(TINT[c], HOW);
+    }
+    sky.mirror(scene, undefined, true);
+    for (let i = 0; i < SKY.length; i++) u[SKY[i]].value.copy(saved[i]);
+    u.sunD.value.copy(dir);
+  }
   const wanted = () => state !== 'play' && state !== 'pause' ? k : clock.bloody ? 1 : 0;
   function hour(n, u, dt, snap) {
-    const goal = wanted(), turns = clock.turn != null; k = turns ? now3.red : snap ? goal : k + Math.max(-dt / 4, Math.min(dt / 4, goal - k)); if (u.red) u.red.value = turns ? now3.disc : k; if (k <= 0) return; const w = k * HOW;
-    for (const c of ['top', 'mid', 'low', 'cloud', 'sunC']) u[c]?.value.lerp(TINT[c], w); n.sun.lerp(TINT.sun, w); n.hemi[0].lerp(TINT.above, w * 0.75); n.hemi[1].lerp(TINT.below, w * 0.75); n.fog.lerp(TINT.fog, w);
+    const goal = wanted(), r = now3; turning = clock.turn != null;
+    k = turning ? r.red : snap ? goal : k + Math.max(-dt / 4, Math.min(dt / 4, goal - k));
+    // Where there is no sky, the shafts go out and the distant haze catches fire first.
+    n.shaft = turning ? 1 - r.down : 1 - k; n.red = k; n.warm = turning ? r.warm : 0;
+    n.ember = TINT.sun; n.rise = turning ? r.up : k;
+    if (u.warm) u.warm.value = n.warm;
+    if (u.red) u.red.value = turning ? r.disc : k;
+    if (turning) {
+      // Let the shadows stretch, then pass the light across while the sky is dim.
+      lowLight.set(firstLight.x < -0.22 ? -1 : 1, 0.21, 0.48).normalize().lerp(firstLight, 1 - r.down);
+      const f = clock.turn / RED.turn, fade = ease(0.19, 0.39, f), lift = ease(0.24, 1, r.up);
+      if (AREAS.GLASS_ROOF) {
+        // Cross under the angle that reflects straight off the glass into the camera.
+        lowLight.x += (-0.8 - lowLight.x) * ease(0, 0.27, r.up);
+        n.light.lerp(lowLight, 1 - lift).normalize();
+        n.strength *= 1 - fade * (1 - lift);
+      } else {
+        n.light.lerp(lowLight, 1 - r.up).normalize();
+        if (!AREAS.PALE) n.strength += (0.32 - n.strength) * fade * (1 - r.up);
+      }
+      for (const c of SKY) sunset(u[c].value, c, r);
+      // The roofs lose the sun a little before the high clouds.
+      const last = r.warm * (1 - ease(0.28, 0.385, f)), shade = AREAS.PALE ? r.blue : ease(0.29, 0.39, f) * (1 - ease(0.53, 0.76, f));
+      sunset(n.fog, 'fog', r); sunset(n.sun, 'sunC', r, last, shade); sunset(n.hemi[1], 'fog', r, last, shade);
+      if (!AREAS.PALE) n.hemi[0].lerp(TWILIGHT, 0.48 * shade);
+      n.power *= 1 + (AREAS.PALE ? 0.15 : 0.44) * shade;
+      u.sunC.value.multiplyScalar(1 - r.down * r.down + r.up);
+    }
+    if (k <= 0) return; const w = k * HOW;
+    for (const c of SKY) u[c].value.lerp(TINT[c], w); n.sun.lerp(TINT.sun, w); n.hemi[0].lerp(TINT.above, w * 0.75); n.hemi[1].lerp(TINT.below, w * 0.75); n.fog.lerp(TINT.fog, w);
     n.strength *= 1 + 0.25 * k; n.power *= 1 + 0.12 * k; // red light looks darker: a little more of it, so that everybody stays easy to see
   }
-  const water = w => { if (k > 0) { w.deep.value.lerp(WET[0], k * 0.6); w.shallow.value.lerp(WET[1], k * 0.6); w.glint.value.lerp(WET[2], k * 0.7); } };
+  function water(w) {
+    if (!turning && !k) return;
+    const deep = w.deep.value, sky = (w.shallow || w.sky).value, glint = (w.glint || w.tint).value;
+    if (turning) { sunset(sky, 'fog', now3); sunset(glint, 'low', now3); }
+    deep.lerp(WET[0], k * 0.6); sky.lerp(WET[1], k * 0.6); glint.lerp(WET[2], k * 0.7);
+  }
   // The marks: flat on the road, with a bright edge and a low glow that stands up from it, because the eye looks along the road
   const flatP = (o, color = '#ff2a1c') => new T.MeshBasicMaterial({color, transparent: true, opacity: o, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4}), EDGE = '#ffb39a';
   const glow = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {k: {value: 1}}, vertexShader: 'varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float h; uniform float k; void main(){ gl_FragColor = vec4(1., .32, .2, 1.) * (1. - h) * (1. - h) * k; }'});
@@ -79,5 +145,5 @@ export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}
     stand(a, m.x, m.y, deep(m, 0) + ELITE.z, dt); m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * 0.05); m.was = m.x; lod(a, m.x); const warn = q.mode === 'warn' && m.mode !== 'arrive', size = Math.max(1.2, ELITE.h / K.h);
     poseFoe(a, q, {run: m.walked, time: now, moving: Math.abs(m.vx) > 4 && q.mode === 'walk', warn: q.mode === 'warn', act: q.mode === 'act', stun: m.mode === 'stun'}, dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(size); rest?.(m, a); return true;
   }
-  return {turn, hour, water, show, load, elite, fallen, get strength() { return k; }};
+  return {moon: MOON, turn, reflect, hour, water, show, load, elite, fallen, get strength() { return k; }};
 }

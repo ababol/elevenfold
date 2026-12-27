@@ -82,7 +82,7 @@ export function createLevel(o) {
     sky(n, L) {
       const fog = i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], thick[k]), OPEN[i]), shut = phases?.shut || 0; scene.fog.near = fog(0); scene.fog.far = fog(1); if (shut) { const {full} = phases; sun.intensity *= 1 - 0.42 * shut * (1 - full * 0.35); sky.intensity *= 1 - 0.3 * shut * (1 - full * 0.3); } // the trunks close over the road
       const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from)));
-      W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
+      W.air(focus.x, n.light, ((n.shaft ?? 1) + 3 * (n.red || 0)) * clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
     },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.wet(dt, focus.x); },

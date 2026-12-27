@@ -109,7 +109,13 @@ export function createLevel(o) {
     lamps(all, L) { for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     sky(n, L) {
       hour = n; let [near, far] = OPEN; for (const k of KEYS) { const m = weigh(k, focus.x); near = lerp(near, MIST[k][0], m); far = lerp(far, MIST[k][1], m); } scene.fog.near = near; scene.fog.far = far;
-      const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from))); W.air(focus.x, n.light, clamp01(n.strength / 4.8) * (1 - clamp01(L - 1) * 0.6));
+      const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value);
+      // The deep water takes the colour before it reaches the surface.
+      if (n.rise) {
+        H.haze.value.lerp(n.ember, 0.42 * n.rise); H.top.value.lerp(n.ember, 0.12 * n.red);
+        scene.fog.far -= 23 * n.red; scene.fog.color.lerp(n.ember, 0.14 * n.rise);
+      }
+      H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from))); W.air(focus.x, n, clamp01(n.strength / 4.8) * (1 - clamp01(L - 1) * 0.6));
     },
     lit(one) { one(golem, 4, 9); for (const f of vents) one(f, 0.1, 1); },
     water(dt) { W.wet(dt, focus.x); },
