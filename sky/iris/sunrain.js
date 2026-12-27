@@ -16,6 +16,17 @@ function dissolve(group,type,clock){
   o.material=m.clone();cache.set(m,o.material);m=o.material
   const kind=type===2?rainMaterial(o,m):0
   m.onBeforeCompile=s=>{
+   // Sample inside the fine beard triangles at partially covered pixels.
+   // The pixel centre can be well outside a tapered strand.
+   if(type===2&&kind===0){
+    for(const pass of ['vertex','fragment']){
+     for(const property of ['color','normal']){
+      const chunk=property+'_pars_'+pass
+      s[pass+'Shader']=s[pass+'Shader'].replace('#include <'+chunk+'>',
+       T.ShaderChunk[chunk].replaceAll('varying ','centroid varying '))
+     }
+    }
+   }
    s.uniforms.phase=phase;if(clock)s.uniforms.time=clock
    s.vertexShader='varying vec3 drift;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ndrift=(modelMatrix*vec4(transformed,1.)).xyz;')
    s.fragmentShader='varying vec3 drift;uniform float phase,time;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -159,10 +170,7 @@ export function duel(ctx){
    vec3(1.38,.65,.14)*(ring+.6*exp(-5.*disc));
  gl_FragColor=vec4(c,1.);`)
  const returnRay=bridge(ctx,[-3.33,4.19,.48],[5.53,3.05,-.39],.035,.57)
- const scatter=scene.children.map(m=>m.material?.uniforms?.scatter).filter(Boolean)
  stage.tick=t=>{
-  const split=S(3.43,4.14,t)*(1-S(4.55,5.28,t))
-  for(const s of scatter)s.value=split
   const open=S(.41,1.91,t),morph=S(1.18,2.18,t),evap=S(3.52,4.54,t),gather=S(4.58,5.96,t)
   const draw=S(5.52,6.99,t),loose=S(7.03,7.36,t),recoil=S(8.43,8.87,t)*(1-S(8.89,9.91,t))
   showKing(1-morph);showBird(morph*(1-evap));showGiant(gather)
@@ -208,7 +216,7 @@ export function duel(ctx){
   mist.fade.value=S(7.02,7.31,t)*(1-S(7.42,8.88,t))
   mist.position.y=.12+.62*S(7.08,8.38,t)
   currents.forEach(push=>push(t))
-  cloud.hot.set(.57,.32,.84*k+.72*evap*(1-gather))
+  cloud.hot.set(.57,.32,.84*k)
   flash(burst,Math.sin(evap*Math.PI)*.78+.38*Math.sin(morph*Math.PI))
   stream(gather);beads(t)
   ctx.groundCloud.lift(S(4.7,5.64,t))

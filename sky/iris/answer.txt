@@ -1,11 +1,5 @@
-**Iris now uses the island clouds for the entire walking surface.** Four ground iterations completed, with glowing footholds, drifting ankle mist and frayed edges over the canal.
+Fixed both issues. The clouds retain their original colour through the transformation, the golden drops remain, and the dark dot beside Zeus’s mouth is gone.
 
-[Arrival](pitches/iris/arrive.jpg) · [Play](pitches/iris/play.jpg) · [Zeus](pitches/iris/boss.jpg) · [Eagle](pitches/iris/eagle.jpg) · [Wrath](pitches/iris/wrath.jpg)  
-[Play film](pitches/iris/play.mp4) · [Wrath film](pitches/iris/wrath.mp4)
+[Wrath still](pitches/iris/wrath.jpg) · [Wrath film, 10 seconds](pitches/iris/wrath.mp4)
 
-Zeus has a denser sunlit chest, a lowered drawing arm and clean feather shafts. The eagle is preserved.
-
-All five stills and 480 film frames passed. Brightness 159.5–171.3, upper saturation 61.6–77.2, `figures` 1.0.
-
-[Reusable ground](pitches/iris/ground.js) · [Nine-line guide](pitches/iris/GROUND.md)  
-The remaining check is performance on an actual iPhone.
+Verified that every other picture, the play film and the ground shader are unchanged.
