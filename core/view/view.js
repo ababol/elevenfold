@@ -1,7 +1,7 @@
 // Shows the rules as a 3D scene. It reads the same state as the 2D game (p, mobs, town, boss, ...) and never changes it.
 import * as T from 'three';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js';
+import {FINE, shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js';
 import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
@@ -24,6 +24,7 @@ import {createPlot, createHints} from './plot.js';
 import {createChosen} from './chosen.js';
 import {createWays} from './ways.js';
 import {Screen} from './screen.js';
+import * as regions from './areas.js';
 import {MODELS as AREA_MODELS, MIST, KEYS, weigh, plantAreas, glows} from './areas.js';
 import {openTitle} from './title.js';
 import {createEye} from './eye.js';
@@ -346,15 +347,53 @@ function skyPath(dt) {
   return clock.part === 'night' || time && !moonlit ? 0 : path.fight > 0.01 ? 2 * path.fight : Math.max(0.5 * (1 - smooth(0.02, 0.14, path.sun)), 0.65 * smooth(0.76, 0.92, path.sun)); // warm light in the morning and before dusk
 }
 const hourOf = dt => { const L = skyPath(dt); return clock.turn == null ? Math.max(clock.light, L) : L; }; let shownLight = 0;
-function light(L, dt = 0) { // 0 day, 1 dusk, 2 night
-  L = shownLight = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: moodAt(focus.x), path}); own3.hour?.(n); /* the level can change the light itself here */
+function light(L, dt = 0, viewer = focus.x) { // 0 day, 1 dusk, 2 night
+  // The boss holds the clock at dusk even at noon. Its arena keeps the
+  // ordinary light. Use the actual clock, never the sunrise fill from skyPath.
+  const land = moodAt(focus.x);
+  // Travel windows temporarily move focus to the destination. The shared
+  // sky probe and the main picture must both follow the player's light.
+  const fine = shared.uFine.value = !FINE || awake() ? 0 :
+    Math.max(smooth(0, 1, clock.light), regions.gardenMix(viewer)) *
+    (gate ? smooth(0,4,mate?.age || 0) : 1);
+  // A turn owns the sunset. Ease out an existing dusk instead of layering two skies.
+  path.turnFade = before ? smooth(0, .13 * RED.turn, clock.turn) : 0;
+  L = shownLight = Math.max(0, Math.min(2, L)); const n = hourNow = sky3.hour({dusk: clamp01(L), night: clamp01(L - 1), mood: land, path}); own3.hour?.(n); /* the level can change the light itself here */
   sky3.u.t.value = shared.uTime.value;
   // A phone can miss every sixth frame while it lights the four strips together.
   // Change the reflection at twilight, not when the cache happens to expire.
-  if (before && !before.reflected && clock.turn >= 0.47 * RED.turn) { red3.reflect(sky3, path.wide); before.reflected = true; }
+  if (before && !before.reflected && clock.turn >= 0.47 * RED.turn) {
+    // Bake the red sky without the normal blue night panorama.
+    shared.uBlood.value = 1;
+    red3.reflect(sky3, path.wide);
+    before.reflected = true;
+  }
   if (!film3()) red3.hour(n, sky3.u, dt, views.snap || views.fresh);
+  // The disc appears first. Only the light weight colours the scenery, including dawn.
+  const blood = shared.uBlood.value = fine && !film3() ? n.red : 0;
+  if (blood) {
+    if (!before && !clock.bloody && clock.part === 'day') {
+      // The clock crosses from moon to sun two seconds into the four-second fade.
+      const rise = smooth(1.5, 2, L);
+      sky3.u.red.value = smooth(1.50, 1.64, L);
+      if (L >= 1.5) {
+        const h = lerp(-.14, red3.moon.high, rise);
+        const angle = Math.cos(Math.PI * path.moon) * path.wide;
+        sky3.u.sunD.value.set(Math.sin(angle)*Math.cos(h), Math.sin(h), -Math.cos(angle)*Math.cos(h));
+      }
+    }
+    n.fog.g *= 1 - .52*blood;
+    n.fog.b *= 1 - .41*blood;
+    n.hemi[0].b *= 1 - .48*blood;
+    n.hemi[1].b *= 1 - .38*blood;
+    n.sun.b *= 1 - .35*blood;
+    n.exposure *= 1 - .09*blood;
+  }
   if (!before && (frameNo % 6 === 1 || views.fresh)) sky3.mirror(scene, undefined, views.fresh);
-  views.fresh = false; scene.environmentIntensity = 0.75;
+  views.fresh = false;
+  const lunar = smooth(.15,.91,n.night)*(1-Math.max(land.night,land.winter));
+  scene.environmentIntensity = .75 + fine*(.06-.77*lunar);
+  if (blood) scene.environmentIntensity = lerp(scene.environmentIntensity, .44, blood);
   sunDir.copy(n.light); shared.uSunDir.value.copy(n.light); shared.uSunCol.value.copy(n.sun).multiplyScalar(n.strength * 0.3); shared.uNight.value = Math.max(clamp01(L * 0.8 - 0.35), mood.night * 0.75); scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], mood[k]), 40); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], mood[k]), 330); if (PHONE) { scene.fog.near = Math.round(scene.fog.near * 4) / 4; scene.fog.far = Math.round(scene.fog.far); } /* in steps nobody sees: each change goes to 20 drawing programs */
   sun.color.copy(n.sun); sun.intensity = n.strength; sky.color.copy(n.hemi[0]); sky.groundColor.copy(n.hemi[1]); sky.intensity = n.power; scene.fog.color.copy(n.fog); screen.exposure = n.exposure;
   const w = W.water.material.uniforms; w.fogColor.value.copy(n.fog); mixed(w.deep.value, water.deep, L); mixed(w.shallow.value, water.shallow, L); mixed(w.glint.value, water.glint, L); red3.water(w); mixed(V3c, water.far, L); V3c.lerp(Cc.set('#4a6fa0'), mood.night * 0.7 * (1 - clamp01(L - 1))); for (const m of W.farMats) m.color.copy(V3c); own3.sky?.(n, L); W.castle.userData.haze.value.copy(n.fog).lerp(sky3.u.mid.value, 0.35);
@@ -365,7 +404,15 @@ function light(L, dt = 0) { // 0 day, 1 dusk, 2 night
   }
   // the nearest lamps and fires really light their surroundings
   const dark = DARK(L), all = []; const add = (x, y, z, c, a, r = 13) => a > 0.02 && seen(x, 34) && all.push([X(x), y, z, c, a, r, Math.abs(X(x) - focus.x)]);
-  for (const x of TOWN.lamps) if (inside(x) && !siege3.lampOff(x)) add(x, 2.5, -0.5, '#ffc76a', dark * 0.8); if (shop) add(MERCHANT.x + 17, 1.8, -1.7, '#ffb65c', dark * 1.1); { const l = band3.lamp(mate); if (l) add(mate.x + l[0] * 20, l[1] + low(mate.x), l[2], l[3], l[4] * (0.35 + dark)); } const fl = still ? 1 : 0.92 + 0.08 * Math.sin(now * 11); for (const x of [TOWN.fire, camp.x + 74]) add(x, 1 + low(x), -1.2, '#ff9a48', dark * 1.2 * fl); for (const [x, k] of siege3.glow()) add(x, 0.9 + low(x), 0.5, '#ffa860', 0.8 * k * fl); for (const r of rifts) if (r.open) add(r.x, 2.2 + low(r.x), 0.8, OWN.RIFT_LIGHT || '#b469ff', 0.35 + dark * 0.9); if (way) for (const x of [WAY.home, way.x]) add(x, 1.9, -1.6, ways3.colour(), (0.3 + dark * 1.1) * clamp01(way.age)); if (orb.at) add(orb.at[0], Math.max(1.2, Y(orb.at[1])), 1, eye3?.light() || '#ffc36a', 1.3); own3.glow?.(add); for (const e of embers) add(e.x, Y(e.y), 0, '#ff6a7a', 0.6, 7); add(p.x + p.face * 14, 2.4, 1.6, '#c4d6ff', dark * 0.42, 9);
+  const amber = fine ? Cc.set('#ffc76a').lerp(V3c.set('#ffac50'), fine).getHex() : '#ffc76a';
+  for (const x of TOWN.lamps) if (inside(x) && !siege3.lampOff(x)) add(x, 2.5, -0.5, amber, dark * (.8+.35*fine)); if (shop) add(MERCHANT.x + 17, 1.8, -1.7, '#ffb65c', dark * 1.1); { const l = band3.lamp(mate); if (l) add(mate.x + l[0] * 20, l[1] + low(mate.x), l[2], fine && l[3]==='#ffb65c' ? amber : l[3], l[4] * (0.35 + dark)); } const fl = still ? 1 : 0.92 + 0.08 * Math.sin(now * 11); for (const x of [TOWN.fire, camp.x + 74]) add(x, 1 + low(x), -1.2, '#ff9a48', dark * 1.2 * fl); for (const [x, k] of siege3.glow()) add(x, 0.9 + low(x), 0.5, '#ffa860', 0.8 * k * fl); for (const r of rifts) if (r.open) add(r.x, 2.2 + low(r.x), 0.8, OWN.RIFT_LIGHT || '#b469ff', 0.35 + dark * 0.9); if (way) for (const x of [WAY.home, way.x]) add(x, 1.9, -1.6, ways3.colour(), (0.3 + dark * 1.1) * clamp01(way.age)); if (orb.at) add(orb.at[0], Math.max(1.2, Y(orb.at[1])), 1, eye3?.light() || '#ffc36a', 1.3); own3.glow?.(add); for (const e of embers) add(e.x, Y(e.y), 0, '#ff6a7a', 0.6, 7); add(p.x + p.face * 14, 2.4, 1.6, '#c4d6ff', dark * 0.42, 9);
+  if (fine) {
+    shared.uLocal.value.set(smooth(.45,1,L)*(1-Math.max(land.night,land.winter)), clamp01(L-1));
+    const pools=shared.uPools.value;
+    pools.setScalar(1e4);
+    all.filter(o=>o[3]===amber || ['#ffb65c','#ff9a48','#ffa860'].includes(o[3]))
+      .sort((a,b)=>a[6]-b[6]).slice(0,4).forEach((o,i)=>pools.setComponent(i,o[0]));
+  }
   glows(focus.x, (x, y, z, c, a, r) => add(x / S, y, z, c, a, r)); all.sort((a, b) => a[6] - b[6]); own3.lamps?.(all, L); if (W.canal?.uniforms?.tint) red3.water(W.canal.uniforms); lights.forEach((l, i) => { const o = all[i]; l.visible = true; if (!o) { l.intensity = 0; return; } l.position.set(o[0], o[1], o[2]); l.color.set(o[3]); l.intensity = o[4] * 16; l.distance = o[5]; }); shineOwn(scene, moreLights, lights);
 }
 // Phones: a lamp that is out stands at the eye of whoever looks. Seen from there it never moves, so its place isn't sent to 20 drawing programs in every picture.
@@ -429,16 +476,28 @@ function lookThrough(dt) {
   l.target ||= new T.WebGLRenderTarget(LOOKS.w, LOOKS.h, {type: T.HalfFloatType, samples: PHONE || quality.level > 1 ? 0 : 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}); l.to = to; l.age = now; l.light = clock.light;
   W.sees = null; gold.light.visible = false; const fx = focus.x, fy = focus.y, was = span, x = X(to === WAY.home ? 20 : front(1) - 30), dist = 24; span = 16; focus.set(x, 3.2, 0); other.position.set(x, 4.2, dist); other.fov = 2 * Math.atan(LOOKS.high / 2 / (dist + 1)) * 180 / Math.PI; other.lookAt(x, 3.2, 0); other.updateProjectionMatrix(); other.updateMatrixWorld();
   W.update(x, q => q / S < STONE_TO + 40 && inside(q / S, 30), 1, 1, 0); W.stand(x, 24); W.lay(x, 30); W.graze(x, 14, 20); shared.uCam.value = x; areas3?.update(x, 400, 1, 1 - clamp01(clock.light * 0.6));
-  dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0); light(hourOf(0)); ways3.hide();
+  dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0); light(hourOf(0), 0, fx); ways3.hide();
   const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  // A portal render borrowed the lamps and pool positions at its destination.
+  // Restore them this frame even on a phone between scheduled light updates.
+  if(shared.uFine.value>0)fresh3=true;
   focus.set(fx, fy, 0); span = was; seenAt = 1e9; for (const a of actors.values()) a.used = false; ways3.look(at, l.target.texture);
   const free = eye.close > 0.01 || guide || state !== 'play', half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, sees = z => (camera.position.z - z) * half; W.update(seenAt = fx, q => q / S < STONE_TO + 40 && inside(q / S, 30), quality3.near, quality3.coarse, eye.close); W.stand(fx, free ? 1e4 : sees(-17) + 16); W.lay(fx, free ? 1e4 : sees(-150) + 6); W.graze(fx, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); shared.uCam.value = fx; areas3?.update(fx, canvas.height, quality3.coarse, 1 - clamp01(clock.light * 0.6));
 }
 let litBackdrop = null, unlit = 0; // phones: hour of the day, haze and lamps move on in every third picture. Each new colour has to go to 20 drawing programs
 export function draw3(dt, showTitle) {
-  dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; titleReady(); night?.draw(dt); return; }
+  dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = shared.uBlood.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
-  shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) backdrop.swift = changing3(dt) || clock.turn != null; backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
+  shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
+    // Four strips make one backdrop. Catch the steep part of the sunset
+    // fade before the warm horizon disappears, then ease back at full night.
+    const handoff = FINE && clock.light > 1.50 && clock.light < 2;
+    const rapid = handoff && (clock.part === 'day' || (clock.light > 1.75 && clock.light < 1.95));
+    const interval = rapid ? .04 : .12;
+    backdrop.swift = changing3(dt) || clock.turn != null || (handoff && dt*1.5 >= interval);
+    backdrop.moonrise = handoff && !backdrop.swift && dt*2.5 >= interval;
+  }
+  backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
   shared.uTownL.value = X(-edge(-1)); shared.uTownR.value = X(edge(1)); shared.uStage.value = town.stage; shared.uFrom.value = town.from; shared.uSpread.value = X(spreadOf(town));
   const key = trees.map(t => t.cut ? 1 : 0).join('') + edge(-1) + '/' + edge(1); W.falls(dt); if (key !== lastTrees) { if (lastTrees.length === key.length) trees.forEach((t, i) => { if (t.cut && lastTrees[i] === '0' && !inside(t.x, 40) && seen(t.x)) W.fell(t, i, (nearestTo(t.x)?.x ?? p.x) > t.x ? -1 : 1, trees); }); lastTrees = key; W.trees(trees, x => inside(x, 40)); }
   // What the camera sees from the side, in metres to each side: at the road, and further back. From behind her, or while the eye is led somewhere, everything is drawn.
@@ -458,5 +517,5 @@ export function draw3(dt, showTitle) {
   elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, (OWN.APART || 1) - 0.65 * mood.night - 0.3 * mood.winter - 0.7 * mood.flood - 0.3 * mood.forest); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } if (backdrop) { backdrop.sky = sky3.mesh; if (!backdrop.tiles.length && W.ground?.isMesh) backdrop.tiles.push(W.ground); if (!backdrop.rear.length && W.far) backdrop.rear.push(W.far); backdrop.stays.length = 0; backdrop.stays.push(hero.root, ...[own3.golem?.root, cards?.body].filter(Boolean)); } cards?.shoot(actors.values(), screen.bones); screen.render(scene, camera); cards?.done(); own3.unstage?.();
 }
 export const ending3 = () => own3.ending; // for pictures and tests
-export const debug = {cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
+export const debug = {get fine() { return shared.uFine.value; }, cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
 if (PHONE) quality.set(0); else { resize(); screen.turns = 2; } addEventListener('resize', resize);

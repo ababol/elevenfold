@@ -62,6 +62,16 @@ What `createLevel` in `view/level.js` may hand back is all optional: search `cor
 
 What `view/level.js` may export for the picture: `FAR_LAND` (phones: metres behind the road from which the far land is a sliding picture, 8 if not said), `BOSS_DEPTH` (the metres behind and in front of the road that the boss fills, `[-5.5, 2.5]` if not said). `view/world.js` may return `place`, a group that holds the town's buildings and the Eye, for a level whose land can move. `setDoor(level, {place})` in `view/gates.js` says where the gate's doors stand in the level's own walls. In `own.js`, `STEP` names the sound of a step.
 
+### The evening look
+
+By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight stays as it was, dusk, night, the red moon and the moody places of a level get their own light, sky and surfaces.
+
+- A level switches it on with `export const FINE = true` in its `view/areas.js`, next to `EVENING` (the colours of its moody places) and `gardenMix(x)` (0 to 1: how much of the look a place has by day). A level without it draws exactly as before, with the same programs.
+- `shared.uFine` is how much of it there is now: 0 by day and all through the boss fight, 1 at night and in the moody places, softly in between. At 0 the old picture comes out, point for point. `uEmber` is dusk, `uFrost` snow, `uGarden` the night garden, `uBlood` the red moon.
+- Its pictures are in `tex/evening.png`: three skies and the finish of the surfaces in one file, because a private page holds 512 files.
+- The surfaces are in `mat.js` and `ink.js`, the light and sky in `sky.js`, the last touch in `screen.js`, the flags in `recruit-banners.js` (as dark as before, with folds that move very slightly: Arnaud's words).
+- Phones leave it out when the programs are built, until a real iPhone shows that it has the time. `?look=new` in the address switches it on there; `?speed&look=new` times it.
+
 ## From level to level
 
 `core/rules/march.js`. When the boss has fallen, up to 2 mounted knights and 18 others go to the gate by themselves and through it; in level 1 they board the zeppelin and stay on its decks for the flight (`levels/01/rules/port.js`, `view/ending/crew.js`). The next level begins the morning after, with them. Coins and gear stay behind. Whoever loses starts the level again on day 1, without the army that came along.

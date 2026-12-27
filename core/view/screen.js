@@ -2,7 +2,7 @@
 import {paintBlades} from './blades.js';
 import * as T from 'three';
 import {joints} from './models.js';
-import {PHONE} from './mat.js';
+import {FINE, PHONE, shared} from './mat.js';
 // Bones go to the graphics chip before the picture, all at once. three.js sends each person's bones when it comes to draw them, and again for the mirror and the picture: each time Apple's graphics chips have to put the half-made picture aside
 // (45 MB on an iPhone) and fetch it back, up to 25 times in one pass. That kept the phone so busy that it slowed itself down (recordings of 26 December 2026).
 let picture = 0; const sent = new WeakMap(), updateBones = T.Skeleton.prototype.update; T.Skeleton.prototype.update = function () { if (picture && sent.get(this) === picture) return; updateBones.call(this); };
@@ -39,6 +39,17 @@ export const FINER = `vec3 known(vec3 c,vec3 d){return dot(c,vec3(1.))<1e6?min(c
        vec3 c=texture2D(t,o).rgb;if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb;if(!(dot(c,vec3(1.))<1e6))return c;c=min(c,vec3(6.));
        vec3 x0=known(texture2D(t,vec2(l.x,o.y)).rgb,c),x1=known(texture2D(t,vec2(n.x,o.y)).rgb,c),y0=known(texture2D(t,vec2(o.x,l.y)).rgb,c),y1=known(texture2D(t,vec2(o.x,n.y)).rgb,c);vec4 k=vec4(w0.x*w.y,w3.x*w.y,w.x*w0.y,w.x*w3.y);float e=w.x*w.y;
        vec3 lo=min(c,min(min(x0,x1),min(y0,y1))),hi=max(c,max(max(x0,x1),max(y0,y1)));return clamp((c*e+x0*k.x+x1*k.y+y0*k.z+y1*k.w)/(e+k.x+k.y+k.z+k.w),lo,hi);}`;
+// Both recipes share the same target. Only a crossing evaluates both.
+function transition(pass, recipe, uniforms) {
+  Object.assign(pass.uniforms, uniforms, {uFine:shared.uFine});
+  pass.fragmentShader='uniform float uFine;\n'+pass.fragmentShader.replace('void main()', 'void ordinary()') + recipe + `
+    void main(){
+      if(uFine<=0.){ordinary();return;}
+      if(uFine>=1.){evening();return;}
+      ordinary();vec4 day=gl_FragColor;
+      evening();gl_FragColor=mix(day,gl_FragColor,uFine);
+    }`;
+}
 export class Screen {
   constructor(renderer) {
     this.r = renderer; this.samples = 4; apart(renderer); if (PHONE) { renderer.setOpaqueSort(order); quiet(renderer.getContext()); } const half = {type: T.HalfFloatType, depthBuffer: false};
@@ -67,10 +78,84 @@ export class Screen {
         c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
         c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}`,
       {t: {value: null}, depth: {value: null}, b1: {value: null}, b2: {value: null}, ao: {value: null}, px: {value: new T.Vector2()}, apx: {value: new T.Vector2()}, near: {value: 1}, far: {value: 1}, white: {value: 0}, finer: {value: 0} /* 1: the scene is drawn with fewer points than the screen gets (phones), see FINER */, edges: {value: 0} /* 1: steps at edges are smoothed here (phones), see EDGES */, rest: {value: 0} /* 1: the far land comes from view/backdrop.js, which has done this already */, sat: {value: 1.06}, exposure: {value: 1}, shade: {value: 1}, tint: {value: new T.Color(1, 1, 1)}, air: {value: new T.Color(1, 1, 1)}, apart_: {value: new T.Vector2()}});
+    if(FINE){
+      const sunUV={value:new T.Vector3()};
+      transition(this.ao, `uniform vec3 sunUV;
+      // Snap both the depth lookup and its view ray to the same full-size texel.
+      vec3 sampleAt(vec2 p){ivec2 cell=clamp(ivec2(p/px),ivec2(0),textureSize(depth,0)-1);
+        p=(vec2(cell)+.5)*px;float d=lin(texelFetch(depth,cell,0).r);return vec3((p*2.-1.)*cam*d,-d);}
+      void evening(){vec2 centre=(floor(v/px+.25)+.5)*px;vec3 c=sampleAt(centre);if(-c.z>140.){gl_FragColor=vec4(1.,0.,0.,1.);return;}vec3 dx=sampleAt(centre+vec2(px.x,0.))-c,dx2=c-sampleAt(centre-vec2(px.x,0.)),dy=sampleAt(centre+vec2(0.,px.y))-c,dy2=c-sampleAt(centre-vec2(0.,px.y));vec3 n=normalize(cross(abs(dx.z)<abs(dx2.z)?dx:dx2,abs(dy.z)<abs(dy2.z)?dy:dy2));
+        float R=.64-c.z*.009,rot=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,sum=0.;for(int i=0;i<${PHONE?6:8};i++){float k=(float(i)+.5)/${PHONE?6:8}.,a=rot+float(i)*2.39996;vec2 o=vec2(cos(a),sin(a))*(.09+k*k)*R/(-c.z)/cam*.5;vec3 q=sampleAt(centre+o)-c;float l=length(q);sum+=max(0.,dot(q,n)/(l+.0001)-.085)*(1.-smoothstep(R*.14,R*1.65,l));}
+        float ray=0.;
+        ${PHONE?'':`if(sunUV.z>0. && -c.z>12.) {
+          vec2 dir=sunUV.xy-v;
+          for(int i=0;i<7;i++){
+            vec2 s=v+dir*(float(i)+rot*.159)*.079;
+            ray+=smoothstep(70.,210.,lin(texture2D(depth,s).x));
+          }
+          ray*=.143*sunUV.z*exp(-dot(dir,dir)*3.7);
+        }`}
+        gl_FragColor=vec4(clamp(1.-sum*${PHONE?'.43':'.36'},0.,1.),ray,0.,1.);}`,{sunUV});
+      transition(this.last, `uniform vec3 scatter,altitude;uniform vec4 canopy;uniform float daylight,openNight,uGarden,uFrost;
+      vec3 film(vec3 c){
+        // Compress peak luminance as a unit so the shoulder preserves flower colours.
+        c=max(c,vec3(0.)); c*= (c+.007)/(c+.062);
+        float p=max(.00001,max(c.r,max(c.g,c.b)));
+        float h=max(p-.55,0.), roll=.55+.45*h/(h+.57);
+        return mix(c*min(1.,roll/p),vec3(roll),.10*h/(h+3.));
+      }
+      void evening(){vec3 c=texture2D(t,v).rgb;if(finer>0.)c=larger(px,v);if(edges>0.)c=smoother(c,v);if(!(dot(c,vec3(1.))<1e6))c=texture2D(t,v+px*vec2(0.,2.)).rgb; // a pixel without a number (NaN) would be a black dot with a glow around it
+        float sceneZ=texture2D(depth,v).r;float d=lin(sceneZ);
+        float elevation=altitude.x+d*(altitude.y+altitude.z*(v.y-.5));
+        // Occlusion samples below the snow line see the flat ice as an occluder.
+        float contact=shade*(1.-.94*smoothstep(24.,45.,d))*(1.-uFrost*(1.-smoothstep(-.55,-.03,elevation)));
+        if(shade>0.){float s=0.,w=0.;for(int i=0;i<${PHONE?2:4};i++){vec2 o=${PHONE?'vec2(0.,float(i)-.5)*apx':'(vec2(i%2,i/2)-.5)*apx*1.32'};float e=lin(texture2D(depth,v+o).r),k=1./(1.+abs(e-d)*8.);s+=texture2D(ao,v+o).r*k;w+=k;}s/=w;c*=mix(vec3(1.),mix(vec3(.055,.078,.15),vec3(1.),s),contact);}
+        if(apart_.y>0.&&(rest<.5||sceneZ<.99999)){float k=smoothstep(apart_.x+4.2,apart_.x+7.5,d-3.*canopy.w)*smoothstep(500.,120.,d)*apart_.y;
+          float pool=1.-smoothstep(1.,18.,elevation);
+          float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
+          float extinction=(k*.13+mass*(.22+pool*.45))*(1.-.74*openNight);
+          vec3 original=mix(mix(c,vec3(dot(c,vec3(.25,.65,.1))),k*.30),air,k*.40);
+          c=mix(mix(c,air,extinction),original,daylight);
+          ${PHONE?'':'if(shade>0.)c+=scatter*texture2D(ao,v).g*(1.-smoothstep(24.,46.,d))*smoothstep(apart_.x+4.,apart_.x+14.,d)*smoothstep(.2,2.6,elevation)*(1.-.92*daylight);'}}
+        // The phone backdrop has no depth. Evaluate the beam on a plane
+        // just beyond the path so cached and live foliage share the light.
+        if(canopy.w>.01 && apart_.y>0. && d>apart_.x+2.){
+          float plane=apart_.x+4.;
+          float y=altitude.x+plane*(altitude.y+altitude.z*(v.y-.5));
+          float x=canopy.x+(v.x-.5)*canopy.y*plane-y*canopy.z;
+          float gap=sin(x*.89)+.53*sin(x*2.15+.3)+.23*sin(x*4.85+.22*y);
+          float ray=smoothstep(.12,1.75,gap)*canopy.w*smoothstep(1.2,3.8,y)
+                   *smoothstep(apart_.x+5.,apart_.x+9.,d);
+          c+=scatter*vec3(.19,.132,.052)*ray;
+        }
+        // Keep glow off the playing plane, including dark outlines.
+        float bloom=apart_.x>0.?smoothstep(apart_.x+4.,apart_.x+8.,d):.65;
+        c+=bloom*(texture2D(b1,v).rgb*${PHONE?'.055':'.144'}+texture2D(b2,v).rgb*${PHONE?'.19':'.16'});// Moonlit foliage and snow retain blue skylight in the shade.
+        if(uGarden>0.)c*=mix(vec3(1.),vec3(.86,.97,1.115),uGarden);
+        if(uFrost>0.)c+=vec3(.016,.023,.032)*uFrost*smoothstep(.0,.086,c.g)*(1.-smoothstep(.10,.51,c.g));
+        c*=tint*exposure;c=film(c);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,sat+.06*daylight),0.);
+        // Preserve dark chroma and lift the centre of the playing lane.
+        c*=.93+.16*smoothstep(.04,.44,l);
+        vec2 q=v-vec2(.5,.46);c*=1.048-dot(q,q)*.49;c=mix(c,vec3(1.,.97,.88),white);
+        c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
+        gl_FragColor=vec4(c,1.);}`,{sunUV,uGarden:shared.uGarden,uFrost:shared.uFrost, daylight:{value:0}, openNight:{value:0}, canopy:{value:new T.Vector4()}, scatter:{value:new T.Color()}, altitude:{value:new T.Vector3()}});
+    }
     this.occ = new T.WebGLRenderTarget(4, 4, {depthBuffer: false}); this.exposure = 1; this.shade = 0.8; this.turns = 1; this.turn = 0; this.less = false; this.fresh = true; // turns: 1 = mirror and shadows in every picture, 2 = in turns, more = in turns, and other pictures neither. backdrop: view/backdrop.js. fresh: both in the next one
   }
   // Seen from the side, everything behind the road steps back a little, so that people and enemies stand out. from = distance of the road, 0 = off
-  apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much : 0); L.air.value.copy(now.fog).multiplyScalar(0.62); }
+  apart(camera, from, now, much = 1) { const L = this.last.uniforms; L.apart_.value.set(from, from ? 0.55 * much : 0); L.air.value.copy(now.fog).multiplyScalar(0.62);
+    if(!FINE || !shared.uFine.value)return;
+    L.openNight.value=now.night*(1-Math.max(shared.uGarden.value,shared.uFrost.value));
+    L.air.value.lerp(L.scatter.value.copy(now.fog).lerp(now.hemi[0],.48).multiplyScalar(.53),shared.uFine.value);
+    const e=camera.matrixWorld.elements;
+    L.canopy.value.set(camera.position.x,2/camera.projectionMatrix.elements[0],now.light.x/Math.max(.4,now.light.y),now.forest||0);
+    L.altitude.value.set(camera.position.y,-e[9],2*e[5]/camera.projectionMatrix.elements[5]);
+    const d=L.sunUV.value.copy(now.dir).transformDirection(camera.matrixWorldInverse);
+    const facing=-d.z;
+    d.applyMatrix4(camera.projectionMatrix).multiplyScalar(.5).addScalar(.5);
+    d.z=from && facing>.5 ? 1 : 0;
+    L.scatter.value.copy(now.sun).multiplyScalar(.081*now.strength);
+  }
   size(w, h, less = this.less) { this.w = w; this.h = h; this.less = less; /* fewer points than the canvas has */ this.main.setSize(w, h); this.occ.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); for (const [t, k] of [[this.a, 4], [this.b, 4], [this.c, 10], [this.d, 10]]) t.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0)); }
   antialias(n) { if (n !== this.samples) { this.samples = this.main.samples = n; this.main.dispose(); } }
   // Orders the programs of the passes, so that the first picture finds them ready. Answers true once they are.
