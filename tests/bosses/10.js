@@ -8,7 +8,7 @@ function fight(from, god, slow = 0) {
     if (waves.some(w => Math.abs(w.x - p.x) < 46 && (p.x - w.x) * w.d > 0) && p.ground) return jump();
     if (b.mode === 'pounceWarn' || b.mode === 'pounce' && b.t > 0.25) return run(-dir);
     if (b.mode === 'blade' && Math.abs(p.x - b.x) < 130) { if (p.ground || p.vy > -60 && p.jumps > 0 && Math.abs(p.x - b.x) < 70) jump(); return; }
-    if ((b.mode === 'clawWarn' && b.t < TUNE.boss.aimEnds || b.mode === 'stabWarn' && b.t < TUNE.boss.aimEnds) && Math.abs(p.x - b.aim) < 44) return run(-dir);
+    if (b.mode === 'stabWarn' && b.t < TUNE.boss.aimEnds && Math.abs(p.x - b.aim) < 44) return run(-dir);
     if (b.mode === 'stab') { const e = Math.sign(b.aim - p.x) || 1; if (Math.abs(b.aim - p.x) < 60) return run(-e); if (side !== e) return run(e); if (p.ground && ready()) loose(e); return; }
     const r = rocks.find(r => Math.abs(r.goal - p.x) < 24 && r.y > 150); if (r) return run(r.goal > p.x ? -1 : 1);
     if (shots.some(s => !s.ally && Math.abs(s.x - p.x) < 50 && Math.abs(s.y - p.y + 18) < 24) && i % 2) { press('KeyS'); }
