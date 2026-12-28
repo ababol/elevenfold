@@ -1,8 +1,8 @@
-// A relief of overlapping, torn lobes. The two sides store separate horizons for the moving sun.
+// Soft billows for the water and sky islands, and a finer relief for blossom crowns and gates.
 import * as T from 'three';
 import {shared} from './mat.js';
 import {rnd} from './kit.js';
-import {HILLS,uHills} from './hills.js';
+
 
 function texture(pixels,w,h) {
   const t=new T.DataTexture(pixels,w,h);
@@ -10,6 +10,48 @@ function texture(pixels,w,h) {
   t.needsUpdate=true;
   return t;
 }
+// Fuse the round lobes once. Red and green hold the slopes, blue the thickness.
+function billow(){
+  const w=256,h=128,d=new Float32Array(w*h),pixels=new Uint8Array(w*h*4);
+  function sphere(x,y,z,r){
+    for(let j=Math.max(0,Math.floor(y-r));j<=y+r&&j<h;j++)for(let i=Math.max(0,Math.floor(x-r));i<=x+r&&i<w;i++){
+      const a=r*r-(x-i)**2-(y-j)**2;
+      if(a<=0)continue;
+      const k=i+j*w,v=z+Math.sqrt(a),s=Math.max(0,1-Math.abs(d[k]-v)/12);
+      d[k]=Math.max(d[k],v)+3*s*s;
+    }
+  }
+  for(let i=-3;i<=3;i++){
+    const x=127+i*31,y=62+6*Math.cos(i*2.35),r=48-9*Math.abs(i);
+    sphere(x,y,-4,r);
+    for(let j=0;j<12;j++){
+      const a=j*2.4+i,b=.35+.51*rnd(i,j);
+      sphere(x+r*b*Math.cos(a),y+r*b*Math.sin(a),r*(Math.sqrt(1-b*b)-.39),r*(.3+.16*rnd(j,i+17)));
+    }
+  }
+  for(let j=2;j<h-2;j++)for(let i=2;i<w-2;i++){
+    const k=j*w+i,v=d[k],x=d[k-2]-d[k+2],y=d[k-2*w]-d[k+2*w],s=124/Math.hypot(x,y,5);
+    pixels[4*k]=128+s*x;pixels[4*k+1]=128+s*y;
+    pixels[4*k+2]=Math.min(255,5*v);pixels[4*k+3]=Math.min(255,14*v);
+  }
+  return texture(pixels,w,h);
+}
+
+export const CLOUD_LIGHT=`
+  uniform float night,red,dusk;
+  uniform vec3 disc;
+  vec3 cloudColour(float light){
+    light=clamp(light,0.,1.);
+    vec3 day=mix(vec3(.289,.35,.517),vec3(.755,.715,.782),smoothstep(.0,.73,light));
+    day=mix(day,vec3(1.096,.955,.847),smoothstep(.44,.94,light));
+    day*=mix(vec3(1.),vec3(.95,.83,.94),dusk);
+    vec3 moon=mix(vec3(.066,.099,.196),vec3(.574,.614,.827),light*(.6+.4*light));
+    vec3 rose=mix(vec3(.079,.045,.099),vec3(.508,.315,.33),light*(.52+.48*light));
+    return mix(day,mix(moon,rose,red),night);
+  }
+  float billowLight(vec4 m,float y){
+    return .53+.48*(m.g-.5)+.19*disc.x*(m.r-.5)+.15*(m.b-.5)+.8*(y-.5);
+  }`;
 function relief() {
   const w=512,h=256,d=new Float32Array(w*h),pixels=new Uint8Array(w*h*4);
   let seed=13;
@@ -62,58 +104,57 @@ function wind() {
   return t;
 }
 export function clouds(sky) {
-  const uniforms={feet:{value:[]},t:shared.uTime,disc:sky.u.sunD,night:sky.u.night,red:sky.u.red,air:sky.u.low,
-    field:{value:relief()},noiseMap:{value:wind()},uHills,dusk:{value:0}};
+  const uniforms={t:shared.uTime,disc:sky.u.sunD,night:sky.u.night,red:sky.u.red,air:sky.u.low,
+    roll:{value:billow()},field:{value:relief()},noiseMap:{value:wind()},dusk:{value:0}};
   const material=new T.ShaderMaterial({name:'Cloud banks',uniforms,side:T.DoubleSide,
     vertexShader:`
-    ${HILLS}
     uniform float t;
     varying vec2 p;
     varying vec3 world,params;
-    varying float printLight;
-    uniform vec4 feet[12];
     void main(){
       p=uv;params=instanceColor;
       world=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
-      printLight=0.;
-      if(params.x==1.){
-        world.y+=hillY(world.x)*params.y;
-        if(world.z<1.6){
-          for(int i=0;i<12;i++){
-            vec4 f=feet[i];
-            float dx=world.x-f.x;
-            if(f.w<=0.||abs(dx)>.76)continue;
-            float k=max(0.,1.-1.86*dx*dx);
-            k*=k*f.z*f.w;
-            world.y-=.101*k;
-            printLight=max(printLight,k);
-          }
-        }
-      }
       if(params.x==2.)world.x+=.052*sin(world.y*.82+t*.71+world.z);
       if(params.x==3.)world.y+=.46*sin(.67*t+world.x*.1);
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     }`,
     fragmentShader:`
-    varying float printLight;
-    uniform sampler2D field,noiseMap;
-    uniform vec3 disc,air;
-    uniform float t,night,red,dusk;
+    ${CLOUD_LIGHT}
+    uniform sampler2D field,noiseMap,fleece,roll;
+    uniform vec3 air;
+    uniform float t;
     varying vec3 world,params;
     varying vec2 p;
     void main(){
+      float kind=floor(params.x+.5); // what comes in between the corners is not always the whole number
+      if(kind==0.){
+        vec4 m=texture2D(roll,p);
+        if(m.a<.32)discard;
+        float shade=billowLight(m,p.y)+.11*(texture2D(fleece,p+params.z).a-.63);
+        float haze=.31*smoothstep(27.,55.,length(world-cameraPosition));
+        gl_FragColor=vec4(mix(cloudColour(shade),air,haze),1.);
+        return;
+      }
       vec2 q=p*vec2(.165,.084)+params.z-vec2(.00058,.00017)*t;
       vec3 n=texture2D(noiseMap,q).rgb*.54+texture2D(noiseMap,q*2.65).rgb*.29+texture2D(noiseMap,q*6.4).rgb*.17;
-      vec2 uv=p+.047*vec2(.5,1.)*(n.xy-.5)+.011*(n.z-.5);
+      vec2 uv=p+.021*vec2(.5,1.)*(n.xy-.5)+.004*(n.z-.5);
       vec4 m=texture2D(field,uv);
       float e=min(min(p.x,1.-p.x),min(p.y,1.-p.y));
       if(min(e,m.b+.092*(n.z-.58))<.034||m.b<.031)discard;
+      if(kind==6.){
+        gl_FragColor=vec4(air*vec3(.86,.91,1.)*(.54+.33*p.y),1.);
+        return;
+      }
       float side=smoothstep(-.19,.19,disc.x);
       float l=m.r+.24*(n.x-.5)+.23*(n.z-.5);
-      float light=mix(m.g,m.a,side); light=max(light,.64*(1.-smoothstep(.0,.21,m.b)));
+      float light=mix(m.g,m.a,side);
       float a=clamp(.24*l+.62*p.y+.18*m.b+.3*(n.x-.5),0.,1.);
+      // A lower, overlapping edge is in shade, including the underside of a blossom crown.
+      float top=smoothstep(.39,.64,p.y+.13*(n.y-.5));
+      float fringe=1.-smoothstep(.035,.22,m.b);
+      light=mix(light,.34+.43*top,fringe);
       float lit=light*smoothstep(.35,.91,l);
-      float rim=light*light*exp(-4.3*m.b)*(.45+l);
+      float rim=light*light*exp(-4.3*m.b)*(.45+l)*top;
       float tone=smoothstep(.24,.91,.48*a+.31*p.y+.19*light+.18*lit+.08*(n.x-.5));
       float sun=smoothstep(.26,.86,tone);
       vec3 col=mix(vec3(.184,.144,.316),vec3(.598,.468,.57),tone);
@@ -126,30 +167,27 @@ export function clouds(sky) {
       vec3 rose=mix(vec3(.103,.057,.108),vec3(.35,.207,.259),tone);
       rose+=vec3(.39,.17,.082)*(rim+.31*lit);
       col=mix(col,mix(silver,rose,red),night);
-      col+=vec3(.147,.12,.129)*(1.-smoothstep(.032,.24,m.b))*(1.-.56*night);
-      if(params.x==2.){
-        vec3 petal=mix(vec3(.254,.072,.15),vec3(1.18,.451,.529),tone);
+      col+=vec3(.147,.12,.129)*fringe*top*(1.-.56*night);
+      if(kind==2.){
+        vec3 blooms=texture2D(fleece,p*vec2(.94,1.47)+params.z).rgb;
+        tone=clamp(.06+tone*.84+.42*(blooms.g-.5)+.4*(blooms.b-.62),0.,1.);
+        vec3 petal=mix(vec3(.318,.106,.24),vec3(1.24,.491,.706),tone);
         petal+=vec3(.3,.26,.18)*(rim+.45*lit);
-        vec3 plum=mix(vec3(.057,.025,.089),vec3(.325,.138,.235),tone);
+        vec3 plum=mix(vec3(.088,.046,.138),vec3(.47,.185,.326),tone);
         plum+=vec3(.21,.136,.125)*(rim+.34*lit);
         col=mix(mix(petal,plum,night),col,params.y);
-      }else if(params.x==4.)col*=vec3(.16,.29,.66);
-      else if(params.x==5.)col+=vec3(1.4,.62,.19)*params.y*(.18+light);
-      if(params.x==1.)col*=1.08;
+      }else if(kind==4.)col*=vec3(.16,.29,.66);
+      else if(kind==5.)col+=vec3(1.4,.62,.19)*params.y*(.18+light);
       col*=.94+.06*sin(world.x*.61+world.z*.32-t*.25);
-      vec3 ray=normalize(world-cameraPosition);
       float haze=smoothstep(20.,101.,length(world-cameraPosition))*.76;
-      vec3 mist=mix(air*.61+vec3(.16,.194,.249),air*.68,night);
+      vec3 mist=mix(air,air*.68,night);
       col=mix(col,mist,haze);
-      col+=vec3(.54,.375,.235)*exp(-9.*distance(ray,disc))*(1.-night);
-      col*=1.-.49*sin(3.14*printLight);
-      col+=vec3(3.9,1.74,.51)*printLight*printLight;
       gl_FragColor=vec4(col,1.);
     }`});
-  // One matrix per crest. Batches that follow the floor have extra vertices across their width.
+  // One matrix per crest.
   const obj=new T.Object3D(),color=new T.Color();
-  function batch(parent,max,segments=1) {
-    const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1,segments),material,max);
+  function batch(parent,max) {
+    const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,max);
     mesh.count=0;mesh.frustumCulled=false;mesh.renderOrder=3;parent.add(mesh);
     mesh.setColorAt(0,color);
     function put(x,y,z,w,h,kind=0,value=0,angle=0) {

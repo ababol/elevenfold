@@ -1,11 +1,11 @@
 // Zeus, the Light Sleeper, boss of the Sleeping Hills (picked by Arnaud, 2026-12-27). The hills of his land are his beard. A king from a fairy tale: curious, a little vain, dangerous when he laughs.
-// He sits behind the road and never leaves his place. His weak spot is the small sun he wears under his beard: two hits a part, and only while it is bare (boss.open near 1).
+// He sits behind the road and never leaves his place. She can walk past him on both sides (Arnaud, 2026-12-28: "i cannot access his right"); his hands work on his left side of the picture, lightning finds her on the other. His weak spot is the small sun he wears under his beard: two hits a part, and only while it is bare (boss.open near 1).
 // THE RULE OF THE FIGHT is the rule of the floor: raise a small cloud at the right moment, with a jump (swell.js).
 // 1, one eye open: he lies on his side and tries to pick her up. Tired, he lays his hand on the cloud in front of the sun. A hill under the hand lifts it off.
 // 2, sitting up: he rolls a ball of thunder along the road. A hill in front of it sends it back into his chest.
 // 3, the laugh: he breathes in and draws her near, holds his breath, and laughs: lightning grows out of the hills like trees, then again in the gaps. Then he wipes his eye and his sun is bare. The last lightning still runs along the cloud: a hill keeps her above it.
 // boss: mode, t, hand: {x, y} the middle of the hand that acts, in rules px; open: 0 to 1 how bare the sun is; ball: {x, y, v, spin, back}. bolts: [{x, t: seconds until it strikes, on: seconds it still burns, tree, n}].
-const ZEUS = {stop: 74, rest: 158, reach: 470, low: 40}; // she can't walk further than `stop` px before his middle. rest: where the hand lies, before his middle. reach: how far his hand comes. low: how high the middle of the hand is while it lies on the cloud
+const ZEUS = {stop: 74, rest: 158, reach: 470, low: 40}; // stop: nearer to his middle than this his hands don't come; past it she is on his other side. rest: where the hand lies, before his middle. reach: how far his hand comes. low: how high the middle of the hand is while it lies on the cloud
 const SUN = [[-62, 56], [-12, 104], [-12, 148]], SUN_R = [27, [40, 28, 28]]; // the middle of the sun in each part: px from his middle, px above the cloud. SUN_R: an arrow that comes this close hits it, sideways and, for each part, up and down: in part 1 it can be hit from the road and from the top of a hill
 const GOLEM = {top: 210, half: 96, coreX: -62, aim: 60}, HAND = {run: 120, high: 42, wide: 74}; // HAND: the open hand at the end: a slope of `run` px, then the palm, `wide` px, `high` px above the cloud
 let bolts = [];
@@ -43,7 +43,7 @@ bossFalls = function () { // he yawns, lies down again and opens his hand on the
 };
 
 /* ---------- lightning ---------- */
-const strikeAt = (x, t, more) => bolts.push({x: clamp(x, LINES[LAST] + 60, boss.x + 60), t, on: 0, warn: t, n: Math.floor(Math.random() * 99), hit: false, ...more});
+const strikeAt = (x, t, more) => bolts.push({x: clamp(x, LINES[LAST] + 60, WORLD.max - 40), t, on: 0, warn: t, n: Math.floor(Math.random() * 99), hit: false, ...more});
 const wideOf = q => q.tree ? TUNE.boss.treeR : 20;
 function stepBolts(dt) {
   for (const q of bolts) {
@@ -67,20 +67,21 @@ function stepBall(dt) {
 LEVEL.hazards = dt => { stepBolts(dt); if (awake()) stepBall(dt); };
 // His breath draws her towards him.
 function overHer(dt) {
-  const b = boss; if (!awake()) return; if (p.x > b.x - ZEUS.stop) { p.x = b.x - ZEUS.stop; p.vx = Math.min(0, p.vx); }
-  if (b.mode === 'inhale' && p.dodge <= 0) p.x = clamp(p.x + TUNE.boss.pull * (p.ground ? 1 : 1.3) * dt, LEFT, b.x - ZEUS.stop);
+  const b = boss, side = p.x < b.x ? 1 : -1; if (!awake() || b.mode !== 'inhale' || p.dodge > 0 || Math.abs(p.x - b.x) < ZEUS.stop) return;
+  p.x += side * TUNE.boss.pull * (p.ground ? 1 : 1.3) * dt;
 }
 
 /* ---------- what he does ---------- */
 const PLANS = [['pinch', 'flick', 'pinch', 'spark'], ['ball', 'bolt', 'ball', 'clap'], ['bolt', 'clap', 'spark']], BEFORE = [2, Infinity, 1]; // BEFORE: so many attacks, then his chance for her: the hand lies down, or the laugh. In part 2 the ball is the chance
+const behind = () => p.x > boss.x - ZEUS.stop + 14; // she is on the side where his hands don't reach
 const inReach = x => clamp(x, boss.x - ZEUS.reach, boss.x - ZEUS.stop + 10);
 function begin(what) {
   const b = boss, T = TUNE.boss; b.mode = what + 'Warn'; b.t = b.long = T[what + 'Warn']; b.spot = inReach(p.x); b.struck = false;
-  if (what === 'bolt') for (let i = 0; i < 3; i++) strikeAt(inReach(p.x) + [0, -72, 72][i] * (b.phase > 2 ? 0.85 : 1), T.boltWarn + i * 0.3, {quiet: i > 0});
+  if (what === 'bolt') for (let i = 0; i < 3; i++) strikeAt((behind() ? p.x : inReach(p.x)) + [0, -72, 72][i] * (b.phase > 2 ? 0.85 : 1), T.boltWarn + i * 0.3, {quiet: i > 0});
 }
 function nextMove() {
   const b = boss, T = TUNE.boss; if (b.did >= BEFORE[b.phase - 1]) { b.did = 0; if (b.phase === 1) { b.mode = 'lay'; b.t = b.long = 0.8; } else { b.mode = 'inhale'; b.t = b.long = T.inhale; } return; }
-  b.did++; begin(PLANS[b.phase - 1][b.turn++ % PLANS[b.phase - 1].length]);
+  b.did++; begin(behind() ? b.turn++ % 3 === 2 ? 'clap' : 'bolt' : PLANS[b.phase - 1][b.turn++ % PLANS[b.phase - 1].length]);
 }
 const calmDown = (more = 0) => { boss.mode = 'idle'; boss.t = boss.long = TUNE.boss.gap[boss.phase - 1] + more; };
 // Where the hand that acts wants to be, and how fast it goes there. The picture hangs his arm on it.
@@ -124,13 +125,13 @@ stepBoss = function (dt) {
   else if (b.mode === 'ballWarn') { if (b.t <= 0) { b.mode = 'ball'; b.t = b.long = 1; b.slammed = 0.2; b.ball = {x: b.x - 125, y: GROUND_Y - T.ballR, v: -T.ball[b.phase - 1], spin: 0, back: false}; sfx.sweep(); } }
   else if (b.mode === 'ball') { if (b.t <= 0 && !b.ball) calmDown(); }
   else if (b.mode === 'boltWarn') { if (b.t <= -0.7) calmDown(); }
-  else if (b.mode === 'clapWarn') { if (b.t <= 0) { b.mode = 'clap'; b.t = b.long = 0.5; b.slammed = 0.3; window.feel?.('slam'); sfx.slam(); if (!calm) shake = 7; waves.push({x: b.x - 90, from: b.x - 90, d: -1, own: true}, {x: b.x - 10, from: b.x - 10, d: -1, own: true}); } }
+  else if (b.mode === 'clapWarn') { if (b.t <= 0) { b.mode = 'clap'; b.t = b.long = 0.5; b.slammed = 0.3; window.feel?.('slam'); sfx.slam(); if (!calm) shake = 7; waves.push({x: b.x - 90, from: b.x - 90, d: -1, own: true}, {x: b.x - 10, from: b.x - 10, d: -1, own: true}, {x: b.x + 90, from: b.x + 90, d: 1, own: true}); } }
   else if (b.mode === 'dazed') { if (b.t <= 0) calmDown(0.3); }
   // part 3
   else if (b.mode === 'inhale') { if (b.t <= 0) { b.mode = 'hold'; b.t = b.long = T.hold; } }
   else if (b.mode === 'hold') { if (b.t <= 0) { b.mode = 'laugh'; b.t = b.long = T.laugh; b.grown = 0; sfx.giggle(); if (!calm) shake = 8; } }
-  else if (b.mode === 'laugh') { const n = Math.floor((b.long - b.t) / T.treeEvery); if (b.grown <= n && b.grown < 3) { if (!b.grown) b.from = p.x; const off = b.grown % 2 ? T.treeGap / 2 : 0; for (let i = -4; i < 5; i++) { const x = b.from + off + i * T.treeGap; if (x < b.x - 30 && x > LINES[LAST] + 60) strikeAt(x, T.treeWarn, {tree: true, quiet: i !== 0}); } b.grown++; } if (b.t <= 0) { b.mode = 'wipe'; b.t = b.long = T.bare[2]; b.run = 0.9; } }
-  else if (b.mode === 'wipe') { if ((b.run -= dt) <= 0 && b.t > 0.6) { b.run = T.crackle; waves.push({x: b.x - 60, from: b.x - 60, d: -1, own: true, crackle: true, fast: 300, tall: T.crackleHigh}); } if (b.t <= 0) calmDown(0.3); }
+  else if (b.mode === 'laugh') { const n = Math.floor((b.long - b.t) / T.treeEvery); if (b.grown <= n && b.grown < 3) { if (!b.grown) b.from = p.x; const off = b.grown % 2 ? T.treeGap / 2 : 0; for (let i = -4; i < 5; i++) { const x = b.from + off + i * T.treeGap; if (x > LINES[LAST] + 60 && x < WORLD.max - 40) strikeAt(x, T.treeWarn, {tree: true, quiet: i !== 0}); } b.grown++; } if (b.t <= 0) { b.mode = 'wipe'; b.t = b.long = T.bare[2]; b.run = 0.9; } }
+  else if (b.mode === 'wipe') { if ((b.run -= dt) <= 0 && b.t > 0.6) { b.run = T.crackle; for (const d of [-1, 1]) waves.push({x: b.x + d * 60, from: b.x + d * 60, d, own: true, crackle: true, fast: 300, tall: T.crackleHigh}); } if (b.t <= 0) calmDown(0.3); }
   else calmDown();
 };
 // The lightning that runs along the cloud does not climb hills: on one she is above it.
@@ -141,7 +142,7 @@ function dangers() {
   const b = boss, T = TUNE.boss, list = []; if (!awake() || gate) return list; const k = clamp(1 - b.t / (b.long || 1), 0, 1);
   if (b.mode === 'pinchWarn') list.push({a: b.spot - T.pinchR, b: b.spot + T.pinchR, k});
   if (b.mode === 'sparkWarn') list.push({a: b.spot - 20, b: b.spot + 20, k});
-  if (b.mode === 'flickWarn') list.push({a: b.x - 480, b: b.x - 230, k, run: -1, faint: true}); if (b.mode === 'clapWarn') list.push({a: b.x - 380, b: b.x - 90, k, run: -1, faint: true});
+  if (b.mode === 'flickWarn') list.push({a: b.x - 480, b: b.x - 230, k, run: -1, faint: true}); if (b.mode === 'clapWarn') list.push({a: b.x - 380, b: b.x - 90, k, run: -1, faint: true}, {a: b.x + 90, b: b.x + 380, k, run: 1, faint: true});
   if (b.mode === 'ballWarn') list.push({a: b.x - 440, b: b.x - 150, k, run: -1, faint: true});
   for (const q of bolts) if (q.t > 0 && q.warn > 0.3) list.push({a: q.x - wideOf(q), b: q.x + wideOf(q), k: clamp(1 - q.t / q.warn, 0, 1)});
   return list;

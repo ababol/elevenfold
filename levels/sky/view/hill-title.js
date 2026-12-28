@@ -17,7 +17,6 @@ export async function openTitle({scene,camera,renderer,screen,sky,lamps,W,land,s
   W.clearFalls();W.trees([],()=>false);W.stand(AT,35);W.lay(AT,38);
   W.update(AT,null,quality.near,quality.coarse,0);
   for(const v of uHills.value)v.set(0,0,1,0);
-  for(const f of W.cloud.uniforms.feet.value)f.w=0;
   const bank=W.cloud.batch(group,54);
   // A scalloped front edge hides the bottom of the rising fold during the camera push.
   for(let i=-5;i<=5;i++){

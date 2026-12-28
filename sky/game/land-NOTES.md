@@ -1,14 +1,11 @@
-# The Sleeping Hills · land, second pass
-- Changed levels/sky/view/{world,base,areas,land,land-cloud,land-life}.js, hills/ledge.glb and sky/game/land-src/{build.py,pack.mjs}. Core and rules unchanged.
-- Land totals 21 game files including level.json, 450,769 bytes. Eleven meshopt models contain 12,398 triangles before instancing.
-- Day uses cream over lilac, with pink blossom and paler distance. Moonlight turns the folds silver, with a mauve body under the red moon.
-- Town stones use separate rounded outlines and the cloud palette. This removed the continuous bright edge in night2, night4, night6 and red.
-- The wider road folds clear the merchant stands. Benches sit 23 cm higher. Background trees leave a gap between the towers.
-- Stone ledge cores have 416 triangles and retain the rule widths and walking heights. Nine cloud crests surround each core.
-- Road, bank and island lilies use one instanced mesh of 28 triangles. The desktop disc has less bloom. The clock path is unchanged.
-- Rebuild only the ledge by passing -- ledge to the Blender script and ledge after the encoder path to pack.mjs.
-- The rules order beat all three phases and both players saw the same world.
-- Joined fight, before / during / after each change, full frame medians in ms. Part 2 ran at 7.9 / 7.1 / 6.2 and part 3 at 6.9 / 6.4 / 7.2. Worst frame 12.4 ms.
-- The six medians ranged from 488k to 528k triangles and 252 to 288 draws. One unnamed ShaderMaterial compiled during the first roar at 2.39 s. No errors. Physical iPhone speed unverified.
-- See out/shots-day2_hill_isles-1_5.jpg and out/shots-day2_night6_red_isles-9-phone.jpg. The phone jump from red to isles showed a lingering red halo and a doubled mill.
-- The road still looks more layered and regular than the pitch. Lilies read better at night. A high ledge can still hide part of a tree beyond the towers.
+# The Sleeping Hills · Blue Distance, final land pass
+- Edited levels/sky/view/{land,land-bank,land-cloud,land-life}.js. Colour values only in zeus-cloud.js and zeus-rig.js before the workshop reassigned those files. No changes to rules, core, foam, models or level layout.
+- 22 land files including level.json, 457,269 bytes. No new files for the build. Ten loaded models total 11,982 triangles before instancing.
+- A 256 × 128 relief shared by the island clouds, bank and jump folds is generated at load time. Thin wisps drift along the waterline. The foot lane still follows hillY.
+- Up to 13,968 road triangles, 1,606 for the edges and wisps, 48 for jump folds. The ledges remain two triangles each. Two extra instanced draws for bank and folds.
+- A few of the 28-triangle lilies remain open by day. Full night and red moon blooms stay out of the reflection pass. Gentler night ripples keep reflected lights together.
+- Rules passed in 41.2 s with zero hearts lost. Both worlds matched.
+- See out/shots-hill-1_35-big.jpg for the final edge and jump, out/shots-night4_red_isles_boss3-9-phone.jpg for the earlier colour check.
+- The front still repeats more evenly than the painting. The jumps retain a smooth upper arc and Zeus has finer, busier curls.
+- Full frame medians before, during and after were 7.5 / 7.3 / 4.9 ms into phase 2 and 7.2 / 5.3 / 5.1 ms into phase 3. Worst 10.3 ms against 10.2 ms last pass. No errors.
+- Joined scene medians of 490k–529k triangles and 245–280 draws. Three more draws than last pass. Physical iPhone performance unverified.
