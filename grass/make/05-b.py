@@ -14,12 +14,10 @@ def bead(x,y,r):
                       (.13,.35,.32,(202,163,214)),(-.3,-.4,.28,(251,254,244))]:
         poly([(x+dx*r+cos(t*pi/10)*k*r,y+dy*r+sin(t*pi/10)*k*r) for t in range(20)],c)
 
-def ribbon(x,h,span,w,c,phase,pearl,tail=False):
+def ribbon(x,h,span,w,c,phase,pearl):
     twist=R(-2,3)
     sweep=R(35,67)
     length=R(4.5,6.8)
-    if tail:
-        length*=1.53
     def centre(t):
         return x+t*span+sweep*(sin(t*length+phase)-sin(phase))*(.2+.8*t)
     for i in range(49):
@@ -46,8 +44,8 @@ def paint(i,pen):
     if i==14:
         # A few long strands left hanging over the lip, in place of crop stubble.
         for j in range(7):
-            ribbon(108+45*j,[310,397,482,333,451,373,322][j],R(-49,44),R(26,53),
-                   mix((44,111,118),(151,214,178),R(.19,.89)),R(0,2.4),False,True)
+            ribbon(78+54*j,R(315,491),R(-32,53),R(34,66),
+                   mix((44,111,118),(151,214,178),R(.19,.89)),R(0,2.4),False)
         return
     accent=3<=i<=11
     n=10 if accent else 18

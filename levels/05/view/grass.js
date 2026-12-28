@@ -9,11 +9,11 @@ const LOOKS = {
     height:[1,.97,1], density:[1,.94,1],
     tint:['#fffef3','#e5ffff','#fffdfb'], shade:[.24,.29,.26],
     depth:[1.14,.99,.57,.72], fill:[1,1,1,1],
-    size:[1.51,1.61,1.75,1.51,1.12], width:[1.23,1.31,1.27,1.13,1.27],
+    size:[1.76,1.61,1.75,1.51,1.37], width:[1.23,1.31,1.27,1.13,1.27],
     flowers:.34, heads:.136, accents:.64, weights:[2,2,2,2],
     group:.87, drift:3.1, ribbon:1.55, clump:.89, gaps:.93,
-    wind:[.15,.77,14,1], rim:.17, glow:.15, touch:.19, flight:[.81,.65,.78],
-    moon:[.77,.76,1.13], leaf:[1.34,.92,.46]
+    wind:[.183,.68,14,1], rim:.17, glow:.15, touch:.19, flight:[.81,.65,.78],
+    moon:[.56,.86,1.25], leaf:[.98,1.11,.48]
   },
   b:{
     height:[1,.94,1], density:[.73,.69,.76],
@@ -34,6 +34,26 @@ const LOOKS = {
     group:.89, drift:3.64, ribbon:2.31, clump:.75, gaps:.41,
     wind:[.18,.79,9,.86], rim:.135, glow:.17, touch:.21, flight:[.82,.54,.73],
     moon:[.42,.84,1.34], leaf:[.56,1.17,.9]
+  },
+  d:{
+    height:[1,.94,1], density:[.74,.72,.74],
+    tint:['#fff9e9','#fffad9','#fff7ed'], shade:[.41,.4,.42],
+    depth:[1.06,.86,.59,.78], fill:[1,.87,.82,.77],
+    size:[1.46,1.22,1.21,1.17,1.15], width:[1.28,1.27,1.39,1.25,1.28],
+    flowers:.36, heads:.077, accents:.58, weights:[1.7,1.1,2.1,1.6],
+    group:.69, drift:2.31, ribbon:1.55, clump:.51, gaps:.77,
+    wind:[.26,.53,10,1.15], rim:.141, glow:.109, touch:.184, flight:[.84,.85,.77],
+    moon:[.19,1.03,1.04], leaf:[.56,1.18,.52]
+  },
+  e:{
+    height:[1,.94,1], density:[.59,.55,.59],
+    tint:['#fff1f4','#fff4ec','#fff6f1'], shade:[.46,.44,.49],
+    depth:[1.05,.74,.57,.79], fill:[1,.85,.9,.51],
+    size:[1.12,1.18,1.16,1.11,1.17], width:[1.18,1.05,1.32,1.18,1.23],
+    flowers:.52, heads:.24, accents:.68, weights:[3.4,1.8,2.1,2.1],
+    group:.81, drift:2.9, ribbon:1.66, clump:.45, gaps:.93,
+    wind:[.22,.72,14,.91], rim:.102, glow:.158, touch:.21, flight:[.74,.92,.72],
+    moon:[.41,.77,1.19], leaf:[.54,.99,1.08]
   },
 };
 const key=new URLSearchParams(location.search).get('grass'), look=LOOKS[key];
@@ -158,23 +178,34 @@ function roots(place,groundAt,shells,add){
       const keep=edge*room*(1-far*.8)*(.22+.78*vigor);
       if(keep<.055||rnd(n,4)>Math.sqrt(keep)*(1-.63*far))continue;
       // Alpha-tested clumps behind other clumps are expensive at full resolution.
-      const rateHere=key==='a'?.57:key==='c'&&!back?.85:key==='b'&&!back?.84:.68;
+      const rateHere=key==='a' ? .57 : back ? .68 : key==='c' ? .85 : .84;
       if(rnd(n,24)>rateHere*(1.-.49*far))continue;
       const patch=fieldNoise(x/l.drift*1.55,z*l.ribbon/l.drift*1.55,33);
-      const chance=l.flowers*(zone===2?(key==='c'?.86:.49):1)*lerp(1,2*smooth(.28,.72,patch),l.clump);
+      const nearFlowers=zone===2 ? (key==='c' ? .86 : .49) : 1;
+      const chance=l.flowers*nearFlowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
       const bloom=rnd(n,5)<chance && rnd(n,6)<.36+.64*smooth(.16,.76,keep);
       const accent=back && z< -2.35 && rnd(n,7)<l.accents;
       const kind=fringe?4:bloom?(accent?3:2):rnd(n,8)<l.heads?1:0;
-      const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
+      let tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
+      // Hard colonies keep their shape off the path. Only tentacles
+      // and the feather stars occupy the space walked through.
+      if(key==='e'){
+        if(keep<.19)continue;
+        if(!back && z<1.38)tile=k<.51?3:14;
+        else if(fringe && k<.39)tile=14;
+        else if(!back && bloom && k<.54)tile=12+(k<.27?0:1);
+      }
       const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
       const h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.21+.79*keep);
       const slope=smooth(2.42,3.72,z);
       if(z>2.65 && rnd(n,22)<smooth(2.65,3.68,z)*(.24+.67*smooth(.28,.65,shoal)))continue;
       // At the lip an occasional long ribbon trails into the water.
-      if(key==='b' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.54)
-        add(x,z,.82+.62*rnd(n,41),k,1.12,14,low-.048);
+      if(key==='b' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.43)
+        add(x,z,1.08+.39*k,k,1.01,14,low-.048);
+      if(key==='d' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.48)
+        add(x,z,1.07+.43*rnd(n,41),k,1.06,14,low-.048);
       add(x,z,h*(1-.29*slope),k,w*(.65+.35*keep)*(1-.38*slope),tile,y-.061-.073*slope-.07*far);
     }
   }
@@ -205,6 +236,8 @@ function leaves(scene,u){
   if(key==='a')m.defines={...m.defines,RUSH:1};
   if(key==='b')m.defines={...m.defines,EEL:1};
   if(key==='c')m.defines={...m.defines,THRIFT:1};
+  if(key==='d')m.defines={...m.defines,ALGAE:1};
+  if(key==='e')m.defines={...m.defines,REEF:1};
   m.customProgramCacheKey=()=>'shore-'+key;
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,shared,sheet.uniforms,u);
@@ -216,7 +249,6 @@ function leaves(scene,u){
       uniform float recovery,harvest,uTime,uWind,uNight,trackCentre;
       uniform vec3 uSunCol,uPlayer,uSunDir;
       uniform vec4 breeze,gait,burst;
-
       uniform sampler2D tracks;
       uniform vec3 tints[3],shades,shine;
     `).replace('#include <begin_vertex>',`
@@ -232,6 +264,13 @@ function leaves(scene,u){
         // At ebb the long leaf rests on its neighbour. Lift off in succession.
         float lift=smoothstep(-.05,1.95,surface-card.z+.14*sin(x*1.6+z*2.9));
         h*=mix(.94,1.48,lift);
+      #endif
+      #ifdef RUSH
+        // A flexible blade between the uprights bows further at the tip.
+        bool reedLeaf=tile<3. || tile>=12.;
+      #endif
+      #ifdef REEF
+        bool hardReef=tile!=3. && tile!=14.;
       #endif
       float crest=surgeX-x+.26*sin(z*1.4);
       float surge=1.-smoothstep(.4,2.,abs(crest));
@@ -249,6 +288,14 @@ function leaves(scene,u){
         h*=1.+.14*sin(phase+.7)*(1.-lift);
         lean*=smoothstep(.0,.43,h)*(1.-.7*smoothstep(2.,3.4,z));
         lean-=.52*surge;
+      #endif
+      #ifdef RUSH
+        if(reedLeaf)lean+=.095+.16*wave+.15*(k-.5);
+      #endif
+      #ifdef ALGAE
+        float lift=flood;
+        lean=.13+.21*wave+.105*sin(.6*x+z*.87+uTime*.68)+.17*(k-.5)+.19*flood*swell;
+        h*=1.+.13*flood;
       #endif
       lean-=.84*surge;
       lean+=.24*sin(crest*1.25)*smoothstep(1.,2.,-crest)*(1.-smoothstep(2.,7.,-crest));
@@ -289,7 +336,7 @@ function leaves(scene,u){
       #ifdef EEL
         rise=mix(rise,h,lift*.84);
       #endif
-      // Break up the low edge across the near side of the hollow.
+      // Keep a knee-high rank across the near side of the hollow.
       float apron=smoothstep(.05,.73,dz)*reach*(1.-smoothstep(.5,1.27,abs(side)));
       rise*=1.-(.33+.49*front)*wake;
       float knee=.285+.215*k+.103*sin(k*21.)+.138*max(0.,dz-.5);
@@ -299,7 +346,7 @@ function leaves(scene,u){
       // Part the front rank for passing feet and the coins on the path.
       float clear=min(1.,1.39*max(track.a,lane))*smoothstep(-.45,.38,z)*(1.-smoothstep(2.38,3.08,z));
       rise=mix(rise,min(rise,.144+.15*z+.07*k),clear);
-      // See the ground beyond a dark silhouette where the stems fold.
+      // See the sand beyond a dark silhouette where the stems fold.
       float fold=party*(1.-smoothstep(-.4,.74,z));
       rise*=1.-.72*fold;
       float tread=(1.-smoothstep(.66,1.66,abs(dz)))*back;
@@ -309,6 +356,14 @@ function leaves(scene,u){
       bend+=.29*fold*(1.-shoulder)*clamp(spring*2.+k-.5,-1.,1.);
       rise+=.062*pulse;
       rise*=1.-min(.3,.31*bend*bend);
+      #ifdef REEF
+        if(hardReef){
+          bend=0.;
+          rise=h;
+          wake=0.;
+          wave=0.;
+        }
+      #endif
       // A fan of leaves grows from one small crown on the sloping bank.
       float bank=smoothstep(2.29,3.53,z);
       crown=vec2(position.x,bank);
@@ -328,12 +383,15 @@ function leaves(scene,u){
       // Leaves arch down over the lip and hide the straight line of turf.
       transformed.z+=bank*joint*(.055+.16*k);
       transformed.y-=bank*joint*rise*(.02+.14*k);
-      #ifdef EEL
+      #if defined(EEL) || defined(ALGAE)
         if(tile==14.){
           float t=y*y;
           transformed.y=card.z+(1.47*y-2.11*t+1.84*t*lift)*h;
           transformed.x=x+position.x*w+y*h*(.33*lean+.24+.31*sin(x*3.));
           transformed.z=z+(1.-lift)*h*y*1.14;
+          #ifdef ALGAE
+            transformed.x+=.22*y*y*sin(uTime*1.03+z+x*.94);
+          #endif
           bank=0.;
           crown.y=0.;
         }
@@ -343,17 +401,10 @@ function leaves(scene,u){
       // A stem in the way turns its head aside. Keep a jagged edge
       // across the opening rather than painting a disc behind the actor.
       float shade=max(back*recovery,party)*(1.-smoothstep(.0,.84,z));
-      // Bent tips can reach into an adjacent lane. Sample clearance at
-      // the tip as well as the root, especially against pale armour.
-      if(cameraPosition.z>4. && z<0. && z> -7. && abs(x-trackCentre)<24.){
-        float at=transformed.x+(transformed.x-cameraPosition.x)*z/(cameraPosition.z-z);
-        float mask=texture2D(tracks,vec2((at-trackCentre)/56.+.5,.55)).a;
-        float core=reach*(1.-smoothstep(.53,1.39,abs(at-uPlayer.x)));
-        shade=max(shade,max(core,mask)*(1.-smoothstep(4.,7.,-z)));
-      }
       shelter=smoothstep(.06,.84,shade+.38*(k-.5))*min(1.,shade*3.);
       #ifdef RUSH
         shelter=max(shelter,(1.-smoothstep(.72,1.54,abs(ray)))*reach*(1.-smoothstep(-.43,.14,z)));
+        shelter=max(shelter,lane*(1.-smoothstep(3.,6.,-z))*(1.-smoothstep(-.2,.36,z)));
       #endif
       moon=uNight;
       wet=1.-smoothstep(-.12,.15,transformed.y-surface);
@@ -366,7 +417,7 @@ function leaves(scene,u){
       light_+=rimLight*.84+vec3(.09,.15,.082)*(.64+.36*y);
       light_*=mix(1.,.71+.38*y,bank);
       #ifdef RUSH
-        light_*=mix(vec3(.75,.86,.97),vec3(1.79,1.36,.98),y)*(1.-.28*shelter);
+        light_*=mix(vec3(.87,.99,.97),vec3(1.69,1.38,.93),y)*(1.-.44*shelter);
       #endif
       #ifdef THRIFT
         light_+=vec3(.11,.17,.14)*(.65+.45*y)*(1.-shelter);
@@ -376,10 +427,16 @@ function leaves(scene,u){
         light_*=vec3(1.13,.99,.89)*(.94+.26*sin(phase*1.7+.26*z))*(1.-.26*shelter);
         light_+=vec3(.38,.47,.55)*glint*y*(1.-shelter)*(1.-flood);
       #endif
-      // Keep dark cloth against the soft light reflected off the sand,
-      // and the upper silhouette against the shadowed side of the leaf.
-      float torso=smoothstep(.34,1.21,transformed.y+2.4-z*.195);
-      light_*=1.-shelter*torso*.55;
+      #ifdef ALGAE
+        float glint=pow(max(0.,cos(phase*1.9+z*.87+k)),6.);
+        light_*=vec3(1.37,1.19,.87)*(1.-.33*shelter);
+        light_+=vec3(.27,.4,.26)*glint*y*(1.-shelter);
+      #endif
+      #ifdef REEF
+        float sheen=.5+.5*sin(x*1.54+z*.91-uTime*.55+.6*sin(phase));
+        light_*=vec3(1.21,.97,1.03)*(.88+.21*sheen)*(1.-.22*shelter);
+        light_+=vec3(.14,.08,.096)*y*sheen*(1.-shelter);
+      #endif
       emission=vec3(0.);
       if(tile<12. && uNight>.01){
         float drift_=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
@@ -390,18 +447,24 @@ function leaves(scene,u){
         float light=shine.y*glade*bud+shine.z*touch*(.48+.52*bud);
         vec3 hue=mix(vec3(.045,.86,.82),vec3(.09,.49,1.),smoothstep(.44,.94,drift_));
         hue=mix(hue,vec3(.54,.24,1.),smoothstep(.37,.95,sin(x*.97-z*.75+k)));
+        #ifdef ALGAE
+          hue=vec3(.056,.84,.77);
+        #endif
         emission=hue*uNight*light*1.28*(1.-.93*shelter);
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       ${vary} uniform sampler2D garden; uniform vec3 leafTint,moonTint;`).replace('#include <color_fragment>',`
-      // A little more filtering on fine leaves to quiet the furthest rows.
-      float bias=-.18;
+      // Keep high-contrast leaf edges soft against the distant reef.
+      float bias=-.42;
+      #ifdef RUSH
+        bias=-.14;
+      #endif
       vec4 ink=texture2D(garden,tex,mix(bias,-.36,crown.y));
       // Thin the lower corners without stretching the painted veins.
       float base=abs(crown.x)*2.;
       ink.a*=1.-crown.y*smoothstep(.08,.51,base-.04-stem*1.12);
-      // Let the real soil and turf show through the lowest leaves.
+      // Let the sand show through the lowest leaves.
       float fringe=.092*sin(62.*crown.x+3.1*sin(27.*crown.x));
       ink.a*=mix(1.,smoothstep(.17,.51,stem+fringe),crown.y);
       if(ink.a<.14)discard;
@@ -435,9 +498,18 @@ function leaves(scene,u){
         colour+=moon*vec3(.038,.06,.114)*tip*(1.-shelter);
         colour=mix(colour,colour*violet+ink.rgb*vec3(.3,.115,.084),petal);
       #endif
+      #ifdef ALGAE
+        tip=smoothstep(.55,.95,stem)*smoothstep(.17,.48,grey);
+        colour+=vec3(.085,.102,.069)*pow(grey,2.)*stem;
+
+      #endif
+      #ifdef REEF
+        colour+=ink.rgb*vec3(.176,.088,.04)*stem*(1.-shelter);
+        tip=smoothstep(.69,.95,stem)*smoothstep(.12,.48,grey);
+      #endif
       if(moon>.001){
         vec3 lit=moonTint*(.014+.35*grey)*(.38+.62*stem);
-        lit*=1.-.48*shelter;
+        lit*=1.-.22*shelter;
         colour=mix(colour,lit,moon*(.65-.11*tip));
       }
       diffuseColor.rgb=mix(colour,colour*vec3(.42,.86,.98)+vec3(.004,.023,.042),wet)+emission*tip;
@@ -517,9 +589,16 @@ export function plant(W,scene,groundAt,treeZ,shells){
     }
   }
   // The cuttable trees are placed by the game. Thin a shallow crescent on the road side of each trunk.
+  const pieces=scatter(scene,u);
   const stand=W.trees;
   W.trees=(list,hidden)=>{
     stand(list,hidden);
+    // Opening the title after a walk clears the coral list and skips graze.
+    if(!list.length){
+      for(const {mesh,veil} of patches)mesh.visible=veil.visible=false;
+      if(poolsMesh)poolsMesh.visible=false;
+      pieces.hide();
+    }
     const feet=list.map((t,i)=>[t.x/20,treeZ(rnd(i,60))]);
     for(const {centre,mesh} of patches){
       const close=feet.filter(([x])=>Math.abs(x-centre)<5);
@@ -541,7 +620,7 @@ export function plant(W,scene,groundAt,treeZ,shells){
     for(const {centre,mesh} of patches)
       mesh.visible=state!=='title' && Math.abs(centre-x)<far+6 && centre+4>X(quay.end);
   };
-  const trace=tracks(u,scatter(scene,u));
+  const trace=tracks(u,pieces);
   W.tracks=(dt,actors)=>{
     u.harvest.value=X(quay.end+SLIP)-.62;
     // uSea holds a slowly drying water mark. During ebb follow the surface itself.
@@ -623,7 +702,7 @@ function tracks(uniforms,pieces){
     }
   }
   return (dt,actors)=>{
-    // The city has no standing plants within the entire sliding grid.
+    // The quay covers the entire sliding grid.
     // Avoid visiting every actor and upload a neutral map only on entry.
     const left=shared.uCam.value-trackWidth/2-1;
     const sheltered=left>=shared.uTownL.value&&left+trackWidth+2<=uniforms.harvest.value;
@@ -815,6 +894,7 @@ function scatter(scene,u){
   const mesh=new T.Mesh(g,m);
   mesh.frustumCulled=false;
   mesh.layers.set(1);
+  mesh.visible=false;
   scene.add(mesh);
   let seed=0, until=-1;
   const [amount,petal,scale]=look.flight;
@@ -830,6 +910,7 @@ function scatter(scene,u){
       births.needsUpdate=speeds.needsUpdate=true;
       until=t+.94;
     },
+    hide(){until=-1;mesh.visible=false;},
     update(){mesh.visible=until>shared.uTime.value;}
   };
 }

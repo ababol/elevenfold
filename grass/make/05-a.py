@@ -31,8 +31,8 @@ def blade(x,y,h,dx,arc,w,c,curl=0):
         if i:
             col=tone(c,(.59+.61*t+.14*math.sin(t*5+phase)))
             if curl:
-                col=mix(col,(48,104,101),.86*max(0,1-t*1.29))
-                col=mix(col,(239,207,149),.66*t**3)
+                col=mix(col,(45,109,102),.74*max(0,1-t*1.52))
+                col=mix(col,(238,207,132),.84*t**5)
             for j,k in enumerate([ridge,1.44,1.12]):
                 poly([last[j],last[j+1],p[j+1],p[j]],tone(col,k))
         last=p
@@ -87,7 +87,7 @@ def bits():
 def paint(i,pen):
     fringe=i>=12
     heads=3<=i<=11
-    n=(12 if heads else 49 if fringe else 37)
+    n=(12 if heads else 39 if fringe else 32)
     for j in range(n):
         if j==n//2 and heads:
             m=[3,2,2,2,2,2,2,2,3][i-3]
@@ -95,11 +95,11 @@ def paint(i,pen):
                 rush(108+k*272/(m-1)+R(-23,23),502,R(342,472) if k else 474,R(-33,33),R(48,68) if i!=3 else 48,R(.06,.91) if i==3 else [.08,.66,.29,.86][i%4])
         f=R(-1,1)
         x=244+f*(148 if not heads else 110)
-        h=R(293,494)*(1-.18*abs(f))*(1-.19*j/n)
+        h=R(332,489)*(1-.16*abs(f))*(1-.16*j/n)
         dx=f*R(53,115)+R(-54,56)
-        c=mix((101,81,69),(225,184,111),R(0,1))
-        if i%3==0:c=mix(c,(204,157,120),.48)
-        blade(x,514,h*(.78 if heads else 1),dx,R(-161,156)-dx*.49,R(12,26) if not fringe else R(13,31),tone(c,R(.78,1.21)),R(8,104))
+        c=mix((65,118,84),(174,195,103),R(0,1))
+        if i%3==0:c=mix(c,(132,174,113),.38)
+        blade(x,514,h*(.726 if heads else 1),dx,R(-158,145)-dx*.82,R(11,24) if not fringe else R(12,24),tone(c,R(.78,1.21)),R(5,88))
 
 # The other two shore paintings use the same padding, drops and windblown seeds.
 def render(letter,painter):

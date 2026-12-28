@@ -12,7 +12,7 @@ import {inside} from './inside.js';
 import {LOOK, weigh} from './areas.js';
 
 // Only the desktop trial loads a shore atlas. Keep the level's own foe loader.
-const grass = !PHONE && /^[abc]$/.test(new URLSearchParams(location.search).get('grass'))
+const grass = !PHONE && /^[a-e]$/.test(new URLSearchParams(location.search).get('grass'))
   ? await import('./grass.js') : null;
 if (grass) await grass.loadGrass();
 
@@ -117,7 +117,7 @@ export function makeWorld(scene, sky) {
     // black stacks in the water behind, in two rows with gaps for the moon
     for (let i = 0; i < 2; i++) if (R(i, 30) < (nest > 0.5 ? 0.9 : 0.66)) { const s = 0.8 + R(i, 31) * 0.55; put(back, STACKS[Math.floor(R(i, 32) * 3)], {x: cx + (i + R(i, 33) * 0.7) * 12, z: -23 - R(i, 34) * 9, y: LOW - 1.2, s: s * 1.15, tall: 0.6 + R(i, 35) * 0.55, turn: (R(i, 36) - 0.5) * 2.4}); }
     if (cx % 48 === 0 || nest > 0.5) put(far, STACKS[Math.floor(R(5, 40) * 3)], {x: cx + R(5, 41) * 24, z: -58 - R(5, 42) * 30, y: LOW - 2, s: 2.2 + R(5, 43) * 1.4, tall: 0.75, turn: R(5, 44) * 6.28});
-    if (grass) shells.push(...near['oyster-a'] || [], ...near['oyster-b'] || []);
+    if (grass) shells.push(...(near['oyster-a'] || []), ...(near['oyster-b'] || []));
     plant(floor, cx + 12, {r: 44, layer: 1}); plant(near, cx + 12, {r: 42, shadow: true, solid: null}); plant(back, cx + 12, {r: 62, shadow: true}); plant(far, cx + 12, {r: 130});
   }
 
