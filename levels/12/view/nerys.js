@@ -8,7 +8,7 @@ const LINES = [[0, 1.95, 1.5, 'There were twelve of us.'], [2, 3.9, 0.95, 'I was
 // How far her mouth is open, 24 times a second, 0 to 9: the loudness of the file. So she speaks with the sound turned off as well.
 const MOUTH = '00114654651076459652232134323554321011110111111100147743455132112333113333211010000000000000000000002658761045491473598346499999411110000000000112232267223221553211330001111111110000000113599996226997270059864211000000000000000000000000000000038888961235760329955742546874145324442110101000001000029999997110000000000048204994465556751281247775045331000000003230586610310523321002100000000000000000000000000000004664179994321122222344484114332234421113211111111111111111333212269711121111111000000000000000000000000000034699919999695999994125753111100000011001101222018987312458421731225045511145310000';
 // The camera while she speaks. from: second of the voice; right, up: metres from her knees; far: metres away, and by how many it comes closer.
-const SHOTS = [[0, 1, 1.23, 6.2, 0.5], [3.8, 0.05, 1.3, 3.1, 0.35], [9.7, 0.8, 1.58, 7.2, 0.4], [12.4, 0.1, 1.33, 2.7, 0.25], [16.8, 0.05, 1.3, 3.3, 0.5], [21.4, 3.2, 2.48, 11.5, 0.8], [27, 0, 0, 0, 0]];
+const SHOTS = [[0, 1, 1.23, 6.2, 0.5], [3.8, 0.05, 0.88, 3.1, 0.35], [9.7, 0.8, 1.58, 7.2, 0.4], [12.4, 0.1, 0.93, 2.6, 0.25], [16.8, 0.05, 0.9, 3.2, 0.5], [21.4, 3.2, 2.48, 11.5, 0.8], [27, 0, 0, 0, 0]];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = v => { v = clamp(v); return v * v * (3 - 2 * v); };
 
 export function createNerys({halo, flame, scene, still}) {
@@ -51,7 +51,7 @@ export function createNerys({halo, flame, scene, still}) {
 
   function draw() {
     const t = here() ? mate.told ? NERYS.talks : mate.tale ?? 0 : 0; look.here = !here() || mate.age > 4.75; look.lift = here() ? 0.75 * soft((t - 8) / 3) + 0.25 * soft(t - 21) : 1; look.mouth = speaks() ? lerp(+MOUTH[Math.floor(t * 24)] || 0, +MOUTH[Math.floor(t * 24) + 1] || 0, t * 24 % 1) / 9 : 0;
-    const g = mate?.gift; fire.visible = glow.visible = !!g; if (g) { const k = soft(g.t / NERYS.flies), w = performance.now() / 1000; fire.position.set(lerp(X(g.x), X(mate.x) + 0.15, k), lerp(Y(g.y), Y(standAt(mate.x)) + 0.85, k) + Math.sin(k * Math.PI) * 1.3, lerp(0.4, (mate.z ?? 0) + 0.35, k)); fire.scale.setScalar(0.62); glow.position.copy(fire.position); glow.scale.setScalar(1.9 + 0.2 * Math.sin(w * 31)); glow.material.opacity = 0.8; }
+    const g = mate?.gift; fire.visible = glow.visible = !!g; if (g) { const k = soft(g.t / NERYS.flies), w = performance.now() / 1000; fire.position.set(lerp(X(g.x), X(mate.x) + 0.15, k), lerp(Y(g.y), Y(standAt(mate.x)) + 0.55, k) + Math.sin(k * Math.PI) * 1.3, lerp(0.4, (mate.z ?? 0) + 0.35, k)); fire.scale.setScalar(0.62); glow.position.copy(fire.position); glow.scale.setScalar(1.9 + 0.2 * Math.sin(w * 31)); glow.material.opacity = 0.8; }
     hear(); ask();
   }
 
