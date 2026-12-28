@@ -26,9 +26,10 @@ function bossFalls() {
 // Nobody leaves by mistake (Arnaud, 2026-12-27: "so we dont leave level by mistake without looting items", then "we should hold E to leave"): the way out only takes who stands in it and holds E for TUNE.leave seconds. p.leave counts them (stepLeave), below 0 while the key is still down from something else, like picking up gear beside the gate.
 const EXIT = 30; // px to each side of the middle of the way out
 const atExit = () => !!gate?.open && state === 'play' && p.ground && !p.down && Math.abs(p.x - gate.x) < EXIT && p.y < gate.y + 6 && p.y > gate.y - 60;
-function stepLeave(dt) { p.leave = !held.has('KeyE') ? 0 : p.leave < 0 ? p.leave : atExit() ? (p.leave || 0) + dt : 0; }
-const leavesNow = () => atExit() && p.leave >= TUNE.leave;
-function climbOut() { if (leavesNow()) { state = 'ending'; ending = 0; held.clear(); chord([392, 494, 587, 784, 988, 1175], 0.16, 0.1); } } // at the top of the stairs
+const wayFree = () => atExit() && !shut(); // and the musician of this level is free (band.js)
+function stepLeave(dt) { p.leave = !held.has('KeyE') ? 0 : p.leave < 0 ? p.leave : wayFree() ? (p.leave || 0) + dt : 0; }
+const leavesNow = () => wayFree() && p.leave >= TUNE.leave;
+function climbOut() { if (leavesNow()) { state = 'ending'; ending = 0; for (const q of heroes()) q.vx = 0; held.clear(); chord([392, 494, 587, 784, 988, 1175], 0.16, 0.1); } } // at the top of the stairs
 // For a boss that would wake by itself: it sleeps until the Eye has shone on it (boss.lit, orb.js), not by an arrow and not because it sees you. Called at the end of the level's boss rules.
 function sleepUntilEye() {
   const calm0 = calmBoss, wake0 = wakeBoss, orb0 = stepOrb;

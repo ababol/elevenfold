@@ -33,7 +33,7 @@ const ARROWS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['Ar
 const shoot = (oct, who) => { drop(who); for (const code of ARROWS[oct]) down(code, who); };
 const facing = () => { try { if (rule() === 'paradise') return 0; } catch {} return (her()?.face ?? 1) < 0 ? 4 : 0; };
 function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; if (both()) window.coopKey('d'); else q.drop = 0.18; return true; } // down through a ledge
-const usable = () => { if (rule() !== 'play') return true; try { return !!spot() || atExit(); } catch { return true; } };
+const usable = () => { if (rule() !== 'play') return true; try { return !!spot() || wayFree(); } catch { return true; } };
 
 /* ---------- a phone is always played sideways (Arnaud, 25 and 26 December 2026) ---------- */
 // Held upright, the page is drawn turned a quarter at once, its top at the right edge of the phone, with a small picture on top that asks to turn the phone (Arnaud: "Can we not still display the game behind but force it
@@ -181,7 +181,7 @@ const FEEL = {
   clash: {rank: 1, beats: [[0, 0.55, 45]]}, parry: {rank: 2, beats: [[0.15, 0.7, 70]]}, core: {rank: 3, beats: [[0.3, 0.8, 90]]}, hurt: {rank: 5, beats: [[0.9, 0.6, 170]]}, wall: {rank: 4, beats: [[0.7, 0.3, 110], [0, 0, 90], [0.7, 0.3, 110]]},
   charge: {rank: 2, beats: [[0.12, 0, 400], [0.22, 0.04, 400], [0.34, 0.1, 400]]}, beam: {rank: 4, beats: [[0.9, 0.5, 160], [0.25, 0.1, 350]]},
   enter: {rank: 6, menu: true, beats: [[0.06, 0, 300], [0.12, 0.02, 400], [0.22, 0.08, 300], [0.4, 0.2, 200], [0.6, 0.3, 400], [0.9, 0.5, 250], [0.4, 0.15, 350], [0.2, 0.05, 400]]}, // pressing Play: it grows with the portal's sound, and is strongest when the garden appears (1.6 s). menu: it begins while the menu is still there
-  slam: {rank: 4, beats: [[0.85, 0.2, 260]]}, wake: {rank: 6, beats: [[0.4, 0.1, 500], [0.9, 0.3, 700]]}, free: {rank: 6, beats: [[0.5, 0.4, 160], [0.15, 0.1, 500]]}, fall: {rank: 7, beats: [[1, 0.6, 400], [0.7, 0.3, 500], [0.35, 0.1, 600]]},
+  slam: {rank: 4, beats: [[0.85, 0.2, 260]]}, knock: {rank: 5, beats: [[0.6, 0.25, 140]]}, wake: {rank: 6, beats: [[0.4, 0.1, 500], [0.9, 0.3, 700]]}, free: {rank: 6, beats: [[0.5, 0.4, 160], [0.15, 0.1, 500]]}, fall: {rank: 7, beats: [[1, 0.6, 400], [0.7, 0.3, 500], [0.35, 0.1, 600]]},
 };
 let shakes = keep.get('vibration', true), playing = {rank: 0, until: 0, timer: 0}, shaken = false;
 const motorOf = q => { const m = q?.vibrationActuator; return m?.playEffect && (!m.effects || [...m.effects].includes('dual-rumble')) ? m : q?.hapticActuators?.[0]?.pulse ? q.hapticActuators[0] : null; }, motor = () => { const list = pads(); return motorOf(list.find(q => q.index === poll.pad) || list[0]); };
@@ -328,7 +328,7 @@ function offer() {
   const q = her(); if (rule() !== 'play' || !q?.ground) return 'jump';
   try {
     if (fighting()) return 'jump'; if (pay) return 'pay';
-    const s = spot(); if (!s?.act && atExit()) return 'leave'; if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
+    const s = spot(); if (!s?.act && wayFree()) return 'leave'; if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
   } catch { return 'jump'; }
 }
 const WORDS = {jump: 'Jump', pay: 'Hold to pay', take: 'Take', use: 'Use', show: 'Hold to see', leave: 'Hold to leave'};

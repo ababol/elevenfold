@@ -1,7 +1,7 @@
 // Old Barley, parts 2 and 3. Part 1 is in barley.js. Every attack begins with a movement of his body: modes that end in Warn.
 // Part 2, the roller. boss.mode: roll (across the line), ride (round the back of the stone, out of reach; you see which side he comes from), hop, dizzy (his reins trail on the planks: nail both), kneel (the eye is open).
 // Part 3, the wheat giant in the eye of the stone. fist, scythe, rain, breath, bowed (his reins hang down to the planks), kneel (his head lies on the planks).
-Object.assign(TUNE.boss, {rollWarn: 1.05, rollSpeed: 390, rideTime: 2.5, hopWarn: 0.9, hopTime: 0.72, dizzy: 5.8, fistWarn: 1.15, scytheWarn: 1.25, scytheTime: 1.05, rainWarn: 1, breathWarn: 1.1, breathTime: 2.1, bowed: 6, rests: [0, 0.75, 0.85]});
+Object.assign(TUNE.boss, {rollWarn: 1.05, rollSpeed: 390, rideTime: 2.5, hopWarn: 0.9, hopTime: 0.72, dizzy: 5.8, fistWarn: 1.15, scytheWarn: 1.25, scytheTime: 1.05, rainWarn: 1, breathWarn: 1.1, breathTime: 2.1, bowed: 6, rests: [0, 0.75, 0.85], toss: 430});
 const ROLLER = {r: 45, eye: 46}, GIANT = {eye: 28, rein: 128, hand: -170}, smooth01 = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const onDisc = x => clamp(x, stage.x - RIM, stage.x + RIM);
 { const calm0 = calmBoss, holds0 = footholds, eye0 = eyeAt, rein0 = bossReinAt, meets0 = arrowMeetsBoss;
@@ -73,7 +73,7 @@ function stepThreshing(dt) {
   else if (b.mode === 'rollWarn') { b.x = onDisc(b.x - b.face * 24 * dt); if (b.t <= 0) { b.mode = 'roll'; b.v = 60; b.struck = false; } }
   else if (b.mode === 'roll') {
     b.v = toward(b.v, T.rollSpeed, 760 * dt); b.x += b.face * b.v * dt; if (Math.random() < 0.5) burst(b.x - b.face * 30, 309, ['#fff7cc', '#e4b575'], 1, 110);
-    if (!b.struck && Math.hypot(p.x - b.x, p.y - 17 - (b.y - 40)) < 46 && p.safe <= 0 && hurtPlayer(b.x)) b.struck = true;
+    if (!b.struck && Math.hypot(p.x - b.x, p.y - 17 - (b.y - 40)) < 46 && p.safe <= 0 && hurtPlayer(b.x)) { b.struck = true; p.vy = -TUNE.boss.toss; } // up over the wheel: behind it she would be out of sight, and nobody would know what hit her
     if ((b.x - S.x) * b.face >= RIM - 4) { b.x = S.x + b.face * (RIM - 4); if (b.rode) { b.face *= -1; rest(); } else { b.mode = 'ride'; b.rode = true; b.t = T.rideTime; b.edge = b.face; b.far = Math.random() < 0.65 ? 1 : 0.42; b.v = 300; } }
   }
   else if (b.mode === 'ride') { const k = 1 - clamp(b.t / T.rideTime, 0, 1); b.round3 = b.far === 1 ? k : b.far * Math.sin(k * Math.PI); b.x = S.x + b.edge * (RIM - 4) * Math.cos(b.round3 * Math.PI); if (b.t <= 0) { const to = b.far === 1 ? -b.edge : b.edge; b.x = S.x + to * (RIM - 4); b.face = -to; b.mode = 'roll'; b.v = 260; b.struck = false; } } // round3: 0 at the edge he left, 1 at the other one, by way of the back of the stone
@@ -116,6 +116,8 @@ function dangerZones() {
     else if (b.mode === 'breath' && b.gusts < 2) band('breath', S.x, S.x + b.blow * RIM, 1);
     else if (b.mode === 'rainWarn') for (const i of [-2, -1, 0, 1, 2]) spot('rain' + i, onDisc(p.x + i * 82), 20, 0);
   }
+  // The ring of stones a landing sends along the ground: a red patch runs ahead of it. The breath shows its whole way already.
+  if (!list.some(z => z.id === 'breath')) for (const w of waves) { const far = w.x + w.d * 110, to = S.on ? clamp(far, S.x - RIM, S.x + RIM) : far; if ((to - w.x) * w.d > 0) band('wave' + w.from + w.d, w.x, to, 1); }
   rocks.forEach(r => { if (r.fire) return; const g = T.rockGravity, left = Math.max(0, (-r.vy + Math.sqrt(Math.max(0, r.vy * r.vy + 2 * g * (300 - r.y)))) / g); spot('rock' + Math.round(r.goal), r.goal, 20, 1 - left / 1.15); });
   return list;
 }

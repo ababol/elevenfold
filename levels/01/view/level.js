@@ -1,5 +1,6 @@
 // What only level 1 has in its picture: the Wintering House with its three seasons, the glass dome round it, the port and the zeppelin at the end, and the opening shot.
 // core/view/view.js calls createLevel once and then these functions for every picture. A level leaves out what it doesn't need.
+import {sleeping, snowCaps} from './waking.js';
 import * as T from 'three';
 import {S, X, smooth} from './kit.js';
 import {shared} from './mat.js';
@@ -19,17 +20,52 @@ export function createLevel(o) {
   const SEASONS = ['', 'boss', 'boss-spring', 'boss-autumn'], golems = {}; let globe3 = null, end3 = null; // the boss has another body in each season (rules/globe.js)
   let golem = null, arm3 = null, stump = null;
   // Snow lies against the house while it sleeps, and slides down when it stands up.
-  let snow3 = null;
+  const snow = new T.MeshStandardMaterial({color: '#e6eff8', roughness: 1, envMapIntensity: 0.7});
+  const caps = snowCaps(scene, snow);
+  const snow3 = new T.Group(), bank = new T.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  for (const [dx, z, w, h, d] of [
+    [-6.6, 1.2, 3.2, 1.5, 2], [-3.4, 2.7, 3.6, .95, 1.5], [.6, 3, 3.4, .6, 1.4], [4, 2.6, 3.4, 1.05, 1.6],
+    [7, 1, 3, 1.7, 2.1], [-8.4, -1, 2.6, .8, 2], [9, -.6, 2.6, .9, 2]
+  ]) {
+    const q = new T.Mesh(bank, snow);
+    q.position.set(dx, -.05, z); q.scale.set(w, h, d); q.userData.h = h; q.userData.x = dx;
+    q.receiveShadow = true; snow3.add(q);
+  }
+  snow3.visible = false;
+  scene.add(snow3);
   function drifts(k, x) {
-    if (k <= 0) { if (snow3) snow3.visible = false; return; }
-    if (!snow3) { snow3 = new T.Group(); const m = new T.MeshStandardMaterial({color: '#e6eff8', roughness: 1, envMapIntensity: 0.7}), g = new T.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2); for (const [dx, z, w, h, d] of [[-6.6, 1.2, 3.2, 1.5, 2], [-3.4, 2.7, 3.6, 0.95, 1.5], [0.6, 3, 3.4, 0.6, 1.4], [4, 2.6, 3.4, 1.05, 1.6], [7, 1, 3, 1.7, 2.1], [-8.4, -1, 2.6, 0.8, 2], [9, -0.6, 2.6, 0.9, 2]]) { const q = new T.Mesh(g, m); q.position.set(dx, -0.05, z); q.scale.set(w, h, d); q.userData.h = h; q.receiveShadow = true; snow3.add(q); } scene.add(snow3); }
-    snow3.visible = true; snow3.position.set(x, 0, -1.2); for (const q of snow3.children) q.scale.y = Math.max(0.001, q.userData.h * smooth(0, 1, k));
+    snow3.visible = k > 0;
+    if (!snow3.visible) return;
+    snow3.position.set(x, 0, -1.2);
+    for (const q of snow3.children) {
+      const {x: dx, h} = q.userData;
+      q.scale.y = h * k;
+      q.position.x = dx * (1 + .58 * (1 - k));
+      q.position.y = -.05 + 1.18 * k * (1 - k);
+    }
   }
   function showBoss(dt) {
     const b = boss, near = seen(b.x, 60) && !(b.mode === 'fallen' && !b.crumble); const turn3 = turning() && globe.morph > 0 && globe.morph < 1, now3 = turn3 ? globe.to : season(), body = have(SEASONS[now3]) ? SEASONS[now3] : 'boss', made = name => golems[name] ||= (() => { const g = gatekeeper(name); scene.add(g.root); return g; })(); if (near && have(body)) golem = made(body);
-    if (!near) drifts(0); const old = turn3 && near && have(SEASONS[globe.from]) && SEASONS[globe.from] !== body ? made(SEASONS[globe.from]) : null; for (const k in golems) golems[k].root.visible = near && (golems[k] === golem || golems[k] === old);
-    if (near && golem) for (const g of old ? [old, golem] : [golem]) { g.lod(old ? 0 : Math.min(1, quality3.coarse)); const sh = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; g.root.position.set(X(b.x) + sh, b.fly * S, 0); behindRoad(g.behind.value); poseGate(g, {...bossMove, fists: b.fists, dip: b.dip, ridden: !!p.on?.boss, arm: b.arm || !!old, step: b.step, walking: b.slammed <= 0 && (b.mode === 'idle' || b.mode === 'roam'), closed: b.shut > 0 && !(b.open > 0) || !awake(), roar: b.mode === 'roar', time: now}, dt); g.flash.w = b.flash > 0 ? 0.5 : 0; const wakes = b.mode === 'roam' ? 1 : b.mode === 'roar' && b.phase === 1 ? b.t / b.full : 0; g.sleep.value.set(wakes, b.mode === 'roam' ? b.lit || 0 : 1); drifts(wakes, X(b.x)); if (wakes > 0) { const w = smooth(0, 1, wakes); g.root.position.y -= 1.75 * w; if (g.J.head) g.J.head.rotation.x += 0.42 * w; } }
-    if (b.mode !== 'fallen') changeBoss(old, golem, old ? globe.morph : 1); // the old body goes and the new one comes, piece by piece
+    caps.visible = false;
+    if (!near) drifts(0);
+    if (!near || body !== 'boss') golems.boss?.shutters(1, 1);
+    const old = turn3 && near && have(SEASONS[globe.from]) && SEASONS[globe.from] !== body ? made(SEASONS[globe.from]) : null; for (const k in golems) golems[k].root.visible = near && (golems[k] === golem || golems[k] === old);
+    const wake = near && golem && sleeping(b);
+    if (wake) changeBoss(null, golem, 1); // clear an interrupted season before folding the lids
+    if (near && golem) for (let i = old ? 0 : 1; i < 2; i++) {
+      const g = i ? golem : old;
+      g.lod(old ? 0 : Math.min(1, quality3.coarse));
+      const sh = !wake && (b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9) ? Math.sin(now * 60) * 0.1 : 0;
+      g.root.position.set(X(b.x) + sh, b.fly * S, 0);
+      behindRoad(g.behind.value);
+      poseGate(g, {...bossMove, wake, fists: b.fists, dip: b.dip, ridden: !!p.on?.boss, arm: b.arm || !!old, step: b.step,
+        walking: b.slammed <= 0 && b.mode === 'idle', closed: b.shut > 0 && !(b.open > 0) || !awake(), roar: b.mode === 'roar', time: now}, dt);
+      g.flash.w = b.flash > 0 ? 0.5 : 0;
+      g.sleep.value.set(wake ? 1 - smooth(.34, 1.05, wake.up) : 0, wake?.asleep ? wake.knocks * .21 * wake.remaining : 1);
+      if (wake) caps.draw(g, wake);
+      drifts(wake?.bank || 0, X(b.x));
+    }
+    if (!wake && b.mode !== 'fallen') changeBoss(old, golem, old ? globe.morph : 1); // the old body goes and the new one comes, piece by piece
     if (golem) { // what the fight did to it
       { const hurt = b.mode === 'fallen' ? 0 : old ? 0 : turning() && !(globe.morph > 0) ? 0.6 : 0.6 * Math.min(1, b.hits / TUNE.boss.hitsPerPhase); golem.hurt.value = o.fresh ? hurt : golem.hurt.value + (hurt - golem.hurt.value) * (1 - Math.exp(-dt * 5)); } // each new body begins whole
       if (!b.arm && !arm3 && golem === golems.boss) { arm3 = brokenArm(); scene.add(arm3.root); stump = new T.Group(); stump.add(flame(), flame(), halo('#ff7a30', 5)); stump.children[1].position.set(0.5, 0.6, -0.4); golem.root.add(stump); }
@@ -40,7 +76,7 @@ export function createLevel(o) {
   return {
     boss: showBoss,
     things(dt, now) { dome().update(dt, now, o.fresh); },
-    glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); }, // its open heart lights the road
+    glow(add) { if (boss.mode !== 'fallen' && awake() && !houseRising(boss) && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); }, // its open heart lights the road
     lit(one) { one(golem, 5, 9); for (const k in golems) if (golems[k] !== golem && golems[k].root.visible) one(golems[k], 5, 9); one(arm3, 2, 9); if (globe) for (const f of globe3?.figures || []) one(f, 0.8, 2); },
     eye: () => ({about: !turning() ? 0 : globe.to === 2 && !(globe.morph > 0) ? 1 : 0.42, tall: awake() ? [0, 0, 0.35, 1][season()] : 0}), // the whole dome while it grows
     // the port and the zeppelin (ending.js), made when the last part of the fight begins

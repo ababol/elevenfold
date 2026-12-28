@@ -98,7 +98,7 @@ export function silk(T,root,mark){
   scene.add(rig);rig.add(root)
   const tip=mark||root.getObjectByName('beakTip')
   const mask=color=>new T.MeshBasicMaterial({color,toneMapped:false,side:T.DoubleSide})
-  const body=mask(0),bill=mask(0) // the beak is as dark as the rest (Arnaud, 2026-12-24); red here would make it glow
+  const body=mask(0),bill=mask(0) // the beak is as dark as the rest (Arnaud, 2026-12-24), until it can be hurt: then draw({glow}) makes it red here, and it shines through the silk (Arnaud, 2026-12-28)
   scene.background=new T.Color(0xffffff)
   const eye=mask(0x0000ff)
   root.traverse(o=>{
@@ -198,7 +198,8 @@ export function silk(T,root,mark){
   })
   const hit=new T.Vector3()
   // at: where the middle of the griffin stands (world x), flip: -1 when it looks to the right, soft: how blurred, lamp: the middle of the light
-  function draw(renderer,{lamp=[0,5],scale=1.7,at=0,flip=1,soft=.5,holes=[]}={}){
+  function draw(renderer,{lamp=[0,5],scale=1.7,at=0,flip=1,soft=.5,holes=[],glow=0}={}){
+    bill.color.setRGB(glow,0,0)
     rig.scale.set(flip*scale,scale,scale)
     rig.position.set(at,0,0)
     cam.position.set(lamp[0],lamp[1]+.66,35)

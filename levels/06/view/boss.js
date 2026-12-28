@@ -2,6 +2,7 @@
 // The rules say where it is and what it does (boss.mode, boss.t, boss.deep, boss.open). Its front is +z before it is turned along the road; the origin is the middle of the head at the height of the road.
 import * as T from 'three';
 import {figure, M} from './models.js';
+import {makeNap} from './waking.js';
 import {flat} from './paper.js';
 import {spot} from './foes.js';
 import {split} from './parts.js';
@@ -18,9 +19,10 @@ function rope(f) {
 }
 const floats = a => { const b = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) b.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); return new T.BufferAttribute(b, 3).setUsage(T.DynamicDrawUsage); };
 export function catfish() { const raw = figure('whisker'); for (const m of raw.meshes) { const g = m.geometry = m.geometry.clone(); for (const k of ['position', 'normal']) g.setAttribute(k, floats(g.attributes[k])); } raw.lod = () => {}; // its own copy: the whiskers change shape
-  const f = flat(raw, raw.meshes.map(m => m.geometry)); f.bend = rope(f); f.life = {yaw: null, state: {}, pitch: 0, roll: 0, y: 0, motion: createWhiskerMotion(T, f.J, {depth: DOWN}), base: f.J.body.position.y}; return f; }
+  const f = flat(raw, raw.meshes.map(m => m.geometry)); f.bend = rope(f); f.life = {yaw: null, state: {}, pitch: 0, roll: 0, y: 0, motion: createWhiskerMotion(T, f.J, {depth: DOWN}), base: f.J.body.position.y}; f.nap = makeNap(f); return f; }
 export function poseCatfish(f, b, now, dt) {
   const o = f.life, d = min(dt, 0.1), J = f.J, name = b.mode; if (o.mode !== name) { o.mode = name; o.length = max(0.01, b.length || b.t); } else if (b.t > o.length) o.length = b.t;
+  if (f.nap(b, now)) return;
   const free = name === 'idle' || name === 'roam', s = Object.assign(o.state, b, {length: free ? undefined : o.length, t: free ? undefined : name === 'fallen' ? b.crumble : b.t}); if (name === 'fallen') s.length = 1.6;
   const m = o.motion?.update(d, s) || {}; f.bend(); o.y = m.y || 0; o.pitch = m.pitch || 0; o.roll = m.roll || 0;
   const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - 0.5); if (o.yaw === null) o.yaw = yaw; o.yaw += (yaw - o.yaw) * (1 - exp(-d * (b.deep > 0.8 ? 40 : 5))); f.root.rotation.set(0, o.yaw, 0);

@@ -29,7 +29,7 @@ const wayUp = (x, u) => { let y = LEVEL.climb?.(x) ?? standAt(x, u); for (const 
 // One of them on the way: to a place before the stairs, then up and into the light. LEVEL.marches(u, dt): true = the level has moved this one itself (level 1: aboard the zeppelin).
 function stepMarcher(u, dt) {
   const T = TROOPS[u.kind]; u.hurt = Math.max(0, u.hurt - dt); u.lift = Math.max(0, (u.lift || 0) - 190 * dt); u.hop = 0; if (bandHeard() && LEVEL.marches?.(u, dt)) return;
-  const place = Math.min(gate.foot - MARCH.wait, mate ? mate.x - 50 : 1e9) - u.back; if (u.x < gate.foot - 10) u.lined = true; const goes = gate.open && u.lined && bandHeard(); /* they let the musician play their first notes (band.js) */ walkMarch(u, goes ? gate.x : place, dt, goes && u.x > place - 60 ? MARCH.pace : Math.max(T.speed, MARCH.hurry), 1);
+  const place = Math.min(gate.foot - MARCH.wait, mate ? mate.x - (LEVEL.traitor && !bandHeard() ? 330 : 50) : 1e9) - u.back; if (u.x < gate.foot - 10) u.lined = true; const goes = gate.open && u.lined && bandHeard(); /* they let the musician play their first notes (band.js) */ walkMarch(u, goes ? gate.x : place, dt, goes && u.x > place - 60 ? MARCH.pace : Math.max(T.speed, MARCH.hurry), 1);
   if (!goes) return; const left = Math.abs(gate.x - u.x); u.light = clamp(1 - left / MARCH.light, 0, 1);
   if (left < 3) { march.through++; units.splice(units.indexOf(u), 1); burst(gate.x, u.y - 24, ['#fff', '#ffe9b0', '#bfe9ff'], 7, 80); if (near(gate.x)) tone(620 + march.through * 22, 900 + march.through * 30, 0.12, 'triangle', 0.025); }
 }

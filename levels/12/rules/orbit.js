@@ -59,7 +59,7 @@ function circle(a, dt) {
   if (p.catching > 0 && mine(a) && Math.hypot(a.x - p.x, a.y - p.y + 19) < TUNE.catchReach + K.catchReach + 6) { a.gone = true; p.arrows++; p.catching = 0; stats.caught++; sfx.caught(); burst(a.x, a.y, ['#e1faff', '#ffd766'], 10, 90); return; }
   const n = K.dmg * (a.round >= 1 ? 2 : 1);
   for (const m of [...mobs]) if (!m.dead && touches(m, a.x, a.y, 4) && now - (a.seen.get(m) ?? -9) > RING.again) { a.seen.set(m, now); damage(m, n, a.x - a.vx, true); burst(a.x, a.y, ['#e1faff', '#7ee7ff'], 6, 110); g.flash = 0.7; if (--a.left <= 0) { a.gone = true; burst(a.x, a.y, ['#fff', '#7ee7ff'], 10, 90); return; } }
-  if (boss.phase === 1 && boss.mode !== 'roam' && boss.mode !== 'fallen' && Math.hypot(a.x - boss.x, a.y - boss.y) < COMET.eye) { if (boss.shut <= 0) { a.gone = true; hitCore(a); return; } if (boss.taken >= TUNE.boss.perPass) { a.gone = true; sfx.block(); burst(a.x, a.y, ['#fff'], 6, 80); return; } } // just after the first hit the next arrow flies on, it is not lost
+  if (boss.phase === 1 && boss.mode !== 'roam' && boss.mode !== 'roar' && boss.mode !== 'fallen' && Math.hypot(a.x - boss.x, a.y - boss.y) < COMET.eye) { if (boss.shut <= 0) { a.gone = true; hitCore(a); return; } if (boss.taken >= TUNE.boss.perPass) { a.gone = true; sfx.block(); burst(a.x, a.y, ['#fff'], 6, 80); return; } } // just after the first hit the next arrow flies on, it is not lost
   if (g.shut || a.age > (g.boss ? RING.bossLasts : RING.lasts)) { a.mode = 'loose'; a.vx *= 0.15; a.vy = -60; a.free = true; }
 }
 
@@ -67,18 +67,26 @@ function circle(a, dt) {
 // A glass dragon without wings. It flies on a line (b.way) and its body follows the head's track (b.track, newest first). Glass throws every arrow back; only an arrow that circles in a ring, and meets the amber eye while the head crosses that ring, hurts it.
 // boss.x, boss.y: the head. The ring it is about to fly through lights up in amber first (ring.call).
 const GOLEM = {top: 30, half: 34, coreX: 0};
-const COMET = {eye: 25, body: 380, mid: BOWLS[1], y: 118, lair: 168}; // lair: how high it hangs asleep, in the beam of the Eye
+const COMET = {eye: 25, body: 380, mid: BOWLS[1], y: 118, lair: 168, perch: 115}; // lair is the original entry to flight. The sleeping loop sits above the rings.
+// The sleeping head hangs in front of the coil. The camera-side brow is
+// 45 cm above the resting head reference and 1.15 m in front of the head axis.
+LEVEL.wakeWide = 248;
+LEVEL.wakeAt = () => ({x: boss.x + 1, y: boss.y - 9, z: 1.65});
 function calmBoss(x = COMET.mid) {
-  boss = {x, y: COMET.lair, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, taken: 0, vx: -60, vy: 0, home: x, sweep: 0, track: [], way: null, ring: null, jaw: 0};
+  boss = {x, y: COMET.lair, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 0, turn: 0, shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, taken: 0, vx: -60, vy: 0, home: x, sweep: 0, track: [], way: null, ring: null, jaw: 0};
   for (let i = 0; i < 90; i++) { const a = i * 0.075; boss.track.push({x: x + Math.sin(a) * 210, y: COMET.lair + Math.sin(a * 2) * 34}); }
   boss.x = boss.track[0].x; waves = []; rocks = []; flames = []; gate = null; for (const g of rings) g.call = 0;
 }
+// A duel: it calls no monsters, and those that are left near it run away as it wakes (Arnaud, 2026-12-28: "no need to spawn small monster its a bit confusing").
+function duel() { for (const m of mobs) if (m.mode !== 'flee' && Math.abs(m.x - p.x) < 1300) { m.mode = 'flee'; m.t = 0; burst(m.x, middle(m), ['#fff', '#ffcb71'], 14, 110); } }
 function wakeBoss() {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 60, 'It has seen you!', '#ffcb71'); boss.mode = 'roar'; boss.t = 1.3; sfx.roar(); if (!calm) shake = 6;
+  if (boss.mode !== 'roam' || nextRift()) return; boss.mode = 'roar'; boss.t = 2.6;
+  boss.perchY = boss.y; boss.entryY = COMET.lair + 7 * Math.sin(boss.sweep * .7);
+  sfx.roar(); if (!calm) shake = 6;
 }
 function footholds() { return []; }
 function arrowMeetsBoss(a) {
-  const b = boss; if (b.mode === 'fallen' || a.age < 0.03 || Math.abs(a.x - b.x) > 460) return false;
+  const b = boss; if (b.mode === 'roar' || b.mode === 'fallen' || a.age < 0.03 || Math.abs(a.x - b.x) > 460) return false;
   const s = b.skin, h = s?.[0] || b; let hit = Math.hypot(a.x - h.x, a.y - h.y) < 24; // b.skin: where the picture shows the body, so nothing unseen stops an arrow
   for (let i = s ? 1 : 6, l = s || b.track, d = s ? 1 : 5; !hit && i < l.length; i += d) hit = Math.hypot(a.x - l[i].x, a.y - l[i].y) < 11; if (!hit) return false;
   sfx.block(); burst(a.x, a.y, ['#e1faff', '#ff9ec4', '#fff'], 6, 90); if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx *= -0.2; a.vy = -90; a.free = true; wakeBoss(); return true;
@@ -123,7 +131,7 @@ function bossFalls() {
   window.feel?.('fall'); const b = boss; for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.fell = 4.65; b.crumble = other.globe ? b.fell : 0; b.way = null; for (const g of rings) g.call = 0;
   // Keep the summit over the defeated head, in bridge coordinates.
   const x = other.far + clamp(b.x - other.far, BOWLS[0], 5920 - 150), steps = [...Array(6)].map(() => ({x: x + 9, y: 900, w: 1, h: 1})); // shared code asks for level 1's steps: here they lie deep under the bridge, the last one marks where nobody can go further
-  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: !b.crumble}; buildLand(); chestLoot({x: x - 150, y: 200, q: BEST}); dropCoins(x - 120, 130, 12);
+  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: !b.crumble}; buildLand(); // what it leaves behind: nerys.js
 }
 // Stars from its mouth, straight at you, one after the other: catch them, roll, or jump.
 function spit(i) { const b = boss, n = TUNE.boss.stars[b.phase - 1], a = Math.atan2(p.y - 20 - b.y, p.x - b.x) + (i - (n - 1) / 2) * 0.13; shots.push({x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, a, sting: true, star: true, own: true, strong: true, wall: 0}); if (near(b.x)) tone(900, 420, 0.12, 'triangle', 0.05); }
@@ -147,15 +155,27 @@ function lowPass() { // along the bridge, claws out: jump over the head or roll 
 }
 function stepBoss(dt) {
   const T = TUNE.boss, b = boss, i = b.phase - 1; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); if (b.mode !== 'roam' && b.mode !== 'fallen') trail();
-  if (b.mode === 'roam') { const up = Math.sin(b.sweep * 0.7) * 7 - (b.rise || 0); b.rise = (b.rise || 0) + up; b.y += up; for (const t of b.track) t.y += up; b.vx = -60; b.vy = 0; b.v = 60; return; } // asleep: it hangs curled in the air, rising and sinking a little. No pose of its own yet: Astra makes one, Arnaud sees it first
+  if (b.mode === 'roam') {
+    const up = COMET.perch + Math.sin(b.sweep * Math.PI / 2) * 7 - b.y;
+    b.y += up; for (const t of b.track) t.y += up;
+    b.vx = -60; b.vy = 0; b.v = 60; return;
+  }
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
   b.away = Math.abs(p.x - COMET.mid) > 780 ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Long Comet lost sight of you'); return calmBoss(); }
-  if ((b.call -= dt) <= 0) { b.call = T.calls[i]; for (let n = 0; n < 2 && mobs.filter(m => Math.abs(m.x - p.x) < 900).length < T.guards[i]; n++) { spawnMob(pick([['pup'], ['pup', 'midge'], ['pup', 'midge', 'rat']][i]), clamp(p.x + (n ? -380 : 380), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#7ee7ff'], 14, 110); } }
   const there = flyOn(dt);
-  if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.4; } }
+  if (b.mode === 'roar') {
+    // Restore the original flight elevation under the extended pose,
+    // before the view starts sampling the trail again at 1.44 seconds.
+    if (b.woke >= 1.3 && b.entryY != null) {
+      const dy = b.entryY - b.y;
+      for (const t of b.track) t.y += dy;
+      b.y = b.entryY; b.entryY = null;
+    }
+    if (b.t <= 0) { b.mode = 'idle'; b.t = 0.6; }
+  }
   else if (b.mode === 'idle') {
     if (there) { const d = Math.sign(p.x - b.x) || 1; setWay([[inland(b.x + d * 90), 100 + Math.random() * 30, 110], [inland(b.x + d * 20), 88, 90]]); }
     if (b.t <= 0) { b.turn++; // ring, attack, ring, attack; from the second part on two attacks between two chances to hurt it
