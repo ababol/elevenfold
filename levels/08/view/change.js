@@ -161,7 +161,7 @@ function blend(f,k) {
     q.j.position.lerp(q.p,1-k); q.j.scale.lerp(q.s,1-k);
   }
   const o=f.life;
-  o.yaw=mix(f.yaw0,o.yaw,k); f.root.rotation.y=o.yaw; f.root.scale.x=o.yaw>0 ? -1 : 1;
+  o.yaw=mix(f.yaw0,o.yaw,k); f.root.rotation.y=o.yaw; f.root.scale.set(o.yaw>0 ? -TALL : TALL,TALL,TALL);
   o.spin=mix(f.spin0,Math.round(f.spin0/(2*PI))*2*PI,k);
   f.rig.rotation.x=o.spin;
   f.rig.position.copy(pivot).applyEuler(f.rig.rotation).negate().add(pivot);
@@ -914,7 +914,7 @@ export function makeEnding(D,bare,life) {
     const yieldTo=ease(k,0,.19), nod=pulse(k,0,.15,.415);
     const close=ease(k,.265,.723), gather=ease(k,.24,.68);
     bare.root.position.set(X(b.x),0,-.5*ease(k,0,.39));
-    bare.root.scale.set(mirror,1,1);
+    { const size=mix(TALL,1,ease(k,.03,.36)); bare.root.scale.set(mirror*size,size,size); } // the bell is as large as it always was
     bare.root.rotation.y=yaw*(1-ease(k,.025,.365));
     bare.flash.w=b.flash>.12 ? .45 : 0;
 

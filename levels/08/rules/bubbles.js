@@ -59,5 +59,5 @@ function bubbleMob(m, dt) {
 // Landing on a bubble bursts it and throws her up, higher than her own jump. An arrow inside flies off as if it had been shot.
 function bubblePlayer() {
   if (p.vy < 60 || p.dodge > 0) return; const b = bubbles.find(b => b.age > 0.3 && Math.abs(p.x - b.x) < b.r + 5 && p.y > b.y - b.r - 5 && p.y < b.y - b.r * 0.2); if (!b) return;
-  popBubble(b, 'jump'); p.vy = -BUBBLE.bounce; p.bounce = true; p.jumps = 1 + K.jumps; p.airDodge = 1 + K.airDodges;
+  popBubble(b, 'jump'); p.vy = -BUBBLE.bounce; p.bounce = p.lofty = true; /* lofty: up from a bubble, until she stands again */ p.jumps = 1 + K.jumps; p.airDodge = 1 + K.airDodges;
 }
