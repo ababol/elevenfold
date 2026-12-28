@@ -8,10 +8,8 @@ import {createGroundSheet} from './groundsheet.js';
 import {bladeSheet, bunch, instances} from './blades.js';
 import {townLight, GLOWS, AREAS, AREA_GLSL, weigh, clears, inPassage, hill, moved, site} from './areas.js';
 
-// The trial should cost no download on phones or on an ordinary visit.
-// Keep the stock monster loader. A level exporting first takes over loading foes as well.
-const meadow = !PHONE && /^[a-d]$/.test(new URLSearchParams(location.search).get('meadow'))
-  ? await import('./meadow.js') : null;
+// Loaded here, because a level exporting `first` takes over loading its monsters as well.
+const meadow = PHONE || new URLSearchParams(location.search).get('meadow') === 'today' ? null : await import('./meadow.js');
 if (meadow) await meadow.loadMeadow();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };

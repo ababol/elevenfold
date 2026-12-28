@@ -1,12 +1,12 @@
 // Shared by all the tools here: opens a build and plays a scene of scenes.json, always with the same clock, random numbers and keys, so that two builds or two looks can be laid beside each other.
-// Every picture on the way is drawn (30 a second), because the field remembers what it has seen. MEADOW=a|b|c|d: the level with ?meadow=a; without it: today's level. PHONE=1: as a phone. CHROME=1: the real graphics card.
+// Every picture on the way is drawn (30 a second), because the field remembers what it has seen. MEADOW=today: with ?meadow=today, the short lawn; without it: the meadow. PHONE=1: as a phone, 844x390 points, 1266x585 in the picture. CHROME=1: the real graphics card.
 // A scene: id = a jump of the developer menu, x = where she stands (pixels, 20 to a metre), clock = another time of day, mobs = [kind, x] that come in, empty = nobody else about, pace = how fast she walks, keys = [second, key, seconds held], wait = the moment of the still picture, film = how long its film is.
 const path = require('path'), fs = require('fs'), {open} = require('../../tests/browser.js'), SCENES = JSON.parse(fs.readFileSync(path.join(__dirname, 'scenes.json'), 'utf8'));
-const LOOK = /^[a-d]$/.test(process.env.MEADOW || '') ? process.env.MEADOW : '';
+const LOOK = process.env.MEADOW === 'today' ? 'today' : '';
 exports.SCENES = SCENES; exports.names = s => s.split(',').filter(x => SCENES[x]);
 exports.start = async (dir, size) => {
-  const o = await open(path.resolve(dir), {size, before: LOOK ? `history.replaceState(null,'','/?meadow=${LOOK}')` : null});
-  await o.page.evaluate(() => { V.quality.set(0); const SPRINT = TUNE.sprintAfter;
+  const o = await open(path.resolve(dir), {size, before: (LOOK ? `history.replaceState(null,'','/?meadow=${LOOK}');` : '') + (process.env.PHONE ? `Object.defineProperty(window,'devicePixelRatio',{value:3});` : '') /* an iPhone's sharpness */ || null});
+  await o.page.evaluate(() => { V.quality.set(V.PHONE ? V.quality.most : 0) /* phones always play with their simplest picture */; const SPRINT = TUNE.sprintAfter;
     // begin(scene): the scene stands at its first moment. go(rate): on by one picture of 1/rate seconds.
     window.begin = async sc => { window.KEEP = 1; window.CLOCK = 1e6; seed(7); shake = 0; freeze = 0; window.S = {i: 0, t: 0, sc, down: new Map()}; if (sc.id === 'title') { menu.open('title'); V.draw3(.03, true); await new Promise(r => setTimeout(r, 400)); return; }
       menu.close(); state = 'ready'; reset(); state = 'play'; devJump(sc.id); if (sc.x !== undefined) { p.x = sc.x; p.y = standAt(p.x, p); cam = p.x - VIEW.w / 2; }

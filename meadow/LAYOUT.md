@@ -1,41 +1,37 @@
-# Garden atlas · final contract for a, b, c and d
-levels/01/tex/meadow-a.png etc. 2048 × 2048 RGBA, 4 columns × 4 rows.
-512 px square cells numbered left to right, then down from TOP LEFT, starting at 0.
-Paint within x=12..499, y=12..499 inclusive in each cell. Foot centre (256,499).
-UV covers those 488 px. Use the full height. Keep the 12 px gutters alpha zero.
-No ink across cell boundaries. Roots may spread across most of the width.
-Cards overlap freely in the world and are randomly mirrored. Nominal width × height in metres
-for the 488 px live area, before random variation and the LOOKS multipliers below.
+# Wild meadow atlas
 
-| cells | metres | contents |
+Rebuild from the repo root with `python3 meadow/make/meadow.py` using Pillow with WebP and NumPy.
+`levels/01/tex/meadow.webp` is a 2048 × 2048 sRGB image with straight alpha.
+Number the 512 px cells across from the top left, starting at zero.
+Cells 0–14 use a 488 px square from (12,12) through (499,499). The foot is centred at (256,499).
+Leave the 12 px gutters transparent. Cards may overlap in the world and can be mirrored.
+Each cell gets its own colour bleed before encoding. Keep WebP `exact=True` to retain it.
+
+| Cell | Base width × height in metres | Painted contents |
 |---|---|---|
-|0,1,2|1.10 × 1.00|three dense grass / leafy masses, fill bottom half, broken tops|
-|3|1.00 × 1.23|loose seed heads / plumes / airy foliage, several stems|
-|4,5,6,7|0.82 × 1.30|flowering stems, one species/colour per cell, one or a few stems|
-|8,9,10,11|1.05 × 1.58|tall back accents, match colour of cell directly above|
-|12,13|0.92 × 0.62|two low fringes, grass/leaves at bank and front, may have small flowers|
-|14|0.78 × 0.26|short mown tuft, full cell|
-|15|0.10 × 0.10 each|four flying bits in 256 px quadrants, top two petals, bottom two seeds|
+| 0–2 | 1.10 × 1.00 | Three arching tussocks |
+| 3 | 1.00 × 1.23 | Oats and quaking grass |
+| 4–6 | 0.82 × 1.30 | Poppies, ox-eyes, cornflowers |
+| 7 | 0.82 × 1.30 | Ripe foxtails |
+| 8–10 | 1.05 × 1.58 | Taller versions of 4–6 behind the road |
+| 11 | 1.05 × 1.58 | Tall foxtails and oats |
+| 12–13 | 0.92 × 0.62 | Fans of bank grass, one with an ox-eye |
+| 14 | variable | Low turf on the bank and at field ends |
+| 15 | 0.091–0.172 per piece | Two petals above two seeds, each centred in a 256 px quadrant |
 
-Centre each flying bit in its quadrant with 12 px clear all around. Paint natural sRGB
-albedo (mid-day local colour), model the petals, leaves, stems. Shader adds linear light,
-cast shade, a dark foot gradient, wave highlights and a rim. No baked cast shadows.
-Straight alpha, solid interiors, clean antialiased edges, no haze. Bleed nearest opaque
-RGB under transparent pixels at least 12 px including gutters, no white or black matte.
-Glow mask is procedural, no extra channel. Top 40% of 3 and 4..11, weighted by lightness
-and patch noise. Put luminous tips there. Blue/teal/violet emission only in the night garden.
+These sizes precede growth and variation. The bank and the last few scattered plants use their own scale.
+The shader trims empty sides on cells 3–10. Check the outer stems when repainting them.
+Light, shadows, rim highlights and root shade are applied in the game. Night glow uses tip height and pigment,
+with drifting patches of blue, teal and lavender and a stronger response to contact. No extra mask is needed.
 
-| LOOKS key | meaning |
+| Key in `look` | Order or meaning |
 |---|---|
-|height, density, tint, shade|each [meadow,forest,night garden], multipliers, tint is #rrggbb white neutral, shade is foot light fraction|
-|depth, fill|height and density factors each [back,road,front bank,low fringe]|
-|size, width|height and width factors each [mass,heads,flower,accent,fringe,mown]|
-|flowers, heads, accents|flower fraction of all main cards, head fraction of remaining grass, accent fraction of back flowers|
-|weights|four relative weights of flower colours 4..7, also 8..11|
-|group, drift, ribbon|colour grouping 0..1, patch length in metres, length/width ratio (higher for ribbons)|
-|clump|0..1, how strongly the flower share varies between patches|
-|wind|[strength,pace,wavelength in metres,bend factor at tips]|
-|rim, glow, touch|edge light, night emission and extra emission on contact, linear amounts|
-|flight|[count multiplier,petal fraction,scale multiplier]|
-
-A factor of 1 keeps nominal size. Road includes the near lip, bank is beyond it.
+| height, density, tint, shade | Meadow, forest, night garden. Tint is sRGB and shade is the foot light fraction. |
+| depth | Height factors for back, road, front and low fringe |
+| size, width | Tussocks, heads, flowers, back accents and fringe. Size has one extra cut height factor. |
+| flowers, heads, accents | Share of drifts, seed heads among grasses, tall accents among back drifts |
+| weights | Poppy, ox-eye, cornflower and ripe grass drifts |
+| drift, ribbon | Drift length in metres and length to width ratio |
+| wind | Strength, pace and wavelength in metres |
+| rim, glow, touch | Sunlit edge, night glow and extra light on contact |
+| flight | Number of pieces, petal fraction and size |
