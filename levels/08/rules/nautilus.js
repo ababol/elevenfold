@@ -82,9 +82,11 @@ function fightBubbles(dt) {
 }
 // Where the coming blow lands, for the red zone on the ground: exactly where it hurts. k: 0 at the first sign, 1 at the blow.
 const strikes = (from, to, warn) => { boss.zone = {a: Math.min(from, to), b: Math.max(from, to), k: 0, warn}; };
-function rollOver() { // the shell rolls past her: dodge through it, or be out of its way
-  const b = boss, k = clamp(1 - b.t / TUNE.boss.roll, 0, 1); if (p.dodge > 0 && Math.abs(p.x - b.x) < 96 * TALL) b.hitHer = true; // rolled into it in time: it is past her, she needn't time the far side too
-  if (!b.hitHer && Math.abs(p.x - b.x) < 56 * TALL && p.y > b.y - 150 * TALL && k > 0.08 && k < 0.94) b.hitHer = hurtPlayer(b.x);
+const OVER = 75; // px above the road: any double jump and a bubble bring her higher (up to 148), a plain jump (82) only for a moment
+function rollOver() { // the shell rolls past her: dodge through it, jump over it, or be out of its way
+  const b = boss, k = clamp(1 - b.t / TUNE.boss.roll, 0, 1), d = Math.abs(p.x - b.x), under = d < 56 * TALL;
+  if (p.dodge > 0 && d < 96 * TALL || under && p.y < b.y - OVER) b.hitHer = true; // rolled into it in time, or high up as it comes below her: it is past her. The shell is taller than any jump, so the height alone counts (Arnaud, 2026-12-28: "make it dodge if i am above a certain height")
+  if (!b.hitHer && d < 62 && k > 0.08 && k < 0.94) b.hitHer = hurtPlayer(b.x);
 }
 function onShell(dt) { const b = boss; b.onTop = p.on?.boss && p.y < b.y - NAUT.top + 4 ? b.onTop + dt : 0; if (b.onTop > TUNE.boss.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; } }
 function stepBoss(dt) {
