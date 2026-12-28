@@ -15,11 +15,15 @@ def palette(hexes):
 
 
 # Cool recesses, warm planes catching light from above.
-laurel = palette('19362f 245239 3d6745 57844d 89aa59 cad683')
-fern = palette('233f33 375736 517c42 7b9b4a a5bc62 d8d980')
-iris = palette('1a3530 22503f 306951 508961 7eaa64 b8c877')
-rose = palette('542943 843664 b04f7d d9769f f3a6b0 fdd3bc')
-apricot = palette('662d41 983d51 ca6c64 e6927e febf9a fce2bc')
+laurel = palette('112f29 1f4637 2c5e40 447846 75a053 b7cc78')
+fern = palette('18372c 2f5033 467039 709147 9eb758 ced67c')
+iris = palette('112c2a 1c4137 235845 34735a 689862 b1c175')
+rose = palette('792659 963467 b74c7d d66b98 eea5c7 ffe1ea')
+apricot = palette('8f3b54 ba5d66 dd887b f6ab91 ffd3aa fff0cd')
+blush = palette('753b66 a34c78 c879a0 e7a2c6 fccfda fff0e1')
+cream = palette('a05970 c78490 e5ada3 f7d0bc ffebce fff3dd')
+hosta = palette('102929 143735 1e4c49 316968 669584 aac994')
+geranium = palette('30285d 463988 645bc4 8986e6 aebaff e9e2ff')
 blue = palette('302454 4c468a 5c64aa 7690d5 9cc6ef d2e6f4')
 lilac = palette('302249 50467d 7567a3 9d90cb c5b8ee e9e4ff')
 
@@ -106,12 +110,66 @@ def fan(x, y, w, h, count, pal, level, slim=False):
               shade(pal,level*r(.74,1.08)), .06 if slim else 0)
 
 
+def hosta_leaf(a, b, width, curl, light):
+    # Sloping shoulders, folded midrib and long fluted veins.
+    c = shade(hosta,light)
+    # A short petiole lifts a heart-shaped blade, with pale veins fanning
+    # towards the upturned point. Let the two sides cup in opposite light.
+    stem = a*.59+b*.41
+    stalk(curve(a,a*.5+stem*.5,stem),8,c)
+    path = curve(stem,(stem+b)*.5+curl*.52,b)
+    edge = [(0,0),(-.13,.37),(-.05,.8),(.11,1),(.38,.96),
+            (.57,.80),(.72,.53),(.83,.27),(.92,.10),(1,0)]
+    normal = 1j*(b-stem)/abs(b-stem)
+    for sign in (-1,1):
+        previous = [path(i/9) for i in range(10)]
+        for stripe in range(1,6):
+            row = []
+            for j,(u,k) in enumerate(edge):
+                t = stripe*.2
+                d = j/9
+                row.append(path(d+(u-d)*t)+normal*width*sign*k*t)
+            for j in range(9):
+                aa,bb = previous[j:j+2]
+                cc,dd = row[j:j+2]
+                value = 1.33+.65*(sign>0)+1.18*sin(j*.36)+.11*stripe
+                fill(c(value),aa,bb,dd,cc)
+                fill(c(value+.82),aa,bb,dd*.24+bb*.76,cc*.24+aa*.76)
+                if stripe==5:
+                    fill(c(value+.58),cc,dd,dd*.77+bb*.23)
+            previous = row
+
+
+def daisy(pos, size):
+    c = shade(palette('624441 886448 bd9c72 e2cd98 f6e2b9 fff2d9'),1)
+    for i in range(10):
+        angle = i*pi/5
+        axis = complex(cos(angle),sin(angle))
+        tip = axis*size
+        p = local(pos,tip,c)
+        p(3.71+axis.real*.92,(-3,0),(-8,-16),(-5,-28),(3,-30),(7,-23),(5,-9))
+    p = local(pos,size,c)
+    p(.6,(-8,-4),(-4,-9),(6,-8),(10,-2),(7,7),(-1,10),(-9,6))
+    fill((213,158,73),pos+size*(-6-5j),pos+size*(2-8j),pos+size*(8-1j),
+         pos+size*(3+4j),pos+size*(-5+3j))
+
+
+def low_flowers(w,h):
+    # One low clump of cranesbill among the taller stands.
+    for j in range(3):
+        fan((.22+j*.28)*w,h+14,w*.29,h*r(.5,.8),6,laurel,.81)
+    for x,y,size in [(77,104,.94),(137,62,1.11),(206,94,1.03),(151,129,.89),(244,145,.76)]:
+        pos = complex(x,y)
+        stalk(curve(complex(w/2,h+9),pos+51j,pos),4,shade(laurel,.87))
+        bloom(pos,complex(size,r(-.36,.36)),shade(geranium,r(.87,1.09)),True)
+
+
 def foliage(n, w, h):
     # Break up the foot with a few draping leaves, keeping a solid core.
     if n == 3:
-        for x, y, bow in [(56,187,78),(327,135,-79),(123,48,127)]:
-            frond(complex(188,h+10), complex(x,y), complex(bow,-125 if y!=48 else -40),
-                  shade(fern if y==48 else laurel, r(.87,1.04)), 1.16)
+        for x, y, bow in [(56,230,94),(334,174,-90),(108,73,125)]:
+            frond(complex(188,h+10), complex(x,y), complex(bow,-208 if y!=73 else -130),
+                  shade(fern if y==73 else laurel, r(.87,1.04)), 1.16)
         fan(190,h+20,168,250,6,iris,.89)
         return
     if n == 14:
@@ -120,13 +178,15 @@ def foliage(n, w, h):
         return
     if n in (12,13):
         # Narrow feet on the slope, arching over the ochre bank.
-        fan(w*.49,h+12,.51*w,.83*h,9,laurel,.89,True)
         if n==12:
-            for j in (-1,1):
-                frond(complex(w*(.5+j*.1),h+26),complex(w*(.5+j*.31),h*(.2+.09*j)),
-                      complex(-52*j,-79),shade(fern,1.05),.79)
+            low_flowers(w,h)
         else:
-            fan(w*.41,h+25,.45*w,h+23,6,laurel,1.01)
+            fan(w*.49,h+12,.51*w,.83*h,9,laurel,.89,True)
+            fan(w*.41,h+25,.45*w,h+23,6,laurel,.94)
+            for x,y,size in [(218,105,.83),(271,61,.96),(301,104,.68)]:
+                pos = complex(x,y)
+                stalk(curve(182+275j,pos+85j,pos),4,shade(laurel,.89))
+                daisy(pos,size)
         for j in range(5):
             fan(w*(.19+.15*j),h+5,w*.22,h*r(.34,.7),5,
                 iris if j%2 else fern,.95,True)
@@ -135,22 +195,22 @@ def foliage(n, w, h):
         x = w*(.22+.27*i)
         fan(x,h+33,.24*w,h*r(.62,.85),7,iris,.68,True)
     if n == 1:
-        for x,y,bow in [(360,144,-55),(141,48,89),(72,207,12),(252,155,60)]:
-            frond(complex(205,h+27), complex(x,y), complex(bow,-117 if y>110 else -38),
-                  shade(fern if y<120 else laurel,.96),1.04)
+        for x,y,bow in [(364,194,-43),(114,55,77),(64,242,19)]:
+            frond(complex(205,h+27), complex(x,y), complex(bow,-176 if y>110 else -80),
+                  shade(fern if y<120 else laurel,.90),1.04)
+    elif n == 2:
+        fan(w*.51,h+26,.48*w,h+35,10,laurel,.95,True)
     else:
-        fan(w*r(.4,.6),h+26,.48*w,h+35,9 if n!=0 else 6,
-            iris if n==2 else laurel, 1.04, n==2)
+        for x,y,width,bow in [(87,115,74,60),(267,32,104,-55),(405,167,81,-52),
+                              (172,78,87,-41),(323,173,85,12),(44,207,54,23)]:
+            hosta_leaf(210+430j,complex(x,y),width,complex(bow,-100),r(.86,1.11))
     for j in (-1,1):
         fan(w*(.5+j*.22),h+23,w*.29,h*r(.49,.81),6,
             fern if n==2 else laurel,.87,n==0)
     fan(w*.5,h+35,.46*w,h*.56,7,iris,.78,n==2)
     if n==0:
-        state = rng.getstate()
-        for tip, bend, width, level in [(87,67,61,1),(253,64,74,.86),(360,-51,48,1.08)]:
-            blade(complex(222,h+15),complex(tip,h*r(.22,.45)),
-                  complex(bend,-78),width,shade(iris,level),.035)
-        rng.setstate(state)
+        hosta_leaf(227+417j,137+157j,87,28-68j,1.02)
+        hosta_leaf(211+417j,343+210j,74,-12-89j,.88)
     # A fringe of bent tips breaks up the contact line at the bank.
     for i in range(16):
         t = r(-.39,.39)
@@ -172,14 +232,16 @@ def bud(pos, axis, c):
 
 
 def bell(pos, axis, c, side):
-    # Foxglove lips flare down and out, with a bright edge around a dark throat.
+    # The cream skirt turns out from the tube, flecked with wine.
     f = local(pos,axis,c,side)
-    f(1.7,(0,0),(3,-7),(18,-10),(26,-5),(32,6),(40,15),(35,19),(21,19),(6,9))
-    f(3.2,(0,0),(4,-7),(17,-11),(25,-7),(32,4),(40,15),(27,9),(16,6),(9,2))
-    f(4.6,(4,-6),(18,-11),(25,-7),(32,4),(19,-4))
-    f(4.5,(15,14),(18,8),(26,6),(36,10),(41,15),(39,21),(32,21),(28,19),(23,21))
-    f(.65,(17,13),(22,9),(30,10),(36,15),(31,17),(25,16),(22,18))
-    f(5,(23,20),(31,17),(39,17),(35,23),(29,21),(25,23))
+    f(1.7,(0,0),(7,-6),(23,-4),(33,5),(38,21),(32,30),(18,27),(7,13))
+    f(3.1,(1,0),(6,-6),(19,-7),(29,-2),(36,9),(38,18),(21,15),(12,6))
+    f(4.5,(5,-4),(18,-8),(29,-3),(36,8),(25,4),(20,-1))
+    rim = local(pos,axis,shade(cream,1),side)
+    rim(4.05,(12,20),(16,16),(25,13),(36,18),(43,25),(37,31),(31,29),(25,33),(19,30))
+    f(1.84,(14,19),(21,14),(29,15),(34,21),(26,19),(18,23))
+    for x,y in [(22,24),(27,27),(31,23),(35,26)]:
+        f(.65,(x-1.6,y),(x,y-1.6),(x+2,y),(x,y+2))
 
 
 def bloom(pos, axis, c, mallow):
@@ -238,30 +300,61 @@ def spike(kind, a, b, s, lean, light):
     for j in range(4):
         pos = path(.02*j)
         bud(pos,complex(s*(.55+j*.14),j*s*(-1)**j*.15), c if j else leaf)
-    count = [11,14,7][kind]
+    count = [8,14,4][kind]
     for j in range(count):
         t = (j+.5)/count
-        pos = path(.08+.39*t+.009*sin(j*4.4))
+        pos = path(.067+.405*t+.009*sin(j*4.4))
         side = (-1)**j
-        scale = s*(.71+.46*t)*r(.89,1.09)
+        scale = s*(.71+.46*t)*r(.93,1.05)
         if kind==0:
-            # Half-turned bells crowd the inside of the arch.
-            scale *= 1.34 if side>0 else .96
-            angle = r(-.03,.43)+.13*sin(j*1.76)
-            bell(pos, complex(scale*cos(angle),side*scale*sin(angle)), c, side)
+            scale *= 1.29 if side>0 else 1.16
+            angle = r(-.19,.25)
+            bell(pos, complex(scale*cos(angle),side*scale*sin(angle)),
+                 shade(blush if j<2 else rose, light*r(.91,1.08)),side)
+        elif kind==2:
+            scale *= 1.48
+            pos += scale*side*r(17,23)
+            bloom(pos,scale*complex(1,r(-.36,.36)),shade(cream,light) if j==1 else c,True)
         else:
             pos += scale*side*r(8,16)
-            bloom(pos,scale*complex(1,r(-.38,.38)),c,kind==2)
+            bloom(pos,scale*complex(1,r(-.38,.38)),c,False)
+
+
+def young(kind, w, h):
+    # The first metre behind the path uses the near cards too. Reserve open
+    # towers for accents and use the colour patches to group their foliage.
+    fan(w*.5,h+20,w*.49,h*.46,9,laurel,.77,True)
+    if kind==0:
+        # Velvety folded leaves arranged around the next pink spire.
+        for x,y,turn in [(89,93,35),(265,166,-26),(151,40,44),(40,231,51),
+                         (292,274,-31),(203,142,-60),(100,181,4)]:
+            blade(167+537j,complex(x,y),complex(turn,-78),r(42,65),
+                  shade(laurel,r(.89,1.03)),.065)
+    elif kind==1:
+        for x,y,curl in [(65,177,106),(141,48,70),(269,159,-75)]:
+            frond(167+552j,complex(x,y),complex(curl,-175),shade(fern,r(.8,.92)),1.02)
+    elif kind==2:
+        for x,y,width,bow in [(246,119,-1,-64),(68,153,-1,50),(196,47,1,-45),
+                              (278,259,1,-40),(73,234,1,25),(151,187,1,59)]:
+            hosta_leaf(171+554j,complex(x,y),98+width*9,complex(bow,-85),r(.88,1.08))
+    else:
+        fan(w*.49,h+29,w*.5,h+23,12,iris,1.04,True)
+        fan(w*.42,h+12,w*.39,h*.85,8,laurel,.81,True)
+    fan(w*.5,h+17,w*.47,h*.51,7,iris,.74,True)
 
 
 def flowers(n, w, h):
     kind = n%4
+    if n<8:
+        young(kind,w,h)
+        return
     top = 88 if kind==3 else 27
-    if n>=8:
-        spike(kind,.51*w+1j*h,.21*w+1j*(top+[153,189,159,115][kind]),
-              .82,[-36,-34,-28,42][kind],.86)
-    spike(kind,.45*w+1j*h,w*(.67 if n>=8 else .48)+1j*top,
-          1.03 if n>=8 else .99,[-71 if n>=8 else -107,41,-38,37][kind],1)
+    if kind!=0:
+        spike(kind,.51*w+1j*h,.21*w+1j*(top+[0,189,159,115][kind]),
+              .82,[0,-34,-28,42][kind],.86)
+    else:
+        spike(0,.41*w+1j*h,.25*w+1j*174,.87,39,.94)
+    spike(kind,.51*w+1j*h,w*.66+1j*top,1.08,[-11,28,-27,34][kind],1)
     fan(.5*w,h+32,.48*w,h*r(.38,.57),8,iris if kind==3 else laurel,.91,kind!=2)
 
 
@@ -329,4 +422,7 @@ if __name__ == '__main__':
     atlas = Image.new('RGBA',(2048,2048))
     for n,(w,h) in enumerate(sizes):
         atlas.paste(bleed(tile(n,w,h)),(n%4*512,n//4*512))
-    atlas.save(Path(__file__).resolve().parents[2]/'levels/01/tex/meadow-d.png')
+    target = Path(__file__).resolve().parents[2]/'levels/01/tex/meadow-d.png'
+    staged = target.with_suffix('.next')
+    atlas.save(staged, format='PNG')
+    staged.replace(target)

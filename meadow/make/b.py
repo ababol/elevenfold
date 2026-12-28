@@ -27,7 +27,7 @@ def leaf(v):
 colours = [
     ((60,49,94), (134,125,179), (208,188,237)),
     ((87,47,72), (183,113,139), (236,185,158)),
-    ((42,53,92), (98,127,178), (177,198,227)),
+    ((37,66,92), (98,127,178), (177,198,227)),
     ((66,49,93), (139,117,180), (215,183,235)),
 ]
 palette = colours[0]
@@ -51,7 +51,7 @@ def fan(x,y,scale,tilt,v):
         length = (36-abs(i)*2.1)*scale*r(.83,1.14)
         blade(x,y,length*sin(a),-length*cos(a),5.8*scale, v*r(.67,1.25))
 
-def spike(x,top,lean,span,width,tone,lav=False):
+def spike(x,top,lean,span,width,tone,lav=False,bud=False):
     # Steep at the root and bending gently from the middle.
     h = W-top
     def axis(y):
@@ -80,25 +80,28 @@ def spike(x,top,lean,span,width,tone,lav=False):
         w = width*(.28+.72*sin(t*2.05))*r(.91,1.11)
         height = span/count*(.85 if lav else 1.06)
         value = tone*(.77-.34*t)+r(-.045,.045)
+        # The unopened end of a spike keeps its green sepals.
+        def petal(v):
+            return mix(bloom(v),leaf(.2+.71*v),max(0,1-t*3.7)) if bud else bloom(v)
         for side in (-1,1):
             level = r(-.35,.27)
             reach = r(.78,1.11)
             def p(u,v):
                 return a+u*w*reach*side-lean*1.35/h*height*v,b+height*(v+level)
             light = value+(.17 if side>0 else -.07)
-            paint([p(-.18,-.42),p(.77,-.65),p(1,-.17),p(.9,.22),p(.53,.57),p(.08,.52)],bloom(light-.17))
-            paint([p(.03,-.12),p(.23,-.76),p(.65,-.88),p(.95,-.57),p(1,-.17),p(.6,.11)],bloom(light))
-            paint([p(.21,-.31),p(.23,-.76),p(.65,-.88),p(.95,-.57),p(.53,-.57)],bloom(light+.23))
+            paint([p(-.18,-.42),p(.77,-.65),p(1,-.17),p(.9,.22),p(.53,.57),p(.08,.52)],petal(light-.17))
+            paint([p(.03,-.12),p(.23,-.76),p(.65,-.88),p(.95,-.57),p(1,-.17),p(.6,.11)],petal(light))
+            paint([p(.21,-.31),p(.23,-.76),p(.65,-.88),p(.95,-.57),p(.53,-.57)],petal(light+.23))
         if j==0:
             # Small winged bracts distinguish the lavender even in silhouette.
             if lav:
-                paint([p(-.52,0),p(-1.78,-1.47),p(-1.62,-2),p(-.24,-1.42),p(.32,-.18)],bloom(value+.09))
-                paint([p(.03,-.08),p(.3,-1.52),p(1.43,-2.16),p(1.22,-.91)],bloom(value+.25))
-            paint([p(-.52,0),p(-.46,-1.1),p(.12,-1.52),p(.74,-.99),p(.52,-.19)],bloom(value+.13))
-            paint([p(-.13,-.98),p(.12,-1.52),p(.74,-.99),p(.51,-.57)],bloom(value+.31))
+                paint([p(-.52,0),p(-1.78,-1.47),p(-1.62,-2),p(-.24,-1.42),p(.32,-.18)],petal(value+.09))
+                paint([p(.03,-.08),p(.3,-1.52),p(1.43,-2.16),p(1.22,-.91)],petal(value+.25))
+            paint([p(-.52,0),p(-.46,-1.1),p(.12,-1.52),p(.74,-.99),p(.52,-.19)],petal(value+.13))
+            paint([p(-.13,-.98),p(.12,-1.52),p(.74,-.99),p(.51,-.57)],petal(value+.31))
         if not lav and j%3!=1:
-            paint([p(-.45,-.11),p(-.24,-.58),p(.17,-.55),p(.5,-.18),p(.33,.31),p(0,.62),p(-.28,.29)],bloom(value+.07))
-            paint([p(-.4,-.17),p(-.24,-.58),p(.17,-.55),p(.41,-.22),p(.08,-.24),p(-.11,.02)],bloom(value+.38))
+            paint([p(-.45,-.11),p(-.24,-.58),p(.17,-.55),p(.5,-.18),p(.33,.31),p(0,.62),p(-.28,.29)],petal(value+.07))
+            paint([p(-.4,-.17),p(-.24,-.58),p(.17,-.55),p(.41,-.22),p(.08,-.24),p(-.11,.02)],petal(value+.38))
 
 def tuft(x,y,h,width,v,short=False):
     # Break the skyline with pairs of silver leaves above the cushion.
@@ -122,10 +125,22 @@ def tuft(x,y,h,width,v,short=False):
                   r(3.8,7.2), v*(.56+.61*t)*r(.74,1.18))
 
 def fringe(cell):
-    # Reeds touch the sloping bank in small groups. Leave space between the roots.
+    # Keep the new bank plants on their own seed so the mown lawn stays the same.
+    global palette
+    state = rng.getstate()
+    rng.seed(541+cell)
+    if cell==12:
+        palette = colours[0]
+        for x,y,lean in [(97,89,-47),(148,53,-19),(189,109,26)]:
+            spike(x,y,lean,87,14,.91,True)
+    else:
+        palette = colours[3]
+        spike(209,29,53,107,21,.85,False,True)
+    rng.setstate(state)
+    # Leave space between the roots where the bank slopes away.
     rr = Random(213+cell).uniform
     for j in range(4):
-        h = 305 if j==2 else rr(115,255)
+        h = 245 if j==2 else rr(142,222)
         x = 59+67*j+rr(-12,12)
         for k in range(6):
             angle = rr(-1,1)
@@ -138,10 +153,8 @@ def fringe(cell):
             if k%2:
                 side = -1 if angle<0 else 1
                 blade(a+dx*.5,b-length*.49,side*rr(13,40),-length*.33,rr(4,8),tone*.88)
-        if cell==13 and j in (1,2):
-            # A few blunt tips join the garden's existing rushes.
-            blade(x,322,22,-h,3.8,.86)
-            paint([(x+14,347-h),(x+18,319-h),(x+27,319-h),(x+26,345-h)],(177,154,107))
+        for k in range(4):
+            blade(x+rr(-8,8),323,rr(-51,51),-rr(123,193),rr(6,9),rr(.5,.82))
 
 def leaves(cell):
     short = cell == 14
@@ -161,6 +174,9 @@ def flowers(cell):
     palette = colours[cell%4]
     tall = cell>=8
     lavender = cell%4==0
+    if tall:
+        # The back rank takes a little sky colour, with open space around the spikes.
+        palette = tuple(mix(c,(175,190,209),.085) for c in palette)
     for k in range(3):
         tuft(67+91*k,325,r(126,182),r(27,39),r(.58,.8))
     # A couple of lower spikes gather round each tall one.
@@ -170,14 +186,20 @@ def flowers(cell):
         locations = [(53,49),(266,81),(132,22),(204,57)]
     else:
         locations = [(54,82),(258,44),(142,22)]
-    for x,y in locations:
+    for i,(x,y) in enumerate(locations):
         x += r(-13,13)
         top = y+(19 if lavender else 9)+r(-1,1) if y==22 else y+r(-9,33)
         lean = (x-160)*(.72 if lavender else .57)+r(-33,33)
+        if (cell,i) in ((4,1),(6,0),(7,1),(8,0),(9,3),(10,0),(11,2)):
+            lean += 38 if x>160 else -38
+            top += 14
+        bud = (cell,i) in ((4,2),(5,0),(7,1),(8,3),(9,2),(10,3),(11,1))
+        if i and y!=22:
+            top += 13*sin(cell*1.7+i)
         scale = (W-top)/W
         width = (r(20,25) if lavender else r(28,36))*scale
         span = (r(100,122) if lavender else r(117,151))*scale
-        spike(x,top,lean,span,width,r(.83,1.07),lavender)
+        spike(x,top,lean,span,width,r(.83,1.07),lavender,bud)
     for k in range(3):
         tuft(68+93*k,318,r(69,118),32,r(.56,.86))
 
@@ -203,18 +225,18 @@ def bits():
 def roots(cell):
     # Small irregular tufts break the straight edge where a clump meets the bank.
     rr = Random(31+cell).uniform
-    if cell<4:
+    if cell<14:
         # Spaces between roots matter where the rising soil cuts across a tussock.
         for x in range(0,320,13):
             x += rr(-4,4)
-            y = rr(165,229)
+            y = rr(165,229) if cell<4 else rr(204,264)
             tip = x+rr(-19,19)
             width = rr(3.1,6.6)
             paint([(x-width,322),(x-.64*width,246),(tip,y),
                    (x+.68*width,241),(x+width,322)], (0,0,0,0))
-        for i in range(22):
+        for i in range(22 if cell<4 else 12):
             blade(rr(29,291),322,rr(-52,52),-rr(61,131),rr(3,6),rr(.25,.55))
-    fringe = 87 if cell<4 else 40 if cell>=12 else 26
+    fringe = 87 if cell<4 or cell in (12,13) else 40
     base = []
     for x in range(-80,402,3):
         y = W-fringe*(.39+.22*sin(.077*x)+rr(-.23,.22))

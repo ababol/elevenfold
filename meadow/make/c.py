@@ -25,8 +25,8 @@ def strip(at,lo,hi,col,k=1,start=0,end=1,count=10):
 
 def ribbon(x,y,dx,h,w,fall,k,mown=False):
     # A bronze leaf folds along a long bow. Its tip falls back to the ground.
-    pal = rng.choice([('3f4a27','777339','d7944f'),('43372d','894b34','da784b'),
-                      ('364824','698431','b09f42'),('592d36','a34d3f','e2835e')])
+    pal = rng.choice([('3f4a27','827d39','c59f51'),('4c4a2c','91713d','cb9958'),
+                      ('364824','698431','b09f42'),('414426','7e723c','cbab64')])
     if mown:
         pal=('324827','628036','a5b84a')
     dx=min(469-x,max(19-x,dx))
@@ -38,65 +38,67 @@ def ribbon(x,y,dx,h,w,fall,k,mown=False):
     strip(at,.06,.36,pal[1],k,.47,.86)
     strip(at,-.45,-.08,pal[2],k,.34)
 
-def panicle(x,y,sign,h,b,w,k,rose):
-    # From the planted foot through the first bend and on into a soft hooked tip.
-    base = x-sign*43
+def plume(x,y,dx,h,w,colour,k=1):
+    # A straw continues into a thin bent spine. Tapered sprays
+    # split off it at different heights, leaving air between them.
+    root=x-dx*.42
     def stem(t,u):
-        return base+sign*43*t**2+u,506+(y-506)*t
-    strip(stem,-3,3,'98483a',k)
-    strip(stem,-2.8,-.25,'e59657',k,.25)
-    for i in range(3):
-        a,c=stem(.16*i,0)
-        ribbon(a,c,r(42,109)*(-1)**i,r(95,164),r(15,26),r(6,54),k)
-    if rose:
-        shadow,body,face,light='94475b','be6b77','da8f93','fabaa7'
-    else:
-        shadow,body,face,light='955444','bd7859','e39970','fcc189'
+        return root+(x-root)*t*t+u,506+(y-506)*t
+    strip(stem,-3.3,3.3,'908153',k)
+    strip(stem,-3,1.3,'d3bd85',k,.23)
+    shade,mid,lit,edge=[
+        ('805567','be8191','e2abb1','f7d8ac'),
+        ('88603d','bc8757','e0b782','f1d59d'),
+        ('786343','a89368','ccb17f','ecd199')][colour]
+    arc=min(.94,abs(dx)/210)
+    sign=1 if dx>0 else -1
     def at(t,u):
-        width=w*(.06+max(0,sin(pi*t))**.67)
-        a=t*1.35+.19
-        return (x+sign*(b*(.28*t+.72*t*t)+width*u*cos(a)),
-                y-h*t*(1.94-.94*t)+width*u*sin(a))
-    strip(at,-.69,.67,shadow,k)
-    strip(at,-.61,.26,body,k)
-    for j in range(12):
-        t=.78*j/11
+        s=sign*w*u
+        return (x+dx*t*(.26+.74*t)+s*(1-.83*arc*t),
+                y-h*t*(1+.97*arc*(1-t))+w*u*arc*t)
+    strip(at,-.14,.14,mid,k)
+    # Fluffy centre and longer, lighter wisps on the side catching the sun.
+    for i in range(7):
+        a,b=i*.12,i*.12+.245
+        width=.46*sin(pi*(a+.12))
+        patch([at(a,0),at(a+.1,-width),at(b,0),at(a+.1,width)],mid,k)
+    for i in range(12):
+        t=i*.068
         for side in (-1,1):
-            # Layer whole tapered tufts, each split into two or three locks.
-            end=min(1,t+r(.23,.36))
-            length=r(.66,.93)*side
-            mid=(end+t)/2
-            col=face if side<0 else body
-            tone=k*r(.91,1.04)*(.88+.25*t)
-            patch([at(t,-.12*side),at(mid,length*.68),at(end,length),
-                   at(mid,.25*length),at(t+.04,-.2*side)],col,tone)
-            for i in range(3):
-                top=min(1,end+r(-.06,.08))
-                u=length*r(.79,1.33)
-                patch([at(t,.22*length),at(top,u),at(mid,.67*length)],
-                      light if side<0 else face,tone)
-            if side<0:
-                patch([at(t,0),at(mid,-.34),at(end,-.53),at(mid,-.14)],face,tone*1.04)
-    patch([at(.6,.11),at(.91,-.45),at(1.055,-.84),at(.95,.12)],face,k)
-    patch([at(.81,-.44),at(1.055,-.84),at(.93,-.62)],light,k)
+            t0=t+r(-.027,.023)
+            end=min(1.04,t0+r(.18,.32))
+            reach=side*r(.67,1.39)*(.34+.68*sin(pi*(t0+.1)))
+            centre=.5*(t0+end)
+            tone=r(.87,1.07)*k
+            patch([at(t0,0),at(centre,reach*.58),at(end,reach),
+                   at(centre,reach*.23)],shade if side>0 else mid,tone)
+            for j in range(3):
+                tip=min(1.03,end+r(-.065,.063))
+                width=reach*(.54+j*.43)
+                patch([at(t0+.025,.02*side),at(centre,width*.49),
+                       at(tip,width),at(centre,width*.30)],
+                      (mid if side>0 else lit) if j!=2 else (lit if side>0 else edge),tone)
+    patch([at(.74,0),at(.91,-.22),at(1.025,0),at(.92,.13)],lit,k)
+
+def tuft(x,h,span,count,olive=False):
+    for i in range(count):
+        d=r(-1,1)
+        ribbon(x+r(-span*.47,span*.47),507,d*span,h*r(.61,1.09),
+               r(10,18),r(8,78),r(.75,1.06),mown=olive)
 
 def grass(n):
-    sign = -1 if n==1 else 1
-    for j in range(56):
-        x=r(55,431)
-        ribbon(x,517,sign*r(-74,138),r(244,424),r(17,35),r(15,89),r(.78,1.01))
-    for i in range(6):
-        x=56+i*58+r(-22,19)
-        y= [245,198,282,301,226,327][(i+n)%6]+r(-13,10)
-        panicle(x if sign>0 else 488-x,y,sign,r(126,168),r(57,127)*[1,.89,.56][n],
-                r(27,36)*[.95,1.06,1][n],r(.83,1.04),(i+n)%3!=0)
-    for j in range(55):
-        ribbon(r(29,459),514,sign*r(-102,119),r(124,239),r(21,32),r(7,81),r(.66,.93))
+    for i in range(5):
+        tuft(70+86*i,r(296,417),99,10)
+    # A few barely open buds break the lip of the leaves.
+    for i in range(3):
+        plume(112+i*120,[158,128,199][(n+i)%3],r(-64,65),111,r(8,14),2,.93)
+    for i in range(5):
+        tuft(72+i*86,r(173,303),112,8,True)
 
 def cosmos(x,y,R,kind):
-    deep,face,light=[('91314a','df5574','ff9c97'),('b64e43','f58b64','ffc485'),
-                     ('802149','c93d65','fb7696'),('ae4d57','ed8783','ffc7ac')][kind]
-    tilt=r(-.56,.54)
+    deep,face,light=[('81424f','c97982','e6acab'),('ad8556','ead39c','f8e6bf'),
+                     ('5e2230','943247','c5686d')][kind]
+    tilt=r(-.46,.44)
     squash=r(.45,.63)
     phase=r(0,pi)
     for i in sorted(range(8),key=lambda j:sin(phase+j*pi/4)):
@@ -118,22 +120,50 @@ def cosmos(x,y,R,kind):
     dot(x,y-R*.05,R*.2,R*.15,'db7a2c')
     dot(x-R*.04,y-R*.12,R*.147,R*.075,'ffcd64')
 
-def flowers(n):
-    for i in range(12):
-        ribbon(r(145,351),514,r(-145,145),r(133,266),r(15,27),r(8,50),r(.66,.96))
-    count=1 if n in (5,6,8,11) else 2
-    for i in range(count):
-        x=(238 if count==1 else 168+i*169)+r(-35,35)
-        y=[62,r(113,169)][i]
-        def stem(t,u):
-            return 241+(x-241)*t+u+(-1)**i*44*sin(pi*t),505+(y-505)*t
-        strip(stem,-4,4,'773634')
-        strip(stem,-4,-1,'d28953')
-        for side in (-1,1):
-            a,b=stem(r(.43,.69),0)
-            for j in range(3):
-                ribbon(a,b,side*(36+j*33),r(37,76),11,r(6,33),1.04)
-        cosmos(x,y,r(60,77)*(1-.19*i),n%4)
+def flower(x,y,radius,kind):
+    def stem(t,u):
+        return 226+(x-226)*t+u+28*sin(pi*t),505+(y-505)*t
+    strip(stem,-3.4,3.4,'716536')
+    strip(stem,-3,-.6,'b49857')
+    for side in (-1,1):
+        a,b=stem(r(.39,.61),0)
+        for j in range(3):
+            ribbon(a,b,side*(36+j*26),r(37,76),10,r(6,33),1.04)
+    cosmos(x,y,radius,kind)
+
+def spray(n):
+    # Use colour grouping for the grain as well as the flowers.
+    # A field of mixed pink and bronze on every card would read as one colour.
+    for j in range(3):
+        tuft(110+129*j,r(214,309),104,5)
+    if n==3:
+        plume(112,223,-71,143,15,2)
+        plume(163,235,84,132,21,2)
+        plume(371,281,55,115,10,2)
+        flower(304,59,61,0)
+        return
+    palette=n%2
+    if n==4:
+        plume(122,238,-73,155,15,palette)
+        plume(187,258,174,226,30,palette)
+        plume(327,294,91,146,17,palette,.95)
+    elif n==5:
+        plume(119,265,-63,150,18,palette)
+        plume(282,239,102,181,25,palette)
+        flower(176,65,58,2)
+    elif n in (6,7):
+        plume(135,251,-78,154,16,palette)
+        plume(158,320,45,139,11,palette,.88)
+        plume(216,260,173,221,29,palette)
+        plume(376,281,63,141,12,palette,.9)
+    else:
+        plume(94,276,-55,142,15,palette,.94)
+        plume(163,256,172,213,28,palette)
+        plume(336,285,103,145,13,palette,.94)
+        if n==11:
+            flower(121,87,52,1)
+            flower(300,62,55,0)
+            flower(383,159,48,1)
 
 def paint(n):
     if n in (12,13):
@@ -144,28 +174,24 @@ def paint(n):
             for i in range(11):
                 dx=(i-5)*17+r(-20,17)
                 h=crown-r(0,125)-abs(dx)*.58
-                ribbon(x+r(-44,44),505,dx,h*1.14,r(12,21),r(4,63),r(.86,1.08),mown=i%4!=0)
+                ribbon(x+r(-44,44),505,dx,h*1.14,r(12,21),r(4,63),r(.86,1.08),mown=True)
         if n==12:
-            panicle(170,228,1,206,173,27,.91,False)
+            plume(198,176,132,147,15,2,.92)
     elif n<3:
         grass(n)
-    elif n==3:
-        for x,y,h,b,w,rose in [(69,301,145,67,33,0),(158,231,211,91,41,1),
-                               (307,246,165,137,38,0),(201,327,154,136,35,1)]:
-            panicle(x,y,1,h,b,w,1,rose)
     elif n<12:
-        flowers(n)
+        spray(n)
     elif n==14:
         for i in range(82):
             ribbon(r(22,466),524,r(-63,74),r(161,530),r(16,28),r(23,69),r(.69,.94),mown=True)
     else:
-        for x,col in [(128,'e95e77'),(384,'f09565')]:
+        for x,col in [(128,'c77984'),(384,'efd697')]:
             patch([(x-65,56),(x-22,40),(x-4,56),(x+31,34),(x+79,55),
                    (x+92,113),(x+48,152),(x-29,211),(x-78,128)],col)
             patch([(x-65,56),(x-33,104),(x-29,211),(x-78,128)],col,.75)
         for x in (128,384):
-            patch([(x-81,463),(x-42,343),(x+86,313),(x-8,367)],'ffad7f')
-            patch([(x-81,463),(x+29,383),(x+77,357),(x-32,439)],'d9675d')
+            patch([(x-81,463),(x-42,343),(x+86,313),(x-8,367)],'ecd29d')
+            patch([(x-81,463),(x+29,383),(x+77,357),(x-32,439)],'c39777')
     if n!=15:
         # Break the soil line into small rooted tufts. The bank shows some of the feet.
         fringe=Random(139+n)
