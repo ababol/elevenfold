@@ -7,6 +7,7 @@ import * as lion from './wyrm.js';
 import * as coil from './eclipse.js';
 import {dragon,poseDragon,skin3} from './dragon.js';
 import {createSpine,createTells} from './dragon-tells.js';
+import {createHeart} from './heart.js';
 import {morning} from './areas.js';
 const {sin,cos,PI,max,min,abs} = Math;
 const v=new T.Vector3(), q=new T.Quaternion(), gold=new T.Color('#ff9d32'), ice=new T.Color('#5fd0ff');
@@ -591,6 +592,7 @@ function bindMoon(){
 }
 
 function moonStair(E,scene,halo,behind,seen){
+  const heart=createHeart(scene), from=new T.Vector4();
   const {ring,steps,pier}=bindMoon(), F=figure('way-out'), root=F.root;
   for(const a of [...ring,...steps,pier]) a.bone=F.J[a.name];
   for(const m of F.meshes)m.material.defines={...m.material.defines,STRAIGHT:1};
@@ -730,13 +732,18 @@ function moonStair(E,scene,halo,behind,seen){
     }
     E.body.root.visible=k<.924;
   }
-  function roll(k){
-    const path=e(.399,.888,k), a=path*1.29;
-    v.set(2.34*sin(a)-1.11,4.89+1.89*cos(a),.9-1.36*path).add(origin);
-    v.lerp(pivot.copy(light.position).add(origin),e(.742,.941,k));
+  function roll(k,t){
+    v.set(-1.11,6.78,.9).add(origin);
     pivot.copy(sun);pivot.x+=origin.x;
     v.lerp(pivot,1-e(.059,.409,k));
     v.y+=.57*hump(.072,.203,.389,k);
+    // Stay in the stair's moving frame through the last lap. The rim
+    // in eclipse-head has radius .664 before the sun bone scales it.
+    if(t>=1.75){
+      from.set(v.x,v.y,v.z,.664*mix(J.sun.userData.struck.s.x,1.16,e(.11,.506,k)));
+      J.sun.scale.setScalar(.0001);
+      return;
+    }
     J.sun.position.copy(v).sub(H.position).applyQuaternion(q.copy(H.quaternion).invert()).divide(H.scale);
     J.sun.scale.setScalar(max(.0001,mix(J.sun.userData.struck.s.x,1.16,e(.11,.506,k))*(1-e(.865,.983,k))/H.scale.x));
     E.head.hot.value=-e(.768,.917,k);
@@ -747,6 +754,8 @@ function moonStair(E,scene,halo,behind,seen){
       restore(E);E.root.visible=E.shed.root.visible=false;E.owner=null;owner=null;silver.value=0;
       E.head.hot.value=0;
     }
+    const t=on&&mate?mate.age:-1, x=on&&mate?(mate.from?.x??mate.x):0;
+    if(t<1.75)heart.draw(-1);
     if(!on){root.visible=false;morning.k=0;return false;}
     const k=gate.open?1:fallTime();
     morning.k=e(.682,1,k);
@@ -755,6 +764,7 @@ function moonStair(E,scene,halo,behind,seen){
     light.visible=k>.803;
     light.scale.setScalar(.01+9*e(.803,.977,k)+1.2*hump(.843,.928,1,k));
     if(gate.open){
+      if(t>=1.75)heart.draw(t,X(x),Y(floorAt(x)),-.35,from.set(origin.x-1.11,origin.y+6.78,.9,.77));
       E.root.visible=false;window.BODY=null;
       if(complete)return true;
       complete=true;
@@ -768,7 +778,8 @@ function moonStair(E,scene,halo,behind,seen){
     restore(E);surface(E,b,behind,E.damage*(1-e(.02,.3,k)));
     for(const f of E.parts)f.reveal.value=f.initialReveal*(1-e(.03,.257,k));
     E.shed.root.visible=false;window.BODY=E;silver.value=k;
-    bow(k);stairs(k);roll(k);
+    bow(k);stairs(k);roll(k,t);
+    if(t>=1.75)heart.draw(t,X(x),Y(floorAt(x)),-.35,from);
     return true;
   };
 }

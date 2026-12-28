@@ -15,9 +15,9 @@ export function windPose(t, b, key, wings, legs) {
   const shake = ease(t,-.8,-.4)*ease(t,-.25,-.36)*sin(t*47);
   const hit = ease(t,-.094,0), rest = ease(t,.024,.172);
   key.fill(0);
-  key[0] = mix(.34+.12*fill,-.47+.26*rest,hit);
+  key[0] = mix(.34+.12*fill,-.55+.34*rest,hit);
   key[1] = mix(-.31,.04-.075*rest,hit);
-  key[3] = mix(-.42,.22,hit)*(1-rest);
+  key[3] = mix(-.42,.32,hit)*(1-rest);
   key[5] = mix(-.13-.1*fill,.03,hit);
   key[7] = mix(.04,.51+.33*rest,hit);
   key[8] = mix(-.13,-.11,hit);
@@ -26,31 +26,32 @@ export function windPose(t, b, key, wings, legs) {
   key[11] = .08+.13*fill*(1-hit);
   key[12] = rest;
   key[13] = b.headY ?? 2.8;
-  key[15] = .26;
+  key[15] = .26+.32*hit*(1-rest);
   key[17] = -.56;
   key[18] = -.75;
-  key[23] = b.face*(1-2*hit);
+  // Keep the near wrist clear of the page-turn bank during the stroke.
+  key[23] = b.face;
   for (const l of legs) {
     key[l.i+2] = l.front ? .31-.56*hit : -.25;
     if (l.front) {
-      key[l.i] = -.29*ease(t,-.015,.082)*(1-rest);
+      key[l.i] = -.45*ease(t,-.015,.082)*(1-rest);
       key[l.i+1] = .16*(1-hit);
     }
   }
   for (const w of wings) {
     const i = w.b, near = w.s === -b.face;
-    const beat = ease(t,-.084,0), rebound = ease(t,.04,.176);
+    const beat = ease(t,-.084,0), rebound = ease(t,.045,.18);
     const snap = t > 0 ? sin(34*t)*Math.exp(-12*t) : 0;
-    key[i] = mix(near ? 1.32 : 1.49, .43+.28*rebound, beat);
-    key[i+1] = mix(near ? -.15 : .54,-1.23+1.54*rebound,beat);
-    key[i+2] = mix((near ? .86 : 1.035)+.1*fill+.021*shake,.23-.13*rebound,hit);
-    key[i+3] = mix(near ? -.15 : .05,-.18,beat);
-    key[i+4] = mix(-.1,-.53-.47*snap+.6*rebound,ease(t,-.06,.017));
+    key[i] = mix(near ? 1.32 : 1.49, near ? 1.22-.30*rebound : 1.39-.3*rebound, beat);
+    key[i+1] = mix(near ? -.15 : .54,near ? -1.6+2.05*rebound : .63-.22*rebound,beat);
+    key[i+2] = mix((near ? .86 : 1.035)+.1*fill+.021*shake,near ? 1.53-1.64*rebound : 2.29-2.04*rebound,hit);
+    key[i+3] = mix(near ? -.15 : .05,near ? -.63+.35*rebound : -.48+.2*rebound,beat);
+    key[i+4] = mix(-.1,(near ? 1.51-1.52*rebound : .2-.21*rebound)-.08*snap,ease(t,-.083,0));
     key[i+8] = -.23;
     for (let j=0;j<7;j++) {
       const a = i+10+j*3;
       key[a] = .04*shake+.21*snap;
-      key[a+1] = (.11-.03*j)*(1-hit)-.41*snap;
+      key[a+1] = (.11-.03*j)*(1-hit)-.04*snap;
     }
   }
 }
@@ -73,9 +74,9 @@ export function silkWind(b,g) {
 // A single stream of triangle strips for the silk, its gold selvedge,
 // scraps and motes. Reserve all storage before the scene is warmed.
 const ivory = new T.Color('#fffbdf'), gold = new T.Color('#ffb344');
-const sky = new T.Color('#a5faff'), shade = new T.Color('#3477a6');
+const sky = new T.Color('#a5faff');
 function stream(root) {
-  const geo = new T.BufferGeometry(), count = 4096;
+  const geo = new T.BufferGeometry(), count = 1024;
   const pos = new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage);
   const rgba = new T.BufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
   const ix = new T.BufferAttribute(new Uint16Array(count*3),1).setUsage(T.DynamicDrawUsage);
@@ -112,44 +113,31 @@ function stream(root) {
   return {pair,finish};
 }
 
-// A sheet rolls over the top towards +X. Its near cut end winds into a
-// spiral. Keep the opaque part over the 22 by 20 px contact patch.
-function scroll(pair,run,left) {
-  const grow = ease(run,0,1), fray = ease(left,3,0);
-  const height = 1.16 + .04*sin(run*3);
-  const turn = run*1.95, depth = 1.48*(.36+.64*grow);
-  for (let j=0;j<20;j++) {
-    const z = j/10-1, rim = j===19 || j===0;
-    const lace = sin(z*10+turn);
-    const alpha = (rim ? .79 : .45)*(1-fray*.86);
-    for (let i=0;i<=28;i++) {
-      const u=i/28, a=PI*(1.02-1.56*u)+.14*lace;
-      const r=.55+.05*sin(3*a+turn+z*2);
-      const x=r*cos(a), y=height*(.51+.48*sin(a));
-      const lit = .5+.5*cos(3*a+turn-z*2);
-      pair(i===0,x,y+fray*.28,z*depth,0,0,depth*.102,
-        rim ? gold : lit>.73 ? ivory : u>.55 ? sky : shade,
-        alpha*ease(u,0,.32)*(.44+.56*lit));
-    }
-  }
-  for (let k=0;k<3;k++) {
-    for(let i=0;i<=56;i++) {
-      const u=i/56, a=PI*(1.03-2.85*u)-.18*sin(turn);
-      const r=.64-.54*u*u-.055*k+.033*sin(2*a+turn);
-      const width=(k===0?.092:.125)*(1-u*.77);
-      const x=r*cos(a), y=.59+r*sin(a);
-      pair(!i,x,y+fray*.28,depth,-width*cos(a),-width*sin(a),0,
-        k===0 ? gold : k===1 ? ivory : sky,(1-.64*fray)*ease(u,0,.22));
-    }
-  }
-  // Trailing threads skim the carpet and vanish where the beat started.
-  for(let j=0;j<7;j++) {
-    const reach=min(run+1,4.5+3*rnd(j));
-    for(let i=0;i<=24;i++) {
-      const u=i/24, a=turn*.6+6*u+j, x=-.23-u*reach;
-      const y=.18+.074*cos(a)+(.67*rnd(j,9)+.17*sin(a))*(1-u)**5;
-      pair(!i,x,y,1.3*cos(j),0,(.052+.085*(1-u)**5)*(1-u),0,
-        j%3===0 ? gold : sky,.48*(1-u)*(1-fray));
+// The front is at local X=0. Three streamlines climb from the carpet,
+// flatten at the crest and spill forward. The lower edge stays open.
+function breaker(pair,run,left,origin=0,birth=1) {
+  const grow=ease(run,0,1), fray=ease(left,3,0);
+  const reach=2.1+1.32*grow;
+  const lift=.27*fray, fade=1-.78*fray;
+  const crest=1+.026*sin(2.4*run);
+  for (let j=2;j>=0;j--) {
+    const z=.26+j*.06, height=crest*(1-.238*j);
+    const length=reach-.13*j;
+    for (let i=0;i<=48;i++) {
+      const u=min(1,i/32), lip=max(0,(i-32)/16), v=1-lip;
+      const phase=11*u+4*lip-2.85*run-.43*j;
+      const swell=.5+.5*cos(phase);
+      // A low accelerating back joins a forward-breaking cubic. Its
+      // highest point is over w.x and the tip stops inside the front edge.
+      const x=-(length-.56)*(1-u)-.56*v*v*v+.016*v*v*lip
+        +2.015*v*lip*lip+.48*lip**3-.12*j*lip;
+      const y=.055+lift+height*(.84*u**2.5+.09*u*(1-u)*sin(phase)
+        +lip*(1.68-2.66*lip+.52*lip*lip));
+      const strength=fade*(.58+.42*swell)*ease(u,0,.42);
+      const width=(.066+.107*u+.08*swell)*u*(1+.36*lip)*(1-lip**4);
+      const c=j===0 && lip>.19 ? gold : j===1 ? sky : ivory;
+      pair(!i,origin+x,y*birth,z,-width*lip,-width*(1-lip)*birth,0,
+        c,strength*birth,c,strength*.85*birth);
     }
   }
 }
@@ -163,7 +151,7 @@ export function makeWind(scene,W) {
   root.add(feather);
   root.visible = false;
   scene.add(root);
-  function scrap(i,x,y,z,a,size,alpha) {
+  function scrap(i,x,y,z,a,size,alpha,edge=gold) {
     if (i%5===0 && feather.count<12) {
       pose.position.set(x,y,z);
       pose.rotation.set(.36*sin(a),a*.42,a+1.57);
@@ -177,7 +165,7 @@ export function makeWind(scene,W) {
       const u=j/4-.5, v=tilt+.17*sin(j*1.2+a);
       pair(!j,x+dx*u-dy*v,y+dy*u+dx*v,z+size*u,
         dy*tilt*2,-dx*tilt*2,size*.31,
-        j%2 ? ivory : i%2 ? gold : sky,alpha);
+        j%2 ? ivory : i%2 ? edge : sky,alpha);
     }
   }
   function gather(t) {
@@ -196,22 +184,6 @@ export function makeWind(scene,W) {
       }
     }
   }
-  // Sweeping pinions leave a fan of silk-thin wakes which converge
-  // on the rolling edge. In the warning the origin is still the breast.
-  function stroke(t,offset) {
-    if(t<-.073 || t>.18) return;
-    const sweep=ease(t,-.073,.012), fade=ease(t,.18,.018);
-    for(let j=0;j<8;j++) {
-      for(let i=0;i<=16;i++) {
-        const u=i/16, k=u*sweep, spread=.28*j;
-        const x=3.12-(3.5+spread)*(1-k)**1.55;
-        const y=.32+.098*j+(3.4+.12*j)*(1-k)**2*fade;
-        const a=sin(PI*u)*fade*sweep;
-        pair(!i,x-offset,y,1.15+.16*j,0,(.07+.11*u)*a,0,
-          j%3===0 ? gold : ivory,.84*a);
-      }
-    }
-  }
   function blow(w) {
     const run=X(abs(w.x-w.from)-60);
     let left=X(w.reach-60)-run;
@@ -220,26 +192,19 @@ export function makeWind(scene,W) {
       if(wall.hp>0 && wall.x<w.x) left=min(left,X(w.x-wall.x-24));
     }
     const breakUp=ease(left,3,0);
-    stroke(run/13.25,3+run);
-    scroll(pair,run,left);
-    // Shed the upper layers first. Loose leaves slow, rise, then drop
-    // behind the lip, which stays visible until the last live frame.
-    for(let i=0;i<38;i++) {
-      const u=(rnd(i,4)+run*.22)%1, a=7*i-run*2.15;
-      const r=.36+.31*rnd(i);
-      const x=r*cos(a)-u*u*(i<15 ? 2 : 5)-breakUp*u*2;
-      const y=max(.08,.58+r*sin(a)+breakUp*(1.3*sin(PI*breakUp)-.49));
-      const z=1.68-3*rnd(i,7), alpha=ease(u,1,.5)*ease(u,0,.12)*(1-breakUp);
-      if (i<15) scrap(i,x,y,z,a,.2+.24*rnd(i,6),alpha);
-      else {
-        pair(true,x,y,z,0,.1,0,gold,alpha);
-        pair(false,x-.32,y+.05*sin(a),z,0,.03,0,ivory,0);
-      }
+    breaker(pair,run,left);
+    // Each scrap crosses the lip once, stalls and falls into the wake.
+    for(let i=0;i<7;i++) {
+      const u=(rnd(i,4)+run*.26)%1;
+      const x=.21-3.15*u*u;
+      const y=.9+.71*sin(PI*u)-.8*u;
+      const z=1.12-2*rnd(i,7), alpha=ease(u,1,.54)*ease(u,0,.15)*(1-breakUp);
+      scrap(i,x,y+.22*rnd(i)*sin(PI*u),z,.46*sin(i+6*u)-u,.26+.15*rnd(i,6),alpha,sky);
     }
     if (breakUp>0) for(let j=0;j<12;j++) {
       const t=ease(left,3-rnd(j),0), a=rnd(j,9)*6;
       scrap(j,-t*(1+3*rnd(j,1)),.51*(1-t)+sin(PI*t)*(1.2+rnd(j,5)),
-        1.1*cos(a),a+5*t,.28+.37*rnd(j,2),sin(PI*t)**.5);
+        1.1*cos(a),a+5*t,.28+.37*rnd(j,2),sin(PI*t)**.5,sky);
     }
     // The amber tongues in the hall lamps flatten briefly downwind.
     for (let i=0;i<W.lamps.length;i++) {
@@ -260,7 +225,7 @@ export function makeWind(scene,W) {
       if(u<=0 || u>=1) continue;
       const h=sin(PI*u);
       scrap(j,-gap+3*u+.8*cos(j),.13+h*(.62+1.21*rnd(j,4)),1.6,
-        j+u*7,.28+.16*rnd(j),h);
+        j+u*7,.28+.16*rnd(j),h,sky);
     }
   }
   return function wind(b,w) {
@@ -272,7 +237,8 @@ export function makeWind(scene,W) {
     if (w) blow(w);
     else {
       gather(TUNE.boss.gustWarn-b.t);
-      stroke(-b.t,0);
+      // Compress the first fold against the road as the palms land.
+      if (b.t<.033) breaker(pair,0,3,3,ease(b.t,.033,0));
     }
     feather.visible = feather.count>0;
     feather.instanceMatrix.needsUpdate = true;

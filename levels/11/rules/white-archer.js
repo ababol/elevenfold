@@ -131,7 +131,7 @@ const offHer = () => each(() => { if (p.on?.boss) throwOff(); });
 bossFalls = () => { // the gate threshold stays on the ride at her feet
   window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = boss.long = 4.65; shed(); shots = [];
   const x = clamp(boss.x, HOME[0], WORLD.max - 110);
-  gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 210, y: 190, q: BEST}); dropCoins(x - 190, 130, 12);
+  gate = {x: x + 48 /* the middle of the doorway: the open door leaf stands left of it, and hid whoever left there */, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 210, y: 190, q: BEST}); dropCoins(x - 190, 130, 12);
 };
 function loose() { // her big red arrow
   const b = boss, T = TUNE.boss, o = bowAt(), v = T.shot, a = b.aim; shots.push({x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, big: true, own: true, wall: 0}); /* she never harms the city (Arnaud, 2026-12-25) */ if (!calm) shake = Math.max(shake, 3); (sfx.bigshot || sfx.shoot)();
