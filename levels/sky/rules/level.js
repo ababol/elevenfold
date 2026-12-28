@@ -24,7 +24,7 @@ const SHOPS = [ // who sells what, from which base level on
 const MOBS = {
   lamb: {trick: {dodge: 0.16}, does: 'leap', hp: 1, speed: 98, hw: 12, h: 21, reach: 80, warn: 0.4, rest: 0.43, wall: 1, coins: 0.08, jumps: true, light: true}, // a ball of cloud on four legs
   ram: {does: 'charge', hp: 2, speed: 100, hw: 18, h: 32, reach: 190, warn: 0.62, rest: 0.75, wall: 2, coins: 0.21}, // the Bell Ram: its hollow horns whistle just before it runs
-  finch: {does: 'dive', act: 0.95, hp: 1, speed: 104, hw: 15, h: 20, reach: 165, warn: 0.5, rest: 0.9, wall: 1, coins: 0.2, flies: true, high: 126}, // the Dew Finch: steals the arrow that holds up a hill
+  finch: {does: 'dive', act: 0.95, hp: 1, speed: 104, hw: 15, h: 20, reach: 165, warn: 0.5, rest: 0.9, wall: 1, coins: 0.2, flies: true, high: 126}, // the Dew Finch: pops the small clouds
   kid: {does: 'lob', hp: 3, speed: 52, hw: 13, h: 34, reach: 230, warn: 0.6, rest: 2, wall: 3, coins: 0.42}, // the Thunder Kid: butts a small ball of storm over the wall
   brass: {does: 'slam', hp: 7, speed: 36, hw: 28, h: 46, reach: 60, warn: 0.62, rest: 0.9, wall: 7, coins: 0.78, spiky: true, wants: 'wall'}, // the Brass Ram: arrows ring off its fleece of bronze from the front, until a hill turns it over
 };
@@ -53,7 +53,7 @@ const LEVEL = {number: 13, key: 'sky', hall: true, name: 'The Sleeping Hills', b
   hits: [2, 2, 2],
   dry: true, // nobody fishes in dew
   way: 'Step onto his open hand', wake: 'Wake Zeus with the Eye', leaving: ['Zeus lifts you up in his hand', 'The next floor is waiting'],
-  how: () => boss.phase === 2 ? 'Raise a hill in front of his ball of thunder. It rolls back to him' : boss.phase === 3 ? 'Raise a hill after his laugh, stand on it and shoot his sun' : 'Raise a hill under his hand, then shoot the sun behind it',
+  how: () => boss.phase === 2 ? 'Jump before his ball of thunder comes. The cloud sends it back to him' : boss.phase === 3 ? 'Jump after his laugh, stand on the cloud and shoot his sun' : 'Jump beside his hand. The cloud lifts it, then shoot the sun behind it',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it
   merchant: 1480,
@@ -68,7 +68,7 @@ const LEVEL = {number: 13, key: 'sky', hall: true, name: 'The Sleeping Hills', b
     {group: 'Nights', id: 'night8', name: 'Night 7', day: 7, part: 'dusk', t: 8, town: 4, rifts: 1, x: 3680},
   ],
   places: [
-    {group: 'Places', id: 'hill', name: 'A hill rises under a ram', day: 2, town: 1, x: 2000, more: () => { mobs = []; spawnMob('ram', 2120, {awake: true}); mobs.at(-1).t = 1.6; const a = {x: 2112, y: GROUND_Y - 40, vx: 60, vy: 300, a: 1.4, age: 0.1, mode: 'fly', pierce: 0, struck: new Set(mobs)}; arrows.push(a); p.arrows--; }},
+    {group: 'Places', id: 'hill', name: 'A cloud rises under a ram', day: 2, town: 1, x: 2000, more: () => { mobs = []; spawnMob('ram', 2120, {awake: true}); mobs.at(-1).t = 1.6; startSwell(2112, p.who); }},
     {group: 'Places', id: 'trees', name: 'The pink trees', day: 4, town: 2, x: 2060},
     {group: 'Places', id: 'isles', name: 'Up on the small islands', day: 5, town: 3, rifts: 1, x: 3160},
     {group: 'Places', id: 'mills', name: 'The windmills', day: 5, town: 3, rifts: 1, x: 3500},

@@ -1,6 +1,6 @@
 // What the monsters of the Sleeping Hills do, and what a hill does to them. The numbers are in level.js.
 // A hill that rises throws everything that stands on it: lambs high, rams on their backs. The Brass Ram is too heavy to fly: it rolls over and its soft belly lies open. A ram that runs into a hill flies off its top.
-// m.thrown: in the air (seconds), m.bare: seconds its fleece doesn't protect it, m.robs: the hill whose arrow a finch is after.
+// m.thrown: in the air (seconds), m.bare: seconds its fleece doesn't protect it, m.robs: the hill a finch is after.
 const TOSS = {ram: 430, kid: 450, lamb: 500, ramp: 340, belly: 3.2, lands: 0.75, hurts: 1}; // how fast they fly up, px a second. belly: how long the Brass Ram lies on its back. lands: stunned after the fall. hurts: what the fall costs
 function toss(m, s) {
   s.tossed.push(m); const T = MOBS[m.kind], side = Math.sign(m.x - s.x) || (m.face > 0 ? -1 : 1); if (T.flies) return;
@@ -16,14 +16,14 @@ function inTheAir(m, dt) { // true: the rest of stepMob is not for it
   if (m.ground && m.thrown > 0.15) { m.thrown = 0; m.t = TOSS.lands; m.vx = 0; if (near(m.x)) { sfx.wall(); hit(0.02, 2); } burst(m.x, m.y - 2, ['#fff', '#ffe0c4', '#d8ccf4'], 14, 120); damage(m, TOSS.hurts, m.x, true); if (m.dead) return true; }
   return false;
 }
-// The Dew Finch loves arrows that stand upright in the cloud. It dives at them, not at her, and flies off with one. Beat it and it drops the arrow.
+// The Dew Finch loves small clouds. It dives at them, not at her, and pops them.
 function rob(m, dt) {
   if (m.holds || m.mode === 'stun' || m.elite) { m.robs = null; return false; }
-  if (!m.robs && m.mode === 'walk' && m.t <= 0) { const s = swells.find(s => s.mode === 'hold' && s.a && !s.a.ghost && Math.abs(s.x - m.x) < 210); if (s && !mobs.some(o => o !== m && o.robs === s)) { m.robs = s; m.wind = 0.55; } }
-  const s = m.robs; if (!s) return false; if (s.mode === 'sink' || !s.a) { m.robs = null; m.mode = 'rest'; m.t = 0.6; return false; }
-  m.flash = Math.max(0, m.flash); m.wind -= dt; const dx = s.a.x - m.x, dy = s.a.y - 16 - m.y, d = Math.hypot(dx, dy) || 1, v = m.wind > 0 ? 0 : 300; m.face = Math.sign(dx) || m.face; m.mode = m.wind > 0 ? 'warn' : 'act'; m.t = 0.3;
+  if (!m.robs && m.mode === 'walk' && m.t <= 0) { const s = swells.find(s => s.mode === 'hold' && Math.abs(s.x - m.x) < 210); if (s && !mobs.some(o => o !== m && o.robs === s)) { m.robs = s; m.wind = 0.55; } }
+  const s = m.robs; if (!s) return false; if (s.mode === 'sink') { m.robs = null; m.mode = 'rest'; m.t = 0.6; return false; }
+  m.flash = Math.max(0, m.flash); m.wind -= dt; const dx = s.x - m.x, dy = floorAt(s.x) - 8 - m.y, d = Math.hypot(dx, dy) || 1, v = m.wind > 0 ? 0 : 300; m.face = Math.sign(dx) || m.face; m.mode = m.wind > 0 ? 'warn' : 'act'; m.t = 0.3;
   m.vx = toward(m.vx, dx / d * v, 1500 * dt); m.vy = toward(m.vy, m.wind > 0 ? -40 : dy / d * v, 1500 * dt); m.x += m.vx * dt; m.y = Math.min(floorAt(m.x) - 6, m.y + m.vy * dt); m.run += dt * 16;
-  if (d < 13) { const a = s.a; a.mode = 'held'; a.by = m; a.cloud = false; m.holds = a; m.robs = null; m.mode = 'rest'; m.t = 1.4; m.vy = -170; if (near(m.x)) { say(m.x, m.y - 30, 'It stole your arrow!', '#ffb0a0'); sfx.pick(); } }
+  if (d < 13) { sinkSwell(s, true); burst(s.x, m.y, ['#fff', '#dff0ff'], 14, 130); m.robs = null; m.mode = 'rest'; m.t = 1.4; m.vy = -170; if (near(m.x)) say(m.x, m.y - 30, 'It popped your cloud!', '#ffb0a0'); }
   return true;
 }
 // Folds its wings, drops on its prey, and climbs back.

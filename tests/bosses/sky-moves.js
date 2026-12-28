@@ -10,5 +10,5 @@ MOVES = {
   change: () => { boss.open = 1; boss.shut = 0; boss.hits = 1; hitCore(); }, // into the next part. In part 3: he lies down again and opens his hand
   wake: () => { calmBoss(); boss.lit = 1; wakeBoss(); },
 };
-var did9 = false; SHOOT = u => { if (u < STEP) did9 = false; if (did9) return; const hill = x => { did9 = true; startSwell(x, {mode: 'stuck', gone: false, x, y: GROUND_Y}); arrows.push(swells.at(-1).a); };
+var did9 = false; SHOOT = u => { if (u < STEP) did9 = false; if (did9) return; const hill = x => { did9 = true; startSwell(x, p.who); };
   if (boss.mode === 'rest' && boss.t < TUNE.boss.lies1) hill(boss.hand.x); else if (boss.ball && boss.ball.x < boss.x - 170) hill(boss.ball.x - 110); else if (boss.mode === 'dazed' && u > 1) { did9 = true; boss.open = 1; hitCore(); } };

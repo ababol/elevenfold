@@ -1,6 +1,6 @@
 // Zeus, the Light Sleeper, boss of the Sleeping Hills (picked by Arnaud, 2026-12-27). The hills of his land are his beard. A king from a fairy tale: curious, a little vain, dangerous when he laughs.
 // He sits behind the road and never leaves his place. His weak spot is the small sun he wears under his beard: two hits a part, and only while it is bare (boss.open near 1).
-// THE RULE OF THE FIGHT is the rule of the floor: raise a hill at the right moment.
+// THE RULE OF THE FIGHT is the rule of the floor: raise a small cloud at the right moment, with a jump (swell.js).
 // 1, one eye open: he lies on his side and tries to pick her up. Tired, he lays his hand on the cloud in front of the sun. A hill under the hand lifts it off.
 // 2, sitting up: he rolls a ball of thunder along the road. A hill in front of it sends it back into his chest.
 // 3, the laugh: he breathes in and draws her near, holds his breath, and laughs: lightning grows out of the hills like trees, then again in the gaps. Then he wipes his eye and his sun is bare. The last lightning still runs along the cloud: a hill keeps her above it.
@@ -25,7 +25,7 @@ const shoo = a => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.
 arrowMeetsBoss = function (a) {
   const b = boss; if (['fallen', 'roar'].includes(b.mode)) return false;
   const e = sunAt(), d = Math.hypot((a.x - e.x) / SUN_R[0], (a.y - e.y) / SUN_R[1][b.phase - 1]);
-  if (b.phase === 1 && !bare() && b.mode !== 'roam' && !(b.mode === 'rest' && a.vy >= SWELL.steep) && /* straight down between his fingers, into the cloud */ Math.abs(a.x - b.hand.x) < 30 && Math.abs(a.y - b.hand.y) < 40 && a.age > 0.03) { shoo(a); sfx.block(); if (b.mode === 'rest') say(b.hand.x, b.hand.y - 60, 'Lift his hand with a hill'); return true; } // his palm stops it
+  if (b.phase === 1 && !bare() && b.mode !== 'roam' && Math.abs(a.x - b.hand.x) < 30 && Math.abs(a.y - b.hand.y) < 40 && a.age > 0.03) { shoo(a); sfx.block(); if (b.mode === 'rest') say(b.hand.x, b.hand.y - 60, 'Jump beside his hand'); return true; } // his palm stops it
   if (d < 1) { const open = bare(); shoo(a); if (open) hitCore(); else { sfx.block(); burst(e.x, e.y, ['#fff', '#d8ccf4'], 8, 70); } return true; } // closed: it sinks into the beard
   return false; // he sits behind the road: everything else flies past him
 };
@@ -150,13 +150,9 @@ devBoss = function (phase) { calmBoss(); boss.lit = 1; boss.phase = phase; boss.
 
 /* ---------- simple phone controls: Sella shoots by herself ---------- */
 Object.assign(LEVEL, {
-  aims: 'At Zeus she raises the hills herself and shoots at his sun while it is bare', warns: ['pinchWarn', 'flickWarn', 'sparkWarn', 'ballWarn', 'boltWarn', 'clapWarn'], eyeUp: -20, close: 60,
+  aims: 'Jump to raise a cloud. She shoots at the sun of Zeus while it is bare', warns: ['pinchWarn', 'flickWarn', 'sparkWarn', 'ballWarn', 'boltWarn', 'clapWarn'], eyeUp: -20, close: 60,
   aim({angleTo}) {
-    const b = boss, e = sunAt(), cloud = x => Math.atan2(GROUND_Y + 8 - (p.y - 20), x - p.x), free = x => mayRise(x) && !swells.some(s => s.mode !== 'sink' && Math.abs(s.x - x) < SWELL.half * 0.8);
-    if (bare() && Math.hypot(e.x - p.x, e.y - p.y) < 330 && (b.phase < 3 || Math.abs(e.y - p.y + 20) < 125)) return angleTo({x: e.x, y: e.y}, 0);
-    if (p.arrows < 2) return null; if (b.mode === 'rest' && Math.abs(b.hand.x - p.x) < 170 && free(b.hand.x)) return cloud(b.hand.x - Math.sign(b.hand.x - p.x) * 34);
-    if (b.ball && !b.ball.back && b.ball.x - p.x > 95 && b.ball.x - p.x < 270 && free(p.x + 45)) return cloud(p.x + 45);
-    if (b.mode === 'wipe' && b.open < 1 && free(p.x + 14)) return cloud(p.x + 14); return null;
+    const b = boss, e = sunAt(); return bare() && Math.hypot(e.x - p.x, e.y - p.y) < 330 && (b.phase < 3 || Math.abs(e.y - p.y + 20) < 125) ? angleTo({x: e.x, y: e.y}, 0) : null;
   },
 });
 sleepUntilEye(); // only the Eye wakes him, and he never comes to the city
