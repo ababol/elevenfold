@@ -62,13 +62,39 @@ html[data-title=a1] #menu[data-mode=title] .items{justify-items:start}
   html[data-title=a1] #menu[data-mode=title] .view:is([data-view=start],[data-view=main]){font-size:clamp(23px,2.54vw,34px)}
 }
 
-/* The band on the pause screen (bandstand/bandstand.js): beside the entries, above them on an upright phone. */
-.bandstand{position:absolute;margin:0;left:71%;top:50%;transform:translate(-50%,-50%);width:min(52vw,(100vh - 128px)*1.475,900px);text-align:center;pointer-events:none}
+/* How far you are, on the pause screen (goal.js), in the letters and thin gold lines of the game's "Day" title. */
+.goal{display:none;margin:0 0 5.2vh;text-align:center;color:#fff6dc;--line:#f3d58a}
+#menu[data-mode=pause] .goal{display:block}
+.goal .over{display:flex;align-items:center;justify-content:center;gap:.8em;font:600 clamp(15px,1.45vw,24px)/1 Cinzel,Georgia,serif;letter-spacing:.06em}
+.goal .over::before,.goal .over::after{content:"";width:clamp(36px,7vw,110px);height:7px;background:radial-gradient(circle,transparent 0 0) no-repeat,linear-gradient(var(--line),var(--line)) center/100% 1.5px no-repeat;animation:goal-line 1.1s cubic-bezier(.3,0,.2,1) both}
+.goal .over::before{transform-origin:right}.goal .over::after{transform-origin:left}
+.goal .over i{width:6px;height:6px;background:var(--line);transform:rotate(45deg);margin:0 -.5em}
+.goal h2{margin:.42em 0 0;font:600 clamp(25px,3.5vw,58px)/1.16 Cinzel,Georgia,serif;letter-spacing:.015em;text-wrap:balance;text-shadow:0 2px 6px #04143966}
+.goal .road{display:block;width:min(82vw,clamp(280px,50vw,880px));height:auto;margin:2.6vh auto 0;overflow:visible}
+.goal .road path,.goal .road line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.goal .way{stroke:#fff6dc73;stroke-width:1.7;stroke-dasharray:.1 6}
+.goal .been{stroke:var(--line);stroke-width:1.9}
+.goal .mark{opacity:0;animation:goal-in .6s ease both}
+.goal .mark path{stroke:#fff6dc;stroke-width:1.7;opacity:.62}
+.goal .mark.done path{stroke:var(--line);fill:var(--line);opacity:1}
+.goal .mark.done .cut{stroke:#173463;fill:none;stroke-width:1.5}
+.goal .mark.next path{stroke:#fff6dc;opacity:1}
+.goal .mark.next .ring{fill:none;stroke:#ff9d86;stroke-width:1.5;opacity:1}
+.goal .count{margin:1.5vh 0 0;font:700 clamp(15px,1.25vw,21px)/1.3 "Nunito Sans",system-ui,sans-serif;color:#fff6dccc}
+@keyframes goal-line{from{transform:scaleX(0);opacity:0}}
+@keyframes goal-in{from{opacity:0}to{opacity:1}}
+@media(max-height:460px){.goal{margin-bottom:1.5vh}.goal .over{display:none}.goal h2{font-size:22px;margin:0}.goal .road{width:min(70vw,380px);margin-top:8px}.goal .count{margin-top:4px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.goal *,.goal .over::before,.goal .over::after{animation-duration:.01s!important;animation-delay:0s!important}}
+
+/* The pause screen: the goal and the entries on the left, the band (bandstand/bandstand.js) on the right. On an upright screen one below the other: goal, band, entries. */
+html[data-title=a1] #menu[data-mode=pause] .view[data-view=main]{inset:0 52% 0 0;transform:none;padding:24px 0 24px clamp(20px,3vw,60px);align-items:center;justify-content:center}
+.goal h2{font-size:clamp(20px,2.1vw,38px)}.goal .road{width:min(38vw,600px)}.goal .over::before,.goal .over::after{width:clamp(30px,4vw,80px)}
+.bandstand{position:fixed;margin:0;left:73%;top:50%;transform:translate(-50%,-50%);width:min(42vw,(100vh - 128px)*1.2,720px);text-align:center;pointer-events:none}
 .bandstand canvas{display:block;width:100%;aspect-ratio:1210/820}
 .bandstand figcaption{font:700 17px/1.35 "Nunito Sans",system-ui,sans-serif;margin-top:12px;color:#e0e9ff;text-shadow:0 2px 6px #041439;text-wrap:balance}
-html[data-title=a1] #menu[data-mode=pause] .view[data-view=main]{left:22%}
-@media(max-height:480px){.bandstand{left:70%;width:min(50vw,(100vh - 100px)*1.475)}.bandstand figcaption{font-size:16px;line-height:1.25;margin:4px auto 0;max-width:17em}}
+@media(max-height:480px){.bandstand{width:min(42vw,(100vh - 100px)*1.3)}.bandstand figcaption{font-size:16px;line-height:1.25;margin:4px auto 0;max-width:17em}.goal h2{font-size:18px}.goal .road{width:36vw}}
 @media(max-aspect-ratio:6/5){
-  .bandstand{left:50%;top:9vh;transform:translateX(-50%);width:min(92vw,46vh*1.475)}
-  html[data-title=a1] #menu[data-mode=pause] .view[data-view=main]{left:50%;top:calc(9vh + min(92vw,46vh*1.475)*.678 + 92px)}
+  html[data-title=a1] #menu[data-mode=pause] .view[data-view=main]{inset:0;padding:20px 20px 76px;overflow:auto;justify-content:safe center}
+  .bandstand{position:static;transform:none;width:min(74vw,34vh*1.475);margin:0 0 2.4vh}
+  .goal{margin:0 0 2.4vh}.goal .over{display:none}.goal h2{margin:0;font-size:clamp(19px,3vw,34px)}.goal .road{width:min(74vw,460px);margin-top:1.4vh}.goal .count{margin-top:.8vh}
 }
