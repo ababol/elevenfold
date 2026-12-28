@@ -1,4 +1,4 @@
-"""final.py a,b,c,d,today [shots|films] [SCENES] [--from=PART] : the delivery into repo/meadow/out-page: LOOK-SCENE.jpg (1920 x 884) and LOOK-SCENE.mp4 (1600 x 736, 60 a second, at most 7 MB), same moments for all looks. Holds the graphics card by the same rules as helper.py, under its own name; one browser per look, two at once."""
+"""final.py a,b,c,d,today [shots|films|phone] [SCENES] [--from=PART] : the delivery into repo/meadow/out-page: LOOK-SCENE.jpg (1920 x 884) and LOOK-SCENE.mp4 (1600 x 736, 60 a second, at most 7 MB), same moments for all looks. Holds the graphics card by the same rules as helper.py, under its own name; one browser per look, two at once."""
 import sys,os,shutil,subprocess,time,json,glob,helper as h
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
@@ -20,6 +20,11 @@ def shots(v):
     r=h.run(['node',T+'/shoot.js',h.OLD if v=='today' else NEW,f'{W}/s-{v}','2880x1326',','.join(STILLS)],200,R,MEADOW='' if v=='today' else v)
     for n in STILLS: im=Image.open(f'{W}/s-{v}/{n}.png').convert('RGB'); im.resize((1920,884),Image.LANCZOS).save(f'{O}/{v}-{n}.jpg',quality=86,subsampling=0)
     print(time.strftime('%H:%M'),v,'pictures',r.strip()[-300:],flush=True)
+def phone():  # a and today as an iPhone draws them, 1266x585
+    for v in looks:
+        r=h.run(['node',T+'/shoot.js',h.OLD if v=='today' else NEW,f'{W}/p-{v}','844x390','walk,night,fight'],200,R,MEADOW='',PHONE='1')
+        for n,m in (('walk','day'),('night','night'),('fight','fight')): Image.open(f'{W}/p-{v}/{n}.png').convert('RGB').save(f'{O}/{v}-phone-{m}.jpg',quality=90,subsampling=0)
+        print(time.strftime('%H:%M'),v,'phone pictures',r.strip()[-300:],flush=True)
 def film(v,n,s):
     r=h.run(['node',T+'/film.js',h.OLD if v=='today' else NEW,f'{W}/f-{v}','1600x736',n,str(s),'60'],200,R,MEADOW='' if v=='today' else v); print(time.strftime('%H:%M'),v,n,r.strip()[-300:],flush=True)
 def pack(v,n,s):
@@ -29,8 +34,9 @@ def pack(v,n,s):
     for q in (1,2): subprocess.run([h.FF,'-v','error','-y','-framerate','60','-i',d+'/%04d.jpg','-c:v','libx264','-preset','slow','-b:v',f'{rate}k','-maxrate',f'{int(rate*1.6)}k','-bufsize',f'{rate*2}k','-pass',str(q),'-passlogfile',f'{W}/{v}-{n}','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-an','-movflags','+faststart',*(['-f','null','/dev/null'] if q==1 else [f'{O}/{v}-{n}.mp4'])],check=True)
     shutil.rmtree(d); print(v,n,'%.1f MB'%(os.path.getsize(f'{O}/{v}-{n}.mp4')/1e6),flush=True)
 try:
-    if kind!='films': held([lambda v=v:shots(v) for v in looks],70)
-    if kind!='shots':
+    if kind in ('phone','both'): held([phone],70)
+    if kind in ('shots','both'): held([lambda v=v:shots(v) for v in looks],70)
+    if kind in ('films','both'):
         J=[(v,n,s) for n,s in FILMS.items() for v in looks]
         held([lambda j=j:film(*j) for j in J],100)
         for j in J: pack(*j)
