@@ -3,6 +3,11 @@
 // orb.mode: asleep, wake, idle, charge, fire, spent, dark. These are also the names of its moves (view/eye.js). on: what the beam is for, 'boss' | 'rift' | 'foe'. at: where the beam ends.
 let orb;
 function resetOrb() { orb = {x: LINES[0], mode: 'asleep', t: 0, on: null, at: null, look: [LINES[0] + 260, GROUND_Y - 30], beams: 0, power: 0}; }
+// Waking the boss (Arnaud, 2026-12-28: "the beam should clearly wake them up"). The beam stays on one point of the sleeping boss and knocks: at each of EYE.knocks (parts of the time EYE.wake) a pulse of light hits it, the last one wakes it. boss.lit: how far that is, 0 to 1. boss.woke: seconds since it woke. The boss answers in its view (core/view/wake.js), and the picture stays on both until it has got up.
+// LEVEL.wakeAt(): the point the beam holds on to, {x, y} on the road and z in metres in front of it: its closed eye, or whatever it wakes with. LEVEL.wakeWide: how far it reaches to the right of boss.x, if GOLEM.half is not enough.
+const wakeAt = () => LEVEL.wakeAt?.() || {x: boss.x - GOLEM.half * 0.4, y: GROUND_Y - (GOLEM.aim ?? 90)};
+const wakeEnd = () => boss.x + (LEVEL.wakeWide ?? GOLEM.half); // the picture reaches this far to the right, so that all of it is seen
+const waking = () => boss.woke >= 0 && boss.phase === 1 && boss.mode !== 'fallen' && (boss.mode === 'roar' || boss.woke < EYE.shows);
 const orbEye = () => ({x: orb.x, y: GROUND_Y - EYE.high});
 const orbSees = x => x > orb.x + 10 && x < orb.x + EYE.reach;
 // What a beam would go for now, or null.
@@ -10,10 +15,11 @@ function orbGoal() {
   const foe = mobs.some(m => orbSees(m.x)), rift = rifts.find(r => r.open && orbSees(r.x)), big = boss.mode === 'roam' && !nextRift() && orbSees(boss.x - GOLEM.half) && 'boss';
   return clock.part === 'day' ? big || rift && 'rift' || foe && 'foe' || null : foe && 'foe' || rift && 'rift' || null;
 }
-// While it charges and burns, the eye of the player steps back far enough to see Sella and all the beam can reach (Arnaud, 2026-12-25: "when it shoot, it should dezoom to allow us to see the shoot while playing"). {from, to} on the road, or null.
+// While it charges and burns, and until the boss it woke has got up, the eye of the player steps back far enough to see Sella and all the beam can reach (Arnaud, 2026-12-25: "when it shoot, it should dezoom to allow us to see the shoot while playing"). {from, to} on the road, or null.
 function beamView() {
-  if (!['charge', 'fire'].includes(orb.mode) && !(orb.mode === 'spent' && orb.t < 0.8) || Math.abs(p.x - orb.x) > 520 || awake() || gate || trip) return null;
-  const rift = rifts.find(r => orbSees(r.x)), to = orb.on === 'boss' ? boss.x + 60 : orb.on === 'rift' && rift ? rift.x + 90 : orb.x + EYE.reach + 20;
+  if (waking() && p.x > orb.x - 520 && p.x < boss.x + 420) return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x, wakeEnd()) + 70, boss: true};
+  if (!['charge', 'fire'].includes(orb.mode) && !(orb.mode === 'spent' && orb.t < 0.8) || p.x < orb.x - 520 || p.x > orb.x + (orb.on === 'boss' ? 900 : 520) || awake() || gate || trip) return null;
+  const rift = rifts.find(r => orbSees(r.x)), to = orb.on === 'boss' ? wakeEnd() + 70 : orb.on === 'rift' && rift ? rift.x + 90 : orb.x + EYE.reach + 20;
   return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x + 70, to)};
 }
 const orbReady = () => ['asleep', 'idle'].includes(orb.mode) && front(1) === orb.x && !awake() && !gate;
@@ -24,7 +30,7 @@ function orbSpot(add) {
 }
 function orbTurn(mode) { orb.mode = mode; orb.t = 0; if (mode === 'charge' || mode === 'fire') window.feel?.(mode === 'fire' ? 'beam' : 'charge'); if (mode === 'fire') { orb.beams++; orb.power = EYE.power; orb.struck = new Set(); } }
 function stepOrb(dt) {
-  const o = orb, wall = front(1); o.t += dt;
+  const o = orb, wall = front(1); o.t += dt; if (boss.woke >= 0) boss.woke += dt;
   // A new wall further out, or the old one fell: it goes dark here and opens on the other wall.
   if (wall !== o.x && o.mode !== 'dark') { o.on = o.at = null; orbTurn('dark'); }
   if (o.mode === 'dark') { if (o.t > EYE.moves && wall) { o.x = wall; o.look = [wall + 260, GROUND_Y - 30]; orbTurn('wake'); } return; }
@@ -32,10 +38,13 @@ function stepOrb(dt) {
   if (o.mode === 'wake') { if (o.t > 1.5) orbTurn('idle'); return; }
   if (awake() || gate) { if (o.mode !== 'asleep') { o.on = o.at = null; orbTurn('asleep'); } return; }
   const m = mobs.filter(m => orbSees(m.x)).sort((a, b) => a.x - b.x)[0], rift = rifts.find(r => r.open && orbSees(r.x));
-  if (o.mode === 'charge') { see(o.on === 'boss' ? [boss.x - 60, GROUND_Y - 120] : o.on === 'rift' && rift ? [rift.x, floorAt(rift.x) - 44] : [o.x + 70, GROUND_Y]); if (o.t >= EYE.charge) orbTurn('fire'); return; }
+  if (o.mode === 'charge') { see(o.on === 'boss' ? [wakeAt().x, wakeAt().y] : o.on === 'rift' && rift ? [rift.x, floorAt(rift.x) - 44] : [o.x + 70, GROUND_Y]); if (o.t >= EYE.charge) orbTurn('fire'); return; }
   if (o.mode === 'fire') {
     const long = o.on === 'boss' ? EYE.wake : EYE.burn, k = o.t / long; let over = k >= 1;
-    if (o.on === 'boss') { o.at = [boss.x - GOLEM.half + 20 + k * 150, GROUND_Y - 60 - (LEVEL.eyeUp ?? 110) * k]; boss.lit = Math.min(1, k); if (!calm) shake = Math.max(shake, 1.5 * k); }
+    if (o.on === 'boss') {
+      const w = wakeAt(), was = boss.lit || 0; o.at = [w.x, w.y, w.z ?? 1.2]; boss.lit = Math.min(1, k);
+      EYE.knocks.forEach((at, i) => { if (was >= at || boss.lit < at) return; window.feel?.('knock'); if (!calm) shake = Math.max(shake, 2.5 + i * 1.5); burst(w.x, w.y, ['#fff3c0', '#ffd766', '#fff'], 7 + i * 3, 120 + i * 30); tone(170 - i * 22, 62 - i * 6, 0.32 + i * 0.06, 'triangle', 0.09 + i * 0.02); });
+    }
     else if (o.on === 'rift' && rift) { o.at = [rift.x, floorAt(rift.x) - 44]; hitRift(rift, dt / EYE.burn); if (!rift.open) over = true; }
     else { // it sweeps along the road from the wall outwards, until it has spent its strength on them
       o.on = 'foe'; const x = o.x + 40 + (EYE.reach - 40) * k, e = orbEye(), dx = x - e.x, low = standAt(x); o.at = [x, low];
@@ -46,7 +55,7 @@ function stepOrb(dt) {
       if (o.power <= 0) over = true;
     }
     if (o.at) o.look = [...o.at];
-    if (over) { const was = o.on; o.on = o.at = null; orbTurn('spent'); if (was === 'boss') wakeBoss(); } return;
+    if (over) { const was = o.on; o.on = o.at = null; orbTurn('spent'); if (was === 'boss') { wakeBoss(); if (awake()) boss.woke = 0; } } return;
   }
   if (o.mode === 'spent') { if (o.t > EYE.rest) orbTurn('idle'); return; }
   const on = !!(m || rift || Math.abs(p.x - o.x) < 260 || boss.lit > 0 || !nextRift() && orbSees(boss.x - GOLEM.half)); see(m ? [m.x, middle(m)] : rift ? [rift.x, floorAt(rift.x) - 44] : [o.x + 260, GROUND_Y - 30]);

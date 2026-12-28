@@ -929,7 +929,7 @@ function stepLoose(dt) {
 }
 function stepCamera(dt) {
   let goal = p.x + p.face * 46; const beam = beamView(); if (beam) goal = (beam.from + beam.to) / 2;
-  const own = LEVEL.frame?.(); if (own !== undefined) goal = own; else if (awake() && Math.abs(boss.x - p.x) < 420) goal = (p.x + boss.x) / 2 - 20;
+  const own = beam?.boss ? undefined : LEVEL.frame?.(); if (own !== undefined) goal = own; else if (!beam && awake() && Math.abs(boss.x - p.x) < 420) goal = (p.x + boss.x) / 2 - 20;
   cam += (clamp(goal - VIEW.w / 2, LEFT - VIEW.w / 2, WORLD.max - VIEW.w / 2) - cam) * Math.min(1, dt * 3.4);
 }
 function step(dt) {

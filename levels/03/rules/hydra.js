@@ -149,7 +149,7 @@ function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mod
 
 /* ---------- simple phone controls: Sella shoots by herself ---------- */
 Object.assign(LEVEL, {
-  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'beamWarn', 'sweepWarn'], eyeUp: -20, pace: 0.2, // three arrows within a second
+  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'beamWarn', 'sweepWarn'], wakeAt: () => ({x: boss.x - 58, y: GROUND_Y - 52}), pace: 0.2, // three arrows within a second
   aim({angleTo}) { // only when she can take all that are left
     const b = boss, left = b.heads.filter(h => !h.cut); if (!b.breathing || !left.length || b.t < 0.25 && left.length === 3 || p.arrows < left.length) return null;
     const flies = arrows.filter(a => a.mode === 'fly').length, h = left.sort((q, r) => Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(r.x - p.x, r.y - p.y))[flies % left.length]; return angleTo({x: h.x, y: h.y}, 0); // an arrow that is still on its way has its head already
