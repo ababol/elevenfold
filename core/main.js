@@ -1,6 +1,7 @@
 // Starts everything: panels, keyboard, music, the menu, and the clock that ties the rules (rules/) to the 3D picture (view/).
 import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareTitle, rest, elf, intro, PHONE} from './view/view.js';
 import {createMenu} from './menu.js';
+import {createGoal} from './goal.js'; // how far you are, on the pause screen
 import {logo, mark, leave as flight} from './title/title.js'; // the picture behind the menu
 import {drawHud, drawElf, pen} from './view/hud.js';
 import {startSounds, hear} from './sound.js';
@@ -70,8 +71,8 @@ intro.voice = {
 };
 window.showOpening = () => { if (audio) fetchStory().catch(() => {}); intro.start(); };
 addEventListener('pointerdown', () => intro.skip());
-// The pause screen says what to do now, and how far the road to the castle is built (goal/goal.js).
-const openPause = () => { goal?.show({say: goalLine(), walls: town.walls.filter(w => w.hp > 0).length, of: LINES.length, boss: gate ? 'beaten' : awake() ? 'awake' : 'asleep'}); menu.open('pause'); };
+// The pause screen says what to do now, and how far the road to the castle is built (goal.js).
+const openPause = () => { goal.show({say: typeof goalLine === 'function' ? goalLine() : goalText(), where: floorName(LEVEL.number).replace(/^./, c => c.toUpperCase()), day: clock.day, ground: LEVEL.number === 1, walls: town.walls.filter(w => w.hp > 0).length, of: LINES.length, boss: gate ? 'beaten' : awake() ? 'awake' : 'asleep'}); menu.open('pause'); };
 // The band in the music hall (rules/hall.js) is heard near it, instead of the level's song: the menu's song with everybody who was free when you came to this level. It goes on while nobody hears it, so whoever comes back finds it further on.
 let hall = null; const HALL_SONG = {volume: 0.5, under: 0.04, loop: 128}; // under: what is left of the level's song right in front of the hall
 window.hallBeat = () => hall?.source && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - hall.since) % hall.source.loopEnd * 1.5 : null; // where the song is, in beats: the players keep to it (view/band.js)
@@ -108,7 +109,7 @@ const coop = createCoop({menu,
   resume() { play(); },
   alone() { last = performance.now(); owed = 0; if (!save.on) save.begin(); },
 });
-const goal = OWN.createGoal?.(byId('menu')); byId('go').addEventListener('click', play);
+const goal = createGoal(byId('menu')); byId('go').addEventListener('click', play);
 const USED = /^(Key[WASDEC]|Space|Arrow(Left|Right|Up|Down))$/;
 try { navigator.keyboard?.getLayoutMap?.().then(m => m.forEach((key, code) => { if (/^Key/.test(code)) letters[code] = key.toUpperCase(); }), () => {}); } catch {}
 addEventListener('keydown', e => {

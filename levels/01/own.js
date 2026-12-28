@@ -1,5 +1,4 @@
 // What the shared main.js and sound.js take from level 1.
-export {createGoal} from './goal/goal.js'; // the goal on the pause screen, only in level 1
 export {seeBoss, hearBoss} from './boss-sounds.js';
 // One song for exploring, one for night attacks, one for the boss. Quiet, behind the sounds of the game; the menu's music is louder (Arnaud). To swap a song, change its line. files: the first one the browser can read is used
 export const MUSIC = {
