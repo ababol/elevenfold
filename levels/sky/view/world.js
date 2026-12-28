@@ -10,7 +10,7 @@ import {clouds} from './land-cloud.js';
 import {banks,distance} from './land-bank.js';
 
 export const LAND={from:-138,to:340,water:-.72,cast:4.9}, NATURE=[];
-export const CANAL={from:2.38,to:9.6,water:-.32,bed:-1.7};
+export const CANAL={from:2.38,to:22,water:-.32,bed:-1.7};
 export function groundAt(x,z) {
   const bed=smooth(2.27,2.52,z)*smooth(10,9.6,z);
   return -1.7*bed+(1-bed)*(smooth(-3,-10,z)*(.6+.58*Math.sin(x*.43+z))-.19*smooth(1.33,2.3,z));
