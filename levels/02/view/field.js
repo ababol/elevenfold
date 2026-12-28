@@ -116,7 +116,7 @@ function crop(scene, atlas, common) {
       float clear=0.;
       if(z<1.96 && z>-38. && spot.w<1.)
         clear=texture2D(clearings,vec2((q.x+96.)/384.,(z+38.)/40.)).r;
-      float wall=0., niche=0., flash=0., sweep=0., depth=0.;
+      float rock=0., wall=0., niche=0., flash=0., sweep=0., depth=0.;
       if(stand){
         // Displace from the roots, bending away on each side of the wake.
         float edgeGrow=smoothstep(-1.6,2.1,bankEdge+ragged*1.6+.47*sin(z*1.61));
@@ -124,20 +124,26 @@ function crop(scene, atlas, common) {
         if(z<4.2)edgeGrow=max(edgeGrow,smoothstep(-2.16,.85,bankEdge+.89*sin(z*2.6+q.x)+ragged));
 
         vec2 d=q-uPlayer.xz;
-        d.x-=gait.x*.53;
+        d.x-=gait.x*.245;
         float contact=(1.-smoothstep(.10,.99,uPlayer.y))*gait.w;
         float radius=length((d+vec2(0.,.26))*vec2(.88,1.04));
         float part=contact*(1.-smoothstep(.46,1.46,radius));
-        // Light reaches the heads above the pocket. The same stems stay in the
-        // ground, and the back rank is exposed by folding the nearer ranks.
-        wall=contact*(1.-smoothstep(.58,1.39,abs(d.x-.23*gait.x)))*(1.-smoothstep(.65,2.44,abs(d.y+1.25)));
+        // Shade follows the arch of the standing stems. A folded head
+        // near the centre sees much less sky than one hanging over the lip.
+        vec2 arc=(d+vec2(.11*gait.x,1.12))*vec2(.80,.64);
+        wall=contact*(1.-smoothstep(.56,1.34,length(arc)+.14*ragged));
+        // Maxima across the party give one continuous pocket. The side
+        // facing the camera stays up until the last person has passed.
+        float friends=max(0.,(track.b*255.-128.)/127.)*(1.-smoothstep(1.69,2.1,abs(z)));
+        float bay=max(friends*.94,fringe*.42)*(1.-smoothstep(-.55,.61,z));
+        wall=max(wall,bay);
         float front=contact*(1.-smoothstep(.61,1.72,abs(d.x+.38*gait.x)))*
           smoothstep(-.63,-.16,d.y)*(1.-smoothstep(2.,3.1,d.y));
         niche=contact*(1.-smoothstep(1.05,2.07,radius));
         // G carries signed deflection from the travelling springs. R holds
         // the narrow crease long after the shoulders have sprung back.
         float wake=smoothstep(.15,.72,track.r);
-        float rock=(track.g*255.-128.)/110.*smoothstep(.0,.08,track.r);
+        rock=track.g>0.?(track.g*255.-128.)/110.:0.;
         float speed=min(1.,abs(gait.y));
         float bowWave=contact*smoothstep(-.4,.63,d.x*gait.x)*
           (1.-smoothstep(.65,1.66,d.x*gait.x))*(1.-smoothstep(.37,1.41,abs(d.y)));
@@ -156,8 +162,13 @@ function crop(scene, atlas, common) {
         press=max(max(crease,part),max(fringe,flash));
         float outer=smoothstep(.33,3.,z);
         lean=(.16+.13*outer+(.049-.026*outer)*g+(k-.5)*.18)*(1.-.92*wall);
-        sweep=rock*(.77+.34*k)*(1.-.63*wall)+bowWave*(.32+.34*speed)*gait.x;
-        depth=.37*rock*clamp(z*2.,-1.,1.)+.1*(k-.5);
+        sweep=rock*(.60+.135*k)+bowWave*(.32+.34*speed)*gait.x;
+        depth=.42*abs(rock)*clamp(z*2.,-1.,1.)+.1*(k-.5);
+        // Fan the middle outwards. A few longer outside ears curl inwards.
+        sweep+=wall*(.22*d.x+.18*(k-.5))-.58*niche*(1.-wall)*d.x*k;
+        depth+=.28*niche*(1.-wall)*k;
+        h*=1.-.16*niche*(1.-wall)*k;
+        h*=1.-.09*wall;
         sweep+=flash*(burst.w+delta.x/(dist+.01))*.88;
         depth+=flash*delta.y/(dist+.01);
         // Keep the outside shoulders up. No changes of tile or of opacity.
@@ -179,7 +190,10 @@ function crop(scene, atlas, common) {
         float shoulder=smoothstep(.085,.67,trail)*smoothstep(-.18,.54,z)*
           (1.-smoothstep(3.41,5.4,z))*(1.-flash);
         h=mix(h,min(h,.29+.215*z+.23*k),shoulder);
-        h=mix(h,.81+.19*d.y+.105*k,front*(1.-flash));
+        float hem=smoothstep(-.34,.31,z)*max(smoothstep(.02,.57,friends),front)*(1.-flash);
+        float knees=.84+.169*max(0.,z)+.27*k*k;
+        h=mix(h,knees,hem);
+        h=mix(h,max(h,.64+.165*z+.19*k),shoulder*(1.-flash)*(1.-fringe));
         sweep+=front*(.32*clamp(d.x*2.,-1.,1.)+.12*gait.z);
         depth+=front*.16;
         // Merchandise stands behind the player. Keep only the heads below
@@ -195,11 +209,11 @@ function crop(scene, atlas, common) {
         float opening=(1.-smoothstep(.72,1.38,box-.225*max(z,0.)))*
           smoothstep(-1.6,-.87,z)*(1.-smoothstep(4.5,6.6,z));
         h=mix(h,min(h,.155+.15*max(z,0.)+.055*k),opening);
-        h*=1.-.49*fringe*smoothstep(-.8,.4,z)*(1.-front);
+        h*=1.-.49*fringe*smoothstep(-.8,.4,z)*(1.-hem);
         h*=edgeGrow;
         if(shortRow>.5)h=(.14+.15*k)*(1.-press);
         // Filter thin stems at rest, retain the detail of exposed ears.
-        bias_=mix(${PHONE?".59":".38"}-.09*outer,-.16,max(wall,.67*abs(rock)));
+        bias_=mix(${PHONE?".59":".38"}-.57*outer,-.54,max(wall,.88*abs(rock)));
       }else{
         if(z>1.96)press*=.13;
         lean=mix(lean,(track.g-.5)*1.75,press);
@@ -339,32 +353,39 @@ function crop(scene, atlas, common) {
         float slope=spot.w<1.?smoothstep(.08,.26,modelViewMatrix[1].z):0.;
         foot=mix(foot,tip,.8*slope);
       }
-      // Light on the exposed back rank separates the dark silhouettes
-      // from the crease, without whitening the flattened ears at their feet.
-      if(z<-.8&&z> -9.&&bankEdge> -10.&&abs(q.x-trackCentre)<${trackWidth/2-.15}){
-        float band=texture2D(tracks,vec2(.5+(q.x-trackCentre)/${trackWidth}.,.56)).a;
-        // Sunlit straw behind the camp and the merchant's awning.
-        float clearing=1.-smoothstep(6.6,9.,abs(q.x-${(CAMP+MERCHANT.x)/40}));
-        float back=max(clearing*.91,band)*smoothstep(-9.,-3.,z)*smoothstep(-10.,-6.,bankEdge)*(1.-wall);
-        back*=1.-.42*press;
-        tip+=sun*back*vec3(.64,.9,.8);
-        foot=mix(foot,tip,back*.97);
-      }
+      // A sun-facing strip of ripe heads at the edge of the two fields.
+      // Keep that colour fixed in the world as people cross the stubble.
+      float bankSun=smoothstep(-12.,-4.,z)*(1.-smoothstep(-.6,.38,z))
+        *smoothstep(-10.,-5.,bankEdge)*(1.-wall);
+      // Gold shows between dark stalks. Only the exposed grains take
+      // the full sun, and the back of a moving ear stays ochre.
+      tip+=bankSun*sun*vec3(1.13,.97,.57)*(stand?.61:1.);
+      foot=mix(foot,tip,bankSun*(stand?.51:.94));
       if(stand){
-        float shadeIn=max(wall,.94*press*(1.-.34*fringe));
-        // Gold heads below the shoulder catch the light as they spring up.
-        float rim=fringe*(1.-wall)*(1.-smoothstep(-.72,.05,z));
+        // Position on the bent stem matters as well as root depth. Let the
+        // hanging ears catch direct light across the shoulder of the bowl.
+        float shadeIn=max(wall,.62*press*(1.-.48*fringe))*(1.-smoothstep(.15,.83,z));
+        float glint=rock*rock*(1.-flash)*(1.-shadeIn);
         // Stem and head retain the local light and the grain of the painting.
-        vec3 amber=vec3(.15,.10,.067)*(light+.37*sun*min(1.,abs(gait.y)))*(.74+.46*k);
-        foot=mix(foot,amber,shadeIn);
-        tip=mix(tip,tip*vec3(.69,.58,.47),shadeIn);
-        float nearHeads=smoothstep(.3,2.4,z)*(1.-shadeIn);
+        vec3 amber=vec3(.032,.015,.006)*light*(.74+.46*k);
+        foot=mix(foot,amber,sqrt(shadeIn));
+        tip=mix(tip,tip*vec3(.79,.65,.52),shadeIn);
+        tip+=sun*vec3(.68,.42,.11)*glint;
+        float nearHeads=smoothstep(.16,2.2,z)*(1.-shadeIn);
         tip*=1.+nearHeads*(.14*wave+.19*min(g,0.)-.043);
         tip*=mix(vec3(1.),vec3(1.02,1.,.91),nearHeads*(1.-uNight));
-        height_=y-.09-.209*nearHeads-shadeIn*(.56+.08*k);
+        // Deeper gaps in the close sheaves. A bright seam down each
+        // rachis separates the kernels without whitening their tips.
+        foot*=1.-.46*nearHeads;
+        tip*=1.+.11*nearHeads;
+        height_=y-.135-.245*nearHeads-.09*(1.-k);
+        height_=mix(height_,y*.79-.573+.07*(k-.5),smoothstep(.17,.74,shadeIn));
+        height_+=.11*glint;
+        float rolling=smoothstep(.018,.28,abs(rock))*(1.-wall);
+        foot*=1.-.41*rolling;
+        height_-=.24*rolling*(1.-shadeIn);
         height_+=flash*.42;
-        height_+=.27*rim;
-        tip+=sun*vec3(.52,.68,.55)*rim;
+        height_+=shadeIn*.265*smoothstep(.71,1.,y)*smoothstep(.42,.91,k);
         tip=mix(tip,vec3(1.55,1.34,.74)*light,flash*(.64+.35*k));
         // Turn the width of streaming sheaves across their new direction.
         transformed.y+=position.x*flash*(k-.5)*.81;
@@ -372,7 +393,7 @@ function crop(scene, atlas, common) {
         // bow as it passes in front, even on the opposite side of the ring.
         vec3 local=transformed-uPlayer;
         float brush=(1.-smoothstep(.72,1.22,abs(local.x)))*smoothstep(-.4,-.08,local.z);
-        transformed.y-=brush*max(0.,local.y-(.688+.168*local.z));
+        transformed.y-=brush*max(0.,local.y-(.735+.165*local.z+.155*k));
         // Freshly knocked stalks show their dark undersides at a hit.
         vec2 struck=impactShade.zw*(1.-smoothstep(vec2(1.13),vec2(2.45),abs(q.xx-impactShade.xy)));
         float knocked=max(struck.x,struck.y)*(1.-smoothstep(-.55,.18,z));
@@ -388,6 +409,8 @@ function crop(scene, atlas, common) {
       if(grain.y>.6667) texel.ra=mix(texel.ra,vec2(.23,1.),min(1.,bed*2.)*(1.-texel.a));
       if(texel.a<${PHONE?'.34':'.18'}) discard;
       float tone=texel.r/texel.a;
+      if(grain.y<.333 && grain.x<.5 && rootMat==0.)
+        tone=clamp(1.39*tone-.24,.08,1.1);
       diffuseColor.rgb=mix(foot,tip,smoothstep(.02,.414,height_))*(.087+tone*(1.38+.22*tone))*(.86+.20*texel.a);
 
       diffuseColor.rgb*=mix(vec3(1.),vec3(.415,.325,.41),bed);
@@ -700,7 +723,24 @@ function tracks(uniforms,W){
   const neutral=new Uint32Array(new Uint8Array([0,128,128,0]).buffer)[0];
   pixels.fill(neutral);
   const angle=new Float32Array(pixels.length), velocity=new Float32Array(pixels.length);
-  const drive=new Float32Array(pixels.length);
+  const drive=new Float32Array(pixels.length), prior=new Float32Array(pixels.length);
+  const modes=Array.from({length:11},(_,i)=>({w:11.7*(.85+.03*i)}));
+  // Inside the road, B records only passing feet. Outside it B still
+  // holds the lateral direction of the fallen straw.
+  const lo=(height/2-2*cells)*width, hi=(height/2+2*cells)*width;
+  function escort(x,z){
+    const u=(x-centre.value)*cells+width/2-.5, v=z*cells+height/2-.5;
+    const rx=1.15*cells, rz=2.83*cells;
+    for(let j=lo/width;j<hi/width;j++){
+      const dz=(j-v)/rz;
+      for(let i=Math.max(0,Math.ceil(u-rx));i<=Math.min(width-1,u+rx);i++){
+        const dx=(i-u)/rx, t=Math.min(1,1.21*(1-dx*dx-dz*dz));
+        if(t<=0)continue;
+        const b=4*(i+j*width)+2;
+        data[b]=Math.max(data[b],128+Math.round(127*t*t*(3-2*t)));
+      }
+    }
+  }
   let stride=0;
   let decay=0, elapsed=0, empty=true;
   function stamp(x,z,rx,rz,force,dir=0,live=false,falloff=1.56){
@@ -723,7 +763,7 @@ function tracks(uniforms,W){
         if(v>0&&v>=data[a]){
           empty=false;
           data[a]=v;
-          data[a+2]=128+Math.max(-125,Math.min(125,dz*220));
+          if(cell<lo||cell>=hi)data[a+2]=128+Math.max(-125,Math.min(125,dz*220));
         }
       }
     }
@@ -733,7 +773,7 @@ function tracks(uniforms,W){
     if(stage.on&&stage.lift>.02){
       if(centre.value!==-1024){
         centre.value=-1024;
-        pixels.fill(neutral);angle.fill(0);velocity.fill(0);
+        pixels.fill(neutral);angle.fill(0);velocity.fill(0);prior.fill(0);
         last?.fill(0);
         empty=true;
         texture.needsUpdate=true;
@@ -752,7 +792,7 @@ function tracks(uniforms,W){
     const dx=Math.round((shared.uCam.value-centre.value)*cells);
     centre.value+=dx/cells;
     if(dx&&!empty){
-      for(const row of [pixels,angle,velocity]){
+      for(const row of [pixels,angle,velocity,prior]){
         const blank=row===pixels?neutral:0;
         if(Math.abs(dx)>=width)row.fill(blank);
         else for(let j=0;j<height;j++){
@@ -773,12 +813,17 @@ function tracks(uniforms,W){
     // A is instantaneous clearance. R persists independently under it.
     const nearby=margin(centre.value)>-trackWidth/2-6;
     if(!empty)for(let i=3;i<data.length;i+=4)data[i]=Math.max(0,data[i]-Math.ceil(dt*1080));
+    if(!empty)for(let i=lo*4+2;i<hi*4;i+=4)data[i]=Math.max(128,data[i]-Math.ceil(dt*1200));
     const hero=shared.uPlayer.value;
-    const ease=1-Math.exp(-dt*11);
+    const ease=1-Math.exp(-dt*8);
     gait.x+=(p.face-gait.x)*ease;
     gait.y+=(p.vx/235-gait.y)*ease;
     gait.z=Math.sin(p.run*.164)*gait.y;
-    gait.w=.94+.06*Math.min(1,Math.abs(gait.y)*3);
+    // Begin parting the crop only once a hand reaches the first stems.
+    const reach=T.MathUtils.smoothstep(Math.min(margin(hero.x)+.75,
+      Math.abs(hero.x-MERCHANT.x/20)-1.96,Math.abs(hero.x-CAMP/20)-7.35,
+      Math.abs(hero.x-CHESTS[0].x/20)-.54),0,.74);
+    gait.w=reach*(.94+.06*Math.min(1,Math.abs(gait.y)*3));
     burst.z+=dt;
     if((p.dodge>0&&!dodging&&hero.y<.5)||(airborne&&p.ground&&hero.y<.5)){
       const dir=p.dodge>0?p.dodgeDir:0;
@@ -788,11 +833,12 @@ function tracks(uniforms,W){
     airborne=!p.ground;dodging=p.dodge>0;
     if(nearby&&margin(hero.x)>-2&&hero.y<.52){
       const speed=Math.min(1,Math.abs(gait.y)), pace=Math.min(1,speed*3);
-      const touch=1-T.MathUtils.smoothstep(hero.y,0,.52);
-      const push=gait.x*(.47+.48*speed)*pace+.12*gait.z;
-      stamp(hero.x+.29*gait.x,hero.z-.12,1.05,1.08,(.94+.06*speed)*touch,push);
+      const touch=reach*(1-T.MathUtils.smoothstep(hero.y,0,.52));
+      const push=gait.x*(.74+.22*speed)*Math.min(1,speed*6)+.07*gait.z;
+      stamp(hero.x+.29*gait.x,hero.z-.12,1.05,1.08,(.94+.06*speed)*touch,.23*push);
       // A broad light brush excites both rims, leaving the centre pressed.
-      stamp(hero.x+.36*gait.x,hero.z,1.03,2.13,.37*touch,push*2.66);
+      const shoulder=gait.x*Math.min(1,speed*6)*(.74+.22*speed);
+      stamp(hero.x+.06*gait.x,hero.z,.65,4.24,.16*touch,shoulder*6.25, false,1.32);
       if(p.ground){
         stride+=dt*Math.abs(p.vx)/20;
         if(stride>=3.55){
@@ -826,6 +872,7 @@ function tracks(uniforms,W){
       }
       if(heavy||calf)stamp(x,z+.46,heavy?3.5:2.13,heavy?3.43:2.7,1,who.face||0,true);
       else {
+        escort(x+.43*(who.face||0),-.42);
         // The small escort brushes the near shoulder. Keep the standing
         // heads behind them steady as several soldiers run past together.
         // A gentler pressure gradient starts before the first footfall.
@@ -854,16 +901,23 @@ function tracks(uniforms,W){
     // A passing foot loads a stem quickly. Free response is analytic, so
     // overshoot and damping stay the same at different frame rates.
     if(!empty){
-      const load=1-Math.exp(-dt*26);
-      const w=10.4, loss=1.82, e=Math.exp(-loss*dt);
-      const cs=e*Math.cos(w*dt), sn=e*Math.sin(w*dt)/w;
+      const load=1-Math.exp(-dt*44), loss=1.20, e=Math.exp(-loss*dt);
+      for(const mode of modes){
+        mode.cs=e*Math.cos(mode.w*dt);
+        mode.sn=e*Math.sin(mode.w*dt)/mode.w;
+      }
       for(let j=0;j<angle.length;j++){
-        const a=angle[j], v=velocity[j], d=drive[j];
+        const a=angle[j], v=velocity[j], d=drive[j], prev=prior[j];
+        prior[j]=d;
         if(!(a||v||d))continue;
-        if(d && (a*d<=0 || Math.abs(d)>=Math.abs(a)*.96)){
+        // A falling load releases the stem once. Don't catch it again
+        // halfway through its return just because the foot is still near.
+        if(d && (d*prev<=0 || Math.abs(d)>=Math.abs(prev))){
           angle[j]=a+(d-a)*load;
           velocity[j]=0;
         }else{
+          const seed=(j%width+Math.round(centre.value*cells))*17+Math.floor(j/width)*37;
+          const {w,cs,sn}=modes[Math.abs(seed)%modes.length];
           angle[j]=a*cs+(v+loss*a)*sn;
           velocity[j]=v*cs-((w*w+loss*loss)*a+loss*v)*sn;
           if(Math.abs(a)+Math.abs(v)*.1<.003 && !d)angle[j]=velocity[j]=0;

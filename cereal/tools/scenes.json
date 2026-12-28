@@ -1,4 +1,5 @@
 {
+  "reel":   {"id":"camp","x":580,"wait":0},
   "walk":   {"id":"camp","x":1400,"wait":0.83,"keys":[[0,"KeyD",1.3]]},
   "rush":   {"id":"camp","x":1280,"wait":2.21,"keys":[[0,"KeyD",1.2],[0.72,"Space",0],[1.15,"KeyW",0.30]]},
   "meet":   {"id":"herd","x":805,"wait":2.18,"keys":[[1.9,"ArrowRight",0.25]]},
