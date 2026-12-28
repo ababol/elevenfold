@@ -1,38 +1,37 @@
-# The Threshing Plain · round 12
-Level 02 starts in the field. `?field=today` restores the previous field, canal, background and camera.
-All changes are visual or for filming. Rules, cuttable trees, camera response, actor lights and running speed are unchanged.
+# The Threshing Plain · round 13
+Level 02 starts in the field. `?field=today` restores the old wheat, canal, background and camera. Round 13 changes only `levels/02/view/field.js` and these notes.
 
-## Planting and harvest
-- In `levels/02/view/field.js`, `crossing` lists 36–54, 62–85, 140–163 and 188–206 m. The camp joins the first two covered canal sections. `margin` drives the camera and contact. `cover` drives the banks, bridges and road in `world.js`.
-- Each crossing has a separate batch. `W.graze` culls it from the picture and light sheet outside the camera span plus 3 m. The backdrop wraps. The phone drops fill rows and compiles the wrapping rows without the crossing response.
-- The later walks leave the portals and chests outside. Farm beds and towers have clearings. The fourth walk ends before the 213 m wall. From that wall to the arena there are only 6 m.
-- `W.tracks` reads the age of the new wall. The cut sweeps from the previous boundary in 1.55 s and staggers the last 1.5 m by root. Loaded towns start cut. Broken walls still count towards the game's town boundary.
-- Inside the wall the road clears, the rear rows leave room for buildings and the front falls to 10–30 cm stubble with scattered heads and three tied sheaves per crossing. Cut rows skip the contact shader. Chaff stops in town.
-- Camp soil combines trampled straw, boot impressions, shaded rims and short stems. Extra rear ranks join the tents and merchant. The grove loses only decorative trees.
+## Planting and movement
+- `crossing` lists 36–54, 62–85, 140–163 and 188–206 m. The camp joins the first two covered canal sections. `margin` drives the camera and contact. `cover` drives the banks, bridges and road in `world.js`.
+- Portals and chests stay clear. Farm beds and towers have clearings. From the 213 m wall to the arena there are only 6 m.
+- `W.tracks` reads wall age. The harvest sweeps out in 1.55 s and staggers the last 1.5 m by root. Loaded towns start cut. Broken walls still count towards the game's town boundary.
+- Inside the wall the road clears, rear rows leave room for buildings and the front falls to 10–30 cm stubble with scattered heads and three tied sheaves per crossing. Chaff stops in town.
+- A sliding grid spans 64 × 12 m at four cells/m on desktop and 40 × 12 at three on phone. Red stores pressure, green spring displacement, blue side fall or escort pressure and alpha clearance.
+- `lay` holds the direction of travel while pressure fades by 34 units/s. The visible bend eases out between 251 and 176. The springs retain 11.7 rad/s ±15% with damping 1.20/s.
 
-## Light and movement
-- `sunlight_` carries daylight, distance, broad gusts and hollow depth. `facets_` controls the grain relief. `bounce_` fills the lower stems with light reflected from the clearings. The shared gold curve and highlight limit apply only to wheat.
-- At the boss, light reaches under the last row of grain and the upper stone surface behind the red lane catches more sun in `threshing.js`.
-- The sliding grid spans 64 × 12 m at four cells/m on desktop and 40 × 12 at three on phone. Red stores pressure, green spring displacement, blue side fall or escort pressure and alpha clearance.
-- `lay` holds the direction of travel while pressure fades by 34 units/s. The visible bend eases out between 251 and 176. The springs retain 11.7 rad/s ±15% with damping 1.20/s. `rim` and `lip` vary the longer stems around the hollow.
+## Stalks, light and soil
+- `culm_` measures projected height, position along the clump, distance from Sella's sight line and nearby pressure. The rear rank grades from russet to ochre between 0.58 and 1.95 m. The outer half metre leans back into the sun.
+- Fine ridges follow each clump. Shade stays close to the head and chest. Sella blinks when hurt, so `recovery` eases the shadow away once through that interval. Live pressure fades independently of the golden track.
+- `windPhase` drives bending and a second harmonic that turns the pale side of each tuft into view. At the mean slope a light crest passes every 10.6 m and moves about 4.3 m/s. Both device paths use it.
+- `sheaf_` combines wave and tuft weights of 0.194 and 0.585. `face` rolls off bright kernels. The husk shifts from warm brown to yellow. Night and red moon modulate the local light. `bounce_` protects the clearings. Actor lighting is unchanged.
+- Near the road the atlas cuts out the roots. Behind the boards extra mixed-height clumps and short fringe cover the sill. The solid underlayer fades in from 4.5 to 8 m back.
+- Dry ground over the canal skips the bank material. Cut rows arc and slant over a patchy straw bed and shorten where pairs of wheel tracks cross them.
+- `W.graze` culls each crossing outside the camera span plus 3 m. The light sheet skips hidden meshes. Wrapped plants and the turning plain skip the hollow shader. The contact grid sleeps when entirely inside the harvest.
+- Desktop folds the bottom half of buried cards onto the middle joint. Roots remain visible around contacts, openings and the front lip.
 
 ## Checks
-- Across 21 passes I looked at whole real, walk, dusk and far frames before enlarged comparisons with `out/j9/video.jpg` in `out/r12`. The harvest sweep is in `sweep.jpg`. Also checked town, mown, night, inside and inside3.
-- `./look.sh strip far 0 4` and `far4` use the real run inputs. `farmeet` stages the same herd as meet farther into the field. `farnight` starts the mown checkpoint at nightfall. Only the walk take slows Sella.
-- For pass 21, `out/j11/bands.py out/big/real-now.jpg` gives means 177, 171, 176, 164, 170, 182, 170, 169, 166, 164, 155, 147. Largest raw step 11.35, maximum p95 199, hue 39–41°, saturation .55–.58, maximum pale fraction 0.7%. One daytime view.
-- `sprint.jpg` shows consecutive frames 94–105. At 1600 wide, mean luminance SD in x 764–811, y 479–513 on the track was 7.9 against 17.9 at y 553–587 in front. No whole tufts popped in this sample.
-- Desktop light/colour in `desk5.txt`, real first, against today's game, real 71.1/77.5 → 73.0/78.2, walk 91.9/84.6 → 95.9/84.8, rush 93.6/87.0 → 99.8/88.9, meet 45.1/52.8 → 62.9/66.2.
-- Far 72.3/68.6 → 82.2/74.3, farmeet 86.0/83.1 → 100.5/94.3, far4 83.9/72.3 → 94.2/80.2. Boss1 67.8/66.2 → 70.1/67.5 and boss2 62.2/64.5 → 64.3/68.1.
-- Dusk, night, tents and town improved in both measures. Visible area fell from 1.65 to 1.11% in real and 1.75 to 1.54% in tents. Near grain covers legs and the knight can overlap Sella.
-- `calm` field mean / worst 1%, desktop 4.27/16.3 → 3.58/17.9, phone 3.40/16.0 → 3.62/19.7. The moving archer contributes. Fine shimmer is still possible.
-- 495/512 files. The fallback comparison differed by more than 8 on 0.05% of pixels in tents, 0.02% in herd and 0.13% in boss1.
-- Results depend on take order. With real after far4 and farmeet in a separate run, desktop real was 71.7/78.3 → 67.9/73.7. The take with the knight and Sella overlapping is sensitive to the frame sampled.
-- Simulated phone light/colour, real 67.7/72.9 → 67.7/73.5, walk 85.8/78.7 → 95.0/84.7, rush 73.2/67.2 → 91.9/83.0, meet 58.1/59.0 → 71.4/68.7.
-- Far 64.9/59.9 → 67.4/60.4, farmeet 38.8/46.4 → 35.2/46.6, far4 76.1/65.0 → 93.3/79.0. With farmeet first it scored 63.4/60.4 → 80.3/74.2 instead. Area falls in real, rush, tents, far and far4. See `phone5.txt`.
-- 400 rule comparisons and four complete games matched. Both builds won three and lost one.
-- Desktop ms/frame at 2332 × 1458, better of two runs, real 10.6 → 8.4, walk 11.1 → 8.9, rush 11.2 → 9.0, meet 11.3 → 9.3.
-- Far 11.7 → 9.3, farmeet 11.1 → 8.9, far4 12.2 → 9.9, boss1 14.9 → 12.9, boss2 13.2 → 12.2. All nine used fewer draw calls and triangles.
-- Simulated WebKit phone, ms/frame, finest/fine/simple, today → round 12. Full speed portal 4/5/5.5 → 4.5/4/5, city 5/5/5.5 → 4/5/5.5.
-- Slowed portal 15/15/15 → 15.5/15.5/15.5, city 19/19/18.5 → 18.5/19/18. The phone used fewer draw calls and triangles throughout.
-- Timings vary. Against round 11 the largest regression was slowed city finest, 13.5 → 18.5 ms, also 18.5 in the first round 12 run. Slowed portal simple and city fine each cost 1 ms more than round 11.
-- The phone benchmark covers portal and city. Physical phone crossing times remain unmeasured. See `out/r12/checks.txt` and `recheck.txt` for both runs.
+- Reviewed more than ten passes of walk, real, far and rush, full views and crops beside `out/j9/video.jpg`, plus moving far strips. Checked all eight ends and the camp. See `out/r13` for the sheets and logs, especially 18.jpg, comp.jpg, mob.jpg, desk18, phone16, life18 and time18.
+- `hollow.py` boxes in walk, real, far, far4 averaged 113, 123, 122, 107 with 4%, 0%, 0%, 1% under 50 rounded. A few dark points remain above the foot, including clothing. The contact shade can look strong behind two overlapping heads.
+- Light from top to foot was 147/127/100/77, 155/121/111/103, 149/133/111/94 and 131/113/102/82. The far film at frames 159–239 shows gold returning as the bull passes.
+- `life.py` real .30 .50 .44 9, excluding the archer at .56 and .63, gave a distant spread of 61 then 97/101/107/103/87/98. In those six slices tufts were 13.5–15.5, strokes 12.5–17.7 and gusts 4.8–15.1.
+- These slices had p95 ≤204, mean hue 38–40 and <0.1% white. Real full-width means were 156/162/167/158/158/149/147/148/148.
+- Far .68 .92 .52 9 includes scenery in the first two slices. Below it spread was 56–89 and gusts 4–14. Some bright tufts are too even. Full-width steps reached 16 including the bull and cart.
+- Desktop `read` light matched or beat today in all 14 scenes. Real light/colour rose 71.0/77.5 → 75.4/80.7. Colour fell in walk 84.6 → 82.2 and red 57.9 → 57.3. Visible figure area fell in real (1.65% → 1.08%) and tents (1.76% → 1.49%).
+- Phone real rose 67.7/72.9 → 70.0/75.8. Farmeet light fell 46.4 → 44.9 and red colour 54.8 → 53.6. Area warnings remain in real, rush, farmeet, far4 and tents. Overlap changes with the take.
+- `calm` field mean / worst 1% against today on desktop 4.27/16.3 → 4.03/19.7 and phone 3.40/16.0 → 4.02/21.3. Less tip travel helped, but fine shimmer remains possible.
+- All 400 rule comparisons and four full games matched, three wins and one loss. The level has 495 of 512 files. The fallback check reported 0.00% of pixels differing by more than 8 in tents, herd and boss1.
+- Desktop ms/frame in real, walk, rush, meet, far, farmeet, far4, boss1, boss2 at 2332 × 1458 were 9.0/9.2/9.3/9.7/9.9/9.3/10.4/12.9/12.1. All beat today by 1.1–2.1 ms. Crossings cost 0.3–0.6 ms more than round 12.
+- Simulated WebKit phone, finest/fine/simple in ms, today → round 13. Full speed portal 4/4/5 → 5/5/5.5 and city 4.5/5.5/6 → 4.5/6/6.
+- Slowed portal 16/16/16 → 16/14.5/15 and city 19.5/19/18.5 → 18.5/20/18.5. Fewer orders and triangles throughout. Up to 1 ms slower than round 12. This benchmark skips crossings and physical devices.
+- Slowed city finest at x = 0 took 19.5 then 18.5 ms. Round 11 varied from 13.5 to 20. Both round 12 and the repeat used 174 orders and 171k triangles. The distant batches are outside even the 99 m free view.
+- Of the 5 ms difference from the fastest round 11 take, 4.5 ms was in the code timer (9 → 13.5). No evidence that drawing offscreen crossings caused it. See `phone` and `cost16`.
