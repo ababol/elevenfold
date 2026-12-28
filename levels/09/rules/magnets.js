@@ -19,6 +19,7 @@ function energise(g, rung) { // rung: the hand's free finger was hit, and the cr
   if (!rung && !readyCrane(g)) return false;
   const cover = rung || LEVEL.pull(g), load = mobs.filter(m => underCrane(m,g)).sort((a,b) => a.x-b.x);
   if (!cover && !load.length) return false;
+  for (const m of mobs) if (m.hoist?.id === g.id) Object.assign(m.hoist,{x:m.x,y:m.y}); // what already hangs there goes on from where it is
   g.cover = cover;
   g.t = 0;
   g.part = 'lift';
