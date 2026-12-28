@@ -59,8 +59,9 @@ export function makeThreshing({scene, halo, W, land, fixed, sun, sky, sky3, scre
       for(let i=0;i<position.count;i++){
         const r=color.getX(i),g=color.getY(i),b=color.getZ(i);
         if(normal.getY(i)<.6||position.getY(i)<-.15||g<r*.29)continue;
-        const dust=smooth(1.1,3.8,-position.getZ(i));
-        color.setXYZ(i,r*(1+.42*dust),g*(1+.465*dust),b*(1+.51*dust));
+        const back=-position.getZ(i);
+        const dust=PHONE?4.05*smooth(-1.,1.3,back):smooth(1.1,3.8,back);
+        color.setXYZ(i,r*(1+.42*dust),g*(1+.465*dust),b*(1+(PHONE?.78:.51)*dust));
       }
       color.needsUpdate=true;
     }
