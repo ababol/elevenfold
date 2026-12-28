@@ -4,6 +4,7 @@
 import {camera as shot, time as TIME} from './shot.js';
 import {draw as words} from './words.js';
 import {X, clamp01, smooth} from '../view/kit.js';
+import {PHONE} from '../view/mat.js';
 const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the far models to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 export function createOpening({camera, W, focus, still, loaded}) {
   let on = false, t = 0, wait = 0, ready = false, veil = 0, leaving = false, castle = null, day = null, view = null, said = false; loaded.finally(() => { ready = true; });
@@ -30,7 +31,7 @@ export function createOpening({camera, W, focus, still, loaded}) {
     },
     look() {
       if (!on || !view) return; const c = W.castle; camera.fov = view.fov; camera.position.set(...view.from); camera.lookAt(...view.at); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
-      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(0); W.graze(focus.x, 99, 99);
+      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE ? 1 : 0); W.graze(focus.x, 99, 99);
     },
     draw({g}) {
       const w = g.canvas.width, h = g.canvas.height, dark = Math.max(veil, on && !t && wait ? clamp01(wait * 2) : 0); if (!on && !dark) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0);

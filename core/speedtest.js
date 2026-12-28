@@ -82,7 +82,7 @@ async function watch(name, over, most, tend = () => {}) {
     tend(); last = t; if (window.painted > seen) { if (t - shown > stop) { stop = t - shown; when = (t - begun) / 1000; } seen = window.painted; shown = t; }
     if (t - from >= 1000) { seconds.push(1000 * (window.painted - was) / (t - from)); works.push(window.work); was = window.painted; from = t; }
   }
-  const low = Math.min(...seconds); return {name, fps: 1000 * (seen - first) / Math.max(1, last - begun), low, at: seconds.indexOf(low), stop, when, work: Math.max(...works), step: quality.steady ? 's' : quality.level, phone: phone(), seconds: seconds.map(Math.round)};
+  if (!seconds.length) { seconds.push(1000 * (seen - first) / Math.max(1, last - begun)); works.push(window.work); } const low = Math.min(...seconds); return {name, fps: 1000 * (seen - first) / Math.max(1, last - begun), low, at: seconds.indexOf(low), stop, when, work: Math.max(...works), step: quality.steady ? 's' : quality.level, phone: phone(), seconds: seconds.map(Math.round)};
 }
 // The jump leads to the last hit of the last fight, so the port, the ship, the troops that go aboard and the flight run as they do in the game. Sella is put on the deck, with E held and the musician free.
 async function film(quick, say) {
