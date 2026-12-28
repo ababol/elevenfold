@@ -27,6 +27,11 @@ function join(to, page, text) {
     const list = [...run.matchAll(/src="([^"]+)"/g)].map(m => m[1]), one = `rules/all-${++n}.js`; fs.writeFileSync(path.join(to, one), list.map(f => `// ${f}\n${text(f)}`).join('\n')); for (const f of list) fs.rmSync(path.join(to, f)); saved += list.length - 1; return `<script src="${one}"></script>\n`; });
   fs.writeFileSync(path.join(to, 'index.html'), joined); return saved;
 }
+// Still too many: the licence texts of the programs and the font we use become one file, LICENSES.txt.
+function licences(to) {
+  const list = files(to).filter(f => /LICENSE\.txt$/.test(f)).sort(); if (list.length < 2) return 0;
+  fs.writeFileSync(path.join(to, 'LICENSES.txt'), list.map(f => `${f}\n\n${fs.readFileSync(path.join(to, f), 'utf8')}`).join('\n\n')); for (const f of list) fs.rmSync(path.join(to, f)); return list.length - 1;
+}
 // The order of the floors, as the rules have it, and the folder of each level.
 const {TOWER, placeOf, mateOf, floorName} = new Function(`${fs.readFileSync(path.join(core, 'rules/data.js'), 'utf8')}\n${/^const floorName = .*$/m.exec(fs.readFileSync(path.join(core, 'rules/march.js'), 'utf8'))[0]}\nreturn {TOWER, placeOf, mateOf, floorName};`)();
 const infoOf = dir => JSON.parse(fs.readFileSync(path.join(root, 'levels', dir, 'level.json'), 'utf8')), FOLDER = {}; for (const d of fs.readdirSync(path.join(root, 'levels'))) if (fs.existsSync(path.join(root, 'levels', d, 'level.json'))) FOLDER[infoOf(d).number || +d] = d;
@@ -40,10 +45,13 @@ function band(to, wanted) {
   }
   fs.writeFileSync(path.join(to, 'people/band.glb'), Buffer.concat(models)); fs.writeFileSync(path.join(to, 'view/mates.js'), `// Made by tools/build.js from levels/*/view/mate.js. AT: where each model lies in people/band.glb, [from, how long]\nexport const AT = ${JSON.stringify(at)};\nexport const MATES = {\n${code.join(',\n')}\n};\n`);
 }
+// The scripts of the rules share their names. A level that declares a function of the core once more replaces it everywhere, without a word: on 28 December 2026 the new boss of level 9 had its own strike(), and no monster there could hurt anybody any more. Only the boss (rules/boss.js) is meant to be replaced; whoever means to wrap one writes `const was = name; name = ...`.
+const SHARED = new Map(coreFiles.filter(f => /^rules\/[\w-]+\.js$/.test(f) && f !== 'rules/boss.js').flatMap(f => [...fs.readFileSync(path.join(core, f), 'utf8').matchAll(/^(?:async )?function\*? (\w+)/gm)].map(m => [m[1], path.basename(f)])));
 function build(n) {
   const info = infoOf(n), N = info.number || +n, place = placeOf(N), ALL = BAND || !!info.band, after = FOLDER[TOWER[place]], last = !after, next = last || ALONE ? '' : SITE ? `../${after}/` : infoOf(after).page || '', own = path.join(root, 'levels', n), ownFiles = files(own).filter(f => !NOT.has(f)), to = path.join(out, n);
   const floor = TOWER.includes(N) ? floorName(N) : '', named = t => t.replace(/\{(f|F)loor\}/g, (all, f) => { if (!floor) throw Error(`level ${n} is not in the tower: its level.json can't name a floor`); return f === 'F' ? floor[0].toUpperCase() + floor.slice(1) : floor; }), met = new Set(floor ? TOWER.slice(0, place - 1).map(mateOf) : Array.from({length: place - 1}, (_, i) => i + 1)); // met: the musicians of the floors below
   const both = ownFiles.filter(f => coreFiles.includes(f)); if (both.length) throw Error(`level ${n} has files that belong to the core: ${both.join(', ')}`);
+  for (const f of [...info.rules, ...info.late]) for (const [, name] of fs.readFileSync(path.join(own, f), 'utf8').matchAll(/^ {0,2}(?:async )?function\*? (\w+)/gm)) if (SHARED.has(name)) throw Error(`level ${n}: ${f} has its own function ${name}(), which would take the place of the one in core/rules/${SHARED.get(name)}. Give it another name`);
   for (const f of [...info.styles, ...info.rules, ...info.late]) if (!ownFiles.includes(f)) throw Error(`level ${n}: level.json names ${f}, which is not there`);
   const lines = (list, tag) => list.map(f => tag(f) + '\n').join(''), script = f => `<script src="${f}"></script>`;
   const fill = {title: named(info.title), search: named(info.search), loading: info.loading, next, home: HOME.join('\n') + '\n', styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
@@ -58,7 +66,7 @@ function build(n) {
   fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE, band: ALL || place > 1, ...last ? {version: VERSION, made: MADE} : {}})};\n`);
   if (ALL || place > 1) band(to, m => ALL || met.has(m));
   if (ONLINE) { const service = path.join(root, 'online'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
-  let all = files(to).length; if (all > MOST) all -= join(to, page, text); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
+  let all = files(to).length; if (all > MOST) all -= join(to, page, text); if (all > MOST) all -= licences(to); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }
 const list = args[0] === 'all' ? TOWER.map(n => FOLDER[n]) : args;
 if (!list.length) { console.error('which level? node tools/build.js 01, or all'); process.exit(1); }

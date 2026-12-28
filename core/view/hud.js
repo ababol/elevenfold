@@ -45,7 +45,8 @@ function badge(x, y, what, cross, size = 1) {
 const above = (x, up = 12) => { const [high, z] = views.top(x), q = at(x, 312 - high * 20 - up, z) || at(x, 254, 0); return q && [clamp(q[0], 24, W - 24), clamp(q[1], 60, HIGH - 40)]; };
 const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(useKey(), x, y + 4, 11, 'center', '#14363a', false); };
 // Never more than one icon at a place (Arnaud, 2026-12-23: "too complex, too much symbol"). The main house with its arrow has no cross. E below it: press to see where to go.
-function missing(s) { const q = above(s.x, 36); if (!q) return; badge(...q, s.lock, s.lock !== 'hall', 1.3); if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
+// Wherever E stands, the coins stand too (Arnaud, 2026-12-28): what the missing thing costs, beside its icon.
+function missing(s) { const q = above(s.x, 36); if (!q) return; const cost = wanted(s.lock)[1], side = cost ? 13 : 0; badge(q[0] - side, q[1], s.lock, s.lock !== 'hall', 1.3); if (cost) { coin(q[0] + 13, q[1], 6); text(String(cost), q[0] + 23, q[1] + 5, 14); } if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
 // "Hold E": the ring round the key fills while you hold. Until then it shows by itself, again and again, how it is done.
 function holdKey(x, y, word, on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, after = '') {
   const beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); if (after) text(after, x + dx + 15, y + 4, 11); } x += dx;
@@ -101,14 +102,14 @@ function newDay() {
 // The price: empty slots above the thing you buy. Every press of the key sends one coin from your hand into the next slot.
 // Not enough coins (Arnaud, 2026-12-23: "it should squeeze and make sound"): the slots and your purse are pressed together and spring back. no: 1 at the press, 0 when it is over.
 const squeeze = no => 1 - 0.34 * no * Math.sin((1 - no) * Math.PI * 3);
-// The price of the next wall is always there, even from far away (Arnaud, 2026-12-25).
-function nextWall() { const x = nextLine(); if (x === null || pay || jobAt('line' + town.walls.length) || Math.abs(x - p.x) < 34 || spot()?.act /* one price at a time */ || !at(x, 250, 0)) return; slotsOf({x, cost: TUNE.extend[town.walls.length], far: true}); }
+// The price of the next wall is always there, even from far away (Arnaud, 2026-12-25), and the key with it (2026-12-28), pale until you are close enough to use it.
+function nextWall() { const x = nextLine(); if (x === null || pay || jobAt('line' + town.walls.length) || spot()?.x === x || spot()?.act /* one price at a time */ || !at(x, 250, 0)) return; slotsOf({x, cost: TUNE.extend[town.walls.length], far: true}); }
 export const priceSigns = [], pen = {g, get W() { return W; }, get HIGH() { return HIGH; }, get k() { return k; }}; // where a price stands in this picture [left, top, right, bottom]: the elf keeps its words off it
 function slotsOf(s) {
   const n = s.cost, inside = pay ? pay.coins : [], per = n > 10 ? Math.ceil(n / Math.ceil(n / 10)) : n, rows = Math.ceil(n / per), gap = 14, r = 5.6, [high, z] = s.ware ? [3.8, -1.2] : s.top ? views.eyeTop() : views.top(s.x), q = at(s.top || s.x, 312 - high * 20 - 12, z) || at(s.x, 254, 0); if (!q) return;
   const half = per * gap / 2, beside = s.top && q[1] < 48 + rows * gap ? half + 46 : 0 /* no room above the Eye: the price stands beside it, not on it */, cx = clamp(q[0] - beside, half + 34, W - half - 12), cy = clamp(q[1], 48 + rows * gap, HIGH - 40), no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no), dx = 0; priceSigns.push([cx - half - 28, cy - (rows - 1) * gap - 10, cx + half + 2, cy + 10]); g.save(); g.translate(cx, cy); g.scale(tight, 2 - tight); g.translate(-cx, -cy);
   const place = i => { const row = Math.floor(i / per), wide = row < rows - 1 ? per : n - row * per; return [cx + dx + (i % per - (wide - 1) / 2) * gap, cy - (rows - 1 - row) * gap]; };
-  const first = place((rows - 1) * per); if (!s.far) round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory), text(useKey(), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false);
+  const first = place((rows - 1) * per); g.globalAlpha = s.far ? 0.5 : 1; round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory); text(useKey(), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false); g.globalAlpha = 1;
   for (let i = 0; i < n; i++) { const [x, y] = place(i); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = 'rgba(16,30,40,.62)'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = no > 0 ? '#ff8a7a' : '#f3d58a'; g.stroke(); }
   const hand = at(p.x, p.y - 24, 0) || [cx, cy + 60];
   for (let i = 0; i < inside.length; i++) { const [x, y] = place(i), t = Math.min(1, inside[i] / TUNE.coinFly), e = t * t * (3 - 2 * t), pop = t < 1 ? 0 : Math.max(0, 1 - (inside[i] - TUNE.coinFly) / 0.16); coin(hand[0] + (x - hand[0]) * e, hand[1] + (y - hand[1]) * e - Math.sin(t * Math.PI) * 16, r - 0.9 + pop * 2); }

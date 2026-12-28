@@ -89,7 +89,7 @@ LEVEL.frame = () => { // the picture goes to the gate while it opens
 };
 
 /* ---------- its blows ---------- */
-function strike(x, half, high, big) { // it lands on the road at x
+function handLands(x, half, high, big) { // it lands on the road at x
   const b = boss; b.struck = 0; b.landed = x; if (!calm) shake = Math.max(shake, big ? 8 : 3); burst(x, GROUND_Y - 4, b.phase === 2 ? ['#d8fff9', '#fff', '#5988ca'] : ['#ffda80', '#fff4c0', '#bd8550'], big ? 22 : 8, big ? 190 : 120);
   each(() => { if (Math.abs(p.x - x) < half && p.y > GROUND_Y - high && p.dodge <= 0) hurtPlayer(x); });
   for (const u of targets()) if (Math.abs(u.x - x) < half && u.y > GROUND_Y - high) hurtUnit(u);
@@ -113,7 +113,7 @@ function stepKeys(dt) {
   const T = TUNE.boss;
   for (const k of keys) {
     if (k.struck) { k.struck += dt; continue; }
-    if ((k.t -= dt) > 0) continue; k.t = 0; k.struck = 0.001; strike(k.x, HAND.keyHalf, 120, k.last); if (near(k.x)) tone(NOTES[k.n], NOTES[k.n], 0.5, 'triangle', 0.09);
+    if ((k.t -= dt) > 0) continue; k.t = 0; k.struck = 0.001; handLands(k.x, HAND.keyHalf, 120, k.last); if (near(k.x)) tone(NOTES[k.n], NOTES[k.n], 0.5, 'triangle', 0.09);
   }
   keys = keys.filter(k => k.struck < T.keyUp || k.last && boss.mode === 'stuck');
 }
@@ -143,7 +143,7 @@ const STEPS = {
   // Part 1: it walks up to her, rises, closes to a fist, and falls where she stood a moment ago.
   walk(b, T, i, dt) { b.side = Math.sign(p.x - b.x) || b.side; glide(HAND.walkY, 0.5); if (Math.abs(p.x - b.x) > T.close) goTo(p.x, T.walk, dt); else if (b.t > 0.7) b.t = 9; if (b.t > 2.6) { b.knocks = 1 + b.turn++ % 3; turnTo('raise'); } },
   raise(b, T, i, dt) { const all = b.quick ? T.raise2 : T.raise; glide(HAND.raiseY, all * 0.7); if (b.t < all - T.lock) b.target = inHand(p.x); b.x = toward(b.x, b.target, T.chase * dt); if (b.t >= all) turnTo('slam'); },
-  slam(b, T) { const k = b.t / T.slam; b.x = b.was + (b.target - b.was) * Math.min(1, k); b.hover = b.from + (HAND.seedY - b.from) * Math.min(1, k * k); if (k < 1) return; b.hover = HAND.seedY; b.slammed = 0.3; strike(b.x, HAND.fist, 90, true); sfx.wall(); window.feel?.('slam'); if (--b.knocks > 0) { b.quick = true; turnTo('raise'); } else { b.quick = false; turnTo('stuck'); } },
+  slam(b, T) { const k = b.t / T.slam; b.x = b.was + (b.target - b.was) * Math.min(1, k); b.hover = b.from + (HAND.seedY - b.from) * Math.min(1, k * k); if (k < 1) return; b.hover = HAND.seedY; b.slammed = 0.3; handLands(b.x, HAND.fist, 90, true); sfx.wall(); window.feel?.('slam'); if (--b.knocks > 0) { b.quick = true; turnTo('raise'); } else { b.quick = false; turnTo('stuck'); } },
   stuck(b, T, i) { if (b.t >= T.stuck[i]) turnTo('free'); }, // also part 3: the crane's moment
   held(b, T, i) { glide(HAND.seedY, 0.55); b.x = b.was + (b.at - b.was) * ease(b.t / 0.55); if (b.t >= T.jam[i]) { letGo(); turnTo('free'); } },
   free(b, T, i) { glide([HAND.walkY, HAND.driftY, HAND.floatY][i], T.home); if (b.t >= T.home + 0.15) turnTo('idle'); },

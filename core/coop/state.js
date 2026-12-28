@@ -67,7 +67,7 @@ const world = (() => {
   const NOTHING = () => {};
   function again(solo) {
     const was = {folk, mobs, waitlist, gate, build: town.build, p, K}, q = asks = new Map(); try { folk = []; mobs = []; waitlist = []; gate = null; town.build = 0; if (!solo) two.show(0); spots(); } catch (e) { console.warn('Could not ask for the orders again', e); } finally { asks = null; ({folk, mobs, waitlist, gate} = was); town.build = was.build; }
-    const of = k => q.get(k) || (console.warn('Nobody knows what comes of', k), NOTHING); for (const j of jobs) j.done = of(j.key); for (const w of waitlist) w.done = of(w.x); for (const f of folk) if (f.task) f.task.done = of(f.task.x);
+    const of = k => q.get(k) || (console.warn('Nobody knows what comes of', k), NOTHING); jobs = jobs.filter(j => !j.tree || !farTree(j)); /* ordered before the tree became background */ for (const j of jobs) j.done = of(j.key); for (const w of waitlist) w.done = of(w.x); for (const f of folk) if (f.task) f.task.done = of(f.task.x);
   }
   return {save, back, mark, pack, unpack};
 })();

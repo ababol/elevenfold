@@ -3,7 +3,7 @@
 // The ride is 5410 long. Each stretch between two walls is a place of its own (view/world.js): the town, the open lawn with the hunters' tents, the first glade, the fountain court, and the last lawn, where the White Archer waits.
 const WORLD = {min: -600, max: 5410};
 const LINES = [560, 1740, 2520, 3500, 4200], TOWERS = LINES.map(x => x - 104); // as in level 1, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28). LINES[1]: it stops at the second, and the land beyond stays to be seen
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3045, 3256, 3840],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2255, 'home-a']];
@@ -34,7 +34,7 @@ const NIGHT = {first: 6, more: 2.3, grow: 0.14, most: 60, freed: 0.58, army: {fr
 // Loot (approved by Arnaud, 2026-12-26: levels 9 to 12 up to legendary). LUCK: chance of rare, epic and legendary by day.
 const BEST = 3, LUCK = [[0.2, 0.04, 0], [0.26, 0.07, 0.01], [0.32, 0.1, 0.02]];
 const DROP = {page: 0.012, setter: 0.006, kite: 0.014, boar: 0.03, tough: 0.03, night: 0.4};
-Object.assign(TUNE, {riftHp: [2, 2], startCoins: 17, nightMax: 52, spawnOver: 22, riftCrowd: 4, riftSees: 310}); // shorter nights, smaller guards at the portals and a quicker first day than in level 1
+Object.assign(TUNE, {riftHp: [2, 2], startCoins: 17, nightMax: 52, spawnOver: 22, riftCrowd: 4}); // shorter nights, smaller guards at the portals and a quicker first day than in level 1
 TUNE.boss = { // lists: one number for each part of the fight. Part 1 is the Archer, part 2 the Hedge Stag, part 3 the Garden Bow (WILDS in rules/forms.js has the rest of those two)
   gap: 0.85, draw: 1.2, open: 3, perOpen: 2, shot: 275, stompWarn: 1, sweepWarn: 1.1, gallopWarn: 0.95, gallop: 430, waveSpeed: 265, waveReach: 430, rockGravity: 500, arrowHold: 12, calls: [17, 13, 11], guards: [1, 2, 3], topTime: 2.6, walk: 70, roar: 1.05, flinch: 0.3, losesYou: 6,
   tineWarn: 1.15, rakeWarn: 1.05, bellWarn: 1, leapWarn: 0.95, bigDraw: 1.55, pluckWarn: 0.95, shakeWarn: 0.85, sinkWarn: 0.8};

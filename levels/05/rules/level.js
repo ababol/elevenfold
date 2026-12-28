@@ -2,7 +2,7 @@
 // A coast at low tide. The town stands on a high quay (y = GROUND_Y) that grows with its walls; everything beyond is the sea floor, 48 px lower (tide.js). At night the water rises to the edge of the quay.
 const WORLD = {min: -600, max: 5980}; // the Kraken needs its bay: a little longer than level 1
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // like level 1, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28). LINES[1]: it stops at the second, and the land beyond stays to be seen
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3445, 3556, 4580],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2215, 'home-a']];
@@ -47,6 +47,7 @@ const LEVEL = {number: 5, hall: true, id: 'tide', name: 'Pearl Lowlands', boss: 
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4475}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it
   merchant: 1425, // on the deck of the wreck (DECK in tide.js), beside the camp
+  covers: x => x < quay.end + 30, // the quay stands on these corals
   vistas: [[ARENA, 6400]], // no corals to cut in the land of the boss (Arnaud, 2026-12-25)
   quiet: [[CAMP - 230, CAMP + 400]],
   strays: [['crab', 'hound'], ['crab', 'hound', 'hound', 'kite']], heavy: ['turtle'], hunters: n => n < 3 ? [n % 2 ? 'kite' : 'crab'] : ['kite', n % 4 ? 'crab' : 'hound'],

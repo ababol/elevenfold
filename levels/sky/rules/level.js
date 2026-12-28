@@ -2,7 +2,7 @@
 // Its number is 13, its place is floor 2, between The Threshing Plain and The Breathing Wood (Arnaud, 2026-12-28; TOWER in core/rules/data.js). Old Ivo waits here with his hand drums.
 const WORLD = {min: -600, max: 5980}; // Zeus is wide: a little longer than level 1
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // as in all levels. A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. Here it follows every new wall to the last one (Arnaud, 2026-12-28: "i ma building wall but dont see them in the background")
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3345, 3556, 4580],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2215, 'home-a']];
@@ -10,6 +10,7 @@ const HUT = {x: -300}, PRIEST = {x: -112, look: 6},
   FARMS = [420, 690, 2060, 3400, 4375]; // one for the start and one for every new area
 const CAMP = 1180, RIFTS = [2920, 4200], BOSS_HOME = 5260, ARENA = 4830;
 const WOODS = [[1560, 2420], [3000, 3340], [4260, 4340]], PLAINS = []; // pink trees
+TUNE.wood = 4; // only the front trees can be cut (LEVEL.front), about half of all: each brings twice as much as elsewhere
 // Small islands of cloud to stand on. The high ones are reached from a hill. art: which model, its width and height must match
 const RUINS = [[1870, 236, 120, 0], [2560, 236, 120, 0], [2690, 158, 110, 1], [3060, 236, 120, 0], [3190, 140, 120, 2], [3850, 236, 120, 0], [3985, 150, 110, 1], [4450, 132, 120, 2]].map(([x, y, w, art]) => ({x, y, w, h: 12, art}));
 // q = quality, as in RARITY. guard = who stands there, letters as in WILD. None in the land of the boss.
@@ -58,6 +59,8 @@ const LEVEL = {number: 13, key: 'sky', hall: true, name: 'The Sleeping Hills', b
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it
   merchant: 1480,
   vistas: [[ARENA, 6400]], // no tree to cut in the land of the boss (Arnaud, 2026-12-25, for level 1)
+  lifted: 70, // on a cloud that rose under her she still reaches what stands on the ground. The lowest island is higher
+  front: {apart: 110, under: 200}, // the other trees are small, stand in the haze and can't be cut
   quiet: [[CAMP - 230, CAMP + 230], [ARENA, WORLD.max]],
   strays: [['lamb', 'ram'], ['lamb', 'ram', 'ram', 'finch']], heavy: ['brass'], hunters: n => n < 3 ? [n % 2 ? 'finch' : 'lamb'] : ['finch', n % 4 ? 'lamb' : 'ram'],
   nights: [
