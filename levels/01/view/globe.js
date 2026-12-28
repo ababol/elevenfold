@@ -35,13 +35,14 @@ export function makeGlobe(scene, {shared, have, model, crowd, halo, flame}) {
     m.scale.set(r.d * width, Math.max(.01, h * big), width);
     m.rotation.y = 0;
   }
-  // The red light on its roof while the thorns are coming. The camera looks along the roof, so a flat zone as in levels 2 and 10 would not be seen: it stands up as high as the thorns will.
-  const zone = new T.Mesh(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, a: {value: 0}, size: {value: new T.Vector2(GOLEM.half * 2 * S, GLOBE.roofHigh * S)}},
+  const EDGE = 0.5, FRONT = 2; // metres: how thick the edge of its roof is, and how far in front of the path
+  // The red light on its roof while the thorns are coming. The camera looks along the roof, so a flat zone as in levels 2 and 10 would not be seen: the front edge of the roof turns red, filling from both ends to the middle until the thorns come, and a red haze stands on it as high as they will.
+  const zone = new T.Mesh(new T.PlaneGeometry(GOLEM.half * 2 * S, EDGE + GLOBE.roofHigh * S).translate(0, (GLOBE.roofHigh * S - EDGE) / 2, 0), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, a: {value: 0}, size: {value: new T.Vector2(EDGE, GLOBE.roofHigh * S)}},
     vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform vec2 size;uniform float k,a;varying vec2 q;void main(){float side=min(q.x,1.-q.x),up=q.y*size.y,s=smoothstep(0.,.012,side),line=1.-smoothstep(.07,.16,up),full=smoothstep(k*.5+.01,k*.5-.01,side),h=(1.-q.y)*(1.-q.y);gl_FragColor=vec4(mix(vec3(1.,.07,.05),vec3(1.8,.34,.2),line),a*s*(h*(.34+.42*full)+.75*line));}'}));
-  zone.scale.set(GOLEM.half * 2 * S, GLOBE.roofHigh * S, 1); zone.visible = false; zone.layers.set(1); zone.renderOrder = 2; scene.add(zone);
+    fragmentShader: 'uniform vec2 size;uniform float k,a;varying vec2 q;void main(){float side=min(q.x,1.-q.x),y=q.y*(size.x+size.y)-size.x,s=smoothstep(0.,.01,side),slab=1.-smoothstep(-.02,.05,y),full=smoothstep(k*.5+.012,k*.5-.012,side),h=max(0.,1.-y/size.y);gl_FragColor=vec4(mix(vec3(1.,.05,.04),vec3(1.15,.02,.01),slab*full),a*s*mix(h*h*(.3+.4*full),.62+.38*full,slab));}'}));
+  zone.visible = false; zone.layers.set(1); zone.renderOrder = 2; scene.add(zone);
   const stepZone = dt => { const u = zone.material.uniforms, warn = boss.mode === 'crownWarn' || boss.mode === 'slamWarn' && globe?.season === 2 && boss.above > 0, r = roots.find(r => r.roof), on = warn || r && r.t < GLOBE.roofGrow + 0.05, all = boss.full + GLOBE.roofGrow; if (on) u.k.value = clamp01((warn ? boss.full - boss.t : boss.full + r.t) / all);
-    u.a.value += ((on ? 1 : 0) - u.a.value) * (1 - Math.exp(-dt * (on ? 14 : 18))); zone.visible = u.a.value > 0.03; zone.position.set(X(boss.x), Y(boss.y - GOLEM.top), 0.35); };
+    u.a.value += ((on ? 1 : 0) - u.a.value) * (1 - Math.exp(-dt * (on ? 14 : 18))); zone.visible = u.a.value > 0.03; zone.position.set(X(boss.x), Y(boss.y - GOLEM.top), FRONT); };
   let storm = 0; shared.uFall.value = 0;
   const ready = () => { if (!ribs) { ribs = have('globe') ? model('globe') : plain(); if (have('globe')) for (const m of ribs.children) m.material = iron; root.add(ribs); } };
   return {ready, root, figures, update(dt, now, snap) {
