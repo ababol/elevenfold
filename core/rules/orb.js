@@ -15,12 +15,12 @@ function orbGoal() {
   const foe = mobs.some(m => orbSees(m.x)), rift = rifts.find(r => r.open && orbSees(r.x)), big = boss.mode === 'roam' && !nextRift() && orbSees(boss.x - GOLEM.half) && 'boss';
   return clock.part === 'day' ? big || rift && 'rift' || foe && 'foe' || null : foe && 'foe' || rift && 'rift' || null;
 }
-// While it charges and burns, and until the boss it woke has got up, the eye of the player steps back far enough to see Sella and all the beam can reach (Arnaud, 2026-12-25: "when it shoot, it should dezoom to allow us to see the shoot while playing"). {from, to} on the road, or null.
+// While it charges and burns, and until the boss it woke has got up, the eye of the player steps back far enough to see Sella and all the beam can reach (Arnaud, 2026-12-25: "when it shoot, it should dezoom to allow us to see the shoot while playing"). {from, to} on the road, or null. boss = one is getting up, up = the picture grows upwards, because the beam is for a boss.
 function beamView() {
-  if (waking() && p.x > orb.x - 520 && p.x < boss.x + 420) return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x, wakeEnd()) + 70, boss: true};
+  if (waking() && p.x > orb.x - 520 && p.x < boss.x + 420) return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x, wakeEnd()) + 70, boss: true, up: true};
   if (!['charge', 'fire'].includes(orb.mode) && !(orb.mode === 'spent' && orb.t < 0.8) || p.x < orb.x - 520 || p.x > orb.x + (orb.on === 'boss' ? 900 : 520) || awake() || gate || trip) return null;
   const rift = rifts.find(r => orbSees(r.x)), to = orb.on === 'boss' ? wakeEnd() + 70 : orb.on === 'rift' && rift ? rift.x + 90 : orb.x + EYE.reach + 20;
-  return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x + 70, to)};
+  return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x + 70, to), up: orb.on === 'boss'};
 }
 const orbReady = () => ['asleep', 'idle'].includes(orb.mode) && front(1) === orb.x && !awake() && !gate;
 const orbAlone = () => orbReady() && mobs.some(m => (m.wave || m.raid) && orbSees(m.x));
