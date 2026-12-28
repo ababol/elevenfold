@@ -42,18 +42,28 @@ def horn(x,y,length,lean,r,c,depth):
         dot(u+2,v-r*.36,r*.58,mix(c,(255,225,199),.57),.67)
 
 def brain(x,y,r,c):
-    for j in range(36):
-        f=j/36
-        dot(x+r*.16*f,y-r*.43*f,r*(1-f),tone(c,.49+.69*sqrt(f)),.97)
-    for k in range(-5,6):
-        pts=[]
-        for j in range(80):
-            v=(j-40)/40
-            u=k*.174+.048*sin(v*13+k)+.024*sin(v*21+k*.7)
-            if u*u+v*v>.81:continue
-            pts.append(((x+r*(u+.056*v))*S,(y+r*v)*S))
-        for dx,dy,width,t in [(0,0,.097,.57),(2,-3,.067,1.22),(1,-1,.026,.81)]:
-            if len(pts)>1:pen.line([(a+dx*S,b+dy*S) for a,b in pts],tone(c,t),width=int(width*r*S))
+    # A folded ridge follows the dome. Its troughs collect blue shadow.
+    import numpy as np
+    from PIL import Image
+    q=r*S
+    v,u=np.ogrid[-q:q,-q:q]
+    u=u.astype('f')/q
+    v=v.astype('f')/q
+    z=np.sqrt(np.clip(1.-u*u-v*v,0.,1.))
+    t=1.42-.42*z
+    a=u*t+.128*np.sin(v*5.7+u*1.6)
+    b=v*t+.081*np.sin(u*7.4-v*1.3)
+    relief=0
+    for j in range(7):
+        f=j*2.4+r
+        relief+=np.sin(15.7*(cos(f)*a+sin(f)*b)+j)*.55
+    ridge=1-np.exp(-2.9*relief**2)
+    dy,dx=np.gradient(ridge*q*.041)
+    shade=(.48+.38*z+.31*u-.31*v-.29*dx+.42*dy)*(.54+.56*ridge)
+    pearl=(np.maximum(0,z*.8+u*.36-v*.42)**9)*ridge
+    color=np.array(c,dtype='f')*shade[:,:,None]+np.array([46,41,49],'f')*pearl[:,:,None]
+    im=Image.fromarray(np.uint8(color.clip(0,255)))
+    pen._image.paste(im,((x-r)*S,(y-r)*S),Image.fromarray(np.uint8(z>0)*255))
 
 def shelf(x,y,r,c):
     bough(x,506,x,y+11,r*.34,r*.23,tone(c,.73))
