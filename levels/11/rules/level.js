@@ -30,7 +30,7 @@ const MOBS = {
   boar: {does: 'charge', hp: 5, speed: 56, hw: 27, h: 42, reach: 210, warn: 0.62, rest: 0.8, wall: 6, coins: 0.8, spiky: true, wants: 'wall'}, // iron in front, soft behind
 };
 const LETTER = {p: 'page', s: 'setter', k: 'kite', b: 'boar'}, WILD = ['sp', 'spps', 'spksp', 'spskpb', 'pskbspks']; // who comes, by the number of walls the town has: hounds and hares first, kites over the third garden, boars from the fourth
-const NIGHT = {first: 5, more: 1.8, grow: 0.1, most: 60, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12};
+const NIGHT = {first: 6, more: 2.3, grow: 0.14, most: 60, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12}; // as floor 8 (tests/games.js): after 5 days a floor the computer player wins 7 of 8
 // Loot (approved by Arnaud, 2026-12-26: levels 9 to 12 up to legendary). LUCK: chance of rare, epic and legendary by day.
 const BEST = 3, LUCK = [[0.2, 0.04, 0], [0.26, 0.07, 0.01], [0.32, 0.1, 0.02]];
 const DROP = {page: 0.012, setter: 0.006, kite: 0.014, boar: 0.03, tough: 0.03, night: 0.4};

@@ -29,7 +29,7 @@ const MOBS = {
   anvil: {does: 'slam', hp: 5, speed: 44, hw: 22, h: 40, reach: 52, warn: 0.52, rest: 0.6, wall: 5, coins: 0.6, spiky: true, wants: 'wall'}, // iron plate in front: bend the arrow over it
 };
 const LETTER = {d: 'cog', t: 'rat', s: 'bat', b: 'saw', p: 'anvil'}, WILD = ['dt', 'dtb', 'dtsbd', 'tsbpdts', 'tsbpdbpt']; // who comes, by the number of walls that have been built
-const NIGHT = {first: 6, more: 3.2, grow: 0.16, most: 70, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12}; // chosen with whole games by the computer player (tests/games.js): it wins about two of three
+const NIGHT = {first: 6, more: 4, grow: 0.2, most: 70, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12}; // chosen with whole games by the computer player (tests/games.js): on floor 10, after 5 days a floor, it wins 5 of 8
 // Loot (approved by Arnaud, 2026-12-26: levels 9 to 12 up to legendary, and the hand always gives one).
 const BEST = 3, LUCK = [[0.25, 0.05, 0], [0.3, 0.1, 0.01], [0.35, 0.15, 0.03]];
 const DROP = {cog: 0.004, rat: 0.008, bat: 0.008, saw: 0.03, anvil: 0.03, tough: 0.03, night: 0.3};
