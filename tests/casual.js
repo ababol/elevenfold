@@ -22,7 +22,7 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
     6: [near(130), near(130), near(130)],
     7: [near(180), near(130), near(60)],
     8: [[bubble, 2], [bubble, 2], [bubble, 2]],
-    9: [[() => /raise|slam|walk|idle|free|roar/.test(boss.mode) ? crane() + 20 : crane() + aside() * 110, 0], [() => crane() + 20, 0], [() => boss.mode === 'chord' ? keyX(boss.hole) : /stuck|held/.test(boss.mode) ? crane() + aside() * 110 : crane() + 20, 0]],
+    9: [[() => /raise|slam|walk|idle|free|roar/.test(boss.mode) ? crane() + 20 : crane() + aside() * 110, 0], [() => crane() + 20, 0], [() => /chord|stuck/.test(boss.mode) ? keyX(boss.hole) : boss.mode === 'held' ? crane() + aside() * 110 : crane() + 20, 0]],
     10: [near(220), near(220), near(180)],
     11: [near(320), near(320), near(320)],
     12: [near(130), near(130), near(180)],

@@ -15,9 +15,9 @@ const readyCrane = g => !g.shut && g.part === 'ready' && g.away < .04;
 
 // Catch the load at switch-on, including charging saws. Number the places left to right
 // so the monsters keep their order and do not cross through each other.
-function energise(g) {
-  if (!readyCrane(g)) return false;
-  const cover = LEVEL.pull(g), load = mobs.filter(m => underCrane(m,g)).sort((a,b) => a.x-b.x);
+function energise(g, rung) { // rung: the hand's free finger was hit, and the crane takes it even out of its rest
+  if (!rung && !readyCrane(g)) return false;
+  const cover = rung || LEVEL.pull(g), load = mobs.filter(m => underCrane(m,g)).sort((a,b) => a.x-b.x);
   if (!cover && !load.length) return false;
   g.cover = cover;
   g.t = 0;
@@ -146,6 +146,7 @@ LEVEL.arrow = (a,dt) => {
 // Sweep the actual segment through the eyes. A miss or an empty field changes nothing.
 LEVEL.fly = (a,dt) => {
   if (a.ghost || a.free || !dt) return false;
+  if (LEVEL.spare(a,dt)) { a.gone = true; p.arrows++; return true; }
   for (const g of magnets) {
     if (!readyCrane(g)) continue;
     const seen = eyesOf(g).some(([x,y,r]) => {

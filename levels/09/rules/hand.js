@@ -2,13 +2,14 @@
 // ONE RULE for the whole fight: its fingers guard its heart, and a crane takes the fingers away. Every attack puts them within a crane's reach, so she lures it there, dodges, and shoots one of the crane's round eyes. The heart then lies low enough for a straight shot (Arnaud: "we should be able to enable it without diagonal arrow").
 // Part 1, Fist: it walks on its fingers and slams down where she stands: once, then twice, then three times in a row. The last time it sticks in the road for a moment; the crane pulls it open.
 // Part 2, Flying fingers: it comes out of the canal in quicksilver. The fingers leave the hand one after the other and stick in the road; the crane catches them, in the air or out of the road.
-// Part 3, Piano: huge in the sky, it plays the road with its fingers (one run, later two), then strikes a chord with one key left out, where she is safe. The crane catches all five fingertips.
+// Part 3, Piano: huge in the sky, it plays the road with its fingers (one run, later two), then strikes a chord with one key left out, where she is safe. The finger over that key stays up: she shoots it, straight up (Arnaud, 2026-12-28: "for piano maybe we should hit the finger that is not playing ?"). That knocks it into the magnet of the nearest crane, and the others follow.
 // boss.t: seconds since the mode began. boss.x: the palm on the road, boss.hover: height of the heart over the road, both in px. view/ivory.js draws it from these numbers alone.
 const GOLEM = {top: 245, half: 68, coreX: 0, stone: [], aim: 96};
 const HAND = {home: BOSS_HOME, seedY: 44, seed: 30, // the heart while a crane holds the fingers: a straight arrow flies 20 px over the road
   bare: 0.62, // seconds from the shot at the crane to the bare heart
   walkY: 96, raiseY: 190, driftY: 130, floatY: 210, chordY: 150,
   fist: 46, tip: 17, key: 62, keyHalf: 25, // half widths of what they hit, and from key to key
+  spare: [46, 132, 27], // the finger that doesn't play: from, to over the road, half its width
   drink: 3.2, rise: 3.4, fall: 4.65};
 const RUNS = [[[0], [1], [2], [3], [4]], [[4], [3], [2], [1], [0]], [[0, 4], [1, 3], [2]], [[1, 3], [0, 2, 4], [1, 3]], [[2], [1, 3], [0, 4]]]; // what it plays: keys from left to right, those in one bracket together
 const NOTES = [294, 349, 392, 440, 523];
@@ -20,7 +21,7 @@ const ORDER = [3, 1, 2, 0, 4]; // in which they fly
 let keys = []; // the keys it is about to strike: {n, x, t: seconds left, all, struck: seconds since}
 
 function calmBoss(x = HAND.home) {
-  boss = {x, y: GROUND_Y, home: x, phase: 1, hits: 0, mode: 'roam', t: 0, turn: 0, dir: -1, side: -1, face: -1, call: TUNE.boss.calls[0], flash: 0, shut: 0, taken: 0, away: 0, lift: 0, hover: HAND.walkY, from: HAND.walkY, was: x, at: x, target: x, knocks: 0, thrown: 0, hole: -1, bloom: 0, tide: 0, storm: 0, big: 0, step: 0, vx: 0, lostAt: x, crumble: 0, onTop: 0, slammed: 0, struck: 9, jam: null, magnet: null, fingers: newFingers()};
+  boss = {x, y: GROUND_Y, home: x, phase: 1, hits: 0, mode: 'roam', t: 0, turn: 0, dir: -1, side: -1, face: -1, call: TUNE.boss.calls[0], flash: 0, shut: 0, taken: 0, away: 0, lift: 0, hover: HAND.walkY, from: HAND.walkY, was: x, at: x, target: x, knocks: 0, thrown: 0, hole: -1, rung: -1, bloom: 0, tide: 0, storm: 0, big: 0, step: 0, vx: 0, lostAt: x, crumble: 0, onTop: 0, slammed: 0, struck: 9, jam: null, magnet: null, fingers: newFingers()};
   waves = []; rocks = []; flames = []; keys = []; gate = null;
 }
 function turnTo(mode) { const b = boss; b.mode = mode; b.t = 0; b.was = b.x; b.from = b.hover; }
@@ -43,9 +44,18 @@ function arrowMeetsBoss(a) {
 const loose = f => f.mode === 'fly' || f.mode === 'stuck';
 // Can this crane take its fingers now? (asked by rules/magnets.js before an arrow switches it on)
 LEVEL.pull = g => {
-  const b = boss; if (!g.boss || b.jam) return false;
+  const b = boss; if (!g.boss || b.jam || b.phase === 3) return false; // part 3: the finger, not the eyes
   if (b.mode === 'stuck') return Math.abs(b.x - g.x) <= TUNE.boss.reach[b.phase - 1];
   return (b.mode === 'throw' || b.mode === 'bare') && b.fingers.some(f => loose(f) && Math.abs(f.x - g.x) <= TUNE.boss.reach[1]);
+};
+// Part 3: the finger over the free key, once the others stand in the road. An arrow in it wakes the nearest crane.
+const spareAt = () => boss.phase === 3 && boss.mode === 'stuck' && !boss.jam ? {x: keyX(boss.hole), y: GROUND_Y - (HAND.spare[0] + HAND.spare[1]) / 2} : null;
+LEVEL.spare = (a, dt) => {
+  const s = spareAt(); if (!s) return false; const [low, high, half] = HAND.spare, n = 4;
+  for (let i = 0; i <= n; i++) { const x = a.x + a.vx * dt * i / n, h = GROUND_Y - a.y - a.vy * dt * i / n; if (Math.abs(x - s.x) > half || h < low || h > high) continue;
+    const g = magnets.filter(q => q.boss && !q.shut).sort((q, r) => Math.abs(q.x - boss.x) - Math.abs(r.x - boss.x))[0]; if (!g) return false;
+    boss.rung = boss.hole; if (near(x)) { sfx.block(); burst(x, GROUND_Y - h, ['#82ffef', '#fff'], 16, 150); } hit(0.05, 3); energise(g, true); return true; }
+  return false;
 };
 LEVEL.inWrist = g => { // the plate has them: it holds still from this moment on
   const b = boss; b.jam = b.magnet = g; b.taken = 0; b.shut = 0; b.at = g.x; keys = [];
@@ -53,7 +63,7 @@ LEVEL.inWrist = g => { // the plate has them: it holds still from this moment on
   turnTo('held');
 };
 function letGo() { // the crane is switched off, the fingers come home
-  const b = boss; b.jam = null; for (const f of b.fingers) if (f.mode !== 'on') { f.mode = 'home'; f.t = f.k = 0; f.from = [f.x, f.y]; }
+  const b = boss; b.jam = null; b.rung = -1; for (const f of b.fingers) if (f.mode !== 'on') { f.mode = 'home'; f.t = f.k = 0; f.from = [f.x, f.y]; }
 }
 // Two quick arrows both count (Arnaud, 2026-12-24, every boss: time to hit twice if you are really quick); the short pause only keeps one volley from counting twice.
 function hitCore() {
@@ -143,7 +153,7 @@ const STEPS = {
   bare(b, T, i) { if (b.t >= T.stuck[i]) { letGo(); turnTo('free'); } },
   // Part 3: the hand as wide as the road she stands on. A run of keys, then the chord.
   rise(b) { glide(HAND.floatY, 2.8); if (b.t >= HAND.rise) turnTo('idle'); },
-  float(b, T, i, dt) { glide(HAND.floatY, 0.6); if (goTo(p.x, T.float, dt) && b.t > 0.6 || b.t > 2) { b.at = b.x; const one = pick(RUNS.filter(r => r !== b.last)), two = pick(RUNS.filter(r => r !== one)); b.last = two; b.run = b.turn++ ? [...one, [], ...two] : one; b.thrown = 0; turnTo('play'); } },
+  float(b, T, i, dt) { glide(HAND.floatY, 0.6); const crane = PALMS.reduce((q, r) => Math.abs(r - p.x) < Math.abs(q - p.x) ? r : q); if (goTo(clamp(p.x, crane - T.reach[2], crane + T.reach[2]), T.float, dt) && b.t > 0.6 || b.t > 2) { b.at = b.x; const one = pick(RUNS.filter(r => r !== b.last)), two = pick(RUNS.filter(r => r !== one)); b.last = two; b.run = b.turn++ ? [...one, [], ...two] : one; b.thrown = 0; turnTo('play'); } },
   play(b, T) { if (b.thrown < b.run.length) { if (b.t >= b.thrown * T.beat) for (const n of b.run[b.thrown++] || []) press1(n, T.keyWarn); } else if (!keys.some(k => !k.struck) && b.t > b.run.length * T.beat + T.keyWarn + 0.35) { // the free key is never the one she stands on, and never far
       const on = Math.round((p.x - b.at) / HAND.key) + 2, free = [0, 1, 2, 3, 4].filter(n => n !== on && Math.abs(n - on) <= 2); b.hole = pick(free.length ? free : [on < 0 ? 0 : 4]); keys = []; for (let n = 0; n < 5; n++) if (n !== b.hole) { press1(n, T.chord); keys.at(-1).last = true; } turnTo('chord'); } },
   chord(b, T) { if (b.t < T.chord - 0.2) return; b.hover = toward(b.hover, HAND.chordY, 900 / 60); if (keys.every(k => k.struck)) { sfx.wall(); window.feel?.('slam'); b.slammed = 0.3; turnTo('stuck'); } }
@@ -162,9 +172,10 @@ function dangers() {
 
 // On a phone Sella shoots by herself (controls/controls.js): straight at the eye of a crane that can take the fingers, then straight at the heart.
 Object.assign(LEVEL, {
-  aims: 'Stand beside a crane: she shoots its round eye when the hand is under it, then the amber heart', warns: ['raise', 'raise2', 'aim', 'keyWarn', 'chord'],
+  aims: 'Stand beside a crane: she shoots its round eye when the hand is under it, then the amber heart. In the last part, stand below the finger that stays up', warns: ['raise', 'raise2', 'aim', 'keyWarn', 'chord'],
   aim({fly}) {
     if (boss.jam) { if (boss.shut > 0 || boss.t < HAND.bare - 0.15) return null; const s = seedAt(); return tryAim(fly, s.x, s.y, 24); }
+    const spare = spareAt(); if (spare) return tryAim(fly, spare.x, spare.y, 26);
     let best = null; for (const g of magnets) if (readyCrane(g) && LEVEL.pull(g)) for (const [x, y] of eyesOf(g)) { const a = tryAim(fly, x, y, 14); if (a !== null && (best === null || Math.abs(x - p.x) < best.far)) best = {a, far: Math.abs(x - p.x)}; }
     return best && best.a;
   }
