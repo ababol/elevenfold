@@ -109,6 +109,13 @@ function crop(scene, atlas, common) {
       bias_=${PHONE?'mix(-.18,-.045,smoothstep(2.,16.,-z))':'-.28'};
       float bankEdge=z>1.95?${insideGL(banks)}:${boundary};
       bool stand=${fixed};
+      // Outside the harvested crossings the canal banks keep a low row of ears.
+      if(!stand && spot.w<1. && z>1.96){
+        float bank=smoothstep(.15,1.35,-bankEdge);
+        if(bank*reaped>.5 && tile<4.)grain.y-=2./3.;
+        h*=1.-.29*bank*reaped;
+        reaped*=1.-bank;
+      }
       if(spot.w< -1.){
         h*=smoothstep(.078,.213,modelViewMatrix[1].z);
         if(h<.02){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -670,6 +677,17 @@ function crop(scene, atlas, common) {
         diffuseColor.rgb=mix(diffuseColor.rgb,reed*vec3(.21,.26,.38),.36*shade*uNight);
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,strawLight,.94*sunlight_.x);
+      // Warm the sunlit husks. Keep the brown troughs and recover the atlas
+      // relief where reflected light would wash out a whole bank of ears.
+      float crest=smoothstep(.35,.86,diffuseColor.r);
+      vec3 amber=diffuseColor.rgb*mix(vec3(1.),vec3(1.,.882-.018*sunlight_.y,.85-.14*sunlight_.y),crest);
+      amber*=.84+.16*smoothstep(.27,.64,diffuseColor.r);
+      float kernel=smoothstep(.16,.68,tone);
+      amber=min(amber,vec3(.92,.566,.195)*(.73+.27*kernel));
+      // Retain the local bounce behind dark clothes, still tinted by the husk.
+      amber+=smoothstep(1.25,1.64,bounce_.y)*crest*vec3(.19,.16,.047);
+      vec3 moon=diffuseColor.rgb*vec3(1.18,.98,.79);
+      diffuseColor.rgb=mix(amber,moon,smoothstep(.0,.8,uNight));
       // Even at night a sliver of reflected light reaches the lower leaves.
       diffuseColor.rgb+=vec3(.008,.013,.013)*uNight;
       // Keep reflected light in the darkest husks through the display curve.
