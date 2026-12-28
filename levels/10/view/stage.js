@@ -1,5 +1,5 @@
 // The hall is a book: what the griffin does to the hall itself in phases 2 and 3 (rules/griffin.js). Models by Astra 6.3 high (batch G1).
-// Phase 2: the picture of the hall is a page that curls away and leaves a hall of cut paper, with towers that fold up out of the road. Phase 3: the lamps go out, one sheet of silk falls, and the griffin is a shadow on it.
+// Phase 2: the picture of the hall is a page that curls away and leaves a hall of cut paper, in which the griffin sits on its tower of books (tower.js). Phase 3: the lamps go out, one sheet of silk falls, and the griffin is a shadow on it.
 //   const stage = makeStage({scene, renderer, camera, W, land});  await stage.load();  each picture: stage.update(dt) before the light, stage.dim(sun, sky, lights) after it
 import * as T from 'three';
 import {X, Y, clamp01, lerp, smooth} from './kit.js';
@@ -16,7 +16,7 @@ import {SURFACES} from './world.js';
 const FROM = 240, TO = 320, CLOTH = -3, TALL = 1.36, SIZE = 1.42; // the arena in metres; where the silk hangs; how much the silk is stretched to fill the picture; how much larger the shadow is than the griffin
 const ADD = {transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide}, BEAST = {'glow*': 'ember', '*': 'enamel'};
 export function makeStage({scene, renderer, camera, W, land}) {
-  const S = {ready: false, dark: 0, paper: false, silkDown: 0, behind: 0, lit: 0}, all = new T.Group(); all.visible = false; scene.add(all); let paperHall, moon, bays, shadow, clawArm, bird, glow, back, towers, cloth = null, clothKey = '', last = null, seen = '', lampX = 0;
+  const S = {ready: false, dark: 0, paper: false, silkDown: 0, behind: 0, lit: 0}, all = new T.Group(); all.visible = false; scene.add(all); let paperHall, moon, bays, shadow, clawArm, bird, glow, back, cloth = null, clothKey = '', last = null, seen = '', lampX = 0;
   /* ---------- the page that curls away with a picture of the hall on it ---------- */
   const shot = new T.WebGLRenderTarget(1600, 900, {type: T.HalfFloatType, samples: 4}), wide = 64, tall = 26, page = new T.Mesh(new T.PlaneGeometry(wide, tall, 150, 8), new T.ShaderMaterial({side: T.DoubleSide, uniforms: {map: {value: shot.texture}, view: {value: new T.Matrix4()}, curl: {value: 0}, way: {value: 1}, r: {value: 1.25}}, vertexShader: `
       uniform mat4 view;uniform float curl,way,r;varying vec4 at;varying float turn;varying vec2 u;
@@ -42,8 +42,8 @@ export function makeStage({scene, renderer, camera, W, land}) {
   }
   /* ---------- loading ---------- */
   S.load = async () => {
-    const own = (n, o = {}) => ({url: `silk/${n}.glb`, kinds: SURFACES, ...o}); await loadGlb({'paper-hall': own('paper-hall', {joints: false, loose: 0.03 /* its thin arches */}), 'book-road': own('book-road', {joints: false}), 'paper-moon': own('paper-moon', {joints: false}), 'pop-a': own('pop-a'), 'pop-b': own('pop-b'), 'pop-c': own('pop-c'), crane: own('crane', {size: 1.7}), 'end-page': own('end-page'), 'griffin-paper': {url: 'silk/griffin-paper.glb', kinds: BEAST}, 'griffin-blade': {url: 'silk/griffin-blade.glb', kinds: BEAST}, 'claw-through': {url: 'silk/claw-through.glb', kinds: BEAST}, 'beak-through': {url: 'silk/beak-through.glb', kinds: BEAST}});
-    for (const n of ['griffin-paper', 'griffin-blade', 'claw-through', 'beak-through']) prepare(M[n]);
+    const own = (n, o = {}) => ({url: `silk/${n}.glb`, kinds: SURFACES, ...o}); await loadGlb({'paper-hall': own('paper-hall', {joints: false, loose: 0.03 /* its thin arches */}), 'book-road': own('book-road', {joints: false}), 'paper-moon': own('paper-moon', {joints: false}), 'end-page': own('end-page'), 'griffin-paper': {url: 'silk/griffin-paper.glb', kinds: BEAST}, 'claw-through': {url: 'silk/claw-through.glb', kinds: BEAST}, 'beak-through': {url: 'silk/beak-through.glb', kinds: BEAST}});
+    for (const n of ['griffin-paper', 'claw-through', 'beak-through']) prepare(M[n]);
     const list = []; for (let x = FROM; x < TO; x += 8) list.push({x, z: 0}); paperHall = new T.Group(); paperHall.add(many('paper-hall', list.map(e => ({...e, z: -8.75})), 0, {wide: true}), many('book-road', list.map(e => ({...e, y: 0.02})), 0, {wide: true})); moon = many('paper-moon', [{x: 0, z: 0}]); moon.position.set(0, 7.6, -5.2); paperHall.add(moon); all.add(paperHall);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), raw = async n => (await loader.parseAsync(await (await fetch(`silk/${n}.glb`)).arrayBuffer(), '')).scene, [cl, gr] = await Promise.all([raw('great-silk'), raw('boss')]);
     // the griffin behind the silk: only its shadow is drawn. Its packed meshes get a group each, so that Astra's pose can stretch them
@@ -52,7 +52,6 @@ export function makeStage({scene, renderer, camera, W, land}) {
     bays = new T.Group(); for (let x = FROM; x < TO; x += 8) { const g = cl.clone(true); g.position.set(x, 0, 0); g.traverse(o => { if (o.isMesh) { o.material = play.material; o.castShadow = o.receiveShadow = false; o.frustumCulled = true; } }); bays.add(g); } bays.scale.y = TALL; bays.position.z = CLOTH; bays.visible = false; all.add(bays);
     back = new T.Mesh(new T.PlaneGeometry(60, 26), new T.ShaderMaterial({uniforms: {lit: {value: 0}}, vertexShader: 'varying vec2 u;varying float w;void main(){u=position.xy;w=(modelMatrix*vec4(position,1.)).x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;varying float w;uniform float lit;void main(){if(w<${FROM - 3.8})discard;gl_FragColor=vec4(vec3(1.15,.40,.07)*lit*(.35+.65*exp(-dot(u,u)*.012)),1.);}`})); back.position.set(0, 6, CLOTH - 1.6); back.visible = false; all.add(back);
     const lift = n => { const f = flat(figure(n)); f.root.visible = false; all.add(f.root); f.at = null; return f; }; clawArm = lift('claw-through'); bird = lift('beak-through'); S.figures = [clawArm, bird];
-    towers = [0, 1, 2, 3, 4, 5].map(() => null); S.blade = flat(figure('griffin-blade')); S.blade.root.visible = false; scene.add(S.blade.root); S.figures.push(S.blade);
     shafts = Array.from({length: 7}, () => { const m = new T.Mesh(SHAFT, shaftMat.clone()); m.visible = false; m.renderOrder = 5; all.add(m); return m; }); { const m = tornSilk(T, [{x: 0, y: 6, radius: 1, kind: 2}], CLOTH); m.visible = false; all.add(m); } // never seen: with it the torn silk is prepared before play
     hangSilk(shadow,paperHall,renderer,mark);
     S.ready = true;
@@ -60,10 +59,6 @@ export function makeStage({scene, renderer, camera, W, land}) {
   /* ---------- light that falls through a tear ---------- */
   const SHAFT = new T.PlaneGeometry(1, 1, 1, 12), shaftMat = new T.ShaderMaterial({...ADD, uniforms: {a: {value: 1}}, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float a;void main(){float s=sin(v.x*3.14159);gl_FragColor=vec4(1.,.51,.13,a*s*s*smoothstep(0.,.03,1.-v.y)*smoothstep(0.,.05,v.y)*(.10+.5*pow(v.y,5.)));}'}); let shafts = [];
   const shaft = (m, h, way) => { const g = m.geometry === SHAFT ? m.geometry = SHAFT.clone() : m.geometry, q = g.attributes.position; if (m.of !== h.of) { m.of = h.of; for (let j = 0; j <= 12; j++) for (let i = 0; i < 2; i++) { const t = j / 12, w = h.radius * (0.9 + 2.6 * t); q.setXYZ(j * 2 + i, h.x + way * t * 1.1 + (i - 0.5) * w, h.y * (1 - t) + 0.05, CLOTH + 0.3 + t * 3.6); } q.needsUpdate = true; g.computeBoundingSphere(); } m.material.uniforms.a.value = h.open * S.lit; m.visible = true; };
-  /* ---------- towers of folded paper ---------- */
-  const HIGH = {'pop-a': [2, 1], 'pop-b': [3.6, 2], 'pop-c': [5, 3]};
-  function fold(f, kind, up) { const [high, n] = HIGH[kind], L = (high - 0.016) / (2 * n * Math.cos(0.45)), whole = Math.acos(0.0048 / L) - 0.45, now_ = Math.acos(Math.min(1, Math.max(0.0048, up * high - 0.016) / (2 * n * L))) - 0.45, a = Math.min(whole, Math.max(0, now_)); for (let k = 1; k <= n * 2; k++) { const t = a * (k === 1 ? -1 : k % 2 ? -2 : 2); f.J['Front' + k].rotation.x = t; f.J['Back' + k].rotation.x = -t; if (k % 2 === 0) f.J['Deck' + k / 2].rotation.x = -a; } }
-  const kinds = {}; function showTowers() { for (const k in kinds) for (const f of kinds[k]) f.root.visible = false; const used = {}; for (const q of pops) { const n = used[q.art] = (used[q.art] || 0) + 1, list = kinds[q.art] ||= []; if (!list[n - 1]) { list.push(figure(q.art)); scene.add(list[n - 1].root); } const f = list[n - 1]; f.root.visible = q.up > 0.005; f.root.position.set(X(q.x), 0.03, -1.35); f.root.rotation.y = 0.06 * Math.sin(q.x); fold(f, q.art, q.up); } }
   /* ---------- the shadow, and what breaks through the silk ---------- */
   const SHOWS = {clawWarn: 'clawWarn', stabWarn: 'stabWarn', stab: 'high', turnWarn: 'turnWarn', quillWarn: 'quillWarn', sweepWarn: 'sweepWarn', lampsOut: 'lampsOut', roar: 'roar', idle: 'high', fallen: 'fallen'}, V = new T.Vector3();
   function showShadow(dt) {
@@ -104,7 +99,7 @@ export function makeStage({scene, renderer, camera, W, land}) {
     if (S.paper) moon.position.x = b.x * 0.05 - 9 + 0.12 * Math.sin(now * 0.5);
     S.dark = !play ? 0 : b.phase === 3 ? lights(e) : 0; /* one lamp for each snap of its beak */ S.lit = b.phase === 3 && play ? smooth(1.17, 2.76, e) : 0; S.behind = b.phase === 3 && play ? smooth(2.92, 3.67, e) : 0;
     bays.visible = b.phase === 3 && play && S.silkDown > 0; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
-    W.hush?.(S.paper || bays.visible && S.silkDown >= 1); showTowers();
+    W.hush?.(S.paper || bays.visible && S.silkDown >= 1);
     if (b.mode === 'lampsOut' && bays.visible) lampX = project(shadow,b,e,renderer,SIZE,S.lit);
     else if (bays.visible && S.lit > 0) showShadow(dt); else if (!bays.visible) { clawArm.root.visible = bird.root.visible = false; for (const m of shafts) m.visible = false; shadow.of = null; }
   };

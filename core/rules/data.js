@@ -37,7 +37,7 @@ const TUNE = {
   raidsAt: [42, 42], crowd: 28, crowdAll: 48,   // raids by daylight: one on days 1 to 3, then two a day. No more than `crowd` attackers walk at once, the others wait their turn
 };
 // The Eye on the last wall (Arnaud, 2026-12-25): coins for a beam, how far it sees, seconds to charge, to burn and to rest, what a monster under the beam loses, and how long it needs to wake the house in the snow.
-const EYE = {cost: 3, reach: 480, charge: 1.2, burn: 3, rest: 7, dmg: 2, power: 6, wake: 4.5, high: 150, moves: 1.2, stand: -40};
+const EYE = {cost: 3, reach: 480, charge: 1.2, burn: 3, rest: 7, dmg: 2, power: 6, wake: 4.5, knocks: [0.24, 0.5, 0.76, 1], shows: 2, high: 150, moves: 1.2, stand: -40};
 const noise = (x, y = 0, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const VIEW = {w: 640, h: 360}, GROUND_Y = 312;
 
@@ -94,3 +94,10 @@ const LOOT = {
     ['Upland mitts', '1 more arrow', {arrows: 1}], ['Bastion gloves', '2 more arrows', {arrows: 2}],
     ['Stormward gloves', '2 more arrows, missed ones come back', {arrows: 2, recall: true}], ['Meridian gauntlets', '5 more arrows', {arrows: 5}]],
 };
+
+// The order of the floors (Arnaud, 2026-12-28: "i like the reorg of level otherwise"): the levels by their number, from the ground up. This is the only place that says it; tools/build.js reads it here too, and online/api/_game.js has a copy.
+// LEVEL.number says what a level is: its saved games, its musician, its elite. It never changes. Where it stands may change, and only these ask for that: the name players read, the next page, the musicians you have already met, the menu's song, loot (BEST and LUCK, by hand).
+// 13 is The Sleeping Hills (levels/sky). 4, The Hanging Sawmill, was taken out; its folder stays, and it still leads on to the floor that followed it.
+const TOWER = [1, 2, 13, 3, 5, 7, 6, 8, 11, 10, 9, 12], ELSEWHERE = {13: 4}; // ELSEWHERE: level: whose musician waits there. Old Ivo and his hand drums (4) moved from the sawmill to the hills. Everybody else has the number of their level
+const placeOf = (n = LEVEL.number) => TOWER.indexOf(n) + 1 || n; // 1 = the ground
+const mateOf = (n = LEVEL.number) => ELSEWHERE[n] || n;

@@ -32,7 +32,7 @@ const MOBS = { // light: a bubble lifts it. high: how far over the road it flies
   angler: {does: 'sting', hp: 3, speed: 62, hw: 15, h: 26, reach: 190, warn: 0.6, rest: 1.5, wall: 2, coins: 0.36, flies: true, high: 78},
 };
 const LETTER = {d: 'flea', t: 'shrimp', s: 'skate', b: 'slug', p: 'crab', k: 'angler'}, WILD = ['dt', 'dttds', 'dtbtdp', 'tstbpdsk', 'tsbpktbs']; // who comes, by the number of walls that have been built
-const NIGHT = {first: 8, more: 4.5, grow: 0.28, most: 60, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12}; // as in level 1, a little fewer: these monsters have more life
+const NIGHT = {first: 7, more: 3.4, grow: 0.2, most: 60, freed: 0.58, army: {from: 10, each: 0.4}, group: 5, heavy: 0.02, calm: 12}; // fewer than level 1: these monsters have more life. As floor 7 (tests/games.js), after 5 days a floor, the computer player wins 4 of 8; with 8, 4.5 and 0.28 it won 1
 // Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
 const BEST = 2, LUCK = [[0.2, 0, 0], [0.25, 0.03, 0], [0.3, 0.06, 0]];
 const DROP = {flea: 0.002, shrimp: 0.006, skate: 0.006, slug: 0.02, crab: 0.025, angler: 0.012, tough: 0.03, night: 0.3};
@@ -54,7 +54,7 @@ const LEVEL = {number: 8, hall: true, id: 'trench', name: 'Bubble Trench', boss:
   dry: true, // nobody fishes
   mateAt: () => gate.foot - 136, // the musician sits beside the big shell, not behind it
   way: () => gate.open ? 'Step into the diving bell' : 'The Old Nautilus turns into a diving bell', how: 'Jump on a bubble. High up, shoot into the glowing hole', wake: 'Wake the Old Nautilus with the Eye',
-  done: 'The eighth floor of the castle comes next.', leaving: ['The way up is open', 'The next floor is waiting'],
+  leaving: ['The way up is open', 'The next floor is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425,

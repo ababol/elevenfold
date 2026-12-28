@@ -1,7 +1,7 @@
 {
-  "title": "ElevenFold, floor 8: Aurora Works",
+  "title": "ElevenFold, {floor}: Aurora Works",
   "page": "https://claude.ai/artifact/FQiwiqMHnD7JDxpz2zXVX1",
-  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Floor 8 is a road on the rim of a giant brass wheel under green northern lights: magnets bend your arrows into the gears of falling blades. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Pruning Hand.",
+  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. {Floor} is a road on the rim of a giant brass wheel under green northern lights: magnets bend your arrows into the gears of falling blades. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Pruning Hand.",
   "loading": "Winding the great wheel",
   "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*"],
   "styles": [],

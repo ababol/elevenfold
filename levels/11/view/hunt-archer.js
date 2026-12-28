@@ -140,7 +140,7 @@ export function createMotion(T,J,kind){
  // Garden targets use forward distance, height and camera depth in the left-facing pose.
  // The spanning arm drives the stave. Its full extension limits how high she can lift it.
  const gardenBow=joint('bow'),arrow=joint('arrow')
- const oldScale=gardenBow.scale.clone(),arrowScale=arrow.scale.clone()
+ const restBow=gardenBow.position.z,oldScale=gardenBow.scale.clone(),arrowScale=arrow.scale.clone()
  let garden=false,countering=false,guarding=false,side=-1
  function hunt(s,t,p,aim,breath,shift){
    const a=target, m=mode
@@ -926,6 +926,17 @@ export function createMotion(T,J,kind){
        else if(garden&&mode==='open'&&left)palm.slerp(turn(tmp,-.08-1.3*a[WRIST],.03+.81*a[WRIST]),pose)
        else palm.slerp(turn(tmp,left?-.08:.19,left?.03:.91),pose)
      }
+     if(tucked){
+       if(left){
+         goal.set(1.63,1.07+.37*(1-dream.grip)+.71*dream.catch+.32*dream.grip+3.09*haul,3.54+.62*haul-.4*dream.catch-.22*dream.grip).sub(origin)
+         solve(arm,goal,1,-.38,-.83,C,D)
+         palm.slerp(turn(tmp,1.57-.32*dream.catch-.14*dream.grip-.84*haul,-.14),tucked)
+       }else{
+         goal.set(-.82,.78+3.5*haul,3.65-1.42*haul).sub(origin)
+         solve(arm,goal,-1,-.62,-.54,C,D)
+       }
+       A.lerp(C,tucked).normalize();Bv.lerp(D,tucked).normalize()
+     }
      upper.setFromUnitVectors(arm.d,A)
      lower.setFromUnitVectors(arm.e,Bv)
      // Use the outside of the elbow as the reference for the raised arm.
@@ -941,6 +952,9 @@ export function createMotion(T,J,kind){
      local(arm.w,lower,palm)
    }
    const stow=garden?1:clip(a[HUNT])
+   // The stave is parented to her palm. Rest it below the loose glove
+   // until the second strike closes the space between them.
+   gardenBow.position.z=restBow+(tucked?.37*(1-dream.grip):0)
    gardenBow.scale.copy(oldScale).multiplyScalar(max(.0001,1-stow))
    arrow.scale.copy(arrowScale).multiplyScalar(max(.0001,1-stow))
    if(!garden)grow(a[GROW],aim)
@@ -1018,6 +1032,51 @@ export function createMotion(T,J,kind){
      if(commit)a.copy(b)
    }
  }
+ // Start each sample at frame zero of idle. Lay the sleeping channels
+ // over it, releasing each chain in its own time. No spring history.
+ let tucked=0, dream, haul
+ function sleep(d,t){
+   dream=d;haul=ramp(t,.29,1.02)
+   const brace=ramp(t,0,.07)*(1-ramp(t,.18,.31)), eyes=ramp(t,.18,.37)
+   const chestUp=ramp(t,.35,.92), hips=ramp(t,.66,1.14)
+   const arch=beat(t,.66,.97,1.32), shake=beat(t,.89,1.1,1.39)*sin(26*(t-.97))
+   const rise=ramp(t,.27,.87), mantle=1-ramp(t,.43,1.25)
+   const span=ramp(t,.91,1.49)*(1-ramp(t,2.01,2.56))
+   const draw=ramp(t,1.27,1.81)*(1-ramp(t,1.95,2.29))
+   const sight=beat(t,.39,.62,1.29)
+   tucked=1-ramp(t,.69,1.19)
+   out[Y]=mix(d.y,out[Y],chestUp)-.105*brace+.145*arch+.09*shake-.127*draw
+   out[Z]=mix(d.z,out[Z],chestUp)-.17*arch+.147*draw
+   out[P]=mix(d.pitch,out[P],chestUp)-.437*(chestUp-hips)-.043*shake
+   out[B]=mix(.024,out[B],hips)+.088*(chestUp-hips)
+   out[LEAN]=mix(d.lean,out[LEAN],rise)+.075*brace-.174*arch+.076*shake
+   out[NOD]=mix(d.nod,out[NOD],eyes)+.14*brace-.37*sight+.09*shake
+   out[LOOK]=mix(d.look,out[LOOK],rise)+.24*sight-.14*shake
+   out[ROLL]=.16*shake
+   out[LIFT]=span
+   out[PULL]=out[STRING]=draw
+   out[NOCK]=ramp(draw,0,.065)
+   out[AIM]=.044*draw
+   out[LEAN]*=1-span
+   out[NOD]=mix(out[NOD],.036,span)
+   out[LOOK]=mix(out[LOOK],.16,span)
+   out[ALIVE]=1-mantle
+   for(let i=0;i<4;i++){
+     const k=LEG+5*i,start=i===0?.37:i===1?.49:i===2?.76:.87
+     const plant=ramp(t,start,start+.39), paw=sin(PI*plant)**2
+     const z=i===0?3.83+.18*d.toe:i===1?3.34:i===2?-1.37-4.12*d.paw:-1.82
+     out[k]=mix(z,feet[i],plant)
+     out[k+1]=(i?.31:.46)*paw+(i===2?.62*d.paw:0)
+     out[k+2]=.29*paw+(i===2?.52*d.paw:0)
+     if(i>1)out[k+3]=mix(i===2?-1.24+2.36*d.paw*d.paw:-1.12,out[k+3],ramp(t,start-.08,start+.41))
+   }
+   for(let j=0;j<4;j++){
+     const tail=j===0?.22:j===1?.27:j===2?.15:-.51
+     r[12+j]=mix(tail+.13*d.paw,r[12+j],ramp(t,.76+.05*j,1.45+.05*j))+.24*shake
+   }
+   r[26]=mix(.57,r[26],hips);r[27]=mix(.63,r[27],hips)
+   for(let j=16;j<22;j++)r[j]=mix(j<20?.02:.04,r[j],chestUp)
+ }
  function skeleton(){
    body.position.set(home.x+out[SWAY],out[Y],out[Z]);body.rotation.set(out[P],0,0);rump.rotation.x=out[B]
    upperBody()
@@ -1034,18 +1093,31 @@ export function createMotion(T,J,kind){
      for(let i=0;i<buffers.length;i++)buffers[i].set(backup[i])
      time-=H;age-=H
    }else{out.set(x);r.set(q)}
+   tucked=0
+   if(s.sleep)sleep(s.sleep,s.up)
    skeleton()
    if(limiting)bound(carry,false)
    for(let i=0;i<7;i++){
      const group=trains[i],k=i*4
      if(i<3){
-       const yaw=.045-(i===2?.21:.27)*out[LIFT]+.042*out[ALIVE]*sin(2.6*(time+carry)-i*.7)-(i===1?.6*out[LOW]:0)
+       let yaw=.045-(i===2?.21:.27)*out[LIFT]+.042*out[ALIVE]*sin(2.6*(time+carry)-i*.7)-(i===1?.6*out[LOW]:0)
        if(out[DAZE])for(let j=0;j<4;j++){
          const lag=time+carry-.053*j-.038*i
          const whip=beat(lag,2.02,2.27,2.59)
          r[k+j]+=out[DAZE]*(.13+.39*sin(4.68*lag-2.14)+whip*(.51+.43*sin(27*lag)))
        }
        drapeLock(i,yaw)
+       if(s.sleep){
+         const d=s.sleep,t=s.up
+         yaw=mix(.03-.19*i-(i===2?.13:0),yaw,ramp(t,.42,1.08))
+         for(let j=0;j<4;j++){
+           const lag=t-.084*j-.046*i
+           const toss=beat(lag,.29,.69,1.29), fall=beat(lag,.89,1.21,1.75)
+           let rest=(j===0?-.2+.24*i:j===1?.16:j===2?.13:-.39)+.062*d.air+.16*d.stir
+           if(i===2)rest+=j===0?.16-.33*d.slip:j===1?-.43-.19*d.slip:j===2?-.28:-.24
+           r[k+j]=mix(rest,r[k+j],ramp(lag,.25,.93))+.45*toss-.17*fall
+         }
+       }
        // With the cheek low the hair streams just above the spine.
        const flatten=ramp(out[DIP],.34,.953)
        if(flatten)for(let j=0;j<4;j++){

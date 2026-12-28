@@ -7,14 +7,18 @@ function fight(from, god, slow = 0) {
     const b = boss, dir = Math.sign(b.x - p.x) || 1, d = Math.abs(b.x - p.x), side = Math.sign(p.face) || 1; held.delete('KeyD'); held.delete('KeyA');
     if (waves.some(w => Math.abs(w.x - p.x) < 46 && (p.x - w.x) * w.d > 0) && p.ground) return jump();
     if (b.mode === 'pounceWarn' || b.mode === 'pounce' && b.t > 0.25) return run(-dir);
-    if (b.mode === 'blade' && Math.abs(p.x - b.x) < 130) { if (p.ground || p.vy > -60 && p.jumps > 0 && Math.abs(p.x - b.x) < 70) jump(); return; }
-    if ((b.mode === 'clawWarn' && b.t < TUNE.boss.aimEnds || b.mode === 'stabWarn' && b.t < TUNE.boss.aimEnds) && Math.abs(p.x - b.aim) < 44) return run(-dir);
+    if (onTower()) { // out of the red, then one arrow for each book
+      const z = towerZones().find(z => Math.abs(p.x - z.x) < z.w + 10); if (z) return run(p.x >= z.x ? 1 : -1);
+      const lost = arrows.find(a => a.mode === 'stuck' && !towerZones().some(z => Math.abs(a.x - z.x) < z.w)); if (p.arrows < 2 && lost) return run(lost.x - p.x);
+      if (!towerTarget()) return; if (d < 70) return run(-dir); if (d > 300) return run(dir); if (side !== dir) return run(dir); if (ready()) loose(dir); return;
+    }
+    if (b.mode === 'stabWarn' && b.t < TUNE.boss.aimEnds && Math.abs(p.x - b.aim) < 44) return run(-dir);
     if (b.mode === 'stab') { const e = Math.sign(b.aim - p.x) || 1; if (Math.abs(b.aim - p.x) < 60) return run(-e); if (side !== e) return run(e); if (p.ground && ready()) loose(e); return; }
     const r = rocks.find(r => Math.abs(r.goal - p.x) < 24 && r.y > 150); if (r) return run(r.goal > p.x ? -1 : 1);
     if (shots.some(s => !s.ally && Math.abs(s.x - p.x) < 50 && Math.abs(s.y - p.y + 18) < 24) && i % 2) { press('KeyS'); }
     const f = mobs.filter(m => Math.abs(m.x - p.x) < 110).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (f && ready()) return loose(Math.sign(f.x - p.x));
     const a = arrows.find(a => a.mode === 'stuck' && Math.abs(a.x - b.x) > 125); if (p.arrows < 3 && a) return run(a.x - p.x); if (d < 190) return run(-dir); if (d > 255) return run(dir); if (side !== dir) return run(dir);
-    if (!ready() || b.guard || /roar|pounce|turnHall|lampsOut|fold|blade/.test(b.mode)) return;
+    if (!ready() || b.guard || /roar|pounce|turnHall|lampsOut/.test(b.mode)) return;
     // The holes in its pages can be ready before it bows; its beak is hit only while the head is down.
     const low = b.y - HEAD.down[b.phase - 1], silk = b.phase < 3 && between(p.x, beakX(b)).some(g => !holeAt(g, low, SILK.aim)), now_ = headDown() && Math.abs(beakY(b) - low) < 10; if (!silk && !now_) return;
     if (p.ground) loose(dir);

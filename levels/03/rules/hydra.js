@@ -11,11 +11,15 @@ const OPEN = [ // where they hold still while they breathe in, seen from her: [p
 ];
 
 function calmBoss(x = HYDRA.mid) {
-  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, v: 0, bites: [], beam: null, sweeper: 0, sweepDir: 1, swept: 0, swing: [], long: 3, open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0, vx: 0, vy: 0}))};
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', lastLit: 0, dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, v: 0, bites: [], beam: null, sweeper: 0, sweepDir: 1, swept: 0, swing: [], long: 3, open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0, vx: 0, vy: 0}))};
   waves = []; rocks = []; flames = []; gate = null; for (const g of drafts) if (g.boss) { g.held = true; g.mode = 'still'; }
 }
 function wakeBoss() {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 170, 'It has seen you!', '#ffb0a0'); boss.mode = 'roar'; boss.t = 1.6; if (!calm) shake = 6;
+  if (boss.mode !== 'roam' || nextRift()) return;
+  boss.mode = 'roar';
+  boss.t = 2.4;
+  boss.call += boss.t - 1.6; // keep the first guards at the same time after getting up
+  if (!calm) shake = 6;
 }
 function footholds() { return slabs.filter(s => s.up > 0.3); }
 
@@ -116,7 +120,12 @@ function dangers() {
 function breatheIn() { const b = boss, T = TUNE.boss; b.mode = 'stoop'; b.t = T.stoop; b.long = T.breath[b.phase - 1] + (b.phase === 1 && !b.hits ? 1 : 0); b.open.side = Math.sign(b.x - p.x) || -b.face; } // longer until the first hit, so there is time to understand it
 function stepBoss(dt) {
   if (!dt) return; const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.slammed = Math.max(0, b.slammed - dt); b.stabbed = Math.max(0, (b.stabbed || 0) - dt); b.t -= dt;
-  if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); return; }
+  if (b.mode === 'roam') {
+    // Remember where the beam broke so a fading lit never plays the knocks backwards.
+    if ((orb.on === 'boss' && orb.mode === 'fire') || !b.lit) b.lastLit = b.lit;
+    if (Math.abs(p.x - b.x) < T.sight) wakeBoss();
+    return;
+  }
   if (b.mode === 'fallen') { b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; climbOut(); return; }
   stepHeads(dt); b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Root Hydra lost sight of you'); return calmBoss(b.x); }
   if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['chick'], ['chick', 'kite'], ['chick', 'kite', 'needle']][b.phase - 1]), clamp(b.x + (Math.sign(b.x - p.x) || 1) * (190 + i * 90), LINES[LAST] + 60, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#d9e6ea'], 14, 110); } }
@@ -147,9 +156,77 @@ function stepBoss(dt) {
 }
 function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; for (const h of boss.heads) { const g = headGoal(h); h.x = g.x; h.y = g.y; h.vx = h.vy = 0; } } // the developer menu starts a part of the fight
 
+// The sleeping pile and three half-raised heads, in metres relative to the stock.
+// The Eye and the rig sample the very same pose, including the moving upper jaw.
+const brows = Array.from({length:3}, () => ({
+  x:0, y:0, z:0, pitch:0, look:0, mouth:0, breath:0, age:0, lift:0, shake:0, fade:0,
+  hitX:0, hitY:0, hitZ:0
+}));
+const contact = {x:0, y:0, z:0};
+function woodEase(a, b, t) {
+  const u = clamp((t-a)/(b-a), 0, 1);
+  return u*u*(3-2*u);
+}
+function hydraBrow(i, t, retreat = 0) {
+  const h = brows[i], first = i === 0, middle = i === 1;
+  const age = h.age = t - EYE.knocks[i]*EYE.wake;
+  const breath = h.breath = Math.sin(now*1.54 - .53 - i*.36);
+  // A broken beam leaves each head in its own pose, then the last up folds first.
+  const fade = h.fade = 1 - woodEase(0, .74, retreat);
+  const kick = woodEase(0,.115,age)*(1-woodEase(.23,.58,age))*fade;
+  const lift = h.lift = woodEase(.34,middle ? .88 : .7,age)*fade;
+  const sway = Math.sin(now*2.9 + i*2.4);
+  const watch = woodEase(.45,.88,age)*(1-woodEase(3.92,4.37,t))*lift;
+  const shake = h.shake = i===2 ? Math.sin((age-.41)*33)*woodEase(.39,.55,age)*(1-woodEase(.68,1,age))*fade : 0;
+  const snap = first ? woodEase(.33,.51,age)*(1-woodEase(.6,.68,age))*fade : 0;
+  const yawn = middle ? woodEase(.35,.8,age)*(1-woodEase(.88,1.15,age))*fade : 0;
+  const nod = middle ? woodEase(.83,1.12,age)*(1-woodEase(1.16,1.34,age))*fade : 0;
+  const restX = -5.35+1.88*i+.08*breath, restY = .84+.27*i+(.075+.03*i)*breath;
+  // Make room under the first chin as the ray reaches deeper into the pile.
+  const clear = woodEase(2.16,2.52,t)*(1-woodEase(3.91,4.42,t));
+  const highX = -6.89+3.16*i+.24*sway;
+  const highY = (first ? 3.24+.54*clear : middle ? 4.08 : 4.67)+.15*Math.cos(3.4*now+i);
+  // The chin rises first. Keep the mane beside the next snout until the
+  // light has crossed it, then let the neck stretch out of the pile.
+  const stretch = woodEase(.41,middle ? .86 : .72,age)*fade;
+  h.x = restX+(highX-restX)*stretch+.31*kick-.33*snap+.32*shake;
+  h.y = restY+(highY-restY)*lift+(.68-.1*i)*kick+.27*snap+.66*yawn-.54*nod;
+  h.z = .85+.27*i-1.17*lift;
+  h.look = -1+watch*(first ? .37 : .22)+.22*shake;
+  h.pitch = .035+.055*breath+.43*kick+lift*(.12+.14*sway)-.43*watch+.17*snap+.68*yawn-.56*nod+.25*shake;
+  h.mouth = .01+.16*lift+.84*snap+.81*yawn+.18*Math.abs(shake);
+  // Near brow (-.162, .65, -.679) around the maxilla hinge, then ZYX head rotation.
+  const jaw = .53*h.mouth, yaw = -Math.PI/2+1.31*h.look, roll = h.pitch*h.look;
+  const dx = .328*Math.cos(jaw)-.65*Math.sin(jaw)-.49, dy = .328*Math.sin(jaw)+.65*Math.cos(jaw);
+  const side = dx*Math.cos(yaw)-.679*Math.sin(yaw), scale = .96*.83;
+  h.hitX = h.x+scale*(side*Math.cos(roll)-dy*Math.sin(roll));
+  h.hitY = h.y+scale*(side*Math.sin(roll)+dy*Math.cos(roll));
+  h.hitZ = h.z+scale*(-dx*Math.sin(yaw)-.679*Math.cos(yaw));
+  return h;
+}
+
+function hydraContact() {
+  // stepOrb samples before it writes lit. Charge always looks at the first brow.
+  const t = orb.mode === 'fire' ? Math.min(orb.t,EYE.wake) : 0;
+  const i = t < EYE.knocks[1]*EYE.wake ? 0 : t < EYE.knocks[2]*EYE.wake ? 1 : 2;
+  // Let go before the snap, yawn or shake can drag the ray backwards.
+  const start = EYE.knocks[i]*EYE.wake+.22;
+  const from = hydraBrow(i,Math.min(t,start)), to = i<2 ? hydraBrow(i+1,t) : null;
+  const slide = woodEase(start,start+(i===0 ? .50 : .60),t);
+  const dip = i===0 ? 1.94 : i===1 ? 1.82 : 0;
+  // Cross the cheek and the next snout while they still overlap. Finish at the collar.
+  const x = to ? to.hitX : .24;
+  const y = to ? to.hitY : 1.44+.15*Math.sin(1.54*now);
+  const z = to ? to.hitZ : .03;
+  contact.x = boss.x+20*(from.hitX+(x-from.hitX)*slide);
+  contact.y = boss.y-20*(from.hitY+(y-from.hitY)*slide-dip*slide*(1-slide));
+  contact.z = from.hitZ+(z-from.hitZ)*slide;
+  return contact;
+}
+
 /* ---------- simple phone controls: Sella shoots by herself ---------- */
 Object.assign(LEVEL, {
-  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'beamWarn', 'sweepWarn'], eyeUp: -20, pace: 0.2, // three arrows within a second
+  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'beamWarn', 'sweepWarn'], hydraBrow, wakeAt: hydraContact, pace: 0.2, // three arrows within a second
   aim({angleTo}) { // only when she can take all that are left
     const b = boss, left = b.heads.filter(h => !h.cut); if (!b.breathing || !left.length || b.t < 0.25 && left.length === 3 || p.arrows < left.length) return null;
     const flies = arrows.filter(a => a.mode === 'fly').length, h = left.sort((q, r) => Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(r.x - p.x, r.y - p.y))[flies % left.length]; return angleTo({x: h.x, y: h.y}, 0); // an arrow that is still on its way has its head already

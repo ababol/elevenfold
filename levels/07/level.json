@@ -1,7 +1,7 @@
 {
-  "title": "ElevenFold, floor 6: Canyon of Twins",
+  "title": "ElevenFold, {floor}: Canyon of Twins",
   "page": "https://claude.ai/artifact/9Rdu7NDo5sYaxsxX8qQ4ph",
-  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Floor 6 is a sandstone canyon beside a red river inside the castle: brass hoops filled with water stand in pairs, and an arrow shot into one comes out of the other, over a wall or behind a monster. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes a fossil serpent.",
+  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. {Floor} is a sandstone canyon beside a red river inside the castle: brass hoops filled with water stand in pairs, and an arrow shot into one comes out of the other, over a wall or behind a monster. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes a fossil serpent.",
   "loading": "Filling the hoops",
   "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/home-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/ledge-*"],
   "styles": [],

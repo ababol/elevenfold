@@ -2,7 +2,15 @@
 
 A browser game in 12 levels. What all levels share is in `core/`, what makes a level itself is in `levels/NN/`. A change in `core/` reaches every level at the next build.
 
-Players never read the numbers 1 to 12: level 1 is the "ground floor", levels 2 to 12 are the castle's floors 1 to 11 (`floorName` in `core/rules/march.js`; the page titles are in `level.json`).
+## The order of the floors
+
+`TOWER` in `core/rules/data.js` is the one place that says which level stands where, from the ground up. Since 28 December 2026 (Arnaud): 01, 02, sky, 03, 05, 07, 06, 08, 11, 10, 09, 12.
+
+- A level's **number** (`LEVEL.number`, the folder) says what it is and never changes: its saved games, its hints, its elite, its musician, its bit in the online journey. `levels/sky` has the number 13. Its **place** (`placeOf()`) is where it stands. Never use the number as a floor.
+- Players read neither: the first level is the "ground floor", the others are the castle's floors 1 to 11 (`floorName()`, `nextLevel()`, `comesNext()` in `core/rules/march.js`; `{floor}` in the `title` and `search` of `level.json`).
+- By place go: the next page, who may come from below (`BELOW` in `core/main.js`), the musicians who are free, the songs, and by hand the loot: blue on the ground floor and floors 1 and 2, purple on floors 3 to 7, legendary from floor 8 on (`BEST`, `LUCK`).
+- To change the order: `TOWER`, its copy in `online/api/_game.js` (`node tests/online.js` compares them), the loot, the songs whose players change (see "The music"), `version.json`, and then all pages at the same time, because each one leads to the next.
+- `levels/04`, The Hanging Sawmill, is no longer in the tower. `node tools/build.js 04` still builds it. Its musician, Old Ivo, waits on The Sleeping Hills (`"mate"` in its `level.json`, `ELSEWHERE` in `data.js`).
 
     node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
     npx serve build/01           # any web server will do
@@ -42,12 +50,18 @@ Optional, each explained where the core asks for it:
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page, `close` how far above or below her a monster still counts as next to her (80), less when the lowest ledge is lower than that. Without `aim` she shoots at the lit heart as in level 1. `pace` is the time in seconds between two of these arrows, if the usual one is too slow (level 3 has three heads to hit).
-- `eyeUp`: how many units the Eye's beam climbs on the sleeping boss while it wakes it; 110 if not set, below 0 for a boss that lies on the ground.
+- `wakeAt()`: the point the Eye's beam holds on to while it wakes the sleeping boss, `{x, y, z}`: its closed eye, for example. x and y as everything in the rules, z in metres in front of the road (1.2 if not said). See "How the Eye wakes a boss". `wakeWide`: how far the sleeping body reaches to the right of `boss.x`, so that the picture shows all of it.
 - also from `view/level.js`: `openTitle` gets `light(x, hour, {sun, moon})`, a morning if only x is given; `MOONLIT` fights the boss by moonlight at every hour; a third number in `PERCH` is how much further back each next archer on a wall stands. `LAND` in `view/world.js` may hold `bank` (where people stand at the water) and `soil` (the height of a field's bed)
 - `fast` and `tall` on a wave give it its own speed and height; a burning stone with `own: true` is the level's to draw too; `tops: {gap, back}` says how archers stand on the level's real walls
 - the picture: `barTop`, `leaving` (two lines when a floor is left). An enemy's shot, a wave or a falling stone with `own: true` is drawn by the level itself; `ARROWS` in `view/level.js` gives arrows and their trails other colours and lengths (see level 11); `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
+
+### How the Eye wakes a boss
+
+Arnaud, 28 December 2026: "the beam should clearly wake them up". The same story on every floor, in `core/rules/orb.js`: the boss is visibly asleep (mode `roam`), the beam stays on one point of it (`LEVEL.wakeAt`) and knocks four times (`EYE.knocks`, parts of the 4.5 s of `EYE.wake`), and the last knock wakes it (`roar`). `boss.lit` goes from 0 to 1 meanwhile, `boss.woke` counts the seconds since. The picture stays on the beam and the boss until its first `roar` is over, so that roar is as long as getting up needs.
+
+How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
 
 ### The red moon
 
@@ -108,16 +122,16 @@ The story, approved by Arnaud on 27 December 2026: twelve musicians carried a sm
 - Paradise in level 12 (`levels/12/view/page.js`): with the voice (Nerys) there is an empty page to the left of the stage. The eight directions of the arrow keys play eight notes that fit the song everywhere; with a finger or a mouse the notes are put on the page directly. The four bars you play there become the tune the band plays, in paradise and in the menu, kept as `elevenfold-tune` in the browser. With her, Nerys sings at the microphone; without her it stays empty and there is no page.
 - The pause menu shows how far the band is (`core/bandstand/`, asked for by Arnaud on 27 December 2026): The Shell with all twelve in their seats, beside the entries. Who is free plays to the song the menu plays, and whoever is locked up is a dark shape with their candle out. Above the entries, `core/goal.js` says on every floor what to do now and shows the road: walls, boss, way on. Whoever became free since the last pause lights up while you watch. `bandstand.webp` holds photographs of the real models, 24 for each musician over 8 beats, and is only fetched at the first pause. When a musician or the hall changes, take them again: the scripts are in the project's files, `band-song/pause-stage/`.
 
-The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of levels 1 to NN, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`.
+The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of the first NN places of the tower, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`; `source/gamemusic.py` there makes these files again when the order of the musicians changes.
 
 ## The music hall
 
-Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and "it should not appear on ground floor level since there is no musician". So at the left end of levels 2 to 12 stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the levels before stands in it.
+Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and "it should not appear on ground floor level since there is no musician". So at the left end of levels 2 to 12 stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the floors below stands in it.
 
 - `LEVEL.hall: true` in `rules/level.js` says that a level has it. The road then begins 465 pixels further left, and `LEFT`, `YARD` and `WORLD.min` move along (`core/rules/hall.js`). Nothing else of the level moves. `START` is where the road began without it: what is counted from the start of the road, like the trees that saved games know by their place, is counted from there.
 - `hallPlayers()`: who stands in it. `hallNear()`: 0 to 1, how close you are to a hall that plays; 0 at night, under a red moon and while the boss is awake. No rule depends on them, so two players need not agree on it.
 - `core/view/hall.js` draws it: the petals open as you come near, a flame burns before everyone who is there, one lamp lights the stage in the dark. `hall3.seat(n)` is where musician n stands, in metres. `many()` in `core/view/models.js` leaves out plants that would grow through it.
-- `createHallBand` in `core/view/band.js` seats the players once everything the level itself needs has come. The build gives level N one file with the musicians 1 to N - 1 (`people/band.glb`). They have a quarter of their triangles there, also on computers, and are pictures like every small figure on phones.
+- `createHallBand` in `core/view/band.js` seats the players once everything the level itself needs has come. The build gives every level one file with the musicians of the floors below (`people/band.glb`). They have a quarter of their triangles there, also on computers, and are pictures like every small figure on phones.
 - The song is in `core/main.js` (`hearHall`, `HALL_SONG`): `music/band-NN.mp3` with exactly those players. It grows with `hallNear()` while the level's own song fades to almost nothing, and goes on unheard while you are away. `window.hallBeat()` says where it is, and the players and the petals keep to it. The recording is the one the menu plays, and is only decoded again if the menu has none.
 - The scenery of a level (`LAND.from` in its `view/world.js`) reaches 48 metres further left than before, always by whole steps of its loops, so that no tree or house of the old land looks different. The way in, where Sella comes from, stands at the new end.
 - Level 1 leaves its two files out (`without` in `level.json`).
@@ -139,7 +153,7 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 
 - No accounts: the browser makes up a key, and the personal link (`#resume-KEY`) holds it. The database keeps only its hash. The link leads to the newest saved game, never to an older one, and a lost game stays lost on every device.
 - The browser saves every 5 s as always, the service once a minute and whenever play stops. When the service is down, the browser goes on alone.
-- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels, not those the page sends. So it fills only once all levels are on one address (`--site`). Each name also carries the kind of device it was put there from: desktop, mobile or tablet (`playedOn` in `levels/12/board.js`).
+- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels of the tower, not those the page sends. Journeys that were under way when the order changed count too (`OLD` in `_game.js`). So it fills only once all levels are on one address (`--site`). Each name also carries the kind of device it was put there from: desktop, mobile or tablet (`playedOn` in `levels/12/board.js`).
 - Each name also carries the version of the game it ended in: the number in `version.json`, and the commit of the build. **Raise the number when a change makes scores hard to compare** (monsters, bosses, coins, days, Sella's strength); looks and sounds need no new number. As soon as names from more than one version stand on the board, players can pick one there. The commit is only kept, not shown: with it, scores can still be told apart when somebody forgot the number.
 - Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
 - Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
@@ -205,6 +219,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
+| `node tests/play.js` | plays the whole tower on this computer: builds every floor and serves them at http://localhost:8470 with a page to choose a floor from |
 | `node tests/casual.js build/NN` | a beginner on a phone who only does what the elf's phone hint says (`touch` in core/elf/boss-hints.js: where to stand, when to jump) wins every part of the boss fight; Sella shoots by herself |
 | `node tests/change.js build/NN out only=2` | how the boss changes into its next part: a strip of pictures, and every moment when the picture jumps |
 | `node tests/back.js build/11 out part=1` | how the White Archer's own arrow comes back and stuns her: a strip of pictures |

@@ -1,5 +1,6 @@
 // The Wintering House, boss of level 1: a glasshouse that tore itself out of the ground. Model: src/g_boss.py.
 // The rules decide where the fists and the deck are; everything else (legs, back links, head, lids, things that hang) is worked out here.
+import {shutters, settle, pinBrow} from './waking.js';
 import * as T from 'three';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
@@ -25,6 +26,7 @@ export function gatekeeper(name = 'boss') {
   return rig(flat(figure(name), M[name].solid));
 }
 function rig(f) {
+  if (f.model === 'boss') f.shutters = shutters(M.boss.solid, f);
   f.at = {};
   for (const j of f.joints) f.at[j.name] = V(...j.world);
   f.legs = [['L', 0], ['R', 0.5]].map(([s, phase]) => ({s, phase, limb: new Limb(f, 'leg' + s, 'shin' + s, f.at['foot' + s], V(s === 'L' ? -0.55 : 0.55, 0, 0.85).normalize()), foot: f.J['foot' + s], home: f.at['foot' + s], hip: f.at['leg' + s]}));
@@ -41,12 +43,14 @@ const spring = (o, k, goal, dt, stiff, damp) => { const v = k + 'V'; for (let le
 const dome = V(), direction = V(), aim = new T.Quaternion(), wrist = new T.Quaternion();
 // The rim is 3.12 m above the sleeve pivot. Keep it embedded in the moving
 // dome, even when the wrist comes forward across the windows.
-function arm(f, g, w, dt, turn, depth, shrug, to) {
+function arm(f, g, w, dt, turn, depth, shrug, to, direct) {
   const {J, at} = f, {s, sign, limb} = g, fist = J['fist' + s], sleeve = J['sleeve' + s];
-  const home = at['fist' + s], x = home.x + w.x * PX, y = home.y + w.up * PX;
+  const home = at['fist' + s], x = home.x + w.x * PX, y = home.y + w.up * PX + (direct ? direct.buried : 0);
   dome.set(home.x, 8, home.z).sub(at.body).applyQuaternion(J.body.quaternion).add(J.body.position);
+  if (direct && sign > 0) dome.y += direct.shrug * 1.24;
   g.depth = lerp(g.depth, depth, near(dt, 26));
   g.turn = lerp(g.turn, turn, near(dt, 24));
+  if (direct) { g.depth = depth; g.turn = turn; }
   fist.position.set(x, y, home.z + g.depth);
   direction.subVectors(dome, fist.position);
   const length = direction.length();
@@ -55,6 +59,7 @@ function arm(f, g, w, dt, turn, depth, shrug, to) {
   // Roll around the outside of the house.
   const angle = Math.atan2(x - sign * 4.25, 8.15 - f.live.dip - y - sign * shrug * 0.7);
   g.angle += clamp((angle - g.angle) * near(dt, 35), -dt * 14, dt * 14);
+  if (direct) g.angle = angle;
   axis.set(-Math.sin(g.angle), Math.cos(g.angle), 0);
   aim.setFromUnitVectors(axis, direction).multiply(wrist.setFromAxisAngle(link.set(0, 0, 1), g.angle));
   // During a cast the elbow comes forward with the hand. Turn in the
@@ -66,7 +71,7 @@ function arm(f, g, w, dt, turn, depth, shrug, to) {
     q1.setFromAxisAngle(link, arc).multiply(q2.setFromAxisAngle(a1.set(1, 0, 0), -0.49));
     aim.slerp(q1, bend);
   }
-  sleeve.quaternion.rotateTowards(aim, dt * 24);
+  if (direct) sleeve.quaternion.copy(aim); else sleeve.quaternion.rotateTowards(aim, dt * 24);
   wrist.setFromAxisAngle(link, sign * g.turn);
   if (throwing) wrist.slerp(q2.setFromAxisAngle(a1, -0.02), throwing);
   fist.quaternion.copy(sleeve.quaternion).multiply(wrist);
@@ -114,7 +119,8 @@ function legs(f, cycle) {
 }
 // s includes the attack clock from bossmoves.js and the actual fists and dip after speed limits.
 export function poseGate(f, s, dt) {
-  const L = f.live, J = f.J, {kind, k, since: t, time} = s, wind = t > 90, x = f.root.position.x;
+  const kind = s.wake ? '' : s.kind;
+  const L = f.live, J = f.J, {k, since: t, time} = s, wind = t > 90, x = f.root.position.x;
   const went = L.step === null ? 0 : s.step - L.step;
   L.step = s.step; L.rest = went > 0.001 ? 0 : L.rest + dt;
   const moving = s.walking && L.rest < 0.25;
@@ -207,7 +213,7 @@ export function poseGate(f, s, dt) {
   }
   L.elbow = lerp(L.elbow, elbow, near(dt, 75));
   L.throwArm += clamp(throwArm - L.throwArm, -dt * 10, dt * 12);
-  const shrug = s.shrug ? bossShake(s.shrug) : 0;
+  const shrug = !s.wake && s.shrug ? bossShake(s.shrug) : 0;
   L.shrug += (shrug - L.shrug) * near(dt, 30);
   roll -= 0.14 * shrug; twist += 0.35 * shrug; tilt += 0.68 * shrug;
   swing += 0.72 * shrug; chin -= 0.32 * (s.shrug || 0);
@@ -217,9 +223,14 @@ export function poseGate(f, s, dt) {
   L.roll = clamp(lerp(L.roll, roll, follow), -limit, limit);
   L.pitch = clamp(lerp(L.pitch, pitch, follow), -limit, limit);
   L.twist = lerp(L.twist, twist, follow); L.dip = s.dip * PX;
+  if (s.wake) {
+    settle(f, s.wake, time, to);
+    turn = s.wake.turn; front = s.wake.front;
+  } else f.shutters?.(1, 1);
   // Pivot around the terrace. Keep the lily on its mark even while twisting.
   J.body.rotation.set(L.pitch, L.twist, L.roll, 'YXZ');
   const deck = axis.copy(f.at.core); deck.x = 0;
+  if (s.wake) deck.lerp(link.set(-5.6, 7.86, .9), s.wake.buried / 1.75);
   J.body.position.copy(f.at.body).sub(deck).applyQuaternion(J.body.quaternion).add(deck);
   J.body.position.y -= L.dip;
   inverse.copy(J.body.quaternion).invert();
@@ -229,26 +240,30 @@ export function poseGate(f, s, dt) {
   f.stump.sub(axis.set(5.6, 6.6 - L.dip, 0.6));
   legs(f, cycle);
   for (const g of f.arms) {
-    const active = g.s === 'L' || kind === 'call' || kind === 'roar' || kind === 'slam' || kind === 'change';
-    arm(f, g, s.fists[g.s], dt, active ? turn : 0, active ? front : 0, L.shrug, to);
+    const active = s.wake || g.s === 'L' || kind === 'call' || kind === 'roar' || kind === 'slam' || kind === 'change';
+    arm(f, g, s.fists[g.s], dt, active ? turn : 0, active ? front : 0, L.shrug, to, s.wake);
   }
-  spring(L, 'head', chin, dt, 285, 23);
-  L.yaw = lerp(L.yaw, yaw, near(dt, 7)); L.tilt = lerp(L.tilt, tilt + 0.11 * shake * Math.sin(time * 34), follow);
-  L.neck = lerp(L.neck, neck, follow); J.head.position.y = f.at.head.y - f.at.body.y + L.neck;
-  L.reach = lerp(L.reach, reach, follow); L.thrust = lerp(L.thrust, thrust, follow);
-  J.head.position.x = f.at.head.x - f.at.body.x + L.reach;
-  J.head.position.z = f.at.head.z - f.at.body.z + L.thrust;
+  if (!s.wake) {
+    spring(L, 'head', chin, dt, 285, 23);
+    L.yaw = lerp(L.yaw, yaw, near(dt, 7)); L.tilt = lerp(L.tilt, tilt + 0.11 * shake * Math.sin(time * 34), follow);
+    L.neck = lerp(L.neck, neck, follow);
+    L.reach = lerp(L.reach, reach, follow); L.thrust = lerp(L.thrust, thrust, follow);
+    L.jaw = lerp(L.jaw, jaw, follow);
+    spring(L, 'swing', swing + 0.04 * breath, dt, 84, 9);
+    L.spin = lerp(L.spin, spin, follow); L.fan += dt * (0.5 + L.spin);
+    spring(L, 'lids', s.closed ? 0 : 1, dt, s.closed ? 130 : 42, s.closed ? 21 : 8.5);
+  }
+  J.head.position.copy(f.at.head).sub(f.at.body).add(axis.set(L.reach, L.neck, L.thrust));
   J.head.rotation.set(L.head, L.yaw, L.tilt);
-  L.jaw = lerp(L.jaw, jaw, follow); J.jaw.rotation.x = L.jaw;
+  if (s.wake) pinBrow(f, s.wake, time, inverse);
+  J.jaw.rotation.x = L.jaw;
   // At full gape the lower jaw also slides forward along its hinge.
   const gape = ease(L.jaw, 0.7, 0.97);
   J.jaw.position.y = f.at.jaw.y - f.at.head.y + 0.24 * gape;
   J.jaw.position.z = f.at.jaw.z - f.at.head.z + 0.34 * gape;
-  spring(L, 'swing', swing + 0.04 * breath, dt, 84, 9);
   J.swing.rotation.set(L.swing * 0.35, 0, L.swing);
-  L.spin = lerp(L.spin, spin, follow); L.fan += dt * (0.5 + L.spin); J.fan.rotation.z = -L.fan;
+  J.fan.rotation.z = -L.fan;
   // The glass opens around the lily without scaling its hinges.
-  spring(L, 'lids', s.closed ? 0 : 1, dt, s.closed ? 130 : 42, s.closed ? 21 : 8.5);
   const o = clamp(L.lids, -0.02, 1.08) * 1.92;
   J.lidL.rotation.z = o; J.lidR.rotation.z = -o;
   const b = lerp(0.8, 1.06 + 0.05 * Math.sin(time * 3.4), clamp(L.lids, 0, 1));
@@ -260,15 +275,22 @@ export function poseGate(f, s, dt) {
   const day = 1 - 0.82 * shared.uNight.value, busy = 1 + L.spin * 0.1;
   for (const m of f.puffs) {
     const u = m.userData;
-    u.t += dt * 0.17 * busy; if (u.t > 1) u.t -= 1;
-    const t = u.t, r = 0.35 + t * 1.5;
+    if (s.wake) u.t = (time * .17 + u.turn / (PUFFS * 2.4)) % 1;
+    else { u.t += dt * .17 * busy; if (u.t > 1) u.t -= 1; }
+    const puff = s.wake ? 1 - ease(s.wake.up, .25, 1.64) : 0;
+    const t = lerp(u.t, ((time + 3 - u.turn * .022) % 4) / 4, puff), r = 0.35 + t * 1.5;
     m.position.set(u.side ? 5.6 : 4.5, u.side ? 13.95 : 14.95, u.side ? -3.3 : -3.75)
       .sub(f.at.body).applyQuaternion(J.body.quaternion).add(J.body.position);
     m.position.x += t * t * 1.5 + Math.sin(u.turn + t * 4) * 0.18 * t;
     m.position.y += t * 3; m.position.z -= t * 0.3;
     m.scale.setScalar(r * 1.5); m.material.rotation = u.turn + t * 0.7;
     m.material.opacity = 0.62 * Math.min(1, t * 8) * (1 - t) ** 1.3;
-    m.material.color.setRGB(0.80 * day, 0.80 * day, 0.86 * day);
+    if (puff) {
+      m.scale.multiplyScalar(1 + 1.25 * puff);
+      m.material.opacity = lerp(m.material.opacity, .94 * ease(t, 0, .09) * (1 - ease(t, .18, .64)), puff);
+      m.position.y += t * 3 * puff;
+    }
+    m.material.color.setRGB((.8 - .55 * puff) * day, (.8 - .5 * puff) * day, (.86 - .43 * puff) * day);
   }
   const scale = s.arm === false ? 0.0001 : 1;
   J.fistR.scale.setScalar(scale); J.sleeveR.scale.set(scale, J.sleeveR.scale.y * scale, scale); J.armR.scale.setScalar(scale);
