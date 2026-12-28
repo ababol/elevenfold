@@ -3,7 +3,7 @@
 // The ride is 5410 long. Each stretch between two walls is a place of its own (view/world.js): the town, the open lawn with the hunters' tents, the first glade, the fountain court, and the last lawn, where the White Archer waits.
 const WORLD = {min: -600, max: 5410};
 const LINES = [560, 1740, 2520, 3500, 4200], TOWERS = LINES.map(x => x - 104); // as in level 1, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28). LINES[1]: it stops at the second, and the land beyond stays to be seen
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3045, 3256, 3840],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2255, 'home-a']];
