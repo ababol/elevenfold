@@ -4,7 +4,7 @@ import * as T from 'three';
 import {smooth,rnd} from './kit.js';
 const {sin,cos,PI}=Math;
 
-function leaf(joint,s,n) {
+function leaf(joint,s,n,borders) {
   const N=20, pos=[], colors=[], idx=[], rest=[];
   const length=[4.84,4.18,3.54][n], width=[.79,.74,.66][n];
   const yaw=[.57,.235,-.125][n];
@@ -17,8 +17,8 @@ function leaf(joint,s,n) {
     const k=.74+.25*rnd(i,n);
     for(let r=0;r<6;r++){
       const edge=r>=3, radius=r===0?.73:1;
-      const X=edge?x*(r===5?1:.93):.72*width*u*radius*k;
-      const Y=edge?y*(r===5?1:.97):.21*length*v*radius*k;
+      const X=edge?x*(r===5?1:.87):.72*width*u*radius*k;
+      const Y=edge?y*(r===5?1:.946):.21*length*v*radius*k;
       const ridge=.13*(1-Math.abs(u));
       pos.push(0,0,0);
       rest.push(s*(sin(yaw)*Y+cos(yaw)*X),ridge,-cos(yaw)*Y+sin(yaw)*X);
@@ -29,6 +29,10 @@ function leaf(joint,s,n) {
       }
     }
   }
+  const outline=[];
+  for(let i=5;i<pos.length/3;i+=6)
+    outline.push(s*root*sin(yaw)+rest[3*i],rest[3*i+1],-root*cos(yaw)+rest[3*i+2]);
+  borders.push({joint,outline});
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -50,7 +54,7 @@ function leaf(joint,s,n) {
       else if(r>=4)C.setXYZ(i,1,.48,.12);
       else {
         const heat=burn*(r===2?1.44:.34);
-        C.setXYZ(i,.009+heat,.002+heat*.21,.024+heat*.065);
+        C.setXYZ(i,.003+heat,.0004+heat*.21,.008+heat*.065);
       }
     }
     P.needsUpdate=C.needsUpdate=true;
@@ -58,15 +62,17 @@ function leaf(joint,s,n) {
 }
 
 export function pinions(g,shadow){
-  const fans=[];
-  for(const s of [-1,1])for(let n=0;n<3;n++)fans.push(leaf(g.J['prim'+(s===1?'L':'R')+3*n],s,n));
+  const fans=[],borders=[];
+  for(const s of [-1,1])for(let n=0;n<3;n++)fans.push(leaf(g.J['prim'+(s===1?'L':'R')+3*n],s,n,borders));
   const all=shadow.index, K=shadow.attributes._kj;
   const body=all.array.filter(i=>!g.joints[K.getY(i)].name.startsWith('prim'));
   const cut=new T.BufferAttribute(body,1);
-  return (on,holes,burn,now)=>{
+  const draw=(on,holes,burn,now)=>{
     shadow.index=on?cut:all;
     for(const fan of fans)fan(on,holes,burn,now);
   };
+  draw.borders=borders;
+  return draw;
 }
 
 // One batch of curling flecks, born along the quills. The last few come
@@ -89,12 +95,18 @@ export function embers(group,g){
     transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false,forceSinglePass:true}));
   mesh.frustumCulled=false;
   group.add(mesh);
-  return (now,b,dark,burn)=>{
+  return (now,b,dark,burn,target)=>{
     let n=0;
     for(let i=0;i<count;i++){
       const a=n*4, r=rnd(i,4), q=rnd(i,3);
       let k,size;
-      if(i<32){
+      if(target && i>=32){
+        const t=b.long-b.t;
+        k=(t*(1.25+.84*r)+q)%1;
+        tip.set(target.x*.05+.73*sin(t*11)-1.68*b.face*k*k+(q-.5)*(.87+1.6*k),
+            5.86-2.27*k*k+.12*r,.83);
+        size=(.067+.065*r)*sin(k*PI);
+      }else if(i<32){
         if(!dark||i>11+burn*20)continue;
         k=(now*(1.4+r)+q)%1;
         tip.set((i%2?-1:1)*(1.6-i%3*.96)*r,0,-1-r*2.7).applyMatrix4(joints[i].matrixWorld);
@@ -120,5 +132,40 @@ export function embers(group,g){
     geo.setDrawRange(0,n*6);
     P.needsUpdate=true;
     mesh.visible=n>0;
+  };
+}
+
+// Two tufts of torn pile and chips under the planted wrists. Keep their
+// ends anchored in the carpet while the fibres pull up against the claws.
+export function snags(group,g){
+  const pos=[],colour=[],geo=new T.BufferGeometry();
+  const straw=new T.Color('#ffbf62'),silk=new T.Color('#ff7652'),edge=new T.Color('#ffe3a2');
+  const paws=[g.J.foreL4,g.J.foreR4], foot=new T.Vector3();
+  for(let i=0;i<2;i++)for(let j=0;j<10;j++){
+    const s=j%2?1:-1, k=rnd(j,1+i), x=s*(.12+.32*k), h=.18+.37*rnd(j,3+i);
+    const w=j<4?.094:.035;
+    const c=j<4?straw:j%3?silk:edge;
+    const root=x*1.81, top=x+s*(j<4?.29:-.13);
+    for(const v of [[root-w,0],[root+w,0],[x+w,.36*h],[x+w,.36*h],[x-w,.36*h],[root-w,0],
+      [x-w,.36*h],[x+w,.36*h],[top,h]]){
+      pos.push(v[0],v[1],0);
+      colour.push(c.r,c.g,c.b);
+    }
+  }
+  const P=new T.Float32BufferAttribute(pos,3);
+  geo.setAttribute('position',P);geo.setAttribute('color',new T.Float32BufferAttribute(colour,3));
+  const m=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false}));
+  group.add(m);m.frustumCulled=false;
+  return (b,t)=>{
+    m.visible=b.mode==='t-land';
+    if(!m.visible)return;
+    for(let j=0;j<2;j++){
+      foot.setFromMatrixPosition(paws[j].matrixWorld);
+      const tug=Math.max(0,(j?1:-1)*sin(7.6*(t-.15)));
+      const lift=smooth(0,.07,t)*(.72+.42*tug);
+      for(let i=j*90;i<(j+1)*90;i++)
+        P.setXYZ(i,foot.x+b.face*.39+pos[3*i]-.18*b.face*tug*pos[3*i+1],.11+pos[3*i+1]*lift,.61);
+    }
+    P.needsUpdate=true;
   };
 }

@@ -48,8 +48,10 @@ function bell(){
     face(point(1.56,-.27,i-.05),point(2,-.74,i-.08),point(2,-.74,i+.08),point(1.56,-.27,i+.05),brass);
     face(point(1.33,.24,i+.2),point(1.57,-.27,i+.15),point(1.55,-.2,i+.42),point(1.33,.21,i+.51),glint);
   }
+  const wick=pos.length;
   band(.44,-.93,.36,-1.34,spark);
   band(.36,-1.34,.04,-1.55,spark);
+  const end=pos.length;
   // Brass lozenges at the joints between the panes.
   for(let i=1;i<24;i+=2){
     face(point(1.37,.1,i),point(1.63,-.43,i-.34),point(1.91,-.76,i),point(1.63,-.43,i+.34),brass);
@@ -60,11 +62,12 @@ function bell(){
   geom.setAttribute('color',new T.Float32BufferAttribute(night,3));
   const mesh=new T.Mesh(geom,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}));
   let prev;
-  return {mesh,light(k){
+  return {mesh,light(k,wake){
     if(k===prev)return;
     prev=k;
     const c=geom.attributes.color, dest=k<0?soot:flame, f=Math.abs(k);
     for(let i=0;i<night.length;i++)c.array[i]=night[i]+(dest[i]-night[i])*f;
+    if(wake)for(let i=wick;i<end;i++)c.array[i]*=1+3*wake;
     c.needsUpdate=true;
   }};
 }
@@ -94,7 +97,18 @@ function shaft(){
     v(0,.1,0,2.9);
     for(const j of [i,i+1])v(3.12*sin(j*tau/48),.1,1.57*cos(j*tau/48),.62);
   }
+  // A sputtering wick casts a short wash which dies out on the back.
+  // Keep the full shaft and road pool exclusively for a real arrow hit.
+  const first=pos.length/3;
+  for(const s of [-1,1]){
+    for(let i=0;i<4;i++){
+      const a=s*i*.25,b=s*(i+1)*.25,f=(1-i*.25)**2,h=(.75-i*.25)**2;
+      v(a*.81,5.91,.54,1.3*f);v(2.46*a,2.52,.54,0);v(2.46*b,2.52,.54,0);
+      v(a*.81,5.91,.54,1.3*f);v(2.46*b,2.52,.54,0);v(.81*b,5.91,.54,1.3*h);
+    }
+  }
   const g=new T.BufferGeometry();
+  g.userData.first=first;
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new T.Float32BufferAttribute(col,3));
   return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,
@@ -106,19 +120,35 @@ export function makeLamp(group,i,camera){
   group.add(m,beam);
   const position=beam.geometry.attributes.position, rest=position.array.slice();
   beam.frustumCulled=false;
-  return (l,b,target,now)=>{
+  const first=beam.geometry.userData.first;
+  return (l,b,target,now,wake)=>{
     const t=b.long-b.t, finale=b.mode==='t-last', start=b.mode==='t-begin';
-    const shake=target?.x===l.x?sin(t*11)*.143:0;
+    const awake=target?.x===l.x;
+    const shake=awake?sin(t*11)*.143:0;
     const power=finale?smooth(1.52,1.22,t):smooth(0,.12,l.lit);
-    const sway=.017*sin(now*2+i*2.7)+shake;
+    const sway=(target?0:.017*sin(now*2+i*2.7))+shake;
     m.position.set(X(l.x)+sway*5,Y(l.y)+(start?11*smooth(1.73,.63,t):finale?11*smooth(1.46,1.8,t):0),.32);
     m.rotation.z=sway;
     if(shake)m.position.y+=.105*sin(44*t);
     m.scale.setScalar(1+Math.abs(shake)*.58);
 
-    shade.light(power||(l.out?-1:Math.abs(shake)*1.6));
+    if(awake && !power){
+      shade.light(.22+.39*wake,wake);
+      for(let j=first;j<position.count;j++){
+        const drop=5.91-rest[j*3+1];
+        position.setX(j,rest[j*3]-.77*b.face*drop);
+      }
+      position.needsUpdate=true;
+      beam.visible=true;
+      beam.position.x=m.position.x;
+      beam.geometry.setDrawRange(first,position.count-first);
+      beam.material.opacity=.64*wake;
+      return;
+    }
+    shade.light(power||(l.out?-1:0),0);
     beam.visible=power>0;
     if(!power)return;
+    beam.geometry.setDrawRange(0,first);
     beam.position.x=X(l.x);
     // Put the stronger sheet beyond the whole animal. Project it down
     // the same camera rays as the near sheet, even at the screen edges.

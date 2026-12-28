@@ -66,7 +66,14 @@ export function createLevel(o) {
   };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
-    if (ready && (second3.update(dt, now) || last3.update(dt, now))) { shown = paper; living.root.visible = living.glow.visible = stage3.blade.root.visible = false; behindRoad(paper.behind.value); return; }
+    if (ready && (second3.update(dt, now) || last3.update(dt, now))) {
+      shown = paper;
+      living.root.visible = living.glow.visible = stage3.blade.root.visible = false;
+      // Leave space behind the silhouette for the gold rim, clear of the carpet.
+      if (b.phase === 3 && THIRD.kind === 'lamps' && b.mode.startsWith('t-')) behindRoad(paper.behind.value, -8, -.14, -.31);
+      else behindRoad(paper.behind.value);
+      return;
+    }
     if (ready && change?.(b)) { shown = paper.root.visible ? paper : living; stage3.blade.root.visible = false; return; }
     shown = stage3.paper || b.mode === 'lampsOut' ? paper : living;
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;

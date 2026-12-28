@@ -1,10 +1,11 @@
 import * as T from 'three';
-import {smooth} from './kit.js';
-import {pinions,embers} from './cinders.js';
+import {makeRim} from './rim.js';
+import {smooth,X} from './kit.js';
+import {pinions,embers,snags} from './cinders.js';
 import {flight} from './third-motion.js';
 import {makeLamp} from './lamp.js';
 
-function eyes(head){
+function eyes(group,head,camera){
   const pos=[],col=[];
   for(const s of [-1,1]){
     for(const f of [1,.62]){
@@ -18,22 +19,39 @@ function eyes(head){
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   const e=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}));
-  head.add(e);
-  return e;
+  group.add(e);
+  e.frustumCulled=false;
+  const P=geo.attributes.position, v=new T.Vector3();
+  // Project along the camera rays just ahead of the compressed skin.
+  // In recoil the thin paper is almost edge-on, so crease the slit shut.
+  return (on,turn,pain)=>{
+    e.visible=on;
+    if(!on)return;
+    const eye=camera.position;
+    geo.setDrawRange(turn<-.56?12:0,Math.abs(turn)>.56?12:24);
+    for(let i=0;i<P.count;i++){
+      const x=pos[i*3], y=pos[i*3+1], z=pos[i*3+2];
+      const lid=.15-.32*Math.abs(z-.49)+y*.22;
+      v.set(x,y+(lid-y)*pain,z-.13*pain).applyMatrix4(head.matrixWorld);
+      const k=(eye.z-.35)/(eye.z-v.z);
+      P.setXYZ(i,eye.x+(v.x-eye.x)*k,eye.y+(v.y-eye.y)*k,.35);
+    }
+    P.needsUpdate=true;
+  };
 }
 
 export function makeThird({scene,camera,shown}){
-  let height, transmission, sparks, fans, cached, g, paper, shadow, move, level, gold, eye, owner;
+  let headRest, carpet, rim, height, transmission, sparks, fans, cached, g, paper, shadow, move, level, gold, eye, owner;
   const group=new T.Group(), lamps=[];
   return {
     async load(){
       g=shown();
+      headRest=g.J.head.position.clone();
       move=flight(g);
       scene.add(group);
       group.visible=false;
       for(let i=0;i<4;i++)lamps.push(makeLamp(group,i,camera));
-      eye=eyes(g.J.head);
-      eye.visible=false;
+      eye=eyes(group,g.J.head,camera);
       level=g.look.level;
       g.look.level={...level};
       gold=new T.Color('#ffd57b');
@@ -45,6 +63,8 @@ export function makeThird({scene,camera,shown}){
       shadow.boundingSphere=paper.boundingSphere;
       fans=pinions(g,shadow);
       sparks=embers(group,g);
+      carpet=snags(group,g);
+      rim=makeRim(group,g,shadow,camera,fans.borders);
       const P=shadow.attributes.position;
       height=new Float32Array(P.count);
       for(let i=0;i<P.count;i++)
@@ -71,8 +91,10 @@ export function makeThird({scene,camera,shown}){
         if(owner){
           owner=null;
           cached=undefined;
-          group.visible=eye.visible=false;
+          group.visible=false;
           g.J.head.scale.setScalar(1);
+          g.J.head.position.copy(headRest);
+          g.J.jaw.scale.z=1;
           fans(false);
           g.mesh.geometry=paper;
           g.root.scale.setScalar(1);
@@ -87,22 +109,25 @@ export function makeThird({scene,camera,shown}){
       g.glow.visible=false;
       g.mesh.geometry=shadow;
       g.flash.w=g.hurt.value=0;
-      move(b,dt,now);
-      group.visible=!!b.lamps;
-      const target=target3();
-      if(group.visible)for(let i=0;i<4;i++)lamps[i](b.lamps[i],b,target,now);
       const t=b.long-b.t, last=b.mode==='t-last', begin=b.mode==='t-begin';
       const dark=begin?smooth(.91,2.1,t):last?smooth(1.5,.9,t):b.mode.startsWith('t-')?1:0;
+      const pain=last||b.mode==='t-hurt'?smooth(.02,.19,t)*smooth(last?1.18:1.35,last?.8:1,t):0;
+      g.J.head.scale.setScalar(1+.2*dark);
+      move(b,dt,now,p.x);
+      group.visible=!!b.lamps;
+      const target=target3();
+      const wake=target?smooth(0,.085,t)*(.69+.19*Math.sin(32*t)+.12*Math.sin(67*t)):0;
+      if(group.visible)for(let i=0;i<4;i++)lamps[i](b.lamps[i],b,target,now,wake);
+      carpet(b,t);
       const burn=last||b.mode==='t-hurt'?smooth(0,.065,t)*smooth(1.29,.94,t)*(.69+.31*Math.cos(t*14)):0;
-      eye.visible=dark>.45;
       // The boss depth is compressed behind the road. Cull the far slit
       // ourselves in profile so it cannot shine through the skull.
-      const turn=g.root.rotation.y+g.J.head.rotation.y*1.6;
-      eye.geometry.setDrawRange(turn<-.56?12:0,Math.abs(turn)>.56?12:24);
-      g.J.head.scale.setScalar(1+.2*dark);
+      const turn=pain>.2?b.face:g.root.rotation.y+g.J.head.rotation.y*1.6;
+      eye(dark>.45,turn,pain);
       const holes=b.hits+(last?1:0)-(last||b.mode==='t-hurt'?smooth(.67,.14,t):0);
       fans(dark>.94||last&&t<1.09,holes,burn,now);
-      sparks(now,b,dark,burn);
+      sparks(now,b,dark,burn,target);
+      rim(dark>.94,wake,target?X(target.x)-1.12*b.face:0);
       if(cached===dark&&!burn)return true;
       cached=burn||dark>0&&dark<1?undefined:dark;
       const C=shadow.attributes.color, base=paper.attributes.color;
@@ -114,11 +139,11 @@ export function makeThird({scene,camera,shown}){
         // Dark folds stay visible inside the light. The palest stock
         // transmits most of it, while the folded mask blocks it.
         const heat=burn*transmission[i];
-        C.setXYZ(i,base.getX(i)*k+.025*d+heat*2.7+seam*3,base.getY(i)*k+.003*d+heat*.66+seam*.98,
-          base.getZ(i)*k+.054*d+heat*.15+seam*.09);
+        C.setXYZ(i,base.getX(i)*k+.002*d+heat*2.7+seam*3,base.getY(i)*k+.0003*d+heat*.66+seam*.98,
+          base.getZ(i)*k+.006*d+heat*.15+seam*.09);
       }
       C.needsUpdate=true;
-      g.look.level.line=.36+dark*1.42;
+      g.look.level.line=dark>.94?0:.36+dark*1.42;
       g.look.level.rim=1-dark;
       g.look.hulls[0][0].material.color.set(level.colour).lerp(gold,dark);
       return true;
