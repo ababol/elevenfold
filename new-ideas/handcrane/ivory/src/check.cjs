@@ -6,8 +6,92 @@ const rules = Array.from(files, ([,p])=>read((fs.existsSync('repo/levels/09/'+p)
 const env = {...require('./rig.cjs').env,console, matchMedia:()=>({matches:true}), setTimeout:()=>0, performance, navigator:{},
   localStorage:{getItem:()=>null,setItem(){},removeItem(){}}, document:{addEventListener(){}},
   addEventListener(){}, panel(){}, won(){}, throughPortal(){}, keyName:k=>k};
+// Take every rigid vertex from the exported hand. Run the actual silver
+// deformation once, before the rig is posed, then keep joint-local points.
+function digitGeometry({T,rig}) {
+  const bytes=fs.readFileSync('repo/levels/09/aurora/ivory.glb'), len=bytes.readUInt32LE(12);
+  const model=JSON.parse(bytes.toString('utf8',20,20+len));
+  const attr=(idx,ArrayType,n)=>{
+    const a=model.accessors[idx], view=model.bufferViews[a.bufferView];
+    const off=bytes.byteOffset+28+len+view.byteOffset+(a.byteOffset||0);
+    return new T.BufferAttribute(new ArrayType(bytes.buffer,off,n*a.count),n);
+  };
+  rig.root.updateMatrixWorld(true);
+  const joints=model.skins[0].joints.map(index=>{
+    const name=model.nodes[index].name;
+    rig.J[name].name=name;
+    return {name,world:rig.J[name].getWorldPosition(new T.Vector3()).toArray()};
+  });
+  const result={};
+  const source=read('repo/levels/09/view/ivory.js');
+  const kit=read('repo/core/view/kit.js').split('/* ---------- shapes')[0];
+  const paint=vm.runInNewContext((kit+source.split('function shutter')[0]+'\nquicksilver')
+    .replace(/^import .*$/gm,'').replaceAll('export ',''),{T});
+  for(const {attributes:a} of model.meshes[0].primitives) {
+    const position=attr(a.POSITION,Float32Array,3), ids=attr(a.JOINTS_0,Uint8Array,4);
+    const _kj=new T.BufferAttribute(new Float32Array(2*position.count),2);
+    for(let i=0;i<ids.count;i++) _kj.setY(i,ids.getX(i));
+    const attributes={position,_kj,normal:attr(a.NORMAL,Float32Array,3),color:attr(a.COLOR_0,Float32Array,3)};
+    paint({mesh:{geometry:{attributes}},joints})(1,0,0);
+    for(let i=0;i<position.count;i++){
+      const {name,world:[x,y,z]}=joints[ids.getX(i)];
+      if(/^d[0-4][0-2]$/.test(name)) (result[name]??=[]).push(position.getX(i)-x,position.getY(i)-y,position.getZ(i)-z);
+    }
+  }
+  if(Object.keys(result).length!==15) throw Error('missing digit mesh');
+  return result;
+}
+env.verts=digitGeometry(env);
 env.window = env;
 vm.runInNewContext(rules+'\n'+require('./rig.cjs').source+read('show/scenes.js')+`
+// Project the entire mesh at 29 m and look for a separating line between
+// neighbours. The line can lean with the fan, even when the tips touch
+// the same horizontal coordinates as the heels in another row.
+function bounds(d,cx,tilt) {
+  let left=Infinity, right=-Infinity;
+  for(const {j} of d.parts) {
+    const pts=verts[j.name], m=j.matrixWorld.elements;
+    for(let i=0;i<pts.length;i+=3) {
+      const x=pts[i], y=pts[i+1], z=pts[i+2];
+      const u=m[0]*x+m[4]*y+m[8]*z+m[12]-cx;
+      const depth=m[2]*x+m[6]*y+m[10]*z+m[14];
+      const v=m[1]*x+m[5]*y+m[9]*z+m[13]-5;
+      const screen=(u+tilt*v)*29/(29-depth);
+      if(screen<left) left=screen;
+      if(screen>right) right=screen;
+    }
+  }
+  return {left,right};
+}
+function catchTest(offsets) {
+  held.clear(); reset(); state='play'; devJump('boss2'); devBoss(2);
+  const g=magnets.find(g=>g.x===5310);
+  boss.x=g.x+100; boss.call=99; turnTo('bare'); boss.t=.5;
+  for(const f of boss.fingers) Object.assign(f,{mode:'stuck',x:g.x+offsets[f.n],to:g.x+offsets[f.n],y:GROUND_Y,t:.65+f.n*.48,k:1});
+  updatePose(boss);
+  const order=rig.digits.slice().sort((a,b)=>offsets[a.i]-offsets[b.i]);
+  if(!energise(g)) throw Error('missed catch');
+  let overlaps=0, gap=Infinity;
+  for(let frame=0;frame<TUNE.boss.jam[1]*60;frame++){
+    updatePose(boss); rig.root.updateMatrixWorld(true);
+    let margin=Infinity;
+    for(const camera of [-6,0,6]){
+      for(let j=1;j<5;j++){
+        const a=order[j-1], b=order[j];
+        const slope=d=>(d.pins[0].x-d.pins[3].x)/Math.max(1,d.pins[3].y-d.pins[0].y);
+        const angle=(slope(a)+slope(b))*.5, cx=g.x/20+camera;
+        const clearance=k=>bounds(b,cx,k).left-bounds(a,cx,k).right;
+        margin=Math.min(margin,Math.max(clearance(0),clearance(angle)));
+      }
+    }
+    if(boss.fingers[0].k<1) overlaps+=+(margin<=0);
+    else gap=Math.min(gap,margin);
+    stepMagnets(1/60); stepBoss(1/60);
+  }
+  console.log('Catch',offsets,'pull overlaps at 60 Hz',overlaps,'held clearance',gap.toFixed(3));
+  if(overlaps>3 || !(gap>=.15 && Number.isFinite(gap))) throw Error('dart outlines too close');
+}
+for(const places of [[-80,-40,0,40,80],[80,40,0,-40,-80],[0,105,-122,48,-55],[-365,76,15,209,-115],[160,40,120,0,80]]) catchTest(places);
 const played=new Set();
 function inspectGesture(b) {
   const d=rig.digits, m=d[2], limb=q=>q.pins[3].clone().sub(q.pins[0]);
@@ -49,6 +133,10 @@ function verify(b) {
       close(d.tip.x,f.x/20); close(d.tip.y,(GROUND_Y-f.y)/20);
     }
     if(b.mode==='held' && b.t>.72) close(d.tip.y,craneHeight(b.jam)-1.04);
+    if(b.mode==='held' && b.phase===2 && f.k===1) {
+      close(d.tip.y,craneHeight(b.jam)-1.04);
+      if(Math.abs(d.tip.x-b.jam.x/20)>2.5) throw Error('missed plate');
+    }
     for(const k of keys) if(k.n===4-d.i && k.struck && k.struck<.08) {
       close(d.tip.x,k.x/20); close(d.tip.y,0);
     }

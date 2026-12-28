@@ -219,26 +219,66 @@ function dart(d,f,b,origin) {
     tip.sub(origin);
     return;
   }
-  const caught=f.mode==='caught';
+  tip.set(X(f.to),0,-.25).sub(origin);
   let lean=0;
-  if(caught) {
-    tip.copy(d.start).lerp(mark.set(X(b.jam.x)+(i-2)*.85,craneHeight(b.jam)-1.04,-4.25),f.k);
-  } else {
-    tip.set(X(f.to),0,-.25);
-    for(const other of b.fingers) if(other!==f && other.mode==='stuck') {
-      const gap=f.to-other.to;
-      lean-=Math.sign(gap || i-other.n)*.16*(1-smooth(0,37,Math.abs(gap)))
-        *smooth(0,.22,min(t,other.t));
-    }
+  for(const other of b.fingers) if(other!==f && other.mode==='stuck') {
+    const gap=f.to-other.to;
+    lean-=Math.sign(gap || i-other.n)*.16*(1-smooth(0,37,Math.abs(gap)))
+      *smooth(0,.22,min(t,other.t));
   }
-  tip.sub(origin);
   const shake=.21*sin(t*39)*Math.exp(-5*t)+.035*sin(t*14+i)*smooth(0,.18,t);
-  const swing=.135*sin(t*9+i*1.4)+.19*(i-2);
   for(let n=0;n<3;n++) {
     const j=parts[n].j;
-    const a=caught?swing+.17*sin(12*t+i-n):PI+lean+shake*(1+.42*n);
-    j.rotation.set(.05*sin(t*10+i+n)*smooth(0,.1,t),0,a,'ZXY');
+    j.rotation.set(.05*sin(t*10+i+n)*smooth(0,.1,t),0,PI+lean+shake*(1+.42*n),'ZXY');
     j.scale.y=.87;
+  }
+}
+
+// Rank the frozen catch positions, never the moving tips. The rules send
+// those to numbered slots which can be in the opposite order to the road.
+function laneOf(f,b) {
+  let lane=-2;
+  for(const other of b.fingers) {
+    const dx=other.from[0]-f.from[0];
+    if(dx<0 || (dx===0 && other.n<f.n)) lane++;
+  }
+  return lane;
+}
+const widths=[.78,.68,.66,.67,.53];
+function hoist(d,f,b,origin) {
+  const {parts,length,i}=d, t=f.t, k=f.k, lane=laneOf(f,b);
+  // Tip the points away from the camera, in a ripple. All lanes travel
+  // sideways on the same clock, even for a catch across the whole arena.
+  const wave=.038*min(1,Math.abs(f.from[0]-b.jam.x)/130);
+  const airborne=f.from[1]<GROUND_Y;
+  const flip=airborne ? 1 : smooth(.105+wave,.425+wave,t);
+  const angle=(lane*.091+.064*sin(7*t)*Math.exp(-.32*t))*smooth(.55,1,flip);
+  const total=length[0]+length[1]+length[2];
+  const scale=lerp(.87,4.07/total,smooth(.01,.32,t));
+  const width=widths[i], tip=d.pins[3], top=craneHeight(b.jam)-1.04;
+  // Pivot about the centre. Foreshorten in depth during the turn so
+  // even a distant heel cannot sweep sideways across the next lane.
+  const vertical=-cos(PI*flip), back=.56*sin(PI*flip);
+  const pitch=Math.atan2(-back,-vertical);
+  const gather=smooth(.10,.51,t);
+  tip.copy(d.start).lerp(mark.set(X(b.jam.x)+lane*1.21,top,-4.25),k);
+  tip.x+=lane*.88*sin(PI*gather)**2;
+  if(airborne) {
+    // Peel off the remaining fingers and join the same lanes directly.
+    // A dart already in flight starts exactly where it was drawn.
+    const join=smooth(0,.27,t)*(1-k);
+    tip.x+=join*(X(f.from[0])-d.start.x);
+    tip.y+=join*(top-d.start.y)*.64;
+  } else {
+    tip.y+=.5*scale*total*(1+vertical-2*k);
+    tip.z=lerp(-.25,-4.25,smooth(.38,.57,t));
+  }
+  tip.sub(origin);
+  const stretch=scale*Math.hypot(vertical,back);
+  turn.setFromEuler(euler.set(pitch,PI*flip,PI+angle,'ZXY'));
+  for(const a of parts) {
+    a.j.quaternion.copy(turn);
+    a.j.scale.set(width,stretch,width);
   }
 }
 export function poseHand(f,b) {
@@ -389,8 +429,13 @@ export function poseHand(f,b) {
     d.length[2]=reach[i]+1.22*smooth(.42,1,b.tide);
     let mix=k;
     if(flying && !home) {
-      dart(d,finger,b,f.root.position);
-      mix=finger.mode==='stuck'?1:finger.mode==='caught'?smooth(.08,.57,finger.t):smooth(0,.075,finger.t);
+      if(finger.mode==='caught') {
+        hoist(d,finger,b,f.root.position);
+        mix=smooth(0,finger.from[1]<GROUND_Y?.32:.075,finger.t);
+      } else {
+        dart(d,finger,b,f.root.position);
+        mix=finger.mode==='stuck'?1:smooth(0,.075,finger.t);
+      }
     } else if(held) {
       hang(d,b,y,z);
       const order=piano ? (i===2?3.5:0) : i===2?2.85:i;
@@ -431,6 +476,11 @@ export function poseHand(f,b) {
       }
       fan(d,palm,.165+.059*sin(t*4+i),fold);
     }
+    // When the plate lets go, retain the lanes until the palm masks
+    // the exchange into socket order. Unfold from behind the rising hand.
+    const released=home && finger.from[1]<GROUND_Y;
+    const returnTime=home ? finger.t/Tm.home : 0;
+    if(released) mix=smooth(.19,.62,returnTime);
     for(const a of parts) blend(a,mix);
     if(flying && !home) {
       link(d,true);
@@ -438,8 +488,16 @@ export function poseHand(f,b) {
       link(d,false);
       if(home) {
         const delay=i===2?.18:.047*i;
-        const snap=smooth(delay,.71+delay,finger.t/Tm.home);
-        pins[3].lerp(w.copy(d.start).sub(f.root.position),1-snap);
+        const snap=released ? smooth(.34+delay*.45,.77+delay,returnTime)
+          : smooth(delay,.71+delay,returnTime);
+        w.copy(d.start).sub(f.root.position);
+        if(released) {
+          const sink=smooth(0,.39,returnTime);
+          w.y=lerp(w.y,1.35,sink);
+          w.z=lerp(w.z,-3.35,sink);
+          w.x*=1-.29*sink;
+        }
+        pins[3].lerp(w,1-snap);
         link(d,true);
       }
     }
