@@ -29,7 +29,7 @@ export async function loadField() {
 
 const storm={value:0}, lift={value:0};
 const trackWidth=PHONE?40:64, cells=PHONE?3:4;
-const vary = 'varying vec3 tip, foot; varying vec4 culm_; varying vec2 sheaf_; varying vec4 sunlight_; varying vec2 bounce_; varying vec2 grain; varying float height_, bias_, rootMat, mist_, blueFloor_, facets_;';
+const vary = 'varying float stemShade_; varying vec3 tip, foot; varying vec4 culm_; varying vec2 sheaf_; varying vec4 sunlight_; varying vec2 bounce_; varying vec2 grain; varying float height_, bias_, rootMat, mist_, blueFloor_, facets_;';
 const wind = `
 float windPhase(vec2 q){
   // A crest travels about five metres a second. A smaller recoil follows.
@@ -80,6 +80,9 @@ function crop(scene, atlas, common) {
       // Compensate for the shared depth veil on the grain alone, including
       // phone backdrop strips. Use eye depth so this follows the turning field.
       mist_=airLine.y*smoothstep(4.2,7.5,-eye.z-airLine.x);
+      // The leading tips of a cached row can project ahead of the
+      // phone backdrop. They have not yet passed through the depth veil.
+      ${PHONE?'mist_*=1.-.81*step(12.,-z)*(1.-smoothstep(12.4,13.1,-z));':''}
       float far_=smoothstep(5.,33.,-z);
       float edge=mownAt(q.x+.52*sin(z*2.)+.5-k)*smoothstep(10.,17.,-z)*(1.-smoothstep(17.,20.,-z))*step(z,-1.96);
       float cut=step(.24+.54*k,edge);
@@ -105,8 +108,8 @@ function crop(scene, atlas, common) {
         rootMat=0.;
       }
       height_=y;
-      culm_=vec4(0.); sheaf_=vec2(0.); facets_=0.; sunlight_=vec4(0.); bounce_=vec2(0.);
-      bias_=${PHONE?'mix(-.18,-.045,smoothstep(2.,16.,-z))':'-.28'};
+      stemShade_=0.; culm_=vec4(0.); sheaf_=vec2(0.); facets_=0.; sunlight_=vec4(0.); bounce_=vec2(0.);
+      bias_=${PHONE?'mix(.06,.19,smoothstep(2.,16.,-z))':'-.07'};
       float bankEdge=z>1.95?${insideGL(banks)}:${boundary};
       bool stand=${fixed};
       // Outside the harvested crossings the canal banks keep a low row of ears.
@@ -140,6 +143,14 @@ function crop(scene, atlas, common) {
       float clear=0.;
       if(z<1.96 && z>-38. && spot.w<1.)
         clear=texture2D(clearings,vec2((q.x+96.)/384.,(z+38.)/40.)).r;
+      // Pair the open crossing bunches across each exposed drill. Keep
+      // the solid root mat further back where it fills gaps in the canopy.
+      bool openDrill=!stand && spot.w<1. && bankEdge<0. && ((z< -1.96 && (z> -5.3 || (clear>0. && z> -11.))) || (z>3.1 && z<4.2));
+      if(openDrill)rootMat=0.;
+      if(openDrill && tile>=2. && tile<4.){
+        float base=mix(.24,.48,k);
+        grain=vec2((tile-1.5+position.x*sign(k-.5)*.98)*.25,(78.+237.*mix(base,1.,y))/960.);
+      }
       float speed=min(1.,abs(gait.y));
       float follow=0., rock=0., pocket=0., bay=0., wall=0., niche=0., flash=0., sweep=0., depth=0.;
       if(reaped>=1. && z> -1.96){
@@ -353,6 +364,9 @@ function crop(scene, atlas, common) {
         transformed.xz-=position.x*card.x*.39*turn*across;
         transformed.z+=position.x*(k-.5)*(.32+turn);
         transformed.y+=.14*(k-.5)*position.x;
+      }
+      bool rearRank=z<-.12 && z> -10. && abs(q.x-uPlayer.x)<4. && spot.w<1. && gait.w>0.;
+      if(stand || rearRank){
         // Project height onto the visible face of the rear rank. A common
         // profile joins overlapping cards, including the bent stems below.
         culm_=vec4(transformed.y-.18*transformed.z,
@@ -380,7 +394,15 @@ function crop(scene, atlas, common) {
       // Warm skylight on the shadow side of each tuft. The heavy kernels stay darker below.
       float cloud=smoothstep(.18,.85,vn(q*vec2(.032,.042)-vec2(uTime*.021,0.)));
       float side=wave*wave*(.75-.32*uSunDir.x);
-      float crest=vn(q*.81);
+      // Share the gust across overlapping stems at the plank edges.
+      vec2 sampleRoot=q;
+      if(openDrill){
+        sampleRoot.x+=position.x*card.x;
+        roll=-cos(2.*windPhase(sampleRoot))*min(1.,uWind*2.22);
+        transformed.y-=(.10+.12*k)*(1.-y);
+        stemShade_=(1.-y)*(1.-y)*(z<0.?.24:.92);
+      }
+      float crest=vn(sampleRoot*.81);
       // Bright and shaded faces remain together on each rooted tuft.
       float standing=(1.-smoothstep(.03,.44,max(wall,fringe)))*(1.-step(1.,spot.w))*(1.-cut);
       float middle=1.-smoothstep(6.6,10.2,abs(z));
@@ -388,6 +410,7 @@ function crop(scene, atlas, common) {
       // whole face so the narrow awns need only move a little.
       float turnAway=smoothstep(.14,.37,ragged);
       float group=(mix(crest,k,.20*middle)-.5)*(1.+.52*middle);
+      if(openDrill)group*=.71;
       group+=(.135-turnAway)*.52*smoothstep(.85,2.4,z);
       sheaf_=vec2(.194*roll+.585*group,1.-.65*far_)*standing;
       // One broad wave carries from the front bank to the skyline.
@@ -395,15 +418,26 @@ function crop(scene, atlas, common) {
         smoothstep(4.,14.,-z),1.+.13*g+.22*(cloud-.5)
           -.33*smoothstep(2.6,4.6,-z)*(1.-smoothstep(7.,10.,-z))
           +.152*smoothstep(.45,1.9,z)
-          -.16*smoothstep(-.8,.12,z)*(1.-smoothstep(.2,1.45,z)),max(pocket*recovery,.25*bay)*(1.-smoothstep(.02,.77,z)));
-      // Warm reflected light fills the spaces below the rear heads.
-      // Let the same light reach under the ears behind a passing escort.
+          -.16*smoothstep(-.8,.12,z)*(1.-smoothstep(.2,1.45,z)),max(pocket*recovery,.08*bay)*(1.-smoothstep(.02,.77,z)));
+      // Catch the next rank when the wind opens gaps in the first.
+      if(rearRank){
+        float reach=gait.w*recovery*(1.-smoothstep(.10,.99,uPlayer.y))*(1.-smoothstep(.86,2.1,abs(culm_.z)));
+        sunlight_.w=max(sunlight_.w,reach*.42);
+      }
+      // At the low angle, moving companions cast a little shade across the
+      // rear ears. Only the escort channel carries their silhouette.
+      if(stand && gait.w<.94 && z<2.8 && z> -5.){
+        float x=transformed.x+transformed.z*(transformed.x-cameraPosition.x)/max(4.,cameraPosition.z-transformed.z);
+        float shadeLine=texture2D(tracks,vec2(.5+(x-trackCentre)/${trackWidth}.,0.)).b;
+        stemShade_=(1.-smoothstep(.24,.94,gait.w))*smoothstep(.50,.82,shadeLine)
+          *(1.-smoothstep(1.93,2.68,h*y-.18*z));
+      }
       float shoulderLight=smoothstep(-3.,-1.6,z)*(1.-smoothstep(-.4,.4,z))*(1.-wall);
       float rearFill=smoothstep(-5.4,-2.35,z)*(1.-smoothstep(-.4,.48,z));
-      float escortLight=smoothstep(.02,.40,max(track.a,wall))*(1.-pocket)*rearFill;
+      float escortLight=smoothstep(.01,.26,max(track.a,wall))*(1.-pocket)*rearFill;
       sheaf_*=1.-smoothstep(.01,.31,escortLight);
       // The forward rim reflects light back under the standing grain.
-      if(stand && z<-.35 && z> -4.7 && abs(q.x-trackCentre)<${trackWidth/2-.15}){
+      if(z<-.35 && z> -5.8 && abs(q.x-trackCentre)<${trackWidth/2-.15}){
         float atFoot=texture2D(tracks,vec2(.5+(q.x-trackCentre)/${trackWidth}.,.59)).a;
         float contact=atFoot*(1.-pocket)*smoothstep(.45,1.74,-z);
         escortLight=max(escortLight,contact);
@@ -413,14 +447,17 @@ function crop(scene, atlas, common) {
         *(1.-smoothstep(8.,17.,-z))*(1.-step(1.,spot.w));
       // Light reflected from the camp and the dry road under the grove.
       float campLight=.97*smoothstep(51.,55.,q.x)*(1.-smoothstep(68.,75.,q.x));
-      float grove=.87*smoothstep(182.,190.,q.x)*(1.-smoothstep(205.,210.,q.x));
+      if(stand)stemShade_*=1.-campLight;
+      float grove=.38*smoothstep(182.,190.,q.x)*(1.-smoothstep(205.,210.,q.x));
       float lane=smoothstep(160.,165.,q.x)*(1.-smoothstep(191.,196.,q.x));
+      // Less light reaches the planks under the trees.
+      lane*=mix(1.42,.39,smoothstep(177.,184.,q.x));
       float reflected=max(max(campLight,grove)*smoothstep(.85,2.1,-z),lane*smoothstep(1.65,2.4,-z));
       apron=max(apron,reflected*(1.-smoothstep(6.,10.,-z))*(1.-step(1.,spot.w))*(1.-pocket));
       bounce_=vec2(max(rearFill,apron),max(${PHONE?'1.92*':''}escortLight,1.25*apron));
-      bounce_.y=min(1.75,bounce_.y+.64*escortLight);
+      bounce_.y=min(2.35,bounce_.y+1.19*escortLight);
       // Straw under the edge of a tent gets a second, warmer reflection.
-      bounce_.y+=.72*campLight*rearFill*(1.-pocket);
+      bounce_.y+=.77*campLight*rearFill*(1.-pocket);
       vec3 sun=uSunCol*(1.-.84*uNight);
       // Use the same illumination right back to the woods. The blue sky in cast
       // shade would otherwise turn the amber husks green at midday.
@@ -504,6 +541,10 @@ function crop(scene, atlas, common) {
       tip*=1.-redMoon*.31*smoothstep(.22,.62,tip.r);
       tip*=mix(vec3(1.),tint,moon);
       foot*=mix(vec3(1.),tint,moon);
+      // Sheltered grain behind town stays in the shadow of the roofs.
+      float roofs=redMoon*smoothstep(-1.,1.,min(q.x-uTownL,uTownR-q.x))*smoothstep(4.,12.,-z);
+      tip*=1.-.69*roofs;
+      foot*=1.-.72*roofs;
       if(z< -6.){
         float slope=spot.w<1.?smoothstep(.08,.26,modelViewMatrix[1].z):0.;
         foot=mix(foot,tip,.8*slope);
@@ -581,6 +622,7 @@ function crop(scene, atlas, common) {
         height_+=.028*shoulderSun;
         facets_=max(shoulderSun,stalk)*(1.-uNight);
         bias_=mix(bias_,${PHONE?'.27':'-.12'},facets_);
+        bias_+=.27*(1.-wall)*smoothstep(.3,.85,y)*(1.-smoothstep(1.6,3.8,z));
         foot+=sun*vec3(.19,.132,.064)*shoulderLight;
         height_+=.015*shoulderLight;
         height_+=.12*glint+.19*max(0.,-rock)*wakeSide;
@@ -655,26 +697,28 @@ function crop(scene, atlas, common) {
       // The lit side of a clearing frames dark clothing, even in a trough.
       strawLight+=vec3(.10,.076,.029)*smoothstep(.26,.88,bounce_.y);
       strawLight=min(strawLight,vec3(.99,.709,.25));
+      // Even at the edge of a clearing, keep the relief of the grains.
+      strawLight*=1.-.25*smoothstep(.22,.62,bounce_.y)*(1.-smoothstep(.13,.5,tone));
       strawLight+=smoothstep(.95,1.26,bounce_.y)*vec3(.069,.051,.035);
-      strawLight+=smoothstep(1.76,2.1,bounce_.y)*vec3(.095,.071,.077);
-      if(${fixed} && sunlight_.w>.01){
+      strawLight+=smoothstep(1.76,2.1,bounce_.y)*vec3(.192,.212,.13);
+      strawLight=mix(strawLight,strawLight*.058+vec3(.302,.143,.037)*(.77+.38*tone),stemShade_);
+      if(sunlight_.w>.01){
         float rise=smoothstep(.58,1.95,culm_.x);
         float edge=length(vec2(culm_.z*.65,(culm_.x-1.10)*.88));
-        float shade=smoothstep(.01,.31,sunlight_.w)*max(1.-smoothstep(.75,1.26,edge),.72*culm_.w);
-        float trunk=length(vec2((culm_.z+.06)*1.93,(culm_.x-1.20)*1.16));
-        float contact=1.-smoothstep(.70,1.04,trunk);
-        float paired=smoothstep(.005,.20,culm_.w)*(1.-smoothstep(.69,.90,abs(culm_.z)));
-        contact=max(contact,paired*(1.-smoothstep(.53,.85,abs(culm_.x-1.17))));
+        float shade=smoothstep(.01,.31,sunlight_.w)*(1.-smoothstep(1.67,2.1,culm_.x+.13*edge+.18*(.5-tone)));
+        shade*=max(1.-smoothstep(.56,1.,edge),.72*culm_.w);
+        // A stalk in the shelter of the rear rank stays warm from
+        // foot to ear. Neighbouring bodies share one shadow.
+        float shelter=1.-smoothstep(.13,.56,abs(culm_.z+.05));
         // Light along the length of the stem, independent of atlas mip.
         float rib=sin(culm_.y*104.)*.22+sin(culm_.y*67.)*.14;
         vec3 reed=mix(vec3(.151,.057,.024),vec3(.59,.29,.097),rise);
-        reed*=(1.+rib+.12*(tone-.5))*(1.-.95*contact);
-        vec3 fill=max(reed,vec3(.086,.039,.018));
-        strawLight=mix(strawLight,fill,shade);
-        // Local occlusion behind upper bodies fades before the rim.
-        float under=contact*smoothstep(.03,.23,sunlight_.w);
-        strawLight=mix(strawLight,vec3(.013,.006,.003)*(1.+rib),under);
-        diffuseColor.rgb=mix(diffuseColor.rgb,reed*vec3(.21,.26,.38),.36*shade*uNight);
+        reed=mix(reed,vec3(.085,.028,.012)*(1.+.30*rise),shelter*.96);
+        reed*=1.+rib+.12*(tone-.5);
+        reed=max(reed,vec3(.077,.025,.011));
+        strawLight=mix(strawLight,reed,shade);
+        // Keep the same stem coverage when moonlight replaces the day grade.
+        diffuseColor.rgb=mix(diffuseColor.rgb,reed*vec3(.33,.41,.62),.93*shade*uNight);
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,strawLight,.94*sunlight_.x);
       // Warm the sunlit husks. Keep the brown troughs and recover the atlas
@@ -696,14 +740,18 @@ function crop(scene, atlas, common) {
       if(mist_>0.){
         vec3 straw=(diffuseColor.rgb-airLight*(.375*mist_))/(1.-.4*mist_);
         diffuseColor.rgb=mix(straw,vec3(dot(straw,vec3(.25,.65,.1))),-.48*mist_);
+        // A partially covered edge can share depth with a nearer ear.
+        // Ease the inverse haze only on the brightest thin tips.
+        ${PHONE?'':'diffuseColor.b+=.045*(1.-smoothstep(.2,.48,texel.a))*smoothstep(.7,1.,diffuseColor.r)*sunlight_.x;'}
+
       }
     `).replace('#include <dithering_fragment>',`
       ${PHONE?'':'gl_FragColor.a=smoothstep(.15,.55,texel.a);'}
     `);
   }
   material.onBeforeCompile=s=>compile(s,false);
-  // The wrapping field and turning plain never need the contact solver
-  // or the hollow's fragment shader. Both programs warm with the scene.
+  // Only crossing cards solve the contacts. Both kinds can show
+  // through the hollow, so they share the same shading.
   const fixedMaterial=material.clone();
   fixedMaterial.onBeforeCompile=s=>compile(s,true);
   fixedMaterial.customProgramCacheKey=()=>'ears-fixed';
@@ -1145,8 +1193,15 @@ function tracks(uniforms,W){
       Math.abs(x-MERCHANT.x/20)-1.96,Math.abs(x-CAMP/20)-7.35,
       Math.abs(x-CHESTS[0].x/20)-.54),0,.74);
   }
-  function escort(x,z,contact){
-    const u=(x-centre.value)*cells+width/2-.5, v=z*cells+height/2-.5;
+  function escort(x,z,contact,face){
+    // At the back of the grid the blue channel is outside the path.
+    // Use one line for a soft shadow centred on each passing companion.
+    const mid=(x-centre.value)*cells+width/2-.5, radius=3.45*cells;
+    for(let i=Math.max(0,Math.ceil(mid-radius));i<=Math.min(width-1,mid+radius);i++){
+      const d=(i-mid)/radius, b=4*i+2;
+      data[b]=Math.max(data[b],128+Math.round(127*contact*(1-d*d)));
+    }
+    const u=mid+.81*face*cells, v=z*cells+height/2-.5;
     const rx=1.28*cells, rz=2.81*cells;
     for(let j=lo/width;j<hi/width;j++){
       const dz=(j-v)/rz;
@@ -1241,6 +1296,7 @@ function tracks(uniforms,W){
     // A is instantaneous clearance. R persists independently under it.
     const nearby=margin(centre.value)>-trackWidth/2-6;
     if(!empty)for(let i=3;i<data.length;i+=4)data[i]=Math.max(0,data[i]-Math.ceil(dt*1080));
+    if(!empty)for(let i=2;i<width*4;i+=4)data[i]=Math.max(128,data[i]-Math.ceil(dt*160));
     if(!empty)for(let i=lo*4+2;i<hi*4;i+=4)data[i]=Math.max(128,data[i]-Math.ceil(dt*1200));
     const hero=shared.uPlayer.value;
     const ease=1-Math.exp(-dt*8);
@@ -1303,7 +1359,7 @@ function tracks(uniforms,W){
       else {
         const contact=reachAt(x);
         if(!contact)continue;
-        escort(x+.81*(who.face||0),-.42,contact);
+        escort(x,-.42,contact,who.face||0);
         // The small escort brushes the near shoulder. Keep the standing
         // heads behind them steady as several soldiers run past together.
         // A gentler pressure gradient starts before the first footfall.
