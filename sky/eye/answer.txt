@@ -1,9 +1,0 @@
-**Rain Court is ready.** Zeus now rises to the top of the frame, leaning over Sella with a dense storm body, illuminated clouds, floating armour and ivory hands. His hair has individually carved strands.
-
-[Arrival](pitches/eye/arrive.jpg) · [Play](pitches/eye/play.jpg) · [Boss](pitches/eye/boss.jpg) · [Wrath](pitches/eye/wrath.jpg)  
-[Watch the catch](pitches/eye/play.mp4) · [Watch Zeus rise](pitches/eye/wrath.mp4)
-
-All four stills are 1600 × 900. Both films were rendered with final `aaa.js` and reviewed across all 468 frames. The pitch now matches the return shot.
-
-**Strongest moment:** Zeus towering over Sella as she catches his lightning.  
-**Next check:** readability and performance on an actual iPhone.

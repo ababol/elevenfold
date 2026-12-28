@@ -1,8 +1,0 @@
-**All four pairs pass.** Saturation is slightly lower with AAA, and brightness differs by less than 1%. The lighting correction runs once at load and stays fixed throughout the film. [Compare pictures](pitches/look/compare.html) · [Lightning film](pitches/look/strike.mp4) — zero sudden jumps.
-
-| Scene | Saturation off / on | Brightness off / on |
-|---|---:|---:|
-| Arrive | 59.57% / 58.31% | 31.35% / 31.49% |
-| Boss | 72.97% / 71.76% | 36.63% / 36.72% |
-| Day | 36.34% / 35.36% | 47.40% / 47.50% |
-| Play | 55.99% / 55.03% | 35.29% / 35.58% |

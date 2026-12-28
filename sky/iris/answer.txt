@@ -1,5 +1,0 @@
-Fixed both issues. The clouds retain their original colour through the transformation, the golden drops remain, and the dark dot beside Zeus’s mouth is gone.
-
-[Wrath still](pitches/iris/wrath.jpg) · [Wrath film, 10 seconds](pitches/iris/wrath.mp4)
-
-Verified that every other picture, the play film and the ground shader are unchanged.
