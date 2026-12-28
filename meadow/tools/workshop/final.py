@@ -3,7 +3,7 @@ import sys,os,shutil,subprocess,time,json,glob,helper as h
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 h.ME='meadow-final'; A=[x for x in sys.argv[1:] if not x.startswith('--')]; part=next((x[7:] for x in sys.argv if x.startswith('--from=')),''); R=f'{h.H}/ws/{part}/repo' if part else h.H+'/repo'; T=h.H+'/repo/meadow/tools'
-looks=A[0].split(','); kind=A[1] if len(A)>1 else 'both'; FILMS={'run':10,'walk':10,'fight':8,'night':8}; STILLS=['run','walk','fight','night','forest','town','dusk']
+looks=A[0].split(','); kind=A[1] if len(A)>1 else 'both'; FILMS={'night':8,'run':10,'fight':8,'walk':10}; STILLS=['run','walk','fight','night','forest','town','dusk']
 if len(A)>2: S=A[2].split(','); FILMS={k:v for k,v in FILMS.items() if k in S}; STILLS=[s for s in STILLS if s in S]
 O=h.H+'/repo/meadow/out-page'; W=h.H+f'/final-{os.getpid()}'; os.makedirs(O,exist_ok=True); os.makedirs(W)
 print(h.cpu(['node','tools/build.js','01','--copy','--out',W+'/build'],90,R).strip()[-120:]); NEW=W+'/build/01'
@@ -34,10 +34,8 @@ def pack(v,n,s):
     for q in (1,2): subprocess.run([h.FF,'-v','error','-y','-framerate','60','-i',d+'/%04d.jpg','-c:v','libx264','-preset','slow','-b:v',f'{rate}k','-maxrate',f'{int(rate*1.6)}k','-bufsize',f'{rate*2}k','-pass',str(q),'-passlogfile',f'{W}/{v}-{n}','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-an','-movflags','+faststart',*(['-f','null','/dev/null'] if q==1 else [f'{O}/{v}-{n}.mp4'])],check=True)
     shutil.rmtree(d); print(v,n,'%.1f MB'%(os.path.getsize(f'{O}/{v}-{n}.mp4')/1e6),flush=True)
 try:
-    if kind in ('phone','both'): held([phone],70)
-    if kind in ('shots','both'): held([lambda v=v:shots(v) for v in looks],70)
-    if kind in ('films','both'):
-        J=[(v,n,s) for n,s in FILMS.items() for v in looks]
-        held([lambda j=j:film(*j) for j in J],100)
-        for j in J: pack(*j)
+    J=[(v,n,s) for n,s in FILMS.items() for v in looks] if kind in ('films','both') else []
+    # everything in one list, so that each hold of the graphics card is used to the end; phone pictures only when asked for
+    held([lambda j=j:film(*j) for j in J]+([lambda v=v:shots(v) for v in looks] if kind in ('shots','both') else [])+([phone] if kind=='phone' else []),75)
+    for j in J: pack(*j)
 finally: shutil.rmtree(W,ignore_errors=True)

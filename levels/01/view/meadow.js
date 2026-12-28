@@ -1,6 +1,6 @@
 // Glasshouse gardens. Fixed roots, shared light and the spring grid from the plain.
 import * as T from 'three';
-import {shared, PHONE} from './mat.js';
+import {shared, PHONE, poolsGLSL} from './mat.js';
 import {GLOWS} from './areas.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
@@ -217,7 +217,8 @@ function leaves(scene,u){
       uniform vec3 uSunCol,uPlayer,uSunDir;
       uniform vec4 gait,burst;
       uniform vec3 breeze, meadowView;
-      uniform float cutHeight;
+      uniform float cutHeight,uFine;
+      ${poolsGLSL}
       uniform sampler2D tracks;
       uniform vec3 tints[3],shades,shine;
     `).replace('#include <begin_vertex>',`
@@ -327,6 +328,19 @@ function leaves(scene,u){
       light_+=rimLight*.78;
       light_*=mix(1.,.71+.38*y,bank);
       emission=vec3(0.);
+      // The road and the short lawn receive open sky and firelight after sunset.
+      if(place<2 && uLocal.x>0. && uFine>0.){
+        float evening=sqrt(uLocal.x)*uFine;
+        float fire=warmSpill(transformed);
+        vec3 sky=mix(vec3(.032,.046,.041),vec3(.026,.046,.055),uLocal.y);
+        light_*=mix(vec3(1.),vec3(.78,1.08,1.22),evening);
+        // The river opens the bank to more sky. The last warm light stays on the tips.
+        float openBank=smoothstep(.6,2.45,z);
+        float fill=mix(.96+.44*openBank,.76+.26*openBank,uLocal.y);
+        light_+=evening*(1.-uLocal.y)*y*y*vec3(.088,.032,.004);
+        emission=evening*sky*fill*(.82+.24*y)*(1.-.12*shelter);
+        emission+=uFine*uLocal.x*fire*vec3(.43,.198,.052)*(.6+.4*y);
+      }
       if(place==2 && tile<12. && uNight>.01 && cut<.01){
         float drift_=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
         float glade=smoothstep(.24,.83,drift_);
@@ -378,7 +392,7 @@ function leaves(scene,u){
         lit+=crown.y*vec3(.005,.086,.122)*(.08+grey*1.6)*(.36+.64*stem);
         colour=mix(colour,lit,moon*mix(.84-.22*tip,.97,shelter));
         colour+=emission*tip;
-      }
+      }else colour+=emission*(.63+1.9*grey);
       diffuseColor.rgb=colour;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
