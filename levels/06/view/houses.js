@@ -7,6 +7,7 @@ import {M} from './models.js';
 import {loadGlb} from './glb.js';
 import {split} from './parts.js';
 import {setDoor} from './gates.js';
+import {hangGarlands} from './festival.js';
 const plain = url => ({url: `fishing/${url}.glb`, joints: false}), HOUSE = plain('house'), SHOP = plain('workshop'), LEVELS = [0, 1, 2, 3], LIGHTER = 1.3;
 const OWN = {'home-a-0': HOUSE, 'home-b-0': HOUSE, 'builder-hut-0': SHOP, 'bowmaker-0': SHOP, 'armourer-0': SHOP, 'workshop-0': SHOP, 'lamp-0': plain('lamp'), farm: plain('farm'), crop: plain('crop'), whirl: {url: 'fishing/portal.glb'}, 'ledge-a': plain('ledge-a'), 'ledge-b': plain('ledge-b'), 'ledge-c': plain('ledge-c'),
   ...Object.fromEntries(LEVELS.flatMap(i => [[`hall-${i}`, {url: `fishing/hall-${i + 1}.glb`}], [`wall-${i}`, plain(`wall-${i + 1}`)], [`wall-${i}.1`, plain(`wall-${i + 1}.1`)], [`archer-tower-${i}`, plain(`tower-${i + 1}`)]]))};
@@ -33,6 +34,7 @@ export async function loadHouses() {
     made(`town-wall-${i}`, put(far, 1.36, 0.68 + i * 0.06, 0.5, 0)); if (i > 1) M[`town-wall-${i}b`] = M[`town-wall-${i}`];
     const high = [1.95, 2.55, 2.6, 2.6][i]; const x = i ? 0 : 0.1, z = -1.24; setDoor(i, {place: {x, z, w: 2.5, h: high}}); if (i === 3) setDoor(i, {geometry: vermilion(2.5, high), at: [x, 0, z]});
   }
+  hangGarlands(M, merge);
 }
 // Things shared with the garden floor (wells, benches, planters) take the colours of this town; the garden's ivy stays behind.
 const TONE = {rock: [0.55, 0.57, 0.74], wood: [0.62, 0.42, 0.36]};
