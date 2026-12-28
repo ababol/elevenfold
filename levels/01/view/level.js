@@ -2,7 +2,7 @@
 // core/view/view.js calls createLevel once and then these functions for every picture. A level leaves out what it doesn't need.
 import {sleeping, snowCaps} from './waking.js';
 import * as T from 'three';
-import {S, X} from './kit.js';
+import {S, X, smooth} from './kit.js';
 import {shared} from './mat.js';
 import {townLight} from './areas.js';
 import {M, have, still as model, figure} from './models.js';
