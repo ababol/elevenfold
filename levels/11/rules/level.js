@@ -36,7 +36,7 @@ const BEST = 3, LUCK = [[0.2, 0.04, 0], [0.26, 0.07, 0.01], [0.32, 0.1, 0.02]];
 const DROP = {page: 0.012, setter: 0.006, kite: 0.014, boar: 0.03, tough: 0.03, night: 0.4};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 17, nightMax: 52, spawnOver: 22, riftCrowd: 4, riftSees: 310}); // shorter nights, smaller guards at the portals and a quicker first day than in level 1
 TUNE.boss = { // lists: one number for each part of the fight. Part 1 is the Archer, part 2 the Hedge Stag, part 3 the Garden Bow (WILDS in rules/forms.js has the rest of those two)
-  gap: 0.85, draw: 1.2, open: 3, perOpen: 2, shot: 275, stompWarn: 1, gallopWarn: 0.95, gallop: 430, waveSpeed: 265, waveReach: 430, rockGravity: 500, arrowHold: 12, calls: [17, 13, 11], guards: [1, 2, 3], topTime: 2.6, walk: 70, roar: 1.05, flinch: 0.3, losesYou: 6,
+  gap: 0.85, draw: 1.2, open: 3, perOpen: 2, shot: 275, stompWarn: 1, sweepWarn: 1.1, gallopWarn: 0.95, gallop: 430, waveSpeed: 265, waveReach: 430, rockGravity: 500, arrowHold: 12, calls: [17, 13, 11], guards: [1, 2, 3], topTime: 2.6, walk: 70, roar: 1.05, flinch: 0.3, losesYou: 6,
   tineWarn: 1.15, rakeWarn: 1.05, bellWarn: 1, leapWarn: 0.95, bigDraw: 1.55, pluckWarn: 0.95, shakeWarn: 0.85, sinkWarn: 0.8};
 
 /* ---------- what the shared rules ask a level ---------- */

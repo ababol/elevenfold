@@ -8,7 +8,7 @@ const HOME = [ARENA + 110, WORLD.max - 120]; // how far she goes to each side
 // What she shot and Sella struck comes back to her (Arnaud, 2026-12-28): {kind: 'arrow', 'tine' or 'cypress', x, y, a: where it flies now, from: {x, y, a: where it flew before}, t: seconds since the clash, long: seconds until it hits her}
 let back = null;
 const BACK = {turn: 0.16, v: 460, least: 0.5, most: 0.8}; // turn: it hangs in the air for so long, turning round
-let rolls = []; // what runs along the ride: dust from a stamp (dust) and waves of wine (wine): {x, from, d, v, high, reach}
+let rolls = []; // what runs along the ride: dust from the stag's hooves, leaves from her bow (leaves) and waves of wine (wine): {x, from, d, v, high, reach}
 function maskAt() { const other = formMask(); if (other) return other; const b = boss, m = b.mode === 'open' ? HUNTRESS.sunk : b.mode === 'kneel' || b.mode === 'fallen' ? HUNTRESS.kneel : HUNTRESS.mask; return {x: b.x + b.face * m[0], y: b.y - m[1]}; }
 const bowAt = () => ({x: boss.x + boss.face * HUNTRESS.bow[0], y: boss.y - HUNTRESS.bow[1]});
 calmBoss = (x = BOSS_HOME) => {
@@ -137,7 +137,10 @@ function loose() { // her big red arrow
   const b = boss, T = TUNE.boss, o = bowAt(), v = T.shot, a = b.aim; shots.push({x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, big: true, own: true, wall: 0}); /* she never harms the city (Arnaud, 2026-12-25) */ if (!calm) shake = Math.max(shake, 3); (sfx.bigshot || sfx.shoot)();
 }
 const aimAt = () => { const o = bowAt(); return Math.atan2(p.y - 20 - o.y, p.x - o.x); };
-function stompDown() { const b = boss; b.slammed = 0.35; window.feel?.('slam'); if (!calm) shake = 9; tone(90, 30, 0.4, 'sawtooth', 0.14); roll(b.x + b.face * 70, b.x, b.face); burst(b.x + b.face * 70, 306, ['#d9c08a', '#fff'], 18, 150); if ((p.x - b.x) * b.face > 0 && Math.abs(p.x - b.x) < 104 && p.y > GROUND_Y - 40 && p.dodge <= 0) hurtPlayer(b.x); for (const u of targets()) if ((u.x - b.x) * b.face > 0 && Math.abs(u.x - b.x) < 104) hurtUnit(u); }
+// Her paws hurt only where they come down; the wave is an attack of its own (Arnaud, 2026-12-28: never a wave right behind a blow): she draws her antler bow through the leaves on the ride and sweeps a wave of them at Sella.
+const SWEEP = {start: 96, near: 150, done: 0.62}; // near: closer than this the hound stamps instead
+function sweepLeaves() { const b = boss; if (!calm) shake = 4; roll(b.x + b.face * SWEEP.start, b.x, b.face, {leaves: true}); burst(b.x + b.face * SWEEP.start, 302, ['#d8703a', '#ffb46a', '#8a3340'], 18, 160); }
+function stompDown() { const b = boss; b.slammed = 0.35; window.feel?.('slam'); if (!calm) shake = 9; tone(90, 30, 0.4, 'sawtooth', 0.14); burst(b.x + b.face * 70, 306, ['#d9c08a', '#fff'], 18, 150); if ((p.x - b.x) * b.face > 0 && Math.abs(p.x - b.x) < 104 && p.y > GROUND_Y - 40 && p.dodge <= 0) hurtPlayer(b.x); for (const u of targets()) if ((u.x - b.x) * b.face > 0 && Math.abs(u.x - b.x) < 104) hurtUnit(u); }
 const roll = (x, from, d, o = {}) => rolls.push({x, from, d, high: 16, v: TUNE.boss.waveSpeed, reach: TUNE.boss.waveReach, ...o});
 LEVEL.hazards = dt => {
   for (const w of rolls) {
@@ -172,7 +175,7 @@ stepBoss = dt => {
     if (b.t <= 0 && b.call <= 0) { b.call = T.calls[b.phase - 1]; if (packRoom()) { b.calls = true; turnTo('roar', T.roar); } }
     else if (b.t <= 0) { b.turn++; const n = b.turn % 3; // every third move at the latest is a shot she can answer: never more than two between
       if (n === 1 || b.turn < 3) { b.aim = aimAt(); turnTo('draw', T.draw + (b.turn === 1 ? 0.5 : 0)); if (b.turn < 5 && !b.hits) say(b.x, b.y - 200, 'Shoot her arrow out of the air!', '#fff'); }
-      else if (n === 2) turnTo('stompWarn', T.stompWarn);
+      else if (n === 2) { const mode = far < SWEEP.near ? 'stompWarn' : 'sweepWarn'; turnTo(mode, T[mode]); }
       else { b.goal = clamp(p.x + Math.sign(gap) * 270, HOME[0], HOME[1]); if (Math.abs(b.goal - b.x) < 200) b.goal = b.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] : HOME[0]; b.face = Math.sign(b.goal - b.x); turnTo('gallopWarn', T.gallopWarn); } } }
   else if (b.mode === 'draw') { if (b.t > 0.16) { look(); b.aim = aimAt(); } if (b.t <= 0) { loose(); turnTo('loose', 0.7); } }
   else if (b.mode === 'loose') { if (b.t <= 0) rest(); }
@@ -180,6 +183,8 @@ stepBoss = dt => {
   else if (b.mode === 'hurt') { if (b.t <= 0) rest(); }
   else if (b.mode === 'stompWarn') { if (b.t > 0.25) look(); if (b.t <= 0) { b.landed = false; turnTo('stomp', 0.62); } }
   else if (b.mode === 'stomp') { if (!b.landed && b.long - b.t >= 1 / 6) { b.landed = true; stompDown(); } if (b.t <= 0) rest(-0.1); } // her paws reach the road a sixth of a second after she lets herself fall
+  else if (b.mode === 'sweepWarn') { if (b.t > 0.25) look(); if (b.t <= 0) { sweepLeaves(); turnTo('sweep', SWEEP.done); } }
+  else if (b.mode === 'sweep') { if (b.t <= 0) rest(0.3); } // the wave has gone by before she begins anything else
   else if (b.mode === 'gallopWarn') { if (b.t <= 0) { shed(); offHer(); b.met = false; turnTo('gallop', Math.abs(b.goal - b.x) / T.gallop + 0.2); } }
   else if (b.mode === 'gallop') { b.x += clamp(b.goal - b.x, -T.gallop * dt, T.gallop * dt); if (!b.met && p.dodge <= 0 && (p.x - b.x) * b.face > -40 && (p.x - b.x) * b.face < 66 && p.y > b.y - 92) { b.met = hurtPlayer(b.x); } for (const u of targets()) if (Math.abs(u.x - b.x) < 40) hurtUnit(u); if (Math.random() < 0.3) burst(b.x - b.face * 60, 308, ['#d9c08a', '#c9803a'], 2, 70); if (Math.abs(b.goal - b.x) < 2 || b.t <= 0) { b.face = Math.sign(p.x - b.x) || b.face; rest(-0.25); } }
   if (state !== 'play') return; const moved = b.x - was; if (dt) b.speed = moved / dt; if (moved) { b.step += Math.abs(moved); for (const a of arrows) if (a.mode === 'planted') a.x += moved; if (p.on?.boss) p.x += moved; }
@@ -188,7 +193,7 @@ stepBoss = dt => {
 devBoss = phase => { calmBoss(); boss.x = BOSS_HOME - 60; boss.phase = phase; boss.form = phase === 2 ? 'stag' : 'bow'; boss.call = 8; turnTo('idle', 0.9); }; // the developer menu starts in the requested shape
 
 /* ---------- on simple phone controls, where Sella shoots by herself ---------- */
-LEVEL.warns = ['draw', 'stompWarn', 'gallopWarn', 'tineWarn', 'rakeWarn', 'bellWarn', 'leapWarn', 'bigDraw', 'pluckWarn', 'shakeWarn', 'sinkWarn'];
+LEVEL.warns = ['draw', 'stompWarn', 'sweepWarn', 'gallopWarn', 'tineWarn', 'rakeWarn', 'bellWarn', 'leapWarn', 'bigDraw', 'pluckWarn', 'shakeWarn', 'sinkWarn'];
 LEVEL.aims = 'At the White Archer she waits for the red arrow, strikes it down, and then shoots the golden mask';
 LEVEL.aim = ({fly, angleTo, free}) => {
   const b = boss, big = shots.filter(s => s.big && !s.gone && (p.x - s.x) * s.vx > 0).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
