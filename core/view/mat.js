@@ -69,7 +69,9 @@ export function loadTextures(base = '') {
   // The title reads this file as a regular PNG. Its private fiNe chunk
   // holds four length-prefixed PNGs. Decode RGBE directly, never via canvas.
   async function finish() {
-    const data = await (await fetch(base+'tex/night.png')).arrayBuffer(), bytes = new DataView(data);
+    // A lost connection gets a second try: by day too the light needs this file.
+    const read = async () => (await fetch(base+'tex/night.png')).arrayBuffer();
+    const data = await read().catch(read), bytes = new DataView(data);
     let at = 8;
     while (bytes.getUint32(at+4) !== 0x66694e65) at += 12 + bytes.getUint32(at);
     const start = at;

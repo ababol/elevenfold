@@ -45,7 +45,7 @@ export function makeLight(T, shared){
   const group=new T.Group();
   const picture={value:null};
   const uniforms={picture,left:{value:0},right:{value:0},ready:{value:0},wide:{value:0},beat:{value:0},drift:{value:0},phase:{value:0}};
-  if(canal) Object.assign(uniforms,{uCanal:canal,uFine:shared.uFine});
+  if(canal) Object.assign(uniforms,{uCanal:canal,uFine:shared.uFine,uHush:shared.uHush});
   function surface(geo,fragmentShader,stationary=false){
     const material=new T.ShaderMaterial({
       uniforms,transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
@@ -76,7 +76,7 @@ export function makeLight(T, shared){
         }`,
       fragmentShader:`varying vec2 v;
         uniform float ready,wide,beat,drift,phase;
-        uniform sampler2D picture;${stationary && canal ? 'uniform bool uCanal;uniform float uFine;' : ''}
+        uniform sampler2D picture;${stationary && canal ? 'uniform bool uCanal;uniform float uFine,uHush;' : ''}
         // A null sampler is backed by the renderer's single blank texel.
         bool hasView(){return textureSize(picture,0).x>1;}
         void main(){
@@ -153,6 +153,7 @@ export function makeLight(T, shared){
     float leaf=smoothstep(.03,.30,colour.g-max(colour.b*1.25,colour.r*.82));
     float green=dot(colour,vec3(.2126,.7152,.0722));
     colour=mix(colour,mix(vec3(green),colour,.62)*vec3(.70,.74,.92),leaf);` : ''}
+    ${canal && AREAS.GATE_VIEW ? `{float lum=dot(colour,vec3(.2126,.7152,.0722)),day=1.-uHush;${AREAS.GATE_VIEW}}` : ''}
     ${canal ? `// The portal was drawn before the mirror. Give its lit panes the same
     // shoulder as lamps drawn directly into the canal, before the glass tint.
     if(uCanal && pane.a>1.){

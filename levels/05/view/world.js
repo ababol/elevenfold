@@ -17,7 +17,7 @@ const own = {still: false}, HARD = {joints: false}, WEED = {'*': 'enamel'};
 const TREES = ['coral-tree-a', 'coral-tree-b'], STACKS = ['stack-a', 'stack-b', 'stack-c'];
 const FILES = {quay: HARD, 'quay-end': HARD, bed: HARD, 'oyster-a': HARD, 'oyster-b': HARD, spat: HARD, wrack: HARD, kelp: HARD, marker: HARD, net: HARD, 'way-in': {}, 'ledge-a': HARD, 'ledge-b': HARD, 'ledge-c': HARD, 'coral-tree-a': {}, 'coral-tree-b': {}, ...Object.fromEntries(STACKS.map(k => [k, {joints: false, kinds: {'basalt*': 'stone', 'kelp crust': 'enamel'}}]))};
 export async function loadLand(onPart) {
-  await Promise.all([...Object.entries(FILES).map(([k, o]) => loadGlb({[k]: {url: `tide/${k}.glb`, ...o}}, '', onPart).catch(() => console.info('no model yet', k))), inside('tide/vault.glb', {near: 0.86, far: 0.98, tall: 0.62, down: -58}).then(h => { own.hall = h; h.group.traverse(o => { if (o.isMesh) { const m = o.material; m.transparent = true; m.depthWrite = false; m.side = T.FrontSide; m.fragmentShader = m.fragmentShader.replace(/,1\.\);\s*\}?\s*$/, ',.34);}'); o.renderOrder = -5; } }); onPart?.(); })]);
+  await Promise.all([...Object.entries(FILES).map(([k, o]) => loadGlb({[k]: {url: `tide/${k}.glb`, ...o}}, '', onPart).catch(() => console.info('no model yet', k))), inside('tide/vault.glb', {near: 0.86, far: 0.98, tall: 0.62, down: -58}).then(h => { own.hall = h; h.group.traverse(o => { if (o.isMesh) { const m = o.material; m.transparent = true; m.depthWrite = false; m.side = T.FrontSide; m.uniforms.uSolar = solar; m.fragmentShader = 'uniform vec4 uSolar;'+m.fragmentShader.replace(/,1\.\);\s*\}?\s*$/, ',mix(.34,.10,uSolar.w));}'); o.renderOrder = -5; } }); onPart?.(); })]);
   if (M.bed) for (const g of M.bed.solid) { const c = g.attributes.color; if (!c.toned) { c.toned = true; for (let i = 0; i < c.count; i++) c.setXYZ(i, Math.min(1, c.getX(i) * 1.08), Math.min(1, c.getY(i) * 1.55), Math.min(1, c.getZ(i) * 1.95)); } } // the paler, cooler sand of the ground around it
   for (const k of TREES) if (M[k]) { M[k + '-top'] || split(k, 'crown', k + '-top', k + '-stump'); }
 }
@@ -33,6 +33,7 @@ export function ledge(l) {
 const {sin, cos} = Math, frontAt = x => 3.3 + 0.38 * sin(x * 0.31) + 0.22 * sin(x * 0.83 + 1), backAt = x => -15.5 - 1.7 * sin(x * 0.13 + 2) - 0.8 * sin(x * 0.37);
 export function groundAt(x, z) { const f = frontAt(x), b = backAt(x); return LOW - 0.03 - 2.8 * smooth(f - 0.4, f + 2.6, z) - 2.8 * smooth(b, b - 5, z) + smooth(-3.6, -8, z) * (0.28 + 0.26 * sin(x * 0.23 + z * 0.4) + 0.12 * sin(x * 0.7 - z)); }
 const LAND_GLSL = `float landAt(vec2 p){float f=3.3+.38*sin(p.x*.31)+.22*sin(p.x*.83+1.),b=-15.5-1.7*sin(p.x*.13+2.)-.8*sin(p.x*.37);return ${(LOW - 0.03).toFixed(3)}-2.8*smoothstep(f-.4,f+2.6,p.y)-2.8*(1.-smoothstep(b-5.,b,p.y))+(1.-smoothstep(-8.,-3.6,p.y))*(.28+.26*sin(p.x*.23+p.y*.4)+.12*sin(p.x*.7-p.y));}`;
+export const solar = {value: new T.Vector4(0, 0, 1, 0)};
 shared.uSea = {value: LAND.rest};
 
 export function makeWorld(scene, sky) {
@@ -44,8 +45,9 @@ export function makeWorld(scene, sky) {
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.computeVertexNormals();
   const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.5}), 'sand', s => {
+    s.uniforms.uSolar = solar;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTime,uSea,uTownR;vec2 gN;float gW;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform vec4 uSolar;uniform float uTime,uSea,uTownR;vec2 gN;float gW;
       float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
       float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
       float rip(vec2 p){float w=vn(p*.55)*2.6+vn(p*1.7)*.5;return .5+.5*sin(p.x*5.2+p.y*2.1+w*3.);}`).replace('#include <color_fragment>', `
@@ -54,7 +56,7 @@ export function makeWorld(scene, sky) {
       c=mix(c,vec3(.55,.45,.62),step(.985,h21(floor(q*9.)))*.45);
       // wet where the last wave ran, and pools of moonlight on it
       gW=max(smoothstep(.65,.05,vW.y-uSea),smoothstep(.55,.75,vn(q*vec2(.22,.5)+3.))*.8);c*=mix(1.,.62,gW);c=mix(c,vec3(.05,.20,.24),smoothstep(-2.6,-3.6,vW.y)*.8);
-      diffuseColor.rgb=c;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.22,gW);').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,-gN.y,0.)).xyz*(1.-.7*gW));');
+      diffuseColor.rgb=c*mix(vec3(1.),vec3(.82,.72,.68),uSolar.w);`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.22,gW);').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,-gN.y,0.)).xyz*(1.-.7*gW));');
   })); ground.receiveShadow = true; ground.frustumCulled = false; ground.renderOrder = 2; scene.add(ground);
   W.lay = (x, r = 1e4) => { const n = xs.length - 1, one = (zs.length - 1) * 6; let a = 0, b = n; while (a < n - 1 && xs[a + 1] < x - r) a++; while (b > a + 1 && xs[b - 1] > x + r) b--; gg.setDrawRange(a * one, (b - a) * one); }; W.thick = W.graze = () => {}; // no meadow here
   W.grass = {geometry: {}}; W.water = {material: {uniforms: Object.fromEntries(['fogColor', 'deep', 'shallow', 'glint'].map(k => [k, {value: new T.Color()}]))}, getRenderTarget: () => ({setSize() {}})}; W.farMats = []; W.far = new T.Group(); // what view.js asks for and this land doesn't have
@@ -63,6 +65,36 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the sea: one sheet of water in front of the sand and behind it. It rises at dusk ---------- */
   const canal = W.canal = createLiquid(T, {preset: 'tide', x: (LAND.from + LAND.to) / 2, length: 1500, farZ: -420, nearZ: 26, y: LAND.rest, own: false, most: [960, 640], land: LAND_GLSL}); canal.mesh.renderOrder = 1; canal.mesh.layers.set(1); scene.add(canal.mesh); ground.layers.set(1);
+  // Keep the broken column of light directly under the moving sun. The
+  // surface already has a wave slope and grain, also on the phone.
+  const surface = canal.mesh.material;
+  surface.uniforms.uSolar = solar;
+  surface.uniforms.uTideTone = shared.uTideTone;
+  surface.vertexShader = 'varying vec2 viewX;\n'+surface.vertexShader.replace('#include <fog_vertex>', 'viewX=gl_Position.xw;\n#include <fog_vertex>');
+  surface.fragmentShader = 'uniform vec4 uSolar,uTideTone,uSetting;varying vec2 viewX;\n'+surface.fragmentShader
+    // Once the tide covers the shelf, its steep drop is no longer a
+    // shoreline. Spread the shallows over the slope, keeping the same mirror.
+    .replace('.34*smoothstep(1.3,.0,shore)', `mix(.34*(1.-smoothstep(0.,1.3,shore)),
+      .16*(1.-smoothstep(.12,1.58,world.y+2.4))*(1.-smoothstep(-2.,8.,p.y+.3*wave)),
+      smoothstep(-2.49,-2.39,world.y)*smoothstep(-13.,-5.,p.y))`)
+    .replace('if(shore<1.6)', 'if(shore<1.6 || (world.y>-2.49 && world.y<-.82))')
+    .replace('colour+=vec3(.55,.85,.88)', 'colour+=(1.-smoothstep(-2.49,-2.43,world.y))*vec3(.55,.85,.88)')
+    .replace('#include <tonemapping_fragment>', `
+    // Keep the bright reflected lamps above the colour of the deep water.
+    vec3 tide=gl_FragColor.rgb;
+    float shade=1.-smoothstep(.05,.42,max(tide.r,max(tide.g,tide.b)));
+    vec3 tintDeep=uTideTone.x*vec3(-.81,.94,.33)
+                 +uTideTone.y*vec3(-.54,-.22,-.1)
+                 +uTideTone.z*vec3(-.17,.23,.74)
+                 +uTideTone.w*vec3(-.68,-.31,-.07);
+    gl_FragColor.rgb*=1.+shade*tintDeep;
+    if(uSolar.w>0. && world.z>0.){
+      float dx=(.5+.5*viewX.x/viewX.y-uSolar.x)*uSolar.z+.045*wave;
+      float band=1.-smoothstep(.0,.062,abs(dx));
+      float flash=smoothstep(.035,.38,wave+.26*(grain-.5));
+      gl_FragColor.rgb+=uSolar.w*smoothstep(0.,2.55,world.z)*band*band*(.06+2.1*flash)*vec3(1.,.75,.34)*mix(vec3(1.),uSetting.rgb,uSetting.a);
+    }
+    #include <tonemapping_fragment>`);
   let drop = 1; W.wet = (dt, x) => { canal.update(dt); if ((drop -= dt) < 0) { drop = 0.7 + Math.random() * 1.4; canal.ripple(x + (Math.random() - 0.5) * 26, 5 + Math.random() * 5, 0.25 + Math.random() * 0.3); } };
 
   /* ---------- what grows and lies on the sea floor ---------- */

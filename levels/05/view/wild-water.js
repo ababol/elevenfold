@@ -1,5 +1,6 @@
 // The sea in the Kraken's hands, by Astra 6.3 high: wall (it stands behind the road), curl (it rolls over), ceiling (it hangs overhead and mirrors) and cascades. Moved with `mid`, the x of the picture in metres.
 import * as T from 'three';
+import {FINE, shared} from './mat.js';
 const wallCommon=`
 uniform float clock, rise, wallZ, mid;
 uniform vec4 lens, jets[4], pulls[4];
@@ -24,6 +25,7 @@ float lip(vec2 p,vec4 a){
 export function wall({rise=30,z=-4,lens=[0,0,1,0],rings=[],pulls=[]}={}){
  const four=a=>({value:Array.from({length:4},(_,i)=>new T.Vector4(...(a[i]||[0,0,0,1])))});
  const uniforms={mid:{value:0},thin:{value:1},clock:{value:0},rise:{value:rise},wallZ:{value:z},lens:{value:new T.Vector4(...lens)},jets:four(rings),pulls:four(pulls)};
+ if(FINE) uniforms.uFine=shared.uFine;
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,
  vertexShader:wallCommon+`
  varying vec3 v;varying float top;
@@ -40,6 +42,7 @@ export function wall({rise=30,z=-4,lens=[0,0,1,0],rings=[],pulls=[]}={}){
  v=vec3(p,z);gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
  }`,
  fragmentShader:wallCommon+`
+ ${FINE ? 'uniform float uFine;' : ''}
 uniform float thin;
  varying vec3 v;varying float top;
  float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
@@ -97,9 +100,11 @@ uniform float thin;
  light+=.39*bulge*bell((l-.86)*28.)*pow(max(side,0.),4.);
  light+=wake*.067;
  shaft*=1.-bulge*(1.-smoothstep(.5,1.2,l));
- vec3 base=mix(vec3(.002,.021,.063),vec3(.002,.32,.4),smoothstep(.0,21.,y));
- vec3 col=vec3(.002,.047,.061)*(shadow+.45*hollow)+base*alpha+shaft*vec3(.085,.35,.36)+light*vec3(.29,1.03,1.);
- float op=clamp(alpha+light*.69+shaft+shadow*.56+hollow*.23+wake*.29,.02,1.);
+ vec3 base=mix(vec3(.0006,.010,.048),vec3(.0005,.108,.216),smoothstep(.0,21.,y));
+ // Deep blue between the shafts. The lens and the foam keep their own light.
+ ${FINE ? 'base*=mix(vec3(1.),vec3(.48,.82,.88),uFine); shaft*=1.+.30*uFine;' : ''}
+ vec3 col=vec3(.002,.047,.061)*(shadow+.45*hollow)+base*alpha+shaft*vec3(.005,.45,.43)+light*vec3(.29,1.03,1.);
+ float op=clamp(alpha*(1.-.33*bell((l-.95)*1.5))+light*.69+shaft+shadow*.56+hollow*.23+wake*.29,.02,1.);
  gl_FragColor=vec4(col/op,op*thin);
  }`});
  const mesh=new T.Mesh(new T.PlaneGeometry(90,1,176,46),mat);

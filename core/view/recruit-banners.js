@@ -142,7 +142,7 @@ export function banner(job, dyed = false) {
         // A street lamp can hit the cloth directly. Keep the weave in the highlights.
         vec3 direct = reflectedLight.directDiffuse;
         float lamp = smoothstep(.08,.38,direct.r-direct.b) * uFine * (1.-uPale);
-        vec3 lampTint = mix(vec3(.805,.87,.55), ${rgb(flags.lampNight ?? [.805,.87,.55])}, smoothstep(.45,1.,uNight)*(1.-uBlood));
+        vec3 lampTint = mix(${rgb(flags.lampDay ?? [.805,.87,.55])}, ${rgb(flags.lampNight ?? [.805,.87,.55])}, smoothstep(.45,1.,uNight)*(1.-uBlood));
         outgoingLight *= mix(vec3(1.), lampTint*(1.+.136*fold),lamp);
         #include <opaque_fragment>`);
     };

@@ -169,6 +169,12 @@ export const FINE = {
         float value=dot(sampleLight.rgb,vec3(.213,.715,.072));
         sampleLight.rgb=mix(sampleLight.rgb,vec3(value),.14*post)*(1.-.26*post);
       }
+      // The town after dark as Arnaud picked it: colours stay in the glass and on the wood, nothing burns beside a lamp.
+      float calmN=smoothstep(.45,1.,openNight)*(1.-smoothstep(0.,.7,uBlood))*(1.-gate)*(1.-smoothstep(0.,.3,actor));
+      float paving=calmN*(1.-pane)*smoothstep(-.35,-.15,elevation)*(1.-smoothstep(.03,.14,elevation))*(1.-smoothstep(road+1.6,road+2.8,d));
+      vec3 calmTone=vec3(1.);
+      calmTone*=mix(vec3(1.),vec3(.66,.58,.58),paving);
+      c*=calmTone; ordinaryLight*=calmTone; sampleLight.rgb*=mix(calmTone,vec3(1.),pool*.5);
     `,
     water: `
       colour*=1.+smoothstep(.5,1.,uFine)*vec3(-.03,-.08,.17)+uBlood*vec3(.26,.34,.02);
