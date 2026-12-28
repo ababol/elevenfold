@@ -320,8 +320,17 @@ try {
 // A monster close by: the button only jumps, and nothing shows what she could use here (Arnaud, 26 December 2026: "in this case just dont display the action button"). Close is next to her at about her height: a chest's guards stand
 // under its ledge, and they kept the chest shut. A little further and half a second later it is over (FREE), so that nothing flickers.
 const LOW = typeof LEVEL === 'object' && LEVEL.close || 80, /* a level with lower ledges says less */ CLOSE = [80, LOW], AWAY = [115, LOW * 1.25], FREE = 500; let foe = false, foeAt = -9999;
-const danger = (q, [w, h]) => mobs.some(m => !m.dead && m.mode !== 'flee' && Math.abs(m.x - q.x) < w && Math.abs(m.y - q.y) < (MOBS[m.kind]?.flies ? h + 45 : h) && /* one in the air dives at her */ !town.walls.some(w => w.hp > 0 && (w.x - q.x) * (w.x - m.x) < 0));
-const fighting = () => { try { const t = performance.now(); if (danger(her(), foe ? AWAY : CLOSE)) { foe = true; foeAt = t; } else if (t - foeAt > FREE) foe = false; } catch { foe = false; } return foe; };
+const between = (q, m) => town.walls.some(w => w.hp > 0 && (w.x - q.x) * (w.x - m.x) < 0), over = m => MOBS[m.kind]?.flies ? 45 : 0; // over: one in the air dives at her
+const danger = (q, [w, h]) => mobs.some(m => !m.dead && m.mode !== 'flee' && Math.abs(m.x - q.x) < w && Math.abs(m.y - q.y) < h + over(m) && !between(q, m));
+// Outside the walls a fight is wider: she runs, jumps and turns round, and the camp or a place to build lies in the middle of it (Arnaud, 28 December 2026: "When I am fighting outside the base on mobile you should not show action / recruit villager to
+// avoid blocking me from jumping"; the recording of that game: she pressed for a jump and paid, with a charging beast 200 to 300 away). So there every monster on her part of the screen that has noticed her counts, and it is over a second after the last one. One that lives there and has not seen her is no fight: she can still invite and open.
+// Her height above the ground still counts, or the guards under a chest's ledge would keep it shut. FAR: comes in, is away again. YARDS: this close to the outer wall is still the base (the Eye, raising it).
+const FAR = [340, 420], AFTER = 1000, YARDS = 60, above = o => (typeof floorAt === 'function' ? floorAt(o.x) : GROUND_Y) - o.y; let far = false, farAt = -9999;
+const around = (q, w) => !inTown(q.x, YARDS) && mobs.some(m => !m.dead && m.mode !== 'flee' && !(m.home && !m.awake) && Math.abs(m.x - q.x) < w && Math.abs(above(m) - above(q)) < LOW + over(m) && !between(q, m));
+const fighting = () => {
+  try { const t = performance.now(), q = her(); if (danger(q, foe ? AWAY : CLOSE)) { foe = true; foeAt = t; } else if (t - foeAt > FREE) foe = false; if (around(q, FAR[far ? 1 : 0])) { far = true; farAt = t; } else if (t - farAt > AFTER || inTown(q.x, YARDS)) far = false; } catch { foe = far = false; }
+  return foe || far;
+};
 try { const own = spot; spot = () => device === 'touch' && simple && !(both() && two.playing) && fighting() ? null : own(); } catch {}
 function offer() {
   if (rule() === 'paradise') return window.paradise?.near?.() ? 'use' : 'jump'; // the party of the last level has its own places
