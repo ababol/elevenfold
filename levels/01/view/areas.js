@@ -1,6 +1,7 @@
 // The new areas of the garden, all in one place: where they are, their light, what grows there and their weather.
 // flood = flooded glasshouses, night = night garden, winter = frozen winter garden. Metres along the road.
 import * as T from 'three';
+export const SUN_WAY = {low: .17, high: .192};
 export const GLASS_ROOF = true; // keep the light low as it passes the greenhouse
 const rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, smooth = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; // own copies: kit.js reads the materials, which read this file
 // The numbers below are the places of the long level; `moved` brings them to the shorter road of the tower defence test (null: left out).
@@ -21,15 +22,280 @@ const part = ([a, b, s], x) => {return smooth(a - s, a + s, x) * (1 - smooth(b -
 const g = ([a, b, s], n) => `float ${n}(float x){return smoothstep(${(a - s).toFixed(1)},${(a + s).toFixed(1)},x)*(1.-smoothstep(${(b - s).toFixed(1)},${(b + s).toFixed(1)},x));}`;
 export const AREA_GLSL = g(AREAS.flood, 'arF') + g(AREAS.night, 'arN') + g(AREAS.winter, 'arW0') + `uniform vec4 uGlobe;float arQ(float x){float d=abs(x-uGlobe.x);return 1.-smoothstep(uGlobe.y-3.,uGlobe.y+3.,d);}float arE(float v,float s){return clamp(1.-abs(v-s),0.,1.);}float arT(float x,float s){return (1.-smoothstep(86.,92.,abs(x-uGlobe.x)))*mix(arE(uGlobe.z,s),arE(uGlobe.w,s),arQ(x));}float arS(float x){return arT(x,2.);}float arA(float x){return arT(x,3.);}float arW(float x){return arW0(x)*(1.-min(1.,arS(x)+arA(x)));}` + /* the seasons of the boss fight (globe.js): uGlobe = where it begins, how far it has come, the old season, the new one */ LANDS.forest.map((r, i) => g(r, 'arG' + i)).join('') + LANDS.plain.map((r, i) => g(r, 'arL' + i)).join('') + `float arG(float x){return ${LANDS.forest.map((r, i) => `arG${i}(x)`).join('+')};}float arL(float x){return ${(LANDS.plain.map((r, i) => `arL${i}(x)`).join('+') || '0.')};}` + `float arP(float x){return ${PASSAGES.map(([, c, w]) => `step(abs(x-${c.toFixed(1)}),${(w + 0.2).toFixed(1)})`).join('+')};}` + '\n';
 // Same order as HOURS in sky.js: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure
-export const FINE = true;
+
 // Both sides of the glass gallery use the evening renderer, including
 // the gap between the two biome weights. Fade before the arena.
-export function gardenMix(x) {
+function gardenMix(x) {
   return smooth(148,157,x)*(1-smooth(235,ARENA*.05,x));
 }
-export const EVENING = {
+const EVENING = {
   night: ['#090c36', '#242566', '#674b84', '#54488a', '#b6deff', 2.45, '#5968da', '#254699', 0.74, '#272365', 1.22],
   winter: ['#5a87c2', '#98bce0', '#e9eef2', '#f4f7fa', '#fff0de', 2.7, '#b0d7ff', '#adc4e6', 1.0, '#d5e1ea', 0.98]};
+
+export const BASE = {
+  mood(m,x,end) { m.forest *= smooth(end-2,end+9,x); },
+  weight: (k,dusk,night) => (1-night*(k==='winter'?.7:.9))*(1-dusk*(k==='night'?0:.45)),
+  dark: m => m.night,
+  apart: (m,k) => k-.65*m.night-.3*m.winter-.7*m.flood-.3*m.forest,
+  head: 'uniform float uPlain;', // full daylight in town, 0 to 1 (level.js)
+  solid: `
+      if(uArea>.5){float aw=arW(vWP.x),af=arF(vWP.x);if(aw>.01&&ki!=11&&ki!=12&&ki!=13&&ki!=18){gSnow=aw*smoothstep(.38,.62,vUp+(cn(vWP*1.7)-.5)*.5+(cn(vWP*6.)-.5)*.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.93,1.04),aw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.90,.97)*(.75+.25*gLight),gSnow);}
+       if(af>.01)diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.58,.46),af*smoothstep(-.15,-.45,vWP.y+.12*cn(vWP*2.)));}`,
+leaves: `
+      // The woods on the hills behind the town: a deeper green by day and at
+      // dusk, with darker hollows between the lit crowns.
+      if(uArea>.5){
+        float woods=smoothstep(-9.,-13.,vWP.z)*(1.-smoothstep(46.,72.,abs(vWP.x)))*smoothstep(.0,.18,(uSunCol.r-uSunCol.b)/max(.001,uSunCol.r));
+        // The lilacs keep their flowers.
+        woods*=1.-smoothstep(-.02,.05,diffuseColor.b-diffuseColor.g);
+        float l=dot(diffuseColor.rgb,vec3(.21,.72,.07));
+        vec3 deep=mix(vec3(l),diffuseColor.rgb,mix(1.30,1.02,uPlain))*mix(vec3(.90,.91,.50),vec3(.70,.67,.49),uPlain)*mix(.52,mix(1.04,.92,uPlain),smoothstep(.03,.30,l));
+        diffuseColor.rgb=mix(diffuseColor.rgb,max(deep,0.),woods);
+      }
+      // Temper the hanging violet flowers in town, including in daylight.
+      if(uArea>.5 && abs(vWP.x)<32.){
+        float violet=smoothstep(.01,.12,diffuseColor.b-diffuseColor.g);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.21,.72,.07))),.25*violet);
+      }
+      if(uArea>.5){float aw=arW(vWP.x),an=arN(vWP.x),l=dot(diffuseColor.rgb,vec3(.3,.6,.1)),gr=smoothstep(-.02,.05,diffuseColor.g-max(diffuseColor.b,diffuseColor.r*.92));
+       if(an>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.62,.66)*l*1.15+vec3(.006,.012,.03),an*(.25+.6*gr));
+       {float as_=arS(vWP.x),aa=arA(vWP.x);if(as_+aa>.01){float hv=fract(sin(dot(floor(vWP*vec3(.55,.8,.55)),vec3(12.9,78.2,37.7)))*4375.5);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.96,.50,.62),vec3(1.,.80,.84),hv)*(.35+l*1.6),as_*.85);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.72,.16,.05),vec3(1.,.56,.12),hv)*(.25+l*1.7),aa*.92);}}
+       if(aw>.01)diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.42,.50),vec3(.90,.95,1.),smoothstep(.03,.42,l)),aw*.9);}`,
+};
+// Daylight and moonlight in town. Only the travel gate needs a softer
+// enamel reflection at night. The travellers keep their own lighting.
+export const townLight = {value: new T.Vector2()};
+const unlit = {value: new T.Vector2()};
+export const SURFACES = {
+  // Start with cream glass in both renderers, before the evening bloom.
+  still: {shine: `
+    if(uArea>.5 && (ki==10||ki==11||ki==12)){
+      float pane=uNight*(1.-smoothstep(20.,50.,abs(vWP.x)));
+      outgoingLight*=mix(vec3(1.),vec3(1.05,.82,.52),pane);
+    }`},
+  drawn: {
+    uniforms: f => ({uGateLight: f.model === 'gate-a' ? townLight : unlit}),
+    glsl: 'uniform vec2 uGateLight;',
+    shine: `
+      if(uGateLight.y>0.){
+        vec3 enamel=gl_FragColor.rgb;
+        float fan=smoothstep(2.94,3.10,vP.y);
+        vec3 quiet=mix(vec3(dot(enamel,vec3(.213,.715,.072))),enamel,.81);
+        gl_FragColor.rgb=mix(enamel,quiet*mix(.79,.66,fan),uGateLight.y);
+      }`
+  }
+};
+// The garden behind the town gate is full of sunlit leaves (view/gates/gate-a.js).
+export const GATE_LEAVES = true;
+export const NEW_LIGHT = true; // false: the level is drawn as before the new light
+export const FINE = {
+  flags: {localNight:true, dusk:[1.10,.86,.66], plain:[1.50,1.35,1.16], night:[.54,.47,.49], lampNight:[.60,.74,.96], red:[.78,.149,.27]},
+  weight: ({x, hour, active, gate, age}) => active ? 0 :
+    Math.max(smooth(0,1,hour), gardenMix(x)) * (gate ? smooth(0,4,age) : 1),
+  environment: .81, moonDim: .77, moods: EVENING, image: 'blend', sunset: 1, leaves: {blur:.94},
+  outside: m => 1-Math.max(m.night,m.winter),
+  light({now,shared,u,path,mood,fine,dusk,night,q,keyLight}) {
+      // The seasonal colours already enter gradually with the passage weight.
+      if(path){
+        const up = Math.sin(Math.PI*T.MathUtils.clamp(night>=.5 ? path.moon : path.sun,0,1));
+        const key=keyLight.copy(now.dir);
+        key.y=.39+.56*up;
+        now.light.lerp(key.normalize(),fine).normalize();
+        now.strength*=1+fine*(.38-.36*(mood.winter||0));
+        now.exposure*=1-.14*fine*(mood.winter||0);
+      }
+      shared.uCool.value=mood.night||0;
+      const frost=shared.uPale.value=(mood.winter||0)*fine;
+      now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);
+      now.hemi[0].lerp(q.set('#80baff'),frost*.86);
+      now.hemi[1].lerp(q.set('#6c99de'),frost*.8);
+      now.fog.lerp(q.set('#9ebce6'),frost*(1-night)*.82);
+      now.strength*=1+.34*frost*(1-night);
+      const ember=shared.uEmber.value=T.MathUtils.smoothstep(dusk,.64,1)*(1-T.MathUtils.smoothstep(night,.5,.92))*
+        (1-Math.max(mood.night||0,mood.winter||0))*fine*(1-(path?.turnFade||0));
+      now.hemi[0].lerp(q.set('#879eee'),ember);
+      now.hemi[1].lerp(q.set('#554366'),ember);
+      now.fog.lerp(q.set('#ab7299'),ember*.85);
+      now.sun.lerp(q.set('#ff9351'),ember*.92);
+      now.power*=1-.24*ember; now.exposure*=1-.12*ember;
+      u.sunC.value.copy(now.sun);
+      u.weights.value.set(dusk,Math.max(night,(mood.night||0)*.49),frost);
+      now.exposure*=1+fine*(.14+night*.17-.16*dusk*(1-night));
+      if(path){
+        // Moonlight picks out the crowns. Keep the sky bounce off the hill
+        // and glasshouse low, including when the reflection probe refreshes.
+        const openNight = night * (1-Math.max(mood.night||0,mood.winter||0));
+        now.strength*=1-.24*openNight;
+        now.power*=1-.15*openNight;
+        // Compensate for the lean ground and cooler indirect light.
+        now.hemi[0].lerp(q.set('#8dcdff'),frost*.55);
+        now.power*=1+fine*(.36*frost+.06*shared.uCool.value);
+        now.exposure*=1+fine*(.10*frost+.036*shared.uCool.value-.10*T.MathUtils.smoothstep(night,.55,1));
+      }
+  },
+  glsl: {
+    contact: `// Occlusion samples below the snow line see the flat ice as an occluder.
+        float contact=shade*(1.-.94*smoothstep(24.,45.,d))*(1.-uPale*(1.-smoothstep(-.55,-.03,elevation)));`,
+    grade: `// Moonlit foliage and snow retain blue skylight in the shade.
+        if(uCool>0.)c*=mix(vec3(1.),vec3(.86,.97,1.115),uCool);
+        if(uPale>0.)c+=vec3(.016,.023,.032)*uPale*smoothstep(.0,.086,c.g)*(1.-smoothstep(.10,.51,c.g));`,
+    rock: (detail) => `
+        // Keep the full-size rock relief on the mushroom cave. The normal
+        // map is already available in the level's ordinary material array.
+          float cave=arN(vWP.x);
+          if(cave>0.){
+            vec3 stone=tri(uDetail,vP*gA.y*${detail.toFixed(3)},normalize(vN0),gA.x,slope);
+            finish=mix(finish,stone,cave);
+            slope*=.81*cave;
+          }
+`,
+    pigment: `
+      if(ki==15){
+        outgoingLight-=totalSpecular*.88;
+        float soft=smoothstep(.33,1.16,outgoingLight.g);
+        outgoingLight*=mix(vec3(1.),vec3(.48,.61,.54),soft);
+      }
+      if(vWP.z>3.){
+        float soak=1.-smoothstep(-.72,-.5,vWP.y);
+        outgoingLight*=mix(vec3(1.),vec3(.37,.45,.47),soak);
+        // Low tufts on the wet stones sit in the bank's shadow.
+        if(ki==15)outgoingLight*=mix(vec3(.48,.62,.56),vec3(1.),soak);
+        outgoingLight+=soak*diffuseColor.rgb*vec3(.16,.29,.26);
+        if(ki==15)outgoingLight+=soak*diffuseColor.rgb*vec3(.20,.25,.16);
+        outgoingLight=mix(outgoingLight,vec3(.30,.39,.5),.64*arW(vWP.x));
+        // The large flooded-garden pads are solid meshes, unlike the little shore lilies.
+        if(vWP.z>4.5 && vWP.y<-.46 && uLocal.x>0.){
+          float green=smoothstep(.0,.06,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));
+          float value=dot(outgoingLight,vec3(.2,.7,.1));
+          vec3 moonPad=vec3(.002,.009,.017)+value*vec3(.11,.40,.48);
+          outgoingLight=mix(outgoingLight,mix(outgoingLight*vec3(.76,.60,.69),moonPad,uLocal.y),green*uLocal.x);
+        }
+      }
+      if(diffuseColor.g>diffuseColor.b*1.7 && diffuseColor.g>.75*diffuseColor.r){
+        outgoingLight*=mix(vec3(1.),vec3(.46,.56,.52),smoothstep(.36,.96,outgoingLight.g));
+      }
+      // Bring back the warm middle values in stone and timber. Avoid
+      // tiny isolated white tufts competing with faces under the canopy.
+      if(ki==15)outgoingLight/=1.+.83*outgoingLight.g;
+`,
+    dusk: `
+        // The high tower panes reflect blue sky, unlike the lit windows below.
+        if(ki==10 && vP.y>5.5)
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.42,.64,.76)+vec3(.021,.055,.072),uEmber);
+        // Keep the grazing reflection on the paving below the lamp glow.
+        if((ki==20||ki==19) && vWP.y<.10 && vWP.z<-1.5){
+          outgoingLight-=totalSpecular*vec3(.61,.60,.77)*uEmber;
+          outgoingLight/=1.+uEmber*max(0.,outgoingLight.b-.11)*4.;
+        }
+`,
+    recess: `
+        // A little more air between the road and the long garden wall.
+        float farWall=smoothstep(3.,10.,-vWP.z);
+        if(ki<=6||ki==19||ki==20){
+          outgoingLight+=(1.-smoothstep(.015,.13,outgoingLight.g))*vec3(.003,.004,.009)*lit;
+          outgoingLight=mix(outgoingLight,vec3(.083,.088,.15),farWall*.125);
+        }
+`,
+    spill: `
+          // Warm the wall panes and keep the dome translucent above its lit band.
+          float town=1.-smoothstep(20.,50.,abs(vWP.x));
+          float amber=town*lit*(1.-uBlood);
+          if(ki==11||ki==12||ki==10)outgoingLight*=mix(vec3(1.),vec3(.83,.82,.70),amber);
+          if(vWP.y>4. && vWP.z>-8. && vWP.z<0. && ki!=11 && ki!=12)
+            outgoingLight+=vec3(.145,.147,.14)*amber*smoothstep(4.,5.2,vWP.y);
+          // Transoms light the recess and the stones around the doorway.
+          vec2 lintel=(vP.xy-vec2(0.,2.15))*vec2(1.48,1.82);
+          if(ki<=5||ki==12)pool+=.36*exp2(-dot(lintel,lintel))*smoothstep(-6.,-3.,vWP.z);
+          // The garden wall repeats every four metres. Light falls away
+          // from the recessed windows before it reaches the next buttress.
+          vec3 reveal=vec3(mod(vWP.x+2.,4.)-2.,vWP.y-2.1,vWP.z+10.);
+          pool+=.095*exp2(-dot(reveal,reveal));
+`,
+    solid: (tag) => `
+      // The glasshouse has its own material set and receives no garden-wall light.
+      ${tag==='own' ? `
+      if(vWP.z<2.8 && vWP.y>-.05){
+        if(ki<=4||ki==19||ki==20){
+          outgoingLight+=uLocal.x*arF(vWP.x+10.)*vec3(.013,.023,.052)*(.36+.64*max(vUp,0.));
+        }
+      }` : ''}
+      if(ki==15 && uLocal.x>0. && vWP.z<2.8 && vWP.y>0.){
+        float fruit=smoothstep(.03,.24,diffuseColor.r-diffuseColor.g);
+        outgoingLight+=uLocal.x*(diffuseColor.rgb*(vec3(.115,.19,.235)+fruit*vec3(.50,.29,.12))
+          +vec3(.002,.009,.019))*(.68+.54*max(vUp,0.));
+        vec3 cool=mix(vec3(.72,.60,.76),vec3(.38,.54,.88),uLocal.y);
+        outgoingLight*=mix(vec3(1.),cool,uLocal.x*(1.-fruit));
+      }
+      if(ki==9)outgoingLight+=grazing*(.08+diffuseColor.rgb)*.34;
+      if(ki==21||gSnow>.1){
+        // The blue skylight reaches the cavities, the sun passes through exposed edges.
+        outgoingLight+=uSunCol*(.12+grazing*.62)*max(gSnow,.45);
+      }
+`,
+    canopy: `
+      // Ground cover and crown occlusion share the same forest boundary.
+      float wood=arG(vWP.x);
+      if(wood>0. && vWP.y<1.6 && vWP.z<0.){
+        outgoingLight=mix(outgoingLight,outgoingLight*.78/(1.+outgoingLight.g*1.12)+vec3(.016,.039,.014),wood);
+      }
+      if(vWP.z>3.){
+        // Keep the pad and blossom pigments in the same light as the reflected sky.
+        float ice=arW(vWP.x), blue=arN(vWP.x);
+        outgoingLight=base+scatter*thin*.30;
+        if(vWP.y<-.46){
+          outgoingLight=mix(outgoingLight,outgoingLight*vec3(.78,1.2,.82)+vec3(.008,.054,.037),blue);
+          // Sky in the waxy pads. Preserve the flowers and the frozen canal.
+          float blossom=smoothstep(.12,.48,diffuseColor.b-diffuseColor.g);
+          vec3 pad=outgoingLight*vec3(.64,.60,.59)+vec3(.002,.006,.012);
+          vec3 moonPad=vec3(.003,.012,.020)+dot(outgoingLight,vec3(.2,.7,.1))*vec3(.05,.18,.22);
+          outgoingLight=mix(outgoingLight,mix(pad,moonPad,uLocal.y),uLocal.x*(1.-blossom));
+          outgoingLight+=blossom*vec3(.15,.128,.21);
+          outgoingLight=mix(outgoingLight,vec3(.28,.45,.57)+diffuseColor.rgb*.32,ice*.83);
+        }
+      }else{
+        // Keep the painted variation within each tuft. Avoid grazing highlights
+        // on individual leaf cards, whose normals turn abruptly at their seams.
+        float high=smoothstep(.6,5.5,vWP.y);
+        float green=smoothstep(-.013,.028,diffuseColor.g-max(diffuseColor.r*.9,diffuseColor.b));
+        vec3 pigment=diffuseColor.rgb;
+        if(uCool>0.){
+          vec3 cool=(base-totalSpecular)*vec3(.95,1.03,1.08)+pigment*vec3(.03,.07,.095);
+          cool+=vec3(.005,.023,.032)*high*(.65+.35*crown);
+          outgoingLight=mix(outgoingLight,cool,uCool*.55);
+        }
+        if(uLocal.x>0.){
+          // Only the sun-facing tops receive orange. Use broad diffuse
+          // lighting in the hollows, losing red as the moon takes over.
+          float dark=smoothstep(.22,.96,uLocal.y);
+          vec3 light=base-totalSpecular;
+          vec3 shade=light*vec3(.46,.51,.51)+pigment*vec3(.16,.19,.104)+vec3(.010,.009,.017);
+          float sunward=smoothstep(-.25,.84,dot(normal,sv)+.23*leafUp);
+          shade+=vec3(.062,.025,.009)*sunward*sunward*high;
+          vec3 moon=light*vec3(.25,.46,.39)+pigment*vec3(.015,.078,.044)+vec3(.001,.006,.009);
+          moon+=vec3(.004,.012,.022)*crown*high;
+          vec3 twilight=mix(shade,moon,dark);
+          outgoingLight=mix(outgoingLight,twilight,green*uLocal.x);
+          outgoingLight+=uLocal.x*(vec3(.23,.115,.033)*warmSpill(vWP)*(.15+pigment));
+          outgoingLight+=uLocal.x*(1.-green)*pigment*vec3(.21,.12,.19);
+        }
+      }
+`,
+    glass: `
+      if(abs(wp.x)<30. && wp.y>4.){
+        float dome=smoothstep(4.,5.2,wp.y)*uLocal.x*(1.-uBlood);
+        outgoingLight+=dome*vec3(.46,.43,.36);
+        diffuseColor.a+=.22*dome*(1.-diffuseColor.a);
+      }
+      if(uPale>.01){
+        vec2 st=vec2(wp.x+wp.z,wp.y-.2*wp.z);
+        vec4 crystals=texture(uFinish,vec3(st*.23,7.));
+        float rime=smoothstep(.53,1.08,crystals.b+.42*crystals.a+.24*edge)*uPale;
+        outgoingLight=mix(outgoingLight,vec3(.64,.86,1.1),rime*.76);
+        diffuseColor.a+=rime*(1.-diffuseColor.a)*.72;
+      }
+`,
+  }
+};
 
 export const MOODS = {
   flood: ['#3a7f9e', '#7fc6cf', '#f3f4cf', '#fbf7e2', '#ffe9b0', 4.7, '#cfeee6', '#8fae86', 1.0, '#bfded0', 1.02],

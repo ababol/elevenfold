@@ -3,7 +3,7 @@
 const LOOSE = {break: {one: 'barley-fury'}, rollWarn: {one: 'roller-fold'}, roll: {run: 'roller-roll'}, ride: {run: 'roller-roll', g: 0.45}, hopWarn: {one: 'barley-snort'}, dizzy: {one: 'barley-breath', two: 'barley-brake'}, storm: {one: 'whirlwind', two: 'barley-fury'},
   fistWarn: {one: 'barley-roar', g: 0.6}, scytheWarn: {one: 'giant-scythe'}, rainWarn: {one: 'barley-scrape'}, breathWarn: {one: 'giant-breath'}, bowed: {one: 'barley-breath', two: 'barley-snort'}, burst: {one: 'barley-fall', two: 'whirlwind'}};
 // He sounds different in each part of the fight (Arnaud, 2026-12-24): these play on top of his own sounds. [part 1, part 2, part 3]
-const PART = {chargeWarn: ['barley-scrape', 'barley-fury', 'giant-roar'], slamWarn: ['', 'roller-fold', 'giant-breath'], rockWarn: ['', 'barley-scrape', 'giant-scythe'], charge: ['', 'roller-roll', 'whirlwind'], stamp: ['', 'roller-crash', 'giant-fist'], sheaf: ['', '', 'giant-sheaves']};
+const PART = {chargeWarn: ['barley-scrape', 'barley-fury', 'giant-roar'], slamWarn: ['', 'roller-fold', 'giant-breath'], rockWarn: ['', 'barley-scrape', 'giant-scythe'], ploughWarn: ['barley-scrape', '', ''], charge: ['', 'roller-roll', 'whirlwind'], stamp: ['', 'roller-crash', 'giant-fist'], sheaf: ['', '', 'giant-sheaves']};
 const SAYS = {roar: 'barley-roar', chargeWarn: 'barley-snort', slamWarn: 'barley-snort', rockWarn: 'barley-snort', brake: 'barley-brake', kneel: 'barley-kneel', fallen: 'barley-fall'};
 let breath = 0, rush = null, under = null, before = performance.now(); // seconds until his next breath; the sounds of his charge
 export const seeBoss = () => ({eye: boss.phase * 10 + boss.hits, phase: boss.phase, sheaves: [...rocks], reins: boss.reins?.filter(r => r).length || 0});
@@ -17,7 +17,7 @@ export function hearBoss({now, o, at}) {
   }
   if (mine.phase > was.phase) { big('floor-loose'); if (boss.phase === 3) setTimeout(() => state === 'play' && big('giant-roar'), 2600); }
   if (b.mode === 'roam' && (breath -= dt) <= 0) { breath = 3.6 + Math.random() * 0.8; const d = Math.abs(bx - p.x); if (d < 1000) at('barley-breath', p.x + Math.sign(bx - p.x) * 200, 1.8 * (1 - d / 1000)); } // his breath reaches further than other sounds
-  if (b.slammed && !c.slammed) { big('barley-stamp'); part('stamp'); } if (now.waves > o.waves) big('boss-wave', 0.5);
+  if (b.slammed && !c.slammed) { big('barley-stamp'); part('stamp'); } if (now.waves > o.waves) { big('boss-wave', 0.5); if (!stage.on) big('barley-throw', 0.9); }
   for (const r of rocks) if (!was.sheaves.includes(r)) { big('barley-throw', 0.9); part('sheaf'); } if (mine.phase === was.phase) for (const r of was.sheaves) if (!rocks.includes(r)) at('sheaf-land', r.x, 0.8);
   if (b.step !== c.step && !/charge|brake|fallen/.test(b.mode)) big('barley-step', 0.55); if (mine.eye > was.eye) big('barley-eye'); if (mine.reins < was.reins && b.mode !== 'fallen') big('rein-tear', 0.9);
 }

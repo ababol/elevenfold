@@ -7,6 +7,7 @@ import {M, have, figure, still as model} from './models.js';
 import {loadGlb} from './glb.js';
 import {loadLand, LAND} from './world.js';
 import {loadBase, loadToned} from './base.js';
+import {FINE} from './mat.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
 import {file as foeFile} from './foes.js';
 import {arrow} from './arrow.js';
@@ -29,9 +30,81 @@ const CANAL = {deep: ['#a02c3a', '#7e2440', '#2c1030'], sky: ['#cf8f8a', '#d98a6
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, crowd, halo, seen, behindRoad, quality3, mixed} = o;
+  // Both phone and desktop use this pass. Keep separation in the darker
+  // midtones and roll off bright paint and cloth without shifting their hue.
+  // The solar core is already in the scene sample at much higher radiance.
+  const daylight = screen.last.uniforms.canyonDay = {value: 0};
+  const shade = shared.uCanyonDay = {value: 0};
+  const air = shared.uCanyonAir = {value: 0};
+  const copper = screen.last.uniforms.canyonCopper = {value: 0};
+  screen.last.fragmentShader = 'uniform float canyonDay,canyonCopper;\n' + screen.last.fragmentShader
+    .replace('c+=texture2D(b1,v)', 'float disc=smoothstep(2.,3.4,min(c.r,min(c.g,c.b))); c+=texture2D(b1,v)')
+    .replace('c=mix(c,vec3(1.,.97,.88),white);', `
+      float peak=max(c.r,max(c.g,c.b));
+      float extra=max(peak-.815,0.);
+      // Keep the shadow side of the figures distinct against lit windows
+      // as the setting sun warms the rest of the town.
+      float shade07=.21*canyonCopper*(1.-smoothstep(.015,.084,l));
+      c*=1.-canyonDay*(1.-disc)*(shade07+extra*extra/((extra+.09)*max(.815,peak)));
+      // Keep the exposed core brighter than its bloom even at the edges
+      // of the vignette. Only the original hot scene sample qualifies.
+      c=mix(c,mix(vec3(.965,.948,.86),vec3(.99,.39,.075),canyonCopper),canyonDay*smoothstep(.94,1.,disc));
+      c=mix(c,vec3(1.,.97,.88),white);`);
+  const blue = new T.Color('#7396b7'), cloud = new T.Color('#d3c9c8');
+  const slate = new T.Color('#9c9eb6');
+  const ember = new T.Color('#ff7749'), rose = new T.Color('#bf6884');
+  // The rocks stay where they are. The sun lingers in the open sky between them,
+  // passes quicker behind the stone and takes its time above the western rock.
+  const stops = [[0,.003],[.05,.036],[.24,.115],[.33,.334],[.42,.390],[.51,.576],[.62,.615],[.70,.783],[.90,.828],[1,.93]];
+  const crossing = t => { let i = 1; while (i < stops.length - 1 && t > stops[i][0]) i++; return lerp(stops[i-1][1], stops[i][1], clamp01((t - stops[i-1][0]) / (stops[i][0] - stops[i-1][0]))); };
+  // The gate lantern and paper windows are part of the models, separate
+  // from the street lights. Track the built slots, including portal views.
+  const buildings = new Set(), gates = new T.Vector4(), towers = new T.Vector4(), homes = new T.Vector4();
+  shared.uGateLamps = {value: gates};
+  shared.uTowerLights = {value: towers};
+  shared.uHomes = {value: homes};
+  // The merchant's gear stand has a floating backing glow even when the
+  // icon hasn't drawn. Leave the cart lantern and the other wares alone.
+  let gearGlow, childCount = 0;
+  function shadeStand() {
+    if (!gearGlow && scene.children.length !== childCount) {
+      childCount = scene.children.length;
+      const cart = scene.children.find(o => o.children.some(c =>
+        c.isSprite && c.material.color.getHex() === 0xffb65c && c.scale.x === 2.4));
+      const stand = cart?.children.find(c => c.position.x < -1.7 && c.children[0]?.isSprite);
+      gearGlow = stand?.children[0];
+    }
+    // shop.show refreshes the opacity before the level's end callback.
+    if (gearGlow && gearGlow.parent.visible) gearGlow.material.opacity *= 1 - shared.uFine.value;
+  }
+  function paperLights() {
+    let g = 0, t = 0, h = 0;
+    const lit = shared.uFine.value * shared.uLocal.value.x;
+    gates.set(1e4, 1e4, 0, 0);
+    towers.set(1e4, 1e4, 0, 0);
+    homes.setScalar(1e4);
+    for (const s of buildings) {
+      if (!s.m.visible) continue;
+      const x = s.m.position.x;
+      const towerY = s.tower && s.level >= 2 ? (s.level === 2 ? 5.54 : 6.34) * TOWER_SIZE : 0;
+      // The closest wall lines are 39 m apart.
+      if (!lit || Math.abs(x - focus.x) > 32) continue;
+      if (s.gate) {
+        if (s.wall.hp > 0) {
+          gates.setComponent(g, x).setComponent(g + 2, 1.98 * s.m.scale.y);
+          g++;
+        }
+      } else if (s.tower) {
+        if (towerY) {
+          towers.setComponent(t, x - .06).setComponent(t + 2, towerY * s.m.scale.y);
+          t++;
+        }
+      } else homes.setComponent(h++, x);
+    }
+  }
   W.mirror = (r, c) => W.canal.mesh.visible && W.canal.mirror(r, scene, c);
   scene.traverse(q => { if (q.isMesh && /^ledge-/.test(q.parent?.userData.model)) q.material = W.rock; });
-  const showHoops = makeHoops(scene, shared.uTime), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, vane = null;
+  const showHoops = makeHoops(scene, shared.uTime, W.rock), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, vane = null;
   const showGate = prepareGate(M['way-out'], figure, scene, halo, openWay);
   prepareEater = () => {
     golem = eater(); golem.glow = halo('#ffb52e', 3);
@@ -77,17 +150,74 @@ export function createLevel(o) {
     },
     rifts(open) { portals(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(f.axis, now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     // The vane on the hall turns in the wind.
-    dressed(slot, level) { if (slot.kind !== 'hall') return; vane = null; const name = `vane-${level}`; if (!have(name)) return; vane = model(name); vane.position.set(...M[name].pivot); slot.model.add(vane); },
-    end(dt, now, hero) { twin.show(hero.root, over.visible ? over.position.y : 0); },
+    dressed(slot, level) {
+      if (FINE && (slot.gate || slot.tower || slot.kind.startsWith('home-'))) buildings.add(slot);
+      if (slot.kind !== 'hall') return;
+      vane = null; const name = `vane-${level}`; if (!have(name)) return; vane = model(name); vane.position.set(...M[name].pivot); slot.model.add(vane);
+    },
+    end(dt, now, hero) { if (FINE) shadeStand(); twin.show(hero.root, over.visible ? over.position.y : 0); },
     lit(one) { one(golem, 5, 9); },
     glow(add) {
       if (eyeOpen()) add(eyeAt().x, Y(eyeAt().y), 1, '#ffb52e', 1.1); for (const h of hoops) for (const q of [h.lo, h.hi]) if (q.wave > 0) add(q.x, Y(q.y), 0.6, '#7fe6ee', q.wave * 1.4, 7);
     },
     // Both giant hoops in the picture, or both roads.
     view(at, eye, dt, snap) {
+      // Ease the daylight palette out in battle and at twilight.
+      const side = !awake() && !gate ? 1 : 0;
+      eye.canyon = snap ? side : lerp(eye.canyon ?? side, side, 1 - Math.exp(-dt * 1.4));
+      const room = clock.part === 'day' ? smooth(2, .7, clock.light) :
+        clock.part === 'dusk' ? 1 - smooth(2, TUNE.dusk, clock.t) : 0;
+      // Closing a rift can skip dusk. Let the colour settle over the
+      // turn to red even when the clock switches straight to night.
+      const previous = eye.room07 ?? room;
+      eye.room07 = snap ? room : previous + Math.max(-dt * .32, Math.min(dt * .5, room - previous));
+      daylight.value = eye.room07 * smooth(0, 1, eye.canyon);
+      W.ridges(0);
+      // The clock can skip forward. Follow the moving sun's easing instead
+      // of changing the sky colour on the first frame of a time skip.
+      const hour = clock.part === 'day' ? clock.t / TUNE.day : 1;
+      eye.hour07 = snap ? hour : lerp(eye.hour07 ?? hour, hour, 1 - Math.exp(-dt * .9));
+      copper.value = daylight.value * smooth(.81, .95, eye.hour07);
+      // The street needs less shade at first light. As the sun sets,
+      // lose the cool bounce on the wall before the copper rim takes over.
+      const dawn = 1 - smooth(.055, .185, eye.hour07);
+      shade.value = copper.value;
+      air.value = 0;
+      // Raise the view at the high ledge without shrinking the people.
+      const ledge = daylight.value * (1 - smooth(8, 29, Math.abs(at.cx - 167.5))) * (1 - eye.close);
+      at.cy += 1.8 * ledge;
+      at.high += .18 * ledge;
       const act = boss.act && boss.mode !== 'fallen' && Math.abs(boss.cx - p.x) < 460 ? boss.act : 0, ease = snap ? 1 : 1 - Math.exp(-dt * 1.4); eye.two = lerp(eye.two ?? 0, act === 2 ? 1 : 0, ease); eye.twin = lerp(eye.twin ?? 0, act === 3 ? 1 : 0, ease);
       if (boss.mode === 'fallen') eye.twin = 1 - smooth(.12,.68,fallProgress(boss));
       return {cx: at.cx, cy: at.cy + eye.twin * 2.4, high: at.high * (1 - eye.twin), dist: lerp(lerp(at.dist, 31, eye.two), 40.5, eye.twin)};
+    },
+    hour(n) {
+      const day = daylight.value;
+      W.rim.value.set(0, 0, 0, 0);
+      if (!day) return;
+      const sky = o.sky3.u, late = copper.value;
+      sky.mid.value.lerp(blue, late * .86).lerp(rose, late * .65);
+      sky.low.value.lerp(slate, late * .58).lerp(ember, late * .88);
+      sky.cloud.value.lerp(cloud, late * .73).lerp(ember, late * .84);
+      n.fog.lerp(slate, late * .64).lerp(rose, late * .46);
+      // Copper light belongs to the sky and sandstone, leaving the cast
+      // under the original direct and ambient light.
+      sky.daySunColor.value.y *= 1 - late * .39;
+      sky.daySunColor.value.z *= 1 - late * .71;
+      const sun = sky.daySun.value;
+      if (sun.z > 0) {
+        const span = .89 * Math.tan(17 * Math.PI / 180) * Math.min(2.4, camera.aspect);
+        const t = clamp01(.5 - .5 * sun.x / span);
+        sun.x = lerp(sun.x, span * (1 - 2 * crossing(t)), day * sun.z);
+        sun.y += day * sun.z * (.022 * late + .008 + .013 * Math.cos(Math.PI * t) * (1 - t));
+        W.rim.value.set(sun.x, sun.y, day * sun.z, late * sun.z);
+      }
+      // The player reads the hour from the sun. Shade the cloud behind it
+      // and keep the halo small, so that the pale disc has a clear edge.
+      sky.daySunGlow.value.x += .50 * late + .09 * (day - late);
+      sky.daySunGlow.value.y += .08 * (day - late);
+      sky.daySunGlow.value.z += .07 * (day - late);
+      sky.daySunGlow.value.w += .55 * (day - late);
     },
     // Up the ramp: a last look over the canyon from above.
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
@@ -95,7 +225,10 @@ export function createLevel(o) {
       const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(o.sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from))); W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog);
       const m = {}; for (const k of KEYS) m[k] = weigh(k, focus.x); mood(m, focus.x); scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], m[k]), OPEN[0]); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], m[k]), OPEN[1]); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
     },
-    lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
+    lamps(all) {
+      if (FINE) paperLights();
+      W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9})));
+    },
     water(dt) { W.wet(dt, focus.x); },
     sharp(level) { W.canal.setQuality(['high', 'medium', 'medium', 'low'][level]); },
     get golem() { return golem; }, twin,

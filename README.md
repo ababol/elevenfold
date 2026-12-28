@@ -81,10 +81,10 @@ What `view/level.js` may export for the picture: `FAR_LAND` (phones: metres behi
 
 By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight stays as it was, dusk, night, the red moon and the moody places of a level get their own light, sky and surfaces.
 
-- A level switches it on with `export const FINE = true` in its `view/areas.js`, next to `EVENING` (the colours of its moody places) and `gardenMix(x)` (0 to 1: how much of the look a place has by day). A level without it draws exactly as before, with the same programs.
-- `shared.uFine` is how much of it there is now: 0 by day and all through the boss fight, 1 at night and in the moody places, softly in between. At 0 the old picture comes out, point for point. `uEmber` is dusk, `uFrost` snow, `uGarden` the night garden, `uBlood` the red moon.
-- Its pictures are in `tex/evening.png`: three skies and the finish of the surfaces in one file, because a private page holds 512 files.
-- The surfaces are in `mat.js` and `ink.js`, the light and sky in `sky.js`, the last touch in `screen.js`, the flags in `recruit-banners.js` (as dark as before, with folds that move very slightly: Arnaud's words).
+- A level switches it on with `export const NEW_LIGHT = true` in its `view/areas.js` (`false`: the level is drawn as before) and says there with `export const FINE = {...}` how much of the look each hour, place and boss phase has, its sky, air, lamps, leaves, water, flags and red moon, and short pieces of its own GLSL. Everything has a default; `levels/03/view/areas.js` and `levels/01/view/areas.js` are examples. A level without it draws exactly as before, with the same programs.
+- `shared.uFine` is how much of it there is now: 0 in plain daylight, 1 where the look is whole, softly in between. At 0 the old picture comes out, point for point. `uEmber` is dusk, `uPale` pale ground such as snow, `uCool` a cool fill as in the night garden of level 1, `uBlood` the red moon, `uLocal` and `uPools` the lamps.
+- The surfaces are in `mat.js` and `ink.js`, the light and sky in `sky.js`, the last touch in `screen.js`, the flags in `recruit-banners.js` (as dark as before, with folds that move very slightly: Arnaud's words). What only one level needs stands in that level.
+- The pictures the look needs (finish, park, sky, sunset, night) are one file, `tex/night.png` in the level: the night picture, which the title of level 1 shows too, carries the other four in a chunk of its own. Levels without the look don't download it.
 - Phones leave it out when the programs are built, until a real iPhone shows that it has the time. `?look=new` in the address switches it on there; `?speed&look=new` times it.
 
 ## The way out
@@ -224,7 +224,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/casual.js build/NN` | a beginner on a phone who only does what the elf's phone hint says (`touch` in core/elf/boss-hints.js: where to stand, when to jump) wins every part of the boss fight; Sella shoots by herself |
 | `node tests/change.js build/NN out only=2` | how the boss changes into its next part: a strip of pictures, and every moment when the picture jumps |
 | `node tests/back.js build/11 out part=1` | how the White Archer's own arrow comes back and stuns her: a strip of pictures |
-| `node tests/wind.js build/10 out` | the griffin's wind attack: a strip of pictures |
+| `node tests/wind.js build/10 out` | what a boss sends along the ground as an attack of its own (levels 02, 10, 11): a strip of pictures |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |

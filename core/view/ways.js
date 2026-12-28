@@ -1,7 +1,7 @@
 // The city's travel portals (rules/ways.js). PICKED is Astra's design in use; a plain arch stands in while it loads, or if it can't (models/NAME.glb and ./gates/NAME.js: clips, pose, light, makeLight), and it takes the arch's place by itself.
 import * as T from 'three';
 import {Build, X, box, cut, cyl, ring, ball, clamp01} from './kit.js';
-import {KINDS} from './mat.js';
+import {KINDS, shared} from './mat.js';
 import {mats, M, load, figure} from './models.js';
 import {flat} from './flat.js';
 const PICKED = 'gate-a'; /* The Glasshouse Door: picked by Arnaud, 2026-12-25 */ let NAME = new URLSearchParams(location.search).get('gate') || PICKED; // ?gate=gate-b shows another one, for tests
@@ -34,7 +34,10 @@ export function createWays(scene, {uTime}) {
   let own = null, asked = null; const gates = new Map(); // where it stands -> portal
   window.useGate = name => { for (const g of gates.values()) scene.remove(g.f.root); gates.clear(); NAME = name; own = null; asked = null; }; // tests
   const get = async () => { try { const mod = await import(`./gates/${NAME}.js`); await load([NAME]); own = mod; } catch (err) { console.warn('No model for the travel portal', err); } };
-  const built = x => { const f = flat(figure(NAME), M[NAME].solid), light = own.makeLight(T); light.look?.(pictures.get(x) || null); f.root.add(light.group); scene.add(f.root); return {f, light, clip: '', t: 0, rest: Object.fromEntries(f.joints.map(j => [j.name, {at: [...j.at]}]))}; };
+  const built = x => { const f = flat(figure(NAME), M[NAME].solid), light = own.makeLight(T, shared);
+    // The gate uses joints like a character, but its glass already has its own light.
+    if (shared.uCanal) for (const o of f.meshes) o.material.userData.originalLight = true;
+    light.look?.(pictures.get(x) || null); f.root.add(light.group); scene.add(f.root); return {f, light, clip: '', t: 0, rest: Object.fromEntries(f.joints.map(j => [j.name, {at: [...j.at]}]))}; };
   function move(g, x, dt, still) {
     const C = own.clips, leaving = x === way.x && way.gone > 0, young = x === way.x ? way.moved : way.age, want = !wayOpen() && young > 1.2 || leaving ? 'off' : young < C.wake.time ? 'wake' : trip && (trip.mode === 'go' ? x === trip.from : x === trip.to) ? trip.mode === 'go' ? 'open' : 'travel' : 'idle';
     g.t += dt; if (g.clip !== want && !(g.clip === 'travel' && want === 'idle' && g.t < C.travel.time)) { g.clip = want; g.t = want === 'wake' ? young : 0; }
@@ -46,6 +49,12 @@ export function createWays(scene, {uTime}) {
   return {high: HIGH, ready, prepare, hide, figure: x => { const g = gates.get(x); return g?.f.root.visible ? g.f : null; }, colour: () => own?.light || '#ffd98a', lit(camera, renderer, hour, at) { for (const g of gates.values()) if (g.f.root.visible) g.f.lit(camera, renderer, at.copy(g.f.root.position).setY(2.2), hour, 3); },
     look(x, texture) { pictures.set(x, texture); const g = gates.get(x); if (g) g.light.look?.(texture); },
     show(list, still, dt) {
+      if (shared.uDoors) {
+        const doors = shared.uDoors.value;
+        if (list) doors.set(X(WAY.home), X(way.x), clamp01(way.age),
+          clamp01(way.moved) * (1 - clamp01(way.gone / WAY.moves)));
+        else doors.set(1e4, 1e4, 0, 0);
+      }
       ready(); hide(); if (!list) return;
       for (const x of list) {
         if (own) { let g = gates.get(x); if (!g) gates.set(x, g = built(x)); g.f.root.visible = true; move(g, x, dt, still); continue; }

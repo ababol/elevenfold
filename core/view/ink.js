@@ -6,7 +6,8 @@
      look.level = LEVELS.outlined;       // or any {line, tone, rim}
      look.update(camera, renderer, height)   // each picture, before drawing; height = hers in metres
    Nothing is painted into her textures: at level 0 the materials draw exactly as before. */
-import {FINE,shared} from './mat.js';
+import {FINE,shared,style,scalar} from './mat.js';
+import {M} from './models.js';
 import * as T from 'three';
 export const INK = 0x14262b, ACCENT = 0xff5a3c; // same outline and orange as the arrows
 export const LEVELS = {real: {line: 0, tone: 0, rim: 0}, outlined: {line: 1, tone: .45, rim: .7}, bold: {line: 1.35, tone: 1, rim: 1}}; // sella.js has the levels of this page
@@ -15,8 +16,49 @@ const HAIR_COPIES = 6, ONE_IN = 3; // the ink behind the hair: every third stran
 /* geometry.userData.strand = index numbers per ribbon */
 const thin = g => { const n = g.userData.strand; if (!n) return g.index; const a = g.index.array, out = new Uint32Array(Math.ceil(a.length / n / ONE_IN) * n); let k = 0; for (let i = 0; i + n <= a.length; i += n * ONE_IN) { out.set(a.subarray(i, i + n), k); k += n; } return new T.BufferAttribute(out.subarray(0, k), 1); };
 const ASIS = {value: new T.Vector2(1, 0)}; // behind: see behindBy in view.js
+// A numeric figures setting was tuned for the old wrap, which props still use.
+// Damp its gain for characters unless the level supplies a separate exposure.
+const ambient = style.environment ?? .75, figures = style.figures ?? 1;
+const propGain = figures.props ?? figures;
+const actorGain = figures.actors ?? 1 + (propGain - 1) * Math.max(.25, .95 - ambient * 1.8);
+// flat() also dresses the Eye, gate, chests and scenery in a material named 'foe'.
+// Identify the moving cast once, before the geometry can switch detail levels.
+const bodies = new Set([
+  'elite', 'bull', 'calf', 'ox', 'barley', 'roller', 'giant', 'whisker', 'lantern-moon', 'living-ink',
+  'hand', 'arm', 'tide-coat', 'iron-bloom', 'griffin-paper', 'claw-through', 'beak-through'
+]);
+function character(root) {
+  if ('friend' in root.userData) return true; // newPerson, including Sella
+  const mesh = root.getObjectByProperty('isSkinnedMesh', true);
+  if (!mesh || mesh.material.name !== 'foe') return false;
+  for (const name in M) {
+    if (!bodies.has(name) && !/^(foe-|boss\b|rider-|hydra\b|kraken-|w5-(hunter|flower|pillar-arm|petal-arm)|dragon-|wyrm-|eclipse-)/.test(name)) continue;
+    const model = M[name];
+    if (model[mesh.name]?.includes(mesh.geometry)) return true;
+    // The catfish bends its own copy of the mesh.
+    if (name === 'whisker' && model.joints.length === mesh.skeleton.bones.length &&
+        model.joints.every((j, i) => j.name === mesh.skeleton.bones[i].name)) return true;
+  }
+  return false;
+}
+// Pale things that stand in the evening among the lamps. They take the light of
+// the place and shade away from it; only the Eye's own lens keeps shining.
+const PALE = {eye: /^eye-/, catapult: /^cata-/};
+function pale(root) {
+  const mesh = root.getObjectByProperty('isSkinnedMesh', true);
+  if (mesh) for (const kind in PALE) for (const name in M)
+    if (PALE[kind].test(name) && M[name][mesh.name]?.includes(mesh.geometry)) return kind;
+  return '';
+}
+const hush = {
+  // The lens looks along x: the barrel behind it lies in the shade.
+  eye: 'float towards=smoothstep(-.95,.95,vP.x);',
+  catapult: 'float towards=.62;'
+};
 export class Look {
   constructor(root, {level = LEVELS.outlined} = {}) {
+    this.character = FINE && character(root);
+    this.pale = FINE && !this.character ? pale(root) : '';
     this.level = level; this.U = {uLine: {value: 0}, uPix: {value: 0}, uTone: {value: 0}, uRim: {value: 0}, uKey: {value: new T.Vector3(.4, .7, .5)}, uSunLum: {value: 3}, uRimC: {value: new T.Color(1, 1, 1)}, uFill: {value: 0}, uSoft: {value: .1}, uInk: {value: new T.Color(INK)}}; this.hulls = []; this.done = new Set();
     const list = []; root.traverse(o => { if (o.isMesh && o.visible && !o.userData.noInk && !o.material.transparent) list.push(o); }); for (const o of list) this.add(o, o.userData.ink);
   }
@@ -42,8 +84,15 @@ export class Look {
   /** cleaner light: two soft steps of light and shade, and a bright edge on the side of the sun */
   light(mat, amount) {
     if (!mat.isMeshStandardMaterial) return; const before = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat), U = this.U;
-    mat.customProgramCacheKey = () => (key ? key() : '') + (this.finish ? 'moon' : 'look') + amount + (mat.name === 'face'); mat.onBeforeCompile = (s, r) => { before?.call(mat, s, r); Object.assign(s.uniforms, U); if (this.finish) return this.finish(s, mat, amount);
-      if(FINE){
+    // Some boss materials replace the cache key later (e.g. paper.js also draws lamps).
+    if (this.character && mat.name === 'foe') mat.defines = {...mat.defines, INK_CHARACTER: 1};
+    mat.customProgramCacheKey = () => (key ? key() : '') + (this.finish ? 'moon' : shared.uCanal && mat.userData.originalLight ? 'original' : this.character ? 'character' : 'look' + this.pale) + amount + (mat.name === 'face'); mat.onBeforeCompile = (s, r) => { before?.call(mat, s, r); Object.assign(s.uniforms, U); if (this.finish) return this.finish(s, mat, amount);
+      const original = shared.uCanal && mat.userData.originalLight, actor = this.character, fine = FINE && !original && !actor;
+      if (actor) {
+        Object.assign(s.uniforms, {uFine:shared.uFine, uBlood:shared.uBlood, uPale:shared.uPale, uCool:shared.uCool, uEmber:shared.uEmber});
+        s.fragmentShader='uniform float uFine,uBlood,uPale,uCool,uEmber;\n'+s.fragmentShader;
+      }
+      if(fine){
         s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if(uFine>0.){
           // Broad highlights only. The colour and the normals belong to the model.
@@ -54,17 +103,17 @@ export class Look {
           metalnessFactor=mix(metalnessFactor,trim,uFine);
           roughnessFactor=mix(roughnessFactor,mix(mix(roughnessFactor,.56,hide),.32,trim),uFine);`}
         }`);
-        Object.assign(s.uniforms,{uFine:shared.uFine,uBlood:shared.uBlood,uEmber:shared.uEmber,uGarden:shared.uGarden,uFrost:shared.uFrost,uLocal:shared.uLocal});
-        s.fragmentShader='uniform float uFine,uBlood,uEmber,uGarden,uFrost; uniform vec2 uLocal;\n'+s.fragmentShader;
+        Object.assign(s.uniforms,{uFine:shared.uFine,uBlood:shared.uBlood,uEmber:shared.uEmber,uCool:shared.uCool,uPale:shared.uPale,uLocal:shared.uLocal,uHush:shared.uHush});
+        s.fragmentShader='uniform float uFine,uBlood,uEmber,uCool,uPale,uHush; uniform vec2 uLocal;\n'+s.fragmentShader;
       }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTone, uRim, uSunLum, uFill, uSoft; uniform vec3 uKey, uRimC;').replace('#include <opaque_fragment>', `{ vec3 W = vec3(.2126, .7152, .0722), A = max(diffuseColor.rgb, vec3(.002)) * RECIPROCAL_PI; float t = uTone * ${amount.toFixed(2)};
-      ${FINE ? 't*=1.-.62*uFine;' : ''}// what falls on her, in two clear steps: shade, light, and a little highlight. Its colour stays that of the sun, the moon or the lamp
+      ${fine ? 't*=1.-.62*uFine;' : ''}// what falls on her, in two clear steps: shade, light, and a little highlight. Its colour stays that of the sun, the moon or the lamp
       vec3 D = reflectedLight.directDiffuse / A; float m = dot(D, W), x = m / uSunLum, q = uSunLum * (.70 * smoothstep(.24 - uSoft, .24 + uSoft, x) + .24 * smoothstep(.74 - uSoft, .74 + uSoft, x));
       vec3 sky3 = reflectedLight.indirectDiffuse / A, flat3 = A * (D / max(m, 1e-4) * q + mix(sky3, vec3(dot(sky3, W)), .25)); float g = dot(flat3, W); flat3 = max(vec3(0.), mix(vec3(g), flat3, 1.14)); outgoingLight = mix(outgoingLight, flat3 + totalSpecular * .3 + totalEmissiveRadiance, t);
-      ${FINE ? `vec3 source=outgoingLight;
+      ${fine ? `vec3 source=outgoingLight;
       if(uFine<1.){
       ` : ''}outgoingLight += diffuseColor.rgb * uFill; // as the townspeople have it, so her face is never black
-      vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.40, .72, edge) * uRim * ${(.5 * amount).toFixed(3)}; outgoingLight = max(outgoingLight, 0.); /* at an edge a colour can come out below nothing, and the next line would turn that into a white dot */ float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1., (most < .86 ? most : .86 + .17 * (1. - exp(-(most - .86) / .17))) / max(most, 1e-3));${FINE ? `
+      vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.40, .72, edge) * uRim * ${(.5 * amount).toFixed(3)}; outgoingLight = max(outgoingLight, 0.); /* at an edge a colour can come out below nothing, and the next line would turn that into a white dot */ float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); outgoingLight *= min(1., (most < .86 ? most : .86 + .17 * (1. - exp(-(most - .86) / .17))) / max(most, 1e-3));${fine ? `
       }
       if(uFine>0.){
       vec3 base=outgoingLight;
@@ -76,11 +125,11 @@ export class Look {
       // A warm diffuse wrap softens the cheek in a backlit pose.
       outgoingLight=outgoingLight*.86+diffuseColor.rgb*vec3(.385,.259,.175);`:''}
       outgoingLight+=vec3(.76,.19,.04)*uEmber*sheen; vec3 V = normalize(vViewPosition); float edge = pow(max(0., 1. - abs(dot(normal, V))), 2.6) * smoothstep(-.15, .5, dot(normal, uKey)); outgoingLight += (vec3(${mat.name === 'face' ? '0.' : '.10'}) + diffuseColor.rgb) * uRimC * smoothstep(.02, .94, edge) * uRim * ${(.5 * amount).toFixed(3)}; // Preserve dark dyed folds against sunlit walls. Give light cloth
-      // and faces the stronger sky fill they had in the original garden.
+      // and faces the stronger sky fill they had in the original light.
       float keyValue=dot(outgoingLight,W);
       // Keep folds legible against bright snow without darkening skin or metal highlights.
-      ${mat.name==='face'?'':'outgoingLight*=1.-.35*uFrost*(1.-smoothstep(.14,.86,keyValue));'}
-      outgoingLight+=(outgoingLight*(uGarden*.51+uLocal.x*.355))*(smoothstep(.035,.30,keyValue)-.29);
+      ${mat.name==='face'?'':'outgoingLight*=1.-.35*uPale*(1.-smoothstep(.14,.86,keyValue));'}
+      outgoingLight+=(outgoingLight*(uCool*.51+uLocal.x*.355))*(smoothstep(.035,.30,keyValue)-.29);
       outgoingLight=max(vec3(0.),mix(vec3(dot(outgoingLight,W)),outgoingLight,1.+.30*uLocal.x));
       ${mat.name==='foe'?`
       // Keep dark hides distinct from the copper trees behind them.
@@ -91,8 +140,54 @@ export class Look {
       }`:''}
       float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
       if(peak>1.1)outgoingLight*=(1.1+.35*(1.-exp(-(peak-1.1)/.35)))/peak;
-      outgoingLight=mix(base,outgoingLight,uFine);
-      }` : ''} /* never so bright that the glow of the level washes out her eyes */ }\n#include <opaque_fragment>`); }; mat.needsUpdate = true;
+      outgoingLight=mix(base,outgoingLight*${scalar(propGain)},uFine);
+      }
+      ${this.pale ? `if(uHush>0.){
+        ${hush[this.pale]}
+        vec3 place=reflectedLight.indirectDiffuse/A;
+        vec3 tint=clamp(place/max(dot(place,W),.001),.6,1.5);
+        float paint=smoothstep(.20,.50,dot(diffuseColor.rgb,W));
+        float round=.5+.5*dot(normal,uKey);
+        float level=mix(${this.pale==='eye' ? `.88,${scalar(.29*(style.hush ?? 1))}` : `1.,${scalar(.60*(style.catapult ?? 1))}`},paint)*(.60+.62*round)*mix(.80,1.16,towards);
+        outgoingLight=mix(outgoingLight,outgoingLight*mix(vec3(1.),tint,.16+.2*uBlood)*level,uHush);
+        ${this.pale==='eye' ? `// Its gold falls softly on the shell just below the lens, never on the hood or the barrel.
+        float off=max(0.,length(vP.yz-vec2(1.58,0.))-.52);
+        outgoingLight+=uHush*diffuseColor.rgb*vec3(.17,.095,.03)*exp2(-40.*off*off)*smoothstep(.12,.62,vP.x)*(1.-smoothstep(1.10,1.50,vP.y));` : ''}
+      }` : ''}` : actor ? `
+      // Use the ordinary key, shadow steps, face fill and sun-facing rim above.
+      // Only give the film curve a little room in the folds, without lifting the whites.
+      if(uFine>0.){
+        float lightness=dot(outgoingLight,W);
+        float shade=1.-smoothstep(.045,.34,lightness);
+        vec3 lit=outgoingLight*(1.+.14*shade)*mix(vec3(1.),vec3(1.19,1.08,1.115),uBlood);
+        // Restore a little of the moon's colour in the red shade.
+        lit=max(vec3(0.),mix(vec3(dot(lit,W)),lit,1.+.085*uBlood*shade));
+        // Keep the key's modelling as the sky reflection fades at dusk.
+        float dusk=uEmber*${scalar(Math.max(0,1-ambient/.55))};
+        lit*=1.+dusk*vec3(.25,.36,.48);
+        lit*=1.+uCool*vec3(.31,.38,.16)-uCool*.054*shade-.17*uPale;
+        // Allow for the film shoulder on pale hair and hides.
+        float moon=1.-smoothstep(0.,.6,uBlood);
+        lit*=1.+moon*${mat.name==='foe'? '(-.12*smoothstep(.08,.30,lightness))' : '(.095*shade-.055*smoothstep(.34,.62,lightness))'};
+        outgoingLight=mix(outgoingLight,lit*${scalar(actorGain)},uFine);
+      }` : ''} /* never so bright that the glow of the level washes out her eyes */ }\n#include <opaque_fragment>`);
+      // After sunset the lens is warm gold, lightest round the pupil.
+      if (this.pale==='eye') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb * 1.65',
+        'diffuseColor.rgb * mix(vec3(1.65), mix(vec3(1.72,1.50,1.36),vec3(1.52,1.10,.62),smoothstep(.30,.56,length(vP.yz-vec2(1.58,0.)))), uHush)');
+      if (original) {
+        // The travel gate: its cream frame stays readable, a step below the lamps.
+        s.uniforms.uHush=shared.uHush;
+        s.fragmentShader='uniform float uHush;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+          `outgoingLight*=1.-uHush*${scalar(style.frame ?? .22)}*smoothstep(.20,.50,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));
+          #include <opaque_fragment>`);
+      }
+      if (shared.uCanal) {
+        Object.assign(s.uniforms, {uCanal:shared.uCanal,uFine:shared.uFine});
+        s.fragmentShader = 'uniform bool uCanal;'+(original?'uniform float uFine;':'')+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+          `#include <opaque_fragment>
+          if(uFine>0. && !uCanal) gl_FragColor.a=${original?'-1.':'.5'};`);
+      }
+    }; mat.needsUpdate = true;
   }
   /** how strong it is depends on her size on the screen: full from the game's distance, softer in a close-up */
   update(cam, renderer, height = 1.75, at = null, light = null) {

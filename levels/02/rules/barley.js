@@ -113,10 +113,13 @@ function rise(t) { freeReins(); boss.mode = 'roar'; boss.t = t; boss.kneel = 0; 
 function throwRock(i) { // sheaves torn from the field, three in a row
   const x = boss.x + boss.face * 90, y = boss.y - 110, goal = clamp(p.x + (i - 1) * 62, LEFT, WORLD.max), t = 1.1; rocks.push({x, y, goal, sheaf: true, vx: (goal - x) / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); tone(200, 90, 0.12, 'triangle', 0.09);
 }
-function slam() { const x = boss.x + boss.face * 46; boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 9; tone(90, 30, 0.4, 'sawtooth', 0.14); for (const d of [-1, 1]) waves.push({x: x + d * 16, from: x, d}); burst(x, 308, ['#fff7cc', '#e4b575', '#fff'], 24, 170); }
+function slam() { const x = boss.x + boss.face * 46; boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 9; tone(90, 30, 0.4, 'sawtooth', 0.14); burst(x, 308, ['#fff7cc', '#e4b575', '#fff'], 24, 170); }
+// The wave is an attack of its own (Arnaud, 2026-12-28: never a wave right behind a blow): he ploughs his horns through the straw and throws a wave of it, only the way he looks.
+const CHAFF = {start: 104, reach: 460, tall: 16};
+function throwChaff() { const b = boss, x = b.x + b.face * CHAFF.start; b.tossed = 0.3; waves.push({x, from: b.x, d: b.face, own: true, chaff: true, tall: CHAFF.tall, reach: CHAFF.reach}); if (!calm) shake = 4; burst(x, 304, ['#fff7cc', '#e4b575', '#c9943f'], 18, 170); }
 const chargeEnd = goal => { const b = boss, wall = wallBefore(b.x); return clamp(b.face > 0 ? Math.min(goal, b.x + 540) : Math.max(goal, b.x - 540), (wall ? wall.x : 40) + 100, BOSS_HOME) + b.face * BARLEY.reach[1]; }; // how far his horns come
 stepBoss = function (dt) {
-  const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt);
+  const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.tossed = Math.max(0, (b.tossed || 0) - dt);
   if (stage.on || b.phase > 1 && awake()) return stepThreshing(dt);
   if (b.mode === 'roam') {
     if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode !== 'roam') return; if ((b.t -= dt) > 0) return;
@@ -145,6 +148,7 @@ stepBoss = function (dt) {
     if (!p.on?.boss) { b.face = Math.sign(gap) || b.face; if (Math.abs(gap) > 210) { const v = Math.sign(gap) * T.chase[Math.min(1, b.phase - 1)] * 1.5 * dt; b.x = clamp(b.x + v, stopAt, BOSS_HOME); } }
     if (b.t <= 0) { b.turn++; const under = Math.abs(gap) < 90 && p.y > b.y - 100;
       if (under && b.turn % 2) { b.mode = 'slamWarn'; b.t = T.slamWarn * 0.75; } else if (b.phase > 1 && b.turn % 3 === 0 && Math.abs(gap) > 120) { b.mode = 'rockWarn'; b.t = T.rockWarn; b.thrown = 0; }
+      else if (b.phase === 1 && b.turn % 3 === 0 && Math.abs(gap) > 130) { b.mode = 'ploughWarn'; b.t = T.ploughWarn; }
       else { if (b.phase === 3 && wall && b.turn % 2 === 0) b.face = -1; b.mode = 'chargeWarn'; b.t = T.lower[b.phase - 1]; } }
   }
   else if (b.mode === 'chargeWarn') { b.x -= b.face * 14 * dt; if (b.t <= 0) { b.mode = 'charge'; b.t = b.phase === 3 && b.face < 0 ? 4 : 1.9; b.struck = false; b.goal = b.x + gap + b.face * 330; b.path = chargeEnd(b.goal); tone(90, 190, 0.5, 'sawtooth', 0.1); } }
@@ -156,6 +160,7 @@ stepBoss = function (dt) {
     if (end || b.t <= 0 || (b.goal - b.x) * b.face < 0 && b.phase < 3) { if (end && b.face < 0 && b.phase === 3) { if (wall) hurtWall(wall, Math.ceil(wall.max * T.wallShare)); else hurtHall(Math.ceil(town.hall.max * T.wallShare)); if (!calm) shake = 10; } b.mode = 'brake'; b.t = 0.7; if (state !== 'play') return; }
   }
   else if (b.mode === 'brake') { b.v = toward(b.v, 0, 700 * dt); b.x = clamp(b.x + b.face * b.v * dt, stopAt - 4, BOSS_HOME); if (b.t <= 0) { b.v = 0; b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } }
+  else if (b.mode === 'ploughWarn') { if (b.t <= 0) { throwChaff(); b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.4; } } // the wave has gone by before he begins anything else
   else if (b.mode === 'rockWarn') { if (b.t <= 0) { throwRock(b.thrown++); b.t = 0.35; if (b.thrown === 3) { b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } } }
   else if (b.t <= 0) { slam(); b.mode = 'idle'; b.t = T.gap[b.phase - 1]; const x = b.x + b.face * 46; each(() => { if (Math.abs(p.x - x) < 34 && p.y > b.y - 40) hurtPlayer(x); }); }
   const moved = b.x - from; b.step += Math.abs(moved); if (p.on?.boss) p.x += moved;

@@ -1,6 +1,6 @@
 // The sounds of the White Archer: each attack of each of her three shapes has its own (Arnaud, 2026-12-24). core/sound.js calls seeBoss for every picture and gives this file what was there now and one picture before.
 const SHAPES = { // what is heard as each movement begins
-  archer: {roar: 'archer-wake', draw: 'archer-draw', shot: 'archer-shot', gallopWarn: 'archer-gallop-warn', gallop: 'archer-gallop', stompWarn: 'archer-stomp-warn', slam: 'archer-stomp'},
+  archer: {roar: 'archer-wake', draw: 'archer-draw', shot: 'archer-shot', gallopWarn: 'archer-gallop-warn', gallop: 'archer-gallop', stompWarn: 'archer-stomp-warn', slam: 'archer-stomp', sweepWarn: 'archer-stomp-warn', sweep: 'stag-rake'},
   stag: {ram: 'stag-ram', rise: 'stag-rise', tineWarn: 'stag-tine-warn', shot: 'stag-tine', rakeWarn: 'stag-rake-warn', rake: 'stag-rake', bellWarn: 'stag-bell', leapWarn: 'stag-leap-warn', leap: 'stag-leap', slam: 'stag-land', burst: 'stag-burst'},
   bow: {grow: 'bow-grow', bigDraw: 'garden-draw', shot: 'garden-shot', pluckWarn: 'bow-pluck-warn', shakeWarn: 'bow-shake-warn', shake: 'bow-shake', roar: 'archer-call-3', gallopWarn: 'archer-gallop-warn3', gallop: 'archer-gallop-3'},
 }, ALL = {open: 'archer-open', kneel: 'archer-kneel', fallen: 'archer-kneel'};
