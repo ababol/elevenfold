@@ -33,7 +33,7 @@ const HELPS = [ // these change the game you are in
   {id: 'dusk', name: 'Evening now', act: () => { if (clock.part === 'day') clock.t = TUNE.day; }},
   ...[['a', 'The Lighthouse'], ['d', 'The Little Moon'], ['b', 'The Stone Bird'], ['c', 'The Iris']].map(([key, name]) => ({id: 'eye-' + key, name: 'Eye: ' + name, act: () => window.useEye?.(key)})), // Astra's four designs, view/eye.js
   {id: 'dawn', name: 'Next morning', act: () => { mobs = mobs.filter(m => !m.wave && !m.raid); clock.due = null; dawn(); }},
-  ...(LEVEL.number > 1 ? [{id: 'came', name: 'Begin with an army from the floor before', act: () => { if (team) return; came = {level: LEVEL.number - 1, day: (LEVEL.number - 1) * 8 + 1, rider: 2, knight: 9, kip: 9}; reset(); }}] : []), // as after 8 days in each of them (march.js)
+  ...(placeOf() > 1 ? [{id: 'came', name: 'Begin with an army from the floor before', act: () => { if (team) return; came = {level: placeOf() - 1, day: (placeOf() - 1) * 8 + 1, rider: 2, knight: 9, kip: 9}; reset(); }}] : []), // as after 8 days in each of them (march.js)
 ];
 function devTroop(kind, n) { for (let i = 0; i < n; i++) { recruit(SHOPS.find(o => o.kind === kind), i % 8); units.at(-1).x = -40; } }
 function devTown(T) {

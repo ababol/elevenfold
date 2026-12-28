@@ -6,7 +6,11 @@
 //   {do: 'score', key, journey, name, kills, device, version, made} -> {id, counted, why}: device is 'desktop', 'mobile' or 'tablet', version such as '0.1', made its commit; anything else is kept as unknown
 //   {do: 'board'}                            -> {rows}: fewest deaths, then fewest days, then the fastest time (Arnaud, 2026-12-26); the best of every version of the game
 import {createHash} from 'node:crypto';
-const LEVELS = 12, BIG = 300000, NEW_A_DAY = 60, SAVES_A_DAY = 20000, TOP = 200, MAILS = {player: 5, who: 10, address: 3, all: 90}; // emails a day; Resend sends 100 a day for free
+const TOWER = [1, 2, 13, 3, 5, 7, 6, 8, 11, 10, 9, 12], LEVELS = 13, BIG = 300000, NEW_A_DAY = 60, SAVES_A_DAY = 20000, TOP = 200, MAILS = {player: 5, who: 10, address: 3, all: 90}; // emails a day; Resend sends 100 a day for free
+// TOWER: the same as in core/rules/data.js (tests/online.js compares them): the levels a journey has to go through. LEVELS: the highest number a level has.
+// Before 2026-12-28 the levels stood in the order of their numbers, with 4 and without 13. Whoever was on the way when that changed went on in the new order. What such a journey can be without, by where it was: nothing, 4, 7, 11, or 10 and 11.
+const OLD = [[], [4], [7], [11], [10, 11]].map(gone => bits(Array.from({length: 12}, (_, i) => i + 1).filter(n => !gone.includes(n)))); function bits(list) { return list.reduce((sum, n) => sum | 1 << n, 0); }
+const wentUp = levels => (levels & bits(TOWER)) === bits(TOWER) || !(levels & 1 << 13) && OLD.some(all => (levels & all) === all);
 const TABLES = [
   `create table if not exists players (id bigint generated always as identity primary key, key_hash text not null unique, made timestamptz not null default now(), seen timestamptz not null default now())`,
   `create table if not exists saves (player bigint not null references players on delete cascade, level smallint not null, at bigint not null, over boolean not null, text text not null, primary key (player, level))`,
@@ -54,7 +58,7 @@ export function createGame(query, mail = null) {
     async score({key, journey, name, kills, device, version, made}) {
       name = nameOf(name); if (!word(journey) || !name || !whole(kills, 1e7)) return no(400, 'not a score'); const player = await find(key); if (!player) return no(404, 'unknown player');
       const [j] = await query(`select *, extract(epoch from now() - began)::float8 as gone from journeys where player = $1 and id = $2`, [player, journey]); if (!j) return no(404, 'unknown journey'); if (j.done) return {id: `${player}-${journey}`, counted: true};
-      const all = 2 ** (LEVELS + 1) - 2; if (j.began_in !== 1 || (j.levels & all) !== all) return {counted: false, why: 'levels'}; if (j.time > j.gone * 1.1 + 600 || j.time < LEVELS * 60) return {counted: false, why: 'time'};
+      if (j.began_in !== 1 || !wentUp(j.levels)) return {counted: false, why: 'levels'}; if (j.time > j.gone * 1.1 + 600 || j.time < TOWER.length * 60) return {counted: false, why: 'time'};
       await query(`update journeys set done = now(), name = $3, kills = $4, device = $5, version = $6, made = $7 where player = $1 and id = $2`, [player, journey, name, kills, DEVICES.includes(device) ? device : null, shaped(version, /^[\d.]{1,12}$/), shaped(made, /^[\w +-]{1,24}$/)]); return {id: `${player}-${journey}`, counted: true};
     },
     async board() { return {rows: (await query(`select * from (select *, row_number() over (partition by version order by deaths, days, time, done) as place from journeys where done is not null) j where place <= ${TOP} order by deaths, days, time, done`, [])).map(r => ({id: `${r.player}-${r.id}`, name: r.name, deaths: r.deaths, day: r.days, time: r.time, kills: r.kills, device: r.device, version: r.version, made: r.made}))}; },

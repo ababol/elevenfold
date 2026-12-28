@@ -1,7 +1,7 @@
 {
-  "title": "ElevenFold, floor 2: The Breathing Wood",
+  "title": "ElevenFold, {floor}: The Breathing Wood",
   "page": "https://claude.ai/artifact/HGyXqZUeoPbJwD5Qg8uf6c",
-  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Floor 2 is a misty dawn forest inside a floating castle, grown over giant bellows: when a grate in the road blows, arrows turn straight up and hit birds from below. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Root Hydra.",
+  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. {Floor} is a misty dawn forest inside a floating castle, grown over giant bellows: when a grate in the road blows, arrows turn straight up and hit birds from below. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Root Hydra.",
   "loading": "Waking the wood",
   "without": ["models/hall-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/home-a-*", "models/home-b-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/step-*", "models/bush-*", "models/flower-*", "models/tree-*", "models/castle-gate.glb", "models/stump.glb"],
   "styles": [],
