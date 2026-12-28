@@ -4,7 +4,7 @@ import {sleeping, snowCaps} from './waking.js';
 import * as T from 'three';
 import {S, X, smooth} from './kit.js';
 import {shared} from './mat.js';
-import {townLight} from './areas.js';
+import {townLight, gateLight} from './areas.js';
 import {M, have, still as model, figure} from './models.js';
 import {gatekeeper, poseGate, brokenArm, dropArm} from './boss.js';
 import {makeGlobe, seasonAt, weather, MODELS as GLOBE_MODELS} from './globe.js';
@@ -134,6 +134,7 @@ export function createLevel(o) {
     hour: townHour,
     sky(n) {
       const night = light.y *= 1 - .85 * (n.red || 0);
+      gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
       scene.environmentIntensity *= 1 - .20 * light.x;
       if (light.x > 0) {
         const w = W.water.material.uniforms;
