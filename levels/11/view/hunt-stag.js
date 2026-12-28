@@ -16,7 +16,7 @@ export function hedges(u,i,out){
 }
 const Y=0,Z=1,P=2,C=3,N=4,H=5,A=6,M=7,JAW=8,T=9,U=10,V=11,W=12,F=13,
  L=14,R=21,LOW=28,SWEEP=29,BREATH=30,RIPPLE=31,GROW=32,STEPS=33,
- LEG=34,COUNTER=46,DRAG=47,ROLL=48,DROP=49,ELAPSED=50,LEAN=51,COUNT=52
+ LEG=34,COUNTER=46,DRAG=47,ROLL=48,DROP=49,ELAPSED=50,LEAN=51,HAUNCH=52,COUNT=53
 function contactZ(i,run){
  const phase=frac(run/5.4-beats[i]+.4175)
  return stance[i]+5.4*(.3075-phase+ramp((phase-.615)/.385))
@@ -156,9 +156,50 @@ export function createMotion(THREE,J,kind){
  }
  const buf=()=>new Float64Array(COUNT),p=buf(),x=buf(),start=buf(),v=buf(),speed=buf()
  let burstTime=0,restart=false,mode,lastLength,last,clock,seed,age,span,second,ready,walkWeight,oldRun,entryRun
+ // Fold the spine backwards from the planted poll. Each hinge moves
+ // the root by the opposite of the arc its child would have travelled.
+ const hip=chest.position.clone(),breast=neck.position.clone(),throat=head.position.clone()
+ function pin(link,rest,angle){
+   const c=cos(rest)-cos(angle),s=sin(rest)-sin(angle)
+   p[Y]+=link.y*c-link.z*s
+   p[Z]+=link.z*c+link.y*s
+ }
+ function pulse(t,a,b,c){return ramp(t,a,b)*ramp(t,c,b)}
+ function labour(t,left){
+   const k=ramp(t,.45,.69)*ramp(left,.35,.72)
+   if(!k)return
+   const fold=pulse(t,.63,1.14,1.72),catchUp=pulse(t,1.03,1.3,1.54)
+   const tug=ramp(t,2.12,2.84)*ramp(t,3.27,3.01)
+   const sag=pulse(t,2.99,3.39,4.31),last=pulse(t,4.13,4.51,5.08)
+   const wind=sin(4.49*t-.9),rock=sin(3.42*t-.63)
+   const flank=k*(.48+.45*wind+.51*fold-.56*tug+.87*sag+.22*last)
+   const fall=k*(.29*fold+.17*sag+.18*last-.045*wind-.056*tug)
+   const angle=1.054-.26*flank,shoulder=.028+.16*flank-.11*k*tug
+   p[P]-=fall;p[C]=shoulder-p[P];p[N]=angle-shoulder;p[H]=.38-angle
+   pin(hip,.028,p[P]);pin(breast,.028,shoulder);pin(throat,1.054,angle)
+   p[HAUNCH]=k*(.22*rock+.15*fold-.13*sag)
+   p[LEG+6]+=k*(.59+1.93*fold-1.42*catchUp-1.4*tug+.76*sag)
+   p[LEG+7]+=k*(1.24*catchUp+.56*pulse(t,.69,.94,1.12))
+   p[LEG+8]+=.66*p[LEG+7]
+   p[LEG+9]+=k*(-.63+.59*fold-1.88*tug+.88*sag)
+   p[LEG+10]+=k*.81*pulse(t,3.03,3.28,3.54)
+   p[LEG]-=k*(.49+1.19*tug);p[LEG+3]+=k*(.43+.91*sag)
+   p[BREATH]+=k*(.126*wind+.19*tug)
+   // Give the three locks absolute inclinations. Adding a travelling
+   // wave at every hinge would drive the tips through the lowered back.
+   const root=.89+.23*sin(4.49*t-1.67)+.13*tug
+   const middle=.41+.28*sin(4.49*t-2.37)-.21*fold
+   const end=.17+.42*sin(4.49*t-2.84)-.14*sag
+   p[V]=mix(p[V],root-angle,k)
+   p[W]=mix(p[W],middle-root,k)
+   p[F]=mix(p[F],end-middle,k)
+   const flick=pulse(t,1.37,1.56,1.92)+pulse(t,3.7,3.84,4.26)
+   p[T]+=k*(-1.04+1.58*flick+.43*tug)
+   p[U]+=k*(-.49+1.16*pulse(t,1.51,1.73,2.04)+1.4*pulse(t,3.81,4,4.4))
+ }
  function stag(s,t,u,run){
    const w=clock*1.92+seed,b=sin(w),sw=sin(.63*w),step=tau*run/5.4
-   const stride=walkWeight,beat=cos(2*step-.48)*stride
+   const stride=mode==='dread'||mode==='open'?0:walkWeight,beat=cos(2*step-.48)*stride
    p[Y]=-.39+.054*b-.13*stride+.084*beat;p[P]=.034+.016*sw+.022*stride*sin(2*step)
    if(mode==='idle')p[Z]=.195*sin(.63*w-.8)
    p[N]=.196+.046*sin(w-.46)-.048*beat;p[H]=-.04+.028*sin(w-1.6)
@@ -189,7 +230,20 @@ export function createMotion(THREE,J,kind){
      p[T]+=.39*flick;p[U]-=.28*flick
      p[LEG]+=.58*paw*paw;p[LEG+1]+=1.31*paw;p[LEG+2]+=.68*paw
    }
-   if(mode==='rise'){
+   if(mode==='dread'){
+     const start=ramp(t,.025,.165),brace=ramp(u,.39,.98),jerk=start-brace
+     p[Z]=-.54*jerk+.15*brace;p[Y]=-.38+.32*jerk+.24*brace;p[P]=.026-.071*jerk
+     p[N]=.13-.41*jerk;p[H]=-.09-.095*jerk+.105*brace
+     p[A]=.29-.18*jerk;p[M]=.12+.22*jerk
+     p[JAW]=.22+.33*jerk;p[V]-=.2*jerk;p[W]+=.5*jerk
+     p[L]+=.38*jerk;p[R]-=.22*jerk;p[R+1]-=.43*jerk
+     p[L+6]=0
+     for(let i=0;i<2;i++){
+       const k=LEG+3*i,step=ramp(t,.04+.083*i,.285+.083*i)
+       p[k]+=.64*(1-2*step);p[k+1]=1.06*sin(PI*step)
+       p[k+2]=.56*sin(PI*step)
+     }
+   }else if(mode==='rise'){
      const a=ramp(t,1.24,2.26),shake=sin((t-2.18)*19)*sin(PI*clip((t-2.12)/.68))
      p[GROW]=t;p[N]+=.7*(1-a);p[H]-=.38*(1-a)
      p[A]=p[A]*a+.22*shake;p[Y]-=.24*shake
@@ -220,6 +274,32 @@ export function createMotion(THREE,J,kind){
      p[STEPS]=mode==='burst'?1:clip((t-.424)/.026)
      p[JAW]=.17+.052*b+.12*hit;p[RIPPLE]+=.092*hit;p[U]-=.31*hit
      p[V]+=.031*b-.13*hit;p[W]+=.044*sw+.22*hit;p[F]+=.085*b+.16*sin(16*t)*ramp(t,1.3,.52)
+     // The poll takes the blow first. The crown trails the neck and
+     // continues falling after the mask has reached the shootable height.
+     if(mode==='open'&&t<.45&&s.struck){
+       const d=s.impact??-1,up=s.rise||0,shock=1-ramp(t,.048,.3)
+       const rack=1-ramp(t,.088,.431),lash=sin(PI*rack)
+       p[Z]=.7*d*shock;p[P]-=.11*shock;p[Y]+=(.34+.23*up)*shock
+       p[N]=mix(p[N],.42*d,shock);p[H]=mix(p[H],-.13-.25*up,shock)
+       p[A]=.31*d*shock;p[JAW]+=.47*shock
+       p[V]+=.64*shock;p[W]+=.53*shock;p[F]+=.78*shock
+       p[L]=mix(p[L],.52,rack);p[R]=mix(p[R],.08,rack)
+       p[L+1]=-.5*rack;p[R+1]=1.39*rack;p[R+2]=-.34*rack
+       for(let i=0;i<2;i++){
+         const k=i?R:L
+         p[k+3]-=.53*rack+.44*lash;p[k+4]+=.53*rack-.28*lash
+         p[LEG+3*i+1]=shock*(i?.46:1.04)
+         p[LEG+3*i+2]=.58*shock
+       }
+     }
+     if(mode==='open'){
+       const wake=ramp(s.length-t,.35,.09),heave=sin(4.35*t)*ramp(t,.31,.78)
+       p[BREATH]+=.124*heave+.11*wake;p[RIPPLE]+=.077*sin(4.35*t-.7)
+       p[JAW]+=(.14+.14*heave)*(1-wake)-.12*wake
+       p[V]+=.076*heave+.16*wake;p[W]+=.09*heave;p[F]+=.28*wake
+       p[T]+=.31*heave+.48*wake;p[U]-=.29*wake
+       labour(t,s.length-t)
+     }
      if(mode==='burst'){
        p[DROP]=1;p[ELAPSED]=t
        const quiet=1-ramp(t,0,.22)
@@ -326,7 +406,15 @@ export function createMotion(THREE,J,kind){
    const hipY=base.y+x[Y]+cy*cos(pitch)-cz*sin(pitch)+rest.y*cos(r)-rest.z*sin(r)
    const hipZ=base.z+x[Z]+cy*sin(pitch)+cz*cos(pitch)+rest.y*sin(r)+rest.z*cos(r)
    const toe=x[k+2],h=max(0,x[k+1]),pad=dog?.159:.63*cos(toe)+.75*max(0,sin(toe))
-   let y=hipY-h-pad,z=x[k]-hipZ,first=0,last=0,stretch=1
+   let y=hipY-h-pad,z=x[k]-hipZ,first=0,last=0,stretch=1,tilt=0
+   if(!f&&x[HAUNCH]){
+     // The hind legs lean sideways to keep the feet under the pitching hips.
+     const reach=hip.z*cos(pitch)+hip.y*sin(pitch)+x[Z]-x[k]
+     const c=cos(x[HAUNCH]),s=sin(x[HAUNCH])
+     const dx=reach*s+rest.x*(c-1)
+     z+=reach*(1-c)+rest.x*s
+     tilt=atan2(dx,y);y=hypot(y,dx)
+   }
    for(let j=0;j<(dog?3:1);j++){
      const d=max(.001,hypot(y,z)),angle=atan2(z,y),soft=dog?.205:.065,ex=max(0,d-l-m+soft)
      const reach=d-ex+soft*ex/(soft+ex)
@@ -341,6 +429,12 @@ export function createMotion(THREE,J,kind){
    }
    a.rotation.x=first-r;b.rotation.x=last-first
    if(c){c.rotation.x=toe-last;c.scale.setScalar(1/stretch)}
+   if(tilt){
+     a.rotation.set(-pitch,0,tilt)
+     a.rotateX(first)
+     c.rotation.set(-last,0,-tilt)
+     c.rotateX(toe)
+   }
    a.scale.setScalar(scale*stretch/parent)
    if(scale!==1||parent!==1){
      // Grow each chain upward from its own planted toe, independent of
@@ -370,6 +464,13 @@ export function createMotion(THREE,J,kind){
    }
    body.position.y+=x[Y];body.position.z+=x[Z];body.rotation.x=x[P]
    chest.rotation.x=x[C];neck.rotation.x=x[N];head.rotation.set(x[H],x[A],0)
+   if(x[HAUNCH]){
+     // Yaw around the chest socket. Everything forward of it stays square.
+     const reach=hip.z*cos(x[P])+hip.y*sin(x[P])
+     body.position.x-=reach*sin(x[HAUNCH]);body.position.z+=reach*(1-cos(x[HAUNCH]))
+     body.rotation.set(x[P],x[HAUNCH],0,'YXZ')
+     chest.quaternion.copy(body.quaternion).invert().multiply(turn.setFromAxisAngle(axisX,x[P]+x[C]))
+   }
    if(x[SWEEP]){
      const a=x[P]+x[C]+x[N]
      if(x[LEAN]){
@@ -461,9 +562,11 @@ export function createMotion(THREE,J,kind){
      start.set(x);speed.set(v);entryRun=oldRun;age=0
      restart=mode==='burst'&&s.mode==='burst'
      mode=s.mode
-     span=dog?.145:paired?0:mode==='open'?.424:mode==='hurt'?.34:mode==='burst'&&!restart?.12:.39
+     span=dog?.145:paired?0:mode==='dread'?.14:mode==='open'?(s.struck?0:.3):mode==='hurt'?.34:mode==='burst'&&!restart?.12:.39
    }
    if(!init){age+=dt;clock+=dt}
+   const counter=!dog&&(mode==='dread'||mode==='open')
+   if(counter){age=clock=t;walkWeight=0}
    const go=mode==='idle'&&s.speed?1:0
    walkWeight+=max(-dt*3.8,min(dt*3.8,go-walkWeight))
    plan(s,t,run,age,x)
@@ -478,7 +581,7 @@ export function createMotion(THREE,J,kind){
      burstTime=x[ELAPSED]
    }
    oldRun=run;last=t;lastLength=s.length
-   render(dt,init)
+   render(dt,init||counter)
  }
  function reset(s){sample(0,s,true)}
  function update(dt,s){if(!ready||dt>.1||dt<0)reset(s);else sample(dt,s,false)}

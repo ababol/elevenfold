@@ -69,10 +69,12 @@ function circle(a, dt) {
 const GOLEM = {top: 30, half: 34, coreX: 0};
 const COMET = {eye: 25, body: 380, mid: BOWLS[1], y: 118, lair: 168}; // lair: how high it hangs asleep, in the beam of the Eye
 function calmBoss(x = COMET.mid) {
-  boss = {x, y: COMET.lair, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, taken: 0, vx: -60, vy: 0, home: x, sweep: 0, track: [], way: null, ring: null, jaw: 0};
+  boss = {x, y: COMET.lair, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 0, turn: 0, shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, taken: 0, vx: -60, vy: 0, home: x, sweep: 0, track: [], way: null, ring: null, jaw: 0};
   for (let i = 0; i < 90; i++) { const a = i * 0.075; boss.track.push({x: x + Math.sin(a) * 210, y: COMET.lair + Math.sin(a * 2) * 34}); }
   boss.x = boss.track[0].x; waves = []; rocks = []; flames = []; gate = null; for (const g of rings) g.call = 0;
 }
+// A duel: it calls no monsters, and those that are left near it run away as it wakes (Arnaud, 2026-12-28: "no need to spawn small monster its a bit confusing").
+function duel() { for (const m of mobs) if (m.mode !== 'flee' && Math.abs(m.x - p.x) < 1300) { m.mode = 'flee'; m.t = 0; burst(m.x, middle(m), ['#fff', '#ffcb71'], 14, 110); } }
 function wakeBoss() {
   if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 60, 'It has seen you!', '#ffcb71'); boss.mode = 'roar'; boss.t = 1.3; sfx.roar(); if (!calm) shake = 6;
 }
@@ -153,7 +155,6 @@ function stepBoss(dt) {
     climbOut(); return;
   }
   b.away = Math.abs(p.x - COMET.mid) > 780 ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Long Comet lost sight of you'); return calmBoss(); }
-  if ((b.call -= dt) <= 0) { b.call = T.calls[i]; for (let n = 0; n < 2 && mobs.filter(m => Math.abs(m.x - p.x) < 900).length < T.guards[i]; n++) { spawnMob(pick([['pup'], ['pup', 'midge'], ['pup', 'midge', 'rat']][i]), clamp(p.x + (n ? -380 : 380), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#7ee7ff'], 14, 110); } }
   const there = flyOn(dt);
   if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.4; } }
   else if (b.mode === 'idle') {

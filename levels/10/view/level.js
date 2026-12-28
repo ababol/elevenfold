@@ -7,10 +7,12 @@ import {prepare} from './flat.js';
 import {loadGlb} from './glb.js';
 import {loadLand} from './world.js';
 import {loadBuildings, toneShared, vaneOf, BUILT} from './buildings.js';
+import {makeWind} from './griffin-wind.js';
 import {griffin, poseGriffin, beakOf} from './boss.js';
 import {changes, closeIn, frameBook, passBook} from './change.js';
 import {makeStage} from './stage.js';
 import {makePages} from './pages.js';
+import {makeZones} from './zones.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
 import {DYES} from './people.js';
 import {DYE} from './recruit-banners.js';
@@ -35,7 +37,7 @@ const ADD = {transparent: true, depthWrite: false, side: T.DoubleSide, blending:
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, land, still, shared, crowd, halo, beamMat, trail, seen, behindRoad, lampOff, quality3, sun, sky, mixed} = o;
-  toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); W.uncovered = () => { screen.fresh = true; }; /* the far land is drawn anew at once */ const pages3 = makePages(scene);
+  toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); W.uncovered = () => { screen.fresh = true; }; /* the far land is drawn anew at once */ const pages3 = makePages(scene), zones3 = makeZones(scene);
   W.mirror = (r, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(r, scene, c); };
 
   /* ---------- quills, paper cranes, gusts, portals ---------- */
@@ -50,8 +52,9 @@ export function createLevel(o) {
   const scaffolds = crowd(() => model('scaffold'), 6); let vane = null;
 
   /* ---------- the griffin ---------- */
-  let living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
-  const born = name => { const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
+  const rolls = [];
+  let wind, living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
+  const born = name => { wind ||= makeWind(scene,W); const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
   let change;
   stage3.prepareChange = () => {
     living ||= born('boss'); paper ||= born('griffin-paper');
@@ -67,7 +70,7 @@ export function createLevel(o) {
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;
     shown.lod(Math.min(1, quality3.coarse)); shown.root.position.set(X(b.x) + (b.onTop > T0.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), shown.deep); poseGriffin(shown, b, now, dt); shown.rig.position.z -= stage3.behind * 6; if (shown === paper) thin(b, now); behindRoad(shown.behind.value);
     shown.flash.w = 0.16 * clamp01(b.flash / 0.35); shown.hurt.value += (bossHurt() - shown.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
-    const glow = shown.glow; glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(3.4 + Math.sin(now * 7) * 0.35); // it shines only while it can be hurt
+    const glow = shown.glow; glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
   }
   // Phase 2: it folds itself flat and slides along the road as a blade of paper.
   function thin(b, now) {
@@ -83,12 +86,20 @@ export function createLevel(o) {
     depth: (o, z) => o !== p ? z : gate ? passBook(z, gate) : z > 0.9 ? z : z + (pages.some(g => g.up < 0.7 && Math.abs(g.x - p.x) < 34) ? 0.8 : p.on?.pop ? -0.35 : pops.some(q => q.up > 0.3 && Math.abs(q.x - p.x) < 36) ? 0.55 : 0),
     dressed(slot, level) { if (slot.kind === 'hall') vane = vaneOf(slot, level); },
     things(dt, now) {
+      zones3(dt);
       const here = list => list.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; W.turn(dt, still ? 0 : now);
       pages3.update(boss.phase > 1 ? pages.filter(g => !g.boss || g.up < 0.97) : pages, focus.x, dt);
       scaffolds(here(town.walls).filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1), (m, w) => m.position.set(X(w.x - 24), 0, -2.2)); // steps up to a wall without a walk
       if (stage3.ready) cranes(here(shots).filter(s => s.crane), (m, s) => { const f = m.userData.f, a = Math.sin(now * 13 + s.seed) * 0.8; f.J.wingL.rotation.z = a; f.J.wingR.rotation.z = -a; m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, (s.vx > 0 ? 1 : -1) * (Math.PI / 2 - 0.35), 0); f.root.rotation.x = -Math.atan2(-s.vy, Math.abs(s.vx)); });
       falling(here(rocks).filter(r => r.own), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.children[0].rotation.set(0, now * 9, Math.PI + Math.atan2(r.vx, Math.max(1, r.vy))); });
-      gusts(here(waves), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
+      let gust;
+      rolls.length = 0;
+      for (const w of waves) {
+        if (w.gust) gust = w;
+        else if (seen(w.x)) rolls.push(w);
+      }
+      wind?.(boss,gust);
+      gusts(rolls, (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
     },
     rifts(open) { portals(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(AXIS, now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     shots(theirs) { quills(theirs.filter(s => !s.crane), (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, 0, -s.a); m.userData.t.visible = !s.still; m.userData.t.scale.set(1.4, 0.22, 1); }); return true; },
