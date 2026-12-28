@@ -6,7 +6,7 @@
   "band": true,
   "without": ["view/hall.js", "models/music-hall.glb", "view/nearest.js"],
   "styles": [
-    "goal/goal.css"
+    "opening/opening.css"
   ],
   "rules": [
     "rules/bossmoves.js",
