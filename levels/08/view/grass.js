@@ -22,8 +22,8 @@ const LOOKS = {
     size:[.94,1.33,1.28,1.53,.85], width:[1.21,1.82,2.28,2.72,1.09],
     flowers:.69, heads:.15, accents:.78, weights:[3,3,2,2],
     group:.6, drift:4, ribbon:1.55, clump:.55,
-    wind:[.42,1.05,21,1.08], rim:.145, glow:.36, touch:.38,
-    night:[1.64,.72,.44], hollow:[1.31,1.03,.39]
+    wind:[.42,1.05,21,1.08], rim:.145, glow:.21, touch:.26,
+    night:[1.28,.57,.37], hollow:[1.31,1.03,.39]
   },
   a:{
     height:[1,.97,1], density:[1,.96,1],
@@ -324,8 +324,9 @@ function leaves(scene,u,sea){
       ${choice==='b'?`
       // Backlit floats and olive blades seen through the trench's blue light.
       float shaft=uShaft.w*(1.-smoothstep(.9,7.1,abs(x-uShaft.y-y*h*uShaft.x)));
-      light_*=mix(vec3(1.12,1.05,1.),vec3(1.63,1.28,.86),smoothstep(.2,.82,y));
-      light_*=mix(vec3(1.),vec3(.99,1.22,.81),shaft);
+      light_*=mix(vec3(1.12,1.05,1.),vec3(1.56,1.21,.86),smoothstep(.2,.82,y));
+      light_*=mix(vec3(1.),vec3(1.,1.06,.87),shaft);
+      light_*=1.-.15*smoothstep(1.3,2.4,h)*(1.-uNight);
       `:''}
       light_*=mix(shades[place],1.15,y)*mix(1.-.34*shelter,1.078,fold*(1.-back)*(1.-moon))*(1.-.035*wake);
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
@@ -349,7 +350,7 @@ function leaves(scene,u,sea){
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      ${vary} uniform sampler2D garden; uniform vec3 nocturne,hollow;`).replace('#include <color_fragment>',`
+      ${vary} uniform sampler2D garden; uniform vec3 nocturne,hollow; uniform float uBlood;`).replace('#include <color_fragment>',`
       // Blend the edges over more coverage samples when a painted blade
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
@@ -386,13 +387,23 @@ function leaves(scene,u,sea){
         `:''}
         lit*=1.-.21*shelter;
         ${choice==='b'?`
-        lit*=mix(vec3(.52,.56,1.19),vec3(1.1,1.23,.82),stem);
-        lit+=vec3(.036,.017,.041)+vec3(.52,.245,.054)*smoothstep(.11,.49,grey)*(.45+.55*stem);
-        lit+=vec3(.095,.21,.26)*smoothstep(.31,.67,ink.b);
+        float olive=smoothstep(.70,1.04,ink.g/max(.035,ink.r));
+        lit*=mix(vec3(.54,.44,.77),vec3(.98,.92,.72),stem);
+        lit*=mix(vec3(1.),vec3(.72,1.36,.71),olive);
+        lit+=vec3(.021,.012,.02)+vec3(.19,.109,.024)*smoothstep(.085,.35,grey)*(.45+.55*stem);
         colour=mix(colour,lit,min(1.,moon*1.14));`:`
         colour=mix(colour,lit,moon*.64);`}
       }
-      diffuseColor.rgb=colour+emission*tip;
+      vec3 glow=emission*tip;
+      colour+=glow;
+      // Use the trees' red moon, retaining just a little of the cold light on the tips.
+      if(uBlood>0.){
+        float red=smoothstep(0.,.62,uBlood);
+        float lit=dot(colour-glow,vec3(.28,.55,.17));
+        vec3 dry=lit*mix(vec3(1.49,.28,.31),vec3(1.81,.61,.26),stem*stem)*.91;
+        colour=mix(colour,dry+glow*.34,red*.95);
+      }
+      diffuseColor.rgb=colour;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
   return {sheet,m};
@@ -400,7 +411,7 @@ function leaves(scene,u,sea){
 
 // Bake just the soft contact of the holdfasts in the sand. The moving shadows
 // and caustics still come from the trench. Clear the marks with the same cut.
-function holdfasts(material,harvest){
+function holdfasts(material,harvest,moon){
   const w=2048,h=192,data=new Uint8Array(w*h);
   const texture=new T.DataTexture(data,w,h,T.RedFormat);
   texture.magFilter=texture.minFilter=T.LinearFilter;
@@ -409,12 +420,15 @@ function holdfasts(material,harvest){
   material.onBeforeCompile=(s,r)=>{
     compile.call(material,s,r);
     s.uniforms.holdfasts={value:texture};
+    s.uniforms.uRootMoon=moon;
     s.uniforms.harvest=harvest;
-    s.fragmentShader='uniform sampler2D holdfasts;uniform float harvest;\n'+s.fragmentShader.replace('vec3 gc=sand(q,g1);',`
+    s.fragmentShader='uniform sampler2D holdfasts;uniform float harvest,uRootMoon;\n'+s.fragmentShader.replace('vec3 gc=sand(q,g1);',`
       vec3 gc=sand(q,g1);
       if(q.x>harvest && q.x<200. && q.y> -12. && q.y<4.){
         float root=texture2D(holdfasts,(q-vec2(20.,-12.))/vec2(180.,16.)).r;
-        gc*=1.-vec3(.69,.57,.45)*root*smoothstep(0.,1.,q.x-harvest);
+        vec3 shade=vec3(.69,.57,.45);
+        if(uRootMoon>0.)shade=mix(shade,vec3(.46,.69,.74),smoothstep(0.,.62,uRootMoon));
+        gc*=1.-shade*root*smoothstep(0.,1.,q.x-harvest);
       }`);
   };
   return (x,z,tall,width)=>{
@@ -438,7 +452,9 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
     shine:{value:new T.Vector3(look.rim,look.glow,look.touch)},
     nocturne:{value:new T.Vector3(...look.night)},hollow:{value:new T.Vector3(...look.hollow)},
     jets:{value:new Float32Array(vents.length)}};
-  const anchor=choice==='c'?null:holdfasts(W.ground.material,u.harvest);
+  // Away from the fine light pass, the water still carries the moon's full signal.
+  u.uBlood={value:0};
+  const anchor=choice==='c'?null:holdfasts(W.ground.material,u.harvest,u.uBlood);
   const {sheet,m}=leaves(scene,u,sea), patches=[];
   for(let place=0;place<3;place++){
     const chunks=new Map();
@@ -518,6 +534,8 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
   };
   const trace=tracks(u,scatter(scene,u));
   W.tracks=(dt,actors)=>{
+    // Jumping directly to the red night can skip the five-second sky turn.
+    u.uBlood.value=clock.bloody && clock.turn==null ? .62 : Math.max(shared.uBlood.value,.62*shared.uTrenchMood.value.y);
     const edge=shared.uTownR.value;
     const wall=town.walls.find(w=>w.x===edge*20);
     const start=wall?.line?LINES[wall.line-1]/20:edge;

@@ -421,6 +421,10 @@ function leaves(scene,u){
         shelter=max(shelter,(1.-smoothstep(.72,1.54,abs(ray)))*reach*(1.-smoothstep(-.43,.14,z)));
         shelter=max(shelter,lane*(1.-smoothstep(3.,6.,-z))*(1.-smoothstep(-.2,.36,z)));
       #endif
+      #ifdef REEF
+        // Solid colonies stay upright, so shade the ones just behind a runner.
+        shelter=max(shelter,lane*(1.-smoothstep(4.5,6.,-z))*(1.-smoothstep(-1.,0.,z)));
+      #endif
       moon=uNight;
       wet=1.-smoothstep(-.12,.15,transformed.y-surface);
       vec3 sun=bladeOf().rgb;
@@ -449,7 +453,7 @@ function leaves(scene,u){
       #endif
       #ifdef REEF
         float sheen=.5+.5*sin(x*1.54+z*.91-uTime*.55+.6*sin(phase));
-        light_*=vec3(1.26,1.08,1.13)*(.93+.21*sheen)*(1.-.22*shelter);
+        light_*=vec3(1.26,1.08,1.13)*(.93+.21*sheen)*(1.-.48*shelter);
         light_+=vec3(.14,.08,.096)*y*sheen*(1.-shelter);
       #endif
       emission=vec3(0.);
@@ -535,8 +539,11 @@ function leaves(scene,u){
       if(uBlood>0.){
         vec3 glow=emission*tip;
         float value=dot(diffuseColor.rgb-glow,vec3(.28,.55,.17));
-        vec3 copper=mix(vec3(1.32,.34,.36),vec3(1.58,.59,.32),stem*stem);
-        diffuseColor.rgb=mix(diffuseColor.rgb,.86*value*copper+.4*glow,.95*uBlood);
+        // The coast peaks at .58. Follow the teal corals and rose sand.
+        float red=smoothstep(0.,.58,uBlood);
+        float sky=smoothstep(.35,.91,stem*.72+grey*.47);
+        vec3 dusk=mix(vec3(.32,.84,1.03),vec3(1.36,.63,.94),sky);
+        diffuseColor.rgb=mix(diffuseColor.rgb,.79*value*dusk+.46*glow,.87*red);
       }
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.083,.65,ink.a);');
   };

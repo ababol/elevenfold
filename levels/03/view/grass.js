@@ -164,6 +164,14 @@ function leaves(scene,u){
       float x=spot.x,z=spot.y,h=spot.z*card.w,k=spot.w,tile=card.y,w=card.x;
       int place=x<59.?0:x<120.?1:2;
       float y=position.y;
+      // Skip the empty corners of the painted fans. Trim UV and position
+      // together so a lighter mesh still draws the original silhouette.
+      float across=position.x;
+      ${look.crowns?`
+      if(tile<4. || tile>=8.){
+        float top=tile==3.?.86:.73;
+        across*=y==0.?.89:y==1.?top:.965;
+      }`:''}
       float cut=1.-smoothstep(-.45,.64,x-harvest-k*.5);
       if(cut>.999){gl_Position=vec4(2.,2.,2.,1.);return;}
       h*=1.-cut;
@@ -253,8 +261,8 @@ function leaves(scene,u){
       rise*=1.-min(.3,.31*bend*bend);
       // A fan of leaves grows from one small crown on the sloping bank.
       float bank=smoothstep(1.49,2.34,z);
-      crown=vec2(position.x,bank);
-      vec3 transformed=vec3(x+position.x*w,card.z+y*rise,z);
+      crown=vec2(across,bank);
+      vec3 transformed=vec3(x+across*w,card.z+y*rise,z);
       float joint=mix(y,y*y,clamp(.65*breeze.w,0.,1.));
       transformed.x+=joint*bend*min(1.35,h)*breeze.w;
       transformed.z+=(1.-bank)*joint*(.14*wave+.63*wake*clamp(dz*2.,-1.,1.))*(1.-cut);
@@ -262,7 +270,7 @@ function leaves(scene,u){
       transformed.z+=joint*gust.y*.66;
       transformed.z+=bank*joint*(.08+.17*k);
       transformed.y-=bank*joint*rise*(.04+.13*k);
-      tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(position.x*sign(k-.5),y-.5)*.953125)*.25;
+      tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(across*sign(k-.5),y-.5)*.953125)*.25;
       stem=y;
       // A stem in the way turns its head aside. Keep a jagged edge
       // across the opening rather than painting a disc behind the actor.
@@ -278,7 +286,7 @@ function leaves(scene,u){
       light_*=mix(vec3(1.),vec3(.62,.81,1.08),depth);
       light_*=mix(shades[place],1.15,y)*mix(1.-.21*shelter,1.078,fold*(1.-back)*(1.-moon))*(1.-.035*wake);
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
-        *(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
+        *(.78+.36*across*uSunDir.x-.22*uSunDir.z);
       light_+=rimLight*.78;
       light_*=mix(1.,.71+.38*y,bank);
       // Deeper under the canopy behind a face, reflected light at the feet.
@@ -298,19 +306,21 @@ function leaves(scene,u){
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      ${vary} uniform sampler2D garden; uniform vec3 leafTone,nightTone,moonTone;`).replace('#include <color_fragment>',`
+      ${vary} uniform sampler2D garden; uniform vec3 leafTone,nightTone,moonTone; uniform float uBlood;`).replace('#include <color_fragment>',`
       // Blend the edges over more coverage samples when a painted blade
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
       // Short blades on the bank are close enough to see their veins.
       float bias=-.48+.38*smoothstep(9.,19.,footprint);
       vec4 ink=texture2D(garden,tex,mix(bias,-.56,crown.y));
-      // Thin the lower corners without stretching the painted veins.
-      float base=abs(crown.x)*2.;
-      ink.a*=1.-crown.y*smoothstep(.08,.51,base-.04-stem*1.12);
-      // Let the real soil and turf show through the lowest leaves.
-      float fringe=.092*sin(62.*crown.x+3.1*sin(27.*crown.x));
-      ink.a*=mix(1.,smoothstep(.16,.42,stem+fringe),crown.y);
+      if(crown.y>0.){
+        // Thin the lower corners without stretching the painted veins.
+        float base=abs(crown.x)*2.;
+        ink.a*=1.-crown.y*smoothstep(.08,.51,base-.04-stem*1.12);
+        // Let the real soil and turf show through the lowest leaves.
+        float fringe=.092*sin(62.*crown.x+3.1*sin(27.*crown.x));
+        ink.a*=mix(1.,smoothstep(.16,.42,stem+fringe),crown.y);
+      }
       if(ink.a<.18)discard;
       vec3 pigment=ink.rgb;
       float grey=dot(pigment,vec3(.27,.58,.15));
@@ -345,7 +355,21 @@ function leaves(scene,u){
       colour+=bells*mix(pigment*.26,violet*(.05+.31*grey),moon);
       tip=max(tip,bells*.26);
       `:''}
-      diffuseColor.rgb=colour+emission*tip;
+      vec3 glow=emission*tip;
+      ${look.crowns?`
+      // The wood's red moon peaks at .74. Keep the shadowed feet plum,
+      // with copper only on the tips that catch the rays.
+      if(uBlood>0.){
+        float red=smoothstep(0.,.74,uBlood);
+        float lit=dot(colour,vec3(.28,.55,.17));
+        float edge=stem*stem*smoothstep(.04,.26,lit);
+        vec3 dry=lit*mix(vec3(.54,.29,.57),vec3(.99,.44,.28),edge);
+        dry+=vec3(.21,.084,.056)*dot(glow,vec3(.28,.55,.17));
+        colour=mix(colour,dry,red);
+        glow*=1.-red;
+      }
+      `:''}
+      diffuseColor.rgb=colour+glow;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
   return {sheet,m};
@@ -359,38 +383,37 @@ export function plant(W,scene,groundAt,treeZ){
     moonTone:{value:new T.Vector3(...look.moon)},vents:{value:Array.from({length:4},()=>new T.Vector2())}};
   const {sheet,m}=leaves(scene,u), patches=[];
   for(let place=0;place<3;place++){
-    const chunks=new Map();
+    // A single front-to-back batch per glade keeps the canal and lighting
+    // passes to one draw each. The two nearest glades never overlap.
+    const rows=[];
     roots(place,groundAt,(x,z,h,k,w,tile,y)=>{
       if(z< -5)y-=.095;
-      const centre=Math.floor(x/10)*10+5;
-      if(!chunks.has(centre))chunks.set(centre,[]);
-      chunks.get(centre).push([x,z,h,k,w,tile,y]);
+      rows.push([x,z,h,k,w,tile,y]);
     });
-    for(const [centre,rows] of chunks){
-      rows.sort((a,b)=>b[1]-a[1]);
-      const g=new T.InstancedBufferGeometry();
-      const spots=rows.flatMap(row=>row.slice(0,4));
-      g.setAttribute('spot',new T.InstancedBufferAttribute(new Float32Array(spots),4));
-      g.setAttribute('card',new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>[...row.slice(4),1])),4));
-      g.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,.5,0,.5,.5,0,-.5,1,0,.5,1,0],3));
-      g.setIndex([0,1,2,2,1,3,2,3,4,4,3,5]);
-      g.instanceCount=rows.length;
-      const mesh=new T.Mesh(g,m);
-      mesh.frustumCulled=false;
-      mesh.renderOrder=2;
-      mesh.visible=false;
-      sheet.part(mesh,spots);
-      scene.add(mesh);
-      patches.push({centre,mesh});
-    }
+    const [west,east]=crossing[place];
+    rows.sort((a,b)=>b[1]-a[1]);
+    const g=new T.InstancedBufferGeometry();
+    const spots=rows.flatMap(row=>row.slice(0,4));
+    g.setAttribute('spot',new T.InstancedBufferAttribute(new Float32Array(spots),4));
+    g.setAttribute('card',new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(row=>[...row.slice(4),1])),4));
+    g.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,.5,0,.5,.5,0,-.5,1,0,.5,1,0],3));
+    g.setIndex([0,1,2,2,1,3,2,3,4,4,3,5]);
+    g.instanceCount=rows.length;
+    const mesh=new T.Mesh(g,m);
+    mesh.frustumCulled=false;
+    mesh.renderOrder=2;
+    mesh.visible=false;
+    sheet.part(mesh,spots);
+    scene.add(mesh);
+    patches.push({west,east,mesh});
   }
   // The cuttable trees are placed by the game. Thin a shallow crescent on the road side of each trunk.
   const stand=W.trees;
   W.trees=(list,hidden)=>{
     stand(list,hidden);
     const feet=list.map((t,i)=>[t.x/20,treeZ(t.x,rnd(i,60))]);
-    for(const {centre,mesh} of patches){
-      const close=feet.filter(([x])=>Math.abs(x-centre)<6);
+    for(const {west,east,mesh} of patches){
+      const close=feet.filter(([x])=>x>west-5&&x<east+5);
       const {spot,card}=mesh.geometry.attributes;
       for(let i=0;i<spot.count;i++){
         const x=spot.getX(i),z=spot.getY(i);
@@ -405,8 +428,9 @@ export function plant(W,scene,groundAt,treeZ){
     }
   };
   W.graze=(x,near,far=99)=>{
-    for(const {centre,mesh} of patches)
-      mesh.visible=Math.abs(centre-x)<Math.min(34,far+7)&&centre+7>u.harvest.value;
+    far=Math.min(far,36);
+    for(const {west,east,mesh} of patches)
+      mesh.visible=x+far+5>west&&x-far-5<east&&east+4>u.harvest.value;
   };
   const trace=tracks(u,scatter(scene,u));
   W.tracks=(dt,actors)=>{
@@ -685,11 +709,16 @@ function scatter(scene,u){
       varying vec2 tex;
       uniform sampler2D garden;
       uniform vec3 uSunCol;
-      uniform float uNight;
+      uniform float uNight,uBlood;
       void main(){
         vec4 ink=texture2D(garden,tex);
         if(ink.a<.2)discard;
         gl_FragColor=vec4(ink.rgb*(vec3(.39,.55,.69)+uSunCol*1.52)+mix(vec3(.11,.07,.026),vec3(.025,.1,.18),uNight),ink.a);
+        ${look.crowns?`
+        if(uBlood>0.){
+          float lit=dot(gl_FragColor.rgb,vec3(.28,.55,.17));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,lit*vec3(1.,.51,.39),smoothstep(0.,.74,uBlood));
+        }`:''}
       }`
   });
   const mesh=new T.Mesh(g,m);

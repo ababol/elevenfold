@@ -297,7 +297,7 @@ function leaves(scene,u){
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      ${vary} uniform vec3 moonTint,hollow; uniform sampler2D garden; uniform float uNight;`).replace('#include <color_fragment>',`
+      ${vary} uniform vec3 moonTint,hollow; uniform sampler2D garden; uniform float uBlood;`).replace('#include <color_fragment>',`
       // Blend the edges over more coverage samples when a painted blade
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
@@ -338,6 +338,14 @@ function leaves(scene,u){
       colour+=vec3(.09,.112,.166)*poolLight*(1.-.76*moon);
       diffuseColor.rgb=colour+emission*tip+tip*(1.-moon)*vec3(.33,.21,.08)*(1.-shelter);
       ${look.rose?'diffuseColor.rgb+=moon*rose*vec3(.59,.22,.38)*(1.-shelter);':''}
+      // The Sleeping Hills' red moon peaks at .8. Let the stars keep a warm core.
+      if(uBlood>0.){
+        float red=smoothstep(0.,.8,uBlood);
+        vec3 glow=diffuseColor.rgb-colour;
+        float value=dot(colour,vec3(.28,.55,.17));
+        vec3 copper=value*mix(vec3(1.24,.39,.53),vec3(1.68,.74,.43),stem*stem)*.86;
+        diffuseColor.rgb=mix(diffuseColor.rgb,copper+.45*glow,.95*red);
+      }
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
   return {sheet,m};
@@ -354,12 +362,18 @@ function cloudPrint(ground,patches,harvest){
   mat.onBeforeCompile=s=>{
     s.uniforms.prints={value:stamp};
     s.uniforms.harvest=harvest;
-    s.fragmentShader='uniform sampler2D prints; uniform float harvest;\n'+s.fragmentShader.replace(
+    s.uniforms.uBlood=shared.uBlood;
+    s.fragmentShader='uniform sampler2D prints; uniform float harvest,uBlood;\n'+s.fragmentShader.replace(
       'gl_FragColor=vec4(cloudColour(light),1.);',`
       vec2 printAt=texture2D(prints,(v.xz-vec2(20.,-10.))/vec2(176.,14.)).rg;
       printAt*=smoothstep(-.4,.8,v.x-harvest);
       vec3 patchColour=cloudColour(light)*(1.-vec3(.36,.3,.2)*printAt.r);
       patchColour+=vec3(.46,.272,.128)*night*printAt.g;
+      if(uBlood>0.){
+        float blood=smoothstep(0.,.8,uBlood);
+        patchColour+=blood*(cloudColour(light)*vec3(.16,-.05,-.09)*printAt.r
+          -vec3(.15,.168,.075)*night*printAt.g);
+      }
       gl_FragColor=vec4(patchColour,1.);`);
   };
   return ()=>{
@@ -718,11 +732,12 @@ function scatter(scene,u){
       varying vec2 tex;
       uniform sampler2D garden;
       uniform vec3 uSunCol;
-      uniform float uNight;
+      uniform float uNight,uBlood;
       void main(){
         vec4 ink=texture2D(garden,tex);
         if(ink.a<.2)discard;
         gl_FragColor=vec4(ink.rgb*(vec3(.39,.55,.69)+uSunCol*1.52)+mix(vec3(.11,.07,.026),vec3(.68,.49,.32),uNight),ink.a);
+        if(uBlood>0.)gl_FragColor.rgb*=mix(vec3(1.),vec3(1.,.68,.54),smoothstep(0.,.8,uBlood));
       }`
   });
   const mesh=new T.Mesh(g,m);

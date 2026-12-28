@@ -396,11 +396,17 @@ function leaves(scene,u){
       colour*=1.-shelter*(.28+.28*tip)*smoothstep(.2,.8,stem);`:''}
       vec3 glow=emission*tip;
       colour+=glow;
-      // Match the copper bamboo after a portal closes. Keep a little light in the flowers.
+      // Here the red moon peaks at .74. The bamboo stays green under it.
       if(uBlood>0.){
+        float red=smoothstep(0.,.74,uBlood);
         float lit=dot(colour-glow,vec3(.28,.55,.17));
-        vec3 dry=lit*mix(vec3(1.35,.35,.30),vec3(1.62,.60,.24),stem*stem)*.86;
-        colour=mix(colour,dry+glow*.4,uBlood*.95);
+        vec3 olive=mix(vec3(.4,.61,.22),vec3(.94,1.05,.34),stem*stem);
+        vec3 petal=${which==='a'?
+          'mix(vec3(1.33,.46,.39),vec3(1.76,.72,.44),stem*stem)':
+          which==='b'?'mix(vec3(1.29,.21,.56),vec3(.85,.31,1.09),smoothstep(.05,.4,ink.b-ink.r))':
+          'mix(vec3(1.62,.35,.47),vec3(.89,.38,.96),smoothstep(.03,.31,ink.b-ink.r))'};
+        vec3 dry=lit*mix(olive,petal,tip)*.86;
+        colour=mix(colour,dry+glow*.4,red*.95);
       }
       diffuseColor.rgb=colour;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
