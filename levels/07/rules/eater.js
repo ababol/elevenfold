@@ -21,7 +21,10 @@ LEVEL.frame = () => { // where the view looks: at her and the whole serpent, or 
   if (gate) return lerpTo(p.x + clamp((gate.x - p.x) / 2, -170, 170) + 10, boss.x, clamp(boss.crumble / boss.len * 1.7, 0, 1)); if (!awake() || Math.abs(boss.x - p.x) >= 460) return undefined;
   return boss.act ? boss.cx : coiled() ? (Math.min(p.x - 60, boss.x - 140) + Math.max(p.x + 60, boss.x + 230)) / 2 : lerpTo(p.x, clamp(boss.to, p.x - 260, p.x + 260), 0.4);
 };
-wakeBoss = function () { if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, 60, 'It is awake!', '#ffb0a0'); bossDoes('roar', 1.3); sfx.kill(); if (!calm) shake = 6; };
+// The near shoulder of link 27 stays planted as the ribs breathe.
+LEVEL.wakeAt = () => ({x: boss.x - 193, y: GROUND_Y - 70, z: -2.25});
+LEVEL.wakeWide = 273;
+wakeBoss = function () { if (boss.mode !== 'roam' || nextRift()) return; bossDoes('roar', 2.3); sfx.kill(); if (!calm) shake = 6; };
 footholds = function () {
   if (boss.act || !coiled() || Math.abs(p.x - boss.x) > 260) return [];
   const arch = coilNow().at.some(b => Math.abs(b[0]) < 45 && Math.abs(b[1] - EATER.top - 16) < 36);
@@ -71,7 +74,12 @@ function opens() { const T = TUNE.boss, b = boss; bossDoes('open', T.open[b.phas
 function leaves() { const b = boss; allOff(); shed(); b.to = nextRing(); b.from = b.x; bossDoes('dive', TUNE.boss.dive); }
 stepBoss = function (dt) {
   const T = TUNE.boss, b = boss; if ((b.morph || b.mode === 'fallen') && !dt) return; b.flash = Math.max(0, b.flash - dt); b.shut = b.mode === 'open' ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
-  if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); return; }
+  if (b.mode === 'roam') {
+    // Let an impact already in flight die out forwards if the wall falls.
+    if (orb.on === 'boss' && orb.mode === 'fire' || !b.lit) b.beamPeak = b.lit || 0;
+    if (Math.abs(p.x - b.x) < T.sight) wakeBoss();
+    return;
+  }
   if (b.mode === 'fallen') {
     b.t = b.crumble = Math.max(0, b.crumble - dt); if (b.crumble <= b.len * .28) gate.firm = true;
     if (b.crumble <= b.len * .68 && hoops.at(-1)?.i === 90) hoops.pop();
