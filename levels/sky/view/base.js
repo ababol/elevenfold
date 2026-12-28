@@ -8,7 +8,7 @@ import {shared} from './mat.js';
 import {X} from './kit.js';
 
 export const BUILT = ['hall','home-a','home-b','builder-hut','bowmaker','armourer','workshop','gate-wall','town-wall','archer-tower','lamp','ledge'];
-const FILES = Object.fromEntries(['far-mill','far-sail','far-bough','basket','bough','lamp','ledge','mill','parapet','sail','stump'].map(n => [n,{url:'hills/'+n+'.glb', joints:false}]));
+const FILES = Object.fromEntries(['far-mill','far-sail','far-bough','basket','bough','lamp','mill','parapet','sail','stump'].map(n => [n,{url:'hills/'+n+'.glb', joints:false}]));
 const sizes = {'home-a':.76,'home-b':.85,'builder-hut':.84,bowmaker:.88,armourer:.9,workshop:.94};
 const palace = [1.05,1.22,1.41,1.58];
 function piece(n, s=1, x=0, y=0, z=0, tall=s, depth=s, rose=false) {
@@ -29,7 +29,6 @@ function make(name,...pieces) {
 export async function loadBase() {
   await loadGlb(FILES);
   make('lamp-0',piece('lamp'));
-  for(let i=0;i<3;i++)make('ledge-'+i,piece('ledge',i===1?5.5/6:1,0,0,0,1,1,i===2));
   for (const k in sizes) {
     const s = sizes[k], shop = !k.startsWith('home');
     const parts = [piece('mill',s,0,0,0,shop?s*.94:s,s,shop)];
