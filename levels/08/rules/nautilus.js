@@ -8,14 +8,75 @@ const GOLEM = {top: NAUT.top, half: NAUT.half, coreX: 0, stone: []};
 // The arena the giant bubble carries: a piece of the sea floor, 38 m wide, with the five springs on it. on: she stands on it now. t: seconds on the island.
 const isle = {x: 5470, half: 372, on: false, t: 99};
 const LAIR0 = [LINES[LAST] + 260, WORLD.max - 130] /* from there its arms reach almost to the last wall */, lairOf = () => [isle.x - 40, isle.x + 40], lair = () => isle.on ? lairOf() /* at the very edge its arm just doesn't reach her: she is never cornered */ : LAIR0, bare = () => boss.phase === 3 && isle.on, holeX = () => boss.x + boss.face * (bare() ? BARE.hole : NAUT.hole), holeY = () => boss.y - (bare() ? BARE.up : NAUT.up), bossOpen = () => awake() && (boss.shut <= 0 || boss.again > 0) && boss.hood < 0.35 && !['roll', 'tuckWarn', 'roar', 'rise'].includes(boss.mode);
+// A point on the near lip of hood_mesh, in the hood joint's coordinates.
+// Use the same hinge and four-second breath on the road and in the picture.
+const nautBreath = t => Math.sin(t * Math.PI / 2);
+const nautEase = (x, a, b) => {
+  const u = Math.max(0, Math.min(1, (x-a)/(b-a)));
+  return u*u*(3-2*u);
+};
+const nautPulse = (x,a,b,c) => nautEase(x,a,b)*(1-nautEase(x,b,c));
+function nautBrim(t, lit, h, strength = 1) {
+  const air = nautBreath(t), k = EYE.knocks;
+  const a = (lit-k[0])*EYE.wake, b = (lit-k[1])*EYE.wake, c = (lit-k[2])*EYE.wake;
+  const kick = strength * (nautPulse(a,0,.07,.45) + 1.32*nautPulse(b,0,.07,.52) + 1.8*nautPulse(c,0,.07,.58));
+  const stir = strength * (.08*nautEase(a,0,.24) + .13*nautEase(b,0,.27) + .24*nautEase(c,0,.28));
+  const peek = strength * nautEase(c,.075,.26)*(1-nautEase(c,.48,.89));
+  h.y = 4.62 + .22*air + stir + .24*kick + .32*peek;
+  h.z = 2.32 + .09*air + .48*stir - .26*kick;
+  h.angle = .16 - .035*air - .11*kick - .38*peek;
+  h.stir = stir;
+  h.search = strength * nautPulse(b,.09,.5,1.08);
+  h.blink = strength * nautEase(c,.13,.275)*(1-nautEase(c,.50,.78));
+  h.flare = strength * nautPulse(c,.14,.4,1.05);
+  h.shock = strength * (.41*nautPulse(a,.055,.17,.68) + .56*nautPulse(b,.055,.17,.68) + .71*nautPulse(c,.055,.17,.68));
+}
+// Keep the last impulse if the wall goes down. Fade that pose instead
+// of running the three responses in reverse as the light drains away.
+const nautStrength = b => 1-nautEase((b.lastLit || 0)-(b.lit || 0),0,.19);
+function nautShell(b,t,u,h) {
+  const sleeping = u < 0, clock = sleeping ? t : t-u;
+  nautBrim(clock, sleeping ? b.lastLit || b.lit || 0 : 1, h, sleeping ? nautStrength(b) : 1);
+  const swell = nautBreath(clock-.24), br = Math.sin(t*1.1);
+  const lift = nautEase(u,.2,.77), crest = nautPulse(u,.3,.76,1.21);
+  const brace = nautPulse(u,0,.095,.35), loose = nautEase(u,1.29,2.23);
+  const stamp = nautPulse(u,.94,1.085,1.47), threat = nautPulse(u,.75,1.34,2.24);
+  h.body = .02*br*loose-.096*crest+.057*threat;
+  h.high = .05*br*loose+3.2*Math.abs(h.body)-.17*stamp;
+  h.shellY = (1.67+.1*swell+.6*h.stir+.63*h.shock)*(1-lift)+2.69*lift-.17*brace+.19*crest;
+  h.roll = (.27+.025*swell-.21*h.stir-.26*h.shock)*(1-lift)+.018*br*lift+.06*brace-.09*crest;
+  h.lift = lift; h.crest = crest; h.loose = loose; h.brace = brace; h.threat = threat;
+}
+const brim = {};
+// Carry anyone standing on the moving crown. The highest point of the
+// spiral lies about 4.52 m above its pivot and .9 m ahead of it.
+function rideCrown() {
+  if (p.on?.boss) p.y = boss.y-boss.crown;
+}
+function carryOnShell(b) {
+  const u = b.mode === 'roam' ? -1 : b.woke ?? 99;
+  nautShell(b,now,u,brim);
+  const height = 1.9+brim.high+brim.shellY+4.52-.9*brim.roll+2.1*brim.body;
+  b.crown = NAUT.top+(height*20*TALL-NAUT.top)*(1-nautEase(u,1.7,2.22));
+  if (team || p.on?.boss) each(rideCrown);
+}
+LEVEL.wakeWide = 167 * TALL;
+LEVEL.wakeAt = () => {
+  nautBrim(now, orb.mode === 'fire' ? Math.min(1,orb.t/EYE.wake) : boss.lit, brim);
+  const c = Math.cos(brim.angle), s = Math.sin(brim.angle);
+  const x = 1.683 * 1.12, y = brim.y - 1.677 * 1.21 * c - 1.912 * s, z = brim.z - 1.677 * 1.21 * s + 1.912 * c;
+  const along = Math.cos(.27), near = Math.sin(.27);
+  return {x: boss.x + 20*TALL*(x*near - (1.74+z)*along), y: boss.y - 20*TALL*y, z: TALL*(x*along + z*near)};
+};
 function calmBoss(x = BOSS_HOME) {
   boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, arm: true, lostAt: 0, hood: 0, guard: 0, turned: 0, spin: 0, slapped: 0, zone: null, away: 0}; isle.on = false; isle.t = 99;
   waves = []; rocks = []; flames = []; gate = null;
 }
-function wakeBoss() { if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 270, 'It has seen you!', '#ffb0a0'); boss.mode = 'roar'; boss.t = 1.3; if (!calm) shake = 6; }
+function wakeBoss() { if (boss.mode !== 'roam' || nextRift()) return; boss.mode = 'roar'; boss.t = 2.35; if (!calm) shake = 6; }
 function footholds() {
   if (['fallen', 'roll', 'rise'].includes(boss.mode) || Math.abs(p.x - boss.x) > 320 || bare()) return [];
-  return [{x: boss.x - boss.face * 22 * TALL - 42 * TALL, y: boss.y - NAUT.top, w: 84 * TALL, boss: true}]; // no arrow stays in the shell: they would be a stair that needs no bubble
+  const perched = boss.mode === 'roam' || boss.phase === 1 && boss.mode === 'roar';
+  return [{x: boss.x - boss.face * 22 * TALL - 42 * TALL, y: boss.y - (perched ? boss.crown ?? NAUT.top : NAUT.top), w: 84 * TALL, boss: true}]; // no arrow stays in the shell: they would be a stair that needs no bubble
 }
 // The outline of the shell and the head, x counted towards its front.
 const shellAt = (x, up) => shellOf(x / TALL, up / TALL), shellOf = (x, up) => bare() ? Math.hypot((x + 6) / 62, (up - 74) / 78) < 1 : Math.hypot((x + 22) / 94, (up - 104) / 78) < 1 || x > 20 && x < 122 && up < 88 && up > 14;
@@ -92,6 +153,8 @@ function onShell(dt) { const b = boss; b.onTop = p.on?.boss && p.y < b.y - NAUT.
 function stepBoss(dt) {
   if (!dt && (boss.mode === 'fallen' && !gate?.open || boss.mode === 'rise' || boss.mode === 'roar')) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.again = Math.max(0, (b.again || 0) - dt); if (b.toss && !b.again) { b.toss = false; if (p.on?.boss) throwOff(); } b.slammed = Math.max(0, b.slammed - dt); b.slapped = Math.max(0, b.slapped - dt); b.t -= dt;
+  if (b.mode === 'roam' && (orb?.on === 'boss' && orb.mode === 'fire' || !b.lit)) b.lastLit = b.lit || 0;
+  if (dt && (b.mode === 'roam' || b.mode === 'roar' && b.phase === 1)) carryOnShell(b);
   if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); if (b.mode === 'roam' && b.t <= 0) { b.t = 4 + Math.random() * 3; } return; }
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); isle.t += dt;
