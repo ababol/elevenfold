@@ -7,12 +7,18 @@
 import * as T from 'three';
 import {flagged} from './backdrop.js';
 const LAYER = 7, EVERY = 150, WAIT = 1500, PIECE = 12, AHEAD = window.AHEAD || 4; // EVERY: ms from one to the next while playing; WAIT: ms a program gets to be finished; PIECE: ms of work between two pauses behind the loading bar; AHEAD: programs ordered at once (all of them at once kept Safari's engine still for 4 s)
+// One stand-in for each surface: the same points and the same material, nothing else.
+const standIn = o => { const q = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, o.material, 1) : o.isSkinnedMesh ? new T.SkinnedMesh(o.geometry, o.material) : o.isSprite ? new T.Sprite(o.material) : o.isPoints ? new T.Points(o.geometry, o.material) : new T.Mesh(o.geometry, o.material);
+  if (o.isSkinnedMesh) q.bind(o.skeleton, o.bindMatrix); if (o.isInstancedMesh && o.instanceColor) q.setColorAt(0, new T.Color()); q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.customDepthMaterial = o.customDepthMaterial; q.frustumCulled = false; q.layers.set(LAYER); q.position.set(0, 0, -20); return q; };
+// Draws each of these once, small and unseen, into the picture that is set, with the lights that are on. A finished program is not enough: the graphics chip also gets ready for the way it is used, and does that at the first drawing.
+const EYE = new T.PerspectiveCamera(30, 2, 0.5, 900); EYE.layers.set(LAYER);
+export function drawOnce(renderer, scene, meshes) {
+  const list = meshes.map(standIn), S = renderer.shadowMap, need = S.needsUpdate, clear = renderer.autoClear, lamps = []; scene.traverseVisible(l => { if (l.isLight && !l.layers.isEnabled(LAYER)) { l.layers.enable(LAYER); lamps.push(l); } });
+  scene.add(...list); for (const q of list) q.updateMatrixWorld(true); S.needsUpdate = false; renderer.autoClear = true; scene.matrixWorldAutoUpdate = false; renderer.render(scene, EYE); scene.matrixWorldAutoUpdate = true; renderer.autoClear = clear; S.needsUpdate = need; scene.remove(...list); for (const l of lamps) l.layers.disable(LAYER); for (const q of list) if (q.isInstancedMesh) q.dispose();
+}
 export function createWarm({renderer, scene, target, lights, extra, root = scene, drawn = () => {}}) { // drawn: called after something was drawn (the shadows have to be drawn anew then)
   const cam = new T.PerspectiveCamera(30, 2, 0.5, 900), queue = [], ordered = [], done = new Set(), seen = new Set(), sent = new Set(); cam.layers.set(LAYER); for (const l of lights) l.layers.enable(LAYER);
   const program = m => renderer.properties.get(m).currentProgram, box = new T.Group(); box.name = 'warm'; scene.add(box);
-  // One stand-in for each surface: the same points and the same material, nothing else.
-  const standIn = o => { const q = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, o.material, 1) : o.isSkinnedMesh ? new T.SkinnedMesh(o.geometry, o.material) : o.isSprite ? new T.Sprite(o.material) : o.isPoints ? new T.Points(o.geometry, o.material) : new T.Mesh(o.geometry, o.material);
-    if (o.isSkinnedMesh) q.bind(o.skeleton, o.bindMatrix); if (o.isInstancedMesh && o.instanceColor) q.setColorAt(0, new T.Color()); q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.customDepthMaterial = o.customDepthMaterial; q.frustumCulled = false; q.layers.set(LAYER); q.position.set(0, 0, -20); return q; };
   // The same material needs another program on a person, on a crowd, in the shade or with other points, so each of these counts for itself. Points that were not drawn yet count too.
   const kind = o => [o.material.uuid, o.type, !!o.isInstancedMesh, !!o.instanceColor, !!o.isSkinnedMesh, o.receiveShadow, Object.entries(o.geometry.attributes).map(([n, a]) => n + a.itemSize).sort()].join();
   // What can fade away has a second program for that (flat.js): a stand-in more, with it switched on while it is made ready and drawn.

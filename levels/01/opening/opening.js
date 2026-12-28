@@ -31,7 +31,7 @@ export function createOpening({camera, W, focus, still, loaded}) {
     },
     look() {
       if (!on || !view) return; const c = W.castle; camera.fov = view.fov; camera.position.set(...view.from); camera.lookAt(...view.at); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
-      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE ? 1 : 0); W.graze(focus.x, 99, 99);
+      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE && t > 2 ? 1 : 0); W.graze(focus.x, 99, 99);
     },
     draw({g}) {
       const w = g.canvas.width, h = g.canvas.height, dark = Math.max(veil, on && !t && wait ? clamp01(wait * 2) : 0); if (!on && !dark) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
