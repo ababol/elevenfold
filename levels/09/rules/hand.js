@@ -84,7 +84,8 @@ function strike(x, half, high, big) { // it lands on the road at x
 }
 function throwFinger() {
   const b = boss, f = b.fingers[ORDER[b.thrown++]]; f.mode = 'fly'; f.t = f.k = 0; f.from = [b.x + (f.n - 1.5) * 16, GROUND_Y - b.hover - 30]; [f.x, f.y] = f.from;
-  f.to = inHand(p.x + (b.thrown % 2 ? 0 : clamp(p.vx * 0.3, -60, 60))); if (near(b.x)) sfx.swish(); // every other one goes where she is running to
+  const want = inHand(p.x + (b.thrown % 2 ? 0 : clamp(p.vx * 0.3, -60, 60))), taken = b.fingers.filter(q => q !== f && loose(q)).map(q => q.to);
+  f.to = [0, 1, -1, 2, -2, 3, -3, 4, -4].map(n => inHand(want + n * 14)).find(x => taken.every(q => Math.abs(q - x) >= 40)) ?? want; if (near(b.x)) sfx.swish(); // every other one goes where she is running to
 }
 function stepFingers(dt) {
   const b = boss, T = TUNE.boss;
