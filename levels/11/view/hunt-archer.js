@@ -5,7 +5,7 @@ const clip=x=>max(0,min(1,x)), mix=(a,b,t)=>a+(b-a)*t
 function ease(x){return x<=0?0:x>=1?1:x*x*(3-2*x)}
 const ramp=(t,a,b)=>ease((t-a)/(b-a))
 const beat=(t,a,b,c)=>ramp(t,a,b)*(1-ramp(t,b,c))
-const lengths={draw:1.2,gallopWarn:.9,rainWarn:1,loose:.45,open:1.65,roar:1.2,stompWarn:1.1,stomp:.7,volley:2.7,rain:1.6,hurt:.4,kneel:2,fallen:3}
+const lengths={draw:1.2,gallopWarn:.9,rainWarn:1,loose:.45,open:1.65,roar:1.2,stompWarn:1.1,stomp:.7,sweepWarn:1.1,sweep:.62,volley:2.7,rain:1.6,hurt:.4,kneel:2,fallen:3}
 const shapes=['','bud','bend','throat','pin','palm']
 // Absolute inclinations of each section, on top of the sculpted wave.
 const drape=[-.34,-.59,-.18,-.29, -.217,-.45,-.105,-.175, -.048,-.34,-.03,.024]
@@ -16,7 +16,8 @@ const floorY=.294
 // Control channels followed by four sets of (longitudinal, lift, toe, hock, spread).
 const Y=0,Z=1,P=2,B=3,LEAN=4,NOD=5,LOOK=6,LIFT=7,AIM=8,GROW=9,PULL=10,
  SNAP=11,OPEN=12,KICK=13,RUN=14,LOW=15,DOWN=16,WIDE=17,SWING=18,WRIST=19,
- STRING=20,ALIVE=21,FLINCH=22,FLUTTER=23,LEG=24,NOCK=44,SWAY=45,WALK=46,CAST=47,SIGH=48,COIL=49,REAR=50,CALL=51,ARCH=52,BRACE=53,HUNT=54,POSE=55,TWIST=56,GX=57,GY=58,GZ=59,RX=60,RY=61,RZ=62,THRUST=63,ELBOW=64,DIP=65,HANG=66,WASH=67,ROLL=68,DAZE=69,N=70
+ STRING=20,ALIVE=21,FLINCH=22,FLUTTER=23,LEG=24,NOCK=44,SWAY=45,WALK=46,CAST=47,SIGH=48,COIL=49,REAR=50,CALL=51,ARCH=52,BRACE=53,HUNT=54,POSE=55,TWIST=56,GX=57,GY=58,GZ=59,RX=60,RY=61,RZ=62,THRUST=63,ELBOW=64,DIP=65,HANG=66,WASH=67,ROLL=68,DAZE=69,
+ RAKE=70,WIND=71,DRIVE=72,FOLLOW=73,SET=74,FLANK=75,N=76
 
 function hermite(t,a,b,x,y,v=0,w=0){
  const f=(t-a)/(b-a)
@@ -464,7 +465,34 @@ export function createMotion(T,J,kind){
      a[LEG+5*i+3]-=weight*.32*claw
    }
  }
- // Authored targets. The wind clock survives mode changes.
+ // One clock across the cut. The mask stays on the quarry while the
+ // shoulders turn back and the near paw steps out against the pull.
+ function rake(a,t,flank){
+   const wind=ramp(t,.04,.48),load=ramp(t,.34,.80),drive=ramp(t,.95,1.10)
+   const through=beat(t,1.1,1.26,1.59),rise=ramp(t,1.28,1.64)
+   const brace=ramp(t,0,.42)*(1-rise)
+   a[RAKE]=ramp(t,0,.41)*(1-ramp(t,1.31,1.65))
+   a[FLANK]=flank;a[SET]=load;a[WIND]=wind;a[DRIVE]=drive;a[FOLLOW]=through
+   a[Y]=mix(a[Y],3.24-.19*load-.22*drive+.25*through,brace)
+   a[Z]=mix(a[Z],1.53-.26*load+.83*drive+.22*through,brace)
+   a[P]=mix(a[P],-.065+.13*drive,brace)
+   a[B]=mix(a[B],.09-.12*drive,brace)
+   a[LEAN]=mix(a[LEAN],-.71-.15*load+1.57*ramp(t,.95,1.095)+.24*through,brace)
+   a[NOD]=mix(a[NOD],-.25+.08*load+.55*drive-.27*through,brace)
+   a[LOOK]=mix(a[LOOK],.31+.17*load-.46*drive,brace)
+   a[ROLL]=-.22*brace*(1-drive)
+   a[ALIVE]=1-brace
+   a[CAST]=.78*wind*(1-drive)+.82*beat(t,.96,1.17,1.62)
+   a[THRUST]=.87*beat(t,.97,1.2,1.58)
+   for(let i=0;i<2;i++){
+     const k=LEG+i*5,u=ramp(t,.06+.14*i,.31+.14*i)-ramp(t,1.39-.12*i,1.64-.12*i)
+     a[k]+=(i?-.59:.64)*u
+     a[k+1]=.42*sin(PI*u)**2
+     a[k+2]=.57*a[k+1]
+     a[k+4]=(i?-1:1)*.11*u
+   }
+   for(let i=2;i<4;i++)a[LEG+5*i+3]=mix(a[LEG+5*i+3],i===2?-.22:.34,brace)
+ }
  function plan(s,t,run,aim){
    const a=target, len=s.length||lengths[mode]||4, p=clip(t/len)
    const power=1+.1*((s.phase||1)-1),w=time+seed
@@ -568,6 +596,7 @@ export function createMotion(T,J,kind){
    }
    if(!garden&&(mode==='dread'||mode==='open'))counter(s,t,a)
    if(mode==='gallop'||mode==='walk')gait(a,run+(mode==='gallop'?runOffset:0),mode==='gallop',power)
+   if(mode==='sweepWarn'||mode==='sweep')rake(a,mode==='sweepWarn'?1.1*p:1.1+.62*p,s.flank??side)
    if(mode==='gallopWarn'){
      const coil=mark, scrape=beat(p,.24,.397,.578)
      a[COIL]=ramp(p,.096,.477)
@@ -694,6 +723,8 @@ export function createMotion(T,J,kind){
  // Acceleration at each attachment, measured before rendering. Absolute angles
  // travel down the chains, so a change of parent pitch doesn't whip every tip.
  const q=new Float64Array(28),v=new Float64Array(28),last=q.slice(),r=q.slice()
+ const fromFlow=q.slice(),breezeNow=new Float64Array(3),fromBreeze=breezeNow.slice()
+ let sweepCut=false
  const rootY=new Float64Array(6),rootV=rootY.slice(),acc=rootY.slice()
  function accel(i,y,reset){
    const vel=reset?0:(y-rootY[i])/H
@@ -774,6 +805,10 @@ export function createMotion(T,J,kind){
        if(mode!=='loose'&&start[GROW]>.55)duration=.081
        if(mode==='loose'&&changingAim)duration=.22
      }
+     if(i>RAKE){
+       if(!start[RAKE])start[i]=target[i]
+       if(!target[RAKE])target[i]=start[i]
+     }
      const u=reset?1:clip(age/duration)
      if(i>=TWIST&&i<=RZ&&start[POSE]===0&&target[POSE])start[i]=target[i]
      if(i>=TWIST&&i<=RZ&&!target[POSE])target[i]=start[i]
@@ -798,7 +833,11 @@ export function createMotion(T,J,kind){
        for(let k=LEG;k<LEG+10;k+=5)x[k+1]+=.31*sin(PI*u)**2
      }
    }
-   flow(reset||countering)
+   flow(reset||countering||mode==='sweepWarn')
+   if(!reset&&(mode==='sweepWarn'||countering&&sweepCut)&&age<blend){
+     const u=ease(age/blend)
+     for(let i=0;i<q.length;i++)q[i]=mix(fromFlow[i],q[i],u)
+   }
  }
  const mask=joint('mask'),maskPoint=V()
  const euler=new T.Euler(),localQ=Q(),tmp=Q(),chest=Q(),skull=Q()
@@ -832,6 +871,9 @@ export function createMotion(T,J,kind){
  }
  // Elbow plane solve, then blend the two directions along a forward arc.
  const dir=V(),pole=V(),A=V(),Bv=V(),C=V(),D=V(),anchor=V(),origin=V(),goal=V()
+ const piles=[J.rake0,J.rake1,J.rake2]
+ for(const pile of piles)if(pile)pile.visible=false
+ const rakeGrip=V(),stave=Q(),restY=gardenBow.position.y
  const upper=Q(),lower=Q(),palm=Q(),grip=V(),nock=V(),straight=V()
  function solve(arm,delta,px,py,pz,a,b){
    const d=max(.001,delta.length()),l=arm.l,m=arm.m
@@ -849,6 +891,16 @@ export function createMotion(T,J,kind){
    const pose=clip(a[POSE])
    turn(chest,a[LEAN],yaw)
    if(pose)chest.slerp(tmp.setFromEuler(euler.set(a[LEAN],a[TWIST],0,'XYZ')),pose)
+   const weight=clip(a[RAKE]),swing=a[DRIVE],past=a[FOLLOW],wind=a[WIND]
+   if(weight){
+     chest.slerp(tmp.setFromEuler(euler.set(a[LEAN],1.65*wind-2.16*swing-.54*past,0,'XYZ')),weight)
+     const flank=a[FLANK],tilt=.93*wind-.36*(1-wind)-1.72*swing-.52*past
+     turn(stave,tilt,flank*.67*swing*(1-past))
+     const back=wind*(1-swing),set=a[SET]*back
+     rakeGrip.set(mix(1.13,-flank*1.35,wind)*(1-past)-flank*.46*sin(PI*swing),
+       4.11-.13*wind-.05*swing+.91*past+.42*beat(swing,0,.19,.59)+.22*beat(swing,.37,.7,.95)+.11*swing+.37*beat(wind,0,.66,.97),
+       2.4-3.98*wind-.48*set+4.81*swing+1.87*past)
+   }
    local(torso,body.quaternion,chest)
    turn(tmp,mix(.55*a[LEAN]+.45*a[NOD]+.455*open,(a[NOD]-a[LEAN])*.45,up),mix(yaw,-.78,up))
    if(pose)tmp.slerp(turn(localQ,.48*a[LEAN]+.52*a[NOD]-.72*a[ELBOW]-.642*rear,-.18),pose)
@@ -926,6 +978,13 @@ export function createMotion(T,J,kind){
        else if(garden&&mode==='open'&&left)palm.slerp(turn(tmp,-.08-1.3*a[WRIST],.03+.81*a[WRIST]),pose)
        else palm.slerp(turn(tmp,left?-.08:.19,left?.03:.91),pose)
      }
+     if(weight){
+       goal.copy(rakeGrip)
+       if(!left)goal.add(dir.set(0,.84,0).applyQuaternion(stave))
+       solve(arm,goal.sub(origin),left?1:-1,-.38,left?-.76:.51,C,D)
+       A.lerp(C,weight).normalize();Bv.lerp(D,weight).normalize()
+       palm.slerp(stave,weight)
+     }
      if(tucked){
        if(left){
          goal.set(1.63,1.07+.37*(1-dream.grip)+.71*dream.catch+.32*dream.grip+3.09*haul,3.54+.62*haul-.4*dream.catch-.22*dream.grip).sub(origin)
@@ -954,6 +1013,24 @@ export function createMotion(T,J,kind){
    const stow=garden?1:clip(a[HUNT])
    // The stave is parented to her palm. Rest it below the loose glove
    // until the second strike closes the space between them.
+   // Slip the stave back through her hands as the lower limb passes
+   // vertical, then check its return before the tines touch down again.
+   gardenBow.position.y=restY-weight*(2.62*wind**3*(1-swing)**3+.59*swing**4-.1*past)
+      +.45*swing*weight*(1-weight)*4
+   if(piles[0]){
+     // Project the working end onto the road. The last leaves arrive
+     // after her hands stop moving, then all three rows go out together.
+     for(let i=0;i<3;i++){
+       const pile=piles[i],size=mode==='sweepWarn'?ramp(time,.24+.11*i,.49+.15*i):0
+       pile.visible=size>0
+       if(!pile.visible)continue
+       const drag=(1-size)*(2.6+i*.49),trail=swing*(.29+i*.42)
+       pile.position.set(0,-3.45+gardenBow.position.y,-.33).applyQuaternion(stave).add(rakeGrip)
+       pile.position.z+=drag-trail+.42*(i-1)
+       pile.position.y=.21+.23*i*size+.46*sin(PI*size)+.16*swing
+       pile.scale.set(1,1.32*size,1.13*size)
+     }
+   }
    gardenBow.position.z=restBow+(tucked?.37*(1-dream.grip):0)
    gardenBow.scale.copy(oldScale).multiplyScalar(max(.0001,1-stow))
    arrow.scale.copy(arrowScale).multiplyScalar(max(.0001,1-stow))
@@ -1100,7 +1177,10 @@ export function createMotion(T,J,kind){
    for(let i=0;i<7;i++){
      const group=trains[i],k=i*4
      if(i<3){
-       let yaw=.045-(i===2?.21:.27)*out[LIFT]+.042*out[ALIVE]*sin(2.6*(time+carry)-i*.7)-(i===1?.6*out[LOW]:0)
+       let breeze=sin(2.6*(time+carry)-i*.7)
+       if((sweepCut||mode==='sweepWarn')&&age<blend)breeze=mix(fromBreeze[i],breeze,ease(age/blend))
+       breezeNow[i]=breeze
+       let yaw=.045-(i===2?.21:.27)*out[LIFT]+.042*out[ALIVE]*breeze-(i===1?.6*out[LOW]:0)
        if(out[DAZE])for(let j=0;j<4;j++){
          const lag=time+carry-.053*j-.038*i
          const whip=beat(lag,2.02,2.27,2.59)
@@ -1181,9 +1261,14 @@ export function createMotion(T,J,kind){
    start.fill(0)
    lastT=time
    if(countering){age=time;start.fill(0);speed.fill(0)}
-   tick(s,time,run0,aim0,true)
+   sweepCut=false
+   if(mode==='sweepWarn')blend=0
+   if(mode==='sweep')time+=1.1
+   tick(s,lastT,run0,aim0,true)
+   if(mode==='sweepWarn'){start.set(x);speed.fill(0);fromFlow.set(q)}
    limiting=false
-   render(s,time,run0,aim0,0,0)
+   render(s,lastT,run0,aim0,0,0)
+   if(mode==='sweepWarn')fromBreeze.set(breezeNow)
    if(countering){
      x[Y]=out[Y];x[Z]=out[Z]
      prev.set(x);start.set(x)
@@ -1196,7 +1281,13 @@ export function createMotion(T,J,kind){
    side=s.side||s.face||-1
    countering=s.mode==='dread'||s.mode==='open'
    const run=s.run||0,aim=s.aim??aim0,t=s.t||0
+   const sweeping=s.mode==='sweepWarn'||s.mode==='sweep'
    if(mode!==s.mode||t<lastT-1e-6){
+     sweepCut=countering&&(mode==='sweepWarn'||mode==='sweep')
+     if(sweeping||sweepCut){
+       fromFlow.set(q)
+       fromBreeze.set(breezeNow)
+     }
      for(let i=0;i<N;i++){
        start[i]=x[i]
        speed[i]=max(-30,min(30,(x[i]-prev[i])/H))
@@ -1219,9 +1310,20 @@ export function createMotion(T,J,kind){
      mode=s.mode;age=0
      blend=lowerArms?.5:mode==='bigLoose'&&start[ELBOW]>.99&&abs(start[RY]-3.77+.64*aim-.79*ramp(-aim,.31,.50))<.07?.046:warning&&quiet?.093:slam?landing:launch?.18:release?.069:mode==='open'?.236:mode==='hurt'?.195:.29
    }
+   if(sweeping){
+     // Read both modes directly, even on a zero-dt hit stop. Use the
+     // incoming pose only on entry. The release key belongs to both clips.
+     age=t;time=s.mode==='sweepWarn'?t:1.1+t;carry=0
+     limiting=false
+     blend=.18
+     tick(s,t,run,aim,s.mode==='sweep')
+     render(s,t,run,aim,0,0)
+     prev.set(x);run0=run;aim0=aim;lastT=t
+     return
+   }
    if(countering){
      // No integration across a cut. Replay the interruption from its saved pose.
-     blend=mode==='dread'?.178:0
+     blend=mode==='dread'?.178:sweepCut?.16:0
      limiting=replant=false
      age=time=t;carry=0
      tick(s,t,run,aim,!blend)

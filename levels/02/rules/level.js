@@ -37,7 +37,7 @@ Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16, crowd: 18, crowdAll: 30, hu
 TOUGH.from = 5; TROOPS.kip.hp = 4;
 EYE.mast = 6.3; // the Eye on poles, this many metres up: the archers on the flat deck would stand in front of it
 TUNE.boss = {
-  dash: [300, 345, 390], lower: [1.1, 0.95, 0.85], slamWarn: 0.8 / 0.75, waveSpeed: 235, waveReach: 430, rockWarn: 0.95, rockGravity: 500, fireLife: 2.6, topTime: 3.5, gap: [1.5, 1.2, 0.95], // pause between attacks, per part
+  dash: [300, 345, 390], lower: [1.1, 0.95, 0.85], slamWarn: 0.8 / 0.75, ploughWarn: 1.15, waveSpeed: 235, waveReach: 430, rockWarn: 0.95, rockGravity: 500, fireLife: 2.6, topTime: 3.5, gap: [1.5, 1.2, 0.95], // pause between attacks, per part
   pin: [9, 7.5, 6.5], kneels: 4.6, rein: 290, sight: 460, roam: 30, chase: [24, 32], flinch: 0.3, calls: [13, 10, 9], guards: [3, 5, 6], wallShare: 0.25, losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */

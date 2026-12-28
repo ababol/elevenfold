@@ -43,8 +43,9 @@ function nextMove() {
   if (k === 'dizzy' || k === 'bowed') { b.mode = k; b.t = T[k]; return; }
   b.mode = k + 'Warn'; b.t = T[k + 'Warn']; b.aim = p.x; b.rode = false;
 }
+// A blow from above, and nothing else: the wave that ran out from it hit whoever had just got away from the blow (Arnaud, 2026-12-28).
 const crashDown = (x, wide) => { slamAt(x, wide); each(() => { if (Math.abs(p.x - x) < wide && p.y > GROUND_Y - 62) hurtPlayer(x); }); };
-function slamAt(x, wide) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 11; tone(90, 30, 0.4, 'sawtooth', 0.14); for (const d of [-1, 1]) waves.push({x: x + d * 16, from: x, d}); burst(x, 308, ['#fff7cc', '#e4b575', '#fff'], 30, 200); hit(0.04, 5); }
+function slamAt(x, wide) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 11; tone(90, 30, 0.4, 'sawtooth', 0.14); burst(x, 308, ['#fff7cc', '#e4b575', '#fff'], 30, 200); hit(0.04, 5); }
 function rest() { boss.mode = 'idle'; boss.t = TUNE.boss.rests[boss.phase - 1]; }
 function stepThreshing(dt) {
   const T = TUNE.boss, b = boss, S = stage;
@@ -100,6 +101,7 @@ function dangerZones() {
   if (!S.on) {
     if (b.mode === 'chargeWarn') band('charge', b.x + b.face * 40, chargeEnd(p.x + b.face * 330), 1 - b.t / T.lower[b.phase - 1]);
     else if (b.mode === 'charge') { if ((b.path - b.x) * b.face > 60) band('charge', b.x + b.face * 40, b.path, 1); }
+    else if (b.mode === 'ploughWarn') band('chaff', b.x + b.face * CHAFF.start, b.x + b.face * CHAFF.reach, 1 - b.t / T.ploughWarn);
     else if (b.mode === 'slamWarn') spot('stamp', b.x + b.face * 46, 40, 1 - b.t / (T.slamWarn * 0.75));
   } else if (b.phase === 2) {
     const edge = d => S.x + d * RIM;
@@ -116,14 +118,15 @@ function dangerZones() {
     else if (b.mode === 'breath' && b.gusts < 2) band('breath', S.x, S.x + b.blow * RIM, 1);
     else if (b.mode === 'rainWarn') for (const i of [-2, -1, 0, 1, 2]) spot('rain' + i, onDisc(p.x + i * 82), 20, 0);
   }
-  // The ring of stones a landing sends along the ground: a red patch runs ahead of it. The breath shows its whole way already.
-  if (!list.some(z => z.id === 'breath')) for (const w of waves) { const far = w.x + w.d * 110, to = S.on ? clamp(far, S.x - RIM, S.x + RIM) : far; if ((to - w.x) * w.d > 0) band('wave' + w.from + w.d, w.x, to, 1); }
+  // What runs along the ground: the wave of straw shows all of its way, before the others runs a red patch. The breath shows its whole way already.
+  for (const w of waves) if (w.chaff) band('chaff', w.x, w.from + w.d * w.reach, 1);
+  if (!list.some(z => z.id === 'breath')) for (const w of waves) { if (w.chaff) continue; const far = w.x + w.d * 110, to = S.on ? clamp(far, S.x - RIM, S.x + RIM) : far; if ((to - w.x) * w.d > 0) band('wave' + w.from + w.d, w.x, to, 1); }
   rocks.forEach(r => { if (r.fire) return; const g = T.rockGravity, left = Math.max(0, (-r.vy + Math.sqrt(Math.max(0, r.vy * r.vy + 2 * g * (300 - r.y)))) / g); spot('rock' + Math.round(r.goal), r.goal, 20, 1 - left / 1.15); });
   return list;
 }
 // On a phone Sella shoots by herself (controls/controls.js): a level shot at his open eye, or an arrow through a rein that lies within reach. Then he only needs somebody who stands in the right place.
 Object.assign(LEVEL, {
-  aims: 'At Old Barley she nails his red reins when you stand near them, then she shoots his eye', warns: ['slamWarn', 'rockWarn', 'lower', 'rollWarn', 'hopWarn', 'fistWarn', 'scytheWarn', 'rainWarn', 'breathWarn'],
+  aims: 'At Old Barley she nails his red reins when you stand near them, then she shoots his eye', warns: ['slamWarn', 'ploughWarn', 'rockWarn', 'lower', 'rollWarn', 'hopWarn', 'fistWarn', 'scytheWarn', 'rainWarn', 'breathWarn'],
   aim({fly}) {
     const e = eyeAt(), open = kneels(); if (open && boss.shut <= 0 && (stage.on || (p.x - e.x) * boss.face > 0)) { const a = Math.atan2(e.y - p.y + 20, e.x - p.x); if (Math.abs(e.x - p.x) < 330 && fly(a, (x, y) => Math.hypot(x - e.x, y - e.y) < 18 ? 'eye' : y > GROUND_Y ? 'ground' : null) === 'eye') return a; }
     if (open || p.arrows < 1) return null; const body = (x, y) => stage.on ? solidNow() && Math.hypot(x - boss.x, y - boss.y + ROLLER.eye) < ROLLER.r + 4 : Math.abs((x - boss.x) * boss.face - 14) < 92 && boss.y - y > 54 && boss.y - y < BARLEY.back + 4;
