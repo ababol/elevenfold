@@ -22,19 +22,21 @@ export const H = {
   pick: (b, n = 4, seed = 0) => { const at = i => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }, i = Math.floor(b / n), k = b / n - i, s = Math.min(1, k * n / 0.6), e = s * s * (3 - 2 * s); return at(i - 1) + (at(i) - at(i - 1)) * e; },
 };
 const kept = []; // the pose they hold in the cage, joint by joint
-/** The level's own musician: locked up, playing, and the first second in between, where one pose melts into the other. Without locked() they hold still with their instrument until they are free. */
-export function ownPose({play, locked, walk, STEP = 1.6}, m, now) {
-  const free = m.free ?? 0, b = free * BEAT, lit = ease(free / 0.6), k = locked ? ease(free / 0.9) : 1, runs = walk ? ease(m.walk || 0) : 0, flies = walk ? 0 : ease(m.walk || 0); // flies: without walk() they become their flame on the way, and themselves again where they stop.
+/** The level's own musician: locked up, playing, and the first second in between, where one pose melts into the other. Without locked() they hold still with their instrument until they are free.
+ * The last one (LEVEL.traitor) can kneel and get up: kneel(J, b, H, look) and rise(J, u, H), u from 0 to 1 in LEVEL.rises seconds, then play() begins. look: {lift, mouth, here}, how far the head is up and the mouth open, and whether anybody is to be seen yet (levels/12/view/nerys.js). */
+export function ownPose({play, locked, walk, kneel, rise, look, STEP = 1.6}, m, now) {
+  const late = m.age !== undefined && LEVEL.rises || 0, free = m.free ?? 0, b = Math.max(0, free - late) * BEAT, up = rise && late ? free / late : 1, lit = ease(free / 0.6), k = rise ? 1 : locked ? ease(free / 0.9) : 1, runs = walk ? ease(m.walk || 0) : 0, flies = walk ? 0 : ease(m.walk || 0); // flies: without walk() they become their flame on the way, and themselves again where they stop.
   // walk(J, b, H): on the way, b counts pairs of steps, STEP metres each
   const home = f => { for (const j of f.joints) { const J = f.J[j.name]; J.position.fromArray(j.at); J.rotation.set(0, 0, 0); J.scale.setScalar(1); } };
   return {time: now, wind: 1, pose(f) {
     const keep = () => f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i] ||= {p: J.position.clone(), q: J.quaternion.clone(), s: J.scale.clone()}; o.p.copy(J.position); o.q.copy(J.quaternion); o.s.copy(J.scale); }), melt = part => f.joints.forEach((j, i) => { const J = f.J[j.name], o = kept[i]; J.position.lerp(o.p, part); J.quaternion.slerp(o.q, part); J.scale.lerp(o.s, part); }); // melt: this part of the pose that was kept
-    if (k < 1) { home(f); locked(f.J, now * BEAT * 0.5, H); keep(); }
-    if (k > 0 && runs < 1) { home(f); play(f.J, b, H); if (k < 1) melt(1 - k); }
+    if (kneel && m.free === null || up < 1) { const from = 1 - ease(free / 0.3); if (from > 0) { home(f); kneel(f.J, now * BEAT * 0.5, H, look); if (m.free !== null) keep(); } if (m.free !== null) { home(f); rise(f.J, up, H); if (from > 0) melt(from); } }
+    else if (k < 1) { home(f); locked(f.J, now * BEAT * 0.5, H); keep(); }
+    if (k > 0 && runs < 1 && up >= 1 && !(kneel && m.free === null)) { home(f); play(f.J, b, H); if (k < 1) melt(1 - k); }
     if (runs > 0) { if (runs < 1) keep(); home(f); walk(f.J, (m.way || 0) / STEP, H); if (runs < 1) melt(1 - runs); }
     if (f.J.flame) { const w = Math.sin(now * 4.7) * 0.5 + Math.sin(now * 11 + 1) * 0.3; f.J.flame.scale.set(1 + w * 0.05, 1 + w * 0.12, 1 + w * 0.05).multiplyScalar(Math.max(0.001, lit)); f.J.flame.rotation.z = w * 0.07; }
-    f.root.scale.setScalar(Math.max(0.001, 1 - flies)); f.root.userData.flies = flies;
-    f.root.rotation.y = LEVEL.traitor ? -2.5 * (1 - ease(free / 0.9)) : 1.45 * runs; // the last one looks away until she gets the flame
+    f.root.scale.setScalar(m.free === null && look?.here === false ? 0.001 : Math.max(0.001, 1 - flies)); f.root.userData.flies = flies;
+    f.root.rotation.y = (LEVEL.traitor && m.age !== undefined ? 0.35 * (1 - ease(free / 0.9)) : 0) + 1.45 * runs;
   }};
 }
 
@@ -53,7 +55,7 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 
   return {
     first: () => root,
     /** where a lamp should shine: [metres to the side, up, behind the road, colour, strength], or null */
-    lamp: m => !m ? null : m.free === null ? [0, 1.2, BACK + 0.5, '#8fa8ff', LEVEL.traitor ? 0.35 : 0.7] : [0.5, 1.4, BACK + 1.1, '#ffb65c', 0.8 * ease(m.free)],
+    lamp: m => !m ? null : m.free === null ? LEVEL.traitor ? [0.6, 1.3, (m.z ?? BACK) + 1, '#ffe2b0', 0.8 * ease((m.age - 4.5) / 0.8)] : [0, 1.2, BACK + 0.5, '#8fa8ff', 0.7] : [0.5, 1.4, BACK + 1.1, '#ffb65c', 0.8 * ease(m.free)],
     back: BACK,
     /** m: the musician of the rules (mate), at: [x, y] in metres, or [x, y, z] when they are not in their place behind the road, a: the figure, posed already */
     show(m, at, a, dt, now, way) { // way: [x, y, z] of the way out while the musician of this level keeps it shut
@@ -70,7 +72,7 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 
   };
 }
 /** The stand-in while they are locked up (sitting, head down) and once they are free: up, a cheer, then swaying on the beat with their lamp. */
-export const matePose = (m, now) => m.free === null ? {mode: 'sit', time: now * 0.5, seed: 0.3, face: LEVEL.traitor ? -1 : 1, yaw: LEVEL.traitor ? -2.5 : undefined} : m.free < 1.9 ? {mode: 'cheer', time: now, seed: 0.2, face: 1} : {mode: 'talk', says: 1, time: m.free * BEAT * 3.1416 / 2.1, seed: 0, yaw: 0.28 * Math.sin(m.free * BEAT * 1.5708)};
+export const matePose = (m, now) => m.free === null ? {mode: 'sit', time: now * 0.5, seed: 0.3, face: 1} : m.free < 1.9 ? {mode: 'cheer', time: now, seed: 0.2, face: 1} : {mode: 'talk', says: 1, time: m.free * BEAT * 3.1416 / 2.1, seed: 0, yaw: 0.28 * Math.sin(m.free * BEAT * 1.5708)};
 
 /** Fetches the musicians of a build's band (loadBand() in people.js) and hands the pictures of these ones to the graphics card one by one, so that nothing stops when they are first seen. Gives {level: {play, locked}}. */
 export async function bringBand({renderer, newPerson, loadBand}, levels) {

@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
+import {binding} from './waking.js';
 import {createGriffinMotion} from './griffin-motion.js';
 import {windPose} from './griffin-wind.js';
 const {PI, max} = Math;
@@ -10,6 +11,7 @@ const YAW = 1.36, BACK = 0.8; // turned a little towards you; its middle lies be
 const LAST = {turn: 0.55, sweep: 0.4, quill: 1.2, land: 0.5, hurt: 0.6, roar: 1.4, stamp: 0.5, flock: 0.9}, AFTER = {turnWarn: 'turn', sweepWarn: 'sweep', quillWarn: 'quill', pounce: 'land', stampWarn: 'stamp', flockWarn: 'flock'}, EARLY = {sweepWarn: 0.08, quillWarn: 0.16, stampWarn: 0.23, flockWarn: 0.18}; // the claw and the first quill come this long after the movement starts
 export function griffin(name = 'boss') {
   const f = flat(figure(name), M.boss.solid); f.deep = 0; f.motion = createGriffinMotion(T, f.J, {offset: 0, windPose}); f.tip = new T.Vector3();
+  if (name === 'boss') f.binding = binding(f, M.boss.solid);
   f.life = {of: null, yaw: 0, mode: '', open: 0, length: 1, act: null, left: 0, flash: 0, x: 0, y: 0}; return f;
 }
 // What it shows now: the movement that is still running, or else what the rules say.
@@ -23,6 +25,11 @@ function showing(o, b, dt) {
 }
 export function poseGriffin(f, b, now, dt) {
   const o = f.life, yaw = (b.face > 0 ? 1 : -1) * YAW, fresh = o.of !== b; if (fresh) Object.assign(o, {of: b, yaw, mode: b.mode, length: max(b.t, TUNE.boss[b.mode] || 0, 0.01), act: null, flash: 0, x: b.x, y: b.y});
+  if (f.binding && nesting(b)) {
+    o.mode = b.mode; o.act = null; o.open = o.flash = 0; o.yaw = -YAW; o.x = b.x; o.y = b.y;
+    f.root.rotation.set(0, o.yaw, 0); f.rig.position.z = -BACK;
+    f.binding(b, now); f.root.updateMatrixWorld(true); return;
+  }
   if (b.mode === 'blade' || b.mode === 'foldWarn') o.turned = false; else if (b.mode === 'unfold' && !o.turned) { o.turned = true; o.yaw = yaw; } /* as flat paper it turns round at once: seen from the front it would vanish */ o.yaw += (yaw - o.yaw) * (1 - Math.exp(-dt * 7)); f.root.rotation.set(0, o.yaw, 0);
   let [mode, t, length] = showing(o, b, dt);
   if (mode === 'gustWarn') length = TUNE.boss.gustWarn;

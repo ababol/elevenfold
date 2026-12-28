@@ -6,6 +6,7 @@ import * as T from 'three';
 import {figure, M} from './models.js';
 import {flat, prepare} from './flat.js';
 import {loadGlb} from './glb.js';
+import {makeWaking} from './waking.js';
 import {createSerpent} from './serpent-motion.js';
 const BONES = 46, FILES = ['boss-head', 'boss-bone', 'boss-bone-b', 'boss-rattle'], S = 0.05, X = px => px * S, SHUT = 2.12;
 const CREST = [[0.146, -0.318], [0.049, -0.106], [-0.049, 0.106], [-0.146, 0.318]]; // flat, spread
@@ -31,12 +32,18 @@ export async function loadEater() {
   for (let i = 0; i < c.count; i++) if (k.getX(i) !== 13) { const r = c.getX(i), g = c.getY(i), b = c.getZ(i), pale = Math.min(1, Math.max(0, (g / (r + 1e-4) - 0.42) * 4)) * Math.min(1, r * 2.2); c.setXYZ(i, r * (1 - 0.16 * pale), g * (1 - 0.06 * pale), b + (g * 0.86 - b) * 0.75 * pale); }
   serpent = createSerpent(T, {bones: BONES, spacing: 1, eye: [1.10, 0.95, 1.60]});
 }
-export function eater() { const f = flat(figure('boss'), M.boss.solid); f.eye = f.J.eyeL; f.was = null; return f; }
+export function eater() { const f = flat(figure('boss'), M.boss.solid); f.eye = f.J.eyeL; f.was = null; f.waking = makeWaking(f, serpent, CREST); f.tongue = f.J.tongue.position.z; return f; }
 
 const place = (joint, o) => { joint.position.copy(o.position); joint.quaternion.copy(o.quaternion); if (o.scale?.isVector3) joint.scale.copy(o.scale); };
 const NAMES = {idle: 'guard', back: 'guard'}, AIMS = ['strikeWarn', 'strike'], ENDLESS = ['guard', 'open', 'roam'];
 export function poseEater(f, b, now, dt) {
   showRings(f,BONES);
+  if (b.mode === 'roam' || (b.mode === 'roar' && b.phase === 1)) {
+    f.waking(b, now);
+    f.was = f.mode = null;
+    return;
+  }
+  f.waking.clear();
   // The movement wants a clock that never jumps. The game cuts a wait or an opening short, so those get a clock of their own; the others end on the beat of the rules.
   const mode = NAMES[b.mode] || b.mode; dt = Math.min(dt, 0.1); f.age = mode === f.mode ? (f.age || 0) + dt : 0; f.mode = mode; const own = ENDLESS.includes(mode), length = own ? 99 : mode === 'fallen' ? 1.6 : b.len;
   const s = {mode, t: own ? 99 - f.age : mode === 'fallen' ? b.crumble : Math.max(0, b.t), length, phase: b.phase, ringX: X(b.x), ringY: (312 - RING_Y) * S, playerX: X(['strikeWarn', 'strike'].includes(b.mode) ? b.aim : p.x), toX: X(AIMS.includes(b.mode) ? b.aim : b.to), hurt: b.flash};
@@ -50,6 +57,7 @@ export function poseEater(f, b, now, dt) {
 }
 // The second and third phase: Astra's serpent of water (view/water-serpent.js) moves; here it gets the same skull and rattle.
 export function poseWater(f, b, w, dt) {
+  f.waking.clear();
   showRings(f,b.morph && b.act===2 ? w.rings : 0);
   const J = f.J; f.root.position.y = w.group.position.y = 0; place(J.skull, w.head); J.skull.scale.setScalar(w.head.scale); place(J.rattle, w.tail); J.rattle.scale.setScalar(w.tail.scale);
   J.jaw.rotation.x = w.jaw; J.tongue.rotation.x = -0.19 * Math.min(1, Math.max(0, w.jaw) * 2); const open = b.mode === 'open' || b.mode === 'fallen' ? 0 : 0.42; if (!b.morph) f.scowl = (f.scowl ?? open) + (open - (f.scowl ?? open)) * (1 - Math.exp(-dt * 14)); const lid = Math.max(w.lid, f.scowl);

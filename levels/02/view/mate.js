@@ -103,3 +103,128 @@ export function locked(J, b, H) {
   J.sash.position.z -= .064
   J.sash.rotation.x = .205
 }
+
+export const STEP = 1.8
+
+export function walk(J, b, H) {
+  const {sin,cos,PI} = Math, phase = b-Math.floor(b), a = 2*PI*phase
+  const bob = -cos(2*a-1.96), swing = cos(a-.17), trail = sin(a-.72)
+  const rise = .951+.043*bob, shift = .016*sin(a+.45)
+  const v = (x,y,z) => J.hips.position.clone().set(x,y,z)
+  const turn = (axis,t) => J.hips.quaternion.clone().setFromAxisAngle(axis,t)
+  const X=v(1,0,0), Y=v(0,1,0), Z=v(0,0,1)
+  J.hips.position.set(shift,rise,0)
+
+  function arc(t,d,x,y,u=0,w=0) {
+    const s=t/d
+    return x+(y-x)*s*s*(3-2*s)+d*s*(1-s)*((1-s)*u-s*w)
+  }
+  for (const k of ['L','R']) {
+    const left=k==='L', sign=left?1:-1, t=left?phase:(phase+.5)%1
+    const leg=J['leg'+k], shin=J['shin'+k], foot=J['foot'+k]
+    const thigh=J['thigh'+k], knee=J['knee'+k], calf=J['calf'+k]
+    const top=knee.position.clone().sub(thigh.position)
+    const bottom=knee.position.clone().sub(calf.position)
+    // Keep the planted path straight a little beyond toe-off and before contact.
+    const z=t<.36 ? .27-STEP*t
+      : t<.46 ? arc(t-.36,.1,-.378,-.47,-STEP)
+      : t<.88 ? arc(t-.46,.42,-.47,.391)
+      : t<.96 ? arc(t-.88,.08,.391,.342,0,-STEP)
+      : .27+(1-t)*STEP
+    const pitch=t<.36 ? 0 : t<.54 ? arc(t-.36,.18,0,.91)
+      : t<.905 ? arc(t-.54,.365,.91,0) : 0
+    const up=PI*Math.max(0,t-.31)/.69
+    const clearance=.197*sin(up)**2*(1+.29*cos(up)+.83*cos(up)**2)
+    const y=.136*cos(pitch)+.185*sin(pitch)+clearance
+    const x=sign*.105-shift, hz=sign*.018*swing
+    const ankle=v(x,y-rise,z)
+    shin.position.copy(ankle).sub(leg.position)
+    foot.rotation.set(pitch,(left?-24:30)*PI/180,0)
+
+    // Two rigid links meet at a forward knee, with the fabric easing across it.
+    const l1=.542, l2=.407, dist=Math.hypot(rise-y,z-hz)
+    const angle=Math.atan2(z-hz,rise-y)+Math.acos(Math.min(1,(dist*dist+l1*l1-l2*l2)/(2*dist*l1)))
+    thigh.position.set(sign*.103,0,hz)
+    knee.position.set((x+sign*.103)/2,-l1*cos(angle),hz+l1*sin(angle))
+    calf.position.copy(ankle)
+    const upper=knee.position.clone().sub(thigh.position), lower=knee.position.clone().sub(ankle)
+    thigh.scale.setScalar(upper.length()/top.length())
+    calf.scale.setScalar(lower.length()/bottom.length())
+    thigh.quaternion.setFromUnitVectors(top.normalize(),upper.normalize())
+    calf.quaternion.setFromUnitVectors(bottom.normalize(),lower.normalize())
+    knee.quaternion.copy(thigh.quaternion).slerp(calf.quaternion,.5)
+    shin.quaternion.copy(calf.quaternion).slerp(foot.quaternion,.28)
+    foot.quaternion.premultiply(shin.quaternion.clone().invert())
+  }
+
+  // Twist the shoulders toward the keyboard, keeping his gaze down the road.
+  const chest=J.chest.quaternion
+  chest.copy(turn(X,.18-.022*bob)).multiply(turn(Y,-.66+.066*swing))
+    .multiply(turn(Z,-12*PI/180)).multiply(turn(X,13*PI/180))
+  const local=chest.clone().invert()
+  J.head.quaternion.copy(local).multiply(turn(Y,-.14)).multiply(turn(X,.031+.019*cos(2*a-2.6)))
+    .multiply(turn(Z,-.157+.035*trail))
+  J.brim.rotation.x=.066*sin(2*a-1.94)
+  J.sash.position.set(-.131,.076,-.018)
+  J.sash.rotation.set(1.45+.086*trail,-1.34,.16)
+
+  // Each spring off the ground draws the folds out. Carry both end frames
+  // rigidly, using the original wrist offsets and the original fan angles.
+  const close=(1+cos(2*a-1.56))*.5
+  const caseTurn=local.clone().multiply(turn(Y,-.9+.069*swing)).multiply(turn(Z,-.095))
+  const anchor=v(-.201+.085*close,.055,.346).applyAxisAngle(Y,-.9+.069*swing).applyQuaternion(local)
+  const origin=J.keys.position.clone()
+  const grips={}
+  for (const k of ['L','R']) {
+    const wrist=J['arm'+k].position.clone().add(J['fore'+k].position).add(J['hand'+k].position)
+    wrist.sub(k==='R'?J.keys.position:J.bass.position)
+    grips[k]=wrist
+  }
+  for (let i=0; i<=12; ++i) {
+    const t=i/12, joint=i===0?J.keys:i===12?J.bass:J['fold'+i]
+    joint.position.sub(origin).add(v(-.354*close*t,-.026*close*t,0))
+      .applyQuaternion(caseTurn).add(anchor)
+    joint.quaternion.copy(caseTurn).multiply(turn(Z,.414*close*t))
+  }
+  J.lamp.quaternion.copy(J.keys.quaternion).invert().multiply(local)
+    .multiply(turn(X,.18+.21*sin(2*a-2.56))).multiply(turn(Y,-.97))
+
+  for (const k of ['R','L']) {
+    const left=k==='L', end=left?J.bass:J.keys
+    const arm=J['arm'+k], fore=J['fore'+k], hand=J['hand'+k]
+    const wrist=grips[k].applyQuaternion(end.quaternion).add(end.position)
+    arm.position.add(v(left?-.03:.013,.024,left?-0.0067:-.046))
+    const reach=wrist.sub(arm.position), d=reach.length(), axis=reach.clone().normalize()
+    const upper=fore.position, lower=hand.position
+    const h=(upper.lengthSq()-lower.lengthSq()+d*d)/(2*d)
+    const pole=v(left?0.553:-1,-1,left?-0.62:-.3).applyQuaternion(caseTurn)
+    const elbow=pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+      .multiplyScalar(Math.sqrt(Math.max(0,upper.lengthSq()-h*h))).addScaledVector(axis,h)
+    arm.quaternion.setFromUnitVectors(upper.clone().normalize(),elbow.clone().normalize())
+    fore.quaternion.setFromUnitVectors(lower.clone().normalize(),reach.sub(elbow).normalize())
+    // Roll about the bones without displacing either point of contact.
+    arm.quaternion.multiply(turn(upper.clone().normalize(),left?0.0492+0.0652*close:-1.1125))
+    fore.quaternion.multiply(turn(lower.clone().normalize(),left?0.4998+0.7696*close:-0.6616))
+    hand.quaternion.copy(fore.quaternion).invert().multiply(end.quaternion)
+    fore.quaternion.premultiply(arm.quaternion.clone().invert())
+  }
+
+  // Offset each pivot, then take the inverse on its children. The offsets
+  // cancel at full stride but steer the release around the sleeves and knees.
+  function arcOut(parent, children, rot, offset) {
+    parent.quaternion.copy(rot)
+    parent.position.copy(offset)
+    const inv=rot.clone().invert()
+    for (const j of children) {
+      j.position.sub(offset).applyQuaternion(inv)
+      j.quaternion.premultiply(inv)
+    }
+  }
+  const ends = [J.keys,J.bass]
+  for(let i=1;i<12;i++) ends.push(J['fold'+i])
+  arcOut(J.carry,ends,turn(X,.58),v(0,.52,.14))
+  arcOut(J.round,[J.armR,J.armL],turn(X,-0.3774).multiply(turn(Y,0.1757)).multiply(turn(Z,-0.096)),v(-0.5574,0.2499,0.0124))
+  // The sash turns around the belt before its long ends stream behind him.
+  arcOut(J.wrap,[J.sash],turn(Y,2.15).multiply(turn(X,1.009)).multiply(turn(Z,-3.124)),v(-.225,-.322,-.449))
+  arcOut(J.tuck,[J.sash],turn(Y,-1.568).multiply(turn(X,.397)).multiply(turn(Z,-2.901)),v(-.047,.139,-.434))
+}

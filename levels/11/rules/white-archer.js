@@ -19,14 +19,78 @@ calmBoss = (x = BOSS_HOME) => {
 const packRoom = () => mobs.filter(m => Math.abs(m.x - boss.x) < 900).length < TUNE.boss.guards[boss.phase - 1];
 function callPack() { const b = boss; for (let i = 0; i < 2 && packRoom(); i++) { spawnMob(pick([['setter'], ['setter', 'page'], ['setter', 'page', 'kite']][b.phase - 1]), clamp(b.x + (i ? -330 : 230), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#e4a654'], 14, 110); } }
 const turnTo = (mode, t) => { boss.mode = mode; boss.t = boss.long = t; };
-wakeBoss = () => {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 206, 'The last hunt begins', '#ffb0a0'); boss.face = Math.sign(p.x - boss.x) || -1; turnTo('roar', 1.5); if (!calm) shake = 6;
+// Shared by the sleeping skeleton and the Eye. Distances are in the rig's
+// metres, with +z along the hound's nose. All angles are absolute.
+const slumber = {}, brow = {};
+function huntEase(t, a, b) {
+  const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+}
+function huntBeat(t, a, b, c) {
+  return huntEase(t, a, b) * (1 - huntEase(t, b, c));
+}
+LEVEL.doze = (clock, lit) => {
+  const d = slumber, air = Math.sin(clock * Math.PI / 2);
+  // If the wall fell, recover lit at the cut from its quarter-per-second
+  // decay. Fade the shock from that pose, never play the kick backwards.
+  const cut = orb.mode === 'dark' ? orb.t : 0;
+  const live = orb.mode === 'dark' ? 1 - huntEase(cut, 0, .38) : +(orb.on === 'boss' && orb.mode === 'fire');
+  const at = lit + .25 * cut, k = EYE.knocks;
+  const t = (at - k[0]) * EYE.wake, u = (at - k[1]) * EYE.wake, v = (at - k[2]) * EYE.wake;
+  const shock = live * (.46 * huntBeat(t, 0, .068, .39) + .75 * huntBeat(u, 0, .076, .46) + huntBeat(v, 0, .08, .53));
+  const stir = live * (.35 * huntBeat(t, .05, .155, .52) + .62 * huntBeat(u, .05, .175, .54) + huntBeat(v, .06, .2, .72));
+  const grip = huntEase((lit - k[1]) * EYE.wake, .115, .31), lift = huntEase((lit - k[2]) * EYE.wake, .09, .3);
+  d.air = air;
+  d.paw = live * huntBeat(t, .105, .256, .68);
+  d.toe = huntEase((lit - k[0]) * EYE.wake, .14, .3);
+  d.slip = grip + live * .58 * huntBeat(u, .16, .34, .77);
+  d.grip = grip;
+  d.catch = live * huntBeat(u, .104, .25, .71);
+  d.light = live * huntBeat(v, .13, .235, .62);
+  d.stir = stir;
+  d.y = 1.54 + .096 * air + .22 * stir + .13 * lift;
+  d.z = 1.53 - .19 * stir;
+  d.pitch = -.017 - .022 * air - .057 * stir;
+  d.lean = 1.14 - .057 * air - .116 * stir - .046 * grip - .102 * lift;
+  d.nod = 1.12 - .05 * air - .39 * shock - .045 * grip - .22 * lift;
+  d.look = .95 + .13 * shock;
+  return d;
 };
+LEVEL.wakeWide = 151;
+LEVEL.wakeAt = () => {
+  // stepOrb asks for the contact just before committing this tick's lit.
+  const d = LEVEL.doze(now, orb.mode === 'fire' ? Math.min(1, orb.t / EYE.wake) : boss.lit);
+  const {sin, cos} = Math, p = d.pitch, n = .55 * d.lean + .45 * d.nod;
+  const forward = 1.91 * sin(d.lean) + .575 * sin(n);
+  const face = .702 * sin(d.nod) + 1.118 * cos(d.nod);
+  const x = forward * sin(.176) + face * sin(d.look);
+  const z = d.z + .93 * sin(p) + .32 * cos(p) + forward * cos(.176) + face * cos(d.look);
+  const h = d.y + .93 * cos(p) - .32 * sin(p) + 1.91 * cos(d.lean) + .575 * cos(n) + .702 * cos(d.nod) - 1.118 * sin(d.nod);
+  brow.x = boss.x + 20 * (x * sin(.34) - z * cos(.34));
+  brow.y = boss.y - 20 * h;
+  brow.z = x * cos(.34) + z * sin(.34);
+  return brow;
+};
+// Later pack calls use the same roar mode.
+const firstHunt = b => b.phase === 1 && b.mode === 'roar' && !b.calls;
+wakeBoss = () => {
+  if (boss.mode !== 'roam' || nextRift()) return; boss.face = -1; turnTo('roar', 2.6); if (!calm) shake = 6;
+};
+// The ledge on the hound travels with the haunches. Move its riders
+// after landing so next tick's one-way platform still catches their feet.
+function backHeight() {
+  if (boss.mode === 'roam') return 60;
+  if (!firstHunt(boss)) return HUNTRESS.back;
+  return 60 + (HUNTRESS.back - 60) * huntEase(boss.long - boss.t, .66, 1.14);
+}
+function rideUp() {
+  if (p.on?.boss && !p.on.arrow && p.ground) p.y = boss.y - backHeight();
+}
 footholds = () => {
   if (changingHunt()) return [];
   if (boss.form === 'stag') return [...formSteps(), ...(boss.mode === 'leap' ? [] : arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a})))];
   if (['fallen', 'gallop', 'kneel'].includes(boss.mode) || Math.abs(p.x - boss.x) > 200) return [];
-  return [{x: boss.x - boss.face * 44 - 38, y: boss.y - HUNTRESS.back, w: 76, boss: true}, ...arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a}))];
+  return [{x: boss.x - boss.face * 44 - 38, y: boss.y - backHeight(), w: 76, boss: true}, ...arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a}))];
 };
 // Her outline, seen from the side: the hound's body, and the woman that grows out of its shoulders.
 const onHer = (x, up) => { const f = x * boss.face; return f > -78 && f < 66 && up > 58 && up < 102 || f > 14 && f < 66 && up >= 102 && up < 172; };
@@ -67,7 +131,7 @@ const offHer = () => each(() => { if (p.on?.boss) throwOff(); });
 bossFalls = () => { // the gate threshold stays on the ride at her feet
   window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; boss.y = GROUND_Y; boss.mode = 'fallen'; boss.crumble = boss.long = 4.65; shed(); shots = [];
   const x = clamp(boss.x, HOME[0], WORLD.max - 110);
-  gate = {x, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 210, y: 190, q: BEST}); dropCoins(x - 190, 130, 12);
+  gate = {x: x + 48 /* the middle of the doorway: the open door leaf stands left of it, and hid whoever left there */, y: GROUND_Y, steps: [], foot: x - 60, lift: false, open: false}; buildLand(); chestLoot({x: x - 210, y: 190, q: BEST}); dropCoins(x - 190, 130, 12);
 };
 function loose() { // her big red arrow
   const b = boss, T = TUNE.boss, o = bowAt(), v = T.shot, a = b.aim; shots.push({x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, big: true, own: true, wall: 0}); /* she never harms the city (Arnaud, 2026-12-25) */ if (!calm) shake = Math.max(shake, 3); (sfx.bigshot || sfx.shoot)();
@@ -86,6 +150,14 @@ stepBoss = dt => {
   if (!dt && (changingHunt() || boss.mode === 'fallen')) return;
   const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt;
   if (b.mode === 'roam') { b.speed = 0; b.dir = 0; b.face = -1; return; } // asleep: only the Eye on the last wall wakes her
+  if (firstHunt(b)) {
+    // The Eye sets woke to zero earlier in the very same step.
+    if (b.woke != null) b.t = b.long - b.woke;
+    b.onTop = 0;
+    each(rideUp);
+    if (b.t <= 0) turnTo('idle', .65);
+    return;
+  }
   if (b.mode === 'fallen') {
     b.speed = 0; b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;

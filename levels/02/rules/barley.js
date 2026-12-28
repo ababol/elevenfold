@@ -3,21 +3,86 @@
 // boss: x, face (where he looks), mode, t, reins [{x: where it is nailed, a: the arrow, t}, ...] or null. He charges across the threshing floor, stamps when you are under him, and in the last part goes for your walls.
 const BARLEY = {eye: {x: 88, up: 42}, stand: {x: 90, up: 106}, ring: [66, 78], back: 124, reach: [44, 112]}; // measured from his feet: eye when he kneels and when he stands, rings, height of his back, the horns
 const GOLEM = {top: 150, half: 84, coreX: 0};
+// The head hangs from two pivots. Keep the angles and breath shared with
+// the picture so the Eye can follow the brass brow even in a headless game.
+const barleyRest = {}, BARLEY_RISE = 2.3;
+const barleyWaking = b => b.phase === 1 && b.mode === 'roar' && b.woke >= 0 && b.woke <= BARLEY_RISE + .1;
+// The first hoof takes some of the weight, the second straightens the legs.
+const barleyLift = t => .44*smooth01((t-.31)/.5) + .56*smooth01((t-.78)/.51);
+// A pulse peaks quickly and lets the weight settle more slowly.
+function barleyPulse(t, peak, end) {
+  return smooth01(t / peak) * smooth01((end - t) / (end - peak));
+}
+function barleySleep(t, lit) {
+  const q = barleyRest, wave = t * Math.PI / 2, K = EYE.knocks;
+  // During the first fraction of a wall collapse, ease off the current
+  // shock while the held poses start to unwind. Never replay an earlier hit.
+  const lost = orb.mode === 'dark' ? orb.t : 0;
+  const live = orb.on === 'boss' && orb.mode === 'fire' ? 1 : orb.mode === 'dark' ? 1-smooth01(lost/.33) : 0;
+  const held = lit + .25*lost*live;
+  const fly = (held-K[0])*EYE.wake, snort = (held-K[1])*EYE.wake, stir = (held-K[2])*EYE.wake;
+  const first = smooth01(fly/.18), second = smooth01(snort/.35), third = smooth01(stir/.32);
+  const twitch = live*barleyPulse(fly,.065,.38);
+  const toss = live*barleyPulse(snort,.13,.69);
+  const jerk = live*barleyPulse(stir,.11,.76);
+  q.snort = snort;
+  q.stir = stir;
+  q.live = live;
+  q.toss = toss;
+  q.jerk = jerk;
+  q.third = third;
+  q.breath = (1 + Math.sin(wave)) * .5;
+  q.shoulder = live*(barleyPulse(fly-.08,.09,.5) + 1.4*barleyPulse(snort-.09,.12,.58) + 2.4*barleyPulse(stir-.08,.15,.73));
+  q.drop = -.772 + .077*q.breath + .013*first + .042*second + .088*third + .066*q.shoulder;
+  q.pitch = .23 + .035*q.breath - .038*third - .026*q.shoulder;
+  q.neck = .215 - .019*Math.sin(wave-.55) - .065*twitch - .19*toss - .155*jerk;
+  q.nod = -.075 + .025*Math.sin(wave-.8) - .08*twitch - .32*toss - .23*jerk - .075*third;
+  q.roll = -.19 + .038*first + .32*second - .12*third - .095*twitch + .25*toss - .21*jerk;
+  q.turn = -1.02;
+  return q;
+}
+const barleyBrow = {};
+LEVEL.wakeWide = 148;
+LEVEL.wakeAt = () => {
+  // stepOrb asks just before setting lit for this tick.
+  const q = barleySleep(now, orb.mode === 'fire' ? Math.min(1, orb.t / EYE.wake) : boss.lit);
+  const a = q.pitch, c = a + q.neck, h = q.nod, {sin, cos} = Math;
+  // A vertex on the upper brass rim, in head space (guard + [.26226, .72056, .37266]).
+  const x = .26226*cos(q.roll) - 1.28936*sin(q.roll), y = .26226*sin(q.roll) + 1.28936*cos(q.roll);
+  const up = 6.336 + 3.6 * q.drop + .18*cos(a) - 1.422*sin(a) - .504*cos(c) - 1.98*sin(c) + y*cos(h) - 2.15826*sin(h);
+  const z = -.0324 + .18*sin(a) + 1.422*cos(a) - .504*sin(c) + 1.98*cos(c) + y*sin(h) + 2.15826*cos(h);
+  barleyBrow.x = boss.x + 16 * (x*cos(q.turn) + z*sin(q.turn));
+  barleyBrow.y = boss.y - 16 * up;
+  barleyBrow.z = -.9 + .8 * (z*cos(q.turn) - x*sin(q.turn));
+  return barleyBrow;
+};
 const SCREAM = {roar: () => tone(110, 48, 1, 'sawtooth', 0.13)};
 calmBoss = function (x = BOSS_HOME) {
   boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, v: 0, reins: [null, null], kneel: 0};
   waves = []; rocks = []; flames = []; gate = null;
 };
 wakeBoss = function () {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 200, 'Old Barley has seen you!', '#ffb0a0');
-  boss.mode = 'roar'; boss.t = 1.3; boss.face = Math.sign(p.x - boss.x) || -1; SCREAM.roar(); if (!calm) shake = 7;
+  if (boss.mode !== 'roam' || nextRift()) return;
+  boss.mode = 'roar'; boss.t = BARLEY_RISE; boss.face = -1; SCREAM.roar(); if (!calm) shake = 7;
 };
 const kneels = () => boss.mode === 'kneel'; let eyeAt = () => { const e = kneels() ? BARLEY.eye : BARLEY.stand; return {x: boss.x + boss.face * e.x, y: boss.y - e.up}; };
 // You can stand on his back. He shakes you off after a while.
-footholds = () => boss.mode === 'fallen' || Math.abs(p.x - boss.x) > 200 ? [] : [{x: boss.x - 62, y: boss.y - BARLEY.back + (kneels() ? 34 : 0), w: 112, boss: true}];
+function barleyBack() {
+  const b = boss;
+  if (b.mode === 'roam' || barleyWaking(b)) {
+    const t = b.woke ?? 0;
+    return b.y - BARLEY.back - 57.6 * barleySleep(now - t, b.lit).drop * (1-barleyLift(t));
+  }
+  return b.y - BARLEY.back + (kneels() ? 34 : 0);
+}
+// Move her feet before the one-way platform test, including on an inhale.
+LEVEL.step = () => {
+  if (p.on?.boss && p.ground && (boss.mode === 'roam' || barleyWaking(boss))) p.y = barleyBack();
+};
+footholds = () => boss.mode === 'fallen' || Math.abs(p.x - boss.x) > 200 ? [] : [{x: boss.x - 62, y: barleyBack(), w: 112, boss: true}];
 // How high rein i hangs at x, -1 where it isn't.
 function bossReinAt(i, x) {
-  if (boss.reins[i] || kneels() || boss.mode === 'fallen') return -1; const d = (boss.x + boss.face * BARLEY.ring[i] - x) * boss.face, long = TUNE.boss.rein + i * 30; if (d < 12 || d > long) return -1;
+  if (barleyWaking(boss) || boss.reins[i] || kneels() || boss.mode === 'fallen') return -1; const d = (boss.x + boss.face * BARLEY.ring[i] - x) * boss.face, long = TUNE.boss.rein + i * 30; if (d < 12 || d > long) return -1;
   return 88 * (1 - clamp(d / (long * 0.5), 0, 1)) ** 1.6;
 }
 function bossRein(a, up) {
@@ -29,7 +94,7 @@ function bossRein(a, up) {
 }
 function freeReins(fling = true) { boss.reins.forEach((r, i) => { if (!r) return; const a = r.a; boss.reins[i] = null; a.pins = null; if (a.ghost) a.gone = true; else { a.mode = 'loose'; a.vx = fling ? (Math.random() - 0.5) * 120 : 0; a.vy = fling ? -220 : 0; } }); }
 arrowMeetsBoss = function (a) {
-  if (boss.mode === 'fallen') return false; const e = eyeAt(), d = Math.hypot(a.x - e.x, a.y - e.y);
+  if (boss.mode === 'fallen' || barleyWaking(boss)) return false; const e = eyeAt(), d = Math.hypot(a.x - e.x, a.y - e.y);
   if (d < (kneels() ? 26 : 15) && a.vx * boss.face < 0) {
     const open = kneels() && boss.shut <= 0; if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx *= -0.2; a.vy = -150; if (open) hitCore(); else { sfx.block(); say(e.x, e.y - 24, 'Nail both reins first'); wakeBoss(); } return true;
   }
@@ -61,6 +126,12 @@ stepBoss = function (dt) {
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
+  }
+  if (barleyWaking(b)) {
+    b.call -= dt; // the herd still arrives on the original clock
+    b.t = Math.max(0, BARLEY_RISE - b.woke);
+    if (!b.t) { b.mode = 'idle'; b.t = .5; }
+    return;
   }
   b.away = b.phase < 3 && Math.abs(p.x - b.x) > 900 ? b.away + dt : 0; if (b.away > T.losesYou) { freeReins(); say(p.x, p.y - 60, 'Old Barley lost sight of you'); return calmBoss(b.x); }
   b.t -= dt; const from = b.x, gap = p.x - b.x, wall = wallBefore(b.x), stopAt = (wall ? wall.x : 40) + 100, one = b.reins.filter(r => r).length;

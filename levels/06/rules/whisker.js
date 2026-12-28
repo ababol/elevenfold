@@ -6,16 +6,62 @@ const CAT = {mouth: 18, low: 14, high: 74, bite: 150, lash: 200};
 const LURED = ['idle', 'lashWarn', 'spitWarn', 'suckWarn', 'float', 'rakeWarn', 'lampWarn', 'paintWarn', 'boltWarn']; // when a bird before its nose makes it snap
 const MOVES = [['hit', 'suck', 'dive', 'suck'], ['hit', 'hit', 'suck', 'dive', 'suck']]; // never long between two chances to hurt it
 calmBoss = function (x = HOLES[1]) {
-  boss = {shape: 1, high: 0, struck: 0, lashes: 0, x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, open: 0, deep: 1, from: x, to: x, taken: 0, full: 0};
+  boss = {shape: 1, high: 0, struck: 0, lashes: 0, x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, open: 0, deep: 0.22, from: x, to: x, taken: 0, full: 0};
   waves = []; rocks = []; flames = []; gate = null; strokes = []; if (state !== 'ending') turned.moon = turned.print = 0;
 };
 const ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, bossUp = () => boss.deep < 0.35 && boss.mode !== 'fallen' && boss.mode !== 'roam', mouthOpen = () => ['suck', 'gulp', 'lying', 'inhale'].includes(boss.mode);
+// The crown hinges 2.35 m above the root. Share the transforms with the
+// picture so the point between the brows follows even a rolling head.
+// On a broken beam, finish the travelling impulse instead of playing
+// the earlier knocks backwards as lit drains. No drawing history needed.
+const whiskerBeat = (lit, threshold) => {
+  const cut = boss.lostBeam || 0;
+  if (!cut) return (lit-threshold)*EYE.wake;
+  return cut < threshold ? -1 : (cut-threshold)*EYE.wake + (cut-lit)*4;
+};
+const nap = {}, finBeat = (t, start, peak, end) => ease((t-start)/(peak-start)) * ease((end-t)/(end-peak));
+LEVEL.whiskerPose = function (time, lit) {
+  const a = nap, breath = a.breath = .5 + .5 * Math.sin(time * Math.PI / 2);
+  const k = EYE.knocks;
+  const settle = a.settle = boss.lostBeam ? ease(lit / boss.lostBeam) : 1;
+  const one = a.one = whiskerBeat(lit,k[0]), two = a.two = whiskerBeat(lit,k[1]), three = a.three = whiskerBeat(lit,k[2]);
+  const roll = finBeat(two,.06,.24,.89), smack = finBeat(two,.07,.2,.29);
+  const stir = finBeat(three,.04,.24,.87), alert = a.alert = settle * ease(three/.31);
+  const jolt = a.jolt = .45 * finBeat(one,0,.065,.37) + .75 * finBeat(two,0,.075,.42) + finBeat(three,0,.08,.42);
+  a.yaw = -.84 + .18 * roll - .06 * alert;
+  a.pitch = .17 - .045 * breath + .09 * jolt - .13 * roll - .19 * stir - .07 * alert;
+  a.roll = -.055 + .028 * breath - .31 * roll + .12 * stir + .045 * settle * ease(two/.37);
+  a.height = .72 + .075 * breath - .08 * jolt + .07 * stir + .05 * alert;
+  a.width = 1.08 + .04 * breath + .07 * jolt;
+  a.y = -.22 - .045 * breath + .21 * stir + .1 * alert;
+  a.shift = -.98 + .47 * jolt + .33 * roll - .18 * stir;
+  a.open = (.025 + .14 * breath + .43 * smack + .09 * stir) * (1-finBeat(two,.21,.3,.62));
+  return a;
+};
+LEVEL.wakeWide = 113;
+LEVEL.wakeAt = function () {
+  // stepOrb samples the target just before it copies this tick's fire time to lit.
+  const lit = orb.mode === 'fire' ? Math.min(1, orb.t / EYE.wake) : boss.lit || 0;
+  const a = LEVEL.whiskerPose(now, lit), c = -.41 * a.open;
+  const h = (2.35 + 1.36 * Math.cos(c) - 2.195 * Math.sin(c)) * a.height;
+  const d = -.43 + 1.36 * Math.sin(c) + 2.195 * Math.cos(c);
+  const x = -h * Math.sin(a.roll), y = h * Math.cos(a.roll);
+  const z = y * Math.sin(a.pitch) + d * Math.cos(a.pitch);
+  return {x: boss.x + 20 * (a.shift + x * Math.cos(a.yaw) + z * Math.sin(a.yaw)),
+    y: GROUND_Y - 20 * (a.y + y * Math.cos(a.pitch) - d * Math.sin(a.pitch)),
+    z: -.4 + z * Math.cos(a.yaw) - x * Math.sin(a.yaw)};
+};
 wakeBoss = function () {
-  if (boss.mode !== 'roam' || nextRift()) return; const b = boss; b.from = b.to = b.x; b.face = Math.sign(p.x - b.x) || -1; say(b.x, GROUND_Y - 130, 'You woke it!', '#ffb0a0'); b.mode = 'roar'; b.t = b.length = 1.4; if (!calm) shake = 7; splash(b.x, 3);
+  if (boss.mode !== 'roam' || nextRift()) return; const b = boss; b.from = b.to = b.x; b.face = -1;
+  b.mode = 'roar'; b.t = b.length = 2.3; b.woke = 0; b.lostBeam = 0;
+  b.call -= 1.4; // preserve the time left to the first guards after the original roar
+  if (!calm) shake = 7;
 };
 footholds = function () {
   if (changingFish()) return [];
   if (boss.shape === 2) return moonHolds();
+  if (boss.mode === 'roam' && Math.abs(p.x - boss.x) < 200)
+    return [{x: boss.x - 36, y: boss.y - GOLEM.top, w: 72, boss: true}];
   if (!bossUp() || Math.abs(p.x - boss.x) > 200) return [];
   return [{x: boss.x - 36, y: boss.y - GOLEM.top, w: 72, boss: true}, ...arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a}))];
 };
@@ -63,10 +109,22 @@ stepBoss = function (dt) {
   if (!dt && (changingFish() || boss.mode === 'fallen')) return;
   const T = TUNE.boss, b = boss, set = (mode, t) => { b.mode = mode; b.t = b.length = t; }, idle = (more = 0) => set('idle', T.gap[b.phase - 1] + more); b.flash = Math.max(0, b.flash - dt); b.shut = mouthOpen() ? Math.max(0, b.shut - dt) : 1; b.slammed = Math.max(0, b.slammed - dt); b.snap = Math.max(0, (b.snap || 0) - dt); b.t -= dt; b.age = (b.age || 0) + dt;
   b.open = toward(b.open, mouthOpen() ? 1 : b.mode === 'suckWarn' || b.mode === 'spit' ? 0.8 : b.mode === 'roar' ? 0.7 : 0, dt * (b.mode === 'suckWarn' ? 1.1 : b.mode === 'spit' ? 12 : 6)); // a slow drop warns that it is about to draw in water
-  if (b.mode === 'roam') { b.deep = 0.22; b.face = -1; if (Math.random() < dt * 0.6) splashes.push({x: b.x + (Math.random() - 0.5) * 80, t: 0, big: 0.4}); solidHead(); return; } // it sleeps with its head on the boats
+  if (b.mode === 'roam') {
+    b.lostBeam = orb.on !== 'boss' && b.lit > 0 ? b.lostBeam || b.lit : 0;
+    b.deep = 0.22; b.face = -1; solidHead(); return;
+  }
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
+  }
+  // The fourth knock starts in stepOrb (before this step). Use that
+  // clock throughout, including on the very first tick and after a load.
+  if (b.mode === 'roar' && b.phase === 1 && b.woke >= 0) {
+    b.t = b.length - b.woke;
+    b.open = .87 * finBeat(b.woke,.26,.73,1.88);
+    if (b.t <= 0) { b.deep = 0; b.gulps = .6; idle(-.3); }
+    solidHead();
+    return;
   }
   b.away = Math.abs(p.x - b.x) > 760 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Long Whisker lost sight of you'); return calmBoss(); }
   if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['fantail'], ['fantail', 'lantern'], ['fantail', 'lantern', 'imp']][b.phase - 1]), clamp(b.x + (i ? -330 : 190), LINES[LAST] + 70, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); splash(m.x, 1); } }

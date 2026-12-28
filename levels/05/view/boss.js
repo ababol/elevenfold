@@ -1,6 +1,7 @@
 // The Net Kraken, boss of level 5 (models by Astra: tide/kraken-head.glb and one straight arm, tide/kraken-arm.glb, that is bent here).
 // The rules say where its eye is and what its arms do (boss.rise, boss.post, boss.slams); this file only shows it. It stands on its arms and rises when it looks for you.
 import * as T from 'three';
+import {prepareWake, doze, rope} from './waking.js';
 import {motion, animate} from './kraken-motion.js';
 import {X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
 import {figure, M} from './models.js';
@@ -9,6 +10,7 @@ import {flat, prepare} from './flat.js';
 const {sin, cos, PI, max, min, abs, exp} = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), soft = t => smooth(0, 1, t);
 export const LINKS = 15;
 const LONG = 9; // bones in an arm, its length in metres
+const quiet = motion();
 const SIZE = 1.45; // of the head
 const plainHead = () => { const g = new T.Group(), mat = (n, c) => Object.assign(new T.MeshStandardMaterial({color: c}), {name: n}), part = (n, geo, m, at = [0, 0, 0], p = g) => { const o = new T.Group(); o.name = n; o.position.set(...at); o.add(new T.Mesh(geo, m)); p.add(o); return o; }; const h = part('head', new T.SphereGeometry(2.2, 32, 24).scale(1, 1.25, 1).translate(0, 2.9, 0), mat('mantle', '#33284f')); part('eye', new T.TorusGeometry(1.25, 0.22, 10, 36).translate(0, 0, 0.1), mat('brass', '#3f8f5c'), [0, 2.9, 2.0], h); part('iris', new T.CircleGeometry(1.15, 32), mat('glow | eye', '#7dffa8'), [0, 2.9, 2.15], h); part('pupil', new T.CircleGeometry(0.42, 24).scale(0.5, 1.7, 1), mat('ink', '#06210f'), [0, 2.9, 2.2], h); return g; };
 const plainArm = () => { const g = new T.Group(); g.add(new T.Mesh(new T.CylinderGeometry(0.06, 0.75, LONG, 14, 60).translate(0, LONG / 2, 0), Object.assign(new T.MeshStandardMaterial({color: '#d9482f'}), {name: 'coral'}))); return g; };
@@ -32,12 +34,17 @@ const AUX = V(), A = V(), B = V(), C = V(), D = V(), OUT = V();
 export function kraken() {
   const head = flat(figure('kraken-head'), M['kraken-head'].solid), arm = () => { const f = flat(figure('kraken-arm'), M['kraken-arm'].solid); f.root.traverse(o => { o.frustumCulled = false; }); return f; }, root = new T.Group();
   const legs = Array.from({length: 7}, arm), strike = Array.from({length: 3}, arm), post = arm(); for (const f of [head, ...legs, ...strike, post]) root.add(f.root); head.root.scale.setScalar(SIZE);
-  const eye = head.joints.find(j => j.name === 'eye')?.world || [0, 2.9, 2]; return {root, head, move: motion(), legs, strike, post, eye, look: V(), yaw: -0.95, lid: 0, parts: [head, ...legs, ...strike, post], hits: 0, sink: 0};
+  const eye = head.joints.find(j => j.name === 'eye')?.world || [0, 2.9, 2]; return {root, head, wake: prepareWake(root, head), move: motion(), legs, strike, post, eye, look: V(), yaw: -0.95, lid: 0, parts: [head, ...legs, ...strike, post], hits: 0, sink: 0};
 }
 export function poseKraken(k, b, now, dt) {
-  const ease = r => 1 - exp(-dt * r), fallen = b.mode === 'fallen', sink = fallen ? soft((2.0 - b.crumble) / 2.0) : 0, e = b.eye || eyeOf(), low = Y(SEA), hurt = b.flash > 0 ? 1 : 0, angry = b.mode === 'roar' ? 1 : 0;
+  const waking = b.mode === 'roam' || b.phase === 1 && b.mode === 'roar';
+  // A developer jump can leave sleep without ever passing through the roar.
+  const jump = k.wake.active && !waking && b.woke == null;
+  const ease = r => jump ? 1 : 1 - exp(-dt * r), fallen = b.mode === 'fallen', sink = fallen ? soft((2.0 - b.crumble) / 2.0) : 0, e = b.eye || eyeOf(), low = Y(SEA), hurt = b.flash > 0 ? 1 : 0, angry = b.mode === 'roar' ? 1 : 0;
   const m = k.move;
-  animate(m, b, now, dt);
+  if (waking && !k.wake.active) Object.assign(m, quiet);
+  if (!waking) animate(m, b, now, dt);
+  k.wake.active = waking;
   const {slam, drop, sweep, follow, breath, fill, snap, recoil, spit, kick, reach, roar, tremble} = m;
   const dx = X(p.x) - X(e.x), dy = Y(p.y - 20) - Y(e.y), free = 1 - smooth(0.35, 0.6, b.rise);
   const want = b.open > 0.4 ? -0.78 : -0.55 + 0.06 * sin(now * 0.7);
@@ -78,7 +85,8 @@ export function poseKraken(k, b, now, dt) {
   if (J.browL && J.browR) J.browR.rotation.z = -(J.browL.rotation.z = lerp(J.browL.rotation.z, brow, ease(10)));
   if (J.finsL && J.finsR) J.finsR.rotation.y = -(J.finsL.rotation.y = lerp(J.finsL.rotation.y, fin, ease(12)));
 
-  stance(k, b, now, HX, HY, low, sink);
+  doze(k, b, now, dx, dy, SIZE);
+  stance(k, b, now, h.root.position.x, h.root.position.y, low, sink);
   // the arm you climb: straight up out of the sand, exactly where the rules have it
   k.post.root.visible = b.post.up > 0.02 || (k.postWas || 0) > 0.02; k.postWas = b.post.up; if (k.post.root.visible) { const H = KRAKEN.arm * 0.05, down = (1 - soft(b.post.up)) * (H + 3.5), TOP = 10; for (let j = 0; j < LINKS; j++) { const q = j / TOP, up = min(1, q) * KRAKEN.arm, c = max(0, j - TOP) / (LINKS - 1 - TOP) * 3.5; // ten links stand, the last ones roll over to the far side
     pts[j].set(X(armX(up)) + 0.3 + (b.post.up < 1 ? sin(now * 30 + j) * 0.05 : 0) + (c ? 0.62 * (1 - cos(c)) * (1 - c * 0.08) : 0), low - 0.6 + min(1, q) * (H + 0.45) + (c ? 0.62 * sin(c) * (1 - c * 0.08) : 0) - down, -0.35 + 0.1 * sin(now * 1.3 + q * 4) * min(1, q)); thicks[j] = lerp(1.0, 1.75, min(1, q)); } lay(k.post, OUT.set(-0.55, 0, 1), thicks); }
@@ -157,6 +165,7 @@ function stance(k, b, now, HX, HY, low, sink) {
       const backOff = smooth(3, 4.5, X(b.x) - pts[j].x);
       pts[j].z = lerp(pts[j].z, min(pts[j].z, -2.1), backOff);
       const c = max(0, t - 0.62) / 0.38; if (c > 0) { const turn = c * c * (up ? 3.4 : 2.6) * Math.sign(dirx || 1) * (up ? 1 : -1); pts[j].x += sin(turn) * -0.5 * c * (up ? 1.4 : 0.8); pts[j].y += (1 - cos(turn)) * 0.7 * c * (up ? -1 : i === 2 ? 1 - cut : 1); } }
+    if (k.wake.rest) rope(k.wake, pts, i, HX, HY, low, now);
     lay(f, OUT.set(0, -0.2, 1), 1 - sink * 0.2); f.root.visible = sink < 0.98;
   }
 }
