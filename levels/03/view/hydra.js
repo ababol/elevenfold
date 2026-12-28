@@ -1,3 +1,4 @@
+import {stir, sleepingHead, uncoil, liftHead, eyes, ripple, shed} from './waking.js';
 import {roots,earth} from './hydra-step.js';
 import {wind} from './hydra-wind.js';
 import {sapMaterial, knot, sprout, pulse} from './hydra-sap.js';
@@ -68,7 +69,9 @@ function shoot(root, halo) {
   root.add(light);
   const puff=halo('#caefff',2.4);
   root.add(puff);
-  return {f, J, light, puff, sap:sapMaterial(f), progress:0, whip:0, shoulder:0, bend:0, trailX:0, trailY:0, turn:0, pitch:0, yaw:0, opened:0, direction:0, tilt:0, gape:0, coil:0, cut:false, age:0, since:0, duration:0, retreat:0, sprouting:false, sx:0, sy:0, spin:0, drift:0, shake:0, release:0, rings: joints(J,'n',17), petals: joints(J,'petal',6), blooms:joints(J,'bloom',6), sprigs:joints(J,'sprig',6), vines:joints(J,'fern',4), chips: joints(J,'chip',14),
+  return {f, J, light, puff,
+    breath:0, x:0, y:0, angle:0, look:0, flick:0, ageUp:0, fold:0, crest:0,
+    sap:sapMaterial(f), progress:0, whip:0, shoulder:0, bend:0, trailX:0, trailY:0, turn:0, pitch:0, yaw:0, opened:0, direction:0, tilt:0, gape:0, coil:0, cut:false, age:0, since:0, duration:0, retreat:0, sprouting:false, sx:0, sy:0, spin:0, drift:0, shake:0, release:0, rings: joints(J,'n',17), petals: joints(J,'petal',6), blooms:joints(J,'bloom',6), sprigs:joints(J,'sprig',6), vines:joints(J,'fern',4), chips: joints(J,'chip',14),
     centre:new T.Vector3(), startB:new T.Vector3(), startC:new T.Vector3(), startD:new T.Vector3(), transition:0,
     a:new T.Vector3(), b:new T.Vector3(), c:new T.Vector3(), d:new T.Vector3()};
 }
@@ -194,9 +197,15 @@ function cutPose(n,b,h,i,reset,dt,dir,bx,by) {
   }
 }
 function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
-  const h = b.heads[i], x = X(h.x), y = Y(h.y), phase = b.phase, wide = phase===3;
-  const {J,f,a,d,light} = n, z = .56-i*.21;
-  const {change,clock}=motion;
+  const h = b.heads[i], phase = b.phase, wide = phase===3;
+  const {opening,change,clock}=motion;
+  if(opening) {
+    sleepingHead(n,motion,i,bx,by);
+    liftHead(n,motion,i,h);
+  }
+  const sleep=opening?n.fold:0;
+  const x=opening?n.x:X(h.x), y=opening?n.y:Y(h.y);
+  const {J,f,a,d,light} = n, z = .56-i*.21+(i===0 ? .29*sleep : 0);
   if (change!==n.transition || reset) {
     n.transition=change;
     n.startB.copy(n.b); n.startC.copy(n.c); n.startD.copy(d);
@@ -216,7 +225,7 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   n.turn=lerp(n.turn,face,swing);
   let dir = wide ? (i===2 ? n.turn : i===0 ? -1 : 1) : n.turn;
   let pitch = -.15+.1*sin(time*1.53+i*2);
-  const {gust,blow,rain,sweep,lean,flinch,sleep,roar,age2,age3}=motion;
+  const {gust,blow,rain,sweep,lean,flinch,roar,age2,age3}=motion;
   const sweeping=i===b.sweeper?sweep:0;
   let gape=.08+.054*sin(time*2.35+i), coil=0, strike=0, unroll=0, followThrough=0, recover=0;
   // One watches the archer, one scents the paving and one listens overhead.
@@ -296,9 +305,13 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
     gape*=1-draw;
   }
   // During sleep fold the heads against opposite shoulders, under the moss.
-  pitch=lerp(pitch,.51+.32*sin(b.t*7+i*.42),roar);
-  pitch=lerp(pitch,i===1?-.22:.17,sleep);
-  dir=lerp(dir,i===2?-face:face,sleep);
+  if(opening) {
+    pitch=lerp(pitch+.56*n.crest,.31+.11*i+.085*sin(17*motion.up+i),roar);
+  } else pitch=lerp(pitch,.51+.32*sin(b.t*7+i*.42),roar);
+  if(sleep) {
+    pitch=lerp(pitch,n.angle,sleep);
+    dir=lerp(dir,n.look,sleep);
+  }
   gape=lerp(lerp(gape,.94,roar),.01,sleep);
   const follow=reset?1:1-exp(-dt*(strike||coil?38:17));
   dir=n.direction=lerp(n.direction,dir,follow);
@@ -308,6 +321,7 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   const yaw = -PI/2+dir*(1.31-(phase===1 ? .14 : .16)*reach-.39*i*strike-.17*i*coil);
   const mouth=n.gape=lerp(n.gape,lerp(gape,.82,reach),follow);
   J.gill.scale.set(1+.26*gust,1+1.16*gust,1+.63*gust);
+  J.eye.position.z=0;
   J.eye.scale.setScalar(1-sleep);
   const blink=smooth(.993,1,sin(time*(1.9-.316*i)+i*4.27));
   J.eye.scale.y*=h.stun>0 ? .17 : 1-.97*max(blink,i===1?ease*yawn:0)*(1-reach);
@@ -325,6 +339,10 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   J.mane.rotation.z = (1-reach)*(.09*sin(time*2.3+i)+ease*(i===2?.32*listen:i===1?-.24*sniff:.13*breath))+.24*blow-.17*rain;
   light.position.set(x,y,z+.67);
   light.material.opacity = .215*reach;
+  if(opening) {
+    J.mane.rotation.z+=-.46*n.flick+.21*sin(17*motion.up+i)*roar;
+    eyes(n,motion,i,x,y,z);
+  }
   // Two following joints carry the movement down the curve. Velocity
   // bends the tangent behind a travelling jaw but cannot move its centre.
   const followBase=reset || change?1:1-exp(-dt*17);
@@ -340,6 +358,10 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   d.y -= cos(yaw)*sin(pitch*dir)*.57;
   d.z += sin(yaw)*.57;
   cutPose(n,b,h,i,reset,dt,dir,bx,by);
+  if(opening) {
+    ripple(n,motion,i);
+    if(n.ageUp>.25) shed(n,i);
+  }
   n.sap.w=chosen?draw:0;
   const span = abs(a.x-d.x);
   const arch = lerp(lerp(1.55+.24*i,i===2?2.45:3.85,age3),
@@ -397,8 +419,8 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   if (sleep) {
     n.b.x=lerp(n.b.x,-face*2.7,sleep);
     n.c.x=lerp(n.c.x,-face*2.2,sleep);
-    n.b.y=lerp(n.b.y,2.68+.19*i,sleep);
-    n.c.y=lerp(n.c.y,2.53+.22*i,sleep);
+    n.b.y=lerp(n.b.y,2.68+.19*i+.31*n.breath+.9*motion.bump,sleep);
+    n.c.y=lerp(n.c.y,2.53+.22*i+.25*n.breath+.64*n.flick+(i===1?motion.list:0),sleep);
   }
   if (change===4) {
     // Let go of the fighting pose only as the wave reaches each joint.
@@ -448,7 +470,8 @@ export function createHydra({scene,halo,behindRoad}) {
   J.pool.scale.setScalar(0);
   scene.add(root);
   const front=new T.Vector2(1,0), stage=new T.Vector2();
-  const motion={heroX:0,heroY:0,attend:0,aim:0,charge:0,muzzle:-1,kick:0,offset:0,change:0,clock:0,sleep:0,roar:0,fall:0,age2:0,age3:0,gust:0, blow:0, rain:0, sweep:0, impact:0, lean:0, flash:0, flinch:0};
+  const motion={opening:false, brow:null, list:0, peek:0, stir:0, bump:0, up:-1, grip:0, brace:0, heave:0, shout:0,
+    heroX:0,heroY:0,attend:0,aim:0,charge:0,muzzle:-1,kick:0,offset:0,change:0,clock:0,sleep:0,roar:0,fall:0,age2:0,age3:0,gust:0, blow:0, rain:0, sweep:0, impact:0, lean:0, flash:0, flinch:0};
   let last, flashAge=.1, previousFlash=0, time=0, face=0;
   return {root, lit(one) {
     if (!root.visible) return;
@@ -457,9 +480,12 @@ export function createHydra({scene,halo,behindRoad}) {
   }, update(b,dt,{near,fresh,coarse}) {
     root.visible = near;
     if (!root.visible) { last=null; return; }
-    const reset=fresh || last!==b;
+    const waking=b.mode==='roar' && b.phase===1;
+    const opening=motion.opening=b.mode==='roam' || waking;
+    // Sample the whole introduction from the rules clock, bypassing pose filters.
+    const reset=fresh || last!==b || opening;
     last=b;
-    time=reset ? 0 : time+dt;
+    time=opening ? now : reset ? 0 : time+dt;
     beam(b,dt,time,reset,coarse);
     const bx=X(b.x), by=Y(b.y), phase=b.phase, wide=phase===3;
     const m=motion, mode=b.mode, follow=reset?1:1-exp(-dt*12);
@@ -486,10 +512,14 @@ export function createHydra({scene,halo,behindRoad}) {
     const drop=digging?smooth(.21,.91,clock)*smooth(1.85,.94,clock):0;
     const crack=pulling?smooth(1.38,2.81,clock):0;
     const breath=pulling?smooth(1.84,3.04,clock)*smooth(4.22,3.24,clock):0;
-    const waking=mode==='roar' && phase===1;
-    const sleep=m.sleep=mode==='roam'?1:waking?smooth(.66,1.56,b.t):0;
+    if(opening) {
+      stir(m,b);
+      uncoil(m,waking ? b.woke ?? 2.4-b.t : -1);
+    }
+    const sleep=opening?m.sleep:0;
+    const grip=opening?m.grip:0;
     const fall=m.fall=mode==='fallen'?smooth(4.44,2.86,b.crumble):0;
-    const roar=m.roar=mode==='roar'?smooth(1,.54,b.t)*smooth(.03,.38,b.t):0;
+    const roar=m.roar=opening?m.shout:mode==='roar'?smooth(1,.54,b.t)*smooth(.03,.38,b.t):0;
     const age2=m.age2=change===4?1:phase===1?0:pulling?rip:1;
     const age3=m.age3=change===4?1:!wide?0:digging?smooth(.34,1.39,clock):1;
     const raised=age2-age3;
@@ -497,7 +527,7 @@ export function createHydra({scene,halo,behindRoad}) {
     // Let the new leading toe turn first. The shoulder and three necks
     // filter this weight transfer again with their own response times.
     face=reset ? b.face : lerp(face,b.face,1-exp(-dt*10*smooth(.84,.5,gait.turn)));
-    const inhale=(breath*2.34+lerp(sin(time*2.1),sin(time*1.18),sleep)+m.gust*1.7+
+    const inhale=(breath*2.34+lerp(sin(time*2.1),1.65*sin(now*1.54),sleep)+m.gust*1.7+
       (b.breathing?1.52*smooth(b.long,0,b.t):0))*(1-fall);
     const reel=b.mode==='reel'?TUNE.boss.reel-b.t:0;
     const rock=sin(reel*9)*exp(-reel*1.9);
@@ -518,10 +548,10 @@ export function createHydra({scene,halo,behindRoad}) {
       dig=max(dig,back*.73+drive);
     }
     const drag=mode==='sweep'?smooth(TUNE.boss.sweep,TUNE.boss.sweep*.19,b.t):mode==='sweepWarn'?0:1;
-    const lean=m.lean=face*(bite-windLoad)+shock*.15+rock*1.23+face*(m.blow*.91-m.gust*.69-.33*m.flinch+(.58-1.11*drag)*m.sweep)+gait.roll*1.72;
+    const lean=m.lean=face*(bite-windLoad)+shock*.15+rock*1.23+face*(m.blow*.91-m.gust*.69-.33*m.flinch+(.58-1.11*drag)*m.sweep)+gait.roll*1.72+(opening?m.bump*.55*sleep+.38*m.brace-.52*m.shout:0);
     const height=lerp(1.9-.94*drop+.114*shock+.23*breath+raised*1.63+age3*.55+rock*.56-lift*.64+gait.heave-.31*dig+
-      .44*m.rain-.37*m.impact+.09*inhale-.69*sleep+.38*roar,.24,fall);
-    const width=1.13-.21*raised+.26*age3+.14*sleep;
+      .44*m.rain-.37*m.impact+.09*inhale-.69*sleep+(opening?m.bump*.51*sleep-.26*m.brace+.39*m.heave:0)+.38*roar,.24,fall);
+    const width=1.13-.21*raised+.26*age3+.14*sleep+.12*grip;
     body.root.position.set(bx,by,-1.64);
     body.select(coarse); body.hit(m.flash);
     J.stock.position.set(lean+offset*fall,height,0);
@@ -546,7 +576,7 @@ export function createHydra({scene,halo,behindRoad}) {
       const tear=pulling?smooth(0,.245,beat)*smooth(.606,.263,beat):0;
       const plant=digging?smooth(.05,.46,clock)*smooth(.83+k*.043,.47,clock):0;
       const footY=tear*1.14+shock*.065+plant*.5+up*.91;
-      const x=foot.x-bx+offset*fall+sign*(1.17*fall+tear*.46-plant*.33);
+      const x=foot.x-bx+offset*fall+sign*(1.17*fall+tear*.46-plant*.33+.43*grip);
       const dx=sign*width*1.15-x+lean+offset*fall+face*.17*z;
       legs[k].position.set(x,.16+footY,z*.89);
       legs[k].rotation.z=atan2(-dx,height-footY);
@@ -555,7 +585,7 @@ export function createHydra({scene,halo,behindRoad}) {
       toes[k].position.set(x,footY,z*.89);
       toes[k].rotation.z=sign*.43*up;
       toes[k].scale.set(r,1-.42*fall,r);
-      toes[k].rotation.z+=sign*(tear*.48-plant*.21);
+      toes[k].rotation.z+=sign*(tear*.48-plant*.21-.17*grip);
       if(!change) earth(clods,k,foot,bx,z,sign);
       for (let l=0;l<3;l++) {
         const u=(pulling?beat:clock-.75-k*.043)-l*.041;

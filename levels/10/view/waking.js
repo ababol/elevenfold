@@ -139,10 +139,10 @@ export function binding(f, solids) {
   // Borrow the beak's sprite, keeping the violet close to the eye.
   f.eyeGlow = glow => {
     glow.visible = true;
-    glow.position.set(0.74, 0.09, 0.61).applyMatrix4(J.head.matrixWorld);
-    glow.position.z += 0.29;
-    glow.material.color.setRGB(0.135, 0.008, 1.03);
-    glow.scale.set(f.eye, f.eye*(0.39 + 0.39*snap), 1);
+    glow.position.set(0.78, 0.072, 0.59).applyMatrix4(J.head.matrixWorld);
+    glow.position.z += 0.1;
+    glow.material.color.setRGB(5, 4.4, 6);
+    glow.scale.set(f.eye, f.eye*(0.33 + 0.57*snap), 1);
   };
   f.releasePose = () => {
     if (!active) return;
@@ -183,7 +183,7 @@ export function binding(f, solids) {
     const flash = pulse(up, 0.18, 0.24, 0.63);
     lid(slit, snap, stare, flash);
     const release = second + dark * EYE.wake * 0.25 - 0.11;
-    f.eye = 1.28*slit + 1.41*stare + 1.16*flash;
+    f.eye = 0.27*slit + 0.24*stare + 0.06*flash;
     if (!broken || release > 0 && dark > 0) shed(release + dark);
     else leaf(0);
   };
@@ -227,37 +227,60 @@ function pageTone(f, solids, name) {
   };
 }
 
-// Both irises are on the skull joint. Close just the violet enamel into
-// a dark seam in bind space. The outline and shadow read this same buffer.
+// The enamel is a tapered tube with four twelve-sided rings. Lay them
+// against the cheek as nested contours, from the ink edge to the core.
+// Coordinates are relative to the head joint, +z towards the city.
+const iris = [
+  // original centre x/y, new half length, half height, depth, colour
+  [0.670, 0.160, 0.36, 0.209, 0,    0.001, 0, 0.004],
+  [0.661, 0.101, 0.29, 0.146, 0.01, 0.002, 0, 0.009],
+  [0.596, 0.053, 0.27, 0.136, 0.02, 0.065, 0, 0.43],
+  [0.480, 0.042, 0.063, 0.072, 0.04, 0.27, 0.003, 1.05]
+];
 function eyelids(f, solids) {
-  const head = f.joints.findIndex(j => j.name === 'head'), rows = [];
+  const head = f.joints.findIndex(j => j.name === 'head'), rows = [], face = [];
+  const [, cy, cz] = f.joints[head].world;
   for (const g of solids) {
     const {position: p, color: c, _kj: k} = g.attributes;
     for (let i = 0; i < p.count; i++) {
-      if (k.getY(i) !== head || k.getX(i) !== 13 || c.getZ(i) < 0.8) continue;
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), side = Math.sign(x);
-      const pivot = f.joints[head].world;
-      rows.push({p, c, i, x, y, z, side, mid: pivot[1] + 0.07,
-        dx: x - side*0.61, dz: z - pivot[2] - 0.55,
-        r: c.getX(i), g: c.getY(i), b: c.getZ(i)});
+      if (k.getY(i) !== head) continue;
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const r = c.getX(i), green = c.getY(i), b = c.getZ(i);
+      if (k.getX(i) !== 13) {
+        const shade = ramp(z - cz, -0.5, 0.25) * ramp(y - cy, -0.65, -0.18);
+        if (shade > 0) face.push({c, i, r, green, b, shade});
+        continue;
+      }
+      if (b < 0.8) continue; // orange beak
+      const d = z - cz, ring = d < 0.4 ? 0 : d < 0.54 ? 1 : d < 0.7 ? 2 : 3;
+      const [mx, my, width, height, depth, red, greenEye, blue] = iris[ring];
+      const a = Math.atan2(y - cy - my, Math.abs(x) - mx);
+      const u = Math.cos(a), dz = width*u + (ring === 3 ? 0.06 : 0);
+      const dy = height*sin(a)*(ring === 3 ? 1 : 1 - 0.58*u*u);
+      rows.push({p, c, i, x, y, z, r, green, b, red, greenEye, blue, dy, rim: ring < 2,
+        // Retract the far eye under the feathers until the idle pose.
+        px: x < 0 ? x*0.52 : 0.757 - 0.32*dz + depth,
+        py: cy + 0.09 - 0.29*dz, pz: cz + 0.53 + dz});
     }
   }
-  const tint = uploads(rows, 'c'), shape = uploads(rows, 'p');
+  const tint = uploads(rows, 'c'), shape = uploads(rows, 'p'), shade = uploads(face, 'c');
   let lastSlit = 0, lastOpen = 1, lastStare = 0, lastFlash = 0;
   return (slit, open, stare, flash) => {
     if (slit === lastSlit && open === lastOpen && stare === lastStare && flash === lastFlash) return;
+    if (flash !== lastFlash) {
+      for (const v of face) {
+        const a = flash*v.shade;
+        v.c.setXYZ(v.i, v.r*(1 - 0.94*a), v.green*(1 - 0.94*a), v.b*(1 - 0.77*a));
+      }
+      shade();
+    }
+    const rest = open*(1 - ramp(stare, 0, 0.65));
+    const aperture = 0.08 + 0.37*slit + 0.92*open;
+    const light = slit + open;
     for (const v of rows) {
-      const crack = v.side > 0 ? slit : 0;
-      const wide = crack + stare + 0.32*flash;
-      const h = 0.055 + 0.945*open + 1.14*crack + 1.75*stare + 0.86*flash;
-      const a = open + 1.6*crack + 0.78*stare + 1.1*flash;
-      v.p.setXYZ(v.i, v.x + (0.95*v.dx + v.side*0.165)*wide,
-        h === 1 ? v.y : mix(v.mid, v.y, h), v.z + (1.04*v.dz + 0.078)*wide);
-      // Preserve a dark violet rim around the brilliant centre.
-      const rim = ramp(Math.abs(v.dz), 0.08, 0.195);
-      const ink = Math.min(1, wide);
-      v.c.setXYZ(v.i, v.r*a*(1 - (0.59 + 0.39*rim)*ink),
-        v.g*a*(1 - 0.91*ink), v.b*a*(1 - 0.98*rim*ink));
+      const height = aperture + (v.rim ? 0.21*slit : 0);
+      v.p.setXYZ(v.i, mix(v.px, v.x, rest), mix(v.py + height*v.dy, v.y, rest), mix(v.pz, v.z, rest));
+      v.c.setXYZ(v.i, mix(v.red*light, v.r, rest), mix(v.greenEye*light, v.green, rest), mix(v.blue*light, v.b, rest));
     }
     shape(); tint();
     lastSlit = slit; lastOpen = open; lastStare = stare; lastFlash = flash;

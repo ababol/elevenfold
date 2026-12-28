@@ -416,8 +416,9 @@ export function makeWakeBeam(T) {
   // Start with a valid span and radii for the warm-up draw.
   const delta=new T.Vector3(1,0,0), ray=new T.Vector4(0,0,0,0);
   const contact=new T.Vector4(0,1,0,0), pulse=new T.Vector4(0,0,1,0);
+  const daylight={value:0};
   const mat=new T.ShaderMaterial({
-    uniforms:{delta:{value:delta},ray:{value:ray},contact:{value:contact},pulse:{value:pulse},tear:{value:0}},
+    uniforms:{delta:{value:delta},ray:{value:ray},contact:{value:contact},pulse:{value:pulse},tear:{value:0},daylight},
     transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
     // Add light, with a little coverage at the gold edges against snow.
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
@@ -445,7 +446,7 @@ export function makeWakeBeam(T) {
       }`,
     fragmentShader:`
       uniform vec4 ray,contact,pulse;
-      uniform float tear;
+      uniform float tear,daylight;
       varying vec3 local;
       varying float span;
       const vec3 honey=vec3(1.,.43,.052), sun=vec3(1.,.84,.46);
@@ -459,7 +460,7 @@ export function makeWakeBeam(T) {
       }
       void main(){
         vec2 p=local.xy;
-        float alpha=0.;
+        float alpha=0., glass=0.;
         vec3 c=vec3(0.);
         if(local.z<.5){
           float x=p.x, head=span*ray.x;
@@ -483,6 +484,7 @@ export function makeWakeBeam(T) {
           float edge=bell(y/(w+.052));
           c=along*(sun*1.52*bell(y/w)+honey*(.33*edge+(.11+hot)*bell(y/.22)));
           alpha=along*.33*edge;
+          glass=along*(1.-smoothstep(w+.045,w+.136,y));
           float lens=length(p);
           c+=ray.y*(sun*bell(lens/.17)+honey*.45*bell(lens/.63));
           c+=ray.w*(sun*1.6*star(p/.93)+honey*.9*bell(lens/.64));
@@ -497,6 +499,7 @@ export function makeWakeBeam(T) {
             float barb=bell(wing/.085)*trail;
             float body=1.-smoothstep(.73,.97,d);
             alpha=max(alpha,max(1.-smoothstep(1.,1.32,d),trail*bell(wing/.21)));
+            glass=max(glass,max(1.-smoothstep(1.24,1.53,d),trail*bell(wing/.27)));
             c+=honey*(.31*bell(length(q)*1.12)+1.45*barb+.94*body)
               +sun*(1.94*star(q/.95)+1.8*bell(d*1.7));
           }
@@ -507,6 +510,7 @@ export function makeWakeBeam(T) {
             float edge=abs(r-contact.z);
             float rim=1.-smoothstep(.039,.091,edge);
             alpha=.86*contact.w*(1.-smoothstep(.09,.168,edge));
+            glass=contact.w*(1.-smoothstep(.142,.217,edge));
             c+=contact.w*(sun*1.38*rim+honey*(.38*bell(edge/.21)+.23*bell(edge/.10)));
           }
           if(pulse.w>0.){
@@ -516,14 +520,20 @@ export function makeWakeBeam(T) {
               +sun*(2.45*star(p/(.83*pulse.z))+.42*bell(r/(.24*pulse.z))));
           }
         }
-        gl_FragColor=vec4(c,alpha);
+        // Tint the existing edge coverage too, where the fins meet the dart.
+        // Blend the rest of the amber behind the luminous core.
+        vec3 amber=vec3(.69,.19,.006);
+        float tint=.89*daylight*glass;
+        float cover=tint*(1.-alpha);
+        c+=tint*max(vec3(0.),amber*alpha-c);
+        gl_FragColor=vec4(c+cover*amber,alpha+cover);
         #include <colorspace_fragment>
       }`
   });
   const mesh=new T.Mesh(geo,mat);
   mesh.frustumCulled=mesh.visible=false;
   mesh.renderOrder=100;
-  return {mesh,sun:[0,0,0],moon:[0,0,0],time(t,lit,up){
+  return {mesh,daylight,sun:[0,0,0],moon:[0,0,0],time(t,lit,up){
     this.t=t; this.up=up;
     let i=0;
     while(i<EYE.knocks.length && (up>=0 || lit>=EYE.knocks[i])) i++;

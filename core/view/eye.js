@@ -117,5 +117,12 @@ export async function createEye(scene, {halo, uTime, model}) {
       strength += ((o.mode === 'fire' ? 1 : 0) - strength) * (1 - Math.exp(-dt * (o.mode === 'fire' ? 18 : 9))); e.root.updateMatrixWorld(true); e.J.beam.getWorldPosition(from); if (o.at) to.set(X(o.at[0]), Math.max(Y(standAt(o.at[0])) + 0.05, Y(o.at[1])), o.on === 'rift' ? -0.9 : o.on === 'boss' ? o.at[2] ?? 1.2 : 0); e.beam.update(from, to, now, o.mode === 'fire' && o.at || strength > 0.03 ? strength : 0);
       const c = o.mode === 'charge' ? smooth(0, 1.2, o.t) : 0; charge.visible = c > 0.01; charge.position.copy(from); charge.scale.setScalar(0.4 + 2.4 * c * (1 + 0.1 * Math.sin(now * 30)));
     },
-    lit(camera, renderer, light) { if (e.root.visible) e.lit(camera, renderer, W.copy(e.root.position), light); }, get strength() { return strength; }, from, to};
+    lit(camera, renderer, light) {
+      if (e.root.visible) e.lit(camera, renderer, W.copy(e.root.position), light);
+      if (wake.mesh.visible) {
+        // The level's haze follows the backdrop even on floors moonlit at noon.
+        const {r, g, b} = light.fog;
+        wake.daylight.value = smooth(0.16, 0.36, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+      }
+    }, get strength() { return strength; }, from, to};
 }
