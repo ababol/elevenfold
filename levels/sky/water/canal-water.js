@@ -13,6 +13,8 @@ const liquids = {
   silver: [0x11324b,0x93bed1,0xc0e2f4,.76,1,1,0],
   dusk:   [0x482034,0xef9767,0xffbd83,.57,.79,1.08,0],
   lava:   [0x21161c,0x9d522d,0xff8a40,.62,.23,.41,1],
+  // Liquid starlight (Arnaud's pick for The Sleeping Hills, 28 December 2026): bed, dusk glow, blue. Its light is a painting, stars.webp.
+  stars:  [0x0f2a86,0xffffff,0x6db2ff,.6,1,.5,-1],
   oil:    [0x1d1410,0xae7431,0xe89c34,.32,.29,.64,0]
 }
 const vertexShader = `
@@ -33,7 +35,7 @@ const fragmentShader = `
 #include <fog_pars_fragment>
 varying vec4 projective;
 varying vec3 world;
-uniform sampler2D reflection;
+uniform sampler2D reflection,starlight;
 uniform vec3 deep, sky, tint, radiance[12];
 uniform vec4 bounds, style, rings[12], lamps[12];
 uniform int lampCount;
@@ -59,6 +61,23 @@ float fissure(vec2 p){
     d=vec2(min(d.x,h),min(d.y,max(d.x,h)));
   }
   return sqrt(d.y)-sqrt(d.x);
+}
+// The painted stream lies on the water as the camera sees it: stars stay round and upright at
+// the edges of the picture too. 13.5 by 3.2 metres; every other piece is a mirror image.
+vec3 starPicture(vec2 q){return texture2D(starlight,vec2(q.x/13.5,1.-q.y/3.2)).rgb;}
+vec3 stream(vec2 p,vec2 slope){
+  float near=(cameraPosition.z-bounds.x)/max(1.,cameraPosition.z-p.y);
+  vec2 q=vec2(cameraPosition.x+(p.x-cameraPosition.x)*near,(cameraPosition.y-world.y)*(near-1.));
+  float shown=1.-smoothstep(2.9,3.15,q.y);
+  q+=vec2(time*.14,0.)+slope*vec2(.045,.03);
+  // The mist flows a little faster than the stars that lie in it.
+  vec2 flow=.03*vec2(sin(q.y*4.+time*.5+q.x*.6),sin(q.x*1.3-time*.6));
+  vec3 a=starPicture(q+flow*.4),b=starPicture(q+vec2(time*.09+5.3,.04)+flow);
+  float white=min(a.r,min(a.g,a.b)),bright=max(a.r,max(a.g,a.b));
+  float twinkle=mix(1.,.5+noise2(q*vec2(2.1,3.)+vec2(time*.9,-time*.7)),smoothstep(.12,.5,bright));
+  vec3 light=a*(.85+1.9*smoothstep(.05,.45,white))*twinkle;
+  light+=.30*max(vec3(0.),b-3.*min(b.r,b.g));
+  return light*mix(vec3(1.),sky,.65)*shown;
 }
 void main(){
   vec2 p=world.xz;
@@ -95,8 +114,14 @@ void main(){
     vec2 blur=vec2(0.,.0007+.0026*nearBank);
     vec3 mirrored=.56*texture2D(reflection,uv).rgb+.22*(texture2D(reflection,uv-blur).rgb+texture2D(reflection,uv+blur).rgb);
     mirrored=mirrored/(1.+.42*mirrored);
-    colour=mix(deep,mirrored*mix(vec3(1.),tint,.52),style.x*fresnel*(1.-.32*nearBank));
-    colour+=sky*(.022+.018*wave);
+    if(style.w<-.5){
+      // Sky and clouds sink into the deep blue. What stands on the bank shines through in violet.
+      float airy=smoothstep(-.04,.16,(mirrored.b-mirrored.r)/max(mirrored.b,.01))*smoothstep(.22,.42,mirrored.b);
+      colour=mix(deep*(1.-.45*nearBank),mirrored*vec3(.80,.74,1.12),style.x*mix(1.3,.12,airy)*(1.-.3*nearBank));
+    }else{
+      colour=mix(deep,mirrored*mix(vec3(1.),tint,.52),style.x*fresnel*(1.-.32*nearBank));
+      colour+=sky*(.022+.018*wave);
+    }
   }
   for(int i=0;i<12;i++){
     if(i>=lampCount)break;
@@ -110,6 +135,10 @@ void main(){
     float streak=exp(-abs(across)*7.4-abs(along)*.62);
     colour+=radiance[i]*l.w*streak*(.19+1.42*smoothstep(.04,.64,wave));
   }
+  if(style.w<-.5){
+    colour*=.86+.4*(a-.35);
+    colour+=stream(p,slope)+tint*.5*crest;
+  }else
   colour+=tint*(.015+.025*wave+.055*smoothstep(.39,.8,wave)+.29*crest+.016*swell);
   if(style.w>.5){
     vec2 plate=p*.52+vec2(.12+.095*t,.26)+.24*noise2(p*.89)+.053*noise2(2.1*p)+.018*wave;
@@ -121,7 +150,7 @@ void main(){
     colour+=tint*(.6*seam+.053*exp(-16.*gap)+.008*a);
   }
   colour*=.69+.31*smoothstep(0.,.29,edge);
-  colour+=tint*(.28+.17*a)*exp(-abs(edge-.042-.031*wave)*52.);
+  colour+=tint*(.28+.17*a)*exp(-abs(edge-.042-.031*wave)*52.)*(style.w<-.5?.4:1.);
   gl_FragColor=vec4(colour,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -139,7 +168,7 @@ export function createLiquid(T,{preset='silver',length=40,farZ=2.38,nearZ=9.6,y=
   const u=T.UniformsUtils.clone(T.UniformsLib.fog)
   const values={deep:new T.Color(bed),sky:new T.Color(sky),tint:new T.Color(tint),
     style:new T.Vector4(weight,speed,amplitude,crust),bounds:new T.Vector4(farZ,nearZ,x-length/2,x+length/2),
-    reflected,reflection:null,time:0,painted:false,rings,lamps,radiance,lampCount:0}
+    reflected,reflection:null,starlight:null,time:0,painted:false,rings,lamps,radiance,lampCount:0}
   for(const name in values)u[name]={value:values[name]}
   const material=new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,fog:true})
   const mesh=new T.Mesh(new T.PlaneGeometry(length,nearZ-farZ).rotateX(-Math.PI/2),material)
@@ -150,7 +179,7 @@ export function createLiquid(T,{preset='silver',length=40,farZ=2.38,nearZ=9.6,y=
   const targets={high:null,medium:null}
   let target=null, next=0, frame=0, last=-1
   // Local upward bounce near the player. Keep the light count independent of level length.
-  const bounce=crust?new T.PointLight(0xff833d,5,8,1.12):null
+  const bounce=crust>0?new T.PointLight(0xff833d,5,8,1.12):null
   if(bounce){mesh.add(bounce);bounce.position.set(0,.47,(farZ-nearZ)*.5+1.12)}
   function setQuality(q){
     if(q!=='low'&&q!=='medium'&&q!=='high')throw Error('Unknown liquid quality')
