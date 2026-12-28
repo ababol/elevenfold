@@ -3,7 +3,9 @@
 // 1 winter, 2 spring (the Blooming House), 3 autumn (the Burning Harvest, which flies). You keep walking while it changes and nothing can hurt you.
 // game.js calls these from stepBoss, moveBoss, footholds, stepPlayer and stepHazards. Numbers in rules px and seconds.
 const GLOBE = {r: 480, room: 452, grow: 1.8, breath: 0.5, change: 4.6, land: 0.5, // half the width of the dome, how far she can walk in it, seconds: the dome grows, a breath, house and garden change, a breath before the fight goes on
-  rootGap: 66, rootStep: 0.13, rootWarn: 0.55, rootUp: 0.5, roots: 6, rootHigh: 46, seeds: 3, bloomLife: 11, bounce: 640, ballSpeed: 250, ballTurns: 2,
+  rootGap: 66, rootStep: 0.13, rootWarn: 0.55, rootUp: 0.5, roots: 6, rootHigh: 46, seeds: 3,
+  roof: [-118, -88, -58, -28, 4, 38, 86, 116], roofWait: 0.9, roofWarn: 0.95, roofGrow: 0.45, roofUp: 0.42, roofHigh: 40, roofStep: 0.05, // its roof is no safe place: thorns grow through it, from both edges to the middle, none through the lily
+  bloomLife: 11, bounce: 640, ballSpeed: 250, ballTurns: 2,
   hover: 74, rest: 3.6, shards: [[-196, 74], [-232, 148], [-178, 222], [214, 74], [246, 148], [190, 222]], shardWarn: 1.05, shardDown: 1.5, trail: 62, trails: 6};
 let globe = null, roots = [], blooms = [], balls2 = [], shards = [];
 const inGlobe = () => !!globe && globe.t >= GLOBE.grow, turning = () => !!globe && globe.stage === 'turn', season = () => globe ? globe.season : 1;
@@ -29,6 +31,11 @@ function stepTurn(dt) {
 }
 /* ---------- spring: roots, seeds that become flowers, a thorn ball that comes back from the glass ---------- */
 function rootsOut(x) { for (const d of [-1, 1]) for (let i = 0; i < GLOBE.roots; i++) { const at = x + d * (86 + i * GLOBE.rootGap); if (Math.abs(at - globe.x) < GLOBE.room + 10) roots.push({x: at, d, t: -i * GLOBE.rootStep, seed: i * 0.37 + d}); } }
+// Is one of the players on its roof, or in the air above it?
+const overRoof = () => heroes().some(q => !q.down && Math.abs(q.x - boss.x) < GOLEM.half + 8 && q.y < boss.y - GOLEM.top + 10);
+// It strikes its own roof when she stays up there (Arnaud, 2026-12-28: "the attack of the boss should also hit above him otherwise its too simple").
+function roofThorns() { GLOBE.roof.forEach((dx, i, all) => roots.push({roof: true, dx, x: boss.x + dx, d: Math.sign(dx), t: -Math.min(i, all.length - 1 - i) * GLOBE.roofStep, seed: i * 0.37})); }
+const roofBusy = () => boss.mode === 'crownWarn' || boss.mode === 'slamWarn' || roots.some(r => r.roof && r.t < GLOBE.roofGrow + GLOBE.roofUp);
 function rollBall() { balls2.push({x: boss.x - 150, d: -1, turns: GLOBE.ballTurns, a: 0}); }
 function seedLands(x) { if (Math.abs(x - boss.x) > 60) { blooms.push({x, t: 0, hit: 9}); if (blooms.length > 4) blooms.shift(); } }
 /* ---------- autumn: shards of the broken roof, steps to stand on until they fall ---------- */
@@ -47,7 +54,10 @@ function stepShards(dt) {
 }
 function stepSeason(dt) { // what grows, rolls and falls
   const G = GLOBE;
-  for (const r of roots) { const was = r.t; r.t += dt; if (was < G.rootWarn && r.t >= G.rootWarn) { r.up = true; burst(r.x, 306, ['#8a6a4a', '#5a4632', '#e0668a'], 7, 130); } if (r.t > G.rootWarn && r.t < G.rootWarn + G.rootUp && Math.abs(r.x - p.x) < 15 && p.y > GROUND_Y - G.rootHigh) hurtPlayer(r.x); }
+  for (const r of roots) if (r.roof) { const was = r.t; r.t += dt; r.x = boss.x + r.dx; const y = boss.y - GOLEM.top;
+    if (was < G.roofGrow && r.t >= G.roofGrow) { r.up = true; burst(r.x, y - 4, ['#e8f4f2', '#8a6a4a', '#e0668a'], 7, 130); }
+    if (r.t > G.roofGrow && r.t < G.roofGrow + G.roofUp && Math.abs(r.x - p.x) < 24 && p.y > y - G.roofHigh && p.y < y + 12) hurtPlayer(r.x); }
+  else { const was = r.t; r.t += dt; if (was < G.rootWarn && r.t >= G.rootWarn) { r.up = true; burst(r.x, 306, ['#8a6a4a', '#5a4632', '#e0668a'], 7, 130); } if (r.t > G.rootWarn && r.t < G.rootWarn + G.rootUp && Math.abs(r.x - p.x) < 15 && p.y > GROUND_Y - G.rootHigh) hurtPlayer(r.x); }
   roots = roots.filter(r => r.t < G.rootWarn + G.rootUp + 0.35);
   for (const f of blooms) { f.t += dt; f.hit += dt; if (f.t > 0.5 && p.vy > 0 && p.dodge <= 0 && Math.abs(p.x - f.x) < 27 && p.y > GROUND_Y - 34 && p.y < GROUND_Y - 8) { f.hit = 0; p.vy = -G.bounce; p.bounce = true; p.ground = false; p.on = null; p.coyote = 0; p.jumps = 1 + K.jumps; p.airDodge = 1 + K.airDodges; p.flip = 0.35; sfx.jump(); burst(f.x, GROUND_Y - 30, ['#ffc2d4', '#fff0f4', '#ffd766'], 14, 150); } }
   blooms = blooms.filter(f => f.t < G.bloomLife);
@@ -59,7 +69,7 @@ function stepSeason(dt) { // what grows, rolls and falls
 // What it does next in spring and autumn. True: chosen here.
 function seasonMove(b, T) {
   const s = season(); if (s === 1) return false; b.turn++;
-  if (s === 2) { const n = b.turn % 4; if (n === 0 && p.x < b.x - 90) bossWarn('wall', T.wallWarn); else if (n === 2) bossWarn('rock', T.rockWarn); else bossWarn('slam', T.slamWarn); return true; }
+  if (s === 2) { if (b.above > 0.3) { b.turn--; bossWarn('crown', GLOBE.roofWarn); return true; } const n = b.turn % 4; if (n === 0 && p.x < b.x - 90) bossWarn('wall', T.wallWarn); else if (n === 2) bossWarn('rock', T.rockWarn); else bossWarn('slam', T.slamWarn); return true; }
   const n = b.turn % 3; if (n === 1) bossWarn('fire', T.fireWarn); else if (n === 2 && shards.length) bossWarn('call', GLOBE.shardWarn); else bossWarn('slam', T.slamWarn + 0.15); return true;
 }
 // How high it flies: it hovers, comes down with its fists, and lies there out of breath for a while.
@@ -69,5 +79,5 @@ function stepFly(b, dt) {
   b.fly = toward(b.fly, goal, (dive ? 620 : b.low > 0 ? 400 : 90) * dt);
 }
 function seasonBlow(b) { // its fists hit the ground
-  if (season() === 2) { waves = []; rootsOut(b.x); } else if (season() === 3) { waves = []; b.low = GLOBE.rest; b.fly = 0; for (const d of [-1, 1]) for (let i = 0; i < GLOBE.trails; i++) { const x = b.x + d * (150 + i * GLOBE.trail); if (Math.abs(x - globe.x) < GLOBE.room) flames.push({x, t: 1.5 + i * 0.12, wait: 0.05 + i * 0.13}); } }
+  if (season() === 2) { waves = []; rootsOut(b.x); roofThorns(); b.above = -1.6; } else if (season() === 3) { waves = []; b.low = GLOBE.rest; b.fly = 0; for (const d of [-1, 1]) for (let i = 0; i < GLOBE.trails; i++) { const x = b.x + d * (150 + i * GLOBE.trail); if (Math.abs(x - globe.x) < GLOBE.room) flames.push({x, t: 1.5 + i * 0.12, wait: 0.05 + i * 0.13}); } }
 }

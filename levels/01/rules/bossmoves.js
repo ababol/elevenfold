@@ -1,7 +1,7 @@
 // The movements of the Wintering House that the rules need to know: where its two fists and its deck are, because arrows that stick in them, and Sella on top, go along.
 // Everything that is only for the eye (head, jaw, legs, lean, arms, hair, lids) is in view/boss.js, which gets the same `m`. Numbers in rules px: 20 px are a metre, up is plus.
 const FIST_X = 112, NO_FIST = {x: 0, up: 0};
-// m: {kind: 'slam' | 'wall' | 'rock' | 'fire' | 'call' | 'roar' | '', k: 0 to 1 through the wind-up, since: seconds after the blow or the last throw (99: long ago), n: throws done, arm: does it still have its right arm, to: -1 or 1, the side Sella is on, shrug: 0 to 1 just before it throws her off its deck}
+// m: {kind: 'slam' | 'crown' | 'wall' | 'rock' | 'fire' | 'call' | 'roar' | '', k: 0 to 1 through the wind-up, since: seconds after the blow or the last throw (99: long ago), n: throws done, arm: does it still have its right arm, to: -1 or 1, the side Sella is on, shrug: 0 to 1 just before it throws her off its deck}
 // out: {L: {x, up}, R: {x, up}, dip}: how far each fist is from its place at rest, and how far the deck has gone down. The rules move there quickly, but never in a jump.
 function bossEase(t, a, b) {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -70,6 +70,31 @@ function bossShape(m, out) {
       l.up = 155 - 168 * bossEase(t, 0.04, 0.22) + 13 * bossEase(t, 0.32, 0.7);
       dip = 5 * bossEase(t, 0, 0.12) - 5 * bossEase(t, 0.14, 0.65);
     }
+  } else if (kind === 'crown') {
+    if (wind) {
+      // Gather low, circle the eaves, then hang over the two landing spots.
+      const duck = bossEase(k, 0, .2), lift = bossEase(k, .16, .78);
+      const wide = bossEase(k, .04, .42), hook = bossEase(k, .49, .78);
+      const hit = bossRamp(k, .885);
+      r.x = 112 * wide - 102 * hook - 4 * hit;
+      r.up = -15 * duck + 317 * lift - 94 * hit;
+      dip = 19 * duck - 39 * bossEase(k, .22, .72) + 20 * hit;
+    } else {
+      // Keep the hands planted on the moving roof until the thorns are up.
+      const press = 1 - bossEase(t, .87, 1.06);
+      const strain = Math.sin(t * 52) * (bossEase(t, .06, .13) - bossEase(t, .38, .46));
+      // Stay low as the hands slip off. The last central tips are still up
+      // for three more steps and a jumping rider needs the landing room.
+      dip = 21 * bossEase(t, 0, .10) - 12 * bossEase(t, .10, .22)
+        + 7 * bossEase(t, .22, .45) + 2.5 * strain - 16 * bossEase(t, 1.02, 1.2);
+      r.x = 6 * press + 86 * (bossEase(t, .87, 1.03) - bossEase(t, 1.03, 1.2));
+      // The curled wrist lands on the side of the bud. Slide clear
+      // before dropping at nearly full speed, easing at both ends.
+      const u = Math.max(0, Math.min(1, (t - .925) / .275));
+      const fall = u < .12 ? u * u / .24 : u > .88 ? .88 - (1 - u) ** 2 / .24 : u - .06;
+      r.up = (208 - dip) * (1 - fall / .88);
+    }
+    l.x = -r.x; l.up = r.up;
   } else if (kind === 'fire') {
     const brace = wind ? bossEase(k, 0, 0.26) : n < 5 ? 1 : 1 - bossEase(t, 0.14, 0.76);
     // Let the bracing hand take each recoil too.
