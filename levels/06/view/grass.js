@@ -155,17 +155,19 @@ function roots(place,groundAt,land,fires,add){
         const water=z0>2;
         const tint=iris?[0,1,3,1,0,2,3,1][(j+place+row*3)%8]:1;
         const each=count+Math.floor(rnd(id,8)*4);
-        for(let i=0;i<each;i++){
-          const n=++seed,k=rnd(n,3);
-          const x=cx+(i/(each-1)-.5)*(water?1.31:1.75)+.32*(k-.5);
+        // A second flush between the tall irises leaves the water gaps intact.
+        for(let i=iris?-1:0;i<each;i++){
+          const n=i<0?300000+id:++seed,k=rnd(n,3);
+          const fraction=i<0?.2+.6*rnd(n,11):i/(each-1);
+          const x=cx+(fraction-.5)*(water?1.31:1.75)+.32*(k-.5);
           const z=z0+(rnd(n,4)-.5)*(water?.48:.93);
           const edge=Math.min(x-a,b-x,Math.abs(x-CAMP/20)-4.96,
             Math.abs(x-MERCHANT.x/20)-2,Math.abs(x-CHESTS[0].x/20)-.86);
           if(edge<.28||z< -2 && groundAt(x,z)<0)continue;
           if(!water && fires.some(([fire])=>Math.abs(x-fire+.2)<(iris?.82:1.07)))continue;
           const size=(.78+.27*rnd(n,6)+.12*Math.sin(i*3.14/each))*(.2+.8*smooth(-.32,2.2,edge));
-          const h=(iris?(water?1.59:z< -2?2.29:z<0?1.78:1.32):1.47)*size;
-          const w=(iris?1.34:1.32)*(.88+.21*k);
+          const h=(iris?(water?1.64:z< -2?2.35:z<0?1.83:1.34):1.47)*size;
+          const w=(iris?1.28:1.32)*(.88+.21*k);
           add(x,z,h,k,w,(z< -2?8:4)+tint,water?land.water-.078:-.046);
           if(water)add(x,z+.04,h*(.43+.19*k),k,.64,Math.floor(k*3),land.water-.069);
         }
@@ -356,7 +358,7 @@ function leaves(scene,u){
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      ${vary} uniform sampler2D garden; uniform float uTownDay; uniform vec3 hollow, cool, silver;`).replace('#include <color_fragment>',`
+      ${vary} uniform sampler2D garden; uniform float uTownDay,uBlood; uniform vec3 hollow, cool, silver;`).replace('#include <color_fragment>',`
       // Blend the edges over more coverage samples when a painted blade
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
@@ -392,7 +394,15 @@ function leaves(scene,u){
       colour+=poolLight*vec3(1.,.31,.064)*(.048+1.53*grey)*(.38+.62*moon);
       ${which==='a'?`
       colour*=1.-shelter*(.28+.28*tip)*smoothstep(.2,.8,stem);`:''}
-      diffuseColor.rgb=colour+emission*tip;
+      vec3 glow=emission*tip;
+      colour+=glow;
+      // Match the copper bamboo after a portal closes. Keep a little light in the flowers.
+      if(uBlood>0.){
+        float lit=dot(colour-glow,vec3(.28,.55,.17));
+        vec3 dry=lit*mix(vec3(1.35,.35,.30),vec3(1.62,.60,.24),stem*stem)*.86;
+        colour=mix(colour,dry+glow*.4,uBlood*.95);
+      }
+      diffuseColor.rgb=colour;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
   return {sheet,m};

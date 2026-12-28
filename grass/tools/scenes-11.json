@@ -12,5 +12,6 @@
   "calm": {"id": "camp", "x": 840, "wait": 1.5},
   "portal": {"id": "rift1", "wait": 1.5},
   "boss": {"jump": {"day": 8, "town": 5, "rifts": 2}, "x": 4100, "wait": 2},
-  "title": {"id": "title", "wait": 1}
+  "title": {"id": "title", "wait": 1},
+  "red": {"jump": {"day": 6, "town": 3, "rifts": 1}, "x": 2860, "wait": 2.6, "film": 8, "clock": {"part": "night", "t": 3, "light": 2, "bloody": {"x": 4360}}, "keys": [[0.3, "KeyD", 5]]}
 }

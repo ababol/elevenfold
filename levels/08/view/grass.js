@@ -18,8 +18,8 @@ const LOOKS = {
   b:{
     height:[1,.94,1.02], density:[1,1,1],
     tint:['#fff3cd','#ffe3cc','#ffefcc'], shade:[.47,.45,.44],
-    depth:[1.68,1.17,.85,.99], fill:[.28,.6,.38,.28],
-    size:[.94,1.33,1.28,1.53,.85], width:[1.21,1.57,2.06,2.64,1.09],
+    depth:[2.02,1.3,.85,.99], fill:[.24,.58,.38,.28],
+    size:[.94,1.33,1.28,1.53,.85], width:[1.21,1.82,2.28,2.72,1.09],
     flowers:.69, heads:.15, accents:.78, weights:[3,3,2,2],
     group:.6, drift:4, ribbon:1.55, clump:.55,
     wind:[.42,1.05,21,1.08], rim:.145, glow:.36, touch:.38,
@@ -28,7 +28,7 @@ const LOOKS = {
   a:{
     height:[1,.97,1], density:[1,.96,1],
     tint:['#e6fff6','#dffbff','#caffff'], shade:[.41,.4,.42],
-    depth:[4.07,1.76,.86,.92], fill:[.205,.55,.42,.18],
+    depth:[4.23,1.76,.86,.92], fill:[.205,.55,.42,.18],
     size:[1.2,1.29,1.16,1.19,.99], width:[1.61,1.63,1.96,1.88,1.14],
     flowers:.34, heads:.14, accents:.58, weights:[3,2,1.5,2],
     group:.89, drift:4.65, ribbon:1.75, clump:.8,
@@ -131,7 +131,8 @@ function roots(place,groundAt,add){
       const lane=smooth(-1.04,-.2,z)*(1-smooth(.62,1.53,z));
       if(rnd(n,27)<lane*.42)continue;
       // Keep the long ribbons below the crowns of the cuttable kelp.
-      const blade=choice==='a' && back?Math.min(3.88+1.87*k,h):h;
+      const blade=choice==='a' && back?Math.min(4.5+1.19*k,h):
+        choice==='b' && back?Math.min(4.04+.95*k,h):h;
       const short=lerp(blade,Math.min(blade,.34+.21*k),lane);
       const near=choice==='c'?0:smooth(-.86,.02,z);
       const width=w*(.58+.42*keep)*(1-.26*lane);
@@ -322,7 +323,9 @@ function leaves(scene,u,sea){
       light_*=mix(1.,.61,smoothstep(3.8,10.,-z));
       ${choice==='b'?`
       // Backlit floats and olive blades seen through the trench's blue light.
-      light_*=mix(vec3(1.09,1.,1.),vec3(1.78,1.23,.86),smoothstep(.2,.82,y));
+      float shaft=uShaft.w*(1.-smoothstep(.9,7.1,abs(x-uShaft.y-y*h*uShaft.x)));
+      light_*=mix(vec3(1.12,1.05,1.),vec3(1.63,1.28,.86),smoothstep(.2,.82,y));
+      light_*=mix(vec3(1.),vec3(.99,1.22,.81),shaft);
       `:''}
       light_*=mix(shades[place],1.15,y)*mix(1.-.34*shelter,1.078,fold*(1.-back)*(1.-moon))*(1.-.035*wake);
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
@@ -384,7 +387,7 @@ function leaves(scene,u,sea){
         lit*=1.-.21*shelter;
         ${choice==='b'?`
         lit*=mix(vec3(.52,.56,1.19),vec3(1.1,1.23,.82),stem);
-        lit+=vec3(.047,.018,.037)+vec3(.48,.228,.045)*smoothstep(.11,.49,grey)*(.45+.55*stem);
+        lit+=vec3(.036,.017,.041)+vec3(.52,.245,.054)*smoothstep(.11,.49,grey)*(.45+.55*stem);
         lit+=vec3(.095,.21,.26)*smoothstep(.31,.67,ink.b);
         colour=mix(colour,lit,min(1.,moon*1.14));`:`
         colour=mix(colour,lit,moon*.64);`}

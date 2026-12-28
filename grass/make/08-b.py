@@ -20,7 +20,7 @@ def leaf(d,base,end,w,c,curl,phase):
         return x+t*dx+ex*bend,y+t*dy+ey*bend
     def coords(t):
         a=phase+t*v
-        r=w*sin(pi*t)**.72*(.91-.07*cos(t*2*pi)+.24*sin(t*16+phase))
+        r=w*sin(pi*t)**.57*(.9-.09*cos(t*2*pi)+.15*sin(t*16+phase))
         p,q=pt(t)
         return [(p+ex*r*u*(1+.36*sin(a*b+u)),q+ey*r*u*(1+.36*sin(a*b+u))) for u in (-1,-.8,-.08,.06,.82,1)]
     last=coords(0)
@@ -51,18 +51,18 @@ def kelp(d,c,x,h,s,dx):
     line(d,[(x+2,y) for x,y in pts],(169,97,46),14*s)
     line(d,[(x+5,y) for x,y in pts],(240,189,102),5*s)
     # Long paired straps stay low. Leave the chain of floats in silhouette.
-    n=4 if h>373 else 3
+    n=5 if h>373 else 3
     for i in range(n):
-        t=.11+.49*(i+U(-.18,.18))/n
+        t=.12+.7*(i+U(-.18,.18))/n
         x1,y1=stem(t)
         sign=(-1)**i
-        length=U(104,158)*s*(1-.41*t)
+        length=U(129,185)*s*(1-.33*t)
         x2=min(467,max(43,x1+sign*length))
-        y2=max(74,y1-U(108,158)*s)
+        y2=max(51,y1-U(75,143)*s)
         neck=(x1+sign*12*s,y1-10*s)
         line(d,[(x1,y1),neck],(187,103,54),8*s)
-        hue=col(c,U(.84,1.11)*(.72+.32*t))
-        leaf(d,neck,(x2,y2),U(32,44)*s,hue,sign*U(42,109)*s,U(-3,3))
+        hue=col(c,U(.9,1.13)*(.89+.2*t))
+        leaf(d,neck,(x2,y2),U(41,57)*s,hue,sign*U(65,136)*s,U(-3,3))
     for j,t in enumerate((.62,.79,.978)):
         a,b=stem(t)
         r=(20+6*j)*s
@@ -72,10 +72,10 @@ def kelp(d,c,x,h,s,dx):
             art['bubble'](d,a+.4*r,b-1.55*r,.32*r)
 
 def paint(d,j):
-    tones=[(192,155,57),(164,169,72),(201,122,56),(210,164,72)]
+    tones=[(172,174,55),(140,185,69),(194,146,52),(195,176,68)]
     c=tones[j%4]
     if 3<=j<12:
-        if j in (3,6,8,11):kelp(d,col(c,.8),252,U(263,352),.74,-127)
+        if j in (3,6,11):kelp(d,col(c,.8),252,U(263,352),.74,-127)
         kelp(d,c,258,437,1,U(15,77))
         return
     # Short blades in the shallows are still unbranched.
@@ -87,8 +87,8 @@ def paint(d,j):
         h=U(263,421) if i else 482
         dx=sign*U(50,193)
         end=(max(34,min(476,x+dx)),512-h)
-        tone=R.choice([(170,165,63),(157,155,73),(132,148,63),(190,143,54)])
+        tone=R.choice([(170,165,63),(151,167,73),(128,156,62),(182,154,54)])
         if low: tone=mix(tone,(50,92,80),U(.16,.42))
-        leaf(d,base,end,U(31,43),col(tone,U(.7,1.1)),U(-102,102),U(-3,3))
+        leaf(d,base,end,U(37,52),col(tone,U(.7,1.1)),U(-102,102),U(-3,3))
 
 if __name__=='__main__':atlas('b',paint)

@@ -36,10 +36,10 @@ const LOOKS = {
     moon:[.42,.84,1.34], leaf:[.56,1.17,.9]
   },
   d:{
-    height:[1,.94,1], density:[.74,.72,.74],
+    height:[1,.94,1], density:[.55,.53,.56],
     tint:['#fff9e9','#fffad9','#fff7ed'], shade:[.41,.4,.42],
-    depth:[1.06,.86,.59,.78], fill:[1,.87,.82,.77],
-    size:[1.46,1.22,1.21,1.17,1.15], width:[1.28,1.27,1.39,1.25,1.28],
+    depth:[1.11,.86,.59,.78], fill:[1,.81,.76,.76],
+    size:[1.46,1.22,1.21,1.17,1.15], width:[1.61,1.33,1.48,1.37,1.62],
     flowers:.36, heads:.077, accents:.58, weights:[1.7,1.1,2.1,1.6],
     group:.69, drift:2.31, ribbon:1.55, clump:.51, gaps:.77,
     wind:[.26,.53,10,1.15], rim:.141, glow:.109, touch:.184, flight:[.84,.85,.77],
@@ -191,6 +191,17 @@ function roots(place,groundAt,shells,add){
       let w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
       let h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.21+.79*keep);
+      if(key==='d' && !fringe){
+        // Wrack and kelp follow separate seams in the sand.
+        const bed=fieldNoise(x*.48,z*.39+Math.sin(x*.72)*.32,281);
+        const wrack=bed>.642 && z< -1.21;
+        const kelp=bed<.28 && (back || z>1.47);
+        if(wrack || kelp){
+          tile=kelp?(k<.5?6:10):[3,4,5,8,9][Math.floor(k*5)];
+          w*=kelp ? .84 : .99;
+          h*=kelp?1.31:1.04;
+        }else tile=[0,1,2,7,11][Math.floor(rnd(n,34)*5)];
+      }
       // Leave channels between colonies. Only the anemones and stars
       // occupy the path. Bare sand at the lip keeps the tables grounded.
       if(key==='e'){
@@ -209,7 +220,7 @@ function roots(place,groundAt,shells,add){
       if(key==='b' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.43)
         add(x,z,1.08+.39*k,k,1.01,14,low-.048);
       if(key==='d' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.48)
-        add(x,z,1.07+.43*rnd(n,41),k,1.06,14,low-.048);
+        add(x,z,1.02+.52*rnd(n,41),k,.87+.46*rnd(n,42),14,low-.048);
       add(x,z,h*(1-.29*slope),k,w*(.65+.35*keep)*(1-.38*slope),tile,y-.061-.073*slope-.07*far);
     }
   }
@@ -394,7 +405,7 @@ function leaves(scene,u){
           transformed.x=x+position.x*w+y*h*(.33*lean+.24+.31*sin(x*3.));
           transformed.z=z+(1.-lift)*h*y*1.14;
           #ifdef ALGAE
-            transformed.x+=.22*y*y*sin(uTime*1.03+z+x*.94);
+            transformed.x+=y*y*(.3*sin(uTime*.86+z+x*.94)+.71*sin(x*4.18));
           #endif
           bank=0.;
           crown.y=0.;
@@ -433,12 +444,12 @@ function leaves(scene,u){
       #endif
       #ifdef ALGAE
         float glint=pow(max(0.,cos(phase*1.9+z*.87+k)),6.);
-        light_*=vec3(1.37,1.19,.87)*(1.-.33*shelter);
-        light_+=vec3(.27,.4,.26)*glint*y*(1.-shelter);
+        light_*=vec3(.86,.74,.88)*(1.-.33*shelter);
+        light_+=vec3(.063,.092,.127)*glint*y*(1.-shelter);
       #endif
       #ifdef REEF
         float sheen=.5+.5*sin(x*1.54+z*.91-uTime*.55+.6*sin(phase));
-        light_*=vec3(1.4,1.23,1.25)*(.97+.21*sheen)*(1.-.22*shelter);
+        light_*=vec3(1.26,1.08,1.13)*(.93+.21*sheen)*(1.-.22*shelter);
         light_+=vec3(.14,.08,.096)*y*sheen*(1.-shelter);
       #endif
       emission=vec3(0.);
@@ -458,7 +469,7 @@ function leaves(scene,u){
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      ${vary} uniform sampler2D garden; uniform vec3 leafTint,moonTint;`).replace('#include <color_fragment>',`
+      ${vary} uniform float uBlood; uniform sampler2D garden; uniform vec3 leafTint,moonTint;`).replace('#include <color_fragment>',`
       // Keep high-contrast leaf edges soft against the distant reef.
       float bias=-.42;
       #ifdef RUSH
@@ -504,13 +515,15 @@ function leaves(scene,u){
       #endif
       #ifdef ALGAE
         tip=smoothstep(.55,.95,stem)*smoothstep(.17,.48,grey);
-        colour+=vec3(.085,.102,.069)*pow(grey,2.)*stem;
-
+        colour=mix(colour,vec3(.77,.94,1.12)*dot(colour,vec3(.28,.59,.13)),.18);
+        float bead=smoothstep(.48,.79,grey)*stem*(1.-shelter);
+        colour+=vec3(.088,.171,.194)*bead;
+        colour+=vec3(.004,.059,.074)*tip*moon*(1.-shelter);
       #endif
       #ifdef REEF
-        colour+=ink.rgb*vec3(.27,.18,.13)*stem*(1.-shelter);
+        colour+=ink.rgb*vec3(.21,.125,.09)*stem*(1.-shelter);
         tip=smoothstep(.54,.91,stem)*smoothstep(.11,.42,grey);
-        colour+=vec3(.042,.073,.102)*tip*(.5+moon)*(1.-shelter);
+        colour+=vec3(.031,.053,.075)*tip*(.5+moon)*(1.-shelter);
       #endif
       if(moon>.001){
         vec3 lit=moonTint*(.014+.35*grey)*(.38+.62*stem);
@@ -518,6 +531,13 @@ function leaves(scene,u){
         colour=mix(colour,lit,moon*(.65-.11*tip));
       }
       diffuseColor.rgb=mix(colour,colour*vec3(.42,.86,.98)+vec3(.004,.023,.042),wet)+emission*tip;
+      // The portal moon colours the whole shore, even the low fronds.
+      if(uBlood>0.){
+        vec3 glow=emission*tip;
+        float value=dot(diffuseColor.rgb-glow,vec3(.28,.55,.17));
+        vec3 copper=mix(vec3(1.32,.34,.36),vec3(1.58,.59,.32),stem*stem);
+        diffuseColor.rgb=mix(diffuseColor.rgb,.86*value*copper+.4*glow,.95*uBlood);
+      }
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.083,.65,ink.a);');
   };
   // The canal is opaque. Show the submerged tips through a separate,

@@ -58,7 +58,7 @@ def ribbon(d,x,h,dx,w,sway,phase,pigment,pearl):
     ribs=(-1,-.75,-.24,-.05,.08,.51,.86,1)
     def row(t):
         a=t*extent+twist
-        r=w*(.64+.36*sin(a)**2)*(.21+.83*sin(pi*t*.84))*min(1,((1-t)*4.3)**.56)
+        r=w*(.64+.36*sin(a)**2)*(.34+.68*sin(pi*t*.84))*min(1,((1-t)*4.3)**.56)
         def centre(t):
             return x+dx*t**1.5+sway*t*sin(phase+t*freq),508-h*t
         cx,cy=centre(t)
@@ -93,10 +93,10 @@ def paint(d,j):
     p=palette[j if j<8 else j-4 if j<12 else [2,0,1][j-12]]
     for i in range(n):
         k=2*i/(n-1)-1
-        x=256+k*26
+        x=256+k*38
         h=U(312,463) if i!=j%n else 482
         dx=k*(142 if mass else 112)+U(-13,13)
-        w=U(30,45) if low else U(23,36) if mass else U(29,42)
+        w=U(33,47) if low else U(23,36) if mass else U(29,42)
         ph=U(0,6.28)
         pigment=col(mix(p,R.choice(palette[:4]),U(0,.35)),U(.76,1.08))
         ribbon(d,x,h,dx,w,U(17,35),ph,pigment,not mass and i==j%n)

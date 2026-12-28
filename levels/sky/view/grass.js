@@ -33,8 +33,8 @@ const LOOKS = {
     size:[1.07,1.05,1.22,1.19,1.16,.9], width:[1.18,1.09,1.68,1.45,1.06,.8],
     flowers:.235, heads:.12, accents:.38, weights:[2.3,4,2.4,.51],
     group:.79, drift:4.9, ribbon:1.9, clump:.77,
-    wind:[.18,.85,12,.87], rim:.123, glow:.52, touch:.45, flight:[.51,1,1.1],
-    moon:'#b8b9e2', hollow:'#83a87e', rose:true,
+    wind:[.18,.85,12,.87], rim:.123, glow:.83, touch:.45, flight:[.51,1,1.1],
+    moon:'#bdd8e5', hollow:'#90b59d', rose:true,
   },
 };
 const crossing = [[31,54],[64,84],[158,187]];
@@ -116,12 +116,14 @@ function roots(place,groundAt,add){
       const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
       const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
-      const h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
+      // Give the silk a second, high sweep beyond the walking lane.
+      const sweep=l.comb?smooth(1.05,3.05,-z)*(1-far*.73)*smooth(.18,.88,keep):0;
+      const h=(1+sweep*(bloom?.29:1))*[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.12+.88*keep**.96);
       // A few stars lean out of the near fold. Keep their shape when they face the camera.
       if(l.stars&&zone===2&&keep>.62&&rnd(n,31)<.128)
         add(x,z,1.03*keep,k,1.23,4+colour(x,z,rnd(n,10)),y-.067);
-      else add(x,z,h,k,w*(.48+.52*keep),tile,y-.061);
+      else add(x,z,h,k,w*(.48+.52*keep)*(1+(bloom?.23:0)*sweep),tile,y-.061);
     }
   }
   strip(-9.2,-4,2.4,0,4);
@@ -280,6 +282,10 @@ function leaves(scene,u){
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
         *(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
       light_+=rimLight*.78;
+      ${look.comb?`
+      // The moving silver edge turns to the light as a lock bends.
+      light_+=vec3(.21,.22,.21)*smoothstep(.59,.98,y)*(.74+.26*wave);
+      `:''}
       light_*=mix(1.,.71+.38*y,bank);
       emission=vec3(0.);
       if(tile<12. && uNight>.01 && cut<.01){
@@ -321,16 +327,17 @@ function leaves(scene,u){
       ${look.rose?'pigment=mix(pigment,vec3(1.,.84,.56),.48*tip*smoothstep(.25,.55,ink.g-ink.b));':''}
       vec3 colour=pigment*light_+rimLight*(1.-ink.a)*.24;
       vec3 lit=moonTint*(.074+.72*grey)*(.64+.55*stem);
-      ${look.stars?`
+      ${look.stars||look.rose?`
       // The white cloud bounces light into the lower leaves after sunset.
       lit+=vec3(.055,.078,.099)*(1.-tip);
       `:''}
       lit+=.32*colour+poolLight*vec3(.025,.022,.035);
       colour=mix(colour,lit*(1.-.09*shelter),moon);
+      ${look.comb?'colour+=moon*vec3(.071,.088,.128)*smoothstep(.46,.93,stem);':''}
       colour+=hollow*.18*shelter;
       colour+=vec3(.09,.112,.166)*poolLight*(1.-.76*moon);
       diffuseColor.rgb=colour+emission*tip+tip*(1.-moon)*vec3(.33,.21,.08)*(1.-shelter);
-      ${look.rose?'diffuseColor.rgb+=moon*rose*vec3(.44,.12,.34)*(1.-shelter);':''}
+      ${look.rose?'diffuseColor.rgb+=moon*rose*vec3(.59,.22,.38)*(1.-shelter);':''}
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
   return {sheet,m};
@@ -436,8 +443,8 @@ export function plant(W,scene){
         let room=1;
         for(const [tx,tz] of close){
           const d=Math.hypot((tx-x)*.91,(tz+.77-z)*.46);
-          const clearing=look.comb?smooth(1.11,2.01,d):smooth(.98,1.95,d);
-          const road=look.comb?.19+.81*smooth(.79,1.95,Math.abs(tx-x)):.4+.6*smooth(.47,1.51,Math.abs(tx-x));
+          const clearing=look.comb?smooth(1.24,2.08,d):smooth(.98,1.95,d);
+          const road=look.comb?.14+.86*smooth(.99,2.06,Math.abs(tx-x)):.4+.6*smooth(.47,1.51,Math.abs(tx-x));
           room=Math.min(room,clearing,lerp(1,road,smooth(tz-.25,tz+1,z)*(1-smooth(-.4,1.1,z))));
         }
         card.setW(i,room);
