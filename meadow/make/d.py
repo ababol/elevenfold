@@ -18,12 +18,16 @@ def palette(hexes):
 laurel = palette('112f29 1f4637 2c5e40 447846 75a053 b7cc78')
 fern = palette('18372c 2f5033 467039 709147 9eb758 ced67c')
 iris = palette('112c2a 1c4137 235845 34735a 689862 b1c175')
-rose = palette('792659 963467 b74c7d d66b98 eea5c7 ffe1ea')
+rose = palette('8c4560 a55b73 bd7387 d58fa2 f0bbc1 ffe6d9')
 apricot = palette('923e5a c3727b e59d8e f8bca7 ffdbb8 fff2dc')
-blush = palette('753b66 a34c78 c879a0 e7a2c6 fccfda fff0e1')
+blush = palette('98536d ba7887 da919e e8b4b8 f9d3ca fff0d9')
 cream = palette('a05970 c78490 e5ada3 f7d0bc ffebce fff3dd')
 hosta = palette('102929 143735 1e4c49 316968 669584 aac994')
-geranium = palette('322863 494190 6764b8 8486d7 a6baf7 dfe1ff')
+geranium = palette('242354 393380 504fb3 686edd 909eff dfe9ff')
+campanula = palette('372565 544596 7764bf 9987df c1b0f3 e1e4ff')
+daisy = palette('785344 967554 b6a178 d8c593 f3e2be fff4d8')
+verge = palette('103438 17504d 226959 42836b 739e80 aec79a')
+shaft = palette('405936 527042 749342 9ab35e bed079 e7e599')
 blue = palette('302454 4c468a 5c64aa 7690d5 9cc6ef d2e6f4')
 lilac = palette('302249 50467d 7567a3 9d90cb c5b8ee e9e4ff')
 
@@ -141,28 +145,73 @@ def hosta_leaf(a, b, width, curl, light):
             previous = row
 
 
+def flower_stem(pos, root):
+    path = curve(root, (root+pos)*.5-19j, pos)
+    stalk(path,5,shade(verge,1))
+    for sign in (-1,1):
+        p = path(.43+.12*sign)
+        blade(p, p+sign*50-52j, -36j, 16, shade(verge,.95),.12)
+
+
+def rosette(pos, radius, turn, cream=False):
+    # Broad gaps between the five lobes survive downsampling.
+    c = shade(daisy if cream else geranium,1)
+    count = 8 if cream else 5
+    scale = radius/40
+    # The low cards are wide and the stems bend. Keep each flower face tall
+    # enough that its eye and the wedges between petals stay open.
+    def face(angle):
+        def paint(v,*points):
+            def project(x,y):
+                a = complex(x,y)*complex(cos(angle),sin(angle))
+                return pos+scale*complex(.82*a.real,1.30*a.imag)
+            fill(c(v),*(project(x,y) for x,y in points))
+        return paint
+    for i in range(count):
+        a = turn+i*2*pi/count
+        p = face(a)
+        v = (3.93 if cream else 2.92)+cos(a)*.67
+        if cream:
+            p(v,(-3,0),(-8,-27),(-6,-38),(1,-41),(8,-36),(7,-23),(3,-1))
+            p(v+.68,(0,-8),(1,-41),(8,-36),(7,-23))
+        else:
+            p(v,(0,0),(-8,-16),(-15,-31),(-11,-39),(-4,-41),
+              (0,-37),(7,-41),(15,-36),(14,-26),(6,-14))
+            p(v+.82,(-9,-17),(-15,-31),(-10,-39),(-4,-41),(0,-37),
+              (7,-41),(14,-36),(6,-32),(0,-25),(-8,-31))
+            p(1.37,(0,0),(-5,-19),(1,-14),(6,-23),(5,-9))
+            p(4.95,(0,-3),(-4,-13),(-1,-23),(2,-13),(5,-17),(4,-8))
+    # A light eye and deep pupil on the cranesbill, ochre button on the daisy.
+    d = face(0)
+    d(.19 if cream else 4.93,(-14,-4),(-6,-14),(8,-13),(14,-3),(12,7),(2,13),(-10,10))
+    if cream:
+        fill((216,144,63),*(pos+scale*q for q in (-9-5j,-5-15j,6-13j,9-4j,5+7j,-6+6j)))
+    else:
+        d(.12,(-10,-2),(-3,-10),(8,-8),(10,2),(4,10),(-6,8))
+
+
+def harebells(root, tip, scale):
+    # Nodding bells with three flared points and a recessed opening.
+    path = curve(tip, (tip+root)*.5+25, root)
+    stalk(path,5*scale,shade(shaft,.89))
+    c = shade(campanula,1)
+    bud(tip,scale*1.14,c)
+    for i,side in enumerate([1,-1,1]):
+        p = path(.08+.18*i)
+        k = scale*(.84+.13*i)
+        end = p+k*(side*(28+9*i)-4j)
+        fill(shaft[3],p-3j,p+4j,end+5j,end-4j)
+        f = local(end,k*complex(1,-side*(.58-.08*i)),c,side)
+        f(1.83,(-4,0),(-15,8),(-18,26),(-30,42),(-13,40),(-1,51),(9,42),(29,44),(16,23),(14,8),(3,0))
+        f(3.35,(-4,0),(-13,8),(-18,26),(-25,38),(-8,32),(2,40),(22,38),(11,19),(10,6),(3,0))
+        f(4.58,(-4,1),(-13,8),(-16,25),(-9,21),(-5,10),(0,5),(5,23),(12,35),(9,7))
+        f(.46,(-22,41),(-7,34),(3,40),(12,36),(25,43),(10,45),(-1,49),(-10,41))
+        f(4.84,(-29,42),(-8,30),(3,37),(12,33),(28,43),(10,39),(1,44),(-10,36))
+
+
 def low_flowers(w,h):
-    # One low clump of cranesbill among the taller stands.
-    for j in range(3):
-        fan((.22+j*.28)*w,h+14,w*.29,h*r(.5,.8),6,laurel,.81)
-    for x,y,size in [(81,96,1.14),(156,53,1.26),(245,82,1.22),(171,126,1.03)]:
-        pos = complex(x,y)
-        stalk(curve(complex(w/2,h+9),pos+51j,pos),4,shade(laurel,.87))
-        # A low open face with the pale veins of a blue cranesbill.
-        c = shade(geranium,r(.96,1.12))
-        for i in [3,0,2,1,4]:
-            angle = i*2*pi/5+size*1.1
-            right = complex(cos(angle)*1.13,sin(angle)*.89)*size
-            up = complex(sin(angle)*1.13,-cos(angle)*.89)*size
-            def patch(v,*points):
-                fill(c(v), *(pos+right*x+up*y for x,y in points))
-            v = 2.32+.94*cos(angle)
-            patch(v,(0,0),(-14,10),(-15,20),(-8,26),(-2,24),(5,26),(14,23),(15,14))
-            patch(v+.87,(0,0),(-7,16),(-14,20),(-8,26),(-2,24),(5,26),(13,23),(4,18))
-            patch(v+1.6,(0,0),(2,18),(3,9),(7,12))
-        dot = local(pos,size,c)
-        dot(4.76,(-7,-3),(-1,-6),(6,-4),(6,2),(0,6),(-6,4))
-        dot(.42,(-5,-3),(0,-6),(6,-3),(3,5),(-4,4))
+    fan(w*.46,h+17,.52*w,h*.82,10,verge,.95,True)
+    harebells(w*.5+1j*h,154+27j,1.49)
 
 
 def foliage(n, w, h):
@@ -182,12 +231,12 @@ def foliage(n, w, h):
         if n==12:
             low_flowers(w,h)
         else:
-            fan(w*.49,h+12,.51*w,.83*h,9,laurel,.89,True)
+            fan(w*.49,h+12,.51*w,.83*h,9,verge,.96,True)
             fan(w*.41,h+25,.45*w,h+23,6,laurel,.94)
-            fan(w*.7,h+5,w*.31,h*.91,7,iris,.94,True)
+            fan(w*.7,h+5,w*.31,h*.91,7,verge,.99,True)
         for j in range(5):
             fan(w*(.19+.15*j),h+5,w*.22,h*r(.34,.7),5,
-                iris if j%2 else fern,.95,True)
+                verge if j%2 else iris,1.03,True)
         return
     for i in range(3):
         x = w*(.22+.27*i)
@@ -284,9 +333,9 @@ def globe(pos, scale, c):
 
 def spike(kind, a, b, s, lean, light):
     c = shade([rose, blue, apricot, lilac][kind],light)
-    leaf = shade(laurel,light)
+    leaf = shade(shaft if kind==0 else laurel,light)
     path = curve(b,(a+b)*.5+lean,a)
-    stalk(path, 7*s, leaf)
+    stalk(path, (9 if kind==0 else 7)*s, leaf)
     for j in range(6):
         side = (-1)**j
         p = path(.43+j*.076)
@@ -308,7 +357,7 @@ def spike(kind, a, b, s, lean, light):
             scale *= 1.34 if side>0 else 1.15
             angle = r(-.19,.25)
             bell(pos, complex(scale*cos(angle),side*scale*sin(angle)),
-                 shade(blush if j<2 else rose, light*r(.88,1.03)),side)
+                 shade(cream if j in (0,3) else blush if j<2 else rose, light*r(.96,1.08)),side)
         elif kind==2:
             scale *= 1.48
             pos += scale*side*r(17,23)
@@ -319,8 +368,7 @@ def spike(kind, a, b, s, lean, light):
 
 
 def young(kind, w, h):
-    # The first metre behind the path uses the near cards too. Reserve open
-    # towers for accents and use the colour patches to group their foliage.
+    # Low sprays share the leaf patches. Tall spires stay in the back rank.
     fan(w*.5,h+20,w*.49,h*.46,9,laurel,.77,True)
     if kind==0:
         # Velvety folded leaves arranged around the next pink spire.
@@ -339,6 +387,15 @@ def young(kind, w, h):
         fan(w*.49,h+29,w*.5,h+23,12,iris,.90,True)
         fan(w*.42,h+12,w*.39,h*.85,8,laurel,.81,True)
     fan(w*.5,h+17,w*.47,h*.51,7,iris,.74,True)
+    if kind==0:
+        harebells(184+518j,110+49j,1.9)
+    if kind in (1,3):
+        heads = ([(77,159,61),(222,79,64),(211,244,51)] if kind==1 else
+                 [(99,73,55),(232,151,47)])
+        for x,y,size in heads:
+            pos = complex(x,y)
+            flower_stem(pos,165+518j)
+            rosette(pos,size,r(-1,1),kind==3)
 
 
 def flowers(n, w, h):
@@ -350,7 +407,7 @@ def flowers(n, w, h):
     # Each flower patch is a little family with its own spacing.
     root = .46*w+1j*h
     if kind==0:
-        spike(0,root,.21*w+178j,.98,36,.92)
+        spike(0,root,.21*w+178j,.98,36,.97)
         spike(0,root,.68*w+1j*top,1.13,-24,1)
     elif kind==1:
         spike(1,root,.28*w+1j*top,1.18,30,1)

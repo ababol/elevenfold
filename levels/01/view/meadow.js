@@ -30,23 +30,23 @@ const LOOKS = {
 // LOOK c: begin
   c: {
     picture:'meadow-c.png', height:[1,.96,1], density:[1,1,1],
-    tint:['#eef6ff','#baceff','#80d7ff'], shade:[.52,.46,.47],
+    tint:['#eef6ff','#baceff',new T.Color(.43,1.52,2.6)], shade:[.52,.46,.93],
     depth:[1,.94,.87,.94], fill:[.91,1,.97,.88],
     size:[.92,1.02,1.09,1.07,.88,.9], width:[1.04,1.04,1.19,1.05,1.14,.82],
     flowers:.445, heads:.086, accents:.225, weights:[2.35,.8,3.55,3.3],
     group:.87, drift:6.15, ribbon:.87, clump:.58,
-    wind:[.41,.72,18.5,1.11], rim:.365, glow:.215, touch:.26, flight:[1,.19,1],
+    wind:[.41,.72,18.5,1.11], rim:.365, glow:.42, touch:.36, flight:[1,.19,1],
   },
 // LOOK c: end
 // LOOK d: begin
   d: {
     picture:'meadow-d.png', height:[1,.96,1], density:[.92,.88,.92],
-    tint:['#fffaff','#e0f6ff','#82daef'], shade:[.28,.27,.34],
-    depth:[1,.91,.77,1.14], fill:[1.02,.93,1.08,.56],
-    size:[.85,.9,.72,1.01,1,.75], width:[1.21,1.19,1.37,1.24,1.54,.76],
+    tint:['#fffaff','#e0f6ff','#8af8ff'], shade:[.28,.27,.53],
+    depth:[1,.91,.78,1.03], fill:[1.02,.93,1.08,.56],
+    size:[.85,.9,.72,1.01,1,.75], width:[1.21,1.19,1.19,1.24,1.36,.76],
     flowers:.40, heads:.1, accents:1, weights:[2.5,2.4,2.7,2.4],
-    group:1, drift:3.26, ribbon:1.12, clump:.96,
-    wind:[.12,.8,14,.60], rim:.10, glow:.59, touch:.45, flight:[1,.85,1.1],
+    group:1, drift:2.89, ribbon:1.13, clump:.96,
+    wind:[.12,.8,14,.60], rim:.10, glow:.49, touch:.36, flight:[1,.85,1.1],
   },
 // LOOK d: end
 };
@@ -305,7 +305,9 @@ function leaves(scene,u){
       // Blend the edges over more coverage samples when a painted blade
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
-      vec4 ink=texture2D(garden,tex,.12+.89*smoothstep(3.2,10.,footprint));
+      // Short blades on the bank are close enough to see their veins.
+      float bias=.12+.89*smoothstep(3.2,10.,footprint);
+      vec4 ink=texture2D(garden,tex,mix(bias,-.16,crown.y));
       // Thin the lower corners without stretching the painted veins.
       float base=abs(crown.x)*2.;
       ink.a*=1.-crown.y*smoothstep(.08,.51,base-.04-stem*1.12);

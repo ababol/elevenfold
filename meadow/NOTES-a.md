@@ -8,4 +8,4 @@ The garden's shared light colours the pale tips teal and violet at night. Mushro
 Lower, thinner forest planting clears the chest and trees. The visibility recheck passed, with 6% less figure area in forest.
 At 2332 × 1458 the last Mac timing run added 0.2–0.6 ms per frame across six scenes.
 Reviewed walk, run, forest, night, dusk, fight and town in out/big/a. The helper delivered 2717 × 1251 for its 2880 setting.
-The run clip is in out/film/a-run.mp4. Only the marked entry differs from the shared view files used for this test.
+The 6.4 s run clip is in out/film/a-run.mp4. Final pictures use the shared files copied at 17:17 Paris time.

@@ -23,12 +23,14 @@ def strip(at,lo,hi,col,k=1,start=0,end=1,count=10):
     t = [start+(end-start)*i/count for i in range(count+1)]
     patch([at(f,lo) for f in t]+[at(f,hi) for f in reversed(t)],col,k)
 
-def ribbon(x,y,dx,h,w,fall,k,mown=False):
+def ribbon(x,y,dx,h,w,fall,k,mown=False,bank=False):
     # A bronze leaf folds along a long bow. Its tip falls back to the ground.
     pal = rng.choice([('41562e','827d39','c59f51'),('495028','948247','cb9958'),
                       ('364824','698431','b09f42'),('465331','868443','cbab64')])
     if mown:
         pal=('3f5b2c','769643','afbc5b')
+    if bank:
+        pal=('325d39','699d4b','acc86b')
     dx=min(469-x,max(19-x,dx))
     def at(t,u):
         width = u*w*(1-t**1.65)
@@ -185,9 +187,19 @@ def paint(n):
             for i in range(11):
                 dx=(i-5)*17+r(-20,17)
                 h=crown-r(0,125)-abs(dx)*.58
-                ribbon(x+r(-44,44),505,dx,h*1.14,r(12,23),r(4,63),r(1,1.14),mown=True)
+                ribbon(x+r(-44,44),505,dx,h*1.14,r(9,17),r(4,63),r(1,1.14),bank=True)
         if n==12:
-            plume(198,176,132,147,15,2,.92)
+            plume(177,192,109,162,22,0,1.01)
+        # Keep the cut lawn on its own random sequence.
+        state=rng.getstate()
+        if n==13:
+            plume(288,196,-137,168,21,0,.98)
+        else:
+            plume(328,233,74,129,15,1,.97)
+        for i in range(25):
+            x=52+i*16+r(-22,22)
+            ribbon(x,505,r(-90,90),r(100,236),r(7,13),r(8,47),r(.92,1.16),bank=True)
+        rng.setstate(state)
     elif n<3:
         grass(n)
     elif n<12:
