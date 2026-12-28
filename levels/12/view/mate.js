@@ -81,6 +81,7 @@ function quat(J,x=0,y=0,z=0) {
 }
 
 function speak(J,mouth,smile=0,open=0) {
+  const hope=open*(1-mouth)
   const d=.06538-.029*mouth
   const forward={x:-.056,y:.275,z:.96}
   const up={x:-.08638,y:.95627,z:-.27943}
@@ -88,11 +89,11 @@ function speak(J,mouth,smile=0,open=0) {
   J.jaw.position.addScaledVector(up,d).addScaledVector(forward,d*.158)
   J.upperLip.position.addScaledVector(up,-d).addScaledVector(forward,-d*.158)
   for(const k of ['L','R']) J['corner'+k].position
-    .addScaledVector(across,(k==='L'?1:-1)*(-.013+.011*smile))
-    .addScaledVector(up,.006+.021*smile)
+    .addScaledVector(across,(k==='L'?1:-1)*(-.013+.011*smile+.041*hope))
+    .addScaledVector(up,.006+.021*smile+.016*hope)
   const show=span(open,0,.24)
   J.gaze.position.addScaledVector(forward,.019*show)
-  J.lid.position.addScaledVector(forward,.019*show).addScaledVector(up,.039*open)
+  J.lid.position.addScaledVector(forward,.019*show).addScaledVector(up,.050*open)
 }
 
 // Place ankle and knee in world space. Anchor each kneecap while it bears
@@ -104,8 +105,9 @@ function legPose(J,k,y,z,pitch,plant=0,running=false) {
   const spanLength=running && d>.746 ? .746+.031*Math.tanh((d-.746)/.031) : d
   const cosA=(spanLength**2+.392**2-.395**2)/(.784*spanLength)
   const angle=Math.atan2(dz,dy)+Math.acos(Math.max(-1,Math.min(1,cosA)))
-  const ky=mix(hip.y-.392*cos(angle),.052,plant)
-  const kz=mix(hz+.392*sin(angle),.108+sign*.008,plant)
+  const tuck=running ? 0 : .076*span(plant,.795,.28)*span(hip.y,.782,.46)
+  const ky=mix(hip.y-.392*cos(angle),.052,plant)-tuck*.91
+  const kz=mix(hz+.392*sin(angle),.108+sign*.008,plant)-tuck-(running?0:.048*span(hip.y,.62,.76)*(1-span(hip.y,.79,.852)))
   const a=-Math.atan2(kz-hz,hip.y-ky), c=Math.atan2(kz-z,ky-y)
   const thigh=J['leg'+k], knee=J['knee'+k], shin=J['shin'+k], foot=J['foot'+k]
   thigh.rotation.x=a
@@ -136,16 +138,34 @@ function silk(J,rows) {
     ring.scale.set(w,thick,d)
   })
 }
+// The front panels turn over the leading knee while the back remains
+// low. Their translation is in the frame of the matching silk ring.
+function overKnee(J,lift,turn) {
+  J.held.position.x=.15*turn
+  J.nock.rotation.set(0,-turn*.65,lift)
+  J.nock.position.set(0,-.2,0).applyQuaternion(J.nock.quaternion)
+  J.nock.position.x+=.12*turn
+  J.held.rotation.set(0,-turn,lift*.87)
+}
 function racingSkirt(J,a) {
-  const y=J.hips.position.y, fan=.035*sin(a-.55), kick=.04*cos(2*a+.22)
+  const y=J.hips.position.y, kick=.026*cos(2*a+.22)
+  const l=J.kneeL.position.z,r=J.kneeR.position.z
+  const lead=(l-r)/.41
+  const reach=.5*(l+r+Math.hypot(l-r,.105))
+  const push=reach-.285
+  const wave=.028*sin(a-1.08)
   silk(J,[
-    [y-.012,.018,1.14,1.54,-.11],
-    [y-.077,.045,1.29,2.1,-.157,-.08],
-    [y-.149,.065,1.38,3.04,-.156,-.09+fan],
-    [y-.227,.016,1.375,3.16,-.226+kick,-.045+fan],
-    [y-.294,.008,1.33,3.14,-.242+kick,-.06+fan],
-    [y-.361,-.021,1.25,3.23,-.232+kick,-.065+fan]
+    [y-.018,.014,1.15,1.42,-.07],
+    [y-.095,.026+push*.21,1.45,1.84,-.13,-.18],
+    [y-.214,.031+push*.69,1.49,2.71,-.14,-.17],
+    [y-.347,.002+push*.64,1.54,2.83,-.155+kick,-.053],
+    [y-.462,-.119+push*.52,1.35,2.88,-.067+kick,-.05+wave],
+    [y-.518,-.185+push*.54,1.27,3.03,-.066+kick,-.078+wave]
   ])
+  overKnee(J,.21*lead,.264*lead)
+  J.held.scale.z=.936
+  J.silk4.position.x=.066*lead
+  J.silk5.position.x=.072*lead
 }
 
 // The arm targets are in chest space. Retain the hand's own frame so the
@@ -212,7 +232,10 @@ function flying(J,a) {
   J.lamp.position.add(vector(J,0,-.021,.038).applyQuaternion(J.lamp.quaternion))
   J.lamp.rotateY(.93)
   J.lamp.rotateX(.12+.065*sin(a-.9))
-  reach(J,'R',[-.263,.012,-.039],[-.241-.003*cos(a+.37),-.137,.087],quat(J,-.34,.42,1.435))
+  reach(J,'R',[-.263,.012,-.039],[-.241-.003*cos(a+.37),-.137,.087],quat(J,0,0,-.32).multiply(quat(J,2.404,.253,-1.405)))
+  J.tool.scale.setScalar(.78)
+  // The game sets tool pitch after posing. Curl in the other two axes.
+  J.tool.rotation.set(0,.70,-2.025)
   const swell=.057*sin(a-1.08)
   J.fallL.rotation.set(.98+swell,-.13,.017)
   J.fallR.rotation.set(.97+swell,.32,-.18)
@@ -237,11 +260,11 @@ export function walk(J,b,H) {
 // Both knees bear weight first. Lift one foot clear, plant it, and only
 // then transfer the weight from the other knee to the planted foot.
 function stand(J,u) {
-  const seat=span(u,0,.43), push=1-(1-span(u,.38,1))**1.55
+  const seat=span(u,0,.43), push=1-(1-span(u,.355,1))**2.12
   J.hips.position.set(0,.255+.167*seat+.43*push,-.244+.151*seat+.093*push)
   for(const k of ['L','R']) {
     const left=k==='L',start=left ? .055 : .442,end=left ? .438 : .866
-    const t=span(u,start,end),pitch=1.69*(1-t)
+    const t=span(u,start,end),pitch=1.69*(1-span(t,.05,.95))
     const z=(left ? .008 : -.008)-.273*(1-span(u,start+.055,end-.055))
     const h=.065*cos(pitch)+.134*sin(pitch)+.004*span(pitch,1.3,1.68)
     legPose(J,k,h+.066*sin(PI*t),z,pitch,
@@ -249,28 +272,36 @@ function stand(J,u) {
   }
 }
 function gathered(J,u) {
-  const y=J.hips.position.y, h=span(u,.065,.37), f=span(u,.38,.84)
+  const y=J.hips.position.y,h=span(u,.072,.36),f=span(u,.39,.78)
   const rest=[.84,.76,.56,.23,.073,.018]
   const layers=[
     [.255,.025,1.18,1.52],
     [.24,.097,1.33,2.38],
-    [.19,.14,1.61,2.68],
-    [.066,.154,1.54,2.4],
-    [.031,.14,1.55,2.26],
-    [.007,.127,1.63,2.2]]
+    [.187,.128,1.6,2.56],
+    [.131,.131,1.57,2.38],
+    [.061,.127,1.61,2.19],
+    [.007,.118,1.68,2.17]]
   const rising=[
-    [y-.014,.045,1.19,1.84,-.14],
-    [y-.066,.071,1.39,2.55,-.25],
-    [y-.165,.073,1.65,3.54,-.265],
-    [.084+.23*f,.031,1.61,3.14,-.066],
-    [.036+.1*f,.02,1.58,2.9,-.02],
-    [.009+.054*f,.015,1.58,2.81,0]]
+    [y-.016,.028,1.19,1.57,-.075],
+    [y-.087,.032,1.33,1.91,-.085],
+    [y-.134,.039,1.59,2.43,-.113],
+    [y-.266,-.005,1.6,2.53,-.118],
+    [.059+.101*f,-.008,1.45,1.91,-.069],
+    [.009+.026*f,-.017,1.5,1.95,0]]
+  const release=span(u,.509,.932)
   silk(J,layers.map(([height,z,w,d],i)=>{
-    const l=span(u,.64,1)
+    const l=i<4?release:span(u,.51,.925)
     const p=[height+(i<3?y-.255:0),z,w,d,0,0,i<4?1:.48]
-    const target=[y+rest[i]-.852,0,1,1,0,0,1]
+    const target=[(i>=4 ? .852 : y)+rest[i]-.852,0,1,1,0,0,1]
     return p.map((a,j)=>mix(mix(a,rising[i][j]??a,h),target[j],l))
   }))
+  const toe=.035*span(u,.67,.855)*(1-span(u,.937,1))
+  J.silk4.position.z+=toe
+  J.silk5.position.z+=toe
+  const knee=h*(1-span(u,.426,.75))
+  overKnee(J,.325*knee,(.248+.055*span(u,.35,.45))*knee)
+  J.nock.position.y-=.026*knee
+  J.held.scale.z-=.062*h*(1-span(u,.59,.79))
 }
 
 export function kneel(J,b,H,{lift=0,mouth=0}={}) {
@@ -334,6 +365,7 @@ export function rise(J,u,H) {
   J.arc5.position.x+=.167*trail
   J.arc6.position.x+=.126*trail
   J.arc7.position.x+=.078*trail
+  J.chest.rotation.x+=.113*span(u,.04,.32)*(1-span(u,.38,.72))
   const lead=span(u,0,.32)*(1-span(u,.77,1))
   J.armL.quaternion.premultiply(quat(J,-.51*lead))
   J.lamp.quaternion.copy(J.armL.quaternion).multiply(J.foreL.quaternion)
