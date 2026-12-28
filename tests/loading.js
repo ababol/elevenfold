@@ -15,6 +15,7 @@ const CASES = {
   'a module lost': {how: (f, n) => f === 'view/view.js' && n <= 1 && 'half', starts: true, opened: 2},
   'a style lost': {how: (f, n) => f === 'menu.css' && n <= 1 && 'half', starts: true, opened: 2},
   'a script lost for ever': {how: f => RULES.test(f) && 'cut', starts: false, opened: 3},
+  'the high plants lost for ever': {how: f => /^tex\/(grass|meadow)\.webp$/.test(f) && 'cut', starts: true}, // the floor without them
   'the connection gone, then back': {how: (f, n, back) => !back && f.endsWith('.glb') && 'cut', starts: false, back: true},
 };
 (async () => {

@@ -12,7 +12,7 @@ import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 // Keep the old floor available without fetching the painting.
 let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
 if (PHONE && !grass?.PHONE_GRASS) grass = null;
-if (grass) await grass.loadGrass();
+if (grass && !await grass.loadGrass()) grass = null; // the painting is lost: the floor without its plants
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 299, water: -0.32, cast: 5.75, twin: 0, twinFrom: 1e5, twinTo: 1e5};

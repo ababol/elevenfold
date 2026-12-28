@@ -1,6 +1,6 @@
 // Bubble Trench. Fixed roots, shared light and the track grid from the meadow.
 import * as T from 'three';
-import {shared, PHONE} from './mat.js';
+import {shared, PHONE, painting} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
@@ -20,9 +20,11 @@ const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
-  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
+  atlas=await painting('tex/grass.webp');
+  if(!atlas)return false;
   if(PHONE)atlas=phoneAtlas(atlas.image);
   atlas.colorSpace=T.SRGBColorSpace;
+  return true;
 }
 
 // Colour follows a separate drift from height. A bent row can carry one colour for metres.

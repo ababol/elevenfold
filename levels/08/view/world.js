@@ -13,7 +13,7 @@ import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 // Keep the old seabed for comparisons.
 let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
 if (PHONE && !grass?.PHONE_GRASS) grass = null;
-if (grass) await grass.loadGrass();
+if (grass && !await grass.loadGrass()) grass = null; // the painting is lost: the floor without its plants
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 330, water: -0.72};

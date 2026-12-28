@@ -11,6 +11,8 @@ const C = h => new T.Color(h);
 { const k = 'lights_fragment_begin', s = T.ShaderChunk[k], at = s.indexOf('RE_Direct(', s.indexOf('getPointLightInfo(')); if (at > 0) T.ShaderChunk[k] = s.slice(0, at) + 'if ( directLight.visible ) ' + s.slice(at); }
 // A phone or a tablet (Arnaud, 2026-12-26: the same on both; controls/controls.js knows which), see LIGHT in view.js. Its shadows are looked up 4 times for each point, not 16 (a quarter of all the drawing time, leaves twice): on its small picture the edge looks the same.
 export const PHONE = window.controls ? !!window.controls.glass : matchMedia('(pointer: coarse)').matches;
+// A painting, such as the leaves of high grass. Unlike what index.html fetches, the browser doesn't ask again for a lost picture, so this does. null: it isn't coming, draw without it.
+export const painting = async url => { for (const rest of [0.5, 1, 2, 4, 0]) { const t = await Promise.race([new T.TextureLoader().loadAsync(url), new Promise(late => setTimeout(late, 45e3))]).catch(() => null); if (t) return t; await new Promise(on => setTimeout(on, rest * 1000)); } return null; };
 // The evening look (README): on for a level that says FINE in areas.js. A phone leaves it out of its programs, since a slowed iPhone has no time for longer ones. ?look=new in the address switches it on there, to try and to time it.
 export const NEW_LIGHT = !!LANDS.NEW_LIGHT; // this level has the new light: its day sun crosses the picture, on phones too
 export const FINE = NEW_LIGHT && (!PHONE || /[?&]look=new\b/.test(location.search));
