@@ -12,7 +12,7 @@ const LANDS = {forest: WOODS.map(([a, b]) => [a * 0.05, b * 0.05, 5]), plain: PL
 // The road runs through these: a palm house, a cave under a hill, a glass gallery. Light and season change inside them. Name, middle, half width, height of the hill behind it that hides the next area.
 export const PASSAGES = [['flood-hall', 98, 8, 0], ['night-cave', 155.5, 10.5, 15], ['winter-gallery', 219, 8, 15]];
 // Where the town can build in the gardens: dry ground in the water, and no plant or old stone in the way. how far x is from the middle of such a place: 1 on it, 0 beside it.
-const SITES = [...FARMS, ...COTTAGES.map(([x]) => x), ...LINES, ...TOWERS].filter(x => x > STONE_TO).map(x => x * 0.05);
+const SITES = [...FARMS, ...COTTAGES.map(([x]) => x), ...LINES, ...TOWERS].filter(x => x > LINES[1]).map(x => x * 0.05);
 export const site = (x, half = 2.3, soft = 1.4) => SITES.reduce((m, s) => Math.max(m, 1 - smooth(half, half + soft, Math.abs(x - s))), 0);
 export const inPassage = (x, z = -3, more = 0.6) => z < 0 && z > -10 && PASSAGES.some(([, c, w]) => Math.abs(x - c) < w + more);
 // First a rock step the passage leans on, then a soft green slope that rises behind it.

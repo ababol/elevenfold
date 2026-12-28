@@ -17,6 +17,17 @@ function resetFolk() {
       if (noise(n, 22) >= (within(PLAINS, at) ? 0.85 : 0.16) && !taken.some(q => Math.abs(q - at) < 46) && !within(LEVEL.vistas, at)) trees.push({x: at, kind: kinds[n % 8], up: Math.round(noise(n, 9) * 6), cut: 0});
   }
 }
+// A level may draw some of its trees far away in the haze (LEVEL.front). Those are background: nobody can order or cut them (Arnaud, 2026-12-28: "we should not be able to cut tree in bg").
+// front = {apart, under}: the front trees stand at least so far apart, and none in front of a step higher than under. Worked out from the places, because a saved game brings its own trees.
+const farTree = (() => {
+  let of = null, far = null;
+  const sort = () => {
+    of = trees; far = new Set(); let last = -1e9;
+    for (const t of trees) if (t.x - last < LEVEL.front.apart || RUINS.some(r => r.y > LEVEL.front.under && t.x > r.x - 16 && t.x < r.x + r.w + 16)) far.add(t.x); else last = t.x;
+  };
+  return t => { if (!LEVEL.front) return false; if (of !== trees) sort(); return far.has(t.x); };
+})();
+// LEVEL.covers: where a level has built over its trees, so that nobody sees them any more.
 // Who waits at the camp: look = their face, way = how far they still have to walk to the fire. A few newcomers a day fill it up to campFolk, people who come back up to campMost.
 function fillCamp() { for (let i = camp.guests.length; i < TUNE.campFolk; i++) joinCamp((i * 3 + clock.day) % 8); }
 function joinCamp(look, way = 0) { camp.guests.push({look, way, seat: freeSeat()}); }
@@ -257,7 +268,7 @@ function folkSpots(add, work) {
     if (farmers(farm) + coming < TUNE.farmHands) hirePlace(add, farm.x, `Hire a farmer (${farmers(farm) + coming} of ${TUNE.farmHands})`, TUNE.farmer, f => { f.job = 'farmer'; f.farm = farm; chord([392, 494]); }, {reach: 40});
   }
   // Every tree up to the next portal can be cut (Arnaud, 2026-12-23: "we should"). Builders walk there by day only.
-  for (const t of trees) if (!t.cut && t.x > 0 && !inTown(t.x, 60) && t.x < (nextRift()?.x ?? WORLD.max) - 120)
+  for (const t of trees) if (!t.cut && !farTree(t) && !LEVEL.covers?.(t.x) && t.x > 0 && !inTown(t.x, 60) && t.x < (nextRift()?.x ?? WORLD.max) - 120)
     work('tree' + t.x, t.x, 'Cut this tree', TUNE.tree, 5, f => { t.cut = clock.day; earn(f, TUNE.wood); burst(t.x, floorAt(t.x) - 42, ['#7ccb4a', '#c98d45', '#fff'], 24, 130); }, {reach: 21, last: 30, tree: t});
   for (const c of chests) if (!c.open) add(c.x, 'Open the chest', 0, () => {
     c.open = true; dropCoins(c.x, c.y, c.coins); chestLoot(c); sfx.loot(); burst(c.x, c.y - 14, [RARITY[c.q].color, '#ffd766', '#fff'], 20 + c.q * 10, 150);
