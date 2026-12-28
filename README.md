@@ -78,7 +78,9 @@ By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight st
 Arnaud, 27 December 2026: "we should hold E to leave", so that nobody leaves a level by mistake before the loot is picked up. In every level the way out (`gate`, and the zeppelin in level 1) only takes who stands in it and holds E for `TUNE.leave` seconds; on a phone the big button says "Hold to leave", on a controller it is the upper button. Gear that lies there goes first, and the same press never does both.
 
 - `atExit()` (`core/rules/boss.js`): she stands in it. `leavesNow()`: and has held E long enough. A boss calls `climbOut()` as before; a level with an ending of its own asks `leavesNow()` (`levels/01/rules/port.js`). `p.leave` counts the seconds for each player.
-- The sign over it is `wayOut` in `core/view/hud.js`.
+- Arnaud, 28 December 2026: "prevent to take portal until i deliver musician". `shut()` (`core/rules/band.js`): the musician of the level is still locked up, so the way out takes nobody; bars stand in it and the sign says why. Not on the last level: the musician with `LEVEL.traitor` may be left behind.
+- "make the musician play his / her song and join me at the portal once i took it (each level)": as soon as she holds E there, the musician comes running (`mateJoins`), and the light waits for them, `JOIN.late` seconds at most (`mateComes`). `walk(J, b, H)` and `STEP` in a level's `view/mate.js` are how they run; a musician without it becomes their flame on the way. In level 1 they board the zeppelin instead (`LEVEL.guest`, `LEVEL.guestComes`). Their song: `hearBand` in `core/main.js`, first `freed-NN.mp3`, then the menu's song with everybody who is free, for as long as you are near.
+- The sign over it is `wayOut` in `core/view/hud.js`. Test: `node tests/leave.js build/NN`; `FLAME=1` takes the last musician along.
 
 ## From level to level
 
