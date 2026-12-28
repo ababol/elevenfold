@@ -7,9 +7,9 @@ Pictures and films: `grass/out-page/NN/LOOK-SCENE.jpg` and `LOOK-run.mp4`, `LOOK
 |---|---|---|---|---|
 | 03 The Breathing Wood | Fern sea, PICKED as in commit 5585054 | bluebells | foxgloves | |
 | 05 Pearl Lowlands | reeds | pearl grass | sea lavender | algae garden, coral garden |
-| 06 Cormorant Night | silver pampas | irises | pink flowers | |
-| 07 Canyon of Twins | dry golden grass | desert flowers | red shrubs | |
-| 08 Bubble Trench | seagrass | golden kelp | coral fans | |
+| 06 Cormorant Night | silver pampas | iris water | autumn flowers (pink bush clover) | |
+| 07 Canyon of Twins | dry golden grass | desert after rain | blue sage and yucca, wine red plumes | |
+| 08 Bubble Trench | seagrass | golden kelp | feather garden (coral fans) | |
 | 11 The Last Hunt | heather | bracken | cream umbels | |
 | sky The Sleeping Hills | white star flowers | moon grass | pale meadow with pink bells | |
 
