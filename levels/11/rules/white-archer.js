@@ -5,12 +5,15 @@
 const GOLEM = {coreX: 0, get top() { return stagOn() ? 262 : 172; }, get half() { return stagOn() ? STAG.half : 62; }}; // its measures change with its shape
 const HUNTRESS = {mask: [50, 146], sunk: [70, 130], kneel: [76, 98], bow: [90, 134], wide: 26, back: 104}; // forward of her middle, above the ground; px
 const HOME = [ARENA + 110, WORLD.max - 120]; // how far she goes to each side
+// What she shot and Sella struck comes back to her (Arnaud, 2026-12-28): {kind: 'arrow', 'tine' or 'cypress', x, y, a: where it flies now, from: {x, y, a: where it flew before}, t: seconds since the clash, long: seconds until it hits her}
+let back = null;
+const BACK = {turn: 0.16, v: 460, least: 0.5, most: 0.8}; // turn: it hangs in the air for so long, turning round
 let rolls = []; // what runs along the ride: dust from a stamp (dust) and waves of wine (wine): {x, from, d, v, high, reach}
 function maskAt() { const other = formMask(); if (other) return other; const b = boss, m = b.mode === 'open' ? HUNTRESS.sunk : b.mode === 'kneel' || b.mode === 'fallen' ? HUNTRESS.kneel : HUNTRESS.mask; return {x: b.x + b.face * m[0], y: b.y - m[1]}; }
 const bowAt = () => ({x: boss.x + boss.face * HUNTRESS.bow[0], y: boss.y - HUNTRESS.bow[1]});
 calmBoss = (x = BOSS_HOME) => {
   boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, taken: 0, speed: 0, aim: 0, long: 1, form: 'archer', grown: 0};
-  waves = []; rocks = []; flames = []; rolls = []; hounds = []; halves = []; gate = null;
+  waves = []; rocks = []; flames = []; rolls = []; hounds = []; halves = []; back = null; gate = null;
 };
 // She calls the pack: a big breath in and a roar, and at the end of it the monsters come.
 const packRoom = () => mobs.filter(m => Math.abs(m.x - boss.x) < 900).length < TUNE.boss.guards[boss.phase - 1];
@@ -35,7 +38,21 @@ arrowMeetsBoss = a => {
   sfx.block(); a.mode = 'planted'; a.age = 0; a.hold = TUNE.boss.arrowHold; if (a.ghost) a.hold = Math.min(a.hold, 5); burst(a.x, a.y, ['#fff', '#e4a654'], 5, 50); wakeBoss(); return true;
 };
 const shed = () => { for (const a of arrows) if (a.mode === 'planted') { a.mode = 'loose'; a.vx = (a.x < boss.x ? -1 : 1) * 60; a.vy = -60; } };
-function openHer() { // her arrow was struck down
+const backTo = () => boss.form === 'stag' ? ahead(150, 238) : boss.form === 'bow' ? ahead(88, 108) : bowAt(); // the bow before her mask, the brow under the broken tine, the hand that holds the garden bow
+function sendBack(s, x, y) { // her arrow was struck: she sees it come, and it is her own arrow that stuns her
+  const b = boss; if (!awake() || ['kneel', 'open', 'hurt', 'dread', 'ram', 'rise', 'burst', 'grow'].includes(b.mode)) return openHer();
+  for (const o of shots) if (o.big && !o.gone) { o.gone = true; burst(o.x, o.y, ['#ff3a4e', '#fff'], 8, 90); }
+  const to = backTo(); back = {kind: s.cypress ? 'cypress' : s.tine ? 'tine' : 'arrow', x, y, a: Math.atan2(to.y - y, to.x - x), from: {x, y, a: s.a}, t: 0, long: BACK.turn + clamp(Math.hypot(to.x - x, to.y - y) / BACK.v, BACK.least - BACK.turn, BACK.most - BACK.turn)};
+  b.face = Math.sign(p.x - b.x) || b.face; turnTo('dread', back.long); if (near(x)) sfx.swish();
+}
+function stepBack(dt) {
+  const b = boss, to = backTo(), o = back; b.y = toward(b.y, GROUND_Y, 700 * dt); if (!o) return openHer();
+  o.t += dt; const k = clamp((o.t - BACK.turn) / (o.long - BACK.turn), 0, 1); o.x = o.from.x + (to.x - o.from.x) * k; o.y = o.from.y + (to.y - o.from.y) * k; if (k < 1) return;
+  back = null; b.y = GROUND_Y; b.flash = 0.1; b.struck = {x: to.x, y: to.y, a: o.a, kind: o.kind}; hit(0.14, 9); window.feel?.('slam'); burst(to.x, to.y, ['#fff', '#ffd766', '#ff3a4e', '#ff9a3d'], 38, 280); if (near(to.x)) sfx.kill();
+  if (o.kind !== 'cypress') spent.push({x: to.x, y: to.y, vx: -Math.cos(o.a) * 60, vy: -170, a: o.a, age: 0, mode: 'loose', big: true}); // it falls at her feet: Sella's to pick up
+  openHer();
+}
+function openHer() { // stunned: the mask is bare
   const b = boss, T = TUNE.boss; if (!awake() || b.mode === 'kneel') return; for (const s of shots) if (s.big && !s.gone) { s.gone = true; burst(s.x, s.y, ['#ff3a4e', '#fff'], 8, 90); }
   if (b.mode === 'open' || b.mode === 'hurt' || ['ram', 'rise', 'burst', 'grow'].includes(b.mode)) return; b.taken = 0; b.shut = 0; b.face = Math.sign(p.x - b.x) || b.face; turnTo('open', (WILDS[b.form]?.open || T.open) + (b.phase === 1 && !b.hits ? 0.9 : 0)); if (b.form === 'stag') { hounds.forEach(endHound); if (!b.hits) say(p.x, p.y - 60, 'Climb its antlers!', '#ffd766'); } if (b.phase === 1 && b.hits < 2) say(maskAt().x, maskAt().y - 34, 'Now, her mask!', '#ffd766'); // longer until the first hit, so there is time to understand it
 }
@@ -76,7 +93,7 @@ stepBoss = dt => {
   b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The White Archer lies down again'); calmBoss(); return; }
   b.call -= dt;
   const gap = p.x - b.x, look = () => { if (Math.abs(gap) > 40) b.face = Math.sign(gap); }, rest = (more = 0) => turnTo('idle', T.gap + more);
-  if (b.form === 'stag') stepStag(dt); else if (b.form === 'bow') stepBow(dt);
+  if (b.mode === 'dread') stepBack(dt); else if (b.form === 'stag') stepStag(dt); else if (b.form === 'bow') stepBow(dt);
   else if (b.mode === 'roar' || b.mode === 'kneel') { if (b.t <= 0) { if (b.mode === 'kneel' && nextForm()) return; if (b.calls) callPack(); b.calls = false; look(); turnTo('idle', 0.4); } }
   else if (b.mode === 'idle') {
     look(); const far = Math.abs(gap), want = far < 170 && !p.on?.boss ? -1 : far > 330 ? 1 : 0; b.x = clamp(b.x + b.face * want * T.walk * dt, HOME[0], HOME[1]); // keeps the distance of an archer

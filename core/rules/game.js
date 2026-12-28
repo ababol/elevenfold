@@ -933,7 +933,7 @@ function stepCamera(dt) {
   cam += (clamp(goal - VIEW.w / 2, LEFT - VIEW.w / 2, WORLD.max - VIEW.w / 2) - cam) * Math.min(1, dt * 3.4);
 }
 function step(dt) {
-  if (state === 'ending') { stepBand(dt); if (LEVEL.ending) LEVEL.ending(dt); else { now += dt; ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
+  if (state === 'ending') { stepBand(dt); const comes = mateComes(dt); if (LEVEL.ending && !comes) LEVEL.ending(dt); else { now += dt; if (!comes) ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
   if (state === 'play' && trip) { now += dt; stepTrip(dt); return; }
   if (state === 'play' && guide) { now += dt; stepGuide(dt); return; }
   if (state === 'play' && freeze > 0) { freeze -= dt; return; }

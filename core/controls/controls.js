@@ -33,7 +33,7 @@ const ARROWS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['Ar
 const shoot = (oct, who) => { drop(who); for (const code of ARROWS[oct]) down(code, who); };
 const facing = () => { try { if (rule() === 'paradise') return 0; } catch {} return (her()?.face ?? 1) < 0 ? 4 : 0; };
 function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; if (both()) window.coopKey('d'); else q.drop = 0.18; return true; } // down through a ledge
-const usable = () => { if (rule() !== 'play') return true; try { return !!spot() || atExit(); } catch { return true; } };
+const usable = () => { if (rule() !== 'play') return true; try { return !!spot() || wayFree(); } catch { return true; } };
 
 /* ---------- a phone is always played sideways (Arnaud, 25 and 26 December 2026) ---------- */
 // Held upright, the page is drawn turned a quarter at once, its top at the right edge of the phone, with a small picture on top that asks to turn the phone (Arnaud: "Can we not still display the game behind but force it
@@ -328,7 +328,7 @@ function offer() {
   const q = her(); if (rule() !== 'play' || !q?.ground) return 'jump';
   try {
     if (fighting()) return 'jump'; if (pay) return 'pay';
-    const s = spot(); if (!s?.act && atExit()) return 'leave'; if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
+    const s = spot(); if (!s?.act && wayFree()) return 'leave'; if (!s) return 'jump'; if (s.act) return s.cost ? 'pay' : 'take'; return atBuilding(s) && !thumb?.dir && !mobs.some(m => Math.abs(m.x - q.x) < 300) ? 'show' : 'jump';
   } catch { return 'jump'; }
 }
 const WORDS = {jump: 'Jump', pay: 'Hold to pay', take: 'Take', use: 'Use', show: 'Hold to see', leave: 'Hold to leave'};

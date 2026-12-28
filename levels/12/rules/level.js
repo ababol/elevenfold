@@ -78,4 +78,4 @@ const LEVEL = {number: 12, hall: true, close: 50 /* the low platforms float 66 a
 };
 // The warnings last as long as the dragon's movements before them: the same seconds as TELL in view/dragon-tells.js. Two hits in one pass for who is really quick (Arnaud, 2026-12-24): the first makes it reel, so for `reel` seconds the head goes through the ring slowly.
 TUNE.boss = {perPass: 2, reel: 1.45, gap: [0.6, 0.45, 0.32], speed: [300, 330, 360], cross: [180, 198, 216], tell: [1.2, 1.2, 1.2], starWarn: 1.1, lowWarn: 1.3, low: [440, 475, 510], fallWarn: 1.25, stars: [4, 5, 6],
-  calls: [14, 11, 9], guards: [1, 2, 3], sight: 430, rockGravity: 500, fireLife: 2.6, flinch: 0.3, wallShare: 0.25, waveSpeed: 235, waveReach: 430, losesYou: 6};
+  sight: 430, rockGravity: 500, fireLife: 2.6, flinch: 0.3, wallShare: 0.25, waveSpeed: 235, waveReach: 430, losesYou: 6};
