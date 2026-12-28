@@ -30,29 +30,37 @@ export function rig(root, models, wool) {
     varying vec3 vC,vP,vN,rest,eye;
     varying float kind;
     void main(){
-      mat4 m=pose[int(_kj.y+.5)];
+      int joint=int(_kj.y+.5);
+      mat4 m=pose[joint];
       vec3 point=position;
       // Lift the cheek pads and the ends of the moustache together.
-      if(int(_kj.y+.5)==${bones.indexOf(joints.neck)}){
+      if(joint==${bones.indexOf(joints.neck)}){
         float x=abs(point.x), front=smoothstep(.95,1.74,point.z);
         float cheek=front*smoothstep(.27,.96,x)*(1.-smoothstep(1.48,2.,x))
                    *(1.-smoothstep(.19,.8,abs(point.y+.47)))*laugh;
-        point.y+=.21*cheek;
+        point.y+=.31*cheek;
         point.z+=.13*cheek;
         point.x+=sign(point.x)*(.13*cheek+smoothstep(1.44,2.44,x)*.26*laugh);
-        point.y+=smoothstep(.36,.79,point.y)*front*.09*laugh;
+        point.y+=smoothstep(.36,.79,point.y)*front*.17*laugh;
+      }
+      // Press the sleeping eyelids into two high arcs above the cheeks.
+      if(joint==${bones.indexOf(joints.lidL)} || joint==${bones.indexOf(joints.lidR)}){
+        float happy=smoothstep(.12,.77,laugh);
+        float span=(abs(point.x)-.88)/.66;
+        point.y+=happy*(.39-.53*span*span+.42*(point.y-.13*span*span));
+        point.z+=happy*.31;
       }
       // Open the centre without stretching the upturned corners.
-      if(int(_kj.y+.5)==${bones.indexOf(joints.laugh)}){
+      if(joint==${bones.indexOf(joints.laugh)}){
         float depth=point.y+1.27-.34*point.x*point.x;
-        point.y+=laugh*(1.54*depth-.046);
+        point.y+=laugh*(1.65*depth-.04-.096*point.x*point.x);
       }
       vP=(m*vec4(point,1.)).xyz;
       mat3 axes=mat3(m);
       vec3 scale=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
       vN=normalize(axes*(normal/max(scale,vec3(.00001))));
       eye=cameraPosition-(modelMatrix*vec4(vP,1.)).xyz; vC=color; kind=_kj.x; rest=position;
-      if(int(_kj.y+.5)==${bones.indexOf(joints.laugh)}){
+      if(joint==${bones.indexOf(joints.laugh)}){
         float tongue=1.-smoothstep(.24,.57,length(vec2(position.x,1.96*(point.y+1.56))));
         vC+=laugh*tongue*vec3(.49,.048,.061);
       }
