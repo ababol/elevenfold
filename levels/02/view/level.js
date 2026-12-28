@@ -91,7 +91,7 @@ export const FAR_LAND = 12; // phones: the gusts run through the wheat up to 12 
 // A single moving front in part one. Back to front in one transparent batch:
 // a cut in the road, blowing dust, layered straw, then the ears crossing the lip.
 function makeChaff(scene) {
-  // 208 quads for the running wave, up to 45 for the throw or 25 for the fall.
+  // The cut, opaque breaker and loose debris all use this one warmed buffer.
   const geo = new T.BufferGeometry(), count = 256;
   const pos = new T.BufferAttribute(new Float32Array(count*12),3);
   const col = new T.BufferAttribute(new Float32Array(count*16),4);
@@ -106,18 +106,32 @@ function makeChaff(scene) {
   mesh.visible = mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   scene.add(mesh); // warm.js visits hidden meshes too
-  const earth = [.03,.006,.003], husk = [.29,.051,.003], amber = [1.1,.29,.012];
-  const gold = [2.15,1.04,.05], glint = [3.4,2.77,1.02], dust = [1.2,.65,.31];
-  // Each pair runs from the stubble to the overhanging tip, in metres relative to w.x.
-  const back = [-3.23,.035, -2.44,.19, -1.65,.42, -.91,.76, -.43,1.07, .02,1.18, .41,1.09, .55,.74];
-  const face = [-3.23,.02, -2.44,.02, -1.65,.02, -.91,.02, .28,.025, -.19,.41, .12,.74, .55,.74];
-  const layers = [earth,husk,amber,gold,glint], seam = [0,.34,.6,.77,.88,1];
+  const earth = [.014,.005,.002], root = [.088,.023,.006], soil = [.032,.009,.003];
+  const gold = [1.32,.52,.064], glint = [3.1,2.77,1.97], dust = [.28,.14,.069];
+  // Sections from the tail through the overhang. Each has an underside, an
+  // outside and the inner edge of the white straw. The face doubles back
+  // under the lip, leaving air in front of the nearly black cut.
+  const profile = [
+    -3.32,0,  -3.32,.08, -3.32,.05,
+    -2.72,0,  -2.71,.19, -2.71,.12,
+    -2.18,0,  -2.16,.33, -2.14,.20,
+    -1.72,0,  -1.73,.54, -1.64,.34,
+    -1.27,0,  -1.36,.81, -1.23,.56,
+    -.70,0,   -1.01,1.04,-.87,.80,
+    -.09,0,   -.66,1.2,  -.56,.94,
+    -.49,.17, -.32,1.235, -.29,1.01,
+    -.72,.42, -.02,1.23, -.05,1.01,
+    -.62,.64,  .26,1.18,  .16,.96,
+    -.34,.80,  .47,1.03,  .36,.89,
+     .08,.87,  .54,.82,   .54,.82,
+     .54,.82,  .54,.82,   .54,.82
+  ];
   const {sin,cos,PI} = Math;
   const seeds = new Float32Array(68*14);
   for (let i=0; i<68; i++) for (let j=0; j<14; j++) seeds[i*14+j] = rnd(i,j);
   const grain = (i,j) => seeds[i*14+j];
   let n;
-  function point(x,y,z,c,a) {
+  function point(x,y,z,c,a=1) {
     pos.setXYZ(n,x,y,z);
     col.setXYZW(n++,c[0],c[1],c[2],a);
   }
@@ -127,96 +141,108 @@ function makeChaff(scene) {
     point(x+dx,y+dy,z,c,a);
     point(x+w*dy,y-w*dx,z,c,a);
   }
-  function run(w) {
-    const travel = X((w.x-w.from)*w.d), d = travel-X(104), left = X(w.reach)-travel;
-    const grow = smooth(0,1,d), fall = 1-smooth(0,2,left), sink = smooth(0,.48,left);
-    const height = (.79+.21*grow)*(1-.94*fall**2)*sink;
-    const lip = Math.max(height,X(w.tall)*smooth(0,.27,left));
-    const scatter = smooth(.18,.92,fall);
-    const length = .62+.38*grow, beat = d*4.4;
-    mesh.position.set(X(w.x),Y(floorAt(w.x)),0);
-    mesh.scale.x = w.d;
-    n = 0;
-    for (let i=0; i<5; i++) {
-      const z = i*.42-1.08, x = -length*(2.5+.8*grain(i,7));
-      point(x,.10,z,earth,0);
-      point(x,.10,z+.52,earth,0);
-      point(.54,.10,z+.46,earth,.92*sink);
-      point(.35,.10,z,earth,.92*sink);
+
+  // The cut stays in road space. Distance since the blade passed determines
+  // the age of each clod, including the last ones after the front has gone.
+  function track(d,elapsed) {
+    const speed = X(TUNE.boss.waveSpeed);
+    const first = Math.max(-4,Math.floor((d+speed*(elapsed-.6))/.4));
+    for (let i=first; i*.4<d; i++) {
+      const k = i+4, x = i*.4-d, end = Math.min(0,x+.4);
+      const a = 1-smooth(.26,.6,elapsed-x/speed);
+      const b = 1-smooth(.26,.6,elapsed-end/speed);
+      const width = .42+.58*a;
+      const lo = -(.83+.56*grain(k,1))*width, hi = (.69+.84*grain(k,2))*width;
+      point(x,.105,lo,soil,a);
+      point(x,.105,hi,earth,a);
+      point(end,.105,hi+.09,earth,b);
+      point(end,.105,lo-.08,soil,b);
+      blade(x+.11,.13,hi,.34,.12,.68,earth,.95*a);
+      blade(x,.14,-.38,.38,.07,.63,root,.85*a);
+      if (i%2===0) blade(x-.1,.21,hi-.12,.31,.078,.16,grain(k,3)<.38 ? gold : dust,.84*a);
     }
-    for (let i=0; i<18; i++) {
-      const u = (grain(i,6)+d*.29)%1, puff = sin(PI*u);
-      blade(-u*2.97*length,.19+.28*puff*grain(i,1),-.7,.45+puff*.55,.08,.54,dust,.13*puff*sink);
-    }
-    for (let j=0; j<layers.length; j++) {
-      for (let k=0; k<back.length-2; k+=2) {
-        for (let corner=0; corner<4; corner++) {
-          const i = corner<2 ? k : k+2;
-          const h = seam[j+(corner===1 || corner===2 ? 1 : 0)];
-          const ripple = .046*sin(beat-i)*h;
-          const x = lerp(face[i],back[i],h)*(i<8 ? length : 1);
-          const y = lerp(face[i+1],back[i+1]+ripple,h);
-          point(x,.045+y*height,-.12+.27*h,layers[j],sink*(1-.83*scatter));
+  }
+
+  // Face, warm cut, straw and a ridge of dark dirt just above the straw.
+  const coats = [earth,root,gold,glint,soil];
+  function breaker(d,length,h,fall) {
+    // Large, separated silhouettes above the white line. No rotation.
+    for (let i=0; i<9; i++) {
+      const u = (i/9+d*.61)%1, a = sin(PI*u)*(1-fall);
+      const x = .17-u*(1.12+grain(i,3)*1.41);
+      const y = (1.14+.59*4*u*(1-u)-.36*u+grain(i,2)*.025)*h;
+      const span = a*(.146+.084*grain(i,7));
+      if (i%3) {
+        blade(x,y,.23,span,.06*a,.78,earth);
+        blade(x-.025*a,y+.05*a,.24,.72*span,.04*a,.5,dust);
+      } else {
+        blade(x-.22*a,y-.09*a,.2,.54*a,.205*a,.22,earth);
+        blade(x-.22*a,y-.09*a,.2,.51*a,.195*a,.095,gold);
+        for (let j=0; j<5; j++) {
+          blade(x+.07*j*a,y+.028*j*a,.21,.106*a,(j%2 ? .11 : -.044)*a,.72,j%2 ? gold : glint);
         }
       }
     }
-    // Long split stems ride up the back and spill forward, shorter grains lift off.
-    for (let i=0; i<68; i++) {
-      const seed = grain(i,1), u = (grain(i,5)+d*(.33+.13*seed))%1;
-      const tip = smooth(.7,1,u), edge = u**2*(3-2*u);
-      const x = (-3+3.1*u)*length+scatter*(seed-.5), z = .21+.57*grain(i,3);
-      const y = (.06+edge*edge*(1.05-.26*tip**3))*(.42+.63*seed);
-      const angle = (.12+.64*sin(u*PI)-.67*tip+(grain(i,2)-.5)*.8)*height;
-      const span = (.15+.3*grain(i,4))*sin(u*PI)**.35;
-      const dx = span*cos(angle), dy = span*sin(angle);
-      const c = seed<.39 ? husk : seed<.68 ? amber : seed<.92 ? gold : glint;
-      blade(x,.08+y*height,z,dx,dy,.16,c,sink);
-      if (i%6===0) {
-        const ey = .08+y*height;
-        blade(x+dx*.79,ey+dy*.79,z,.48*dx,.48*dy,.42,gold,sink);
-        blade(x+dx,ey+dy,z,.63*dx,.63*dy,.09,glint,sink);
+    for (let j=0; j<5; j++) {
+      for (let k=0; k<profile.length-6; k+=6) {
+        for (let corner=0; corner<4; corner++) {
+          const i = corner<2 ? k : k+6, layer = j+(corner===1 || corner===2 ? 1 : 0);
+          const outer = layer>=4;
+          const u = layer===0 ? 0 : layer===1 ? .54 : layer===2 ? .82 : 1;
+          const ripple = .027*sin(d*4.3+i*.14);
+          const x = outer ? profile[i+2] : lerp(profile[i],profile[i+4],u);
+          let y = outer ? profile[i+3] : lerp(profile[i+1],profile[i+5],u);
+          if (layer===5) y += (.16+.063*grain(i/6,1))*sin(PI*i/(profile.length-6));
+          // Let the back fold down into the track before the live edge breaks.
+          const buckle = 1-fall*clamp01((.27-x)*1.24);
+          point(x<0 ? x*length : x,.035+(y+ripple*u)*h*buckle,0,coats[j]);
+        }
       }
     }
-    // A few whole ears ride up through the cut stems.
-    for (let i=0; i<3; i++) {
-      const t = (i/3+d*.57)%1, a = sin(PI*t)*sink;
-      const x = (-2.32+2.35*t)*length, y = .11+(.12+.86*t)*height;
-      const dx = .39*a, dy = (.4-.33*t)*height*a;
-      blade(x-dx,y-dy,.81,dx,dy,.11,gold,a);
-      for (let j=0; j<5; j++) {
-        const side = j%2 ? 1 : -1;
-        blade(x+j*dx*.18,y+j*dy*.18,.82,.22*dx-side*.1*dy,.26*dy+side*.13*dx,.51,j%2 ? gold : glint,a);
-      }
-    }
-    // Short, lit awns turn over the dark hollow. Keep their tips inside the hit width.
+    // Frayed, two-tone roots on the flank, and short shocks of wheat
+    // combed along the lip. Keep the centre of the white band intact.
     for (let i=0; i<10; i++) {
-      const u = (i*.1+d*.64)%1, flick = sin(PI*u);
-      const x = .06+.37*u, y = 1.04-.37*u*u;
-      blade(x,.04+y*lip,.43,.22*flick*(1-u),-.28*flick*u*lip,.38,i%2 ? glint : gold,sink);
+      const t = (grain(i,1)+d*.42)%1, a = sin(PI*t)*(1-fall);
+      const x = (-2.96+2.17*t)*length, y = (.08+.51*t*t)*h;
+      const dx = a*(.22+.25*grain(i,2)), dy = t*dx*.67;
+      blade(x,y,.23,dx,dy,.31,root);
+      blade(x-.06*a,y+.04*a,.24,.78*dx,.83*dy,.12,i%3 ? dust : gold);
     }
-    for (let i=0; i<30; i++) {
-      const u = (grain(i,3)+d*.53)%1, arc = sin(PI*u), seed = grain(i,4);
-      const x = (-.27+u*(.85-3.1*seed))*length;
-      const y = (1-u)*.84+arc*(.49+.39*grain(i,6));
-      blade(x,.085+y*lip,1.2*seed,.12*arc,(.15-u*.32)*height,.41,i%3 ? gold : glint,arc*sink);
+    for (let i=0; i<8; i++) {
+      const t = (grain(i,2)+d*.46)%1, a = sin(PI*t)*(1-fall);
+      const x = (-2.85+2.51*t)*length, y = (.2+.94*t*t)*h;
+      blade(x,y,.41,.38*a,.26*t*a,.11,i%2 ? glint : gold);
     }
+    // Broken roots below the white edge, with the loose ends trailing.
+    for (let i=0; i<16; i++) {
+      const u = (grain(i,4)+d*.37)%1, a = sin(PI*u);
+      const y = (.06+.64*u**2)*grain(i,3)*h*(1-fall);
+      blade((-3.05+2.32*u)*length,.08+y,.1,.39*a,.18*u*a*h,.16,i%6 ? root : dust,a);
+    }
+  }
+
+  function run(w,d) {
+    const left = X(w.reach-104)-d, grow = smooth(0,1,d);
+    const fall = 1-smooth(0,2,left), sink = smooth(0,.48,left);
+    const height = lerp(.73,1,grow)*(1-.29*fall**3);
     // Spill the back first. Each stalk comes to rest at a fixed spot in the
     // last two metres, while the finer straw still lifts over the live edge.
     if (left<2) for (let i=0; i<25; i++) {
       const seed = grain(i,13), drop = 1.94-.97*seed;
       const t = smooth(0,.84,drop-left);
-      const x = .04-1.19*grain(i,11) - t*(drop-left-.36);
+      const x = -.08-1.19*grain(i,11) - t*(drop-left-.36);
       const angle = .62*(1-t)+.18*(grain(i,9)-.5);
       const y = (.12+.83*(1-t))*sink;
-      blade(x,y,.16+.83*seed,.48*cos(angle),.48*sin(angle),.13,i%3 ? amber : glint,t*sink);
+      blade(x,y,.16+.83*seed,.48*cos(angle),.48*sin(angle),i%3 ? .32 : .15,i%3 ? soil : glint,t*sink);
     }
     // A few long stalks torn clear on the upstroke.
     if (d<5) for (let i=0; i<25; i++) {
       const u = clamp01(d/(2.4+2.6*grain(i,8))), arc = 4*u*(1-u), seed = grain(i,7);
-      const x = -d+u*(seed*5-1)+grain(i,2)-.5;
-      const y = (.28+.5*seed)*(1-u)+arc*(1+2.8*grain(i,3));
-      blade(x,y,1.2,.32*cos(i+4*u),.3*sin(i+4*u),.24,i%2 ? glint : gold,1-smooth(.6,1,u));
+      const x = -d+u*(seed*2.7-.64)+grain(i,2)*.62-.42;
+      const y = (.28+.5*seed)*(1-u)+arc*(.55+.81*grain(i,3));
+      blade(x,y,1.2,.32*cos(i+4*u),.3*sin(i+4*u),.24,i%3 ? earth : glint,1-smooth(.6,1,u));
     }
+    breaker(d,.57+.43*grow,height,fall);
     // His snort blows the last husks clear of the dipping horn.
     if (boss.mode==='idle' && d>2.9 && d<7.2) {
       const muzzle = X((boss.x-w.x)*w.d)+4.48;
@@ -227,17 +253,41 @@ function makeChaff(scene) {
         else blade(x+1.2,3.54+u*grain(i,1)*1.6-u*u*3.1,1,.21*puff,.23*cos(i+u*5),.3,gold,puff);
       }
     }
-    geo.setDrawRange(0,n*1.5);
-    pos.needsUpdate = col.needsUpdate = true;
   }
+  let owner, lastWave, lastTime, distance;
   return function() {
     mesh.visible = false;
+    n = 0;
     for (let i=0; i<waves.length; i++) {
       const w = waves[i];
       if (!w.chaff) continue;
-      mesh.visible = true;
-      run(w);
+      owner = boss;
+      lastWave = w;
+      lastTime = now;
+      distance = X((w.x-w.from)*w.d-104);
+      mesh.position.set(X(w.x),Y(floorAt(w.x)),0);
+      mesh.scale.x = w.d;
+      track(distance,0);
+      run(w,distance);
       break;
     }
+    if (!n) {
+      if (!lastWave || owner!==boss || boss.phase!==1 || boss.mode==='roam' ||
+          boss.mode==='fallen' || now<lastTime) {
+        lastWave = null;
+        return;
+      }
+      // Simulation may have advanced several ticks since the last picture.
+      // Clip to the actual stop (including an early collision with a wall).
+      const stop = Math.min(lastWave.reach,(lastWave.x-lastWave.from)*lastWave.d);
+      const end = X(stop-104);
+      mesh.position.x = X(lastWave.from+stop*lastWave.d);
+      const age = now-lastTime-(end-distance)/X(TUNE.boss.waveSpeed);
+      if (age>=.6) { lastWave = null; return; }
+      track(end,Math.max(0,age));
+    }
+    mesh.visible = n>0;
+    geo.setDrawRange(0,n*1.5);
+    pos.needsUpdate = col.needsUpdate = true;
   };
 }

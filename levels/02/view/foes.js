@@ -19,15 +19,21 @@ export function rein(width = 0.34, heap = false) { const g = new T.BufferGeometr
       const k = 4*(SEG+1+i);
       idx.push(k,k+1,k+2,k,k+2,k+3);
       for (let j=0; j<4; j++) {
-        const light = i<4 ? .03 : (.45+1.4*rnd(i,7))*(j===0 ? .29 : 1);
+        const straw = i>=32, light = straw ? (i%4 ? 2.45 : 1.18) : .014+.038*rnd(i,7);
         col[3*(k+j)] = light;
-        col[3*(k+j)+1] = light*(.33+.48*rnd(i,4));
-        col[3*(k+j)+2] = light*(i%4 ? .05 : .28);
+        col[3*(k+j)+1] = light*(straw && i%4 ? .93 : .35);
+        col[3*(k+j)+2] = light*(straw && i%4 ? .67 : .08);
       }
     }
     g.setDrawRange(0,SEG*18);
   }
   g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, red.clone()); m.frustumCulled = false; m.castShadow = true;
+  // The rein glows red. Keep that emission off the soil and straw batched
+  // with it. Only their vertices fall outside the band's red range (.75–1).
+  if (heap) m.material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+      'if (vColor.r < .1 || vColor.r > 1.1) outgoingLight = vColor.rgb;\n#include <opaque_fragment>');
+  };
   const p = g.attributes.position;
   m.segments = SEG;
   m.row = (i, x, y, z, twist = 0) => {
@@ -92,13 +98,16 @@ function furrow(g,face,t) {
       p.setXYZ(k+3,face*(x-load),y,d+.52);
       continue;
     }
-    const root = x+load*(a*2.39-1.72);
-    const top = .09+(.29+b*1.16)*(1-.73*Math.abs(2*a-1))*load;
-    const dx = (a-.38)*1.3+.36*Math.sin(i*31), w = (.09+.17*b)*load;
-    p.setXYZ(k,face*(root-.3*load),.065,z);
-    p.setXYZ(k+1,face*(root+dx*.6*load-w),top*.77,z);
-    p.setXYZ(k+2,face*(root+dx*load),top,z);
-    p.setXYZ(k+3,face*(root+dx*.5*load+w),top*.44,z);
+    const straw = i>=32, u = straw ? (i-32)/20 : (i-4)/28;
+    const root = x+load*(u*3.1-1.91);
+    const top = .08+(.19+Math.sin(Math.PI*u)*(.96+.19*b))*load;
+    const width = (straw ? .29 : .51)*load;
+    const y = straw ? top-.09*load : .05, h = straw ? top+(.09+.2*a)*load : top;
+    const depth = z*.44+(straw ? .69 : 0);
+    p.setXYZ(k,face*(root-width),y,depth);
+    p.setXYZ(k+1,face*(root+width*(a-.6)),h,depth);
+    p.setXYZ(k+2,face*(root+width),h-(.04+b*.16)*load,depth);
+    p.setXYZ(k+3,face*(root+width*.61),y,depth);
   }
 }
 export function poseBarley(f, b, time, dt) {
