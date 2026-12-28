@@ -5,10 +5,19 @@
   "stage4": {"id":"day8","x":-70,"wait":4},
   "red":    {"id":"red","x":-60,"wait":8,"run":[[0,"town.stage=town.from=1"]]},
   "red4":   {"id":"red","x":-60,"wait":8,"run":[[0,"town.stage=town.from=3"]]},
+<<<<<<< HEAD
   "night":  {"id":"night2","x":-70,"wait":7},
   "night4": {"id":"night8","x":-70,"wait":7},
   "dusk":   {"id":"day4","x":-70,"wait":3,"clock":{"part":"dusk","t":2,"light":0.6}},
   "pay":    {"id":"day2","x":14,"wait":4,"run":[[0,"run.coins=0"]]},
+=======
+  "night":  {"id":"day2","x":-70,"wait":4,"clock":{"part":"night","t":-20,"light":2}},
+  "night4": {"id":"day8","x":-70,"wait":4,"clock":{"part":"night","t":-20,"light":2}},
+  "dusk":   {"id":"day4","x":-70,"wait":4,"clock":{"part":"dusk","t":8,"light":0.7}},
+  "pay":    {"id":"day2","x":14,"wait":4,"hud":1,"run":[[0,"run.coins=0"]]},
+  "pay1":   {"id":"day2","x":14,"wait":4,"hud":1,"run":[[0,"town.stage=town.from=0;run.coins=0"]]},
+  "pay3":   {"id":"day4","x":14,"wait":4,"hud":1,"run":[[0,"town.stage=town.from=2;run.coins=0"]]},
+>>>>>>> 0c245f9 (Town halls: pictures and films of today's hall, repaired night scenes, coin slots in the pictures)
   "away":   {"id":"day4","x":330,"wait":4},
   "left":   {"id":"day4","x":-300,"wait":4},
   "broken": {"id":"day4","x":-70,"wait":5,"run":[[3,"town.hall.hp=town.hall.max*.25"]]},
