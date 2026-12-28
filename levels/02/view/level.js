@@ -1,5 +1,6 @@
 // What only level 2 has in its picture: its land and monsters (Astra's single models), Old Barley and the Great Threshing, the red zones, the canal and the round wall of the castle around it all.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
+import {today,margin} from './field.js';
 import * as T from 'three';
 import {S, X, Y, rnd, clamp01, lerp, smooth} from './kit.js';
 import {MAT, have, still as model} from './models.js';
@@ -20,8 +21,11 @@ const CANAL = {deep: ['#1f5f78', '#4a4658', '#0c1f36'], sky: ['#8fc4dc', '#e0a58
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, land, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o;
-  const chaff = makeChaff(scene), zones = makeZones(scene), fight = makeThreshing({scene, halo: o.halo, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
+  const chaff = makeChaff(scene), zones = makeZones(scene), fight = makeThreshing({scene, halo: o.halo, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far, W.woods]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
   W.mirror = (renderer, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(renderer, scene, c); };
+  // Follow the light on the town. The red disc appears earlier.
+  const moonLight={value:0};
+  W.fieldAir?.(screen.last.uniforms,moonLight);
   let bull = null, sails = null; const body = () => { const g = barley(); scene.add(g.root); return g; };
   return {
     boss(dt) {
@@ -38,15 +42,44 @@ export function createLevel(o) {
     things(dt, now) { chaff(); if (sails) sails.rotation.z = -now * 0.35; },
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
-    late(dt, now) { fight.late(dt, now); },
+    // A little more of the original sky light reaches the most distant props.
+    staged() {
+      if (W.fieldAir) screen.last.uniforms.apart_.value.y *= 1 + .046 * (1 - sky3.u.night.value);
+    },
+    late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
+      // Keep the distant wood above the heads. Aim and labels share this eye.
+      if(!today && !stage.on && state==='play' && !guide){
+        const rise=smooth(-1,6,margin(eye.px))*(1-smooth(0,.45,eye.close))*(1-eye.far)*(1-eye.globe);
+        if(rise>0){
+          // A charging ox and its long rein need the full side view.
+          let left=0,right=0,wide=0;
+          for(const enemy of mobs)if(enemy.kind==='redmane'||enemy.kind==='drumox'){
+            const dx=X(enemy.x)-eye.px;
+            const weight=1-smooth(15,25,Math.abs(dx));
+            wide=Math.max(wide,weight);
+            if(dx<0)left=Math.max(left,weight*smooth(0,8,-dx));
+            else right=Math.max(right,weight*smooth(0,8,dx));
+          }
+          // Reveal the horns before they cross the frame. Equal threats
+          // to either side cancel. Turning Sella around has no effect.
+          const follow=snap?1:1-Math.exp(-dt*5);
+          eye.herd=(eye.herd??0)+(wide-(eye.herd??0))*follow;
+          eye.reach=(eye.reach??0)+(right-left-(eye.reach??0))*follow;
+          const space=1-eye.herd;
+          at.cx+=1.56*rise*eye.reach;
+          at.high+=.46*rise*space;
+          at.dist*=1-.168*rise*space;
+          at.cy-=.44*rise*space;
+        }
+      }
       eye.stage = (eye.stage ?? 0) + ((stage.on || stage.after && boss.crumble > 0 ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on || stage.after) eye.sx = X(stage.x);
       return frameChange(boss, {cx: lerp(at.cx, eye.sx + (eye.px - eye.sx) * 0.12, k), cy: lerp(at.cy, 5.3 + eye.py * 0.1, k), high: lerp(at.high, 2.7, k), dist: lerp(at.dist, 40, k)}, k);
     },
     // Inside the castle you rise towards the open ceiling.
     leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
-    sky(n, L) { W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START))); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
+    sky(n, L) { moonLight.value=n.red||0; W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START))); W.day?.(L); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt, pastimes) { W.wet(dt, focus.x, pastimes?.lines); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); }, // 'high' looks the same and costs twice as much
