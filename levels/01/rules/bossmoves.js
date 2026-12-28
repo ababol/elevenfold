@@ -1,7 +1,7 @@
 // The movements of the Wintering House that the rules need to know: where its two fists and its deck are, because arrows that stick in them, and Sella on top, go along.
 // Everything that is only for the eye (head, jaw, legs, lean, arms, hair, lids) is in view/boss.js, which gets the same `m`. Numbers in rules px: 20 px are a metre, up is plus.
 const FIST_X = 112, NO_FIST = {x: 0, up: 0};
-// m: {kind: 'slam' | 'wall' | 'rock' | 'fire' | 'call' | 'roar' | '', k: 0 to 1 through the wind-up, since: seconds after the blow or the last throw (99: long ago), n: throws done, arm: does it still have its right arm, to: -1 or 1, the side Sella is on, shrug: 0 to 1 just before it throws her off its deck}
+// m: {kind: 'slam' | 'crown' | 'wall' | 'rock' | 'fire' | 'call' | 'roar' | '', k: 0 to 1 through the wind-up, since: seconds after the blow or the last throw (99: long ago), n: throws done, arm: does it still have its right arm, to: -1 or 1, the side Sella is on, shrug: 0 to 1 just before it throws her off its deck}
 // out: {L: {x, up}, R: {x, up}, dip}: how far each fist is from its place at rest, and how far the deck has gone down. The rules move there quickly, but never in a jump.
 function bossEase(t, a, b) {
   const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -70,6 +70,10 @@ function bossShape(m, out) {
       l.up = 155 - 168 * bossEase(t, 0.04, 0.22) + 13 * bossEase(t, 0.32, 0.7);
       dip = 5 * bossEase(t, 0, 0.12) - 5 * bossEase(t, 0.14, 0.65);
     }
+  } else if (kind === 'crown') {
+    const lift = bossEase(k, 0, 0.5), fall = bossRamp(k, 0.84), rest = 1 - bossEase(t, 0.5, 1.1);
+    r.x = wind ? 34 * lift - 26 * fall : 8 * rest; r.up = wind ? 262 * lift - 74 * fall : 188 * rest;
+    l.x = -r.x; l.up = r.up; dip = wind ? -14 * lift + 24 * fall : 10 * rest;
   } else if (kind === 'fire') {
     const brace = wind ? bossEase(k, 0, 0.26) : n < 5 ? 1 : 1 - bossEase(t, 0.14, 0.76);
     // Let the bracing hand take each recoil too.
