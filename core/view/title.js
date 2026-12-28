@@ -16,7 +16,7 @@ const clamp = v => Math.max(0, Math.min(1, v)), V = new T.Vector3(), far = new T
 function friends(moonlight) {
   const one = (load, name, find) => { let how; return {make: () => load().then(all => { how = find(all); if (!how) return how; const a = newPerson(name); a.look.finish = moonlight; return a; }), pose: free => ownPose(how, {free}, free)}; };
   const all = NAMES.band ? Object.fromEntries(Array.from({length: 12}, (_, i) => [i + 1, one(loadBand, `mate-${i + 1}`, all => all[i + 1])])) : {};
-  if (OWN.MATE) all[LEVEL.number] = one(() => loadPeople(['mate']), 'mate', () => OWN.MATE); return all; // alone, nobody has to wait for the other eleven
+  if (OWN.MATE) all[mateOf()] = one(() => loadPeople(['mate']), 'mate', () => OWN.MATE); return all; // alone, nobody has to wait for the other eleven
 }
 
 export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky, lamps, W, land, water, mixed, still, quality}) {

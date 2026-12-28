@@ -20,7 +20,7 @@ function brain() {
   const e = typeof attacking === 'function' && attacking(); if (e) {
     const z = zOf(e, p.x), at = t => BIG.danger(e.at + t, e.spots).find(d => Math.abs(d.z - z) < d.r + 0.6), soon = at(0.3) || at(0.2) || at(0.1), safe = sheltered(e, p.x);
     if (soon && !safe) { if (soon.y1 < 2 && soon.y0 < 0.5) { if (p.ground) press('KeyW'); held.add('KeyW'); } else if (at(0.08)) { p.tapKey = ''; press('Space'); } }
-    const m = [1, 5, 7, 8, 9, 10, 12].includes(LEVEL.number) && redMarks().find(w => w.r < 70 && Math.abs(w.x - p.x) < w.r + 14); if (m) return walk(p.x + (p.x < m.x ? -60 : 60));
+    const m = [1, 5, 7, 8, 9, 10, 12, 13].includes(LEVEL.number) && redMarks().find(w => w.r < 70 && Math.abs(w.x - p.x) < w.r + 14); if (m) return walk(p.x + (p.x < m.x ? -60 : 60));
   }
   if (pay) { held.clear(); if (now - payAt > 0.16) { payAt = now; press('KeyE'); } if (pay && (run.coins || pay.coins.length >= pay.cost) && !mobs.some(m => Math.abs(m.x - p.x) < 60)) return; }
   if (f && Math.abs(f.x - p.x) < 60 && f.mode === 'warn' && Math.random() < 0.3) { go(p.x - Math.sign(f.x - p.x) * 50); press('Space'); return; }
