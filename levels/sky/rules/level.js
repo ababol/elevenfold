@@ -59,6 +59,7 @@ const LEVEL = {number: 13, key: 'sky', hall: true, name: 'The Sleeping Hills', b
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it
   merchant: 1480,
   vistas: [[ARENA, 6400]], // no tree to cut in the land of the boss (Arnaud, 2026-12-25, for level 1)
+  lifted: 70, // on a cloud that rose under her she still reaches what stands on the ground. The lowest island is higher
   front: {apart: 110, under: 200}, // the other trees are small, stand in the haze and can't be cut
   quiet: [[CAMP - 230, CAMP + 230], [ARENA, WORLD.max]],
   strays: [['lamb', 'ram'], ['lamb', 'ram', 'ram', 'finch']], heavy: ['brass'], hunters: n => n < 3 ? [n % 2 ? 'finch' : 'lamb'] : ['finch', n % 4 ? 'lamb' : 'ram'],
