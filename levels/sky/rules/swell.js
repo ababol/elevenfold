@@ -1,7 +1,7 @@
 // THE RULE OF THE FLOOR: the ground is cloud. When she jumps off it, it swells where she stood: a small cloud rises in less than a second (Arnaud, 2026-12-28: "i like the mechanisms of hitting down arrow and it does a small cloud but maybe do that on jump instead this way mobile can do it too"). It carries whoever stands on it, throws monsters into the air (flock.js), and stands for a few seconds.
-// Each player has one at a time: the next one lets the last one sink, and there is a short rest between two. A jump off a cloud that stands springs higher and keeps it up. A Dew Finch pops it (flock.js). Nothing swells inside the town, under a wall, in the light of an open portal, or from a ledge or a second jump.
+// Each player has one at a time: the next one lets the last one sink. A jump off a cloud that stands springs higher and keeps it up. A Dew Finch pops it (flock.js). Nothing swells inside the town, under a wall, in the light of an open portal, or from a ledge or a second jump.
 // swells: [{x, up: 0 to 1, high: px at the top, mode: 'tell' | 'rise' | 'hold' | 'sink', t, by: whose it is (p.who), a: always null, tossed: who has been thrown already}]. The view reads it (view/world.js, hills).
-const SWELL = {tell: 0.16, rise: 0.62, hold: 4, sink: 1.5, drop: 0.45, high: 62, half: 92, near: 70, clear: 84, lift: 105, rest: 2.2}; // seconds, px. half: from the middle to the foot. near: closer than this to a hill a jump only keeps that hill up. clear: so far from walls and portals. lift: how much higher she jumps off a hill. rest: from one new hill to her next
+const SWELL = {tell: 0.16, rise: 0.62, hold: 4, sink: 1.5, drop: 0.45, high: 62, half: 92, near: 70, clear: 84, lift: 105, rest: 0.6}; // seconds, px. half: from the middle to the foot. near: closer than this to a hill a jump only keeps that hill up. clear: so far from walls and portals. lift: how much higher she jumps off a hill. rest: from one new hill to her next. It was 2.2 until Arnaud found it too hard to get one (28 Dec 2026): now every jump off the ground brings one
 let swells = [];
 const hump = (s, x) => { const d = Math.abs(x - s.x) / SWELL.half; return d >= 1 ? 0 : Math.cos(d * Math.PI / 2) ** 2; };
 const swellAt = x => { let y = 0; for (const s of swells) if (s.up) y = Math.max(y, s.up * s.high * hump(s, x)); return y; };
@@ -45,7 +45,7 @@ Object.assign(LEVEL, {
     if (p.rooted && !p.coyote && !p.ground && p.vy < 0) { // only a jump ends the coyote time at once
       const s = swells.find(s => s.mode !== 'sink' && s.up > 0.5 && hump(s, p.x) > 0.4);
       if (s) { if (s.mode === 'hold') s.t = SWELL.hold; p.vy = -TUNE.jump - SWELL.lift; p.bounce = true; burst(p.x, p.y, ['#fff', '#dff0ff'], 8, 90); }
-      else if (!p.puffRest && mayRise(p.x)) { startSwell(p.x, p.who); p.puffRest = SWELL.rest; }
+      else if (!p.puffRest) { const wall = edge(1), x = p.x > wall + 20 ? Math.max(p.x, wall + SWELL.clear + 1) : p.x; if (mayRise(x)) { startSwell(x, p.who); p.puffRest = SWELL.rest; } } // right in front of the last wall it rises a step further out
       p.rooted = false;
     } else p.rooted = p.ground ? p.y > floor - 3 : p.rooted && p.coyote > dt;
     overHer(dt);

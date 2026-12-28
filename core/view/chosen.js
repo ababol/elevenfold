@@ -8,7 +8,7 @@ export function createChosen(scene, renderer) {
   const light = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({transparent: true, depthWrite: false, fog: false, uniforms, vertexShader: 'uniform float z;varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,z,1.);}', fragmentShader: `uniform sampler2D t;uniform vec2 px;uniform float line,glow,a,soft;uniform vec3 c;varying vec2 u;
     void main(){float m=texture2D(t,u).r;if(m>.97)discard;float near=0.,far=0.;for(int i=0;i<16;i++){float w=float(i)*.3927;vec2 d=vec2(cos(w),sin(w))*px;near=max(near,max(texture2D(t,u+d*line).r,texture2D(t,u+d*line*.55).r));far+=texture2D(t,u+d*glow*.4).r+texture2D(t,u+d*glow*.75).r+texture2D(t,u+d*glow).r;}
     float k=max(near,min(1.,far/24.)*soft)*(1.-m);if(k<.004)discard;gl_FragColor=vec4(c,k*a);}`}));
-  light.frustumCulled = false; light.renderOrder = 6; light.visible = false; light.layers.set(1); scene.add(light);
+  light.frustumCulled = false; light.renderOrder = 6; light.visible = false; light.layers.set(1); light.userData.span3 = [0, 0]; /* phones: never in the picture of the far land (backdrop.js), where the whole outline stood in each of the eight strips, thin and small */ scene.add(light);
   const pool = [], drawn = new Map(); let shown = 0, key = null;
   const stand = (q, m) => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.geometry = m.geometry; q.matrixWorld.copy(m.matrixWorld); q.visible = true; };
   // Its two drawing programs, for things and for people, made ahead (view.js, makeWarm): with one point each, in the small picture they are used in.

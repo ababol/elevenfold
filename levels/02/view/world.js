@@ -1,9 +1,10 @@
-// The land of level 2, The Threshing Plain: white wheat in the wind, the plank road with its stretches of stone, the water channel, mills, silos, and the castle's round wall far away.
+// The land of level 2, The Threshing Plain: golden wheat in the wind, the plank road with its stretches of stone, the water channel, mills, silos, and the castle's round wall far away.
 // Same interface as world.js of level 1. The ground beside the road lies a little lower at the front, so that you see the edge of the planks.
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, solid, PHONE} from './mat.js';
+import {plant, distance, chaff, soil, today, crossing, margin, cover, loadField} from './field.js';
 import {bladeSheet, bunch, instances} from './blades.js';
 import {still as plainStill, many as plainMany, figure, M} from './models.js';
 import {loadGlb, split} from './glb.js';
@@ -20,7 +21,7 @@ export async function loadBase(level) {
   await loadGlb(Object.fromEntries(BASE.map(([name, file, size]) => [`${name}-${level}`, {url: `plain/base/${file}-${level + 1}.glb`, size, ...look}])));
   const door = split('gate-wall-' + level, 'door'); if (door) setDoor(level, door); const sails = level > 1 && split('hall-' + level, 'sails'); if (sails) SAILS[level] = sails; if (level > 1) M[`town-wall-${level}b`] = M['town-wall-' + level];
 }
-export const loadLand = async () => { await Promise.all([loadGlb(OWN), loadBase(0)]); vault = await hall('plain/vault.glb'); }; let vault = null;
+export const loadLand = async () => { await Promise.all([loadGlb(OWN), loadBase(0), loadField()]); vault = await hall('plain/vault.glb'); }; let vault = null;
 export const loadBoss = () => loadGlb({barley: {url: 'plain/old-barley.glb', kinds: {'glow*': 'ember', '*': 'enamel'}}});
 let both = null; const skin = () => both ||= solid({tag: 'own', side: T.DoubleSide}), still = (n, l) => plainStill(n, l, n.startsWith('l2-') ? {solid: skin()} : {}), many = (n, list, l, o = {}) => plainMany(n, list, l, n.startsWith('l2-') ? {solid: skin(), ...o} : o); // leaves and cloth are seen from both sides
 const WIDER = 1.8, CH = [4.5, 4.5 + 2.2 * WIDER], MID = (CH[0] + CH[1]) / 2; // the water channel in front of the road, metres from the middle of the road
@@ -37,9 +38,23 @@ export function makeWorld(scene, sky) {
   const W = {}; scene.add(sky.mesh); const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); f(s); }; m.customProgramCacheKey = () => tag; return m; };
   /* ---------- ground ---------- */
   const xs = [LAND.from - 200, -60, 0, 60, 120, 180, 240, 300, 360, 420, LAND.to + 200], zs = [-420, -200, -90, -60, -30, -14, -1.97, -1.93, 1.93, 1.97, CH[0] - 0.35, CH[0] - 0.05, CH[0] + 0.25, CH[1] - 0.25, CH[1] + 0.05, CH[1] + 0.35, 14, 30, 90, 200, 400], gp = [], gi = [];
-  zs.forEach(z => xs.forEach(x => gp.push(x, groundAt(x, z), z))); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
+  if (!today) {
+    for(const [a,b] of crossing)xs.push(a-2.45,a-1.94,a-.65,a,b,b+.65,b+1.94,b+2.45);
+    xs.sort((a,b)=>a-b);
+  }
+  zs.forEach(z => xs.forEach(x => {
+    let y=groundAt(x,z);
+    if(!today&&cover(x)>=-1.94&&Math.abs(z)<1.95)y=-.019;
+    if(!today&&z>1.95&&z<14){
+      // A low earth slope dips into the open reach beyond each mouth.
+      const lip=cover(x)+.24*Math.sin(z*1.58);
+      y=lerp(y,-.16,smooth(-1.45,.31,lip));
+    }
+    gp.push(x,y,z);
+  })); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.setAttribute('normal', new T.Float32BufferAttribute(gp.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); // all level: the few steps are hidden, and tilted light would run across the wide fields
   W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.5}), 'plainground', s => {
+    if (!today) return soil(s,NOISE+POOL);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTownL,uTownR,uTime;uniform vec3 uSunCol;uniform float uNight;${NOISE}${GUST}${POOL}`).replace('#include <color_fragment>', `vec2 q=vW.xz;float it=inTown(q.x),n=vn(q*.7),m=vn(q*vec2(3.1,5.3)),row=.5+.5*sin(q.y*9.+vn(q*.4)*2.);vec3 c=mix(${STUBBLE},${PALE},.25+.35*n+.25*m);c*=mix(.80,1.06,row*.7+.3*m);
       vec3 earth=mix(${lin('#a98a5c')},${lin('#d6bf90')},n*.6+m*.4);c=mix(c,earth,it*smoothstep(-14.,-11.,q.y)*step(q.y,2.)*.9);float back=max(smoothstep(-20.,-34.,q.y),smoothstep(24.,40.,q.y));c=mix(c,mix(${GOLD},${PALE},.45+.4*vn(q*vec2(.09,.3))+.25*gust(q))*1.02,back);float bank=smoothstep(-.42,-.7,vW.y)*step(0.,q.y);c=mix(c,${lin('#6f5c3e')},bank);diffuseColor.rgb=c*mix(vec3(1.),mix(vec3(.74,.73,.80),vec3(1.14,1.08,.96),pool(q)),1.-.7*uNight);`); }));
@@ -47,6 +62,8 @@ export function makeWorld(scene, sky) {
   W.ground.receiveShadow = true; W.ground.frustumCulled = false; scene.add(W.ground);
 
   /* ---------- wheat: one patch of stalks that travels with the camera ---------- */
+  if (!today) plant(W,scene,NOISE+POOL);
+  else {
   const PATCH = 78, COUNT = 90000, blade = new T.InstancedBufferGeometry(), V = PHONE ? [[-0.018, 0], [0.018, 0], [0, 0.66], [-0.058, 0.78], [0.058, 0.78], [0, 1.08]] /* one triangle from the ground to the ear, one for its tip: it is 3 points wide there */ : [[-0.012, 0], [0.012, 0], [-0.01, 0.62], [0.01, 0.62], [-0.045, 0.72], [0.045, 0.72], [-0.035, 0.88], [0.035, 0.88], [0, 1.08]];
   blade.setAttribute('position', new T.Float32BufferAttribute(V.flatMap(([x, y]) => [x, y, 0]), 3)); blade.setAttribute('normal', new T.Float32BufferAttribute(V.flatMap(() => [0, 0.8, 0.6]), 3)); blade.setIndex(PHONE ? [0, 4, 3, 3, 4, 5] : [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6, 6, 5, 7, 6, 7, 8]);
   // The stalks lie in cells, near and far ones apart, so that only cells inside the picture are drawn. They travel with the camera: see W.graze.
@@ -76,6 +93,7 @@ export function makeWorld(scene, sky) {
     g.userData.turn = turn => { for (const o of g.children) { if (PHONE) o.geometry.boundingSphere.center.x = o.geometry.home.center.x + shared.uStageX.value; o.visible = Math.cos(o.userData.angle + turn) < (PHONE ? 0.8 : 0.55); } }; return g; // what lies behind the camera is not drawn
   };
 
+  }
   /* ---------- the channel ---------- */
   const u = {uTime: shared.uTime, deep: {value: new T.Color('#0f5f68')}, shallow: {value: new T.Color('#3fa39c')}, glint: {value: new T.Color('#fff')}, fogColor: {value: new T.Color()}, sunD: shared.uSunDir, sunC: shared.uSunCol};
   W.water = new T.Mesh(new T.PlaneGeometry(1100, 1.62 * WIDER), new T.ShaderMaterial({uniforms: u, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}', fragmentShader: `uniform float uTime;const float uTownL=0.,uTownR=0.;uniform vec3 deep,shallow,glint,fogColor,sunD,sunC;varying vec3 w;${NOISE}float hg(vec2 p){return vn(vec2(p.x*.8-uTime*.5,p.y*2.2))+.35*vn(vec2(p.x*2.3-uTime*.9,p.y*5.+uTime*.2));}
@@ -90,23 +108,76 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the road: planks, and slabs where no arrow holds a rein ---------- */
   const chunks = [], add = (g, x, r, o = {}) => { scene.add(g); chunks.push({g, x, r, ...o}); return g; }, stones = STONES.map(([a, b]) => [X(a), X(b)]);
-  const piece = (name, x, w = 8, turn = 0) => { const g = still(name, 0); g.position.set(x, 0, 0); g.scale.x = w / 8; g.rotation.y = turn; g.traverse(m => { m.castShadow = false; m.layers.set(1); }); add(g, x, 40); }, fill = (name, a, b) => { const n = Math.max(1, Math.round((b - a) / 8)), w = (b - a) / n; for (let i = 0; i < n; i++) piece(name, a + (i + 0.5) * w, w, name === 'l2-road-plank' && i % 2 ? Math.PI : 0); };
-  { let from = -64; for (const [a, b] of stones) { fill('l2-road-plank', from, a - 4); piece('l2-road-mix', a); fill('l2-road-stone', a + 4, b - 4); piece('l2-road-mix', b, 8, Math.PI); from = b + 4; } fill('l2-road-plank', from, 440); fill('l2-road-plank', -112, -64); /* by the music hall */ }
+  const piece = (name, x, w=8, turn=0) => {
+    const g=still(name,0);
+    g.position.set(x,0,0);
+    g.scale.x=w/8;
+    g.rotation.y=turn;
+    // The last few transverse boards sink into the earth at different
+    // angles. Keep a private copy only at the joins.
+    const joins=!today&&name==='l2-road-plank'&&Math.max(margin(x-w/2),margin(x+w/2))>-.01;
+    g.traverse(m=>{
+      m.castShadow=false; m.layers.set(1);
+      if(!joins||!m.isMesh)return;
+      m.geometry=m.geometry.clone();
+      const p=m.geometry.attributes.position;
+      for(let j=0;j<p.count;j++){
+        const along=p.getX(j), end=margin(x+Math.cos(turn)*along*w/8);
+        if(end<=-1.94)continue;
+        const plank=Math.floor((along+4)*3);
+        const sink=.046+.036*Math.sin(plank*7.9+x)+p.getZ(j)*.032*Math.cos(plank*4.5+x);
+        p.setY(j,p.getY(j)-smooth(-1.94,-.32,end)*Math.max(.002,sink));
+      }
+    });
+    add(g,x,40);
+  };
+  const fill = (name, a, b) => { const n = Math.max(1, Math.round((b - a) / 8)), w = (b - a) / n; for (let i = 0; i < n; i++) piece(name, a + (i + 0.5) * w, w, name === 'l2-road-plank' && i % 2 ? Math.PI : 0); };
+  // Keep the paving pattern on either side of the planted ground.
+  let from=-64;
+  for(const [a,b] of [...(today?[]:crossing),[440,440]]){
+    for(const [l,r] of stones){
+      if(l-4<from||r+4>a)continue;
+      fill('l2-road-plank',from,l-4);
+      piece('l2-road-mix',l);
+      fill('l2-road-stone',l+4,r-4);
+      piece('l2-road-mix',r,8,Math.PI);
+      from=r+4;
+    }
+    if(today||cover((from+a)/2)<0)fill('l2-road-plank',from,a);
+    from=b;
+  }
+  fill('l2-road-plank',-112,-64);
   for (let x = -124; x < 440; x += 8) { const g = still('l2-channel', 0); g.position.set(x, LAND.water - 0.278, MID); g.scale.z = WIDER; g.traverse(m => { m.castShadow = false; m.layers.set(1); }); add(g, x, 44); }
 
   /* ---------- things to know a place by ---------- */
-  const marks = W.marks = [], sails = [], mark = (name, x, z, o = {}) => { const g = still(name, 0); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); if (o.flat) g.traverse(m => { m.castShadow = false; }); scene.add(g); marks.push({g, x, r: o.r || 120, wild: o.wild}); return g; };
-  const turning = []; const mill = (name, x, z, s, turn) => { const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
+  const marks = W.marks = [], sails = [], mark = (name, x, z, o = {}) => { W.clearCrop?.(name,x,z); const g = still(name, 0); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); if (o.flat) g.traverse(m => { m.castShadow = false; }); scene.add(g); marks.push({g, x, r: o.r || 120, wild: o.wild}); return g; };
+  if(!today){
+    // Use the mill yard model in small tied groups along the near bank.
+    const stacks=crossing.map(([a,b])=>{
+      const x=(a+b)*.5;
+      const g=many('l2-sheaf',[-.52,0,.51].map((x,i)=>({x,z:i===1?-.3:0,s:i===1?.6:.49,turn:i*2})));
+      scene.add(g);
+      g.position.set(x,-.16,4.35);
+      return {x,g};
+    });
+    W.bundles=edge=>{
+      for(const {x,g} of stacks){
+        g.visible=edge>x&&Math.abs(shared.uCam.value-x)<30;
+        if(g.visible)g.scale.y=smooth(x,x+3,edge);
+      }
+    };
+  }
+  const turning = []; const mill = (name, x, z, s, turn) => { W.clearCrop?.(name,x,z); const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
   for (const [x, z, s, t] of [[38, -74, 0.92, 0.3], [108, -27, 0.62, 0.25], [168, -84, 1, 0.3], [250, -70, 0.9, 0.4], [-74, -84, 0.9, 0.5]]) mill('l2-mill', x, z, s, t); for (const [x, z, t] of [[91, -22, -0.4], [123, -40, 0.3], [205, -46, 0.35], [-34, -46, 0.4]]) mill('l2-mill-small', x, z, 1.1, t);
   W.turn = t => { for (const o of turning) if (o.g.visible) { o.f.J.sails.rotation.z = -(o.at + t * o.v); if (o.f.J.cap) o.f.J.cap.rotation.y = Math.sin(t * 0.07 + o.at) * 0.1; } };
   for (let i = 0; i < 17; i++) mark(i % 2 ? 'l2-bins-a' : 'l2-bins-b', -130 + i * 36 + rnd(i, 1) * 8, -112 - rnd(i, 4) * 34, {s: 0.8 + rnd(i, 3) * 0.45, turn: (rnd(i, 5) < 0.5 ? Math.PI : 0) + (rnd(i, 6) - 0.5) * 0.4, flat: true, r: 220});
   for (const [n, x, z, t] of [['tent', 64, -16, 0.35], ['tent-small', 74, -24, -0.3], ['tent-small', 81, -15, 0.2], ['tent', 146, -24, -0.3], ['tent', -58, -22, 0.4], ['tent-small', 199, -25, -0.35]]) mark('l2-' + n, x, z, {turn: t, r: 80, wild: true});
   // The mill yard: carts that bring the straw. The mown field: rows of sheaves back to the standing wheat. The grove: only trees. The floor of the boss: silos close behind it.
-  for (const [n, x, z, t] of [['cart', 87, -4.6, 0.12], ['cart', 100, -9.5, -0.2], ['cart', 114, -8, 2.9], ['cart', 143.5, -5.2, -0.1], ['cart', 157, -11, 0.3], ['cart', 218, -4.8, 3], ['sheaf', 90.5, -4, 1], ['sheaf', 91.6, -4.6, 2], ['sheaf', 103.6, -9, 0], ['sheaf', 104.6, -9.8, 3], ['sheaf', 117, -7.4, 1], ['sheaf', 222, -4.2, 1]]) mark('l2-' + n, x, z, {turn: t, r: 45, wild: true});
-  for (let i = 0; i < 24; i++) { const row = i % 3, x = 141 + Math.floor(i / 3) * 3.1 + row * 1.2 + rnd(i, 81) * 0.7, z = -6.8 - row * 4.1 - rnd(i, 82) * 0.8; if (Math.abs(x - 157) < 3 && row === 1) continue; mark('l2-sheaf', x, z, {turn: rnd(i, 83) * 6, s: 1.15, r: 45, flat: row > 1}); }
+  for (const [n, x, z, t] of [['cart', 87, -4.6, 0.12], ['cart', 100, -9.5, -0.2], ['cart', 114, -8, 2.9], ['cart', 143.5, today?-5.2:-10.3, -0.1], ['cart', 157, -11, 0.3], ['cart', 218, -4.8, 3], ['sheaf', 90.5, -4, 1], ['sheaf', 91.6, -4.6, 2], ['sheaf', 103.6, -9, 0], ['sheaf', 104.6, -9.8, 3], ['sheaf', 117, -7.4, 1], ['sheaf', 222, -4.2, 1]]) mark('l2-' + n, x, z, {turn: t, r: 45, wild: true});
+  for (let i = 0; i < 24; i++) { const row = i % 3, x = 141 + Math.floor(i / 3) * 3.1 + row * 1.2 + rnd(i, 81) * 0.7, z = -6.8 - row * 4.1 - rnd(i, 82) * 0.8; if (!today && row<2 || Math.abs(x - 157) < 3 && row === 1) continue; mark('l2-sheaf', x, z, {turn: rnd(i, 83) * 6, s: 1.15, r: 45, flat: row > 1}); }
   for (const [x, z, k] of [[216, -40, 0], [229, -46, 1], [243, -41, 0], [257, -47, 1]]) mark(k ? 'l2-bins-a' : 'l2-bins-b', x, z, {s: 0.72, r: 110, turn: (k - 0.5) * 0.3});
-  mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
-  { const D2 = [[-46, -12], [22, -26], [52, -11], [84, -27], [126, -22], [133, -12.5], [176, -24], [186, -20], [191, -11.5], [197, -15], [203, -11], [207, -20], [211, -13], /* none behind the boss */ [-96, -14], [-120, -26]]; D2.forEach(([x, z], i) => { const g = many(i % 3 === 1 ? 'l2-tree-b' : 'l2-tree-a', [{x, y: groundAt(x, z) - 0.05, z, s: 0.95 + rnd(i, 3) * 0.35, turn: rnd(i, 4) * 6.28}], 0, {shadow: z > -30}); add(g, x, 75, {wild: z > -20}); }); }
+  mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7 || !today&&cover(x)>-2.5) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7 && (today||cover(x+8)<-6)) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
+  { const D2 = [[-46, -12], [22, -26], [52, -11], [84, -27], [126, -22], [133, -12.5], [176, -24], [186, -20], [191, -11.5], [197, -15], [203, -11], [207, -20], [211, -13], /* none behind the boss */ [-96, -14], [-120, -26]]; D2.forEach(([x, z], i) => { if(!today && (x===191||x===203))return; const g = many(i % 3 === 1 ? 'l2-tree-b' : 'l2-tree-a', [{x, y: groundAt(x, z) - 0.05, z, s: 0.95 + rnd(i, 3) * 0.35, turn: rnd(i, 4) * 6.28}], 0, {shadow: z > -30}); add(g, x, 75, {wild: z > -20}); }); }
 
   /* ---------- trees that can be cut ---------- */
   const D = new T.Object3D(), KIND = {oak: 'l2-tree-b', teal: 'l2-tree-b', gold: 'l2-tree-b', pink: 'l2-tree-c'}, road = {}; for (const k of ['l2-tree-b', 'l2-tree-c', 'stump']) { road[k] = many(k, [], 0, {max: 90, shadow: true, wide: true}); scene.add(road[k]); }
@@ -117,17 +188,19 @@ export function makeWorld(scene, sky) {
   W.falls = dt => { W.turn(shared.uTime.value); for (const f of [...falling]) { f.t += dt; const k = clamp01(f.t / 1.1); f.g.rotation.z = -f.side * 1.5 * k ** 3; if (f.t > 1.9) f.g.position.y -= dt * 1.5; if (f.t > 3.6) { scene.remove(f.g); falling.splice(falling.indexOf(f), 1); } } };
 
   /* ---------- chaff in the light ---------- */
-  { const N = 90, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.3 + rnd(i, 2) ** 1.5 * 6, -11 + rnd(i, 3) * 15], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
+  if (!today) chaff(W,scene);
+  else { const N = 90, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.3 + rnd(i, 2) ** 1.5 * 6, -11 + rnd(i, 3) * 15], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
     W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {uTime: shared.uTime, uCam: shared.uCam, uNight: shared.uNight, high: {value: 720}}, vertexShader: 'uniform float uTime,uCam,high;varying float a;void main(){vec3 p=position;float k=fract(p.x*7.31+p.z*3.7);p.x=mod(p.x+uTime*(.5+k*.9)-uCam+25.,50.)-25.+uCam;p.y+=sin(uTime*(.4+k*.5)+k*40.)*.35;vec4 m=modelViewMatrix*vec4(p,1.);a=.35+.65*abs(sin(uTime*(1.+k*2.)+k*30.));gl_Position=projectionMatrix*m;gl_PointSize=(.05+.06*k)*high/-m.z*1.6;}', fragmentShader: 'uniform float uNight;varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(mix(vec3(1.25,1.12,.8),vec3(.7,.85,1.2),uNight),a*smoothstep(1.,.35,d)*.85);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); scene.add(W.motes); }
 
   /* ---------- sun shafts: soft sheets of light that lean the way the sun shines, between the trees and mills ---------- */
   { const N = 16, g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(Array.from({length: N}, (_, i) => [i / N * 150 + rnd(i, 71) * 7, -9 - rnd(i, 72) * 34, 1.1 + rnd(i, 73) ** 2 * 3.4, rnd(i, 74)]).flat()), 4)); g.instanceCount = N;
     W.shafts = new T.Mesh(g, new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {uTime: shared.uTime, uCam: shared.uCam, uNight: shared.uNight, uSunDir: shared.uSunDir, uSunCol: shared.uSunCol}, vertexShader: `uniform float uTime,uCam;uniform vec3 uSunDir;attribute vec4 at;varying vec2 u;varying float k,e;void main(){float x=mod(at.x-uCam+75.,150.)-75.;e=1.-smoothstep(56.,74.,abs(x));k=at.w;u=vec2(position.x,position.y);vec2 lean=uSunDir.xy/max(.35,uSunDir.y);float h=position.y*34.;vec3 p=vec3(x+uCam+position.x*at.z*(1.+position.y*.35)+clamp(lean.x,-1.1,1.1)*h,h-.2,at.y);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `uniform float uTime,uNight;uniform vec3 uSunCol;varying vec2 u;varying float k,e;void main(){float side=1.-abs(u.x);side=side*side*(3.-2.*side)*(.75+.25*sin(u.x*9.+k*30.+uTime*.15));float a=side*smoothstep(0.,.10,u.y)*(1.-smoothstep(.45,1.,u.y))*(.55+.45*sin(uTime*(.13+k*.12)+k*40.))*e*(1.-uNight*.85);gl_FragColor=vec4(uSunCol*vec3(1.,.80,.50)*a*.17,1.);}`})); W.shafts.frustumCulled = false; W.shafts.layers.set(1); W.shafts.renderOrder = 3; scene.add(W.shafts); }
+      fragmentShader: `uniform float uTime,uNight;uniform vec3 uSunCol;varying vec2 u;varying float k,e;void main(){float side=1.-abs(u.x);side=side*side*(3.-2.*side)*(.75+.25*sin(u.x*9.+k*30.+uTime*.15));float a=side*smoothstep(0.,.10,u.y)*(1.-smoothstep(.45,1.,u.y))*(.55+.45*sin(uTime*(.13+k*.12)+k*40.))*e*(1.-uNight*.85);gl_FragColor=vec4(uSunCol*vec3(1.,.80,.50)*a*.17,1.);}`})); W.shafts.frustumCulled = false; W.shafts.layers.set(1); W.shafts.renderOrder = 3; if (today) scene.add(W.shafts); }
 
   /* ---------- the castle around us ---------- */
   W.far = new T.Group(); W.farMats = []; scene.add(vault.group); vault.group.userData.rear3 = true; /* it stands wholly behind the road: core/view/backdrop.js */ W.vault = vault;
   W.castle = new T.Group(); W.castle.userData = {haze: vault.haze, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // the view still speaks of a castle: here it is the wall around us
+  if (!today) W.day = distance(scene,sky,vault,W);
   W.around = (camera, n, along) => { vault.follow(camera, along); vault.haze.value.copy(n.fog).lerp(n.hemi[0], 0.12); vault.top.value.copy(sky.u.mid.value); vault.sun.value.copy(n.light); vault.sunCol.value.copy(n.sun).multiplyScalar(Math.min(1.3, n.strength * 0.27)); };
   W.update = (x, inside, near = 1, coarse = 0) => { for (const c of chunks) c.g.visible = Math.abs(c.x - x) < c.r && !(c.wild && inside(c.x)); for (const m of marks) m.g.visible = Math.abs(m.x - x) < m.r && !(m.wild && inside(m.x)); };
   return W;
