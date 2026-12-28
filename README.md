@@ -135,7 +135,7 @@ Arnaud, 27 December 2026: "they should play at the beginning of each level, like
 - `createHallBand` in `core/view/band.js` seats the players once everything the level itself needs has come. The build gives every level one file with the musicians of the floors below (`people/band.glb`). They have a quarter of their triangles there, also on computers, and are pictures like every small figure on phones.
 - The song is in `core/main.js` (`hearHall`, `HALL_SONG`): `music/band-NN.mp3` with exactly those players. It grows with `hallNear()` while the level's own song fades to almost nothing, and goes on unheard while you are away. `window.hallBeat()` says where it is, and the players and the petals keep to it. The recording is the one the menu plays, and is only decoded again if the menu has none.
 - The scenery of a level (`LAND.from` in its `view/world.js`) reaches 48 metres further left than before, always by whole steps of its loops, so that no tree or house of the old land looks different. The way in, where Sella comes from, stands at the new end.
-- Level 1 leaves its two files out (`without` in `level.json`).
+- Level 1 has no hall on its road, but its opening shows it with the band in front of it (see `levels/01/opening/opening.js`): `createHall({at, players})` stands anywhere, and `update()` takes `open` and `here` for the petals and the flames.
 - Developer menu, Places: "Music hall".
 
 ## The saved game

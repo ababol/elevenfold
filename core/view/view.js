@@ -86,7 +86,7 @@ export function calmly() {
 async function warmComputer() {
   window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; await ways3.ready(); do await pause(); while (!scene.environment);
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } /* twice, because some parts wait for others */ for (const job of atBoss(() => own3.ahead?.(hero)) || []) { await pause(); atBoss(job); }
-  await makeWarm().run(pause, undefined, true); window.prepared = true;
+  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); window.prepared = true;
 }
 export async function prepare3() {
   if (!PHONE) { if (!window.KEEP) warmComputer(); return; } const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
@@ -98,6 +98,8 @@ export async function prepare3() {
   for (const job of atBoss(() => own3.ahead?.(hero)) || []) { await breath(); await settled(); atBoss(job); } // the later parts of the boss fight, and what comes after it
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
 }
+// The opening shot needs things of its own. Computers have fetched them already; phones do it once a new game is likely.
+export const bringOpening = () => { if (intro.wanted()) intro.bring().then(() => PHONE && all3?.run(calmly(), undefined, true)).catch(e => console.warn('No opening', e)); };
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
   const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); if (OWN.MATE) await loadPeople(['mate']); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { if (HALL) await (await hallWork).loadHall(); for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
@@ -150,7 +152,7 @@ const toBuild = () => town.build > 0 || state !== 'play' ? [] : [...towerSpots()
 // The one thing E acts on now, and what of it is drawn in gold: the Eye, a travel portal, a place to build, a building, a farm. People, chests and trees only show their price.
 const field = new T.Group(); let field3 = null;
 function chosenNow() {
-  const s = state === 'play' && !guide && !trip && spot(); if (!s?.act || !s.cost || s.ware || s.who || s.bag || s.tree) return null; const key = s.top ? 'eye' : s.x;
+  const s = state === 'play' && !guide && !trip && !intro.on && spot(); if (!s?.act || !s.cost || s.ware || s.who || s.bag || s.tree) return null; const key = s.top ? 'eye' : s.x;
   if (s.top) return eye3?.figure ? {key, figure: eye3.figure, at: [X(s.top), views.eyeTop()[0] - 2, -2.7]} : null; const g = way && ways3.figure(s.x); if (g) return {key, figure: g, at: [X(s.x), 2, -3.2]};
   const q = siege3.at(s.x); if (q) return {key, figure: q.figure, at: q.at};
   const h = hints.at(s.x); if (h) return {key, objects: [h.g], hint: s.x, at: [X(s.x), 1, h.g.position.z]}; if (s.x === plot.x && plot.ghost) return {key, objects: [plot.ghost], at: [X(s.x), 1, 0]};
@@ -489,7 +491,7 @@ const focus = new T.Vector3(), eye = {x: 0, y: 4.6, turn: 0, close: 0, far: 0, d
 export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top() : 6, -2.7], get behind() { return behind; }, set behind(v) { behind = v; }, camera, project(x, y, z = 0) { const own = own3.project?.(x, y, z); if (own) return own; V.set(x, y, z).project(camera); return [(V.x + 1) / 2, (1 - V.y) / 2, V.z < 1]; }, snap: true};
 own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, LIGHTEN, trail, seen, behindRoad, lampOff: x => siege3.lampOff(x), quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
 const none = () => {};
-export const intro = OWN.createOpening?.({camera, W, focus, still, loaded: rest}) || {on: false, calm: 0, wanted: () => false, start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot before each new game started from the title screen, where the level has one
+export const intro = OWN.createOpening?.({camera, W, sky: sky3.mesh, focus, still, scene, renderer, her: () => hero, loaded: rest}) || {on: false, calm: 0, song: 1, wanted: () => false, bring: () => Promise.resolve(), start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot before each new game started from the title screen, where the level has one
 const goodbye = {t: 0}, V3c = new T.Color();
 const guideZoom = dist => guide ? Math.max(guide.least || 1, guide.wide * S / (dist * (camera.aspect < 1.6 ? 1.6 / camera.aspect : 1) * Math.tan(17 * Math.PI / 180) * camera.aspect)) : 1; // how far to step back to see that much
 function moveCamera(dt) {
@@ -586,7 +588,7 @@ export function draw3(dt, showTitle) {
   own3.late?.(dt, now);
   if (before) scene.environmentIntensity *= before.reflection;
   W.far.position.set(camera.position.x * 0.9, 0, camera.position.z * 0.9 - 8); 
-  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, baseLight.apart?.(mood,OWN.APART || 1) ?? (OWN.APART || 1)); own3.staged?.(dt, now, actors.values()); intro.look(); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } if (backdrop) { backdrop.sky = sky3.mesh; backdrop.lights = [sun, sky]; if (!backdrop.tiles.length && W.ground?.isMesh) backdrop.tiles.push(W.ground); if (!backdrop.rear.length && W.far) backdrop.rear.push(W.far); backdrop.stays.length = 0; backdrop.stays.push(hero.root, ...[own3.golem?.root, cards?.body].filter(Boolean)); } cards?.shoot(actors.values(), screen.bones); screen.render(scene, camera); cards?.done(); own3.unstage?.();
+  elf3?.update(dt, intro.on); drawnLight(); eye.town = (eye.town ?? 0) + ((inside(p.x, 60) ? 1 : 0) - (eye.town ?? 0)) * 0.04; screen.apart(camera, behind || state === 'ending' || state === 'won' ? 0 : camera.position.z + eye.town * 7 + (own3.deep?.() || 0), sky3.now, baseLight.apart?.(mood,OWN.APART || 1) ?? (OWN.APART || 1)); own3.staged?.(dt, now, actors.values()); intro.look(dt, hourNow); if (warm3) { warm3.step(); if (!warm3.left()) warm3 = null; } if (backdrop) { backdrop.sky = sky3.mesh; backdrop.lights = [sun, sky]; if (!backdrop.tiles.length && W.ground?.isMesh) backdrop.tiles.push(W.ground); if (!backdrop.rear.length && W.far) backdrop.rear.push(W.far); backdrop.stays.length = 0; backdrop.stays.push(hero.root, ...[own3.golem?.root, cards?.body].filter(Boolean)); } cards?.shoot(actors.values(), screen.bones); screen.render(scene, camera); cards?.done(); own3.unstage?.();
 }
 export const ending3 = () => own3.ending; // for pictures and tests
 export const debug = {get fine() { return shared.uFine.value; }, cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
