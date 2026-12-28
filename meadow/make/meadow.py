@@ -279,4 +279,4 @@ if __name__ == '__main__':
         cell=Image.new('RGBA',(512,512))
         cell.paste(art.resize((w,w),Image.Resampling.LANCZOS),((512-w)//2,)*2)
         atlas.paste(bleed(cell),(512*(n%4),512*(n//4)))
-    atlas.save(Path(__file__).resolve().parents[2]/'levels/01/tex/meadow-a.png')
+    atlas.save(Path(__file__).resolve().parents[2]/'levels/01/tex/meadow.png')

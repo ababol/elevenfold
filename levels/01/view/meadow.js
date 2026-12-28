@@ -5,61 +5,22 @@ import {GLOWS} from './areas.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-// LOOK a: begin
-  a: {
-    picture:'meadow-a.png', height:[1,.81,1], density:[1,.85,1],
-    tint:['#e8fcff','#bde3f7','#71ccff'], shade:[.31,.35,.36],
-    depth:[1.04,1.04,.99,.96], fill:[1,1,1,1],
-    size:[1.26,1.39,1.11,1.05,1.18,.9], width:[1.15,1.3,1.14,1.06,1.04,.82],
-    flowers:.205, heads:.127, accents:.31, weights:[1.6,3,3.3,2.1],
-    group:1, drift:4.65, ribbon:1.75, clump:1,
-    wind:[.29,.83,15,1], rim:.17, glow:.62, touch:.56, flight:[1,.4,1],
-  },
-// LOOK a: end
-// LOOK b: begin
-  b: {
-    picture:'meadow-b.png', height:[1,.94,1], density:[1.2,1.14,1.17],
-    tint:['#f1f8fb','#cde7ee',new T.Color(2.37,1.04,1.07)], shade:[.4,.35,.05],
-    depth:[.97,.83,.74,.79], fill:[.92,1,.71,.51],
-    size:[.89,.91,1,1,1,1], width:[.85,.94,1.19,1.05,.95,.84],
-    flowers:.69, heads:.08, accents:.35, weights:[3,3,3,3],
-    group:1, drift:10.75, ribbon:4.15, clump:.23,
-    wind:[.145,.79,15.5,.83], rim:.09, glow:.11, touch:.065, flight:[1,.9,.95],
-  },
-// LOOK b: end
-// LOOK c: begin
-  c: {
-    picture:'meadow-c.png', height:[1,.96,1], density:[1,1,1],
-    tint:['#eef6ff','#baceff',new T.Color(1.49,.98,1.92)], shade:[.52,.46,.74],
-    depth:[1,.94,.87,.94], fill:[.91,1,.97,.88],
-    size:[.92,1.02,1.09,1.07,.88,.9], width:[1.04,1.04,1.19,1.05,1.14,.82],
-    flowers:.445, heads:.086, accents:.225, weights:[2.35,.8,3.55,3.3],
-    group:.87, drift:6.15, ribbon:.87, clump:.58,
-    wind:[.41,.72,18.5,1.11], rim:.365, glow:.54, touch:.46, flight:[1,.19,1],
-  },
-// LOOK c: end
-// LOOK d: begin
-  d: {
-    picture:'meadow-d.png', height:[1,.96,.96], density:[.92,.88,.92],
-    tint:[new T.Color(1.17,1.19,1.02),'#e0f6ff','#6598c1'], shade:[.76,.27,.12],
-    depth:[1,.83,.65,1.04], fill:[1.02,.93,1.08,.56],
-    size:[.85,.9,.72,1.01,1,.75], width:[1.21,1.19,1.19,1.24,1.36,.76],
-    flowers:.40, heads:.1, accents:1, weights:[2.24,2.48,2.33,2.95],
-    group:1, drift:2.03, ribbon:1.24, clump:.96,
-    wind:[.12,.8,14,.60], rim:.10, glow:.48, touch:.37, flight:[1,.85,1.1],
-  },
-// LOOK d: end
+// The wild meadow: tall grass in loose drifts of poppies, ox-eyes and cornflowers. ?meadow=today shows the short lawn it grew from.
+const look = {
+  height:[1,.81,1], density:[1,.85,1],
+  tint:['#e8fcff','#bde3f7','#71ccff'], shade:[.31,.35,.36],
+  depth:[1.04,1.04,.99,.96], fill:[1,1,1,1],
+  size:[1.26,1.39,1.11,1.05,1.18,.9], width:[1.15,1.3,1.14,1.06,1.04,.82],
+  flowers:.205, heads:.127, accents:.31, weights:[1.6,3,3.3,2.1],
+  group:1, drift:4.65, ribbon:1.75, clump:1,
+  wind:[.29,.83,15,1], rim:.17, glow:.62, touch:.56, flight:[1,.4,1],
 };
-const key = new URLSearchParams(location.search).get('meadow');
-const look = !PHONE && Object.hasOwn(LOOKS,key) && LOOKS[key];
 const crossing = [[31,54],[64,84],[160,186]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadMeadow(){
-  if(!look)return;
-  atlas=await new T.TextureLoader().loadAsync('tex/'+look.picture);
+  atlas=await new T.TextureLoader().loadAsync('tex/meadow.png');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -368,7 +329,6 @@ function leaves(scene,u){
 }
 
 export function plant(W,scene,groundAt,treeZ){
-  if(!look)return;
   const u={garden:{value:atlas},harvest:{value:0},tints:{value:look.tint.map(c=>new T.Color(c))},
     shades:{value:new T.Vector3(...look.shade)},breeze:{value:new T.Vector4(...look.wind)},
     shine:{value:new T.Vector3(look.rim,look.glow,look.touch)},

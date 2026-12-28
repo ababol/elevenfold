@@ -1,5 +1,5 @@
 # Garden atlas · final contract for a, b, c and d
-levels/01/tex/meadow-a.png etc. 2048 × 2048 RGBA, 4 columns × 4 rows.
+levels/01/tex/meadow.png etc. 2048 × 2048 RGBA, 4 columns × 4 rows.
 512 px square cells numbered left to right, then down from TOP LEFT, starting at 0.
 Paint within x=12..499, y=12..499 inclusive in each cell. Foot centre (256,499).
 UV covers those 488 px. Use the full height. Keep the 12 px gutters alpha zero.
