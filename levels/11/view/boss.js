@@ -28,10 +28,31 @@ export function poseArcher(f, b, now, dt, forms) {
   f.s.sleep = null;
   if (b.form !== 'archer') return poseWild(f, b, dt, forms); if (f.s.garden || f.s.wild) { f.s.garden = f.s.wild = false; f.rig.rotation.y = 0; f.root.scale.x = 1; f.yaw = null; f.s.mode = ''; }
   const o = f.s, d = min(dt, 0.1), walks = abs(b.speed) > 8, mode = firstHunt(b) ? 'roam' : doing(b, o, walks), first = !o.mode;
-  if (mode === 'dread' && o.mode !== mode) f.beforeGuard = f.yaw;
-  if (mode !== o.mode) { o.mode = mode; o.t = 0; o.length = max(0.1, b.mode === 'fallen' ? 2.4 : b.long || b.t); } else o.t += d;
+  const sweeping = mode === 'sweepWarn' || mode === 'sweep';
+  const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - (mode === 'gallop' ? 0.12 : 0.34));
+  if (mode !== o.mode) {
+    f.cutSweep = mode === 'open' && (o.mode === 'sweepWarn' || o.mode === 'sweep');
+    if (mode === 'dread' || f.cutSweep) f.beforeGuard = f.yaw;
+    o.mode = mode; o.t = 0; o.length = max(0.1, b.mode === 'fallen' ? 2.4 : b.long || b.t);
+  } else o.t += d;
   if (o.fixed) [o.t, o.length] = o.fixed;
   o.speed = abs(b.speed) * 0.05; o.run = b.step * 0.05; o.phase = b.phase; const from = bowAt(); o.aim = Math.atan2(from.y - (p.y - 20), max(30, abs(p.x - from.x))); // how far she aims up (+) or down (-)
+  if (sweeping) {
+    // Keep the outside hand on the camera side through a change of
+    // direction. The rules lock her facing a quarter second before release.
+    o.t = max(0, b.long - b.t);
+    if (mode === 'sweepWarn') {
+      const start = f.sweepTime == null || o.t < f.sweepTime;
+      if (start || f.sweepFace !== b.face) {
+        f.sweepFrom = f.yaw ?? yaw;
+        f.sweepTurn = start ? 0 : o.t;
+        f.sweepFace = b.face;
+      }
+      f.sweepTime = o.t;
+      f.yaw = turnGuard(f.sweepFrom, yaw, (o.t - f.sweepTurn) * 1.8);
+    } else f.yaw = yaw;
+    o.flank = f.yaw / (PI / 2 - .34);
+  } else f.sweepTime = null;
   counter(o, b);
   const u = o.t / o.length; if (f.J.arrow) f.J.arrow.visible = mode === 'draw' && u >= 0.55;
   if (b.mode === 'roam' || firstHunt(b)) {
@@ -45,9 +66,10 @@ export function poseArcher(f, b, now, dt, forms) {
     if (first) f.motion.reset(o);
     f.motion.update(d, o);
   }
-  const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - (mode === 'gallop' ? 0.12 : 0.34)); if (mode === 'dread') f.yaw = turnGuard(f.beforeGuard ?? yaw, yaw, o.t);
+  if (mode === 'dread' || f.cutSweep) f.yaw = turnGuard(f.beforeGuard ?? yaw, yaw, o.t);
   else if (f.yaw === null || mode === 'open') f.yaw = yaw;
-  else f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6)); f.root.rotation.y = f.yaw;
+  else if (!sweeping) f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6));
+  f.root.rotation.y = f.yaw;
   const life = b.mode === 'fallen' ? 0 : 1 - bossHurt(); for (const [n, at] of [['plate0', 0.67], ['plate1', 0.34]]) f.J[n]?.scale.setScalar(life > at ? 1 : 0.0001); // armour she loses on the way
 }
 // Parts 2 and 3 (view/forms3.js). In part 3 she is moved as if she always looked left; looking right is the mirror image, with the bow she holds.
