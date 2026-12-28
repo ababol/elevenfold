@@ -1,6 +1,6 @@
 // The Sleeping Hills. The roots, palette and cloud profile belong to this floor.
 import * as T from 'three';
-import {shared} from './mat.js';
+import {shared,PHONE} from './mat.js';
 import {uHills,HILLS,hillY} from './hills.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
@@ -21,6 +21,7 @@ const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
   atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
+  if(PHONE)atlas=phoneAtlas(atlas.image);
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -65,6 +66,310 @@ function opening(x){
   return Math.min(Math.abs(x-LEVEL.merchant/20)-1.95,Math.abs(x-CAMP/20)-5,
     Math.abs(x-CHESTS[0].x/20)-.69,Math.abs(x-LINES[1]/20)-1.64);
 }
+// PHONE: begin
+export const PHONE_GRASS = true;
+
+// Average colour with coverage, then bleed one texel for the linear filter.
+// Canvas works premultiplied and gives straight colour back on readout.
+function phoneAtlas(image){
+  const c=document.createElement('canvas');
+  c.width=c.height=1024;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.setTransform(1,0,0,-1,0,1024);
+  ctx.drawImage(image,0,0,1024,1024);
+  ctx.resetTransform();
+  // Give the painted golden hearts room to survive the smallest screen.
+  const hearts=[[107,63],[99,72],[125,71],[107,72],[144,66],[126,66],[149,69],[117,70]];
+  hearts.forEach(([u,v],i)=>{
+    const x=i%4*256+u,y=(i<4?768:512)-v;
+    ctx.drawImage(c,x-10,y-10,20,20,x-17,y-17,34,34);
+  });
+  ctx.globalCompositeOperation='copy';
+  const levels=[];
+  for(let n=1024;n>=1;n/=2){
+    if(n<1024)ctx.drawImage(c,0,0,n*2,n*2,0,0,n,n);
+    const data=new Uint8Array(ctx.getImageData(0,0,n,n).data.buffer);
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3])continue;
+      let j=i;
+      if(data[i+7])j+=4;
+      else if(data[i-1])j-=4;
+      else if(data[i+n*4+3])j+=n*4;
+      else if(data[i-n*4+3])j-=n*4;
+      else continue;
+      data[i]=data[j]; data[i+1]=data[j+1]; data[i+2]=data[j+2];
+    }
+    levels.push({data,width:n,height:n});
+  }
+  const t=new T.DataTexture(levels[0].data,1024,1024);
+  t.mipmaps=levels;
+  t.magFilter=T.LinearFilter;
+  t.minFilter=T.LinearMipmapLinearFilter;
+  t.needsUpdate=true;
+  return t;
+}
+
+// The original batch puts daylight flowers first. Compact both parts when
+// the view moves, leaving the floating ledges and the other hills alone.
+export function phoneMeadow(scene,night,meadow){
+  const group=new T.Group(), hours={value:1};
+  const old=meadow(group,hours), [mesh]=group.children;
+  scene.add(mesh);
+  mesh.material.uniforms.night=night;
+  let day=0,total=0;
+  const show=()=>{mesh.count=night.value>.02?total:day;};
+  return {
+    plant(x,r){
+      hours.value=1;
+      old.plant(x,r);
+      const n=mesh.count;
+      hours.value=0;
+      old.pass();
+      const first=mesh.count, a=mesh.instanceMatrix.array;
+      total=day=0;
+      for(let i=0;i<n;i++){
+        const j=16*i;
+        if(a[j+13]<2&&margin(a[j+12])>=0)continue;
+        if(total<i)a.copyWithin(total*16,j,j+16);
+        if(i<first)day++;
+        total++;
+      }
+      show();
+    },
+    pass(){old.pass();show();}
+  };
+}
+
+function phoneRoots(place,groundAt,add){
+  const [a,b]=crossing[place],l=look;
+  let seed=place*100000;
+  // Scatter across the slope. The same curved gaps cut through every depth.
+  function scatter(z0,z1,rate){
+    const count=Math.ceil((b-a)*(z1-z0)*rate*l.density[place]);
+    for(let i=0;i<count;i++){
+      const n=++seed,k=rnd(n,3),x=a+(i+rnd(n,1))*(b-a)/count;
+      const z=lerp(z0,z1,rnd(n,2)), shoulder=smooth(.46,1.95,Math.abs(z));
+      const edge=margin(x)+.65*Math.sin(z*2.15+x*.36)+1.2*(k-.5);
+      const gap=opening(x)+.27*Math.sin(z*3)+Math.max(0,-z-1.6)*1.8;
+      const drift=fieldNoise(x*.34,z*.53,12);
+      const bend=x+.49*z+.34*Math.sin(2.07*z+x*.76)+.42*Math.sin(x*1.1);
+      const tuft=smooth(-.86,.22,Math.sin(1.68*bend)+.17*drift+.28*shoulder);
+      const keep=Math.min(smooth(-.52,2.77,edge),smooth(-.25-.38*shoulder,1.87,gap))*tuft;
+      if(keep<.1||rnd(n,4)>Math.sqrt(keep))continue;
+      const patch=fieldNoise(x/l.drift*1.55,z*l.ribbon/l.drift*1.55,33);
+      const chance=l.flowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
+      const far=smooth(4.5,7.6,-z), bank=smooth(1.35,2.22,z);
+      const cluster=(chance+.049)*(2.14-.97*smooth(-1.3,.5,z)-.57*far);
+      // Leave single stars on the lip, clear of the folds in the mist.
+      const bloom=rnd(n,5)<Math.min(.52,cluster+.12*bank)*smooth(.16,.77,keep);
+      if(!bloom&&rnd(n,14)<smooth(1.23,2.04,z))continue;
+      const accent=bloom&&z< -2.35&&rnd(n,7)<l.accents;
+      const kind=bloom?(accent?3:2):bank>rnd(n,8)?4:rnd(n,9)<l.heads?1:0;
+      const tile=bloom?(accent?8:4)+colour(x,z,rnd(n,10)):
+        kind===4?12+Math.floor(k*2):kind===1?3:Math.floor(rnd(n,11)*3);
+      const thick=fieldNoise(x*.51,z*.61,48);
+      const growth=(.57+.45*thick+.39*rnd(n,13))*(.36+.64*keep)*(.79+.21*drift);
+      const road=smooth(-1.12,.52,z);
+      const height=[.96,1.02,1.38,1.59,.61][kind]*l.size[kind]*l.height[place];
+      const low=(.58+.3*k+.14*Math.max(0,z))*(bloom?1.15:1)*(1-.32*bank);
+      const h=lerp(height,low,road)*growth*(1-.28*far);
+      const width=[1.05,1.04,.94,1.07,.77][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+.27*far);
+      if(h<.27+.12*bank)continue;
+      const w=Math.min(width,h*(bloom?1.03:1.15));
+      add(x,z,h,k,w,tile,groundAt(x,z)-.055);
+    }
+  }
+  scatter(-7.35,-4,1.36);
+  scatter(-4,-1.34,2.48);
+  scatter(-1.34,1.28,3.8);
+  scatter(1.28,2.23,5.3);
+}
+
+// Keep the tree clearings in the light sheet so saved woods need no new geometry.
+function phoneLight(W,scene){
+  const trunks=Array.from({length:20},()=>new T.Vector2(-99,0));
+  const trees=W.trees;
+  W.trees=(list,hidden)=>{
+    trees(list,hidden);
+    let count=0;
+    list.forEach((o,i)=>{
+      const x=o.x/20;
+      if(margin(x)>-3&&!hidden(o.x)&&!farTree(o))
+        trunks[count++]?.set(x,W.treeZ(o.x,rnd(i,60)));
+    });
+    for(let i=count;i<trunks.length;i++)trunks[i].set(-99,0);
+  };
+  return bladeSheet({scene,uniforms:{...shared,uHills,trunks:{value:trunks}},faces:[0,.9,.42],
+    lit:new T.MeshStandardMaterial({roughness:1,envMapIntensity:.35}),
+    head:HILLS+'uniform vec2 trunks[20];',body:`
+      hue=vec3(1.);
+      at=vec3(spot.x,.68*spot.z+hillY(spot.x)*(1.-smoothstep(.22,2.38,abs(spot.y))),spot.y);
+      held=1.;
+      for(int i=0;i<20;i++){
+        vec2 t=trunks[i];
+        if(t.x<0.)break;
+        float dx=abs(t.x-spot.x);
+        if(dx>2.2)continue;
+        float d=length(vec2(dx*.91,(t.y+.77-spot.y)*.46));
+        float road=.4+.6*smoothstep(.47,1.51,dx);
+        held=min(held,min(smoothstep(.98,1.95,d),mix(1.,road,smoothstep(t.y-.25,t.y+1.,spot.y)*(1.-smoothstep(-.4,1.1,spot.y)))));
+      }`});
+}
+
+function plantPhone(W,scene,groundAt){
+  const sheet=phoneLight(W,scene), harvest={value:0};
+  const company=Array.from({length:8},()=>new T.Vector2(-99,0));
+  const vary='varying vec2 tex; varying vec3 light_,sky,bounce,glow; varying float edge;';
+  const m=new T.ShaderMaterial({
+    uniforms:{...shared,...sheet.uniforms,harvest,uHills,company:{value:company},garden:{value:atlas},
+      red:W.cloud.uniforms.red,moonTint:{value:new T.Color(look.moon)},
+      tints:{value:look.tint.map(c=>new T.Color(c))},shades:{value:new T.Vector3(...look.shade)}},
+    userData:{blades:true},blending:T.NoBlending,
+    vertexShader:`
+      ${vary} ${sheet.vertex} ${HILLS}
+      attribute vec4 spot;
+      attribute vec3 card;
+      uniform vec2 company[8];
+      uniform float uTime,uWind,uNight,harvest,red;
+      uniform vec3 uPlayer,uSunCol,uSunDir,tints[3],shades,moonTint;
+      void main(){
+        float x=spot.x,z=spot.y,h=spot.z,k=spot.w;
+        float w=card.x,tile=card.y,y=position.y;
+        vec4 sun=bladeOf();
+        float wild=smoothstep(-.45,.64,x-harvest-k*.5)*sun.a;
+        if(wild<.085){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float across=position.x*w*(.26+.74*wild);
+        float lift=abs(z)<2.38?hillY(x+across*(1.-y))*(1.-smoothstep(.22,2.38,abs(z))):0.;
+        h*=wild*(1.-.44*smoothstep(.04,1.34,lift));
+        float phase=(x+.46*z)*${2*Math.PI/look.wind[2]}-uTime*${look.wind[1]*.44};
+        float wave=sin(phase+.78*sin(z*.56+x*.135-uTime*.19));
+        wave*=(.45+.55*smoothstep(.35,1.22,h))*(1.-.79*smoothstep(1.,9.,-z));
+        float lean=.08+(k-.5)*.39+wave*uWind*${look.wind[0]*1.52};
+        vec2 d=spot.xy-uPlayer.xz;
+        float angle=(x-cameraPosition.x)/max(4.,cameraPosition.z-z);
+        float ray=x+angle*z+.19*lean;
+        float space=(1.-smoothstep(.25,1.13,uPlayer.y-lift))*(1.-smoothstep(.58,1.72,abs(ray-uPlayer.x-angle*uPlayer.z)));
+        // A few sightlines keep passing figures readable without a trail map.
+        float nearest=9.;
+        for(int i=0;i<8;i++){
+          vec2 at=company[i];
+          if(at.x<0.)break;
+          nearest=min(nearest,abs(ray-at.x-angle*at.y));
+        }
+        float room=max(space,.92*(1.-smoothstep(.52,1.48,nearest)));
+        // Keep an upright fringe in front of the opening, below the boots.
+        float lip=smoothstep(.72,1.8,z);
+        float fold=room*(1.-smoothstep(2.4,8.8,-z))*(1.-.43*lip);
+        float bend=lean*(1.-.7*fold)+.48*space*clamp(1.7*d.x,-1.,1.);
+        float rise=h*(1.-.72*fold-.16*bend*bend);
+        across*=1.-.61*fold;
+        vec3 p=vec3(x+across+mix(.55,1.,wild)*y*(.35+.65*y)*bend*min(1.35,h),
+          card.z+position.z+lift+y*rise,z);
+        // Give the tips the depth of the far shoulder along the same ray.
+        // Leave the roots in the fleece, in front of passing feet.
+        if(z> -1.8){
+          float clear=lift+.069+.034*z+.018*k;
+          float push=min((z+1.81)/max(4.,cameraPosition.z-z),max(0.,p.y-clear)/max(.8,cameraPosition.y-p.y));
+          p+=(p-cameraPosition)*push;
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        bool star=tile>=4.&&tile<12.;
+        float v=star?mix(y,.19+.81*y,smoothstep(-1.,1.,z)):y;
+        // Taper the bases where low fans meet the near cloud.
+        edge=(1.-y)*smoothstep(-.4,1.69,z)*(1.-.43*lip);
+        tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(position.x*sign(k-.5),v-.5)*.953125)*.25;
+        int place=x<59.?0:x<120.?1:2;
+        float pool=.84+.16*sin(.96*x+sin(z*1.6)+z*.74);
+        light_=mix(sun.rgb,sun.ggg,.26)*tints[place]*(.91+.18*k+.10*wave)*pool*mix(shades[place],1.15,y);
+        light_+=uSunCol*${look.rim*.78}*y*y*(.72+.28*wave)*(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
+        light_*=1.-.68*uNight;
+        sky=moonTint*(.64+.55*y)*uNight;
+        bounce=vec3(.055,.078,.099)*uNight+vec3(.09,.112,.166)*smoothstep(3.1,8.5,-z)*(1.-.76*uNight);
+        vec3 rose=mix(vec3(1.),vec3(1.39,.7,.64),red*uNight);
+        sky*=rose;
+        bounce*=rose;
+        // The open cloud returns cool light to the lower leaves.
+        float day=(1.-uNight)*(star?1.-smoothstep(.35,.76,y):1.);
+        light_*=1.+vec3(0.,.13,.19)*day;
+        bounce+=vec3(.054,.092,.116)*day*(.68+.54*smoothstep(-2.,1.7,z));
+        bounce+=vec3(.25,.28,.33)*room*(1.-.71*uNight)*(1.-.57*lip);
+        bounce+=vec3(.057,.061,.092)*lip*(1.-y);
+        glow=vec3(0.);
+        if(star){
+          float drift=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
+          float lamp=(.69+.31*smoothstep(.24,.83,drift))*${look.glow};
+          glow=mix(vec3(.28,.22,.13),vec3(1.,.68,.34)*lamp,uNight)*smoothstep(.35,.68,y)*(1.-.92*room);
+        }
+      }`,
+    fragmentShader:`
+      ${vary}
+      uniform sampler2D garden;
+      void main(){
+        vec4 ink=texture2D(garden,tex,.12);
+        if(ink.a<.38+.96*edge*edge)discard;
+        float grey=dot(ink.rgb,vec3(.27,.58,.15));
+        vec3 c=mix(ink.rgb,vec3(grey),.08)*light_+sky*(.074+.72*grey)+bounce;
+        gl_FragColor=vec4(c+glow*ink.rgb*smoothstep(.48,.81,ink.r),1.);
+      }`
+  });
+
+  // One indexed mesh, tapered to each painting. Fit the foot to the cloud.
+  const rows=[],spots=[],roots=[],cards=[],points=[],indices=[],cuts=[];
+  for(let i=0;i<crossing.length;i++)phoneRoots(i,groundAt,(...row)=>rows.push(row));
+  rows.sort((a,b)=>Math.floor(a[0])-Math.floor(b[0])||b[1]-a[1]);
+  for(const [x,z,h,k,w,tile,foot] of rows){
+    while(cuts.length<=x)cuts.push(indices.length);
+    const i=points.length/3, star=tile>=4&&tile<12;
+    spots.push(x,z,h,k);
+    const shape=star?[[0,.44],[.49,.29],[1,.36]]:[[0,.18],[.39,.5],[1,.24]];
+    for(const [y,r] of shape)for(const side of [-1,1]){
+      const slope=groundAt(x+side*r*w,z)-foot-.055;
+      points.push(side*r,y,(1-y)*slope);
+      roots.push(x,z,h,k);
+      cards.push(w,tile,foot);
+    }
+    indices.push(i,i+1,i+2,i+2,i+1,i+3,i+2,i+3,i+4,i+4,i+3,i+5);
+  }
+  cuts.push(indices.length);
+  const g=new T.BufferGeometry();
+  g.setIndex(indices);
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setAttribute('card',new T.Float32BufferAttribute(cards,3));
+  g.setAttribute('spot',new T.Float32BufferAttribute(roots,4));
+  g.userData.corners=6;
+  g.instanceCount=rows.length;
+  const mesh=new T.Mesh(g,m);
+  mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false;
+  mesh.layers.set(1);
+  mesh.renderOrder=2;
+  mesh.userData.span3=[-7.35,2.28];
+  sheet.part(mesh,spots);
+  scene.add(mesh);
+
+  const at=x=>cuts[Math.max(0,Math.min(cuts.length-1,Math.floor(x)))];
+  W.graze=(x,near=99)=>{
+    const start=at(Math.max(x-near-3,harvest.value-1)),end=at(x+near+4);
+    mesh.visible=end>start;
+    g.setDrawRange(start,Math.max(0,end-start));
+  };
+  W.tracks=(dt,actors)=>{
+    const edge=shared.uTownR.value;
+    const wall=town.walls.find(w=>Math.abs(w.x-edge*20)<.01);
+    const start=wall?.line?LINES[wall.line-1]/20:edge;
+    harvest.value=start+(edge-start)*Math.min(1,(wall?.age??99)/1.55);
+    if(!mesh.visible)return;
+    let n=0;
+    for(const a of actors.values()){
+      const {x,y,z}=a.root.position;
+      if(x<harvest.value-1||margin(x)<-2||y>hillY(x)+.82||!a.root.visible)continue;
+      company[n++].set(x,z);
+      if(n===company.length)break;
+    }
+    if(n<company.length)company[n].set(-99,0);
+  };
+}
+// PHONE: end
+
 function roots(place,groundAt,add){
   const [a,b]=crossing[place], l=look;
   let seed=place*100000;
@@ -361,6 +666,7 @@ function cloudPrint(ground,patches,harvest){
 
 export function plant(W,scene){
   const groundAt=fleece(W.ground.geometry);
+  if(PHONE)return plantPhone(W,scene,groundAt);
   const u={uHills,moonTint:{value:new T.Color(look.moon)},hollow:{value:new T.Color(look.hollow)},garden:{value:atlas},harvest:{value:0},tints:{value:look.tint.map(c=>new T.Color(c))},
     shades:{value:new T.Vector3(...look.shade)},breeze:{value:new T.Vector4(...look.wind)},
     shine:{value:new T.Vector3(look.rim,look.glow,look.touch)}};

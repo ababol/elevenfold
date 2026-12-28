@@ -10,8 +10,9 @@ import {olympus,hills,MILLS} from './olympus.js';
 import {clouds} from './land-cloud.js';
 import {banks} from './land-bank.js';
 
-// Computers only. ?grass=today shows the hills without their tall star flowers.
-const grass=PHONE||new URLSearchParams(location.search).get('grass')==='today'?null:await import('./grass.js');
+// ?grass=today keeps the original flowers and skips the painting.
+let grass=new URLSearchParams(location.search).get('grass')==='today'?null:await import('./grass.js');
+if(PHONE&&!grass?.PHONE_GRASS)grass=null;
 if(grass)await grass.loadGrass();
 
 // The painted stream of stars in the water.
@@ -36,7 +37,9 @@ export function ledge(l){
   return marker;
 }
 function landscape(scene,W) {
-  const flowers=W.flowers=meadow(scene,W.cloud.uniforms.night),back=W.cloud.batch(scene,160),hill=hills(scene,W,30);
+  const night=W.cloud.uniforms.night;
+  const flowers=W.flowers=PHONE&&grass?grass.phoneMeadow(scene,night,meadow):meadow(scene,night);
+  const back=W.cloud.batch(scene,160),hill=hills(scene,W,30);
   const mills=MILLS,trees=[];
   for(const x of [-15,6.6,78])
     trees.push({x,y:.38,z:-9-rnd(x,5)*4,s:1.16+.17*rnd(x,7)});
