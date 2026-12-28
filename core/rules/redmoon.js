@@ -43,16 +43,16 @@ function stepRed(dt) {
 function stepElite(m, dt) {
   const T = MOBS.elite, side = Math.sign(m.x) || 1, wall = wallBefore(m.x), line = wall ? LINES[wall.line] : 0;
   m.t -= dt; m.wait -= dt; m.flash = Math.max(0, m.flash - dt); m.sway += dt; m.vy = Math.min(TUNE.maxFall, m.vy + TUNE.gravity * dt);
-  if (m.at !== undefined) bigStep(m, dt, goalOf(m, wall, line, side));
+  if (m.at !== undefined) bigStep(m, dt, goalOf(m, wall, line, side).aim);
   if (m.mode === 'flee') { if (!awake() && !gate) m.mode = 'walk'; else { m.face = side; m.vx = side * 170; fall(m, dt, 6); m.run += dt * 6; if (Math.abs(m.x - p.x) > 800 || m.x > WORLD.max - 30) { m.dead = true; mobs = mobs.filter(o => o !== m); } return; } } // only the boss sends it away
-  const {prey, goal} = goalOf(m, wall, line, side), dx = p.x - m.x, gap = Math.abs(goal - m.x), stop = prey === 'wall' ? 14 + T.hw : prey === 'hall' ? 60 + T.hw : T.hw + T.reach * 0.5;
+  const {prey, goal, aim} = goalOf(m, wall, line, side), dx = p.x - m.x, gap = Math.abs(goal - m.x), stop = prey === 'wall' ? 14 + T.hw : prey === 'hall' ? 60 + T.hw : T.hw + T.reach * 0.5;
   const go = (mode, t) => { m.mode = mode; m.t = t; }, there = gap < stop + 12;
   if (m.mode === 'arrive') { m.vx = 0; if (m.t <= 0) go('walk', 0); }
   else if (m.mode === 'walk' || m.mode === 'rest') {
     const quick = gap > 700 && Math.abs(dx) > 760 ? TUNE.rush : (prey === 'wall' || prey === 'hall') && gap > 330 ? TUNE.march * 0.8 : T.speed;
     m.face = Math.sign(goal - m.x) || m.face; m.vx = m.mode === 'rest' || there ? 0 : m.face * quick; if (m.vx) m.run += dt * 10 * quick / 66;
     if (m.mode === 'rest') { if (m.t <= 0) m.mode = 'walk'; }
-    else if (m.wait <= 0 && gap < BIG.reach[1] * METRE && (prey === 'wall' || prey === 'hall' ? gap < BIG_FAR * METRE : gap > BIG.reach[0] * METRE * 0.6)) { go('special', BIG.time); m.face = Math.sign(goal - m.x) || m.face; bigBegins(m, goal); }
+    else if (m.wait <= 0 && gap < BIG.reach[1] * METRE && (prey === 'wall' || prey === 'hall' ? gap < BIG_FAR * METRE : gap > BIG.reach[0] * METRE * 0.6)) { go('special', BIG.time); m.face = Math.sign(goal - m.x) || m.face; bigBegins(m, aim); }
     else if (there && m.t <= 0) { go('warn', T.warn); if (near(m.x)) tone(260, 330, 0.12, 'square', 0.04); }
   } else if (m.mode === 'warn') {
     m.vx = toward(m.vx, 0, 900 * dt); if (m.t > 0.25 && prey !== 'wall' && prey !== 'hall') m.face = Math.sign(goal - m.x) || m.face;
@@ -65,11 +65,12 @@ function stepElite(m, dt) {
   fall(m, dt, 6);
   if (wall && wall.hp > 0 && Math.abs(m.x) < line + 14 + T.hw) m.x = side * (line + 14 + T.hw);
 }
-// Who it goes for: you when it sees you, soldiers close by, else the wall before it, else the hall.
+// Who it goes for: you when it sees you, soldiers close by, else the wall before it, else the hall. aim: where its big attack goes; that passes a wall (Arnaud, 2026-12-28), so it looks for you behind it, then for a soldier there.
 function goalOf(m, wall, line, side) {
   const T = MOBS.elite, dx = p.x - m.x, open = !wall || p.x * side > line - 10, sees = open && Math.abs(dx) < T.sees && p.hp > 0, soldier = sees && Math.abs(dx) < T.reach + T.hw ? null : targets().filter(u => (!wall || u.x * side > line) && Math.abs(u.x - m.x) < T.hw + T.reach + 60).sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
-  const prey = soldier || (sees ? p : wall ? 'wall' : 'hall'); return {prey, goal: prey === 'wall' ? wall.x : prey === 'hall' ? 0 : prey.x};
+  const prey = soldier || (sees ? p : wall ? 'wall' : 'hall'), goal = prey === 'wall' ? wall.x : prey === 'hall' ? 0 : prey.x; return {prey, goal, aim: prey === 'wall' ? behindWall(m, line, side)?.x ?? goal : goal};
 }
+const behindWall = (m, line, side) => { const there = o => o.x * side < line && Math.abs(o.x - m.x) < BIG.reach[1] * METRE; return p.hp > 0 && there(p) ? p : targets().filter(there).sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0]; };
 // Its blow meets everybody in front of it, once each. You can parry it.
 function eliteBlow(m, reach, high) {
   const dx = p.x - m.x;
@@ -80,20 +81,19 @@ const behindElite = m => MOBS[m.kind].hw * 0.6;
 const eliteHarm = (m, n, mine) => m.mode === 'stun' ? mine ? n * MOBS.elite.soft : n : m.mode === 'arrive' || m.under ? 0 : mine ? n : n * MOBS.elite.hide;
 
 /* ---------- its big attack: BIG, the rule of this level in rules/elite-attacks.js ----------
-   While it lasts, m.at = seconds since it began, m.from = where, m.way = which way (it may turn round before the attack is over), m.spots = {at: [...]} the places it aims at, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */
+   While it lasts, m.at = seconds since it began, m.from = where, m.way = which way (it may turn round before the attack is over), m.spots = {at: [...], body} the places it aims at and, if it goes there itself, how far a wall lets it, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */
 const zOf = (m, x) => (x - m.from) * m.way / METRE, xOf = (m, z) => m.from + z * m.way * METRE;
-function bigBegins(m, goal) { m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, goal); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
+function bigBegins(m, aim) { m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, aim); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
 // How far it can go before its body meets the wall, in metres.
 const roomFor = (m, wall, line, side) => wall && m.way === -side ? Math.max(0, (Math.abs(m.from) - line - 14 - MOBS.elite.hw) / METRE) : Infinity;
-function bigAims(m, goal, room = Infinity) { BIG.lock.forEach((t, i) => { if (m.at <= t) m.spots.at[i] = Math.min(BIG.dives ? room : Infinity, clamp(zOf(m, goal), ...BIG.reach)); }); }
-// A wall that stands keeps everything on the other side of it safe, unless the attack comes from above or below.
-const sheltered = (m, x) => !BIG.over && town.walls.some(w => w.hp > 0 && (w.x - m.from) * (w.x - x) < 0);
+function bigAims(m, aim, room = Infinity) { BIG.lock.forEach((t, i) => { if (m.at <= t) m.spots.at[i] = clamp(zOf(m, aim), ...BIG.reach); }); m.spots.body = Math.min(room, m.spots.at[0]); }
 const BODY = {wide: 0.2, high: 1.8}; // of a player and a soldier, in metres
-function bigStep(m, dt, {goal}) {
+// No wall keeps anybody safe from it (Arnaud, 2026-12-28: "attack of elite mob should traverse the wall too and do damage"): it hurts the wall on its way and everybody behind it. Only the elite's own body stays outside until the wall is down.
+function bigStep(m, dt, aim) {
   m.at += dt; if (m.mode === 'stun' && m.at < Math.min(BIG_HITS, BIG.time) || m.mode === 'flee' || m.at > BIG.until) { m.at = undefined; return; }
-  const T = MOBS.elite, side = Math.sign(m.from) || 1, wall = wallBefore(m.from), line = wall ? LINES[wall.line] : 0; bigAims(m, goal, roomFor(m, wall, line, side));
+  const T = MOBS.elite, side = Math.sign(m.from) || 1, wall = wallBefore(m.from), line = wall ? LINES[wall.line] : 0; bigAims(m, aim, roomFor(m, wall, line, side));
   for (const d of BIG.danger(m.at, m.spots)) {
-    const x = xOf(m, d.z), first = !m.met.has(d.n), meets = o => !sheltered(m, o.x) && Math.abs(zOf(m, o.x) - d.z) < d.r + BODY.wide && (standAt(x) - o.y) / METRE < d.y1 && (standAt(x) - o.y) / METRE + BODY.high > d.y0;
+    const x = xOf(m, d.z), first = !m.met.has(d.n), meets = o => Math.abs(zOf(m, o.x) - d.z) < d.r + BODY.wide && (standAt(x) - o.y) / METRE < d.y1 && (standAt(x) - o.y) / METRE + BODY.high > d.y0;
     if (first) { m.met.add(d.n); if (near(x)) { hit(0.02, 6); window.feel?.('slam'); } }
     each(() => { const key = `${p.who || 0} ${d.n}`; if (!m.met.has(key) && meets(p) && hurtPlayer(x)) m.met.add(key); });
     for (const u of targets()) if (!m.met.has(u) && meets(u)) { m.met.add(u); hurtUnit(u, T.blow); }
@@ -104,18 +104,15 @@ function bigStep(m, dt, {goal}) {
 function bigMoves(m, dt, wall, line, side) {
   const go = BIG.move(m.at, m.spots), room = roomFor(m, wall, line, side), x = clamp(xOf(m, Math.min(go.z, room)), LEFT + 6, WORLD.max - 6), far = x - m.x;
   m.x = x; m.y = standAt(x) - go.y * METRE; m.vy = 0; m.ground = !go.y; m.under = go.y < -1; m.run += Math.abs(far) * 10 / 66; m.vx = dt && far / dt;
-  if (go.z > room && !BIG.over) { hurtWall(wall, MOBS.elite.crash); m.met.add('wall'); m.at = undefined; m.mode = 'stun'; m.t = MOBS.elite.dazed; m.vx = side * 90; if (near(x)) { hit(0.03, 8); tone(80, 30, 0.35, 'sawtooth', 0.13); window.feel?.('slam'); } burst(x + m.face * 30, m.y, ['#d9c08a', '#fff', '#ff8a6a'], 20, 170); }
+  if (go.z > room && !BIG.dives) { hurtWall(wall, MOBS.elite.crash); m.met.add('wall'); m.at = undefined; m.mode = 'stun'; m.t = MOBS.elite.dazed; m.vx = side * 90; if (near(x)) { hit(0.03, 8); tone(80, 30, 0.35, 'sawtooth', 0.13); window.feel?.('slam'); } burst(x + m.face * 30, m.y, ['#d9c08a', '#fff', '#ff8a6a'], 20, 170); }
 }
 const attacking = () => mobs.find(m => m.elite && m.at !== undefined);
 /** pixels a second that its attack pushes or pulls whoever stands at x */
-const eliteWind = x => { const m = attacking(); return m && !sheltered(m, x) ? BIG.push(m.at, m.spots, zOf(m, x)) * m.way * METRE : 0; };
+const eliteWind = x => { const m = attacking(); return m ? BIG.push(m.at, m.spots, zOf(m, x)) * m.way * METRE : 0; };
 /** 1, or less where its attack holds time back */
 const eliteTime = x => { const m = attacking(); return m ? BIG.slow(m.at, m.spots, zOf(m, x)) : 1; };
 /** the red marks on the road: here it will hurt soon. [{x, r}] in pixels */
 function redMarks() {
   const m = attacking(); if (!m) return [];
-  return BIG.warn(m.at, m.spots).map(w => {
-    let a = xOf(m, w.z) - w.r * METRE, b = a + 2 * w.r * METRE; if (!BIG.over) for (const o of town.walls) if (o.hp > 0) { if (o.x < m.from && o.x > a) a = o.x; if (o.x > m.from && o.x < b) b = o.x; } // it ends at a wall
-    return {x: (a + b) / 2, r: (b - a) / 2};
-  }).filter(w => w.r > 4);
+  return BIG.warn(m.at, m.spots).map(w => ({x: xOf(m, w.z), r: w.r * METRE}));
 }
