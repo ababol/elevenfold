@@ -15,7 +15,7 @@ export const LOOK = {
   dawn: ['#1c4a78', '#6a9ec0', '#ffc890', '#ffe2a8', '#ffeccc', 4.3, '#cfe6ff', '#c49a78', 1.5, '#8f98a0', 1.02], // after the hand: morning
   overgrow: '#2f6f62', flower: '#e8f0ff'};
 export const KEYS = ['far', 'tide', 'bloom', 'dawn'], MOODS = {far: LOOK.far, tide: LOOK.tide, bloom: LOOK.bloom, dawn: LOOK.dawn}, MIST = {far: [26, 120], tide: [24, 105], bloom: [26, 115], dawn: [34, 170]}, OPEN = [26, 120]; // where the haze begins and closes
-export const morning = {k: 0}, storm = {tide: 0, bloom: 0, eye: 0}; // storm: view/storm.js
+export const morning = {k: 0}, storm = {tide: 0, bloom: 0, eye: 0}; // storm: what the fight does to the sky, set by view/level.js
 export const weigh = (k, x) => k === 'dawn' ? morning.k : k in storm ? storm[k] * (1 - morning.k) : smooth(238, 252, x) * (1 - morning.k);
 export const MODELS = [], glows = () => {};
 export const plantAreas = () => ({halls: [], tear() {}, update() {}});

@@ -15,12 +15,17 @@ export const VOICES = {
   saw: {warn: 'saw-warn', act: 'mantis-slam', hurt: 'foe-hurt', down: 'beetle-down', step: 'foe-step', stride: 0.6},
   anvil: {warn: 'beetle-warn', act: 'beetle-toss', hurt: 'foe-hurt', down: 'beetle-down', step: 'foe-step', stride: 0.6},
 };
-// Magnets, gears and blades (a = what the rules asked for since the last picture).
-const parts = new Map(); let last = null;
-export function hearFirst({a, at}) {
-  if (last !== magnets) { last = magnets; parts.clear(); }
-  if (a.magnet) at('magnet-catch', p.x, 0.8); if (a.jam) at('gear-jam', p.x, 0.75); if (a.jam || a.magnet) a.block = 0;
-  if (a.chop) { const g = magnets.filter(g => g.part === 'low' || g.part === 'drop').sort((q, r) => Math.abs(q.x - p.x) - Math.abs(r.x - p.x))[0]; at('blade-chop', g ? bladeOf(g) : p.x, 0.7); a.block = 0; }
-  else if (a.block) { const m = mobs.find(m => ['saw', 'anvil'].includes(m.kind) && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (m) { at('mantis-dial', m.x, 0.8); a.block = 0; } } // iron plate
-  for (const g of magnets) { if (g.part === 'shake' && parts.get(g.id) !== 'shake') at('blade-shake', bladeOf(g), 0.6); parts.set(g.id, g.part); }
+// Switching clack, low motor hum, then the load meeting the drum.
+export function hearFirst({a,at,loop}) {
+  let hum = 0;
+  for (const g of magnets) if (g.part === 'lift' && state === 'play')
+    hum = Math.max(hum, 1-Math.abs(g.x-p.x)/480);
+  loop('comet-breath-loop',hum*.68,{rate:.48,fade:.16});
+  if (a.magnet) at('magnet-catch', p.x, .85, {rate:.78});
+  if (a.jam) at('gear-jam',p.x,.9);
+  if (a.jam || a.magnet) a.block = 0;
+  else if (a.block) {
+    const m = mobs.find(m => ['saw','anvil'].includes(m.kind) && arrows.some(e => e.mode==='loose' && Math.abs(e.x-m.x)<45));
+    if (m) { at('mantis-dial',m.x,.8); a.block = 0; }
+  }
 }

@@ -1,7 +1,6 @@
-// Red on the road where a blow of the boss lands (rules/tide.js, dangers()). A red field with a bright edge; it fills from its middle while the blow comes, and is full when it hits. A field that runs shows the way the thing takes.
+// Red on the road where a blow of the boss lands (rules/hand.js, dangers()). A red field with a bright edge; it fills from its middle while the blow comes, and is full when it hits. A field that runs shows the way the thing takes.
 import * as T from 'three';
 import {X, S} from './kit.js';
-import {storm} from './areas.js';
 const DEEP = 4.4, HIGH = 1.15, V = 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 const HEAD = 'varying vec2 u;uniform float uTime,k,run,faint,w;const vec3 RED=vec3(1.5,.035,.045);';
 const make = (uTime, body, u) => new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {uTime, ...u}, vertexShader: V, fragmentShader: HEAD + body});
@@ -17,6 +16,6 @@ export function makeDangers(scene, crowd, {uTime}) {
   const lines = crowd(() => { const u = {k: {value: 0}, run: {value: 0}, faint: {value: 0}, w: {value: 1}}, m = new T.Mesh(one, make(uTime, LINE, u)); m.renderOrder = 5; m.userData.u = u; return m; }, 2);
   return {update(list) {
     fields(list, (g, d) => { const w = Math.max(0.1, (d.b - d.a) * S), u = g.userData.u; g.position.x = X((d.a + d.b) / 2); g.scale.x = w; u.w.value = w; u.k.value = d.k; u.run.value = d.run || 0; u.faint.value = d.faint ? 1 : 0; });
-    lines(list.filter(d => d.from), (m, d) => { const at = storm.from, x = at ? at.x : X(d.from[0]), y = at ? at.y : (GROUND_Y - d.from[1]) * S, /* the line starts at the needle, wherever the flower has flown */ dx = X(d.to[0]) - x, dy = (GROUND_Y - d.to[1]) * S - y; m.position.set(x, y, 0.1); m.rotation.z = Math.atan2(dy, dx); m.scale.x = Math.hypot(dx, dy); m.userData.u.k.value = d.k; });
+    lines(list.filter(d => d.from), (m, d) => { const x = X(d.from[0]), y = (GROUND_Y - d.from[1]) * S, dx = X(d.to[0]) - x, dy = (GROUND_Y - d.to[1]) * S - y; m.position.set(x, y, 0.1); m.rotation.z = Math.atan2(dy, dx); m.scale.x = Math.hypot(dx, dy); m.userData.u.k.value = d.k; });
   }};
 }
