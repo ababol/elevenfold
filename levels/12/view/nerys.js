@@ -34,7 +34,7 @@ export function createNerys({halo, flame, scene, still}) {
   function hear() {
     if (typeof audio === 'undefined' || !audio) return; if (gate && !mate?.told || awake() && boss.phase === 3) file ||= fetch(FILE).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)).then(b => { file.is = b; }).catch(e => { console.warn('Her voice can not be heard', e); });
     const on = speaks() && state === 'play' && soundOn && !window.menu?.mode && audio.state === 'running', b = file?.is; if (!on || !b || mate.tale >= b.duration) return quiet();
-    if (sound && Math.abs(audio.currentTime - sound.at - mate.tale) < 0.3) return; quiet();
+    if (sound && Math.abs(audio.currentTime - sound.at - mate.tale) < 0.5) return; quiet();
     const s = audio.createBufferSource(), g = audio.createGain(); s.buffer = b; g.gain.value = LOUD; s.connect(g).connect(audio.destination); s.start(0, mate.tale); sound = {s, g, at: audio.currentTime - mate.tale}; if (window.KEEP) (window.heard ||= {})[FILE] = 1;
   }
 
