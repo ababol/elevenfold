@@ -90,14 +90,15 @@ function hit2() { // like hitCore: two quick hits in one opening
   if (b.hits >= LEVEL.hits[1]) { b.hits = LEVEL.hits[1] - 1; b.done2 = true; b.shut = 9; go2('last', 1.1); } else if (b.taken >= T0.perLeaf) { b.shut = 9; b.t = Math.min(b.t, 0.35); }
 }
 function next3() { // the last part: the lamps go out
-  const T0 = TUNE.boss, b = boss; b.hits = 0; b.second = 0; b.taken = 0; b.shut = 0; b.phase = 3; b.done2 = false; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.y = GROUND_Y; b.mode = 'lampsOut'; b.t = T0.lampsOut; b.turn = 0; b.leaf = T0.leaf[2]; b.call = T0.calls[2]; for (const g of bossPages()) g.want = 1; shots = shots.filter(s => !s.crane && !s.bossQuill);
+  const T0 = TUNE.boss, b = boss; b.hits = 0; b.second = 0; b.taken = 0; b.shut = 0; b.phase = 3; b.done2 = false; b.bows = false; b.guard = false; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.y = GROUND_Y; b.mode = 'lampsOut'; b.t = T0.lampsOut; b.turn = 0; b.leaf = T0.leaf[2]; b.call = T0.calls[2]; for (const g of bossPages()) g.want = 1; shots = shots.filter(s => !s.crane && !s.bossQuill);
 }
-{ const step0 = stepBoss, meets0 = arrowMeetsBoss, foot0 = footholds, calm0 = calmBoss;
+{ const step0 = stepBoss, meets0 = arrowMeetsBoss, foot0 = footholds, calm0 = calmBoss, down0 = headDown, zones0 = dangerZones;
+  headDown = (b = boss) => inSecond(b) ? b.low ?? isDown(b) : down0(b); /* b.low: only a copy of the boss that the view poses */ dangerZones = () => inSecond() ? secondZones() : zones0();
   calmBoss = x => { calm0(x); Object.assign(boss, {round: 0, taken: 0, last2: 0, long: 1, done2: false, start: {x: boss.x, y: boss.y}}); };
   stepBoss = function (dt) {
     const b = boss; if (!inSecond(b)) return step0(dt); if (state !== 'play' || !dt) return;
     for (const g of bossPages()) { g.want = g.up = 1; g.x = b.x; } if (b.mode === 'idle') { b.round = 0; return round2(); } // the hall has turned
-    for (const n of ['flash', 'shut', 'slammed', 'last2']) b[n] = Math.max(0, (b[n] || 0) - dt); b.t -= dt; const was = b.x;
+    for (const n of ['flash', 'shut', 'slammed', 'last2']) b[n] = Math.max(0, (b[n] || 0) - dt); b.t -= dt; b.beak = HEAD[isDown() ? 'down' : 'up'][1]; const was = b.x;
     b.away = Math.abs(p.x - b.x) > 760 ? (b.away || 0) + dt : 0; if (b.away > TUNE.boss.losesYou) { say(p.x, p.y - 60, 'The Griffin lost sight of you'); return calmBoss(); }
     if (b.mode === 's-down') { if (b.t <= 0) { b.round++; go2('rise', 0.9); } } else if (b.mode === 's-rise') { b.y = GROUND_Y; if (b.t <= 0) round2(); } else if (b.mode === 's-last') { if (b.t <= 0) next3(); } else play2().step(dt); b.step += Math.abs(b.x - was);
   };

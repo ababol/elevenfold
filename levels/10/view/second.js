@@ -3,15 +3,14 @@
 //   const second = makeSecond({scene, shown});  await second.load();  each picture: second.update(dt, now), true while it draws the griffin
 import {X, Y} from './kit.js';
 import {poseGriffin} from './boss.js';
-import {makeZones} from './zones.js';
 export function makeSecond({scene, shown}) { // shown(): the griffin of cut paper (figure('griffin-paper') with .root, .rig, .J and .motion)
-  const zones = makeZones(scene);
+  const pose = {}; // what the paper griffin is shown doing: one and the same object, so that its movement runs on
   return {
     async load() {}, // models of this fight only: loadGlb and prepare, as in stage.js
     update(dt, now) {
-      zones(dt); if (!inSecond()) return false;
+      if (!inSecond()) return false;
       const g = shown(), b = boss; if (!g) return true; g.root.visible = true; g.glow.visible = isDown(); g.root.position.set(X(b.x), Y(b.y), g.deep); g.root.scale.setScalar(1);
-      poseGriffin(g, {...b, mode: isDown() ? 'pounceWarn' : 'idle', stance: 1, t: 0.4, beak: isDown() ? 20 : 60}, now, dt); const m = mouth2(); g.glow.position.set(X(m.x), Y(m.y), 1.2); return true;
+      poseGriffin(g, Object.assign(pose, b, {mode: 'idle', low: isDown(), guard: false}), now, dt); if (isDown()) g.J?.jaw && (g.J.jaw.rotation.x += 0.7); const m = mouth2(); g.glow.position.set(X(m.x), Y(m.y), 1.2); return true;
     },
   };
 }

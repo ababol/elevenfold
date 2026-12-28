@@ -39,6 +39,7 @@ function turned() { const o = other; o.noon = o.to; buildLand(); if (o.noon && !
       }
       return;
     }
+    if (b.mode !== 'roam') duel();
     if (b.phase === 1 || b.mode === 'roam') return was.stepBoss(dt); (b.phase === 2 ? stepWyrm : stepEclipse)(dt); };
   hitCore = a => { const b = boss, T = TUNE.boss; if (b.phase === 1) return was.hitCore(a); a ||= b;
     window.feel?.('core'); b.hits++; b.taken++; b.flash = 0.4; b.shut = 0.14; b.reel = 0; sfx.kill(); sfx.caught(); hit(0.12, 8); burst(a.x, a.y, ['#ffcb71', '#fff', '#ff8a3d'], 34, 220); if (b.taken >= T.perPass) b.shut = 9;
@@ -86,7 +87,6 @@ function stepChange(dt) {
 }
 const spitAt = (n, fan, v, kind) => { const b = boss, a = Math.atan2(p.y - 20 - b.y, p.x - b.x); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * fan; shots.push({x: b.x + Math.cos(w) * 24, y: b.y + Math.sin(w) * 24, vx: Math.cos(w) * v, vy: Math.sin(w) * v, a: w, sting: true, star: true, own: true, strong: true, sun: kind, wall: 0}); } tone(700, 300, 0.14, 'triangle', 0.05); };
 const bites = (r = 30) => { const b = boss; if (p.dodge > 0 || Math.hypot(p.x - b.x, p.y - 18 - b.y) > r) return; if (p.catching > 0 && b.mode === 'low') { p.catching = 0; sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); p.safe = Math.max(p.safe, 0.5); } else hurtPlayer(b.x); };
-const calls = dt => { const b = boss, T = TUNE.boss; if ((b.call -= dt) > 0) return; b.call = T.calls[b.phase - 1] + 2; if (mobs.filter(m => Math.abs(m.x - p.x) < 900).length < 1) { spawnMob(pick(['pup', 'midge']), p.x + pick([-300, 300]), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#ffcb71'], 14, 110); } };
 /* ---------- form 2: the Sun Lion ---------- */
 // Too hot to hurt: arrows burn up and come back. After every two attacks it is out of fire: it drops to the road in front of her, panting, its heart open. Two arrows a time.
 function goCold() { const b = boss, d = Math.sign(b.x - p.x) || 1, x = inland(p.x + d * 135), side = Math.abs(x - p.x) < 100 ? -d : d; b.mode = 'cold'; b.t = FORM.cold; b.taken = 0; b.shut = 0; b.jaw = 0; b.dirX = -side; sfx.cool(); shots = shots.filter(s => s.ally); rocks = []; flames = []; for (const a of arrows) if (['stuck', 'orbit', 'loose'].includes(a.mode)) comeBack(a); /* every arrow is back in time for the opening */ setWay([[inland(p.x + side * 330), 170, 640], [inland(p.x + side * 240), 262, 600], [inland(p.x + side * 145), 270, 480]]); say(b.x, b.y - 60, 'Out of fire! Shoot its heart!', '#ffcb71'); }
@@ -100,7 +100,7 @@ function arrowMeetsWyrm(a) {
 function stepWyrm(dt) {
   const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); trail(); if (b.mode === 'change') return stepChange(dt);
   b.away = Math.abs(p.x - COMET.mid) > 780 ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Long Comet lost sight of you'); return calmBoss(); }
-  if (b.mode !== 'cold') calls(dt); const there = flyOn(dt);
+  const there = flyOn(dt);
   if (b.mode === 'roar') { if (b.t <= 0) { b.mode = 'idle'; b.t = 0.3; } }
   else if (b.mode === 'cold') { if (there && b.dirX) b.face = b.dirX; if (b.t <= 0 || b.taken >= T.perPass && b.t < FORM.cold - 1.6) { sfx.ignite(); b.mode = 'roar'; b.t = 1.2; b.shut = 0; b.taken = 0; p.safe = Math.max(p.safe, 0.7); const d = Math.sign(b.x - p.x) || 1; setWay([[inland(b.x + d * 60), 170, 260], [inland(b.x + d * 20), 92, 240]]); } }
   else if (b.mode === 'idle') {
@@ -145,7 +145,7 @@ function arrowMeetsEclipse(a) {
 }
 function stepEclipse(dt) {
   const T = TUNE.boss, b = boss, G = OTHER.girth; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.t -= dt; b.sweep += dt; b.jaw = Math.max(0, b.jaw - dt); trail(); b.wind ||= -b.face || 1; if (b.mode === 'change') return stepChange(dt);
-  calls(dt); const side = b.wind; // it always comes from the side its body lies on (view/eclipse.js), so the body hangs away from her and never over her head
+  const side = b.wind; // it always comes from the side its body lies on (view/eclipse.js), so the body hangs away from her and never over her head
   const drift = (x, y, v, k = 5) => { let dx = x - b.x; dx -= Math.round(dx / G) * G; /* the short way round */ const dy = y - b.y; b.vx = toward(b.vx, clamp(dx * k, -v, v), 1500 * dt); b.vy = toward(b.vy, clamp(dy * k, -v, v), 1500 * dt); b.x += b.vx * dt; b.y += b.vy * dt; b.v = Math.hypot(b.vx, b.vy); return Math.hypot(dx, dy); };
   if (b.mode === 'idle') { if (b.t > 0.9) drift(b.x + b.face * 90, 120, 200); else drift(p.x + side * 230, 200, 420); if (b.t <= 0) { b.mode = 'stare'; b.t = FORM.stare - b.hits * 0.12; b.taken = 0; b.shut = 0; b.side = side; if (!other.told.stare) { other.told.stare = true; b.t += 1.2; say(p.x, p.y - 62, 'Shoot the other way, round the world!', '#ffd766'); } } }
   else if (b.mode === 'stare') { drift(p.x + b.side * 132, 250, 420); b.face = -Math.sign(b.x - p.x) || b.face; if (b.taken >= T.perPass) b.t = Math.min(b.t, 0.5); if (b.t <= 0) { b.turn++; b.taken = 0; b.shut = 0; const k = b.turn % 3; if (k === 1) { b.mode = 'lowWarn'; b.t = FORM.rear + FORM.duck; b.dirX = -b.side; if (!other.told.rush) { other.told.rush = true; say(p.x, p.y - 62, 'Jump over it!', '#ffd766'); } } else if (k === 2) { b.mode = 'inhale'; b.t = FORM.breath; b.jaw = FORM.breath; b.long = b.t; b.shut = 0.35; sfx.inhale(); } else { b.mode = 'starWarn'; b.t = 0.8; b.jaw = 1.6; b.thrown = 0; } } }

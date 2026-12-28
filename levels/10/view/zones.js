@@ -1,4 +1,4 @@
-// The red zones on the road where the griffin is about to strike in its second part, as in level 2 (Arnaud, 2026-12-24: "red hint target zone where he attacks"). Which ones: secondZones() in rules/second.js.
+// The red zones on the road where the griffin is about to strike, as in level 2 (Arnaud, 2026-12-24: "red hint target zone where he attacks"; 2026-12-28: "i didnt understand when i was last hit"). Which ones: dangerZones() in rules/griffin.js.
 import * as T from 'three';
 import {X, S} from './kit.js';
 import {shared} from './mat.js';
@@ -17,7 +17,7 @@ export function makeZones(scene) {
   }), shown = Array(MOST).fill(null);
   // Every zone keeps its own patch while it lasts, so that it can fade in and out.
   return function (dt) {
-    const now = secondZones().map((z, i) => ({id: 'z' + i, ...z})); for (let i = 0; i < MOST; i++) if (shown[i] && !now.some(z => z.id === shown[i])) shown[i] = null;
+    const now = dangerZones().map((z, i) => ({id: 'z' + i, ...z})); for (let i = 0; i < MOST; i++) if (shown[i] && !now.some(z => z.id === shown[i])) shown[i] = null;
     for (const z of now) { let i = shown.indexOf(z.id); if (i < 0) { i = all.findIndex((m, j) => !shown[j] && !m.visible); if (i < 0) i = shown.indexOf(null); if (i < 0) continue; shown[i] = z.id; all[i].userData.u.a.value = 0; }
       const m = all[i], u = m.userData.u, w = Math.max(0.05, z.w * S), far = 1.25, deep = z.round ? Math.min(far, w) : far; m.position.set(X(z.x), 0.08, 0);
       m.scale.set(w, 1, deep); u.size.value.set(w, deep); u.k.value = z.k; u.dir.value = z.dir || 0; u.round.value = z.round ? 1 : 0; }

@@ -18,9 +18,9 @@ function meetShot(a, dt) {
 function clash(a, s) {
   const x = (a.x + s.x) / 2, y = (a.y + s.y) / 2, side = Math.sign(a.vx) || 1; s.gone = true; stats.clashes = (stats.clashes || 0) + 1; sparks.push({x, y, big: !!s.big, a: a.a, age: 0}); window.feel?.('clash');
   if (a.ghost) a.gone = true; else { a.mode = 'loose'; a.age = 0; a.vx = -side * (24 + Math.random() * 26); a.vy = -150; }
-  if (!s.cypress) spent.push({x, y, vx: side * (24 + Math.random() * 26), vy: -190, a: s.a, age: 0, mode: 'loose', big: !!s.big});
+  if (!s.big) spent.push({x, y, vx: side * (24 + Math.random() * 26), vy: -190, a: s.a, age: 0, mode: 'loose', big: !!s.big});
   hit(s.big ? 0.1 : 0.06, s.big ? 6 : 2); burst(x, y, ['#fff', '#ffd766', '#24eaff', '#ff3a4e'], s.big ? 30 : 16, s.big ? 260 : 190); if (near(x)) (sfx.clash || sfx.caught)();
-  if (s.big) { if (s.cypress) splitTree(s, x, y); return openHer(); } const m = s.by; if (m && !m.dead && mobs.includes(m)) { m.mode = 'stun'; m.t = CLASH.stun; m.hp = 1; m.tricked = true; m.startled = true; } // it stands there with its ears up: one arrow is enough now
+  if (s.big) { if (s.cypress) splitTree(s, x, y); return sendBack(s, x, y); } const m = s.by; if (m && !m.dead && mobs.includes(m)) { m.mode = 'stun'; m.t = CLASH.stun; m.hp = 1; m.tricked = true; m.startled = true; } // it stands there with its ears up: one arrow is enough now
 }
 // Every arrow of the enemy that crosses hers in the air falls with it, however fast both are (Arnaud, 2026-12-25). `crossing` is in rules/crossing.js; that file finds nothing left to do here. What falls from the sky counts too.
 function crossAll(dt) {
@@ -79,5 +79,5 @@ LEVEL.mob = (m, dt) => {
   }
   return false;
 };
-LEVEL.reset = () => { sparks = []; spent = []; hounds = []; halves = []; rolls = []; };
+LEVEL.reset = () => { sparks = []; spent = []; hounds = []; halves = []; back = null; rolls = []; };
 LEVEL.step = dt => { crossAll(dt); stepForms(dt); stepSpent(dt); for (const s of sparks) s.age += dt; sparks = sparks.filter(s => s.age < CLASH.shines); };
