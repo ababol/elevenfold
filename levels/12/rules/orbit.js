@@ -123,7 +123,7 @@ function bossFalls() {
   window.feel?.('fall'); const b = boss; for (const m of mobs) m.mode = 'flee'; b.mode = 'fallen'; b.fell = 4.65; b.crumble = other.globe ? b.fell : 0; b.way = null; for (const g of rings) g.call = 0;
   // Keep the summit over the defeated head, in bridge coordinates.
   const x = other.far + clamp(b.x - other.far, BOWLS[0], 5920 - 150), steps = [...Array(6)].map(() => ({x: x + 9, y: 900, w: 1, h: 1})); // shared code asks for level 1's steps: here they lie deep under the bridge, the last one marks where nobody can go further
-  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: !b.crumble}; buildLand(); chestLoot({x: x - 150, y: 200, q: BEST}); dropCoins(x - 120, 130, 12);
+  gate = {x, y: floorAt(x - CLIMB.wide) - CLIMB.high, steps, foot: x - CLIMB.wide, lift: false, small: true /* the eye stays as near as in the fight */, open: !b.crumble}; buildLand(); // what it leaves behind: nerys.js
 }
 // Stars from its mouth, straight at you, one after the other: catch them, roll, or jump.
 function spit(i) { const b = boss, n = TUNE.boss.stars[b.phase - 1], a = Math.atan2(p.y - 20 - b.y, p.x - b.x) + (i - (n - 1) / 2) * 0.13; shots.push({x: b.x + Math.cos(a) * 22, y: b.y + Math.sin(a) * 22, vx: Math.cos(a) * 235, vy: Math.sin(a) * 235, a, sting: true, star: true, own: true, strong: true, wall: 0}); if (near(b.x)) tone(900, 420, 0.12, 'triangle', 0.05); }

@@ -160,7 +160,6 @@ function stepEclipse(dt) {
 /* ---------- its sleep, the end, and what the simple phone controls ask ---------- */
 sleepUntilEye();
 Object.assign(LEVEL, {
-  traitor: 'I opened the door to them. I was afraid.', // the twelfth musician (core/rules/band.js)
   ending: dt => { now += dt; ending += dt; if (ending > 6) { state = 'won'; (!team && window.paradise || won)(); } }, // up the last stairs, and the party begins (view/party.js)
   // She shoots along the road into the amber ring, at its open heart, and round the world.
   aim: ({angleTo}) => {

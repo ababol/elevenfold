@@ -31,6 +31,18 @@ export function play(J, b, H) {
   J.tresses.rotation.z = .026 * (arc-.5)
 }
 
+// How she is to be seen while she tells her story (view/nerys.js): lift: how far she has looked up, mouth: how far it is open, here: whether the heart has opened yet.
+export const look = {lift: 1, mouth: 0, here: true}
+export function kneel(J, b, H, {lift = 0, mouth = 0} = {}) {
+  locked(J, b, H)
+  J.head.rotation.x -= .5 * lift
+  J.head.rotation.y += .3 * lift
+  J.jaw.position.addScaledVector({x: -.08638, y: .95627, z: -.27943}, -.05 * mouth)
+}
+export function rise(J, u, H) {
+  play(J, 0, H)
+}
+
 export function locked(J, b, H) {
   const breath = H.wave(b, 8, 1)
   // Close the painted vowel along the tilted axes of her face.
