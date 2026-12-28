@@ -17,7 +17,6 @@ export function towerMotion(g, library) {
     quills:Array.from({length:12},(_,k)=>J[(k<7?'prim':'sec')+side+(k%7)]),
     fore:[1,2,3,4].map(n=>J['fore'+side+n]), hind:[1,2,3,4].map(n=>J['hind'+side+n])
   }));
-<<<<<<< HEAD
   // Keep the last picture, including the two different root offsets.
   // Never feed an interpolated joint back into the next tower pose.
   const pose = [g.root,g.rig,...g.joints.map(j=>J[j.name])].map(j=>({
@@ -43,17 +42,11 @@ export function towerMotion(g, library) {
     g.hurt.value=lerp(g.hurt.value,hurtInk,k);
     g.flash.w=lerp(g.flash.w,flash,k);
   }
-=======
-  let round, count, time, fresh, hole;
->>>>>>> origin/main
   function reset() {
     round = -1;
     hole = 0;
     fresh = true;
-<<<<<<< HEAD
     blended = false;
-=======
->>>>>>> origin/main
     g.motion.dispose();
     g.life.of = null;
     g.root.scale.setScalar(1);
@@ -177,7 +170,6 @@ export function towerMotion(g, library) {
     [-.4,3.54,.48,1,-.18],[2.28,3.3,.73,.68,.41],
     [-1.23,4.87,.67,.85,.19],[.48,5.96,.79,.69,-.21]
   ];
-<<<<<<< HEAD
   // t is the age of the shower. e counts from the first lamp cue
   // and is negative while the griffin is still underneath.
   function finale(t,face,e) {
@@ -255,17 +247,6 @@ export function towerMotion(g, library) {
     g.root.updateMatrixWorld(true);
     finale(0,b.face,t);
   }
-=======
-  function finale(t,face) {
-    for(let i=0;i<heap.length;i++) {
-      const row=heap[i], k=clamp01((t-.05-i*.063)/.44);
-      const bounce=pulse(t,.49+i*.063,.55+i*.063,.67+i*.063);
-      const side=i%2?1:-1;
-      put(books[9+i],row[0]*face+side*(1-k),row[1]+17*(1-k*k)+.21*bounce,
-        row[2],row[3],side*.32+2.7*(1-k),face*row[4]+side*(.8*(1-k)-.09*bounce));
-    }
-  }
->>>>>>> origin/main
   // Short damped springs allow a beat to be interrupted by a hit.
   const value=new Float64Array(5), speed=value.slice();
   function follow(i,goal,rate,dt) {
@@ -279,26 +260,18 @@ export function towerMotion(g, library) {
     }
     return value[i];
   }
-<<<<<<< HEAD
   function update(b,dt,now,kIn) {
     if(blended) g.motion.dispose();
     blended=kIn<1;
-=======
-  function update(b,dt,now) {
->>>>>>> origin/main
     time=now;
     const m=b.mode,t=b.long-b.t,k=clamp01(t/b.long),face=b.face||-1;
     const hurt=m==='s-hurt'||m==='s-last', rise=m==='s-rise', fall=m==='s-topple';
     const sit=m==='idle'?0:m==='s-stack'?smooth(0,.5,t):rise?smooth(.7,.19,t):1;
     const whistle=m==='s-stack'?pulse(t,0,.22,.52):0;
     const warn=follow(1,m==='s-beatWarn'?sin(2*PI*k)**2:0,49,dt);
-<<<<<<< HEAD
     // Right himself out of sight before pushing up through the books.
     const last=m==='s-last', right=last?smooth(.88,1.34,t):0;
     const flip=hurt?1-right:rise?smooth(.56,.08,t):fall?smooth(.19,.5,t):0;
-=======
-    const flip=hurt?1:rise?smooth(.56,.08,t):fall?smooth(.19,.5,t):0;
->>>>>>> origin/main
     const jolted=b.jolt>0&&!hurt&&!rise;
     const shock=follow(2,fall?1:jolted?pulse(.4-b.jolt,0,.1,.4):0,47,dt);
     const recoil=jolted?pulse(.4-b.jolt,.06,.15,.29)-.42*pulse(.4-b.jolt,.2,.29,.4):0;
@@ -308,12 +281,7 @@ export function towerMotion(g, library) {
     const after=hurt?t:rise?1.2+t:0;
     const lean=follow(3,(b.beats ? .14 : .05)*sin(now*4.8)-.19*recoil+.1*warn,24,dt);
     library.root.position.set(X(b.x),0,0);
-<<<<<<< HEAD
     clearBooks();
-=======
-    for(const o of books) o.joint.scale.setScalar(.00001);
-    for(const s of scraps) s.scale.setScalar(.00001);
->>>>>>> origin/main
     let offset=0;
     if(m!=='idle') {
       if(!rise) offset=stack(b,t,hop,after,lean);
@@ -327,20 +295,12 @@ export function towerMotion(g, library) {
     const hang=fall ? .55*pulse(k,0,.51,1):0;
     const yaw=follow(0,face*(1.16-.17*flip-.14*warn)+shake*.17,18,dt);
     g.root.position.set(X(b.x)+sway,Y(b.y)+offset+bounce+hang-.19*flip,-1.15);
-<<<<<<< HEAD
     g.root.rotation.set(0,yaw,0);
-=======
-    g.root.rotation.y=yaw;
->>>>>>> origin/main
     g.rig.position.set(0,0,0);
     g.root.scale.set(1+.15*slam,1-.23*slam,1+.11*slam);
     const breath=.046*sin(now*5.2);
     // Tuck under the vault while the bindings open at the summit.
-<<<<<<< HEAD
     const low=1.43*right+croak+.72*recoil+.8*land+.69*hop;
-=======
-    const low=croak+.72*recoil+.8*land+.69*hop;
->>>>>>> origin/main
     const angle=lerp(-.47*sit+.37*low-.11*warn+.055*sin(now*4.8),-2.56-.21*roll,flip);
     J.body.position.set(0,lerp(2.24-.66*sit-.4*low+breath,1.77,flip),-.55+.5*sit-.06*flip);
     J.body.rotation.x=angle;
@@ -353,11 +313,7 @@ export function towerMotion(g, library) {
     J.neck2.rotation.x=-angle*.35;
     J.head.rotation.set(-angle*.27+nod,-.18*yaw+.27*shake,.08*sin(now*4.8));
     J.jaw.rotation.x=0;
-<<<<<<< HEAD
     const buried=last?smooth(.31,.81,t):0;
-=======
-    const buried=m==='s-last'?smooth(.31,.81,t):0;
->>>>>>> origin/main
     // The fork flicks twice above the last row of books.
     J.tail1.rotation.x=-angle+.38+.12*sin(now*5);
     J.tail2.rotation.x=.45+.21*sin(now*5-.8);
@@ -368,11 +324,7 @@ export function towerMotion(g, library) {
     J.tail2.rotation.x=lerp(J.tail2.rotation.x,-.54+.08*sin(t*16),flip);
     J.tail3.rotation.x=lerp(J.tail3.rotation.x,-1.16+.13*sin(t*18),flip);
     J.tail4.rotation.x=lerp(J.tail4.rotation.x,-.56+.31*sin(t*22),flip);
-<<<<<<< HEAD
     J.tail1.scale.setScalar(1+1.35*buried*(1-right));
-=======
-    J.tail1.scale.setScalar(1+1.35*buried);
->>>>>>> origin/main
     for(const w of wings) {
       const s=w.s, near=s*yaw<0;
       const paw=sin(now*20+s*1.6);
@@ -395,25 +347,16 @@ export function towerMotion(g, library) {
         w.quills[j].rotation.y=s*(.038*sin(now*9-j*.86)+fan*(j%7-3)*.035);
       }
     }
-<<<<<<< HEAD
     if(blended) blend(1-kIn);
-=======
->>>>>>> origin/main
     g.root.updateMatrixWorld(true);
     for(let i=0;i<2;i++) {
       const eye=L['eye'+i], s=1-2*i;
       eye.position.set(.834*s,.12,.622).applyMatrix4(J.head.matrixWorld).sub(library.root.position);
       J.head.getWorldQuaternion(eye.quaternion);
       eye.rotateY(-s*.45);
-<<<<<<< HEAD
       eye.scale.set(1,.39+.85*max(shock,flip),.9+.3*shock).multiplyScalar((b.round?1:kIn)*(1-buried)*smooth(.42,-.22,s*yaw));
     }
     if(last) finale(t,face,-b.t);
-=======
-      eye.scale.set(1,.39+.85*max(shock,flip),.9+.3*shock).multiplyScalar(smooth(.42,-.22,s*yaw));
-    }
-    if(m==='s-last') finale(t,face);
->>>>>>> origin/main
     else if(hurt||rise) {
       const hat=books[8], off=rise?smooth(0,.52,t):0;
       const p=hat.joint.position.set(0,1.04,.07).applyMatrix4(J.head.matrixWorld).sub(library.root.position);
@@ -422,9 +365,5 @@ export function towerMotion(g, library) {
     }
     fresh=false;
   }
-<<<<<<< HEAD
   return {reset,update,save,escape};
-=======
-  return {reset,update};
->>>>>>> origin/main
 }
