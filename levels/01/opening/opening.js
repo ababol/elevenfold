@@ -81,12 +81,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   async function fetchAll() {
     await loaded.catch(() => {}); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
     const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createCages(ELEVEN.length); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root); scene.add(root);
-    const band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; scene.add(a.root); band.push({n, a, how: all[n], seat: hall.seat(n)}); await new Promise(ok => setTimeout(ok, 0)); }
+    const band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; if (PHONE) thin(a.root); scene.add(a.root); band.push({n, a, how: all[n], seat: hall.seat(n)}); await new Promise(ok => setTimeout(ok, 0)); }
     set = {root, hall, cages, band}; ready = true;
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
   let back = false; const behind = on => { if (on === back) return; back = on; sky.renderOrder = on ? -30 : 10; for (const m of W.farMats) m.depthWrite = !on; W.far.traverse(o => { if (o.isMesh) o.renderOrder = on ? -20 : 0; }); };
   function away() { behind(false); W.far.visible = true; if (!set) return; set.root.visible = set.hall.root.visible = false; set.hall.update(0, 0, {show: false}); for (const m of set.band) m.a.root.visible = false; for (const m of rocks()) m.g.visible = true; if (PHONE) free(); }
+  // phones: eleven people 50 points high need no drawn line round each part, a quarter of all triangles in front of the hall
+  const thin = root => { const lines = []; root.traverse(o => { if (o.isMesh && o.material.type === 'MeshBasicMaterial') lines.push(o); }); for (const o of lines) o.removeFromParent(); };
   // phones: the graphics chip forgets the band and the hall again; whoever starts another new game waits a moment for them
   const free = () => { for (const r of [set.hall.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) o.material.map?.dispose(); }); };
   const path = (m, i, q, out) => { // the way of one light, q: 0 to 1, from the seat out of the hall and over the trees to its floor of the castle
