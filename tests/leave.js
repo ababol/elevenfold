@@ -29,7 +29,7 @@ for (const dir of process.argv.slice(2)) try {
     const kind = !!process.env.FORGIVE; g.do(`press("${kind ? 'KeyA' : 'ArrowRight'}"); press("${kind ? 'KeyD' : 'ArrowLeft'}"); press("KeyE"); for (let i = 0; i < 2 / STEP && state === 'play'; i++) step(STEP)`); t([kind ? 'forgiven: they are free' : 'left behind: they stay', g.do('mate.free !== null') === kind && g.do('mate.asked')]);
   }
   t(['holding E leaves', g.do('state') === 'ending', g.do('state')]);
-  if (g.do('mate.free !== null && !LEVEL.guest')) { const far = g.do('Math.round(p.x - mate.x)'), waits = g.do('(() => { let i = 0; while (ending === 0 && i < 9 / STEP) { step(STEP); i++; } return i * STEP; })()'); t(['the musician comes and stands beside her', g.do('Math.abs(p.x - JOIN.beside - mate.x) < 3 && Math.abs(mate.y - wayUp(mate.x)) < 2') && waits < JOIN_LATE + g.do('LEVEL.rises || 0'), `${far} px in ${waits.toFixed(1)} s`]); }
+  if (g.do('mate.free !== null && !LEVEL.guest')) { const far = g.do('Math.round(p.x - mate.x)'), waits = g.do('(() => { let i = 0; while (ending === 0 && i < 9 / STEP) { step(STEP); i++; } return i * STEP; })()'); t(['the musician comes and goes through the light first', g.do('mate.through && Math.abs(gate.x - mate.x) < 3') && waits < JOIN_LATE + g.do('LEVEL.rises || 0'), `${far} px in ${waits.toFixed(1)} s`]); }
   if (g.do('!!LEVEL.guest')) t(['the musician is aboard', g.do('mate.aboard < 60')]);
   g.do('for (let i = 0; i < 90 / STEP && state === "ending"; i++) step(STEP)'); t(['and the level is won', /won|paradise/.test(g.do('state')), g.do('state')]);
 } catch (e) { ok(dir, 'runs', false, e.stack.slice(0, 500)); }
