@@ -2,7 +2,7 @@
 import json, struct
 from pathlib import Path
 import numpy as np
-for path in sorted((Path(__file__).parent/'raw').glob('hall-b-*.glb')):
+for path in sorted((Path(__file__).parent/'build').glob('hall-b-*.glb')):
     data=path.read_bytes()
     end=20+struct.unpack_from('<I',data,12)[0]
     doc=json.loads(data[20:end])

@@ -4,7 +4,7 @@ from mathutils import Vector as V
 from mathutils.bvhtree import BVHTree
 from pathlib import Path
 import bpy, sys
-out=Path(__file__).parent/'raw'
+out=Path(__file__).parent/'build'
 out.mkdir(exist_ok=True)
 X,Y,Z=V((1,0,0)),V((0,1,0)),V((0,0,1))
 D=-1.32
@@ -28,17 +28,16 @@ sky=mat('Sky','1b4180')
 navy=mat('Iron','27204a')
 shadow=mat('Deep','181130')
 jade=mat('Inlay','28628c')
-light=mat('Light','55b0f2')
 transom=mat('Transom','ffdda2')
 moon=mat('Moon','ffe291')
 luna=mat('Crescent','ea9827')
-amber=mat('Honey','9d6644')
+amber=mat('Honey','edb468')
 door=mat('Cedar wood','b66438')
 oak=mat('Oak','683647')
 
 def reset():
-    global vertices,faces
-    vertices=[];faces=[]
+    global vertices,faces,edge
+    vertices=[];faces=[];edge=set()
 def joints(name,tree):
     # Inspect any decorations that do not touch the structure.
     roots=list(range(len(vertices)))
@@ -90,11 +89,13 @@ def obj(name):
                     if dist is not None:occ+=a*(1-dist/.52)
                 cache[key]=min(.8,occ*.107)
             stain=cache[key]
-            if m in (light,moon,shine,luna,transom):stain*=.19
+            if m in (moon,shine,luna,transom):stain*=.19
             if m in (cream,bone):stain*=.215
             if m in (clay,jade):stain*=.46
             w=.972+.028*cos(x*8.6+y*5.7+z*2.5)
-            if m==light:w*=.69+.29*cos(y*4+x*2)
+            if m==amber:
+                stain=0
+                w*=.41 if k in edge else .93
             if m==sky:
                 w*=.41+.59*min(1,max(0,(y-H)/R))**.65
                 if x < -2.65:w=.7
@@ -103,9 +104,9 @@ def obj(name):
                 w*=.51+.46*(y-H-R)/(2*B)
                 if S==3:
                     t=(y-H-R-.105-B)/B
-                    w*=1-.39*max(0,(hypot(x/B,t)-.6)/.4)
+                    w*=1-.55*max(0,(hypot(x/B,t)-.6)/.4)
                     for a,b,r in [(.4,-.17,.23),(.22,-.38,.13),(.44,.07,.155),(-.49,.28,.14),(-.29,.49,.088),(-.33,-.59,.119)]:
-                        w*=1-.24*min(1,max(0,1.9-hypot(x/B-a,t-b)/r*1.7))
+                        w*=1-.47*min(1,max(0,1.9-hypot(x/B-a,t-b)/r*1.7))
                 else:w*=.99-.28*x/B
             paint.data[j].color=(w*(1-.86*stain),w*(1-.98*stain),w*(1-.7*stain),1)
     o=bpy.data.objects.new(name,me)
@@ -131,8 +132,6 @@ def lathe(p,axis,pr,m,n=24,s=False,caps=True):
     u=axis.orthogonal().normalized()
     v=axis.cross(u)
     loft([[V(p)+axis*h+r*(u*cos(a)+v*sin(a)) for a in dial(n)] for h,r in pr],m,s,caps)
-def band(x,y,z,r,h,m,n=32):
-    lathe((x,y,z),Y,[(0,r),(h,r)],m,n)
 def block(x,y,z,w,h,d,m,r=0,b=0):
     def row(t,k):
         return [(x+i*(w/2-r)+(r-k)*cos(a*pi/2+t0),y+t,z-j*(d/2-r)-(r-k)*sin(a*pi/2+t0)) for a,(i,j) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]) for t0 in ([0,pi/4,pi/2] if r else [0])]
@@ -145,6 +144,14 @@ def arch(x,y,z,w,h,d,m,n=12):
     r=w/2
     pts=[(-r,0),(r,0)]+[(r*cos(a*pi/n),h-r+r*sin(a*pi/n)) for a in range(n+1)]
     plate((x,y,z),X,Y,pts,d,m)
+def pane(x,y,z,w,h,d):
+    # Recessed honey glass has a darker bevel next to the stone.
+    r=w/2
+    def rim(inset,q):
+        t=r-inset
+        return [(x-t,y+inset,z+q),(x+t,y+inset,z+q)]+[(x+t*cos(a*pi/8),y+h-r+t*sin(a*pi/8),z+q) for a in range(9)]
+    edge.update(range(len(vertices),len(vertices)+22))
+    loft([rim(0,-d),rim(0,0),rim(.24*r,.022)],amber)
 def vault(x,y,z,r,spring,th,d,m,n=12):
     path=[(1,0,0)]+[(cos(a*pi/n),sin(a*pi/n),spring) for a in range(n+1)]+[(-1,0,0)]
     loft([[(x+i*t,y+base+j*t,z+q) for t,q in [(r,-d),(r,0),(r+th,0),(r+th,-d)]] for i,j,base in path],m)
@@ -169,9 +176,10 @@ def entry():
         x=i*1.62
         block(x,.39,.78,.84,2.13,.44,bone,.12)
         block(x,.61,.981,.418,1.66,.14,navy,.06)
-        arch(x,.89,1.066,.28,1.22,.07,light,8)
+        pane(x,.89,1.066,.28,1.22,.07)
         block(x,.83,1.025,.42,.09,.16,gold)
-        block(x,1.18,1.079,.32,.067,.05,gold)
+        block(x,1.18,1.097,.32,.067,.05,gold)
+        block(x,1.90,1.097,.32,.055,.05,gold)
         for y in [.29,2.32]:
             block(x,y,.8,.82,.21,.56,clay,.12)
             block(x,y+.12,.8,.85,.09,.6,gold,.12)
@@ -208,7 +216,8 @@ def balcony():
     for j in range(-2,3):
         x=j*.733
         arch(x,2.8,.85,.57,H-3.06,.12,navy,10)
-        arch(x,2.8,.877,.406,H-3.18,.078,light if abs(j)==2 else amber if abs(j)==1 else jade,10)
+        if abs(j)==2:pane(x,2.8,.877,.406,H-3.18,.078)
+        else:arch(x,2.8,.877,.406,H-3.18,.078,jade,10)
         if S==3:
             vault(x,2.8,.991,.253,H-3.36,.095,.212,bone,10)
             block(x,H-3.36+2.8,1.005,.59,.085,.108,gold)
@@ -216,6 +225,8 @@ def balcony():
                 star((x,4.13,.91),X,Y*1.85,.19)
             else:
                 block(x,3.32,.926,.43,.075,.103,gold)
+                if abs(j)==2:
+                    star((x,4.12,.889),X,Y*1.52,.153,gold)
     if S>=2:
         for i in [-2,-1,0,1]:
             x=(i+.5)*.733
@@ -249,9 +260,20 @@ def tower():
         k=x+[-.26,.21,0][i]
         l=.635 if i<2 else h-2.67
         arch(k,y,.058,.448,l,.16,navy,8)
-        arch(k,y,.08,.277,l-.087,.05,light if i!=1 else jade,8)
+        if i==1:arch(k,y,.08,.277,l-.087,.05,jade,8)
+        else:pane(k,y,.08,.277,l-.087,.05)
         block(k,y,.067,.52,.094,.17,gold)
+        if l>1:
+            block(k,y+l-.259,.109,.36,.069,.069,gold)
     lathe((x,h,z),Y,[(sin(a*pi/16)*.9,cos(a*pi/16)*.93) for a in range(8)],sky,20,True,False)
+    for a in [-.82,.82]:
+        v=V((cos(a),0,-sin(a)))
+        rows=[]
+        for i in range(9):
+            b=1.41*i/8
+            rows.append([V((x,h,z))+sphere(a,b,.929+d)+v*side for side,d in [(-.042,-.067),(-.042,.016),(0,.035),(.042,.016),(.042,-.067)]])
+        loft(rows,gold,True)
+    star(V((x,h,z))+sphere(0,.465,.929),X,sphere(0,pi/2+.465,1)*1.25,.177)
     lathe((x,h+.824,z),Y,[(0,.24),(.14,.12),(.32,.08)],gold,10)
     pin((x,h+1.075,z),.115,gold)
 
@@ -261,7 +283,7 @@ def phase():
     if S==3:
         # A shallow lens sits in a turned gold setting.
         lathe((0,y+B,D),Z,[(-.16,.71),(-.04,B),(.07,B),(.141,.736)],gold,40)
-        lathe((0,y+B,D),Z,[(.108,.742)]+[(.15+.39*sin(t*.126),.711*cos(t*.126)) for t in range(13)],moon,36,True)
+        lathe((0,y+B,D),Z,[(.108,.742)]+[(.15+.39*sin(t*.098),.711*cos(t*.098)) for t in range(16)],moon,48,True)
         return
     # Draw a second, eccentric arc between the horns. A gilt edge holds against pale clouds.
     a=[.78,.78,.26][S]
@@ -342,20 +364,22 @@ def scope():
 def orbit(steep=False):
     # The second hoop is set into the back of the drum so only one band crosses the sky.
     if steep:
-        o=V((0,H+1.025,D-1.23))
+        o=V((.28,H+.884,D-1.23))
         u,v=V((2.88,1.78,.28)),V((-.82,1.47,-1.34))
     else:
-        o=V((0,H+1.206,D+.01))
+        o=V((0,H+1.32,D+.025))
         u,v=V((R+1.17,.339,0)),V((0,-.814,2.756))
     def ring(a):return o+u*cos(a)+v*sin(a)
     up=v.cross(u).normalized()
     for section,m in [
         ([(.076,-.109),(.099,.088),(.058,.148),(-.088,.118),(-.099,-.126),(.01,-.16)],gold),
-        ([(.086,-.073),(.118,-.048),(.108,.077)],gilt)]:
+        ([(.091,-.085),(.122,-.04),(.11,.07)],gilt),
+        ([(.11,.07),(.104,.094),(.047,.154)],shine),
+        ([(-.094,.088),(-.109,.064),(-.109,-.067)],gilt)]:
         rows=[]
         for i in range(65):
             a=tau*i/64
-            axis=(v*cos(a)-u*sin(a)).cross(up).normalized()
+            axis=up.cross(v*cos(a)-u*sin(a)).normalized()
             rows.append([ring(a)+axis*r+up*y for r,y in section])
         loft(rows,m,True,False,m==gold)
     for a in [0,pi]:

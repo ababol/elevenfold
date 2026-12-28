@@ -9,7 +9,7 @@ function chunk(data, type) {
 }
 const ready = new Map();
 for (const name of ['hall-b-0','hall-b-1','hall-b-2','hall-b-3']) {
-  const file = fs.readFileSync('townhall/make/b/raw/'+name+'.glb'), end = 20 + file.readUInt32LE(12);
+  const file = fs.readFileSync('townhall/make/b/build/'+name+'.glb'), end = 20 + file.readUInt32LE(12);
   const g = JSON.parse(file.subarray(20,end)), data = file.subarray(end+8), out = [];
   // Blender can reuse one index buffer for two differently painted pieces.
   const tris = g.meshes.flatMap(m => m.primitives).reduce((sum,p) => sum + g.accessors[p.indices].count/3, 0);
@@ -42,7 +42,7 @@ for (const name of ['hall-b-0','hall-b-1','hall-b-2','hall-b-3']) {
 }
 if ([...ready.values()].reduce((s,b)=>s+b.length,0)>1300000) throw Error('Too large');
 for (const [name,b] of ready) {
-  const temp = 'townhall/make/b/raw/'+name+'.packed';
+  const temp = 'townhall/make/b/build/'+name+'.packed';
   fs.writeFileSync(temp,b);
   fs.renameSync(temp,'levels/sky/hills/'+name+'.glb');
 }

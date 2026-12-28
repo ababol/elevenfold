@@ -9,7 +9,7 @@ export async function load() {
   const files = {};
   for (let i = 0; i < 4; i++) files['hall-' + i] = {
     url: 'hills/hall-b-' + i + '.glb', exact: true,
-    kinds: {Moon: 'cool', Light: 'window', Transom: 'window', Stars: 'cool', Sky: 'cool', Sun: 'cool', Crescent: 'cool', Honey: 'cool'}
+    kinds: {Moon: 'cool', Transom: 'window', Stars: 'cool', Sky: 'cool', Sun: 'cool', Crescent: 'cool', Honey: 'cool'}
   };
   await loadGlb(files);
   for (let i = 0; i < 4; i++) {
