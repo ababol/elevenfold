@@ -48,11 +48,11 @@ const LOOKS = {
   e:{
     height:[1,.94,1], density:[.59,.55,.59],
     tint:['#fff1f4','#fff4ec','#fff6f1'], shade:[.46,.44,.49],
-    depth:[1.05,.74,.57,.79], fill:[1,.85,.9,.51],
+    depth:[1.06,.79,.55,.72], fill:[.58,.68,.43,.22],
     size:[1.12,1.18,1.16,1.11,1.17], width:[1.18,1.05,1.32,1.18,1.23],
     flowers:.52, heads:.24, accents:.68, weights:[3.4,1.8,2.1,2.1],
     group:.81, drift:2.9, ribbon:1.66, clump:.45, gaps:.93,
-    wind:[.22,.72,14,.91], rim:.102, glow:.158, touch:.21, flight:[.74,.92,.72],
+    wind:[.22,.72,14,.91], rim:.17, glow:.246, touch:.21, flight:[.74,.92,.72],
     moon:[.41,.77,1.19], leaf:[.54,.99,1.08]
   },
 };
@@ -188,17 +188,21 @@ function roots(place,groundAt,shells,add){
       const kind=fringe?4:bloom?(accent?3:2):rnd(n,8)<l.heads?1:0;
       let tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
-      // Hard colonies keep their shape off the path. Only tentacles
-      // and the feather stars occupy the space walked through.
-      if(key==='e'){
-        if(keep<.19)continue;
-        if(!back && z<1.38)tile=k<.51?3:14;
-        else if(fringe && k<.39)tile=14;
-        else if(!back && bloom && k<.54)tile=12+(k<.27?0:1);
-      }
-      const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
-      const h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
+      let w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
+      let h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.21+.79*keep);
+      // Leave channels between colonies. Only the anemones and stars
+      // occupy the path. Bare sand at the lip keeps the tables grounded.
+      if(key==='e'){
+        if(keep<.24 || z>2.91 || shoal<.38)continue;
+        if(!back && z<1.38)tile=k<.51?3:14;
+        else if(fringe || !back && k<.44)tile=k<.25?14:k<.57?13:12;
+        else if(back && k<.14)tile=1;
+        const brain=tile===0 || tile===2;
+        const size=brain?1.87:tile===1?1.68:1.41;
+        w*=size*(.84+.16*keep);
+        h=Math.min(back?1.76+.25*k:z<1.38?1.08:.53+.16*k,h*size);
+      }
       const slope=smooth(2.42,3.72,z);
       if(z>2.65 && rnd(n,22)<smooth(2.65,3.68,z)*(.24+.67*smooth(.28,.65,shoal)))continue;
       // At the lip an occasional long ribbon trails into the water.
@@ -434,7 +438,7 @@ function leaves(scene,u){
       #endif
       #ifdef REEF
         float sheen=.5+.5*sin(x*1.54+z*.91-uTime*.55+.6*sin(phase));
-        light_*=vec3(1.21,.97,1.03)*(.88+.21*sheen)*(1.-.22*shelter);
+        light_*=vec3(1.4,1.23,1.25)*(.97+.21*sheen)*(1.-.22*shelter);
         light_+=vec3(.14,.08,.096)*y*sheen*(1.-shelter);
       #endif
       emission=vec3(0.);
@@ -504,8 +508,9 @@ function leaves(scene,u){
 
       #endif
       #ifdef REEF
-        colour+=ink.rgb*vec3(.176,.088,.04)*stem*(1.-shelter);
-        tip=smoothstep(.69,.95,stem)*smoothstep(.12,.48,grey);
+        colour+=ink.rgb*vec3(.27,.18,.13)*stem*(1.-shelter);
+        tip=smoothstep(.54,.91,stem)*smoothstep(.11,.42,grey);
+        colour+=vec3(.042,.073,.102)*tip*(.5+moon)*(1.-shelter);
       #endif
       if(moon>.001){
         vec3 lit=moonTint*(.014+.35*grey)*(.38+.62*stem);

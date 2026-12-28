@@ -23,8 +23,8 @@ const LOOKS = {
     size:[1.29,1.19,1.17,1.15,1.13,.8], width:[1.49,1.82,2.1,1.91,1.36,.85],
     flowers:.54, heads:.12, accents:.56, weights:[2.2,1.1,3.8,1.2],
     group:.84, drift:4.7, ribbon:1.04, clump:.51,
-    wind:[.22,.72,13,.83], rim:.19, glow:.23, touch:.27, flight:[.84,.77,1.23],
-    pressed:'#9baa5d', moonLeaf:'#669684', moonBud:'#dc816e',
+    wind:[.22,.72,13,.83], rim:.19, glow:.14, touch:.22, flight:[.84,.77,1.23],
+    pressed:'#9baa5d', moonLeaf:'#507e6d', moonBud:'#d77042',
   },
   c: {
     height:[1,.97,1], density:[.61,.62,.62],
@@ -279,6 +279,9 @@ function leaves(scene,u){
         float bud=smoothstep(.36,.79,fract(31.7*k));
         float light=(.085+.63*shine.y)*glade*bud+(.15+.65*shine.z)*touch*(.48+.52*bud);
         vec3 hue=mix(vec3(.26,.55,.72),vec3(.51,.32,.82),petals);
+        #ifdef HUNT_BRACKEN
+        hue=mix(vec3(.32,.43,.53),vec3(.78,.32,.13),petals);
+        #endif
         emission=hue*uNight*light*.53*(1.-.95*shelter);
       }
     `);
@@ -319,10 +322,13 @@ function leaves(scene,u){
         #endif
         vec3 lit=cool*(.052+.97*grey+.49*value+.083*flower*(1.-shelter))*(.5+.5*stem);
         #ifdef HUNT_BRACKEN
-        // Warm copper on the blade. A cooler line catches the serrated edge.
-        lit=mix(lit,lit*vec3(1.36,.89,.77),flower);
-        lit+=vec3(.06,.094,.15)*(1.-ink.a)*tip;
-        lit+=vec3(.009,.013,.022)*stem*stem;
+        // The autumn colour is strongest along the folded upper leaflets.
+        // Leave the lower forks in cool shadow, with dew catching the sky.
+        float copper=smoothstep(.01,.17,ink.r-.91*ink.g)*smoothstep(.1,.68,stem);
+        vec3 rust=ink.rgb*vec3(.31,.18,.16)+vec3(.022,.008,.012);
+        lit=mix(lit,rust,copper*.84*(1.-shelter));
+        lit+=vec3(.16,.069,.021)*(1.-ink.a)*tip*copper;
+        lit+=vec3(.004,.008,.016)*stem*stem;
         #endif
         lit*=1.-.18*shelter;
         colour=mix(colour,lit,moon*.92);
