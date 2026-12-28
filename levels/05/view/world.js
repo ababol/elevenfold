@@ -4,12 +4,17 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, Y, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {shared, solid, PHONE} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, figure} from './models.js';
 import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {LOOK, weigh} from './areas.js';
+
+// Only the desktop trial loads a shore atlas. Keep the level's own foe loader.
+const grass = !PHONE && /^[abc]$/.test(new URLSearchParams(location.search).get('grass'))
+  ? await import('./grass.js') : null;
+if (grass) await grass.loadGrass();
 
 const rgb = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 export const LOW = -BED * S, LAND = {from: -120, to: 328, water: () => Y(sea.y), rest: LOW - 0.6}, NATURE = []; // water: where a float lies on it, rest: where it stands at the lowest
@@ -99,6 +104,7 @@ export function makeWorld(scene, sky) {
 
   /* ---------- what grows and lies on the sea floor ---------- */
   const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length || !M[name]) continue; const g = many(name, list, 0, {shadow: o.shadow, solid: o.solid}); if (o.layer) g.traverse(m => m.layers.set(o.layer)); scene.add(g); chunks.push({g, x: cx, r: o.r || 60, fine: !!o.fine}); } }, put = (o, name, e) => (o[name] ||= []).push(e), on = (x, z, e = {}) => ({x, z, y: groundAt(x, z) - (e.sink || 0.03), ...e});
+  const shells = [];
   const swayMat = solid({tag: 'weed', sways: true}), bedOn = !!M.bed;
   for (let cx = LAND.from; cx < LAND.to; cx += 24) {
     const near = {}, floor = {}, back = {}, far = {}, nest = weigh('nest', cx + 12), deep = weigh('deep', cx + 12), R = (i, k) => rnd(i, cx * 1.7 + k);
@@ -111,6 +117,7 @@ export function makeWorld(scene, sky) {
     // black stacks in the water behind, in two rows with gaps for the moon
     for (let i = 0; i < 2; i++) if (R(i, 30) < (nest > 0.5 ? 0.9 : 0.66)) { const s = 0.8 + R(i, 31) * 0.55; put(back, STACKS[Math.floor(R(i, 32) * 3)], {x: cx + (i + R(i, 33) * 0.7) * 12, z: -23 - R(i, 34) * 9, y: LOW - 1.2, s: s * 1.15, tall: 0.6 + R(i, 35) * 0.55, turn: (R(i, 36) - 0.5) * 2.4}); }
     if (cx % 48 === 0 || nest > 0.5) put(far, STACKS[Math.floor(R(5, 40) * 3)], {x: cx + R(5, 41) * 24, z: -58 - R(5, 42) * 30, y: LOW - 2, s: 2.2 + R(5, 43) * 1.4, tall: 0.75, turn: R(5, 44) * 6.28});
+    if (grass) shells.push(...near['oyster-a'] || [], ...near['oyster-b'] || []);
     plant(floor, cx + 12, {r: 44, layer: 1}); plant(near, cx + 12, {r: 42, shadow: true, solid: null}); plant(back, cx + 12, {r: 62, shadow: true}); plant(far, cx + 12, {r: 130});
   }
 
@@ -174,5 +181,6 @@ export function makeWorld(scene, sky) {
 
   W.castle = new T.Group(); W.castle.userData = {haze: {value: new T.Color()}, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // no floating castle: we are inside it
   W.update = (x, hidden, near = 1, coarse = 0, behind = 0) => { for (const c of chunks) c.g.visible = Math.abs(c.x - x) < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r); for (const m of marks) m.g.visible = Math.abs(m.x - x) < 90; };
+  grass?.plant(W, scene, groundAt, treeZ, shells);
   return W;
 }

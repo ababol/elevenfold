@@ -1,0 +1,2 @@
+a Dry golden grass — Open fans of straw, copper at dusk and plum with silver tips at night. The chest clearing leaves a short patch of bare paving.
+c Blue sage and yucca — Wine-red plumes frame tall cream candles and silver-blue sage. The low sage repeats a little on the bank.

@@ -10,6 +10,11 @@ import {olympus,hills,MILLS} from './olympus.js';
 import {clouds} from './land-cloud.js';
 import {banks} from './land-bank.js';
 
+// Keep the level's normal monster loader and leave phone visits alone.
+const trial=PHONE?null:new URLSearchParams(location.search).get('grass');
+const field=/^[abc]$/.test(trial)?await import('./grass.js'):null;
+if(field)await field.load(trial);
+
 // The painted stream of stars in the water.
 let starlight=null;
 export async function loadStars() {
@@ -157,6 +162,7 @@ export function makeWorld(scene,sky) {
   W.thick=W.graze=()=>{};
   W.motes={material:{uniforms:{high:{value:720}}}};
   W.grass={geometry:{}};
+  field?.plant(W,scene);
   W.water={material:{uniforms:Object.fromEntries(['deep','shallow','glint','fogColor'].map(k=>[k,{value:new T.Color()}]))},getRenderTarget:()=>target};
   const target={setSize(){}};
   W.farMats=[];W.far=new T.Group();W.marks=[];

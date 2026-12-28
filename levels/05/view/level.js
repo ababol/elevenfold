@@ -145,6 +145,7 @@ export function createLevel(o) {
   const portals = crowd(() => rift(o), 2);
   const wake = () => { const g = kraken(); g.glow = halo('#4dffa0', 5); g.root.add(g.glow); scene.add(g.root); if (wildReady()) { g.wild = makeWild(W.canal); prepareChange(g); scene.add(g.wild.root); renderer.compileAsync(g.wild.root, camera, scene).catch(() => {}); } return g; };
   return {
+    late: W.tracks && (dt => W.tracks(dt, o.actors)),
     staged() {
       direction.copy(sky3.u.sunD.value).transformDirection(camera.matrixWorldInverse);
       const visible = direction.z < -.2;

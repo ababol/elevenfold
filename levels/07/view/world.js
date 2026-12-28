@@ -3,12 +3,16 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, Y, S, rnd, clamp01, smooth} from './kit.js';
-import {shared, solid, FINE} from './mat.js';
+import {shared, solid, FINE, PHONE} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
+
+const grass = !PHONE && /^[abc]$/.test(new URLSearchParams(location.search).get("grass"))
+  ? await import("./grass.js") : null;
+if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 338, water: -0.72, cast: 4.9, twin: 0, twinFrom: 1e5, twinTo: 1e5};
@@ -217,6 +221,7 @@ export function makeWorld(scene, sky) {
   const sizeOf = i => 0.9 + rnd(i, 61) * 0.22, treeZ = (x, r) => (x > ARENA ? -6.2 : -3.3) - r * 2.6;
   let grown = {}, stood = [0, 1e4]; W.trees = (list, hidden) => { grown = {}; list.forEach((o, i) => { const k = kindOf(o) + (o.cut ? '-stump' : ''), inn = hidden(o.x), r = rnd(i, 60); if (o.cut && inn) return; D.position.set(X(o.x), 0, inn ? -12.6 - r * 3 : treeZ(o.x, r)); D.position.y = groundAt(D.position.x, D.position.z) - 0.08; D.rotation.set(0, r * 6.28, 0); D.scale.setScalar(sizeOf(i)); D.updateMatrix(); (grown[k] ||= []).push([D.position.x, D.matrix.clone()]); }); W.stand(); };
   W.stand = (x = stood[0], r = stood[1]) => { stood = [x, r]; for (const k in road) { let n = 0; for (const [at, matrix] of grown[k] || []) if (Math.abs(at - x) < r) { for (const m of road[k].children) m.setMatrixAt(n, matrix); n++; } for (const m of road[k].children) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } } }; // only the trees in the picture
+  grass?.plant(W, scene, groundAt, treeZ, xs, zs);
   // A cut tree tips over the edge of its stump and slides off it at the end (numbers from Astra), lies there and sinks.
   const falling = [], EDGE = [0.31, 0.68, 0.49]; W.fell = (o, i, side) => { const k = kindOf(o) + '-top', g = new T.Group(), m = still(k), r = rnd(i, 60), z = treeZ(o.x, r), s = sizeOf(i); m.rotation.y = r * 6.28; g.add(m); g.position.set(X(o.x), groundAt(X(o.x), z) - 0.08 + M[k].pivot[1] * s, z); g.scale.setScalar(s); scene.add(g); falling.push({g, t: 0, side, s, x: g.position.x, y: g.position.y}); };
   W.falls = dt => { for (const f of [...falling]) { f.t += dt; const k = clamp01(f.t / 1.1), hop = f.t > 1.1 ? 0.06 * Math.exp(-(f.t - 1.1) * 5) * Math.abs(Math.sin((f.t - 1.1) * 13)) : 0; const a = 1.571 * k ** 3 - hop, L = smooth(1.22, 1.571, a); f.g.rotation.z = -f.side * a; f.g.position.x = f.x + f.side * f.s * (EDGE[0] * (1 - Math.cos(a)) + EDGE[1] * L); f.g.position.y = f.y + f.s * (EDGE[0] * Math.sin(a) - EDGE[2] * L) - Math.max(0, f.t - 2.4) * 1.5; if (f.t > 4.4) { scene.remove(f.g); falling.splice(falling.indexOf(f), 1); } } };

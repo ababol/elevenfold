@@ -13,6 +13,11 @@ import {makeSparks} from './sparks.js';
 import {createBambooFall} from '../fishing/bamboo-fall.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
+// The trial is desktop only. Keep the level's normal monster loading order.
+const grass = !PHONE && /^[abc]$/.test(new URLSearchParams(location.search).get('grass'))
+  ? await import('./grass.js') : null;
+if (grass) await grass.loadGrass();
+
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 340, water: -0.9, bank: 1.45, soil: 0.39}, EDGE = -2.0, BED = -2.6; // bank: where those who fish stand, at the front of the boats. soil: how high the farm's bed lies. EDGE: where the quay ends and the water begins, behind the boats
 export const NATURE = [];
@@ -229,6 +234,7 @@ export function makeWorld(scene, sky) {
     }
     for (const m of marks) m.g.visible = Math.abs(m.x - x) < 90;
   };
+  grass?.plant(W, scene, groundAt, treeZ, LAND);
   return W;
 }
 export const PERCH_Z = -1.62;
