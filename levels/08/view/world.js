@@ -10,8 +10,9 @@ import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 
-// Computers only. ?grass=today shows the floor without its plants.
-const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+// Keep the old seabed for comparisons.
+let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+if (PHONE && !grass?.PHONE_GRASS) grass = null;
 if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
@@ -199,7 +200,7 @@ export function makeWorld(scene, sky) {
   // Sponges and anemones in groups with calm sand between them
   const soft = sunken('soft'); soft.side = T.DoubleSide; { const base = soft.onBeforeCompile; soft.onBeforeCompile = s => { base(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{vec3 o_=instanceMatrix[3].xyz;float h_=max(0.,position.y);transformed.xz+=vec2(.10,.05)*h_*uWind*2.*(sin(uTime*.9+o_.x*.9+position.x*3.)+.5*sin(uTime*1.7+o_.z*2.+position.z*4.));}\n#endif'); }; }
   for (let cx = LAND.from; cx < LAND.to; cx += 12) {
-    const back = {}, stiff = {}, bank = {}, stones = {}, group = (o, names, n, x0, z0, wx, wz, s, k) => { for (let i = 0; i < n; i++) { const a = 2.4 * i + k, r = Math.sqrt((i + 0.4) / n), x = x0 + Math.cos(a) * r * wx, z = z0 + Math.sin(a) * r * wz; put(o, names[i % names.length], {x, z, y: groundAt(x, z) - 0.04, s: s * (1.25 - i / n * 0.6) * (0.85 + rnd(i, k) * 0.3), turn: a}); } };
+    const back = {}, stiff = {}, bank = {}, stones = {}, group = (o, names, n, x0, z0, wx, wz, s, k) => { for (let i = 0; i < n; i++) { const a = 2.4 * i + k, r = Math.sqrt((i + 0.4) / n), x = x0 + Math.cos(a) * r * wx, z = z0 + Math.sin(a) * r * wz; if (PHONE && grass?.replaces(x) && o !== stones) continue; put(o, names[i % names.length], {x, z, y: groundAt(x, z) - 0.04, s: s * (1.25 - i / n * 0.6) * (0.85 + rnd(i, k) * 0.3), turn: a}); } };
     for (let i = 0; i < 2; i++) { const k = cx * 5 + i * 13, x = cx + (i + rnd(i, cx + 60)) * 6, z = -4.4 - rnd(i, cx + 61) * 2.4; group(stiff, SPONGES, 4, x, z, 0.95, 0.6, 0.72 + rnd(i, cx + 62) * 0.35, k); group(back, ANEMONES, 8, x + 1.4 - rnd(i, cx + 63) * 2.8, z + 0.55, 1.5, 0.5, 0.75, k + 3); }
     for (let i = 0; i < 3; i++) { const k = cx * 7 + i * 17, x = cx + (i + rnd(i, cx + 85)) * 4, z = -6.4 - rnd(i, cx + 86) * 3; if (weigh('coral', x) < 0.5) continue; group(stiff, SPONGES, 5, x, z, 1.5, 0.8, 1.35 + rnd(i, cx + 87) * 0.9, k); group(back, ANEMONES, 9, x + 1.2, z + 1.5, 2, 0.6, 1.25, k + 5); }
     for (let i = 0; i < 2; i++) { const x = cx + (i + rnd(i, cx + 70)) * 6, z = i ? 1.35 : -2.5 - rnd(i, cx + 71); put(stones, 'pebbles', {x, z, y: groundAt(x, z) - 0.02, s: 0.7 + rnd(i, cx + 72) * 0.6, turn: rnd(i, cx + 73) * 6.28}); }
