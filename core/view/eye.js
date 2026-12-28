@@ -6,6 +6,7 @@ import {Look} from './ink.js';
 import {flat, LEVEL} from './flat.js';
 import {load, figure, M} from './models.js';
 import {X, Y, smooth, lerp} from './kit.js';
+import {makeWakeBeam} from './eyes/eye-a.js';
 export const EYES = {d: 'eye-d', a: 'eye-a', b: 'eye-b', c: 'eye-c'}, FIRST_EYE = new URLSearchParams(location.search).get('eye') || 'a'; /* The Lighthouse: picked by Arnaud, 2026-12-25 */ // ?eye=b behind the address starts with another one
 const CALM = {dull: 0.8, size: 0.55}; const Z = -2.7, V = new T.Vector3(), W = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
 
@@ -66,6 +67,8 @@ function ring() {
 
 /* ---------- in the level ---------- */
 export async function createEye(scene, {halo, uTime, model}) {
+  const wake = makeWakeBeam(T);
+  scene.add(wake.mesh); // present for warm.js even when the wall isn't built yet
   const get = async key => { let e = null; try { e = await astras(EYES[key]); } catch (err) { console.warn('No model for the Eye', key, err); } e ||= standIn(); e.beam = e.own?.makeBeam?.(T) || plainBeam(halo, uTime); e.fill = e.own?.makeRefill?.(T) || ring(); e.foot = new T.Group(); e.foot.add(e.fill.group); /* Astra's part moves inside its group, so the place is set on the group around it */ e.fill.colour?.(e.own?.light || '#ffc36a'); e.root.visible = e.beam.group.visible = e.fill.group.visible = false; scene.add(e.root, e.beam.group, e.foot); return e; }, made = {};
   let e = made[FIRST_EYE] = await get(FIRST_EYE); const charge = halo('#ffd27a', 1), mast = new T.Group(); scene.add(charge, mast); const tint = () => { if (e.own?.light) charge.material.color.set(e.own.light); }; tint();
   const wood = new T.MeshStandardMaterial({color: '#7a5a3c', roughness: 0.9}), pole = (r, h, x, z, tilt = 0) => { const m = new T.Mesh(new T.CylinderGeometry(r * 0.85, r, h, 9), wood); m.position.set(x, h / 2, z); m.rotation.z = tilt; m.castShadow = m.receiveShadow = true; mast.add(m); }; // on a palisade: a stand of its own
@@ -73,11 +76,38 @@ export async function createEye(scene, {halo, uTime, model}) {
   let ready = 9, resting = false, late = false, yaw = 0, pitch = 0, high = 5, strength = 0, fresh = true; const from = new T.Vector3(), to = new T.Vector3();
   return {get root() { return e.root; }, get figure() { return e.root.visible ? e.figure : null; }, light: () => e.own?.light || '#ffc36a', async use(key) { const n = made[key] ||= await get(key); if (n === e) return; e.root.visible = e.beam.group.visible = e.fill.group.visible = false; e = n; tint(); fresh = true; }, top: () => high + 3.5, 
     show(o, wallTop, stage, visible, now, dt, snap) {
+      wake.mesh.visible = false;
       const on = visible && !!wallTop; e.root.visible = on; mast.visible = on && (stage < 1 || !!EYE.mast); if (!on) { e.beam.group.visible = charge.visible = e.fill.group.visible = false; resting = false; ready = 9; fresh = true; return; }
       const goal = stage < 1 ? 4.98 : EYE.mast ? Math.max(EYE.mast > 1 ? EYE.mast : 5.5, wallTop) : wallTop, quick = snap || fresh ? 1 : 1 - Math.exp(-dt * 6); fresh = false; high += (goal - high) * quick; mast.position.set(X(o.x), 0, Z); mast.scale.y = high / 4.98; e.root.position.set(X(o.x), high, Z);
       // It looks at what the rules give it; when nothing is there, a little towards the viewer, so that you see it is an eye.
       const busy = o.mode === 'charge' || o.mode === 'fire', tx = X(o.look[0]) - X(o.x), ty = Y(o.look[1]) - high - 1.4, tz = (busy ? 0 : 7) - Z, wide = Math.hypot(tx, tz), sway = o.mode === 'idle' ? Math.sin(now * 0.5) * 0.12 : 0, low = o.mode === 'asleep' || o.mode === 'spent' ? -0.25 : 0;
-      const y1 = -Math.atan2(tz, tx) + sway, p1 = Math.atan2(ty, wide) + low, k = snap ? 1 : 1 - Math.exp(-dt * (busy ? 14 : 4)); yaw += (y1 - yaw) * k; pitch += (p1 - pitch) * k; e.J.turn.rotation.y = yaw; e.J.look.rotation.z = pitch;
+      const y1 = -Math.atan2(tz, tx) + sway, p1 = Math.atan2(ty, wide) + low;
+      // On contact four, stepOrb clears on/at and changes fire to spent, then
+      // asleep one step later. look still holds the exact last hit, including z.
+      const firing = o.on === 'boss' && o.mode === 'fire';
+      const tail = (o.mode === 'spent' || o.mode === 'asleep') && o.look.length === 3 && boss.woke >= 0 && boss.woke < 0.9;
+      if (firing || tail) {
+        const hit = firing ? o.at : o.look;
+        if (hit) to.set(X(hit[0]), Y(hit[1]), hit[2] ?? 1.2);
+        const release = tail ? smooth(0.32, 0.9, boss.woke) : 0;
+        const depth = hit ? (hit[2] ?? 1.2) - Z : -Z;
+        yaw = lerp(-Math.atan2(depth, tx), y1, release);
+        pitch = lerp(Math.atan2(ty, Math.hypot(tx, depth)), p1, release);
+        e.J.turn.rotation.y = yaw; e.J.look.rotation.z = pitch;
+        strength = 0; resting = late = false; ready = 9;
+        e.beam.group.visible = e.fill.group.visible = false;
+        wake.time(firing ? o.t : EYE.wake, boss.lit, tail ? boss.woke : -1);
+        if (e.own?.poseWake) e.own.poseWake(e.J, wake, e.rest);
+        else e.pose(firing ? 'fire' : 'asleep', o.t, {strength: +firing, seed: 1});
+        e.quiet?.(1 - release, -1, smooth(0.9, 1.7, clock.light));
+        e.root.updateMatrixWorld(true); e.J.beam.getWorldPosition(from);
+        // The very first fire step has no target yet. Keep the lamp lit.
+        charge.visible = !hit;
+        if (hit) wake.draw(from, to);
+        else { charge.position.copy(from); charge.scale.setScalar(2.8); }
+        return;
+      }
+      const k = snap ? 1 : 1 - Math.exp(-dt * (busy ? 14 : 4)); yaw += (y1 - yaw) * k; pitch += (p1 - pitch) * k; e.J.turn.rotation.y = yaw; e.J.look.rotation.z = pitch;
       const clip = o.mode === 'spent' && o.t > 1 && e.own?.clips['spent-loop'] ? 'spent-loop' : o.mode; late = o.mode === 'idle' && (late || resting && !!e.refill); e.pose(clip, clip === 'spent-loop' ? o.t - 1 : late ? Math.max(0, o.t - READY) : o.t, {strength, seed: 1}); // after Astra's opening its idle begins from the start
       // The wall breaks while it recharges: over 0.15 s from that pose into the dark one, no jump.
       if (e.refill && o.mode === 'dark' && o.t < 0.15) { if (resting) e.kept = e.last; if (e.kept) { const b = o.t / 0.15; for (const n in e.kept) { const j = e.J[n], w = e.kept[n]; j.position.lerpVectors(w.p, j.position, b); j.quaternion.slerpQuaternions(w.q, j.quaternion.clone(), b); j.scale.lerpVectors(w.s, j.scale, b); } } } else e.kept = null;
