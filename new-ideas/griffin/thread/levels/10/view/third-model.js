@@ -44,15 +44,18 @@ function workshop(list) {
 
 export function loom() {
   const list = [['base',null,0,0,0],['belly','base',0,2.38,0],['wrap','belly',0,0,0],
+    ['inner','belly',0,0,0],['outer','belly',0,0,0],['slip','belly',0,0,0],
     ['tail','belly',1.64,.18,0],['end','tail',1.76,.46,0],
     ['neck','belly',-1,.38,0],['collar','neck',0,0,0],['head','neck',-1.11,1.55,0],['jaw','head',-.63,-.19,0]];
   for (const s of sides) {
-    list.push(['wing'+s,'belly',-.65,.49,1.03*s],['fan'+s,'wing'+s,0,0,0],
+    list.push(['wing'+s,'belly',-.65,.49,1.03*s],['fan'+s,'wing'+s,0,0,0],['strings'+s,'fan'+s,0,0,0],
       ['ear'+s,'head',.14,.42,.31*s],['eye'+s,'head',-.41,.09,.75*s]);
     for (const a of sides) list.push(['leg'+s+a,'base',a*1.22,2.34,s*.69],['foot'+s+a,'base',a*1.36,.27,s*.69]);
   }
   const {bead, cord, quill, finish} = workshop(list);
-  bead('belly', '#ffd6a9',0,0,0,1.94,1.34,1.14,0,12);
+  bead('belly', white,0,0,0,1.94,1.34,1.14,0,12);
+  for(const s of sides) for(let i=0;i<4;i++)
+    quill('belly', white, [-.88+i*.51,-.14,.69*s],[.25+i*.51,-1.42+.18*i,.71*s],.45,.31,cream);
   bead('wrap',wine,0,0,0,2.08,1.46,1.23,0,12);
   // Great-circle windings on a spindle. Turn whole families to cross the grain.
   for (const [angle, offset, c, r] of [
@@ -64,11 +67,13 @@ export function loom() {
       const t = tau*i/16, v = h*sin(t);
       points.push([2.07*(offset*cos(angle)-v*sin(angle)),1.44*(v*cos(angle)+offset*sin(angle)),1.22*h*cos(t)]);
     }
-    cord('wrap',c,r,points,16,true);
+    const layer = angle<0 || offset===-.29 ? 'outer' : offset===.54 ? 'slip' : 'inner';
+    cord(layer,c,r,points,16,true);
   }
   cord('tail',wine,.18,[[0,0,0],[.85,-.06,0],[1.76,.46,0]],8);
   cord('tail',gold,.067,[[0,.12,.1],[.85,.06,.1],[1.76,.58,.1]],8);
   quill('tail',silk,[.75,-.08,0],[1.94,.56,0],.26,.24,gold);
+  bead('end',gold,-.05,-.02,0,.156,.162,.174);
   bead('neck',cream,-.36,.64,0,1.04,1.33,.99,.47,10);
   for (let i=0;i<4;i++) {
     const pts = [];
@@ -82,7 +87,7 @@ export function loom() {
     cord(j,cream,.13,[point(0,0),point(1.4,.4),point(3,1.64),point(3.92,4.18)],12);
     for (let i=0;i<6;i++) {
       const x=.45+.55*i, y=[2.22,2.99,3.42,3.63,3.84,4][i], low=[.1,.24,.46,.78,1.26,1.9][i];
-      cord(j,[silk,lemon,cream,silk,lemon,cream][i],.091,[point(x,low),point(x,y)],1);
+      cord(i%2 ? 'strings'+s : j,[silk,lemon,cream,silk,lemon,cream][i],.091,[point(x,low),point(x,y)],1);
       quill(j,cream,point(x-.36,y-.7),point(x+.98,y+1.12-i*.105),.39,.18,i%2?gold:'#f39248');
       quill(j,white,point(x-.24,y-.57),point(x+.81,y+.86-i*.1),.19,.25,cream);
       quill(j,silk,point(x-.3,y-.64),point(x+.44,y+.31),.2,.27,wine);
@@ -136,18 +141,18 @@ export function loom() {
 export function knot() {
   const {cord,quill,bead,finish} = workshop([['base',null,0,0,0],['tie','base',0,0,0],
     ['fringe','tie',.48,-.25,0],['pin','base',0,-.69,0]]);
-  const red = new T.Color(4.1,.009,.042);
-  // One trefoil, with a gold selvedge peeking out from behind the red.
+  const turquoise = new T.Color(.003,1.87,1.28);
+  // One trefoil, with a gold selvedge peeking out from behind the silk.
   const path=[];
   for(let i=0;i<48;i++){
     const t=tau*i/48;
     path.push([.251*(sin(t)+2*sin(2*t)),.251*(cos(t)-2*cos(2*t))+.09,.226*sin(3*t)]);
   }
   cord('tie',lemon,.217,path.map(([x,y,z])=>[x,y,z-.087]),48,true,8);
-  cord('tie',red,.18,path,48,true,8);
-  cord('tie','#ff9965',.036,path.map(([x,y,z])=>[x,y+.095,z+.146]),48,true,4);
-  bead('fringe',gold,.09,-.02,0,.23,.27,.25,-.6);
-  for(let i=-2;i<=2;i++) quill('fringe',red,[.14,-.02,0],[1.11-Math.abs(i)*.07,-.32+.17*i,.1],.154,.18,rose);
+  cord('tie',turquoise,.18,path,48,true,8);
+  cord('tie','#b0fff4',.036,path.map(([x,y,z])=>[x,y+.095,z+.146]),48,true,4);
+  bead('fringe',gold,.09,-.02,0,.265,.30,.28,-.6);
+  for(let i=-2;i<=2;i++) quill('fringe',turquoise,[.14,-.02,0],[1.11-Math.abs(i)*.07,-.32+.17*i,.1],.154,.18,'#05dfc6');
   cord('pin',plum,.077,[[0,0,0],[0,2.68,0]],1);
   cord('pin',white,.047,[[0,0,.044],[0,2.68,.044]],1);
   for(const s of sides) {
@@ -155,4 +160,44 @@ export function knot() {
     quill('pin',silk,[0,2.21,.045],[.29*s,2.92,.045],.11,.09);
   }
   return finish('thread-knot');
+}
+
+// Inside the final winding. A forward-set face keeps both brows readable on
+// the turn. The two little wings hinge at the shoulder and cross at the tips.
+export function hatchling() {
+  const list=[['base',null,0,0,0],['puff','base',0,.73,0],
+    ['face','puff',-.07,.77,0],['chin','face',-.52,-.09,0]];
+  for(const s of sides) list.push(['stub'+s,'puff',-.12,.17,s*.44],
+    ['brow'+s,'face',-.54,.16,s*.24],['pupil'+s,'face',-.525,.04,s*.285],
+    ['toe'+s,'base',-.03,.105,s*.21]);
+  const {bead,quill,finish}=workshop(list);
+  const apricot='#ffbd78', ink='#2b092a';
+  bead('puff',apricot,0,0,0,.54,.60,.53,0,12);
+  bead('puff',cream,-.17,-.015,0,.436,.525,.46,0,12);
+  bead('face',cream,0,0,0,.637,.59,.65,0,12);
+  quill('face',gold,[.05,.32,0],[.45,.81,.05],.14,.14,apricot);
+  quill('face',white,[-.11,.38,0],[.16,.85,0],.15,.12,cream);
+  for(const s of sides) {
+    quill('face',white,[-.22,-.13,s*.38],[.55,.09,s*.61],.24,.19,cream);
+    quill('face',cream,[-.19,-.09,s*.4],[.44,-.42,s*.6],.2,.16,apricot);
+    const eye='pupil'+s;
+    bead(eye,ink,0,0,0,.161,.255,.226);
+    bead(eye,white,-.044,.004,s*.019,.144,.217,.186);
+    bead(eye,ink,-.113,-.012,s*.042,.105,.164,.125);
+    bead(eye,white,-.205,.052,s*.062,.042,.053,.048);
+    const brow='brow'+s;
+    quill(brow,plum,[-.23,-.032,-s*.21],[.53,.39,s*.52],.136,.122,wine);
+    quill(brow,ink,[-.22,-.056,-s*.21],[.45,.24,s*.56],.09,.12,plum);
+    const wing='stub'+s;
+    bead(wing,gold,-.03,-.21,0,.153,.34,.134,-.16);
+    for(let i=-1;i<=1;i++) quill(wing,white,[0,.02,0],[-.12+i*.24,-.69+.07*Math.abs(i),s*.09],.148,.142,cream);
+    bead('toe'+s,gold,0,0,0,.23,.106,.145);
+    for(let i=-1;i<=1;i++) quill('toe'+s,lemon,[0,.028,0],[-.33,-.076,i*.17],.073,.089,gold);
+  }
+  bead('face',ink,-.61,-.135,0,.136,.185,.179);
+  bead('chin',wine,-.14,.005,0,.157,.082,.135);
+  bead('chin','#ff7759',-.2,.048,0,.083,.061,.092);
+  quill('face',gold,[-.48,-.048,0],[-1,-.095,0],.142,.21,'#ff912a');
+  quill('chin','#ec7223',[0,0,0],[-.43,-.035,0],.112,.152,gold);
+  return finish('thread-chick');
 }

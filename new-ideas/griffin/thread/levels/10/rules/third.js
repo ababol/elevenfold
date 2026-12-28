@@ -1,11 +1,11 @@
 // Proposals for the griffin's last part (Arnaud, 2026-12-28: "i dont understand last phwase of griffin there is liek invisible wall"; "come back to me with a couple of variants"). THIRD.kind = '' keeps the shadow play of rules/griffin.js.
 // No silk sheet, no holes, no beak to aim at, and no arrow stops in the air: only the thing to hit takes arrows, all others fly on.
 //   lamps   Under the Lamps: the hall is dark, only its eyes shine. It pounces at the red spot. Four great lamps hang over the road: let it land under one and shoot that lamp. The light falls on it and burns the shadow: a hit. A lamp burns out after it has hurt it.
-//   thread  The Loose Thread: it is wound of one long silk thread, and the end with a big red knot trails behind it. When it has landed, shoot the knot: the arrow pins it to the road. Its own next leap unravels it: a hit, and it is smaller. The third time nothing is left but a little bird.
+//   thread  The Loose Thread: it is wound of one long silk thread, and the end with a big turquoise knot trails behind it. When it has landed, shoot the knot: the arrow pins it to the road. Its own next leap unravels it: a hit, and it is smaller. The third time nothing is left but a little bird.
 // Every strike is one single hit with its own warning. LEVEL.hits[2] hits win the fight.
 // The view reads: boss.mode ('t-...'), boss.t, boss.long, boss.x, boss.y (its feet), boss.face, boss.hits, boss.aim (where it lands), and what each fight says below. thirdZones(): the red places. target3(): what an arrow must hit right now, or null.
 // Modes: 't-begin' (the hall changes), 't-lurk' (it moves to its next leap), 't-warn' (the red spot follows her, then stands still), 't-leap', 't-land' (it is stuck where it landed: your turn), 't-hurt', 't-last' (the last hit, then bossFalls()).
-const THIRD = {kind: globalThis.THIRD_KIND || '', begin: 2.6, lurk: [1.3, 1.1, 0.9], warn: [1.3, 1.15, 1], leap: 0.42, land: 2.6, hurt: 1.5, last: 1.8, threadLast: 2.25, half: 46};
+const THIRD = {kind: globalThis.THIRD_KIND || '', begin: 2.6, lurk: [1.3, 1.1, 0.9], warn: [1.3, 1.15, 1], leap: 0.42, land: 2.6, hurt: 1.5, last: 1.8, threadLast: 3.4, half: 46};
 const inThird = (b = boss) => !!THIRD.kind && b.phase === 3 && b.mode !== 'roam' && b.mode !== 'fallen';
 const go3 = (mode, t) => { const b = boss; b.mode = 't-' + mode; b.t = b.long = t; b.start = {x: b.x, y: b.y}; };
 const spot3 = x => clamp(x, ARENA + 60, WORLD.max - 60);

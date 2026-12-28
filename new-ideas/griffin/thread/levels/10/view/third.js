@@ -1,6 +1,6 @@
 import {X, Y} from './kit.js';
 import {griffin, poseGriffin} from './boss.js';
-import {loom, knot} from './third-model.js';
+import {loom, knot, hatchling} from './third-model.js';
 import {threadMotion} from './third-motion.js';
 
 // The old skin has luminous eyes and a light inside the beak. Give just
@@ -23,18 +23,19 @@ function paperSkin() {
 }
 
 export function makeThird({scene, shown}) {
-  let bird, toy, shell, move;
+  let bird, toy, chick, shell, move;
   const idle = {mode:'idle', phase:2, beak:56, guard:false, t:1, flash:0};
   return {
     async load() {
       bird = loom();
       toy = knot();
+      chick = hatchling();
       shell = paperSkin();
-      scene.add(bird.root, toy.root, shell.root);
-      bird.root.visible = toy.root.visible = shell.root.visible = false;
-      move = threadMotion(scene,bird,toy,shell);
+      scene.add(bird.root, toy.root, chick.root, shell.root);
+      bird.root.visible = toy.root.visible = chick.root.visible = shell.root.visible = false;
+      move = threadMotion(scene,bird,toy,shell,chick);
     },
-    lit(one) { one(shell,4,8); one(bird,3,7); one(toy,.7,2); },
+    lit(one) { one(shell,4,8); one(bird,3,7); one(toy,.7,2); one(chick,1,2.3); },
     update(dt,now) {
       if (!move) return false;
       const b = boss, active = inThird(), g = shown();
