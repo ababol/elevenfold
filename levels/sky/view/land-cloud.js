@@ -126,7 +126,8 @@ export function clouds(sky) {
     varying vec3 world,params;
     varying vec2 p;
     void main(){
-      if(params.x==0.){
+      float kind=floor(params.x+.5); // what comes in between the corners is not always the whole number
+      if(kind==0.){
         vec4 m=texture2D(roll,p);
         if(m.a<.32)discard;
         float shade=billowLight(m,p.y)+.11*(texture2D(fleece,p+params.z).a-.63);
@@ -140,7 +141,7 @@ export function clouds(sky) {
       vec4 m=texture2D(field,uv);
       float e=min(min(p.x,1.-p.x),min(p.y,1.-p.y));
       if(min(e,m.b+.092*(n.z-.58))<.034||m.b<.031)discard;
-      if(params.x==6.){
+      if(kind==6.){
         gl_FragColor=vec4(air*vec3(.86,.91,1.)*(.54+.33*p.y),1.);
         return;
       }
@@ -167,7 +168,7 @@ export function clouds(sky) {
       rose+=vec3(.39,.17,.082)*(rim+.31*lit);
       col=mix(col,mix(silver,rose,red),night);
       col+=vec3(.147,.12,.129)*fringe*top*(1.-.56*night);
-      if(params.x==2.){
+      if(kind==2.){
         vec3 blooms=texture2D(fleece,p*vec2(.94,1.47)+params.z).rgb;
         tone=clamp(.06+tone*.84+.42*(blooms.g-.5)+.4*(blooms.b-.62),0.,1.);
         vec3 petal=mix(vec3(.318,.106,.24),vec3(1.24,.491,.706),tone);
@@ -175,8 +176,8 @@ export function clouds(sky) {
         vec3 plum=mix(vec3(.088,.046,.138),vec3(.47,.185,.326),tone);
         plum+=vec3(.21,.136,.125)*(rim+.34*lit);
         col=mix(mix(petal,plum,night),col,params.y);
-      }else if(params.x==4.)col*=vec3(.16,.29,.66);
-      else if(params.x==5.)col+=vec3(1.4,.62,.19)*params.y*(.18+light);
+      }else if(kind==4.)col*=vec3(.16,.29,.66);
+      else if(kind==5.)col+=vec3(1.4,.62,.19)*params.y*(.18+light);
       col*=.94+.06*sin(world.x*.61+world.z*.32-t*.25);
       float haze=smoothstep(20.,101.,length(world-cameraPosition))*.76;
       vec3 mist=mix(air,air*.68,night);
