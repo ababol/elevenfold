@@ -132,6 +132,7 @@ export function createLevel(o) {
   const dome = () => globe3 ||= makeGlobe(scene, {shared, have, model, crowd, halo, flame});
   return {
     hour: townHour,
+    late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
