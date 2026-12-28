@@ -2,7 +2,7 @@
 const WORLD = {min: -600, max: 5680};
 // TOWER DEFENCE TEST (Arnaud, 2026-12-25): "the goal is to extend the city". One wall for the start and one in every garden: forest, flooded garden, night garden, winter garden (the one in the meadow, 1080, went on 2026-12-25: "maybe less area"). `at` in view/areas.js moves the old land to these places.
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // distances from the hall. A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town. In the gardens beyond, the garden stays to be seen
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28). LINES[1]: it stops at the second, and the land beyond stays to be seen
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3345, 3556, 4580],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 // Homes in the gardens: builders live there, so the walk to the far walls is short, and there is room for more people. They come by themselves with the wall (Arnaud, 2026-12-25: farms everywhere, but no archer house each time).

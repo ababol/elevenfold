@@ -2,7 +2,7 @@
 // The road is 5770 long and lies on moored boats (Arnaud, 2026-12-25: "shorter, removing empty area while keeping diversity"): the town, the camp under the willows with the small red bridge, the fields and the first portal below two balconies, the great bridge with a balcony of three floors, the bamboo grove round the second portal, and the deep basin of the Long Whisker.
 const WORLD = {min: -600, max: 5770};
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // like level 1, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28). LINES[1]: it stops at the second, and the land beyond stays to be seen
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3345, 3556, 4580],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2255, 'home-a']];
@@ -58,6 +58,7 @@ const LEVEL = {number: 6, hall: true, id: 'canal', name: 'Cormorant Night', boss
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4585}, // last wall -> where the catapult stands behind it
   merchant: 1425,
   tops: {gap: 3, back: 4}, // on real walls the archers stand one behind the other, over the gate
+  noWall: BASINS, // no long wall over open water
   vistas: BASINS, // nothing to cut over open water, and nothing behind the boss
   quiet: [[CAMP - 230, CAMP + 230]],
   strays: [['fantail', 'imp'], ['fantail', 'imp', 'imp', 'lantern']], heavy: ['mink', 'toad'], hunters: n => n < 3 ? [n % 2 ? 'lantern' : 'fantail'] : ['lantern', n % 4 ? 'fantail' : 'mink'],
