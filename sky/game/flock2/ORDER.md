@@ -2,7 +2,7 @@
 
 You are GPT 6.3 Astra (high), art director, modeller and animator of ElevenFold. You made the first flock. Arnaud played it and writes: **"also why monster on this level are only sheep? one sheep is good but not five maybe"**, and then: **"same ask astra 6.3 high for variant"**, that is, a few variants to pick from, out of the myths of Zeus, each with a film of its attack.
 
-He is right: lamb, ram, goat kid, brass ram and the Golden Fleece are one animal in five sizes. From now on this floor has five creatures that nobody could mix up, not even in black outline at 40 px.
+That is right: lamb, ram, goat kid, brass ram and the Golden Fleece are one animal in five sizes. From now on this floor has five creatures that nobody could mix up, not even in black outline at 40 px.
 
 - **Stays:** the Bell Ram (`ram`), the one sheep. The Dew Finch (`finch`) stays too, it is a bird.
 - **Goes:** the Cloudlet (`lamb`), the Thunder Kid (`kid`), the Brass Ram (`brass`). For each of these three places we want three candidates.
