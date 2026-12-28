@@ -1,10 +1,10 @@
 diff --git a/core/elf/boss-hints.js b/core/elf/boss-hints.js
-index b45e9ca..ffcaf21 100644
+index 6c7d918..e487561 100644
 --- a/core/elf/boss-hints.js
 +++ b/core/elf/boss-hints.js
 @@ -22,8 +22,9 @@
      9: [{parts: [1, 2], say: 'Jump and shoot over the magnet, then hit its heart', touch: 'Stand on the other side of the bright magnet', at: () => (b().jam ? b() : b().magnet || b()).x, high: 1.2, up: 3.4}, {parts: [3], say: 'Jump and shoot over the magnet below it, then its heart', touch: 'Stand beside the bright magnet below it', at: () => (b().jam ? b() : b().magnet || b()).x, high: 1.2, up: 3.4}],
-     10: [{parts: [1, 2], say: 'Shoot a hole in the silk, then its beak through it', touch: 'Step back until the silk hangs between you', at: () => beakX(b()), get high() { return up(beakY(b())); }, beside: 6}, {parts: [3], say: 'Shoot its beak twice. The first arrow tears the silk', touch: 'Stay in front of its beak, a few steps away', at: () => beakX(b()), get high() { return up(beakY(b())); }, up: 1, beside: 6}],
+     10: [{parts: [1, 2], say: 'Cut the silk. When it bows its head, shoot its beak', touch: 'Step back until the silk hangs between you', at: () => beakX(b()), get high() { return up(beakY(b())); }, beside: 6}, {parts: [3], say: 'When it bows and its beak glows, shoot it', touch: 'Stay in front of its beak, a few steps away', at: () => beakX(b()), get high() { return up(beakY(b())); }, up: 1, beside: 6}],
      11: [{parts: [1], say: 'Shoot her red arrow in the air, then her golden mask', touch: 'Keep away from her and let her red arrow come', at: () => maskAt().x, high: 6.5, up: 1.2, beside: 6}, {parts: [2], say: 'Break the glowing antler in the air. Climb to the mask', touch: 'Stay far away until it bows its head', at: () => maskAt().x, high: 8.5, up: 1, beside: 8}, {parts: [3], say: 'Shoot the red tip of the tree, then her mask', touch: 'Stay far away and let the tree fly at you', at: () => maskAt().x, high: 5, beside: 7}],
 -    sky: [{parts: [1], say: 'When his hand lies down, jump beside it. A cloud lifts it', touch: 'When his hand lies down, jump beside it', at: () => b().hand.x, high: 3, up: 1.4, beside: 4}, {parts: [2], say: 'Jump before his ball comes. The cloud rolls it back', touch: 'Jump before his ball comes. A cloud sends it back', at: () => (b().ball || b()).x - (b().ball ? 0 : 160), high: 3, beside: 5},
 -      {parts: [3], say: 'After his laugh, jump. From the cloud, shoot his sun', touch: 'After his laugh, jump twice before him', at: () => sunAt().x, high: 8, up: 1, beside: 6}],
@@ -1363,10 +1363,10 @@ index ed71a10..5d584ae 100644
 -FIGHTS = [['all parts, as a player with hearts', slow => fight('boss1', false, slow)], ['all parts, can not die', slow => fight('boss1', true, slow)], ['part 2 on', slow => fight('boss2', true, slow)], ['part 3', slow => fight('boss3', true, slow)]];
 +FIGHTS = [['all parts with hearts', slow => fight('boss1', false, slow)], ['all parts', slow => fight('boss1', true, slow)], ['part 2 on', slow => fight('boss2', true, slow)], ['part 3', slow => fight('boss3', true, slow)]];
 diff --git a/tests/casual.js b/tests/casual.js
-index 8ed202e..a8d1c98 100644
+index c9d4d80..50989c4 100644
 --- a/tests/casual.js
 +++ b/tests/casual.js
-@@ -22,7 +22,7 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
+@@ -24,7 +24,7 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
      10: [near(220), near(220), near(180)],
      11: [near(320), near(320), near(320)],
      12: [near(130), near(130), near(180)],
