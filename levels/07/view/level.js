@@ -129,6 +129,7 @@ export function createLevel(o) {
   }, 2);
   const waves3 = crowd(crest, 10), wavesUp = upper(crest, 6), rocksUp = upper(rock, 8), ringsUp = upper(ring, 8), arrowsUp = upper(flight, 24); crowd(flight, 1); // never shown: only so that view/warm.js prepares it before the fight
   return {
+    late: W.tracks && (dt => W.tracks(dt, o.actors)),
     boss(dt) {
       phases.show(boss, dt, now, camera.position, clock.light > 1 ? 1 : 0); if (!golem?.root.visible || !boss.act) phases.hide();
       const b = boss, near = seen(b.x, 75) && !(b.mode === 'fallen' && fallProgress(b) >= .867); if (golem) golem.root.visible = golem.glow.visible = near;
