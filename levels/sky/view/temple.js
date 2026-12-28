@@ -1,3 +1,4 @@
+// The town hall: a temple whose hearth burns for Zeus (picked by Arnaud, 28 December 2026, among four designs by Astra). Four stages, one flame.
 import {loadGlb} from './glb.js';
 import * as T from 'three';
 
@@ -31,7 +32,7 @@ function hearth() {
 export function load() {
   const files = {};
   for (let i = 0; i < 4; i++) files['hall-' + i] = {
-    url: 'hills/hall-a-' + i + '.glb', joints: false,
+    url: 'hills/temple-' + i + '.glb', joints: false,
     kinds: {sunlight: 'lamp', starshine: 'lamp', hearth: 'window', lightning: 'lamp', 'amber niche': 'plaster'}
   };
   return loadGlb(files);
