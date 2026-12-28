@@ -12,8 +12,8 @@ import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
 // ?grass=today keeps the original scrub.
 const field = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
-const grass = PHONE && !field?.PHONE_GRASS ? null : field;
-if (grass) await grass.loadGrass();
+let grass = PHONE && !field?.PHONE_GRASS ? null : field;
+if (grass && !await grass.loadGrass()) grass = null; // the painting is lost: the floor without its plants
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 338, water: -0.72, cast: 4.9, twin: 0, twinFrom: 1e5, twinTo: 1e5};

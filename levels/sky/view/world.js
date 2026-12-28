@@ -13,7 +13,7 @@ import {banks} from './land-bank.js';
 // ?grass=today keeps the original flowers and skips the painting.
 let grass=new URLSearchParams(location.search).get('grass')==='today'?null:await import('./grass.js');
 if(PHONE&&!grass?.PHONE_GRASS)grass=null;
-if(grass)await grass.loadGrass();
+if(grass&&!await grass.loadGrass())grass=null; // the painting is lost: the hills without their tall flowers
 
 // The painted stream of stars in the water.
 let starlight=null;

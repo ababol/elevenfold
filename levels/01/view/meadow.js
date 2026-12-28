@@ -1,6 +1,6 @@
 // Glasshouse gardens. Fixed roots, shared light and the spring grid from the plain.
 import * as T from 'three';
-import {shared, PHONE, poolsGLSL} from './mat.js';
+import {shared, PHONE, poolsGLSL, painting} from './mat.js';
 import {GLOWS, gateLight} from './areas.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
@@ -26,9 +26,11 @@ function margin(x){
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadMeadow(){
-  atlas=await new T.TextureLoader().loadAsync('tex/meadow.webp');
+  atlas=await painting('tex/meadow.webp');
+  if(!atlas)return false;
   if(PHONE)atlas=phoneAtlas(atlas.image);
   atlas.colorSpace=T.SRGBColorSpace;
+  return true;
 }
 
 // Flower colour and height follow different drifts.

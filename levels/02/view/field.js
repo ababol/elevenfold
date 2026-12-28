@@ -2,7 +2,7 @@
 // loadField() loads the offline paintings. plant() supplies the world's grass hooks.
 // Call W.tracks after positioning actors, W.day after setting the hour.
 import * as T from 'three';
-import {shared, PHONE} from './mat.js';
+import {shared, PHONE, painting} from './mat.js';
 import {bladeSheet,bunch} from './blades.js';
 import {rnd} from './kit.js';
 
@@ -22,8 +22,7 @@ const boundary=insideGL(crossing);
 let ears, litter, woods;
 export async function loadField() {
   if (today) return;
-  const loader = new T.TextureLoader();
-  [ears, litter, woods] = await Promise.all(['ears','straw','woods'].map(n => loader.loadAsync('plain/'+n+'.png')));
+  [ears, litter, woods] = await Promise.all(['ears','straw','woods'].map(async n => await painting('plain/'+n+'.png') || Promise.reject(Error('plain/'+n+'.png is lost'))));
   litter.wrapS = litter.wrapT = T.RepeatWrapping;
 }
 

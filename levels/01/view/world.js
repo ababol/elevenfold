@@ -10,8 +10,8 @@ import {townLight, GLOWS, AREAS, AREA_GLSL, weigh, clears, inPassage, hill, move
 
 // Loaded here, because a level exporting `first` takes over loading its monsters as well.
 const field = new URLSearchParams(location.search).get('meadow') === 'today' ? null : await import('./meadow.js');
-const meadow = PHONE && !field?.PHONE_MEADOW ? null : field;
-if (meadow) await meadow.loadMeadow();
+let meadow = PHONE && !field?.PHONE_MEADOW ? null : field;
+if (meadow && !await meadow.loadMeadow()) meadow = null; // the painting is lost: the short lawn
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 // Beyond the end of the level lies a copy of the old garden around metre 166, `twin` metres further: the title screen stands there, whatever the level gets at 166.

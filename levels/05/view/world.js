@@ -14,7 +14,7 @@ import {LOOK, weigh} from './areas.js';
 // ?grass=today keeps the old floor and skips the picture.
 let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
 if (PHONE && !grass?.PHONE_GRASS) grass = null;
-if (grass) await grass.loadGrass();
+if (grass && !await grass.loadGrass()) grass = null; // the painting is lost: the floor without its plants
 
 const rgb = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 export const LOW = -BED * S, LAND = {from: -120, to: 328, water: () => Y(sea.y), rest: LOW - 0.6}, NATURE = []; // water: where a float lies on it, rest: where it stands at the lowest
