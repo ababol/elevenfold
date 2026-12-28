@@ -3,17 +3,19 @@ import {PHONE} from './mat.js';
 import {arches} from './land-light.js';
 import {lerp, smooth, X} from './kit.js';
 import {loadBase,wheels} from './base.js';
+import {loadStars} from './world.js';
 import {update} from './hills.js';
 import {makeSky as sharedSky,SKY_GLSL} from './sky.js';
 export {BUILT} from './base.js';
 export {ledge} from './world.js';
-export const PERCH=[-2.85,-2.85], DARK=L=>.14+.43*L;
+export const PERCH=[-2.85,-2.85], DARK=L=>.03+.5*L;
 import {KEYS, MIST, OPEN} from './areas.js';
 export {openTitle} from './hill-title.js';
+export const SKY_FACE='pale*(1.-smoothstep(-.001,0.,r-mix(.027,.034,night)))'; // where the disc of sun or moon covers the sky
 export const INSIDE = true, RIFT_LIGHT = '#8fb4ff', APART = 0.55;
-export const first = loadBase, later = async () => [];
+export const first = () => Promise.all([loadBase(),loadStars()]), later = async () => [];
 let thick = {grove: 0, lap: 0}; export const mood = (m, x) => { m.grove *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); thick = m; }; // the town keeps the trees away
-const CANAL = {deep: ['#86abcf', '#6c799d', '#324c77'], sky: ['#bbdcf9', '#c9badf', '#4a639c'], tint: ['#ebf0fb', '#ffdcc4', '#a4b8e8']}; // the dew by day, dusk and night
+const CANAL = {deep: ['#3454ac', '#2f2272', '#3650ac'], sky: ['#ffffff', '#ffc4d8', '#f2f0ff'], tint: ['#66b4ff', '#ff9f8e', '#5a96ff']}; // the river of starlight by day, dusk and night: its bed, a wash over the painted stream, the light of ripples
 // Follow the clock through dawn without the shared sunrise tint or the boss's held dusk.
 function landLight(L){
   if(clock.part!=='day'||clock.turn!=null)return L;

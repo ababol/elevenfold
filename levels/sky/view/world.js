@@ -6,9 +6,19 @@ import {shared,PHONE} from './mat.js';
 import {M,many} from './models.js';
 import {streams} from './land-light.js';
 import {meadow} from './land-life.js';
+import {olympus,hills,MILLS} from './olympus.js';
 import {clouds} from './land-cloud.js';
-import {banks,distance} from './land-bank.js';
+import {banks} from './land-bank.js';
 
+// The painted stream of stars in the water.
+let starlight=null;
+export async function loadStars() {
+  starlight=await new T.TextureLoader().loadAsync('water/stars.webp').catch(()=>null);
+  if(!starlight)return;
+  starlight.colorSpace=T.SRGBColorSpace;
+  starlight.wrapS=T.MirroredRepeatWrapping;
+  starlight.anisotropy=PHONE?2:8;
+}
 export const LAND={from:-138,to:340,water:-.72,cast:4.9}, NATURE=[];
 export const CANAL={from:2.38,to:22,water:-.32,bed:-1.7};
 export function groundAt(x,z) {
@@ -22,10 +32,8 @@ export function ledge(l){
   return marker;
 }
 function landscape(scene,W) {
-  const flowers=W.flowers=meadow(scene,W.cloud.uniforms.night),back=W.cloud.batch(scene,160);
-  const mills=[],trees=[];
-  for(const x of [170,184,199,213,228])
-    mills.push({x,y:1+rnd(x)*1.5,z:-11-rnd(x,2)*4,s:1.22+rnd(x,3)*.44});
+  const flowers=W.flowers=meadow(scene,W.cloud.uniforms.night),back=W.cloud.batch(scene,160),hill=hills(scene,W,30);
+  const mills=MILLS,trees=[];
   for(const x of [-15,6.6,78])
     trees.push({x,y:.38,z:-9-rnd(x,5)*4,s:1.16+.17*rnd(x,7)});
   const trunks=many('far-bough',[],0,{max:60,wide:true}),mill=many('far-mill',[],0,{max:60,wide:true}),fan=many('far-sail',[],0,{max:60,wide:true});
@@ -42,21 +50,22 @@ function landscape(scene,W) {
     for(const o of visible)add(o.fine?closeFan:fan,o.x,o.y+3.45*o.s,o.z+2.03*o.s,o.s,o.x-t*.52);
   };
   W.update=(at,inside,near,coarse,close,more=0)=>{
-    back.mesh.count=closeMill.children[0].count=mill.children[0].count=trunks.children[0].count=visible.length=0;
+    back.mesh.count=hill.mesh.count=closeMill.children[0].count=mill.children[0].count=trunks.children[0].count=visible.length=0;
     const r=(close?66:coarse>0?26:30)+more;
     for(const o of mills)if(Math.abs(o.x-at)<r-o.z*.68) {
       const {x,y,z,s}=o;
-      back.put(x,y-1.39,z+1.97*s,11*s,5.23);
-      back.put(x-1,y-.46,z+2.35*s,7.23*s,3.52);
-      back.put(x,y-.23,z+2.43*s,6.12*s,2.24*s);
-      back.put(x+1.4*s,y-.48,z+2.12*s,5.31*s,2.77);
+      // The mill stands on the crest of a hill of cloud, with a long slope towards it and a lower range in front.
+      const turn=rnd(x,6)<.5?-1:1;
+      hill.put(x-turn*4.6*s,y+1.05,z+1.9*s,15*s,0,turn);
+      hill.put(x+turn*1.1*s,y+.42,z+2.15*s,14.5*s,1,turn);
+      hill.put(x+turn*3.4*s,y-1.05,z+2.4*s,17*s,3,-turn);
       o.fine=z>(coarse===2?-12.9:coarse?-14:-19);
       add(o.fine?closeMill:mill,x,y,z,s);visible.push(o);
     }
     for(const o of trees)if(Math.abs(o.x-at)<r&&!behindTower(o.x)){
       add(trunks,o.x,o.y,o.z,o.s);crown(back,o.x,o.y,o.z,o.s,.065,0,5);
     }
-    flowers.plant(at,Math.min(r,80));W.spin(shared.uTime.value);back.done();
+    flowers.plant(at,Math.min(r,80));W.spin(shared.uTime.value);back.done();hill.done();
   };
 }
 // Leave the gap between each pair of towers open as the town grows.
@@ -86,8 +95,9 @@ function forest(scene,W) {
       }`,
     fragmentShader:`
       uniform vec3 air;
+      uniform float night,red;
       varying float h;
-      void main(){gl_FragColor=vec4(air*vec3(.87,.916,.98)*(.955-.34*smoothstep(0.,1.4,h)),1.);}
+      void main(){gl_FragColor=vec4(air*mix(1.,.34,night*(1.-red))*vec3(.87,.916,.98)*(.955-.34*smoothstep(0.,1.4,h)),1.);}
     `});
   const young=many('far-bough',[],0,{max:100,wide:true,solid:mist});
   scene.add(bough,stump,young);
@@ -147,16 +157,17 @@ export function makeWorld(scene,sky) {
     }
   }
   const W={cloud:clouds(sky)};scene.add(sky.mesh);
-  distance(scene,sky);streams(scene,W.cloud);banks(scene,W,LAND);landscape(scene,W);forest(scene,W);
+  streams(scene,W);banks(scene,W,LAND);landscape(scene,W);forest(scene,W);
   W.thick=W.graze=()=>{};
   W.motes={material:{uniforms:{high:{value:720}}}};
   W.grass={geometry:{}};
   W.water={material:{uniforms:Object.fromEntries(['deep','shallow','glint','fogColor'].map(k=>[k,{value:new T.Color()}]))},getRenderTarget:()=>target};
   const target={setSize(){}};
   W.farMats=[];W.far=new T.Group();W.marks=[];
+  olympus(scene,W);
   W.castle=new T.Group();W.castle.userData={haze:{value:new T.Color()},hazeAmount:{value:0},first:{value:0},relod(){}};
-  const canal=W.canal=createLiquid(T,{preset:'silver',x:(LAND.from+LAND.to)/2,length:LAND.to-LAND.from,farZ:CANAL.from,nearZ:CANAL.to,y:CANAL.water,own:false,most:[960,640]});
-  canal.uniforms.style.value.set(1.03,.42,.5,0);canal.mesh.renderOrder=1;canal.mesh.layers.set(1);scene.add(canal.mesh);
+  const canal=W.canal=createLiquid(T,{preset:'stars',x:(LAND.from+LAND.to)/2,length:LAND.to-LAND.from,farZ:CANAL.from,nearZ:CANAL.to,y:CANAL.water,own:false,most:[960,640]});
+  canal.uniforms.starlight.value=starlight;canal.uniforms.style.value.set(.62,.42,.5,-1);canal.mesh.renderOrder=1;canal.mesh.layers.set(1);scene.add(canal.mesh);
   W.wet=dt=>canal.update(dt);
   return W;
 }
