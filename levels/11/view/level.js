@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {X, Y, clamp01, lerp, smooth, rnd} from './kit.js';
-import {shared, PHONE} from './mat.js';
+import {shared, PHONE, FINE} from './mat.js';
 import {M, have, still as model, figure} from './models.js';
 import {prepare} from './flat.js';
 import {arrow} from './arrow.js';
@@ -260,6 +260,25 @@ const TONE = {rock: [0.66, 0.58, 0.52], wood: [0.62, 0.44, 0.30]}, tone = (names
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, still, crowd, halo, seen, quality3, sky3, mixed, actors, beamMat} = o, dens = crowd(() => den(halo, beamMat), 2); tone(['rock-a', 'rock-b', 'rock-c', 'cliff-a', 'rubble'], 'rock', 0.12); tone(['well', 'bench', 'fence', 'planter-a', 'planter-b', 'signpost'], 'wood', 0.25);
+  // The posts sit half a metre to the left of the glass. The gate
+  // lanterns are built into the wagons and have no street light of their own.
+  const posts = [], openings = [];
+  const nearest = (a, b) => Math.abs(a - focus.x) - Math.abs(b - focus.x);
+  const centres = (list, target) => {
+    list.sort(nearest);
+    target.set(list[0] ?? 1e4, list[1] ?? 1e4, list[2] ?? 1e4, list[3] ?? 1e4);
+  };
+  if (FINE) shared.uHuntLights = {value: new T.Vector4().setScalar(1e4)};
+  function lightPools() {
+    posts.length = openings.length = 0;
+    for (const x of TOWN.lamps) if (inTown(x) && !o.lampOff(x)) posts.push(X(x) + .53);
+    for (const w of town.walls) if (w.hp > 0) openings.push(X(w.x) + .53);
+    for (const [x] of TOWN.homes) if (inTown(x)) openings.push(X(x) + .86);
+    for (const c of town.cottages) openings.push(X(c.x) + .8);
+    openings.push(X(20));
+    centres(posts, shared.uPools.value);
+    centres(openings, shared.uHuntLights.value);
+  }
   W.mirror = (renderer, c) => W.canal.mesh.visible && W.canal.mirror(renderer, scene, c);
   // Whatever is on the ride stays visible in front of her: for "who covers whom" her depth is pressed into the space behind the ride, as behindRoad in view.js does it. The stag and the bow are deeper.
   const behind = (out, BACK = -5.5, FRONT = 2.5) => { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BACK), k = (at(-0.3) - back) / (at(FRONT) - back); out.set(k, back * (1 - k)); };
@@ -308,7 +327,100 @@ export function createLevel(o) {
   const stars = crowd(() => { const g = new T.Group(), s = new T.Mesh(new T.PlaneGeometry(1, 1), starMat), r = new T.Mesh(new T.RingGeometry(0.9, 1, 40), ringMat.clone()), h = halo('#ffd98a', 5); g.add(s, r, h); g.userData = {s, r, h}; return g; }, 6);
   const sweep = leafWave(scene); // hidden meshes in the scene are included in the title warm-up
   const dust = crowd(() => { const g = new T.Group(), air = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 3.2, 24, 1, true, 0, Math.PI * 1.35), dustMat); air.rotation.x = Math.PI / 2; air.position.y = 0.6; g.add(air); g.userData.f = [0, 1, 2, 3, 4].map(() => { const m = model('litter'); m.scale.setScalar(1.6); g.add(m); return m; }); return g; }, 10); // the stag’s landing runs along the ride: a low roll of golden dust with leaves in it
+  // Keep the original hour, probe and sun lighting. Only the visible
+  // sky uses the gold disc, behind the depth-tested scene.
+  const skyMat = sky3.mesh.material, lastSun = new T.Vector3();
+  const day = {value: 0}, visibleSun = new T.Vector3();
+  const sunset = {value: 0}, lowSun = {value: 0}, skySide = {value: 1};
+  skyMat.uniforms.uSkySide = skySide;
+  skyMat.uniforms.uSetting = sunset;
+  skyMat.uniforms.uLowSun = lowSun;
+  skyMat.uniforms.uAutumnSun = day;
+  const huntTone = shared.uHuntTone;
+  skyMat.uniforms.uHuntTone = huntTone;
+  // Keep the gradient in the environment probe untouched. Use the same
+  // radial distance as the disc, with a smooth tail in every direction.
+  skyMat.fragmentShader = 'uniform float uAutumnSun,uSetting,uLowSun,uSkySide;uniform vec3 uHuntTone;\n' + skyMat.fragmentShader
+    // At twilight the key swaps sides below the horizon. Let its cloud
+    // relief and the moon's halo disappear with it, leaving the gradient.
+    .replace('p+sunD.xz*.16', 'p+sunD.xz*.16*uSkySide')
+    .replace('c+=uFine*(weights.z', 'c+=uSkySide*uFine*(weights.z')
+    .replace('(.2+.8*s)', '(.2+.8*s*uSkySide)')
+    .replace('float sunFace;', `
+      float sunFace;
+      float blueSky=smoothstep(.025,.31,c.b-c.r)*uAutumnSun;
+      c=mix(c,vec3(c.r+.017,c.g*.95,c.b*.91),blueSky);
+      vec3 lastLight=mix(vec3(1.58,.22,.051),vec3(.22,.047,.19),smoothstep(.012,.205,q.y));
+      c=mix(c,lastLight+.28*c,uSetting*.85);
+      vec3 dusk=vec3(.43,.98,1.10);
+      c*=mix(vec3(1.),dusk,uHuntTone.x*(1.-uHuntTone.y)*(1.-uHuntTone.z)*smoothstep(.05,.21,q.y));
+      c*=mix(vec3(1.),vec3(.024,.49,.73),uHuntTone.y*(1.-smoothstep(.42,1.15,c.b)));`)
+    .replace('smoothstep(.00109,.00123,r2)', 'smoothstep(.00076,.00085,r2)')
+    .replace('halo*=halo*halo;', `
+      halo*=halo*halo;
+      float gold=uAutumnSun/(1.+310.*r2);
+      c=mix(c,mix(vec3(1.82,1.17,.54),vec3(1.86,.236,.037),uSetting),gold);
+      halo*=1.-uAutumnSun;`)
+    .replace('daySunColor,face);','mix(daySunColor,mix(vec3(5.,4.7,4.),vec3(2.6,.80,.05),uLowSun),uAutumnSun),face);');
+  // Preserve the gold in the face through the display curve, using
+  // only its visible HDR samples. Nothing is drawn over a silhouette.
+  const finish = screen.last, prepareFinish = finish.onBeforeCompile;
+  const laneDepth = {value: 0};
+  finish.uniforms.uLaneDepth = laneDepth;
+  finish.uniforms.uAutumnSun = day;
+  finish.uniforms.uHuntTone = huntTone;
+  finish.onBeforeCompile = function(shader, renderer) {
+    prepareFinish.call(this, shader, renderer);
+    shader.fragmentShader = 'uniform float uAutumnSun,uLaneDepth;uniform vec3 uHuntTone;\n' + shader.fragmentShader
+      // Behind the flags and towers let the warm distance fall into plum shade.
+      .replace('float g=dot(c,vec3(.25,.65,.1));', `
+        float recess=smoothstep(2.9,8.,d-uLaneDepth)*(1.-smoothstep(.60,.82,v.y))*step(d,120.);
+        c*=1.-vec3(.20,.19,.05)*uAutumnSun*recess;$&`)
+      // Keep glass golden and its surroundings below the lamp cores.
+      .replace('vec3 warm=neutral(', `
+        ordinaryLight+=vec3(.35,.15,.033)*min(small.a,.86)*(1.-pane);
+        vec3 warm=neutral(`)
+      .replace('c=mix(c,warm*', `
+        // Keep the travel gate on its own curve during the red moon.
+        warm*=mix(mix(vec3(.88,.82,.77),vec3(.99,.965,.56),pane),vec3(1.),gate*uHuntTone.z*(1.-pool));
+        // The small glass lamps in the rose court have no night emission.
+        warm.gb+=vec2(.26,.16)*pane*(1.-uHuntTone.x)*(1.-gate)*warm.r;
+        // Let a bright doorway give a dark silhouette a clear edge.
+        warm*=mix(vec3(1.-.11*gate*(1.-uHuntTone.z)),vec3(1.14)-vec3(.23,.38,.31)*uHuntTone.z,pool);
+        warm+=pool*vec3(.017,.009,.005);
+        c=mix(c,warm*`)
+      .replaceAll('if(shade>0.){', 'float discGold=uAutumnSun*step(.66,v.y)*smoothstep(2.,3.45,min(c.r,min(c.g,c.b)));if(shade>0.){')
+      .replaceAll('c=mix(c,vec3(1.,.97,.88),white);', 'c=mix(c,vec3(1.,.905,.61),discGold);$&');
+  };
+  // Short broken glints along the sightline to the sun, on both the
+  // live mirror and the phone's painted water. Reuse its wave field.
+  const wine = W.canal.mesh.material;
+  wine.uniforms.uAutumnSun = day;
+  wine.uniforms.uHuntTone = huntTone;
+  wine.uniforms.uSunLine = {value: 0};
+  wine.fragmentShader = 'uniform float uAutumnSun,uSunLine;uniform vec3 uHuntTone;\n' + wine.fragmentShader.replace(
+    'colour*=.69', `
+      if(uAutumnSun>0.){
+        float crossSun=(p.x-cameraPosition.x)/(cameraPosition.z-p.y+.29)-uSunLine+.027*wave;
+        float glint=1.-smoothstep(.0,.039,abs(crossSun));
+        colour+=vec3(.46,.22,.051)*uAutumnSun*glint*nearBank*(.18+.82*smoothstep(-.04,.42,wave));
+      }
+      // A dark wine bed with longer, undyed lamp reflections.
+      float shadow=1.-smoothstep(.035,.36,max(colour.r,colour.b));
+      colour*=mix(vec3(1.),vec3(.43+.28*uHuntTone.z,1.,.70),shadow*(.48+.52*uHuntTone.x)*(1.-uHuntTone.y)*${FINE ? 'uFine' : 'uHuntTone.x'});
+      colour+=vec3(.18,.084,.013)*uHuntTone.x*smoothstep(.08,.56,wave)*smoothstep(.065,.30,colour.r);
+      colour*=.69`);
+  const blueBed = new T.Color('#0b132c'), blueSky = new T.Color('#0d3066'), blueTint = new T.Color('#694fa2');
+  const claret = new T.Color('#693754'), amber = new T.Color('#ff7a47');
+  let lastDay = 0, lastSet = 0;
+  // part of the day, place on the sky (-.61 to .72 are the edges of a wide screen)
+  const sunStops = [[0,.268],[.22,.246],[.29,.160],[.37,.142],[.43,.075],[.55,.045],[.64,-.170],[.75,-.235],[.80,-.300],[.85,-.555],[.89,-.604],[1,-.607]];
   return {
+    // Compile the environment refill during warm-up, before the first
+    // change of hour. This uses the existing sky and its current colours.
+    ahead() {
+      if (!PHONE) return [() => sky3.mirror(scene, 'hunt', true)];
+    },
     boss(dt) {
       showHer(dt);
       for (const [m, a] of actors) if (a.motion && m.dead && m.hp <= 0 && !a.used) a.used = fallen(a, m, dt, q => { a.root.position.set(X(q.x), Y(q.y), m.lane || 0); });
@@ -337,8 +449,73 @@ export function createLevel(o) {
     view(at, eye) { if (state === 'ending') screen.last.uniforms.white.value = Math.min(1, ending / 1.2); const low = camera.aspect < 1.6 ? 0 : 0.5 * (1 - eye.far) * (1 - eye.close); return {...at, cy: at.cy - low - 2.4 * eye.port, dist: at.dist * (1 - 0.2 * eye.port)}; }, // a little lower than in the garden: more of the wine. port: the royal gate is not as high as level 1's port, so the eye needn't step back so far
     // Through the gate and up its stairs: a last look over the hedges from above.
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 3.6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
-    sky(n, L) { [scene.fog.near, scene.fog.far] = [0, 1].map(i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], moods[k] || 0), OPEN[i])); W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in WINE) mixed(W.canal.uniforms[k].value, WINE[k], L); },
-    lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
+    hour(n) {
+      laneDepth.value = camera.position.z;
+      skySide.value = clock.turn == null ? smooth(0, .22, Math.abs(n.night - .5)) : 1;
+      sky3.u.sunC.value.multiplyScalar(skySide.value);
+      const disc = sky3.u.daySun.value;
+      if (clock.turn == null) {
+        // Use the eased solar direction, including the last seconds before
+        // dusk. Both grazing light and disc colour follow the same crossing.
+        const west = -.5*n.light.x / (.88*n.light.z);
+        sunset.value = lastSet = disc.z*smooth(.71,.95,west)*(1.-smooth(.28,1,clock.light));
+        // The hedges and cypresses stay where they are. The sun lingers in the open
+        // sky between them and passes quicker behind the leaves, from right to left.
+        const hourOfSun = Math.acos(Math.max(-1, Math.min(1, -west))) / Math.PI, held = disc.z*(1.-smooth(.6,1,clock.light));
+        let i = 1; while (i < sunStops.length - 1 && hourOfSun > sunStops[i][0]) i++;
+        const [t0, x0] = sunStops[i-1], [t1, x1] = sunStops[i];
+        disc.x = lerp(disc.x, lerp(x0, x1, clamp01((hourOfSun - t0) / (t1 - t0))), held);
+        // Low in the morning gap; it sinks behind the western hedge only at the very end.
+        disc.y = lerp(disc.y - held*.052*(1 - smooth(.10, .26, hourOfSun)), .2055, held*smooth(.66, .76, hourOfSun)) - .12*held*smooth(.92, 1, hourOfSun);
+        // Narrow screens keep it inside the picture as well.
+        disc.x = Math.max(disc.x, -.280 * Math.min(2.4, camera.aspect));
+        // In the gap beside the western hedge it can sink; over the hedge it stays high.
+        disc.y -= .022 * held * smooth(.545, .582, -disc.x);
+        lowSun.value = smooth(.70, .82, hourOfSun);
+        lastSun.copy(disc);
+        day.value = lastDay = disc.z * (1 - smooth(.28, 1, clock.light));
+      } else {
+        // A red turn can start in daylight.
+        const k = smooth(0, .32, clock.turn / RED.turn);
+        sunset.value = lastSet * (1 - k);
+        day.value = lastDay * (1 - k);
+        if (day.value) {
+          const d = sky3.u.sunD.value;
+          disc.set(lerp(lastSun.x, d.x / -d.z, k), lerp(lastSun.y, d.y / -d.z, k), lastSun.z * (1 - k));
+        }
+      }
+      if (sunset.value) {
+        const k = sunset.value;
+        n.light.y *= 1 - .54*k;
+        n.light.normalize();
+        n.sun.lerp(amber,.69*k);
+        n.fog.lerp(claret,.91*k);
+        n.hemi[0].lerp(claret,.26*k);
+        n.power *= 1 + .10*k;
+        n.exposure *= 1 + .05*k;
+      }
+      // The court's screen-space rays need the same centre as the shafts.
+      n.dir = sky3.u.sunD.value;
+      if (day.value) n.dir = visibleSun.set(disc.x, disc.y, -1).normalize().lerp(n.dir, 1 - day.value);
+      wine.uniforms.uSunLine.value = disc.x / (1 - disc.y*.063);
+    },
+    sky(n, L) {
+      const hour = smooth(.15, .95, clock.turn == null ? clock.light : L);
+      const evening = FINE ? shared.uFine.value : hour * (1 - moods.glade);
+      const red = n.red || 0;
+      huntTone.value.set(hour * evening, evening * smooth(1.46, 1.99, L) * (1 - red), evening * red);
+      [scene.fog.near, scene.fog.far] = [0, 1].map(i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], moods[k] || 0), OPEN[i]));
+      // In the rose court the high arches still catch the late shafts.
+      W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog, day.value * (1 - moods.court), camera.position);
+      const w = W.canal.uniforms;
+      for (const k in WINE) mixed(w[k].value, WINE[k], L);
+      // Night on the canal follows the sky. Leave the lamps in the mirror warm.
+      const k = huntTone.value;
+      w.deep.value.lerp(blueBed, k.y);
+      w.sky.value.lerp(blueSky, k.y);
+      w.tint.value.lerp(blueTint, k.y);
+    },
+    lamps(all) { if (shared.uFine.value) lightPools(); W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.wet(dt, focus.x); },
     sharp(level) { W.canal.setQuality(PHONE ? 'low' : ['high', 'medium', 'medium', 'low'][level]); },
     get golem() { return golem; }, get forms() { return forms; },
