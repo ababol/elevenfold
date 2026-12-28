@@ -43,7 +43,7 @@ const spring = (o, k, goal, dt, stiff, damp) => { const v = k + 'V'; for (let le
 const dome = V(), direction = V(), aim = new T.Quaternion(), wrist = new T.Quaternion();
 // The rim is 3.12 m above the sleeve pivot. Keep it embedded in the moving
 // dome, even when the wrist comes forward across the windows.
-function arm(f, g, w, dt, turn, depth, shrug, to, direct) {
+function arm(f, g, w, dt, turn, depth, shrug, to, direct, crown) {
   const {J, at} = f, {s, sign, limb} = g, fist = J['fist' + s], sleeve = J['sleeve' + s];
   const home = at['fist' + s], x = home.x + w.x * PX, y = home.y + w.up * PX + (direct ? direct.buried : 0);
   dome.set(home.x, 8, home.z).sub(at.body).applyQuaternion(J.body.quaternion).add(J.body.position);
@@ -71,7 +71,7 @@ function arm(f, g, w, dt, turn, depth, shrug, to, direct) {
     q1.setFromAxisAngle(link, arc).multiply(q2.setFromAxisAngle(a1.set(1, 0, 0), -0.49));
     aim.slerp(q1, bend);
   }
-  if (direct) sleeve.quaternion.copy(aim); else sleeve.quaternion.rotateTowards(aim, dt * 24);
+  if (direct || crown) sleeve.quaternion.copy(aim); else sleeve.quaternion.rotateTowards(aim, dt * 24);
   wrist.setFromAxisAngle(link, sign * g.turn);
   if (throwing) wrist.slerp(q2.setFromAxisAngle(a1, -0.02), throwing);
   fist.quaternion.copy(sleeve.quaternion).multiply(wrist);
@@ -88,6 +88,26 @@ function arm(f, g, w, dt, turn, depth, shrug, to, direct) {
     sleeve.scale.y = lerp(sleeve.scale.y, reach / 6.12, throwing);
     sleeve.position.lerp(end.copy(fist.position).addScaledVector(link, reach * 3 / 6.12), bend);
     axis.lerp(end.set(link.x, link.y, 0).normalize(), throwing).normalize();
+  }
+  if (crown) {
+    // Fold the bud back over the parapet. The shank points OUT to the
+    // elbow, so the sleeve can run up the outside wall to meet it.
+    const high = y - dome.y, bend = ease(high, -4.8, 2.4);
+    if (bend) {
+      const curl = 1.2 + 1.96 * ease(high, -4.5, 5) + g.turn;
+      wrist.setFromAxisAngle(link.set(0, 0, 1), sign * curl);
+      fist.quaternion.slerp(wrist, bend);
+      end.set(0, 3.8, 0).applyQuaternion(fist.quaternion).add(fist.position);
+      hip.copy(dome); hip.x = sign * 7.65;
+      link.subVectors(hip, end);
+      const span = link.length();
+      const arc = Math.atan2(-link.x, link.y);
+      aim.setFromAxisAngle(a2.set(0, 0, 1), arc)
+        .multiply(q1.setFromAxisAngle(a1.set(1, 0, 0), Math.atan2(link.z, Math.hypot(link.x, link.y))));
+      sleeve.quaternion.slerp(aim, bend);
+      sleeve.scale.y = lerp(sleeve.scale.y, span / 4.5, bend);
+      sleeve.position.lerp(end.addScaledVector(link, .33), bend);
+    }
   }
   // The iron elbow folds behind the fabric.
   hip.copy(dome); hip.z = (dome.z + fist.position.z) * 0.5 - 1.3;
@@ -158,6 +178,30 @@ export function poseGate(f, s, dt) {
     pitch = -0.11 * back + 0.14 * hit; chin += -0.46 * back + 0.53 * hit;
     yaw *= 1 - 0.7 * back; jaw += 0.27 * back; spin = 4 * back; neck = 0.45 * back - 0.22 * hit;
     swing += 0.52 * hit; turn = 0.15 * back;
+  } else if (kind === 'crown') {
+    const look = wind ? ease(k, 0, .14) - ease(k, .82, .97) : 0;
+    const cock = wind ? ease(k, 0, .17) - ease(k, .22, .58) : 0;
+    const tall = wind ? ease(k, .2, .72) - ease(k, .87, 1) : 0;
+    const brace = wind ? ease(k, .86, 1) : 1 - ease(t, .87, 1.08);
+    // The heavy flower follows the duck, flicks back and settles.
+    const ouch = wind ? 0 : 1 - ease(t, .055, .155);
+    const bounce = wind ? 0 : ease(t, .06, .16) - ease(t, .16, .32);
+    const strain = wind ? 0 : Math.sin(t * 52) * (ease(t, .04, .1) - ease(t, .39, .46));
+    const hook = wind ? ease(k, .51, .78) : 1 - ease(t, .87, .99);
+    pitch += .05 * cock - .06 * tall + .09 * ouch;
+    roll += .026 * to * (cock - ouch) + .014 * strain;
+    twist += to * (.11 * cock - .06 * ouch);
+    chin += -.54 * look + .2 * brace + .37 * ouch - .32 * bounce;
+    yaw += to * (.32 * cock + .05 * look - .3 * brace);
+    tilt += to * (.19 * cock - .17 * brace - .2 * ouch + .28 * bounce) + .19 * strain;
+    neck = .58 * cock + .65 * tall - .12 * brace - .56 * ouch + .55 * bounce + .16 * strain;
+    reach = .56 * brace + to * (.4 * cock - .45 * look) + .17 * strain;
+    // Close ahead of the blow so the hinge has time to bite down.
+    thrust = .6 * brace;
+    jaw += .4 * look - .1 * brace - .08 * ouch + .03 * strain;
+    swing += -.52 * tall + 2.7 * ouch - .62 * bounce + .24 * brace;
+    turn = .98 * hook + .58 * brace + .15 * strain;
+    front = 1.26 * (wind ? ease(k, .22, .59) : 1 - ease(t, .97, 1.17));
   } else if (kind === 'wall') {
     const coil = wind ? ease(k, 0, 0.4) - ease(k, 0.83, 1) : 0;
     const punch = wind ? ease(k, 0.83, 1) : 1 - ease(t, 0.1, 0.63);
@@ -240,8 +284,8 @@ export function poseGate(f, s, dt) {
   f.stump.sub(axis.set(5.6, 6.6 - L.dip, 0.6));
   legs(f, cycle);
   for (const g of f.arms) {
-    const active = s.wake || g.s === 'L' || kind === 'call' || kind === 'roar' || kind === 'slam' || kind === 'change';
-    arm(f, g, s.fists[g.s], dt, active ? turn : 0, active ? front : 0, L.shrug, to, s.wake);
+    const active = s.wake || g.s === 'L' || kind === 'call' || kind === 'roar' || kind === 'slam' || kind === 'crown' || kind === 'change';
+    arm(f, g, s.fists[g.s], dt, active ? turn : 0, active ? front : 0, L.shrug, to, s.wake, kind === 'crown');
   }
   if (!s.wake) {
     spring(L, 'head', chin, dt, 285, 23);
@@ -318,7 +362,7 @@ export function showPose(f, pose, time = 1) {
   }
   f.live = motion();
   for (const g of f.arms) g.angle = g.depth = g.turn = 0;
-  const lengths = {slam: 1.1, wall: 1.25, fire: 1.15, rock: 1, call: 0.95, roar: 1.4};
+  const lengths = {slam: 1.1, crown: .95, wall: 1.25, fire: 1.15, rock: 1, call: 0.95, roar: 1.4};
   const kind = pose === 'warn' ? 'slam' : lengths[pose] ? pose : '';
   const duration = lengths[kind] || 0.9, progress = pose === 'slam' ? 1.18 : duration * 0.65;
   const s = {kind, arm: kind !== 'wall' && kind !== 'fire', to: -1, ridden: pose === 'shrug',
