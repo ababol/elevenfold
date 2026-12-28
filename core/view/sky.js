@@ -1,7 +1,7 @@
-// The sky over the garden: colours for the hour, clouds, sun, moon, stars, and the light that things mirror.
+// The sky: colours for the hour, clouds, sun, moon, stars, and the light that things mirror.
 import * as T from 'three';
 import * as AREAS from './areas.js';
-import {FINE, probes, PHONE} from './mat.js';
+import {FINE, NEW_LIGHT, probes, PHONE, style, rgb, scalar} from './mat.js';
 import {softLight} from './lean.js';
 const C = h => new T.Color(h);
 // top, middle, horizon, cloud, sun colour, sun strength, light from above, light from below, strength of both, mist, exposure
@@ -16,9 +16,11 @@ export const SUN = {day: [-0.62, 0.52, 0.55], dusk: [-0.86, 0.2, 0.42], night: [
 export const SKY_GLSL = `float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float s=0.,w=.5;for(int i=0;i<5;i++){s+=w*n2(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.1;w*=.5;}return s;}
-vec3 skyAt(vec3 q,float detail){float y=max(q.y,0.);vec3 c=mix(low,mid,smoothstep(0.,.2,y));c=mix(c,top,smoothstep(.12,.7,y));float s=max(dot(q,sunD),0.);
+vec3 skyAt(vec3 q,float detail){
+ float y=max(q.y,0.);vec3 c=mix(low,mid,smoothstep(0.,.2,y));c=mix(c,top,smoothstep(.12,.7,y));float s=max(dot(q,sunD),0.);
  c+=sunC*(pow(s,6.)*.10+pow(s,40.)*.12)*(1.-night*.6);
- if(q.y>0.){vec2 p=q.xz/(q.y+.16)*.95+vec2(t*.004,0.);float f=fb(p+fb(p*1.7)*.45),k=smoothstep(.50,.80,f);float l=detail>.5?fb(p+sunD.xz*.16):f-.05;vec3 cc=mix(cloud*.62+mid*.2,cloud*1.12,clamp(.5+(f-l)*3.4,0.,1.));cc+=sunC*pow(s,9.)*.25;c=mix(c,cc,k*smoothstep(.015,.2,q.y)*.94);
+ if(q.y>0.){vec2 p=q.xz/(q.y+.16)*.95+vec2(t*.004,0.);float f=fb(p+fb(p*1.7)*.45),k=smoothstep(.50,.80,f);float l=detail>.5?fb(p+sunD.xz*.16):f-.05;vec3 cc=mix(cloud*.62+mid*.2,cloud*1.12,clamp(.5+(f-l)*3.4,0.,1.));cc+=sunC*pow(s,9.)*.25;
+  c=mix(c,cc,k*smoothstep(.015,.2,q.y)*.94);
   if(detail>.5&&night>.01){vec3 g=q*150.;float r=h2(floor(g.xy)+floor(g.z)*17.3);vec3 o=fract(g)-.5;c+=vec3(.85,.93,1.)*step(.9955,r)*smoothstep(.35,.05,length(o))*night*(1.-k)*1.6;}}
  return c;}`;
 // The red moon (rules/redmoon.js), large, over the small white one. red: 0 to 1. sea: GLSL for its spots, from m, the place on the moon; a level with a sky of its own (9, 12) puts this in its shader
@@ -30,17 +32,58 @@ export const redMoon = sea => `if(red>.001){
  if(l<1.){
   float sea=${sea},edge=smoothstep(.86,1.,l);
   vec3 face=mix(vec3(1.75,.24,.085),vec3(.85,.055,.028),sea)*(1.-.32*l*l+.16*m.y);
-  c=mix(c,face+vec3(.92,.24,.08)*edge,red*(1.-smoothstep(.975,1.,l))*smoothstep(-.09,-.025,q.y));
+  float cover=red*(1.-smoothstep(.975,1.,l))*smoothstep(-.09,-.025,q.y);
+  #ifdef SKY_DISC
+    discCover+=cover;
+  #endif
+  vec3 surface=face+vec3(.92,.24,.08)*edge;
+  c=mix(c,surface,cover);
  }
 }`;
+// The visible sun travels on the front plane of the sky. Keep sunD for cloud
+// shading, reflections and light shafts, including the flat environment probe.
+const {low = .15, high: noon = .185} = AREAS.SUN_WAY ?? {};
+const gold = new T.Vector3(3.15, 2.12, .47), orange = new T.Vector3(2.62, 1.05, .035);
+// The eased crossing includes dusk. Only the visible disc follows this clock.
+export function daySunColor(k, target) {
+  return target.set(3.2, 2.98, 2.53)
+    .lerp(gold, T.MathUtils.smoothstep(k, .80, .89))
+    .lerp(orange, T.MathUtils.smoothstep(k, .88, .945));
+}
+const plainDisc = 'if(red<1.)c+=(1.-red)*sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);';
+const daylightDisc = `
+    float sunFace;
+    if(daySun.z>0.){
+      vec2 delta=q.xy/max(.01,-q.z)-daySun.xy;
+      float r2=dot(delta,delta);
+      float face=1.-smoothstep(.00109,.00123,r2);
+      float halo=max(0.,1.-r2/.018);
+      halo*=halo*halo;
+      vec3 sky=mix(c*(1.-daySunGlow.a*halo)+daySunGlow.rgb*halo,daySunColor,face);
+      if(daySun.z<1.){
+        float old=smoothstep(.99935,.9996,dot(q,normalize(vec3(daySun.xy,-1.))));
+        face=mix(old,face,daySun.z);
+        sky=mix(c+sunC*old*9.,sky,daySun.z);
+      }
+      sunFace=face;
+      c=sky;
+    }else{
+      sunFace=mix(smoothstep(.99935,.9996,s),smoothstep(.99965,.9998,s),night);
+      if(red<1.)c+=(1.-red)*sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);
+    }`;
 export function makeSky(renderer, shared) {
   const u = {top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, warm: {value: 0}, red: {value: 0}, ground: {value: C('#fff')}};
+  u.daySun = {value: new T.Vector3()};
+  u.daySunColor = {value: new T.Vector3()};
+  u.daySunGlow = {value: new T.Vector4()};
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red,warm;${SKY_GLSL}
+    fragmentShader: `uniform vec3 daySun,daySunColor;uniform vec4 daySunGlow;varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red,warm;${SKY_GLSL}
     void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);float s=max(dot(q,sunD),0.);if(flat_<.5){
     if(warm>0.)c+=warm*sunC*(.32*smoothstep(.94,1.,s)+.48*smoothstep(.987,1.,s));
-    ${AREAS.DISC || 'if(red<1.)c+=(1.-red)*sunC*mix(smoothstep(.99935,.9996,s)*9.,smoothstep(.99965,.9998,s)*2.2+pow(s,600.)*.5,night);'} ${redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
+    ${AREAS.DISC || (NEW_LIGHT ? daylightDisc : plainDisc)} ${redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
   if (FINE) {
+    const photo = style.image;
+    const sources = {park:'park,q,.184',sky:'sky,q,.846',sunset:'sunset,q,.061',night:'nightMap,q,.1'};
     Object.assign(u,{park:probes.park, sunset:probes.sunset, sky:probes.sky, nightMap:probes.night,
       weights:{value:new T.Vector3()}, uFine:shared.uFine, uEmber:shared.uEmber, uBlood:shared.uBlood});
     mat.fragmentShader='uniform float uFine,uEmber,uBlood;\n'+mat.fragmentShader
@@ -80,16 +123,19 @@ export function makeSky(renderer, shared) {
         c+=uFine*(weights.z*vec3(2.6,.89,.16)*pow(lunar,30.)*(1.-night)
            +night*(1.-red)*vec3(.11,.23,.48)*(pow(lunar,55.)+.9*pow(lunar,290.)));
       }
-      if(uBlood>0.)c*=mix(vec3(1.),vec3(1.07,.57,.72),uBlood);
+      if(uBlood>0.)c*=mix(vec3(1.),${rgb(style.red?.sky ?? [1.07,.57,.72])},uBlood);
       float s=max(dot(q,sunD),0.);if(flat_`)
       .replace('gl_FragColor=vec4(c,1.);',`
-      if(flat_>.5 && uFine>0. && uBlood<1.){
+      ${photo ? `if(flat_>.5 && uFine>0. && uBlood<1.){
+        ${photo==='blend' ? `
       vec3 photo=mix(hdr(park,q,.184)*vec3(1.43,1.38,1.53),hdr(sky,q,.846)*1.35,weights.z);
       photo=mix(photo,hdr(sunset,q,.061)*vec3(.44,.25,.36),weights.x);
       photo=mix(photo,hdr(nightMap,q,.1)*vec3(.38,.75,1.55),weights.y);
+        ` : `vec3 photo=hdr(${sources[photo]});`}
+        photo*=${rgb(style.imageTint ?? [1,1,1])}*${scalar(style.imagePower ?? 1)};
       vec3 tint=mix(ground,mix(low,mid,smoothstep(.0,.45,q.y)),smoothstep(-.25,.04,q.y));
         c=mix(c,photo*(.65+.55*sqrt(tint))+tint*.15,uFine*(1.-uBlood));
-      }
+      }` : ''}
       gl_FragColor=vec4(c,1.);`);
   }
   const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), mat); mesh.renderOrder = 10; /* last of the solid things: only where nothing covers it, its clouds are worked out */ mesh.frustumCulled = false;
@@ -100,59 +146,52 @@ export function makeSky(renderer, shared) {
   // k: {dusk, night} from 0 to 1. path: {sun, moon, wide, high}: high: its height in radians, if it isn't the usual one. sun, moon: how far each is on its way from the east (0, right) to the west (1, left); without it both stand still, as on the title screen.
   function hour({dusk = 0, night = 0, mood = {}, path = null}) {
     const fine = shared.uFine.value;
-    const part = KEYS.map(k => [MOODS[k], (mood[k] || 0) * (1 - night * (k === 'winter' ? 0.7 : 0.9)) * (1 - dusk * (k === 'night' ? 0 : 0.45)), fine && AREAS.EVENING[k]]).filter(p => p[1] > 0.002);
-    const mix = (i, to) => { to.set(HOURS.day[i]).lerp(q.set(HOURS.dusk[i]), dusk).lerp(q.set(HOURS.night[i]), night); for (const [m, w, evening] of part) {
+    const part = KEYS.map(k => [MOODS[k], (mood[k] || 0) *
+      (AREAS.BASE?.weight?.(k,dusk,night) ?? ((1-night*.9)*(1-dusk*.45))), fine && style.moods?.[k]]).filter(p => p[1] > .002);
+    const alt = fine && style.hours;
+    const colour = (to,k,i) => {
+      to.set(HOURS[k][i]);
+      if(alt?.[k]) to.lerp(palette.set(alt[k][i]),fine);
+      return to;
+    };
+    const number = (k,i) => alt?.[k] ? T.MathUtils.lerp(HOURS[k][i],alt[k][i],fine) : HOURS[k][i];
+    const mix = (i, to) => { colour(to,'day',i).lerp(colour(q,'dusk',i),dusk).lerp(colour(q,'night',i),night); for (const [m, w, evening] of part) {
         q.set(m[i]);
         if(evening)q.lerp(palette.set(evening[i]),fine);
         to.lerp(q,w);
       }
       return to;
-    }, num = i => part.reduce((v, [m, w, evening]) => T.MathUtils.lerp(v, evening ? T.MathUtils.lerp(m[i],evening[i],fine) : m[i], w), T.MathUtils.lerp(T.MathUtils.lerp(HOURS.day[i], HOURS.dusk[i], dusk), HOURS.night[i], night));
+    }, num = i => part.reduce((v, [m, w, evening]) => T.MathUtils.lerp(v, evening ? T.MathUtils.lerp(m[i],evening[i],fine) : m[i], w), T.MathUtils.lerp(T.MathUtils.lerp(number('day',i), number('dusk',i), dusk), number('night',i), night));
     mix(0, u.top.value); mix(1, u.mid.value); mix(2, u.low.value); mix(3, u.cloud.value); mix(4, now.sun); u.sunC.value.copy(now.sun); now.strength = num(5); mix(6, now.hemi[0]); mix(7, now.hemi[1]); now.power = num(8); mix(9, now.fog); now.exposure = num(10); u.night.value = now.night = night; u.ground.value.copy(now.hemi[1]).multiplyScalar(0.55 * now.power * (1 - night * 0.6));
     // the sun sinks, then the moon takes over while the light is low
     const a = night < 0.5 ? new T.Vector3(...SUN.day).lerp(new T.Vector3(...SUN.dusk), Math.max(dusk, night * 2)) : new T.Vector3(...SUN.night); if (path?.high == null && night > 0.35 && night < 0.65) now.strength *= Math.abs(night - 0.5) / 0.15; u.sunD.value.copy(a).normalize(); now.light.copy(u.sunD.value);
+    u.daySun.value.z = 0;
     if (path) { // east and west lie at the edges of the picture, so it crosses the whole sky you see. Before it rises and after it sets it hides behind the hills.
       const moon = night >= 0.5, k = moon ? path.moon : path.sun, up = Math.sin(Math.PI * T.MathUtils.clamp(k, 0, 1)), side = Math.cos(Math.PI * T.MathUtils.clamp(k, 0, 1)), sink = moon ? (1 - night) * 2 : night * 2, turn = side * path.wide, high = path.high ?? 0.04 + 0.16 * up - sink * 0.12;
-      u.sunD.value.set(Math.sin(turn) * Math.cos(high), Math.sin(high), -Math.cos(turn) * Math.cos(high)); now.light.set(side * (moon ? 0.6 : 0.88), (moon ? 0.5 : 0.24) + (moon ? 0.2 : 0.42) * up, 0.5).normalize(); }
+      u.sunD.value.set(Math.sin(turn) * Math.cos(high), Math.sin(high), -Math.cos(turn) * Math.cos(high)); now.light.set(side * (moon ? 0.6 : 0.88), (moon ? 0.5 : 0.24) + (moon ? 0.2 : 0.42) * up, 0.5).normalize();
+      if (NEW_LIGHT && !moon && path.high == null && path.travel > 0) {
+        // Interpolate on the projection plane so the disc stays round and
+        // crosses equal distances in equal time, even near the screen edges.
+        const dir = u.sunD.value, span = path.span;
+        const across = span * (1 - 2 * k);
+        const setting = T.MathUtils.smoothstep(k, .91, 1);
+        const height = Math.tan(low + (noon - low) * up) - .30 * Math.max(setting * setting, T.MathUtils.smoothstep(night, 0, .5));
+        daySunColor(k, u.daySunColor.value);
+        // Add light in daylight. At dusk tint nearby cloud with the same warm falloff.
+        const warmth = T.MathUtils.smoothstep(k, .80, .92);
+        u.daySunGlow.value.set(.14 + 1.05 * warmth, .13 + .15 * warmth, .11 - .07 * warmth, .72 * warmth);
+        u.daySun.value.set(T.MathUtils.lerp(dir.x / -dir.z, across, path.travel),
+          T.MathUtils.lerp(dir.y / -dir.z, height, path.travel), path.travel);
+      }
+    }
     if (fine) {
-      // The seasonal colours already enter gradually with the passage weight.
-      if(path){
-        const up = Math.sin(Math.PI*T.MathUtils.clamp(night>=.5 ? path.moon : path.sun,0,1));
-        const key=keyLight.copy(now.dir);
-        key.y=.39+.56*up;
-        now.light.lerp(key.normalize(),fine).normalize();
-        now.strength*=1+fine*(.38-.36*(mood.winter||0));
-        now.exposure*=1-.14*fine*(mood.winter||0);
+      if (style.light) style.light({now,shared,u,path,mood,fine,dusk,night,q,keyLight});
+      else {
+        shared.uEmber.value=(style.sunset ?? 0)*fine*T.MathUtils.smoothstep(dusk,.64,1)*
+          (1-T.MathUtils.smoothstep(night,.5,.92))*(1-(path?.turnFade||0));
+        u.weights.value.set(dusk,night,0);
       }
-      shared.uGarden.value=mood.night||0;
-      const frost=shared.uFrost.value=(mood.winter||0)*fine;
-      now.sun.lerp(q.set('#ffca88'),frost*(1-night)*.93);
-      now.hemi[0].lerp(q.set('#80baff'),frost*.86);
-      now.hemi[1].lerp(q.set('#6c99de'),frost*.8);
-      now.fog.lerp(q.set('#9ebce6'),frost*(1-night)*.82);
-      now.strength*=1+.34*frost*(1-night);
-      const ember=shared.uEmber.value=T.MathUtils.smoothstep(dusk,.64,1)*(1-T.MathUtils.smoothstep(night,.5,.92))*
-        (1-Math.max(mood.night||0,mood.winter||0))*fine*(1-(path?.turnFade||0));
-      now.hemi[0].lerp(q.set('#879eee'),ember);
-      now.hemi[1].lerp(q.set('#554366'),ember);
-      now.fog.lerp(q.set('#ab7299'),ember*.85);
-      now.sun.lerp(q.set('#ff9351'),ember*.92);
-      now.power*=1-.24*ember; now.exposure*=1-.12*ember;
-      u.sunC.value.copy(now.sun);
-      u.weights.value.set(dusk,Math.max(night,(mood.night||0)*.49),frost);
-      now.exposure*=1+fine*(.14+night*.17-.16*dusk*(1-night));
-      if(path){
-        // Moonlight picks out the crowns. Keep the sky bounce off the hill
-        // and glasshouse low, including when the reflection probe refreshes.
-        const openNight = night * (1-Math.max(mood.night||0,mood.winter||0));
-        now.strength*=1-.24*openNight;
-        now.power*=1-.15*openNight;
-        // Compensate for the lean ground and cooler indirect light.
-        now.hemi[0].lerp(q.set('#8dcdff'),frost*.55);
-        now.power*=1+fine*(.36*frost+.06*shared.uGarden.value);
-        now.exposure*=1+fine*(.10*frost+.036*shared.uGarden.value-.10*T.MathUtils.smoothstep(night,.55,1));
-      }
-    } else if (FINE) shared.uEmber.value=shared.uGarden.value=shared.uFrost.value=0;
+    } else if (FINE) shared.uEmber.value=shared.uCool.value=shared.uPale.value=0;
     return now;
   }
   let madeAt = 0; function mirror(scene, own, first, probe = mat) { const c16 = c => { const h = c.getHexString(); return h[0] + h[2] + h[4]; }, key = own ?? (shared.uFine.value ? shared.uFine.value.toFixed(1)+'/' : '') + [now.night.toFixed(1), c16(u.low.value), c16(u.mid.value)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: walking from one land into the next changes the sky all the time, and each new light stops the picture */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; em.material = probe; const made3 = pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256}); em.material = mat; renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); } soft?.(env); scene.environment = env.texture; }

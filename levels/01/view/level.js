@@ -4,6 +4,7 @@ import {sleeping, snowCaps} from './waking.js';
 import * as T from 'three';
 import {S, X, smooth} from './kit.js';
 import {shared} from './mat.js';
+import {townLight} from './areas.js';
 import {M, have, still as model, figure} from './models.js';
 import {gatekeeper, poseGate, brokenArm, dropArm} from './boss.js';
 import {makeGlobe, seasonAt, weather, MODELS as GLOBE_MODELS} from './globe.js';
@@ -17,6 +18,62 @@ export const mood = (mood, x) => { [mood.spring, mood.autumn] = seasonAt(shared.
 export const warm = () => weather.warm || 0; // how far the snow has melted, 0 to 1
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, land, still, crowd, halo, flame, seen, behindRoad, quality3} = o; // o.fresh: the first picture after a jump
+  shared.uPlain ||= {value: 0};
+  // Match the town's sky and key without changing the seasonal gardens or arena.
+  const u = o.sky3.u, light = townLight.value, colour = new T.Color();
+  // Keep the light around the moon local so the castle reads against blue sky.
+  const sky = o.sky3.mesh.material;
+  sky.uniforms.townLight = townLight;
+  sky.fragmentShader = 'uniform vec2 townLight;\n' + sky.fragmentShader
+    .replace('pow(s,600.)*.5', 'pow(s,600.)*(.5-.3*townLight.y)')
+    .replace('vec3(.11,.23,.48)', 'vec3(.11,.23,.48)*(1.-.94*townLight.y)')
+    .replace('smoothstep(.35,.05,length(o))', 'smoothstep(.35+.11*townLight.y,.05,length(o))')
+    // The evening disc grades from gold to orange, and its glow fades wide into the sky.
+    .replace('halo*=halo*halo;', `halo*=halo*halo;
+      float setting=smoothstep(.08,.6,daySunGlow.a);
+      halo=mix(halo,.70/(1.+r2*70.)*(1.-smoothstep(.0,.55,r2)),setting);`)
+    .replace('daySunColor,face);', `daySunColor*mix(vec3(1.),mix(vec3(.74,.40,.6),vec3(.80,.92,1.6),smoothstep(-.032,.032,delta.y)),setting),face);`);
+  function townHour(n) {
+    const town = 1 - smooth(20, 52, Math.abs(focus.x));
+    const open = 1 - smooth(90, 146, focus.x);
+    const sun = u.daySun.value;
+    const day = town * sun.z * (1 - smooth(.08, .73, clock.light));
+    const moon = open * smooth(.18, .98, n.night) * (.18 + .82 * town);
+    light.set(day, moon);
+    if (day > 0) {
+      // A low side light on stone, with cool skylight in the cast shadows.
+      n.light.z -= .21 * day;
+      n.light.y -= .065 * day;
+      n.light.normalize();
+      n.sun.lerp(colour.set('#ffe0c0'), day);
+      n.hemi[0].lerp(colour.set('#ebdfdd'), day);
+      n.power *= 1 - .053 * day;
+      n.exposure *= 1 - .128 * day;
+      n.fog.lerp(colour.set('#93a79c'), day);
+      u.mid.value.lerp(colour.set('#8dc2fc'), day);
+      u.top.value.lerp(colour.set('#3667b2'), day);
+      u.sunC.value.multiplyScalar(1 - .53 * day);
+    }
+    // Broad daylight, gone before the sun turns gold: more light on stone, road and lawn while the sun stands near the side of the picture, little at noon.
+    const aside = Math.abs(sun.x) / (Math.tan(17 * Math.PI / 180) * Math.min(2.4, camera.aspect));
+    const plain = shared.uPlain.value = day * (1 - smooth(0, .48, clock.light)), low = plain * (.2 + .8 * smooth(.35, .8, aside));
+    if (plain > 0) {
+      n.strength *= 1 + 1.35 * low;
+      n.power *= 1 + .35 * low;
+      n.sun.lerp(colour.set('#ffe2ca'), plain);
+      n.hemi[0].lerp(colour.set('#ece0dc'), .8 * plain);
+      n.hemi[1].lerp(colour.set('#a89a84'), .8 * plain);
+    }
+    if (moon > 0) {
+      n.exposure *= 1 - .109 * moon;
+      n.fog.lerp(colour.set('#123673'), moon);
+      n.hemi[0].lerp(colour.set('#548bdb'), moon);
+      n.hemi[1].lerp(colour.set('#253771'), moon);
+      u.mid.value.lerp(colour.set('#0b4983'), moon);
+      u.top.value.lerp(colour.set('#032555'), moon);
+      u.cloud.value.lerp(colour.set('#1e3965'), moon);
+    }
+  }
   const SEASONS = ['', 'boss', 'boss-spring', 'boss-autumn'], golems = {}; let globe3 = null, end3 = null; // the boss has another body in each season (rules/globe.js)
   let golem = null, arm3 = null, stump = null;
   // Snow lies against the house while it sleeps, and slides down when it stands up.
@@ -74,6 +131,38 @@ export function createLevel(o) {
   }
   const dome = () => globe3 ||= makeGlobe(scene, {shared, have, model, crowd, halo, flame});
   return {
+    hour: townHour,
+    sky(n) {
+      const night = light.y *= 1 - .85 * (n.red || 0);
+      scene.environmentIntensity *= 1 - .20 * light.x;
+      if (light.x > 0) {
+        const w = W.water.material.uniforms;
+        w.deep.value.lerp(colour.set('#525f65'), .42 * light.x);
+        w.shallow.value.lerp(colour.set('#88977f'), .46 * light.x);
+      }
+      // Do not tint the reflection probe with the last gold in the sky.
+      const sun = u.daySun.value;
+      if (W.sunPath) W.sunPath.value = (1 - smooth(52, 100, focus.x)) * (1 - smooth(.55, 1.15, n.night + clock.light * .5));
+      if (sun.z > 0 && sun.x < 0) {
+        // Follow the eased disc, even when the clock switches phase. Its
+        // halo reaches .27 at 85% of the crossing. Cool as it sinks.
+        const west = sun.z * smooth(.27, .72, u.daySunGlow.value.w)
+          * smooth(-.08, .15, sun.y) * (1 - smooth(86, 145, focus.x));
+        u.mid.value.lerp(colour.set('#e29184'), .45 * west);
+        u.low.value.lerp(colour.set('#ffa461'), .62 * west);
+      }
+      if (night > 0) {
+        o.sky.color.lerp(colour.set('#659adf'), night);
+        u.sunC.value.lerp(colour.set('#74ceff'), night);
+      }
+    },
+    lamps(all) {
+      const night = light.y;
+      if (night > 0) for (const lamp of all) {
+        lamp[4] *= 1 - .38 * night;
+        lamp[5] *= 1 - .50 * night;
+      }
+    },
     boss: showBoss,
     things(dt, now) { dome().update(dt, now, o.fresh); },
     glow(add) { if (boss.mode !== 'fallen' && awake() && !houseRising(boss) && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); }, // its open heart lights the road

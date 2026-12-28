@@ -6,13 +6,14 @@ import {FINE, poolsGLSL, shared, solid, leaves, glass, PHONE} from './mat.js';
 import {nearFirst, M, PARTS, still, many, relod} from './models.js';
 import {createGroundSheet} from './groundsheet.js';
 import {bladeSheet, bunch, instances} from './blades.js';
-import {GLOWS, AREAS, AREA_GLSL, weigh, clears, inPassage, hill, moved, site} from './areas.js';
+import {townLight, GLOWS, AREAS, AREA_GLSL, weigh, clears, inPassage, hill, moved, site} from './areas.js';
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 // Beyond the end of the level lies a copy of the old garden around metre 166, `twin` metres further: the title screen stands there, whatever the level gets at 166.
 export const LAND = {from: -150, to: 500, water: -0.72, twin: 480, twinFrom: 570, twinTo: 740};
 const home = x => x > LAND.twinFrom - 8 ? x - LAND.twin : x;
 // Everything the land needs before it can be shown.
+const SPIRES = [[-27, -47, .46, 1.5], [-21.5, -52, .52, 1.6], [-8, -50, .42, 1.5], [9.5, -49, .46, 1.55], [15, -54, .52, 1.45], [30, -50, .48, 1.6], [35.5, -46, .42, 1.5]]; // x, z, size, stretch
 export const NATURE = ['castle', 'airship', 'tree-landmark', 'tree-a', 'tree-b', 'tree-c', 'wood-a', 'wood-b', 'wood-c', 'stump', 'bush-a', 'bush-b', 'bush-c', 'rock-a', 'rock-b', 'rock-c', 'cliff-a', 'tuft-a', 'tuft-b', 'flower-a', 'flower-b', 'flower-c', 'flower-d', 'reeds', 'lily', 'ruin-arch', 'ruin-column', 'ruin-dome', 'statue'];
 
 /* ---------- shape of the ground ---------- */
@@ -80,6 +81,11 @@ export function makeWorld(scene, sky) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + (sheet?.vertex || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;' + (sheet?.place || '')); if (sheet) Object.assign(s.uniforms, sheet.uniforms);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${sheet ? sheet.fragment : ''}${HEAD}`).replace('#include <color_fragment>', `${sheet ? sheet.wrap(LOOK) : 'vec3 gc;' + LOOK}
       diffuseColor.rgb=gc;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.55);');
+    // Keep daylight on the verge and temper the pale paving on both renderers.
+    s.uniforms.townLight=townLight;
+    s.fragmentShader='uniform vec2 townLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight*=mix(vec3(1.),vec3(.82,.74,.83),townLight.x*(1.-smoothstep(.92,1.52,abs(vW.z))));
+      #include <opaque_fragment>`);
     if(FINE) {
       // On steep banks the tiled normal map repeats at grazing angles.
       s.fragmentShader=s.fragmentShader.replace('gN.y,0.)).xyz*.55','gN.y,0.)).xyz*.55*(1.-uFine*.88*max(smoothstep(2.2,3.2,vW.z),smoothstep(8.,21.,-vW.z)))')
@@ -100,7 +106,8 @@ export function makeWorld(scene, sky) {
           if(uLocal.x>.01){
             outgoingLight-=totalSpecular*.12*uEmber;
             outgoingLight*=mix(vec3(1.),vec3(.53,.58,.82),uEmber);
-            outgoingLight+=vec3(1.,.58,.22)*(.15+gc)*warmSpill(vW)*uLocal.x*1.85;
+            float spill=warmSpill(vW);
+            outgoingLight+=mix(vec3(1.,.58,.22),vec3(.82,.45,.16)*spill,townLight.y)*(.15+gc)*spill*uLocal.x*1.85;
           }
           // Soft skylight reaches the vertical earth and the stone courses.
           float bankSide=smoothstep(2.15,3.2,pos.y)*smoothstep(.0,.22,-vW.y);
@@ -116,6 +123,7 @@ export function makeWorld(scene, sky) {
             dusk.r+=.37*max(outgoingLight.g,outgoingLight.b);
             outgoingLight=mix(outgoingLight,dusk,uBlood);
           }
+          outgoingLight*=mix(vec3(1.),vec3(1.,.90,.84),townLight.y*lane);
           outgoingLight=mix(original,outgoingLight,uFine);
         }
         #include <opaque_fragment>`);
@@ -135,7 +143,7 @@ export function makeWorld(scene, sky) {
     if(FINE){
       s.vertexShader='uniform float uFine;\n'+s.vertexShader;
       s.fragmentShader=`
-        uniform float uFine,uGarden,uBlood;
+        uniform float uFine,uCool,uBlood;
         uniform vec2 uLocal;
         vec3 redGrass(vec3 c){
           float lit=dot(c,vec3(.28,.55,.17));
@@ -149,11 +157,11 @@ export function makeWorld(scene, sky) {
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
       transformed.x+=bend*hh*(gust*.6*uWind+.10+lean);transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.9;transformed.x+=bend*push*.25*sign(away.x);transformed.y*=1.-push*.45;transformed+=vec3(gx,hh<.01?-9.:0.,spot.y);
       vT=position.y;${blades ? 'vG=blade.rgb;' : HUE}${FINE ? `
-      if(uFine>0. && arN(gx)>.01)vG+=uFine*poolAt(gq)*(.11+.26*vT);` : ''}`); if (blades) Object.assign(s.uniforms, blades.uniforms); if (blades) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;').replace('#include <color_fragment>', FINE ? 'diffuseColor.rgb=vG*mix(.42,1.38,vT);if(uFine>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vG*mix(.44,.62,vT)+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden,uFine);if(uBlood>0.)diffuseColor.rgb=redGrass(diffuseColor.rgb);' : 'diffuseColor.rgb=vG*mix(.42,1.38,vT);'); return; }
+      if(uFine>0. && arN(gx)>.01)vG+=uFine*poolAt(gq)*(.11+.26*vT);` : ''}`); if (blades) Object.assign(s.uniforms, blades.uniforms); if (blades) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;').replace('#include <color_fragment>', FINE ? 'diffuseColor.rgb=vG*mix(.42,1.38,vT);if(uFine>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vG*mix(.44,.62,vT)+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uCool,uFine);if(uBlood>0.)diffuseColor.rgb=redGrass(diffuseColor.rgb);' : 'diffuseColor.rgb=vG*mix(.42,1.38,vT);'); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT;uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG*mix(.42,1.38,vT);').replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*vec3(1.,1.05,.5)*uSunCol*.10*vT;\n#include <opaque_fragment>').replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
     if(FINE)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', `
       if(uFine>0.){
-        vec3 soft=(outgoingLight-totalSpecular*.93)*.62+diffuseColor.rgb*.075*uSunCol+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uGarden;
+        vec3 soft=(outgoingLight-totalSpecular*.93)*.62+diffuseColor.rgb*.075*uSunCol+vec3(.031,.046,.042)*uLocal.x+vec3(.003,.023,.028)*uCool;
         outgoingLight=mix(outgoingLight,soft,uFine);
         if(uBlood>0.)outgoingLight=redGrass(outgoingLight);
       }
@@ -182,13 +190,17 @@ export function makeWorld(scene, sky) {
   if(FINE){
     const m=water.material;
     for(const k of ['uFine','uEmber','uBlood','uPools','uLocal'])m.uniforms[k]=shared[k];
+    m.uniforms.townLight=townLight;
     m.uniforms.sunRadiance=shared.uSunCol;
     m.uniforms.disc=sky.u.sunD;
     m.uniforms.mirrorScale={value:1};
+    // The warm path of the sun on the canal, at every hour the sun is up (level.js sets its strength).
+    m.uniforms.daySun=sky.u.daySun; m.uniforms.daySunColor=sky.u.daySunColor; m.uniforms.sunPath=W.sunPath={value:0};
     // Keep an unmodified entry point for the title's own wave and lamp treatment.
     m.userData.evening=`uniform sampler2D tDiffuse;uniform float mirrorScale;uniform vec3 deep,shallow,glint,fogColor,sunD,sunRadiance;uniform float uTime,uTownL,uTownR;${poolsGLSL}varying vec4 vUv4;varying vec3 vW;${GROUND}
       float hgt(vec2 p){float t=uTime*.5;return vn(vec2(p.x*.65-t*.30,p.y*1.25))+.32*vn(vec2(p.x*1.37-t*.45,p.y*3.1+t*.12))+.078*vn(p*vec2(3.5,8.)+vec2(-t*.7,t*.2));}
       void main(){vec2 p=vW.xz;if(p.y<2.&&arF(p.x)<.004)discard;float t=uTime,e=.07,aw=arW(p.x+(vn(p*.6)-.5)*5.),an=arN(p.x),af=arF(p.x)*step(p.y,2.);float h=hgt(p);vec2 n=vec2(hgt(p+vec2(e,0.))-h,hgt(p+vec2(0.,e))-h)/e;float dist=length(cameraPosition-vW);n*=.055/(1.+dist*.012)*(1.-.92*aw)*(1.-.53*af);
+        n*=1.-.24*townLight.y;
         vec4 uv=vUv4;uv.x+=n.x*.21*uv.w;uv.y+=n.y*.197*uv.w*mirrorScale;vec2 coord=uv.xy/uv.w;
         vec3 refl=texture2D(tDiffuse,coord).rgb;
         ${PHONE?'':`// Stretch reflected highlights along the wave slope.
@@ -219,6 +231,7 @@ export function makeWorld(scene, sky) {
         float coverage=mix(.46,.93,fres)*(.84+.16*near);
         vec3 c=mix(bed*glint,refl,coverage);
         c*=mix(vec3(1.),vec3(.77,1.05,1.22),an);
+        if(townLight.y>0.)c*=mix(vec3(1.),vec3(.71,.86,1.),townLight.y*(1.-smoothstep(.10,.9,peak)));
         c+=an*vec3(.44,.67,.61)*refl*smoothstep(.085,.45,refl.b);
         vec3 hv=normalize(v+sunD);float nh=clamp(dot(nn,hv),0.,1.);
         float rough=.00095+.00064*smoothstep(.0,.08,length(n));
@@ -246,13 +259,29 @@ export function makeWorld(scene, sky) {
         c=mix(c,fogColor,smoothstep(60.,240.,dist)*.8);gl_FragColor=vec4(c,1.);}`;
     const wave=m.userData.evening.slice(m.userData.evening.indexOf('float hgt('))
       .replaceAll('hgt(', 'ripple(').replaceAll('sunD','disc').replace('void main()', 'void twilight()');
-    m.fragmentShader=`uniform float uFine,mirrorScale;uniform vec3 sunRadiance,disc;
+    m.fragmentShader=`uniform vec2 townLight;uniform float uFine,mirrorScale;uniform vec3 sunRadiance,disc;
       ${poolsGLSL}`+m.fragmentShader.replace('void main()', 'void ordinary()')+wave+`
+      uniform vec3 daySun,daySunColor;uniform float sunPath;
+      void sunlit(){
+        vec3 look=vW-cameraPosition;
+        // Where a mirror would show the disc, drawn out by the waves into short flat strokes.
+        float across=look.x/max(.01,-look.z)-daySun.x, t=uTime*.5;
+        vec2 p=vW.xz;
+        float wave=vn(vec2(p.x*2.1-t*.45,p.y*7.5+t*.34))+.45*vn(vec2(p.x*4.6+t*.5,p.y*17.-t*.5));
+        float wide=.034+.030*smoothstep(4.,16.,p.y);
+        across+=.06*(vn(vec2(p.y*1.7+t*.3,3.))-.5);
+        float path=exp(-across*across/(wide*wide));
+        float stroke=smoothstep(.70,1.05,wave+.14*path);
+        gl_FragColor.rgb+=sunPath*daySun.z*daySunColor*vec3(1.,.74,.42)*path*(.022+.46*stroke)*smoothstep(3.9,5.1,p.y);
+      }
       void main(){
-        if(uFine<=0.){ordinary();return;}
-        if(uFine>=1.){twilight();return;}
-        ordinary();vec4 day=gl_FragColor;twilight();
-        gl_FragColor=mix(day,gl_FragColor,uFine);
+        if(uFine<=0.)ordinary();
+        else if(uFine>=1.)twilight();
+        else{
+          ordinary();vec4 day=gl_FragColor;twilight();
+          gl_FragColor=mix(day,gl_FragColor,uFine);
+        }
+        if(sunPath>0.)sunlit();
       }`;
   }
   water.rotation.x = -Math.PI / 2; water.position.set(300, LAND.water, 25.5); scene.add(water); water.renderOrder = 4;
@@ -271,16 +300,29 @@ export function makeWorld(scene, sky) {
   const strips = step => { const l = []; for (let x = LAND.from; x < LAND.twinTo; x += step) if (x < LAND.to) l.push([x, 0]); else if (x >= LAND.twinFrom) l.push([x - LAND.twin, LAND.twin]); return l; };
   const plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length) continue; if (off) for (const e of list) e.x += off; const g = many(name, list, o.lod || 0, {shadow: o.shadow}); if (o.layer) g.traverse(m => m.layers.set(o.layer)); scene.add(g); for (const m of g.children) m.matrixAutoUpdate = false; chunks.push({g, x: cx + off, r: o.r || 400, wild: !!o.wild, fine: !!o.fine}); } };
   const put = (o, name, e) => (o[name] ||= []).push(e);
+  // Keep the distant crowns below the sun's lower rim in the side view.
+  // Vary the skyline with the grove, and leave the title copy and boss alone.
+  const crown = (name, tree) => {
+    if (!off && tree.x < BOSS_LAND) {
+      const slope = .116 + .030 * rnd(tree.x, tree.z);
+      const top = 4.6 + (21.5 - tree.z) * slope;
+      const height = M[name].leaf[0].boundingBox.max.y * tree.s;
+      tree.tall = Math.min(tree.tall, Math.max(.54, (top - tree.y) / height));
+    }
+    return tree;
+  };
   // Woods behind the town, in groves, thinner in places so the hills and the castle show.
   for (const [cx, o] of strips(40)) { off = o;
     const near = {}, mid = {}, far = {}, wet = (x, z) => at('flood', x) > 0.1 && z > -27 && z < 0;
     for (let i = 0; i < 44; i++) {
       const x = cx + rnd(i, cx) * 40, d = rnd(i + 7, cx + 3), z = -15.5 - d * d * 80, open = Math.sin(x * 0.07 + 2) + Math.sin(x * 0.19 + z * 0.05); if (open > -0.15 && z > -62 && at('forest', x) < 0.5 || wet(x, z) || !off && x > BOSS_LAND && z > -46 /* no trees behind the boss (Arnaud, 2026-12-25), only the far hills */ || at('plain', x) > 0.4 && (z > -52 || i % 2)) continue;
       const pick = rnd(i, cx + 5), grove = Math.sin(x * 0.045 + 1), k = pick < 0.44 + grove * 0.2 ? 'wood-a' : pick < 0.8 ? 'wood-b' : 'wood-c', s = (z > -30 ? 0.42 : 0.55) + rnd(i, 8) * 0.32;
-      put(z > -19 ? near : z > -46 ? mid : far, k, {x, y: gnd(x, z) - 0.15, z, s, tall: 0.9 + rnd(i, 9) * 0.3, turn: rnd(i, 10) * 6.28});
+      put(z > -19 ? near : z > -46 ? mid : far, k, crown(k, {x, y: gnd(x, z) - 0.15, z, s, tall: 0.9 + rnd(i, 9) * 0.3, turn: rnd(i, 10) * 6.28}));
     }
     // No trees on the near side of the water (Arnaud, 2026-12-23): in a narrow window the camera stood among them during the boss fight.
     const slope = {}; for (let i = 0; i < 42; i++) { const x = cx + rnd(i, cx + 110) * 40, z = -13 - rnd(i, cx + 111) * 26, k = ['tuft-b', 'flower-d', 'bush-b', 'flower-c', 'tuft-b', 'bush-a', 'flower-a', 'bush-c', 'rock-b'][Math.floor(rnd(Math.floor(x / 4), Math.floor(z / 4) + i % 3) * 9)]; if (wet(x, z) || at('winter', x) > 0.4 && /flower|tuft/.test(k) && i % 3 || at('plain', x) > 0.4 && /bush|rock/.test(k) && i % 7) continue; put(slope, k, {x, y: gnd(x, z) - 0.05, z, s: (/tuft|flower/.test(k) ? 1.5 : k === 'rock-b' ? 0.8 : 1.0) + rnd(i, 112) * 0.6, turn: rnd(i, 113) * 6.28}); }
+    // A few tall pointed trees between the round crowns on the hill behind the town. They come on top of the others: none is moved.
+    if (!off) { const spires = {}; for (const [x, z, s, tall] of SPIRES) if (x >= cx && x < cx + 40) put(spires, 'wood-b', {x, y: gnd(x, z) - 0.15, z, s, tall, turn: x * 1.7}); plant(spires, cx + 20, {lod: 1, r: 180}); }
     plant(slope, cx + 20, {r: 75, layer: 1}); plant(near, cx + 20, {lod: 0, shadow: true, r: 130}); plant(mid, cx + 20, {lod: 1, r: 180}); plant(far, cx + 20, {lod: 2});
   }
   // Meadow: flowers in drifts, tall grass, bushes and stones. Between the houses the wild ones make room.
@@ -295,7 +337,11 @@ export function makeWorld(scene, sky) {
     for (let i = 0; i < 3; i++) put(shore, 'rock-a', {x: cx + rnd(i, cx + 99) * 12, z: 3.7 + rnd(i, cx + 100) ** 2 * 3, y: -0.95, s: 0.7 + rnd(i, 101) * 0.6, turn: i * 3 + cx});
     if (at('flood', cx + 6) > 0.5) for (let i = 0; i < 12; i++) { const c = cx + rnd(Math.floor(i / 4), cx + 120) * 12, x = c + (i % 4) * 0.42, z = (i < 8 ? -4.6 : -10.5) - rnd(i, cx + 121) * 1.6; put(shore, 'reeds', {x, z, y: -1.0, s: 0.75 + rnd(i, 122) * 0.3, turn: i}); if (i % 3 === 0) put(shore, 'lily', {x: cx + rnd(i, cx + 123) * 12, z: -5.4 - rnd(i, cx + 124) * 9, y: LAND.water + 0.015, s: 1 + rnd(i, 125) * 0.7, turn: i * 2}); }
     // Forest: tall trunks in rows right behind the road, the nearest ones thin enough to look through. Each strip goes when the town reaches it.
-    if (G > 0.3) { const tall = {}, deep = {}; for (let i = 0; i < 9; i++) { const x = cx + (i + 0.15 + rnd(i, cx + 130) * 0.7) * 12 / 9, row = i % 3, z = -7.4 - row * 2.9 - rnd(i, cx + 131) * 1.8; if (inside_(x, z, 5)) continue; put(row ? deep : tall, ['wood-b', 'wood-a', 'wood-c', 'wood-a', 'wood-b'][Math.floor(rnd(i, cx + 132) * 5)], {x, z, y: gnd(x, z) - 0.15, s: 0.72 + row * 0.12 + rnd(i, 133) * 0.22, tall: 1.04 + rnd(i, 134) * 0.2, turn: rnd(i, 135) * 6.28}); }
+    if (G > 0.3) { const tall = {}, deep = {}; for (let i = 0; i < 9; i++) { const x = cx + (i + 0.15 + rnd(i, cx + 130) * 0.7) * 12 / 9, row = i % 3, z = -7.4 - row * 2.9 - rnd(i, cx + 131) * 1.8; if (inside_(x, z, 5)) continue;
+      const name = ['wood-b', 'wood-a', 'wood-c', 'wood-a', 'wood-b'][Math.floor(rnd(i, cx + 132) * 5)];
+      const tree = {x, z, y: gnd(x, z) - 0.15, s: 0.72 + row * 0.12 + rnd(i, 133) * 0.22, tall: 1.04 + rnd(i, 134) * 0.2, turn: rnd(i, 135) * 6.28};
+      put(row ? deep : tall, name, crown(name, tree));
+    }
       const from = chunks.length; plant(tall, cx + 6, {lod: 0, shadow: true, r: 60, wild: true}); Object.entries(tall).forEach(([name, list], i) => talls.push({g: chunks[from + i].g, name, list, off: list.map(() => false)})); plant(deep, cx + 6, {lod: 1, shadow: true, r: 75, wild: true}); }
     plant(back, cx + 6, {layer: 1, r: 34, wild: true, fine: true}); plant(front, cx + 6, {layer: 1, r: 34, fine: true}); plant(big, cx + 6, {r: 60, wild: true, shadow: true}); plant(shore, cx + 6, {r: 50});
   }
@@ -353,6 +399,7 @@ export function makeWorld(scene, sky) {
 
   // near: how far things are drawn; 1 is everything, less is less
   W.update = (x, inside, near = 1, coarse = 0, behind = 0, more = 0) => { // more: metres further to each side, in the ending's flight
+    if (x >= LAND.twinFrom) townLight.value.set(0, 0); // The title has its own lights.
     for (const c of chunks) { const d = Math.abs(c.x - x); c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r) + more && !(c.wild && inside(c.x)); }
     for (const m of marks) { const d = Math.abs(m.x - x); m.g.visible = d < 170 + more && !(m.wild && inside(m.x)); relod(m.g, (d < 30 ? 0 : d < 70 ? 1 : 2) + coarse); }
   };

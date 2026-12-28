@@ -1,3 +1,4 @@
+import {haze} from './mat.js';
 // Phones and tablets: everything far behind the road (woods, hills, sky, castle) is drawn into a picture of its own only now and then, a little wider than the screen. In between that picture slides with the camera, each point by as much as its distance asks for,
 // so near trees pass quicker than far hills. The parting line is exact to the point (it is the far end of one picture and the near end of the other), so nothing shows a seam, and things that lie on both sides are simply drawn in both.
 // Plants are not: with crowns that reach over the line, a wood 3 m behind it was drawn twice, and leaves are the dearest thing in a picture (12 of 31 ms on an iPhone, 26 December 2026). Each plant belongs to the side the middle of its crown is on, and is drawn whole there (mat.js: WHOLE).
@@ -33,9 +34,7 @@ export function createBackdrop({renderer, scene, screen, stays = []}) { // stays
     vec3 clear=c;
     if(uFine<1.)c=mix(mix(c,vec3(g),k*.42),air,k*.40);
     if(uFine>0.){
-      float pool=1.-smoothstep(1.,18.,now.y+r.y*d);
-      float mass=smoothstep(apart_.x+5.,apart_.x+54.,d)*(1.-smoothstep(135.,420.,d));
-      float extinction=(k*.13+mass*(.22+pool*.45))*(1.-.74*openNight);
+      ${haze('now.y+r.y*d')}
       c=mix(c,mix(clear,air,extinction),uFine);
     }`);
   sheet.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); sheet.frustumCulled = false; sheet.matrixAutoUpdate = false; sheet.renderOrder = -1e9; sheet.visible = false; scene.add(sheet);

@@ -1,7 +1,7 @@
 // Cloth banners that say who you hire at each place: one tool painted on worn linen, on a tall wooden pole.
-//   const b = banner('archer');  b.position.set(x, 0, z);  scene.add(b);  every frame: swayBanners(time, night)
+//   const b = banner('archer');  b.position.set(x, 0, z);  scene.add(b);  every frame: swayBanners(time, hour)
 import * as T from 'three';
-import {FINE, PHONE, shared} from './mat.js';
+import {FINE, PHONE, shared, style, rgb} from './mat.js';
 const INK = '#1f3d45', LINEN = '#eadfc3'; export const DYE = {farmer: '#4b83a6', builder: '#c4702e', archer: '#6d5594', knight: '#a63f3c', siege: '#4a5a78', catapult: '#4a5a78', mender: '#3f7f6c', wall: '#b9822e'};
 const WIDE = 1.05, HIGH = 1.8, TOP = 4.65, PX = 512, PY = Math.round(PX * HIGH / WIDE);
 
@@ -86,23 +86,28 @@ function hangLinen(s, seed) {
       if (drop == 0.) transformed.z = .004;`);
 }
 
-// Let dark linen pick up the sky, with warm highlights from the actual lamps.
-// The reflection pass uses these same scene weights.
+// The local night light can be fixed even while the clock moves.
+const uLinenHour = {value: 0}, flags = style.flags ?? {};
 function linenLight(s) {
-  const {uFine, uFrost, uNight, uGarden, uBlood} = shared;
-  Object.assign(s.uniforms, {uFine, uFrost, uNight, uGarden, uBlood});
-  s.fragmentShader = ('uniform float uFine, uFrost, uNight, uGarden, uBlood;\n' + s.fragmentShader)
+  const {uFine, uPale, uNight, uCool, uBlood} = shared;
+  Object.assign(s.uniforms, {uFine, uPale, uNight, uCool, uBlood, uLinenHour});
+  // Alpha says how much of the ordinary lamp and sky response to replace.
+  const fill = c => c ? `vec4(${rgb(c)},1.)` : 'vec4(0.)';
+  const sky = flags.localNight
+    ? `mix(${fill(flags.dusk)}, ${fill(flags.night)}, smoothstep(.45,1.,uNight))`
+    : `mix(mix(${fill(flags.day)}, ${fill(flags.dusk)}, smoothstep(0.,1.,uLinenHour)),
+           ${fill(flags.night)}, smoothstep(1.,2.,uLinenHour))`;
+  s.fragmentShader = ('uniform float uFine, uPale, uNight, uCool, uBlood, uLinenHour;\n' + s.fragmentShader)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      vec3 fill = mix(vec3(1.04,.535,1.02), vec3(.16,.317,.84), smoothstep(.45,1.,uNight));
-      fill = mix(fill, vec3(.125,.316,.428), uGarden);
-      fill = mix(fill, vec3(.78,.149,.27), uBlood);
+      vec4 fill = ${sky};
+      fill = mix(fill, vec4(.125,.316,.428,1.), uCool);
+      fill = mix(fill, ${fill(flags.red)}, uBlood);
       // Bring up the sky fill as the cached reflection fades out.
-      fill *= 1. + 5. * (1. - uFine) * (1. - uFine);
-      totalEmissiveRadiance = uFine * mix(diffuseColor.rgb * fill, totalEmissiveRadiance, uFrost);`)
+      fill.rgb *= 1. + 5. * (1. - uFine) * (1. - uFine);
+      totalEmissiveRadiance = (1.-fill.a)*totalEmissiveRadiance +
+        uFine * mix(diffuseColor.rgb * fill.rgb, totalEmissiveRadiance, uPale);`)
     .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      // The sky probe updates in steps. At dusk let the continuous hemisphere
-      // light shade the linen instead, retaining the probe in day and snow.
-      float probeWeight = 1. - smoothstep(0., .6, uFine) * (1. - uFrost);
+      float probeWeight = 1. - smoothstep(0., .6, uFine) * (1. - uPale) * fill.a;
       iblIrradiance *= probeWeight;
       radiance *= probeWeight;`);
 }
@@ -131,13 +136,14 @@ export function banner(job, dyed = false) {
         roughnessFactor=weave.a;`)
         .replace('#include <opaque_fragment>',`
         // Modulate the light that reaches the cloth, so cast shadows keep their depth.
-        vec3 daylight=vec3(1.02,1.02,1.045)*(1.+.018*fold);
-        vec3 evening=vec3(1.11,1.08,1.02)*(.97+.059*fold);
+        vec3 daylight=${rgb(flags.plain ?? [1.02,1.02,1.045])}*(1.+.018*fold);
+        vec3 evening=mix(vec3(1.),vec3(1.11,1.08,1.02),fill.a)*(.97+.059*fold);
         outgoingLight*=mix(daylight,evening,uFine);
         // A street lamp can hit the cloth directly. Keep the weave in the highlights.
         vec3 direct = reflectedLight.directDiffuse;
-        float lamp = smoothstep(.08,.38,direct.r-direct.b) * uFine * (1.-uFrost);
-        outgoingLight *= mix(vec3(1.), vec3(.805,.87,.55)*(1.+.136*fold),lamp);
+        float lamp = smoothstep(.08,.38,direct.r-direct.b) * uFine * (1.-uPale);
+        vec3 lampTint = mix(vec3(.805,.87,.55), ${rgb(flags.lampNight ?? [.805,.87,.55])}, smoothstep(.45,1.,uNight)*(1.-uBlood));
+        outgoingLight *= mix(vec3(1.), lampTint*(1.+.136*fold),lamp);
         #include <opaque_fragment>`);
     };
   }
@@ -155,12 +161,14 @@ function move(b, t) {
   const p = b.q.attributes.position; for (let i = 0; i < p.count; i++) { const x = b.rest[i * 3], y = b.rest[i * 3 + 1], d = (TOP - y) / HIGH; p.setZ(i, b.rest[i * 3 + 2] + Math.sin(x * 7 + b.seed) * 0.022 * (0.5 + d) + d * d * 0.09 * Math.sin(t * 0.8 + b.seed + x * 0.6)); } p.needsUpdate = true; if (!PHONE || (b.turn = (b.turn || 0) + 1) % 3 === 1) b.q.computeVertexNormals();
 }
 let turn = 0; // Legacy phone path alternates between two groups of banners.
-export function swayBanners(t, night = 0) {
+export function swayBanners(t, hour = 0) {
+  const night = Math.max(0, Math.min(1, hour - 1));
+  if (FINE) uLinenHour.value = hour;
   if (!FINE) turn++;
   for (const b of all) {
     if (!b.m.parent?.visible) continue;
     if (!FINE && (!PHONE || (turn + all.indexOf(b)) % 2 === 0)) move(b, t);
     b.ribbons.forEach((r, i) => { if (r.visible) r.rotation.x = 0.1 * Math.sin(t * 1.3 + b.seed + i * 0.8); });
-    b.m.material.emissiveIntensity = FINE ? .48 + .11 * night : .34 * night;
+    b.m.material.emissiveIntensity = flags.localNight ? .48 + .11 * night : .34 * night;
   }
 }
