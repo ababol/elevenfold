@@ -22,3 +22,8 @@ Between the knocks he moves on softly; each reaction starts within 0.1 s of its 
 ## What you hand over
 The files, sky/game/zeus-wake-NOTES.md (times of the five moments for the sounds: snore stops, eye, thunder), and a film from the real game: `sky/game/progress/zeus-wake.mp4`, 1280 x 720, 60 pictures a second, h264, from 3 s before the beam to the first attack, under 8 MB.
 Look at every picture yourself. Ask before you stop: does somebody who has never played see that the beam wakes him, and are they a little afraid of what they have done?
+
+## Added on 28 December, 10:30 UTC
+- Arnaud approved the ten other wakings this morning, with two wishes that may fit Zeus: the beam may move to a second spot between knocks two and three, and what has several heads wakes one by one. For Zeus: knocks one and two hit his beard, then the beam climbs to the spot between his eyes for three and four. Use it if it looks better than one spot; `LEVEL.wakeAt()` is asked in every picture.
+- Three fights wait for Arnaud's pick (sky/game/fights/A, B, C, each a fight.patch that fits this version). The waking must work in all of them. So put it into ONE new file, levels/sky/view/waking.js, as levels 2 and 12 have it, with one or two lines in zeus.js or zeus-pose.js that call it, and touch no line that a fight.patch touches if you can help it. Hand over wake.patch against the branch without any fight, and check it with each of the three patches on top: `node tests/wake.js build/sky OUT` and `node tests/boss.js build/sky`.
+- Film it in fight C: `sky/game/progress/zeus-wake.mp4`.
