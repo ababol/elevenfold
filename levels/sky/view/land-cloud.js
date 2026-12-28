@@ -141,10 +141,6 @@ export function clouds(sky) {
       vec4 m=texture2D(field,uv);
       float e=min(min(p.x,1.-p.x),min(p.y,1.-p.y));
       if(min(e,m.b+.092*(n.z-.58))<.034||m.b<.031)discard;
-      if(kind==6.){
-        gl_FragColor=vec4(air*vec3(.86,.91,1.)*(.54+.33*p.y)*mix(1.,.34,night*(1.-red)),1.); // a young tree in the haze
-        return;
-      }
       float side=smoothstep(-.19,.19,disc.x);
       float l=m.r+.24*(n.x-.5)+.23*(n.z-.5);
       float light=mix(m.g,m.a,side);
@@ -168,20 +164,20 @@ export function clouds(sky) {
       rose+=vec3(.39,.17,.082)*(rim+.31*lit);
       col=mix(col,mix(silver,rose,red),night);
       col+=vec3(.147,.12,.129)*fringe*top*(1.-.56*night);
-      if(kind==2.){
+      if(kind==2.||kind==6.){
         vec3 blooms=texture2D(fleece,p*vec2(.94,1.47)+params.z).rgb;
         tone=clamp(.06+tone*.84+.42*(blooms.g-.5)+.4*(blooms.b-.62),0.,1.);
         vec3 petal=mix(vec3(.36,.085,.25),vec3(1.32,.45,.76),tone);
         petal+=vec3(.3,.22,.24)*(rim+.45*lit);
         vec3 plum=mix(vec3(.088,.046,.138),vec3(.47,.185,.326),tone);
         plum+=vec3(.21,.136,.125)*(rim+.34*lit);
-        col=mix(mix(petal,plum,night),col,params.y);
+        col=mix(mix(petal,plum,night),col,kind==6.?0.:params.y);
       }else if(kind==4.)col*=vec3(.16,.29,.66);
       else if(kind==5.)col+=vec3(1.4,.62,.19)*params.y*(.18+light);
       col*=.94+.06*sin(world.x*.61+world.z*.32-t*.25);
       float haze=smoothstep(20.,101.,length(world-cameraPosition))*.76;
       vec3 mist=mix(air,air*mix(.4,.68,red),night);
-      col=mix(col,mist,haze);
+      col=mix(col,mist,kind==6.?.52:haze); // 6: a far tree, its blossom pale in the haze
       gl_FragColor=vec4(col,1.);
     }`});
   // One matrix per crest.

@@ -74,18 +74,14 @@ function behindTower(x) {
   return false;
 }
 function crown(batch,x,y,z,s,colour,a,n) {
-  if(colour<0){
-    batch.put(x-Math.sin(a)*3.89*s,y+Math.cos(a)*3.89*s,z+1.9*s,4.87*s,4.32*s,6,0,a);
-    return;
-  }
   for(let i=0;i<n;i++) {
     const side=i?Math.cos(i*2.39)*1.45:0,h=i?3.48+.38*Math.cos(i*4.78+x*.53):4.38;
-    batch.put(x+(side*Math.cos(a)-h*Math.sin(a))*s,y+(h*Math.cos(a)+side*Math.sin(a))*s,z+s*(1.78+.48*Math.sin(i*2.39)),s*(3.91+rnd(i+x)*.97),s*(3.08+rnd(i,3)),2,colour,a);
+    batch.put(x+(side*Math.cos(a)-h*Math.sin(a))*s,y+(h*Math.cos(a)+side*Math.sin(a))*s,z+s*(1.78+.48*Math.sin(i*2.39)),s*(3.91+rnd(i+x)*.97),s*(3.08+rnd(i,3)),colour<0?6:2,Math.max(0,colour),a);
   }
 }
 function forest(scene,W) {
   const flowers=W.cloud.batch(scene,720),bough=many('bough',[],0,{max:100,wide:true,shadow:true}),stump=many('stump',[],0,{max:100,wide:true});
-  // The smaller trees keep their own roots, stump and fall in the haze between pink crowns.
+  // The far trees: small, pale in the haze, and nobody can cut them (farTree in the shared rules).
   const mist=new T.ShaderMaterial({name:'Young boughs',uniforms:W.cloud.uniforms,
     vertexShader:`
       varying float h;
@@ -97,17 +93,21 @@ function forest(scene,W) {
       uniform vec3 air;
       uniform float night,red;
       varying float h;
-      void main(){gl_FragColor=vec4(air*mix(1.,.34,night*(1.-red))*vec3(.87,.916,.98)*(.955-.34*smoothstep(0.,1.4,h)),1.);}
+      void main(){
+        vec3 mist=air*mix(1.,mix(.4,.68,red),night);
+        gl_FragColor=vec4(mix(mix(vec3(.3,.15,.24),vec3(.11,.06,.14),night),mist,.9-.28*smoothstep(0.,1.4,h)),1.); // fades into the cloud at its foot
+      }
     `});
   const young=many('far-bough',[],0,{max:100,wide:true,solid:mist});
   scene.add(bough,stump,young);
   const d=new T.Object3D(),standing=Array.from({length:160},()=>({})),falls=Array.from({length:10},()=>({t:5}));
   let count=0,centre=0,radius=1e4;
+  const treeZ=k=>-4.1-k*.7;W.treeZ=(x,k)=>treeZ(k);
   function place(o,i,main,to) {
     const k=rnd(i,60);
-    to.x=X(o.x);to.z=main?-4.1-k*.7:-6.8-k*.66;to.y=main?-.17:-.27;
+    to.x=X(o.x);to.z=main?treeZ(k):-6.8-k*.66;to.y=main?-.17:-.27;
     to.s=main?.91+.15*rnd(i,61):.422+.171*rnd(i,61);
-    to.colour=main?.045+.12*k:-1;to.cut=o.cut;to.turn=k*6.28;
+    to.colour=main?.045+.12*k:-1;to.cut=main&&o.cut;to.turn=k*6.28;
   }
   function draw(o,a=0,drop=0) {
     const {x,y,z,s,colour,cut,turn}=o;
@@ -126,13 +126,9 @@ function forest(scene,W) {
   };
   W.trees=(list,hidden)=>{
     count=0;
-    let last=-1e3;
     for(let i=0;i<list.length;i++){
       const o=list[i];if(hidden(o.x))continue;
-      let main=o.x-last>=193;
-      for(const l of RUINS)if(l.y>200&&o.x>l.x-16&&o.x<l.x+l.w+16)main=false;
-      if(main)last=o.x;
-      place(o,i,main,standing[count++]);
+      place(o,i,!farTree(o),standing[count++]);
     }
     W.stand();
   };
