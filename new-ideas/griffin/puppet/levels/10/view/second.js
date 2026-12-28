@@ -57,7 +57,7 @@ export function makeSecond({scene, behindRoad, shown}) {
       silk.root.position.copy(g.root.position);
       behindRoad(silk.behind.value);
       g.root.scale.setScalar(1);
-      play.pose(g, boss, dt);
+      play.pose(g, boss, dt, arrows);
       return true;
     },
   };

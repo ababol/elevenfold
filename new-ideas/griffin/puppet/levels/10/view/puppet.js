@@ -47,6 +47,61 @@ export function makeSilk() {
       last = start;
     }
   }
+  // The gold binding winds round a dark silk core. Rows have their
+  // own pivots so that a plucked cord and its helix vibrate together.
+  function cord(i) {
+    for(let j=0;j<=ROWS;j++) {
+      const row=bone('wire'+i+'_'+j);
+      for(let n=0;n<6;n++) {
+        const a=n*Math.PI/3, base=point(row,[.116*Math.sin(a),j,.116*Math.cos(a)],n===0?[.28,.012,.055]:[.052,.008,.036]);
+        if(j) {
+          const next=n===5?base-5:base+1;
+          idx.push(base-18,next-18,base,base,next-18,next);
+        }
+      }
+      for(let f=0;f<6;f++) {
+        const a=2*Math.PI*f/6;
+        for(let side=0;side<2;side++) {
+          const v=point(row,[.133*Math.sin(a),j+(f+side*.94)/6,.133*Math.cos(a)],side?gold:ivory);
+          if(!side && (j || f)) idx.push(v-2,v,v+1,v+1,v-1,v-2);
+        }
+      }
+    }
+  }
+  function snap(i) {
+    const sparks=bone('spark'+i), threads=bone('thread'+i);
+    for(let k=0;k<9;k++) {
+      const a=2*Math.PI*k/9, x=Math.cos(a), y=Math.sin(a);
+      const n=point(sparks,[.16*x,.16*y,.05],ivory);
+      point(sparks,[.55*x-.075*y,.55*y+.075*x,0],ivory);
+      point(sparks,[x*(k%2?1.14:.81),y*(k%2?1.14:.81),0],gold);
+      point(sparks,[.55*x+.075*y,.55*y-.075*x,0],gold);
+      idx.push(n,n+1,n+2,n+2,n+3,n);
+    }
+    for(const s of [-1,1]) {
+      for(let k=0;k<3;k++){
+        const color=k===1?ivory:gold;
+        const n=point(threads,[.23*s,.07,0],color);
+        point(threads,[s*(.55+.21*k),.7+.12*k,.03],color);
+        point(threads,[s*(.54+.21*k),.8+.12*k,.03],color);
+        point(threads,[s*(.38+.51*k),1.38-.43*k,.07],color);
+        idx.push(n,n+1,n+2,n+1,n+2,n+3);
+      }
+    }
+  }
+  function eye(side) {
+    const white=bone('white'+side), pupil=bone('pupil'+side);
+    const ink=[.026,.004,.046];
+    for(const [joint,r,z,c,x,y] of [[white,.375,0,ink,0,0],[white,.317,.025,[2.1,2.1,1.8],0,0],
+        [pupil,.142,0,ink,0,0],[pupil,.05,.024,ivory,.046,.054]]) {
+      const n=point(joint,[x,y,z],c);
+      for(let i=0;i<16;i++){
+        const a=Math.PI*i/8;
+        point(joint,[x+r*Math.cos(a),y+r*Math.sin(a),z],c);
+        idx.push(n,n+1+i,n+1+(i+1)%16);
+      }
+    }
+  }
   function disc(j, r, z, n=12) {
     const center=point(j,[0,0,z+.125],ivory);
     let last;
@@ -77,6 +132,7 @@ export function makeSilk() {
     }
   }
   for (let i=0;i<3;i++) {
+    cord(i); snap(i);
     strip('up'+i+'_'); strip('end'+i+'_');
     const j=bone('bow'+i);
     for (const s of [-1,1]) {
@@ -92,6 +148,7 @@ export function makeSilk() {
     disc(bone(limb+'2'),.25,0);
     disc(bone(limb+'3'),.174,0,8);
   }
+  eye('L'); eye('R');
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
@@ -127,7 +184,8 @@ export function puppetPaper() {
       const light=.24+Math.min(1,r*3.8);
       c.setXYZ(i,light*1.35,light*.96,light*.56);
     } else if (/^(hind|fore)/.test(joint)) {
-      c.setXYZ(i,r*1.8,green*1.9,b*1.55);
+      const light=joint.startsWith('hind')?1.66:1;
+      c.setXYZ(i,r*1.8*light,green*1.9*light,b*1.55*light);
     }
   }
   return g;
