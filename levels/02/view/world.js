@@ -3,7 +3,7 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid, PHONE} from './mat.js';
+import {shared, solid, PHONE, FINE} from './mat.js';
 import {plant, distance, chaff, soil, today, crossing, margin, cover, loadField} from './field.js';
 import {bladeSheet, bunch, instances} from './blades.js';
 import {still as plainStill, many as plainMany, figure, M} from './models.js';
@@ -11,6 +11,7 @@ import {loadGlb, split} from './glb.js';
 import {setDoor} from './gates.js';
 import {inside as hall} from './inside.js';
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
+shared.uPlainDay = {value: 0};
 shared.uStageX = {value: 372}; // the middle of the loose stone in the boss's fight (threshing.js), metres
 export const LAND = {from: -150, to: 500, water: -0.72, cast: 5.75, twin: 0, twinFrom: 1e5, twinTo: 1e5}, NATURE = ['stump', 'rock-a', 'rock-b', 'reeds'];
 const look = {kinds: {'glow*': 'window', '*': 'enamel'}}, OWN = {...Object.fromEntries(['road-mix', 'road-stone', 'gate', 'mill', 'mill-small', 'tent', 'tent-small', 'tree-a', 'tree-b', 'tree-c', 'fence', 'fence-end', 'channel', 'channel-bridge', 'sheaf', 'cart', 'bins-a', 'bins-b'].map(n => ['l2-' + n, {url: `plain/${n}.glb`, ...look}])), ...Object.fromEntries(['tree-a', 'tree-b', 'tree-c'].map(n => ['l2-' + n, {url: `plain/${n}.glb`, loose: 0.12, kinds: {'leaf*': 'leafy', '*': 'enamel'}, bright: 2.2}])), 'l2-sheaf': {url: 'plain/sheaf.glb', ...look, bright: 1.5, wash: '#f2c465'}, 'l2-road-plank': {url: 'plain/road-plank.glb', ...look, bright: 1.05, wash: '#e2b98c'},
@@ -36,6 +37,36 @@ const GOLD = lin('#d29a3a'), PALE = lin('#ecc878'), STUBBLE = lin('#b98d44');
 
 export function makeWorld(scene, sky) {
   const W = {}; scene.add(sky.mesh); const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); f(s); }; m.customProgramCacheKey = () => tag; return m; };
+  // Soften the blue and contract the glow on the moving disc itself.
+  const dome = sky.mesh.material;
+  dome.uniforms.uPlainDay = shared.uPlainDay;
+  dome.fragmentShader = 'uniform float uPlainDay;\n' + dome.fragmentShader.replace('float r2=dot(delta,delta);', `$&
+      r2*=1.+.32*uPlainDay;`);
+  // Colour the vault before the sky meets the silhouettes, in both camera
+  // and canal. Leave the environment probe and the sun/moon disc alone.
+  if (FINE) {
+    const vaultSky = sky.mesh.material;
+    const moonlight = 'uFine*smoothstep(.48,.95,night)*(1.-smoothstep(0.,.74,uBlood))';
+    // Reuse the sky's existing cloud cover k, before the stars are added.
+    vaultSky.fragmentShader = vaultSky.fragmentShader
+      .replace('if(detail>.5&&night>.01){', `$&
+        c+=vec3(.095,.062,.105)*k*${moonlight};
+      `)
+      .replace('if(warm>0.)', `
+        float blueHour=${moonlight};
+        if(blueHour>0.){
+          float lum=dot(c,vec3(.2126,.7152,.0722));
+          float glow=lum/(lum+.19);
+          vec3 lunar=vec3(.28,1.38,1.04)/(1.+vec3(7.,7.1,3.3)*glow*glow);
+          float star=smoothstep(.18,.5,lum)*smoothstep(.42,.77,c.r/max(.001,c.b));
+          c*=mix(vec3(1.),lunar,blueHour*(1.-star));
+          c+=blueHour*(1.-smoothstep(.015,.15,q.y))*vec3(.001,.018,.052);
+          // A narrow glow close to the moon, leaving the rest of the sky dark.
+          float nearMoon=max(0.,1.-360.*(1.-s));
+          c+=blueHour*nearMoon*nearMoon*vec3(.075,.18,.4);
+        }
+        $&`);
+  }
   /* ---------- ground ---------- */
   const xs = [LAND.from - 200, -60, 0, 60, 120, 180, 240, 300, 360, 420, LAND.to + 200], zs = [-420, -200, -90, -60, -30, -14, -1.97, -1.93, 1.93, 1.97, CH[0] - 0.35, CH[0] - 0.05, CH[0] + 0.25, CH[1] - 0.25, CH[1] + 0.05, CH[1] + 0.35, 14, 30, 90, 200, 400], gp = [], gi = [];
   if (!today) {
@@ -56,8 +87,15 @@ export function makeWorld(scene, sky) {
   W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.5}), 'plainground', s => {
     if (!today) return soil(s,NOISE+POOL);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTownL,uTownR,uTime;uniform vec3 uSunCol;uniform float uNight;${NOISE}${GUST}${POOL}`).replace('#include <color_fragment>', `vec2 q=vW.xz;float it=inTown(q.x),n=vn(q*.7),m=vn(q*vec2(3.1,5.3)),row=.5+.5*sin(q.y*9.+vn(q*.4)*2.);vec3 c=mix(${STUBBLE},${PALE},.25+.35*n+.25*m);c*=mix(.80,1.06,row*.7+.3*m);
-      vec3 earth=mix(${lin('#a98a5c')},${lin('#d6bf90')},n*.6+m*.4);c=mix(c,earth,it*smoothstep(-14.,-11.,q.y)*step(q.y,2.)*.9);float back=max(smoothstep(-20.,-34.,q.y),smoothstep(24.,40.,q.y));c=mix(c,mix(${GOLD},${PALE},.45+.4*vn(q*vec2(.09,.3))+.25*gust(q))*1.02,back);float bank=smoothstep(-.42,-.7,vW.y)*step(0.,q.y);c=mix(c,${lin('#6f5c3e')},bank);diffuseColor.rgb=c*mix(vec3(1.),mix(vec3(.74,.73,.80),vec3(1.14,1.08,.96),pool(q)),1.-.7*uNight);`); }));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform float uTownL,uTownR,uTime;uniform vec3 uSunCol;uniform float uNight,uPlainDay;${NOISE}${GUST}${POOL}`).replace('#include <color_fragment>', `vec2 q=vW.xz;float it=inTown(q.x),n=vn(q*.7),m=vn(q*vec2(3.1,5.3)),row=.5+.5*sin(q.y*9.+vn(q*.4)*2.);vec3 c=mix(${STUBBLE},${PALE},.25+.35*n+.25*m);c*=mix(.80,1.06,row*.7+.3*m);
+      vec3 earth=mix(${lin('#a98a5c')},${lin('#d6bf90')},n*.6+m*.4);c=mix(c,earth,it*smoothstep(-14.,-11.,q.y)*step(q.y,2.)*.9);float back=max(smoothstep(-20.,-34.,q.y),smoothstep(24.,40.,q.y));c=mix(c,mix(${GOLD},${PALE},.45+.4*vn(q*vec2(.09,.3))+.25*gust(q))*1.02,back);float bank=smoothstep(-.42,-.7,vW.y)*step(0.,q.y);c=mix(c,${lin('#6f5c3e')},bank);diffuseColor.rgb=c*mix(vec3(1.),mix(vec3(.74,.73,.80),vec3(1.14,1.08,.96),pool(q)),1.-.7*uNight);
+      // By day the straw keeps its gold, and the near bank shows the stalks under the ears.
+      if(uPlainDay>0.){
+        float near=smoothstep(1.95,2.05,q.y)*(1.-bank);
+        float stem=vn(vec2(q.x*26.,q.y*1.3))*.6+vn(vec2(q.x*61.+7.,q.y*2.1))*.4;
+        vec3 reeds=mix(vec3(.68,.48,.46),vec3(1.32,1.01,.95),smoothstep(.15,.85,stem))*mix(1.,.74,smoothstep(2.6,4.4,q.y));
+        diffuseColor.rgb*=mix(vec3(1.),mix(mix(vec3(1.),vec3(1.05,.94,.80),back),reeds,near),uPlainDay);
+      }`); }));
   W.ground.renderOrder = 5; W.lay = (x, r = 1e4) => { const n = xs.length - 1, one = (zs.length - 1) * 6; let a = 0, b = n; while (a < n - 1 && xs[a + 1] < x - r) a++; while (b > a + 1 && xs[b - 1] > x + r) b--; gg.setDrawRange(a * one, (b - a) * one); }; // the stretch of ground in the picture, drawn after what stands on it
   W.ground.receiveShadow = true; W.ground.frustumCulled = false; scene.add(W.ground);
 
@@ -77,7 +115,8 @@ export function makeWorld(scene, sky) {
       vec2 away=gq-uPlayer.xz;float push=(1.-smoothstep(.3,1.3,length(away)))*step(uPlayer.y,.6);
       transformed.x+=bend*hh*((g*.62-.08)*uWind*1.6+.10+(fract(spot.w*3.7)-.5)*.35+sin(uTime*2.6+spot.w*9.)*.035*uWind+push*.5*sign(away.x+.001));transformed.y-=bend*hh*g*.12;transformed.z+=bend*hh*(fract(spot.w*5.3)-.5)*.35;transformed+=vec3(gx,hh<.06?-9.:spot.y>0.?-.32:-.05,spot.y);
       vT=position.y;vG=mix(${lin('#dba84a')},${lin('#f5d98a')},.35+.65*fract(spot.w*7.1))*mix(.86,1.06,plot);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT,vS,vP;uniform vec3 uSunCol,uSunDir;uniform float uNight;').replace('#include <color_fragment>', `diffuseColor.rgb=mix(${lin('#a0651a')}*.62,vG,smoothstep(.12,.74,vT))*mix(vec3(1.),mix(vec3(.70,.69,.78),vec3(1.12,1.06,.94),vP),1.-.7*uNight);`).replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uSunCol*(.04+.26*vS)*(.25+.75*vP)*smoothstep(.45,1.,vT);\n#include <opaque_fragment>'); if (blades) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('outgoingLight+=', 'outgoingLight*=vL;outgoingLight+='); else s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;')); s.vertexShader = change(s.vertexShader); if (blades) Object.assign(s.uniforms, blades.uniforms); }), rows = stalkSheet(), wheat = stalks('wheat', v => v, rows);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;varying float vT,vS,vP;uniform vec3 uSunCol,uSunDir;uniform float uNight,uPlainDay;').replace('#include <color_fragment>', `diffuseColor.rgb=mix(${lin('#a0651a')}*.62,vG,smoothstep(.12,.74,vT))*mix(vec3(1.),mix(vec3(.70,.69,.78),vec3(1.12,1.06,.94),vP),1.-.7*uNight);
+      diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.92,.71,.66),vec3(1.38,1.17,1.10),smoothstep(.45,.95,vT)),uPlainDay);`).replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*uSunCol*(.04+.26*vS)*(.25+.75*vP)*smoothstep(.45,1.,vT);\n#include <opaque_fragment>'); if (blades) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('outgoingLight+=', 'outgoingLight*=vL;outgoingLight+='); else s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;')); s.vertexShader = change(s.vertexShader); if (blades) Object.assign(s.uniforms, blades.uniforms); }), rows = stalkSheet(), wheat = stalks('wheat', v => v, rows);
   W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => wheat, set: m => { for (const o of W.grass.children) o.material = m; }});
   sorted.forEach((spots, i) => { const g = PHONE ? bunch(blade, spots) : instances(blade, spots); const m = new T.Mesh(g, wheat); rows?.part(m, spots); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS, span3: PHONE && [ROWS[i / CELLS | 0] ?? -99, ROWS[(i / CELLS | 0) - 1] ?? 99]}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
   W.thick = k => { for (const m of W.grass.children) m.geometry.instanceCount = Math.round(m.userData.all * k); }; // k: how much of the wheat, 0 to 1

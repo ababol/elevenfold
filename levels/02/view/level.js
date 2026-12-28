@@ -3,6 +3,7 @@
 import {today,margin} from './field.js';
 import * as T from 'three';
 import {S, X, Y, rnd, clamp01, lerp, smooth} from './kit.js';
+import {FINE} from './mat.js';
 import {MAT, have, still as model} from './models.js';
 import {loadLand, loadBase, loadBoss, SAILS} from './world.js';
 import {barley, poseBarley} from './foes.js';
@@ -21,13 +22,116 @@ const CANAL = {deep: ['#1f5f78', '#4a4658', '#0c1f36'], sky: ['#8fc4dc', '#e0a58
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, land, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o;
+  const air = new T.Color('#84a8cf');
+  let daylight = 0;
   const chaff = makeChaff(scene), zones = makeZones(scene), fight = makeThreshing({scene, halo: o.halo, W, land, fixed: new Set([sky3.mesh, W.vault.group, W.motes, W.shafts, W.far, W.woods]), sun, sky, sky3, screen, camera, lights: () => o.lights}); W.keeps = fight.keeps;
   W.mirror = (renderer, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(renderer, scene, c); };
   // Follow the light on the town. The red disc appears earlier.
-  const moonLight={value:0};
-  W.fieldAir?.(screen.last.uniforms,moonLight);
+  const moonLight = {value: 0};
+  W.fieldAir?.(screen.last.uniforms, moonLight);
+  // Keep the sky on its own exposure. Use the existing depth sample and
+  // give sunlit gold a softer shoulder than the pale plaster and sails.
+  const pass = screen.last, midtones = {value: 0};
+  pass.uniforms.uPlainDay = o.shared.uPlainDay;
+  pass.uniforms.uMidtones = midtones;
+  const path = new T.Vector4();
+  pass.uniforms.uPath = {value: path};
+  const across = new T.Vector2();
+  pass.uniforms.uAcross = {value: across};
+  pass.uniforms.uStreetL = o.shared.uTownL;
+  pass.uniforms.uStreetR = o.shared.uTownR;
+  pass.fragmentShader = 'uniform float uPlainDay,uMidtones,uStreetL,uStreetR; uniform vec2 uAcross; uniform vec4 uPath;\n' + pass.fragmentShader
+    .replace('c=mix(c*12.92', `
+      if(uPlainDay>0.){
+        // Calmer paint and straw under the open sky: sun-bleached, never grey.
+        // The sky behind and the disc keep their own colour.
+        float away=lin(texture2D(depth,v).r);
+        float near=uPlainDay*(1.-smoothstep(90.,170.,away));
+        // Wheat, stubble and the boards of the road keep their full gold.
+        float beside=away-uPath.w;
+        float up=uPath.x+away*(uPath.y+uPath.z*(v.y-.5));
+        float along=uAcross.x+(v.x-.5)*uAcross.y*away;
+        float street=smoothstep(uStreetL-1.,uStreetL,along)*(1.-smoothstep(uStreetR,uStreetR+1.,along));
+        float boards=1.-smoothstep(.02,.10,up);
+        // The tall wheat stands up to 2.2 m, also on the road itself inside the crossings.
+        float wild=max(max(step(35.,along)*step(along,55.),step(61.,along)*step(along,86.)),max(step(139.,along)*step(along,164.),step(187.,along)*step(along,207.)));
+        float straws=beside>0. ? (1.-street)*(1.-smoothstep(2.2,2.7,up)) : 1.-smoothstep(1.9,2.3,up);
+        near*=1.-mix(mix(boards,straws,wild),straws,smoothstep(1.85,2.05,abs(beside)))*smoothstep(-.6,-.5,up)*.95;
+        float grey=dot(c,vec3(.2126,.7152,.0722));
+        float red=smoothstep(.10,.42,c.r-c.g)*smoothstep(-.02,.06,.09-abs(c.g-c.b));
+        float straw=smoothstep(.06,.30,c.g-c.b)*smoothstep(.10,.34,c.r-c.b);
+        c=mix(c,vec3(grey)*vec3(1.05,1.,.93),near*(.15+.15*red+.12*straw));
+        c*=1.+near*.09*(1.-smoothstep(.45,.85,grey));
+      }
+      if(uPlainDay>0. && uMidtones>0.){
+        float distanceZ=lin(texture2D(depth,v).r);
+        float land=uPlainDay*(1.-smoothstep(70.,165.,distanceZ));
+        float peak=max(c.r,max(c.g,c.b));
+        float gold=smoothstep(.08,.34,c.g-c.b)*smoothstep(.10,.36,c.r-c.b);
+        float light=dot(c,vec3(.2126,.7152,.0722));
+        float shadeLift=1.-smoothstep(.01,.072,light);
+        float gain=mix(uMidtones*(1.-smoothstep(.25,.85,peak)),.76+.89*uMidtones,shadeLift);
+        // Bounce off the boards and the foot of the wall. Keep the deeper
+        // folds above the path distinct from the wood behind them.
+        float z=distanceZ-uPath.w;
+        float h=uPath.x+distanceZ*(uPath.y+uPath.z*(v.y-.5));
+        float low=1.-smoothstep(.05,1.55,h);
+        float front=1.-smoothstep(1.05,2.1,abs(z));
+        float bounce=low*smoothstep(-2.,-.8,z)*(1.-smoothstep(6.,12.,z));
+        float yard=bounce*smoothstep(.9,2.2,z);
+        gain+=(.2*bounce+.27*yard)*smoothstep(.04,.18,peak)*(1.-smoothstep(.35,.91,peak));
+        float nearKey=front*smoothstep(.04,.20,h);
+        gain=mix(gain,mix(-.42,.09,smoothstep(.11,.38,light)),nearKey);
+        gain-=.105*(1.-low)*smoothstep(.06,.16,light)*(1.-smoothstep(.2,.48,light));
+        c*=1.+land*(gain-.022*smoothstep(.65,1.,peak)-.17*gold);
+        c.g*=1.-.075*land*gold;
+        // Skylight on the open yard separates silhouettes without clipping the red channel.
+        c+=land*yard*smoothstep(.11,.47,light)*max(vec3(.81,.69,.52)-c,0.)*vec3(.31,.42,.29);
+      }
+      $&`);
+  // The town fade moves several metres past the road. Use the actual camera
+  // distance for the light on either side of the road, even as the lens widens.
+  if (FINE) {
+    // The shafts add RGB only. Their transparent margins must leave the
+    // screen's lamp mask (destination alpha) untouched.
+    Object.assign(W.shafts.material, {
+      blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor,
+      blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor
+    });
+    screen.last.uniforms.townL = o.shared.uTownL;
+    screen.last.uniforms.townR = o.shared.uTownR;
+    screen.last.uniforms.plainRed = o.shared.uBlood;
+    screen.last.fragmentShader = 'uniform float townL, townR, plainRed;\n' + screen.last.fragmentShader;
+  }
+  // The strength of the sun rays (W.shafts) at each hour: day, evening, night.
+  const RAYS = [1.3, 2.2, 1], rays = new T.Color();
+  W.shafts.material.uniforms.uSunCol = {value: rays};
   let bull = null, sails = null; const body = () => { const g = barley(); scene.add(g.root); return g; };
   return {
+    staged() {
+      // A little more of the original sky light reaches the most distant props.
+      if (W.fieldAir) screen.last.uniforms.apart_.value.y *= 1 + .046 * (1 - sky3.u.night.value);
+      across.set(camera.position.x, 2 / camera.projectionMatrix.elements[0]);
+      const e = camera.matrixWorld.elements;
+      path.set(camera.position.y, -e[9], 2 * e[5] / camera.projectionMatrix.elements[5], camera.position.z);
+    },
+    hour(n) {
+      // Hand the sky back before the evening palette starts at .85.
+      // On an early change of hour, follow the game's gradual light change.
+      if (clock.part === 'day') {
+        const crossing = clock.t / (TUNE.day + TUNE.dusk);
+        daylight = 1 - smooth(.80, .85, crossing);
+        midtones.value = 0;
+      }
+      const u = sky3.u;
+      const day = o.shared.uPlainDay.value = daylight * (1 - smooth(0, 1, clock.light)) * u.daySun.value.z;
+      if (!day) return;
+      // The town keeps its own light and air by day. Only around noon, when the sun
+      // stands high, the direct beam eases so that straw and plaster don't burn out.
+      const noon = smooth(.12, .55, Math.sin(Math.PI * (clock.part === 'day' ? clock.t : clock.part === 'dusk' ? TUNE.day + clock.t : TUNE.day + TUNE.dusk) / (TUNE.day + TUNE.dusk)));
+      n.strength *= 1 - .30 * day * noon;
+      u.daySunGlow.value.multiplyScalar(1 - .37 * day);
+    },
     boss(dt) {
       const b = boss, near = seen(b.x, 60) && b.mode !== 'fallen'; if (near && !bull && have('barley')) bull = body(); if (bull) bull.root.visible = near;
       if (near && bull && !stage.on) { bull.lod(Math.min(1, quality3.coarse)); const shakes = b.mode === 'roar' || b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; bull.root.position.set(X(b.x) + shakes, Y(b.y), 0); behindRoad(bull.behind.value); poseBarley(bull, b, now, dt); bull.flash.w = b.flash > 0 ? 0.5 : 0; }
@@ -42,10 +146,6 @@ export function createLevel(o) {
     things(dt, now) { chaff(); if (sails) sails.rotation.z = -now * 0.35; },
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
-    // A little more of the original sky light reaches the most distant props.
-    staged() {
-      if (W.fieldAir) screen.last.uniforms.apart_.value.y *= 1 + .046 * (1 - sky3.u.night.value);
-    },
     late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     view(at, eye, dt, snap) {
@@ -79,7 +179,13 @@ export function createLevel(o) {
     },
     // Inside the castle you rise towards the open ceiling.
     leave(camera, t) { const k = smooth(1.2, 8, t); camera.fov = 50; camera.position.set(focus.x - 6 + k * 6, 5 + k * 34, 26); camera.lookAt(focus.x + 8, 10 + k * 62, -120); camera.updateProjectionMatrix(); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
-    sky(n, L) { moonLight.value=n.red||0; W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START))); W.day?.(L); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); },
+    sky(n, L) {
+      moonLight.value = n.red || 0;
+      rays.copy(n.sun).multiplyScalar(n.strength * .3 * lerp(lerp(RAYS[0], RAYS[1], clamp01(L)), RAYS[2], clamp01(L - 1)));
+      W.around(camera, n, clamp01((focus.x - X(START)) / X(WORLD.max - START)));
+      W.day?.(L);
+      for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
+    },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt, pastimes) { W.wet(dt, focus.x, pastimes?.lines); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : 'medium'); }, // 'high' looks the same and costs twice as much

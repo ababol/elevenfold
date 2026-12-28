@@ -45,7 +45,7 @@ export const FINE = {
   figures: {actors: .94, props: .76},
   air: {strength: .19, start: 5, height: 9},
   curve: {threshold: 1.17, glow: .62, source: [1,.77,.53], vignette: .84},
-  flags: {plain: [.95,.98,.98], dusk: [.175,.237,.59], night: [.255,.165,.105], lampNight: [.64,.63,.77], red: [.34,.175,.125]},
+  flags: {plain: [.95,.98,.98], dusk: [.175,.237,.59], night: [.255,.165,.105], lampNight: [.58,.60,.73], red: [.34,.175,.125]},
   // Keep the original street lights. The shared pass supplies the window glow.
   lamps: {tint: '#ffb781', boost: 0, pool: 0, haloNight: .82},
   water: {ripple: .41, brightness: .88, mirror: [.94,.95,.98]},
@@ -170,6 +170,14 @@ export const FINE = {
       if(actor>0.) c*=1.-actor*(.36+.10*blood)*(1.-smoothstep(.05,.37,c.g));
       float duskFold=(1.-smoothstep(.35,.9,openNight))*(1.-blood);
       c*=1.-.145*actor*duskFold*(1.-smoothstep(.022,.072,dot(c,vec3(.21,.72,.07))));
+      // The town after dark as Arnaud picked it: colours stay in the glass and on the wood, nothing burns beside a lamp.
+      float calmN=smoothstep(.45,1.,openNight)*(1.-smoothstep(0.,.7,uBlood))*(1.-gate)*(1.-smoothstep(0.,.3,actor));
+      float paving=calmN*(1.-pane)*smoothstep(-.35,-.15,elevation)*(1.-smoothstep(.03,.14,elevation))*(1.-smoothstep(road+1.6,road+2.8,d));
+      vec3 calmTone=vec3(1.);
+      ordinaryLight*=mix(vec3(1.),vec3(.97,1.04,.74),calmN*pane);
+      float back=calmN*(1.-pane)*(1.-sky)*smoothstep(road+9.,road+15.,d);
+      calmTone*=mix(vec3(1.),vec3(.55,.70,.88),back);
+      c*=calmTone; ordinaryLight*=calmTone; sampleLight.rgb*=mix(calmTone,vec3(1.),pool*.5);
     `,
     water: `
       // Separate the reflected lamps from the changing colour of the canal bed.

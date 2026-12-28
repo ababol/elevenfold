@@ -112,7 +112,7 @@ if (shared.uCanal) {
   // On the sky only, negative alpha marks the disc. Positive alpha can
   // also come from translucent objects crossing the sky.
   const skyMat = sky3.mesh.material;
-  const face = OWN.makeSky ? '(1.-smoothstep(.97,1.01,l))*bite*glow' :
+  const face = OWN.SKY_FACE ? OWN.SKY_FACE : OWN.makeSky ? '(1.-smoothstep(.97,1.01,l))*bite*glow' :
     regions.DISC ? '1.-smoothstep(.965,1.,sqrt(max(0.,1.-s*s))/.062)' :
     'sunFace';
   skyMat.defines.SKY_DISC = 1;

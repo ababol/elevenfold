@@ -18,7 +18,7 @@ function soak(f) {
   const uWet = f.wet = {value: new T.Vector2(0, SEA_Z)};
   for (const {material: m} of f.meshes) { const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'wet'; m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.uniforms.uWet = uWet;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWz;').replace('#include <project_vertex>', '#include <project_vertex>\nvWz = (modelMatrix * vec4(transformed, 1.)).z;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWz; uniform vec2 uWet;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (uWet.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(.49, .65, .92) + vec3(.002, .026, .057), uWet.x * smoothstep(.05, 3.8, uWet.y - vWz));'); }; }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWz; uniform vec2 uWet;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (uWet.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(.92, .74, .92) + vec3(.012, .018, .040), uWet.x * smoothstep(.05, 3.8, uWet.y - vWz));'); }; }
 }
 export function makeWild(canal) {
   const root = new T.Group(), one = n => { const f = flat(figure(n), M[n].solid); f.root.traverse(o => { o.frustumCulled = false; }); f.root.visible = false; root.add(f.root); return f; }, some = (n, c) => Array.from({length: c}, () => one(n));
