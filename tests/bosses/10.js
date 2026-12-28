@@ -17,7 +17,7 @@ function fight(from, god, slow = 0) {
     if (!ready() || b.guard || /roar|pounce|turnHall|lampsOut|fold|blade/.test(b.mode)) return;
     // The holes in its pages can be ready before it bows; its beak is hit only while the head is down.
     const low = b.y - HEAD.down[b.phase - 1], silk = b.phase < 3 && between(p.x, beakX(b)).some(g => !holeAt(g, low, SILK.aim)), now_ = headDown() && Math.abs(beakY(b) - low) < 10; if (!silk && !now_) return;
-    if (b.phase < 3) { if (p.ground) loose(dir); } else if (p.ground) jump(); else if (Math.abs(p.y - 20 - low) < 9) loose(dir);
+    if (p.ground) loose(dir);
   }
   for (; t < 240 && state === 'play' && !gate; t += STEP, i++) {
     const b = boss, hp = god ? K.maxHp : p.hp, m = b.mode, h0 = b.hits + b.phase * 9; if (god) p.hp = K.maxHp; if (m !== mode) { react = slow; mode = m; log.push([+t.toFixed(1), b.phase, m]); } react -= STEP; seen[m] = (seen[m] || 0) + STEP;

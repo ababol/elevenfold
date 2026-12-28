@@ -46,7 +46,7 @@ const LEVEL = {number: 10, hall: true, id: 'silk', dry: true, name: 'The Library
   elite: {name: 'The Bookend Lion', model: true, like: 'press', hw: 33, h: 66}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [4, 3, 3],
   way: 'Step into the open book', wake: 'Wake the griffin with the Eye', done: 'The tenth floor of the castle comes next.', leaving: ['The book is open', 'The next floor is waiting'],
-  how: () => boss.phase === 3 ? 'When its shadow bows, shoot the beak twice: the first arrow tears the silk' : boss.phase === 2 ? 'One arrow opens its folded page. When it bows its head, the next one hits its beak' : 'Cut a hole in both pages. When it bows its head, shoot its open beak through them',
+  how: () => boss.phase === 3 ? 'When its shadow bows, its beak glows through the silk: shoot it' : boss.phase === 2 ? 'One arrow opens its folded page. When it bows its head, the next one hits its beak' : 'Cut a hole in both pages. When it bows its head, shoot its open beak through them',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425,

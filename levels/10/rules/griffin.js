@@ -1,20 +1,20 @@
 // ElevenFold, level 10: the Binding Griffin. The hall is a book and the griffin is its reader (Arnaud, 2026-12-24: "boss mechanic/visual could be a bit more crazy").
 // Phase 1, the reader: two silk pages, claws, quills, leap. Phase 2, the pop-up book: it has turned the whole hall over (mode turnHall). Its page is folded, one arrow opens a hole high and a hole low. It stamps paper towers out of the road (stamp),
-// folds itself flat and slides along the road (blade) and lets paper cranes fly (flock). Phase 3, the shadow play: the lamps are out (mode lampsOut), it is a great shadow behind one sheet of silk. An arrow at its beak tears the silk there, the next one hits.
-// Its claw (claw) and its beak (stab) break through the silk; the beak stays out for a moment and can be hit without a hole. Every attack is announced by the mode before it: xWarn.
+// folds itself flat and slides along the road (blade) and lets paper cranes fly (flock). Phase 3, the shadow play: the lamps are out (mode lampsOut), it is a great shadow behind one sheet of silk. When it bows, its beak glows through the silk and an arrow goes through and hits.
+// Its claw (claw) and its beak (stab) break through the silk; the beak stays out for a moment and can be hit there too. Every attack is announced by the mode before it: xWarn.
 // It keeps two silk pages between itself and you. Cut a hole in each at the height of its glowing beak and shoot through both, before its wing turns the pages and they are whole again.
 // Close to it, inside the pages, a wing covers the beak and the claws strike. Through your holes its quills fly back.
 // THE SIGN of all its parts (Arnaud, 2026-12-28: "make it more clear o the boss esthetic that you can target only when down"): head UP and beak shut = nothing hurts it; head DOWN and beak wide open with light in it = now. headDown() is the only place that decides.
 const GOLEM = {top: 78, half: 58, coreX: 0};
 const FOLDED = 140, GRIFFIN = {pages: [110, 172], beak: 54, reach: 128, wide: 13};
 const bossPages = () => pages.filter(g => g.boss);
-const HEAD = {down: [23, 23, 56], up: [56, 60, 98], fast: 130, lifts: 0.4}; // how high its beak is in each phase, px. fast: px a second. lifts: so many seconds before its next attack it raises its head
+const HEAD = {down: [23, 23, 40], up: [56, 60, 98], fast: 130, lifts: 0.4}; // how high its beak is in each phase, px. fast: px a second. lifts: so many seconds before its next attack it raises its head
 // It always strikes first (b.bows: it has struck since it turned its pages). After each attack it bows to read on, until it lifts its head for the next one. Who stands inside its pages makes it look up. In the last part the beak that is stuck in the road counts too.
 let headDown = (b = boss) => b.second > 0 || b.mode === 'stab' || b.mode === 'idle' && b.bows && !b.guard && b.leaf > 0 && b.t > HEAD.lifts;
 const beakX = b => b.mode === 'stab' ? b.aim : b.x + b.face * (b.phase === 3 ? 92 : GRIFFIN.beak), beakY = b => b.mode === 'stab' ? GROUND_Y - 24 : b.y - b.beak;
 const shadowed = (b = boss) => b.phase === 3 && !['roam', 'fallen', 'lampsOut'].includes(b.mode); // it stands behind the great silk
 let pops = [], tears = []; // pops: paper towers {x, h, up, t, art}. tears: holes in the great silk {x, y, t, age, r}
-const POPS = [{h: 40, art: 'pop-a'}, {h: 72, art: 'pop-b'}, {h: 100, art: 'pop-c'}], TEAR = {r: 30, life: 14, most: 7};
+const POPS = [{h: 40, art: 'pop-a'}, {h: 72, art: 'pop-b'}, {h: 100, art: 'pop-c'}], BILL = {wide: 20, high: 24}; // BILL: how far from the middle of the shadow's beak an arrow still meets it. When it bows, a straight shot from the road does
 calmBoss = function (x = BOSS_HOME) {
   boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, from: x, to: x, taken: 0, leaf: TUNE.boss.leaf[0], beak: HEAD.up[0], bows: false, guard: false, swept: 0, quilled: 0};
   waves = []; rocks = []; flames = []; gate = null; pops = []; tears = []; pages = pages.filter(g => !g.boss); GRIFFIN.pages.forEach((d, i) => pages.push(newPage(x - d, {boss: true, i, off: d, up: 1, want: 1, life: 30})));
@@ -38,17 +38,13 @@ arrowMeetsBoss = function (a) {
   if (['pounce', 'blade', 'unfold'].includes(b.mode)) { drop(); sfx.block(); return true; }
   sfx.block(); a.mode = 'planted'; a.fist = false; a.age = 0; a.hold = a.ghost ? 5 : TUNE.boss.arrowHold[b.phase - 1]; burst(a.x, a.y, ['#fff2dd', '#6b2140'], 5, 50); return true;
 };
-// The great silk: an arrow at the beak's place tears a hole there and drops; through a hole it hits. Anywhere else on the shadow it only lets in a beam of light.
-const tornAt = (x, y) => tears.find(h => !h.shut && Math.hypot(h.x - x, h.y - y) < h.r);
-function tear(x, y, r = TEAR.r) { if (tears.length >= TEAR.most) tears[0].shut = true; tears.push({x, y, r, t: r >= 26 && r !== TEAR.r ? 3.2 : TEAR.life, age: 0, turn: Math.random() * 6.28, kind: Math.floor(Math.random() * 3)}); burst(x, y, ['#ffd08a', '#a02b48', '#fff2dd'], 16, 130); sfx.rip(); }
+// The great silk hangs behind the road, so the shadow on it stops no arrow: only the beak does, from both sides. One arrow at the open beak goes through the silk and hits.
+// (Arnaud, 2026-12-28: "i dont understand last phwase of griffin there is liek invisible wall". Before, every arrow that met the shadow's body fell down, and the first one at the beak only tore the silk.)
+const TEAR = {r: 30, life: 1.2, most: 7}; // a hole closes as soon as what came through it is gone: it glows, and only the beak may look like something to shoot at
+function tear(x, y, r = TEAR.r, life = TEAR.life) { if (tears.length >= TEAR.most) tears[0].shut = true; tears.push({x, y, r, t: life, age: 0, turn: Math.random() * 6.28, kind: Math.floor(Math.random() * 3)}); burst(x, y, ['#ffd08a', '#a02b48', '#fff2dd'], 16, 130); sfx.rip(); }
 function arrowMeetsShadow(a) {
-  const b = boss, bx = beakX(b), by = beakY(b), drop = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx *= -0.12; a.vy = -60; };
-  if (Math.abs(a.x - bx) < 20 && Math.abs(a.y - by) < 20) {
-    if (b.mode !== 'stab' && headDown() && !tornAt(bx, by)) { tear(bx, by); drop(); a.age = 0; return true; }
-    const open = beakOpen(); drop(); if (open) hitCore(); else beakShut(a); return true;
-  }
-  if (a.age < 0.03 || (a.x - b.x) * b.face > 60 || Math.abs(a.x - b.x) > 90 || b.y - a.y > 150 || b.y - a.y < 12) return false;
-  if (!tornAt(a.x, a.y)) tear(a.x, a.y, 16); drop(); return true;
+  const b = boss, x = beakX(b), y = beakY(b); if (Math.abs(a.x - x) > BILL.wide || Math.abs(a.y - y) > BILL.high) return false;
+  const open = beakOpen(); if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx *= -0.12; a.vy = -60; if (open) { if (b.mode !== 'stab') tear(x, y); hitCore(); } else beakShut(a); return true;
 }
 // How high its body really is now: when it presses itself down or folds itself flat nothing is left up there, so nothing may stand, stick or stop there either (Arnaud, 24 December: arrows stuck in an invisible wall).
 const bodyTop = (b = boss) => { const k = 1 - b.t / TUNE.boss.foldWarn; return b.mode === 'pounceWarn' ? 58 : b.mode === 'foldWarn' ? k < 0.3 ? 72 : k < 0.84 ? 56 : 30 : GOLEM.top; };
@@ -57,7 +53,7 @@ const shed = () => { for (const a of arrows) if (a.mode === 'planted') { a.mode 
 hitCore = function () {
   const T = TUNE.boss, b = boss; b.hits++; b.taken++; b.flash = 0.35; const first = b.taken === 1; b.shut = first ? 0.06 : 0.8; b.second = first ? T.second : 0; if (first && b.mode !== 'quillWarn') b.t = Math.max(b.t, T.second); // 0.06: arrows shot together are one hit
   window.feel?.('core'); sfx.kill(); sfx.caught(); hit(0.12, 8); burst(beakX(b), beakY(b), ['#ffd08a', '#fff', '#ff9a3c'], 34, 210); burst(b.x, b.y - 80, ['#fff2dd', '#6b2140', '#2e1c42'], 18, 170);
-  if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= T.perLeaf) b.leaf = 0; return; } b.hits = 0; waves = []; rocks = [];
+  if (b.hits < LEVEL.hits[b.phase - 1]) { if (b.taken >= T.perLeaf) { if (b.phase === 3) { b.bows = false; b.taken = 0; if (b.mode === 'idle') b.t = 0.8; } else b.leaf = 0; } return; } b.hits = 0; waves = []; rocks = [];
   if (b.phase === 3) return bossFalls();
   b.second = 0; b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); if (p.on?.boss) throwOff(); }); b.mode = b.phase === 2 ? 'turnHall' : 'lampsOut'; b.t = T[b.mode]; b.turn = 0; b.y = GROUND_Y; shed(); b.leaf = T.leaf[b.phase - 1]; b.call = T.calls[b.phase - 1]; for (const g of bossPages()) g.want = 1; for (const q of pops) q.t = Math.min(q.t, 0.6); shots = shots.filter(s => !s.crane && !s.bossQuill);
 };
@@ -111,12 +107,12 @@ const craneFalls = a => { const s = shots.find(s => s.crane && !s.gone && Math.h
 const parried = () => { window.feel?.('parry'); sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); };
 // Phase 3. The real claw and the real beak come through the silk where she stood a moment ago.
 function claw() {
-  const b = boss; b.swept = 0.28; tear(b.aim - b.face * 54, GROUND_Y - 112, 28); if (!calm) shake = 6; b.hand = {x: b.aim, t: 0.7};
+  const b = boss; b.swept = 0.28; tear(b.aim - b.face * 54, GROUND_Y - 112, 28, 0.6); if (!calm) shake = 6; b.hand = {x: b.aim, t: 0.7};
   each(() => { if (Math.abs(p.x - b.aim) < 32 && p.y > GROUND_Y - 84) { if (p.catching > 0) { p.catching = 0; b.flinch = 1.4; parried(); } else hurtPlayer(b.aim); } });
   for (const u of targets()) if (Math.abs(u.x - b.aim) < 32) hurtUnit(u);
 }
 function stab() {
-  const b = boss; b.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; tear(b.aim - b.face * 58, GROUND_Y - 76, 36); burst(b.aim, 306, ['#ffd08a', '#a02b48', '#fff2dd'], 18, 170);
+  const b = boss; b.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; tear(b.aim - b.face * 58, GROUND_Y - 76, 36, TUNE.boss.stabStays - 0.1); burst(b.aim, 306, ['#ffd08a', '#a02b48', '#fff2dd'], 18, 170);
   each(() => { if (Math.abs(p.x - b.aim) < 34 && p.y > GROUND_Y - 66 && hurtPlayer(b.aim)) { p.vx = (Math.sign(p.x - b.aim) || 1) * 280; p.thrown = 0.35; } }); for (const u of targets()) if (Math.abs(u.x - b.aim) < 34) hurtUnit(u);
 }
 function sweep() {
@@ -135,15 +131,15 @@ stepBoss = function (dt) {
   }
   b.away = Math.abs(p.x - b.x) > 760 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Griffin lost sight of you'); return calmBoss(); }
   if (!['turnHall', 'lampsOut'].includes(b.mode) && (b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['louse'], ['louse', 'knight'], ['knight', 'knight', 'owl']][b.phase - 1]), clamp(b.x - b.face * (i ? 90 : 40), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff2dd', '#a02b48'], 14, 110); } }
-  const near2 = inside2(), gap = p.x - b.x; const changes = ['turnHall', 'lampsOut'].includes(b.mode); b.guard = near2 && b.mode !== 'roar'; const behind = gap * b.face < -30; if (b.mode !== 'turnWarn' && b.mode !== 'roar' && !changes) b.leaf -= dt * (behind ? 5 : 1);
+  const near2 = inside2(), gap = p.x - b.x; const changes = ['turnHall', 'lampsOut'].includes(b.mode); b.guard = near2 && b.mode !== 'roar'; if (b.phase === 3) b.leaf = T.leaf[2]; /* it has no pages to turn there */ const behind = gap * b.face < -30; if (b.mode !== 'turnWarn' && b.mode !== 'roar' && !changes) b.leaf -= dt * (behind ? 5 : 1);
   b.beak = toward(b.beak, HEAD[headDown() ? 'down' : 'up'][b.phase - 1], dt * HEAD.fast); stepPops(dt); stepCranes(dt); for (const h of tears) { h.age += dt; if ((h.t -= dt) <= 0) h.shut = true; h.open = toward(h.open ?? 0.4, h.shut ? 0 : 1, dt * (h.shut ? 2.5 : 7)); } tears = tears.filter(h => !(h.shut && h.open <= 0)); if (b.hand && (b.hand.t -= dt) <= 0) b.hand = null;
   if ((b.flinch = Math.max(0, (b.flinch || 0) - dt)) > 0 && b.mode === 'idle' && (b.stall = (b.stall || 0) + dt) < 0.5) b.t = Math.max(b.t, 0.2);
   if (b.mode === 'roar' || changes) { if (b.t <= 0) { turnPages(); if (b.phase === 2) { const g = bossPages()[0]; g.x = b.x + b.face * g.off; g.want = 0; } b.mode = 'idle'; b.t = 0.7; } }
-  else if (b.mode === 'idle') { if (b.t <= 0 || b.leaf <= 0) { b.stall = 0; if (b.leaf > 0) b.bows = true;
+  else if (b.mode === 'idle') { if (b.t <= 0 || b.leaf <= 0) { b.stall = 0; if (b.phase === 3) b.taken = 0; if (b.leaf > 0) b.bows = true;
       if (b.leaf <= 0) { b.mode = 'turnWarn'; b.t = T.turnTime; }
       else if (near2 && Math.abs(gap) < GRIFFIN.reach + 34) { b.mode = 'sweepWarn'; b.t = T.sweepWarn; }
       else if (b.phase === 2) { const k = b.turn++ % 3; b.mode = ['stampWarn', 'flockWarn', 'foldWarn'][k]; if (Math.abs(gap) > 420) b.mode = 'foldWarn'; b.t = T[b.mode]; if (b.mode === 'foldWarn') for (const g of bossPages()) g.want = 1; }
-      else if (b.phase === 3) { b.mode = ['clawWarn', 'stabWarn', 'gustWarn', 'clawWarn', 'quillWarn'][b.turn++ % 5]; b.t = T[b.mode]; b.aim = p.x; if (b.mode === 'gustWarn') b.face = Math.sign(gap) || b.face; }
+      else if (b.phase === 3) { b.mode = ['clawWarn', 'stabWarn', 'clawWarn', 'quillWarn'][b.turn++ % 4]; b.t = T[b.mode]; b.aim = p.x; if (b.mode === 'gustWarn') b.face = Math.sign(gap) || b.face; }
       else { b.turn++; if (b.turn % T.every[b.phase - 1] === 2 || Math.abs(gap) > 420) { b.mode = 'pounceWarn'; b.t = T.pounceWarn; for (const g of bossPages()) g.want = 1; } else { b.mode = b.turn % T.every[0] === 3 ? 'gustWarn' : 'quillWarn'; b.t = T[b.mode]; } } } }
   else if (b.mode === 'turnWarn') { if (b.t <= 0) { turnPages(); b.mode = 'idle'; b.t = 0.8; } }
   else if (b.mode === 'sweepWarn') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[b.phase - 1] * 0.7; settle(0.5); sweep(); } }
@@ -154,12 +150,12 @@ stepBoss = function (dt) {
   else if (b.mode === 'foldWarn') { if (b.t <= 0) { b.mode = 'blade'; b.t = T.blade; b.from = b.x; each(() => { boss.cut = false; }); b.cuts = new Set(); const side = Math.sign(p.x - b.x) || b.face; b.to = clamp(p.x + side * 200, ARENA + 200, WORLD.max - 200); each(() => { if (p.on?.boss) throwOff(); }); shed(); } }
   else if (b.mode === 'blade') { slide(dt); if (b.t <= 0) { b.x = b.to; b.mode = 'unfold'; b.t = T.unfold; turnPages(); const g = bossPages()[0]; g.x = b.x + b.face * g.off; g.want = 0; g.up = 0.9; } }
   else if (b.mode === 'unfold') { if (b.t <= 0) { b.bows = true; b.mode = 'idle'; b.t = T.gap[1] + 1; settle(0.4); } }
-  else if (b.mode === 'clawWarn') { if (b.t > T.aimEnds) b.aim = toward(b.aim, p.x, 260 * dt); if (b.t <= 0) { claw(); b.mode = 'idle'; b.t = T.gap[2] + (b.hits > 1 && b.turn % 5 === 1 ? 0.3 : 0.8); } }
+  else if (b.mode === 'clawWarn') { if (b.t > T.aimEnds) b.aim = toward(b.aim, p.x, 260 * dt); if (b.t <= 0) { claw(); b.mode = 'idle'; b.t = T.gap[2] + 0.8; } }
   else if (b.mode === 'stabWarn') { if (b.t > T.aimEnds) b.aim = toward(b.aim, p.x, 260 * dt); if (b.t <= 0) { stab(); b.mode = 'stab'; b.t = T.stabStays; } }
   else if (b.mode === 'stab') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[2] + 0.8; } }
   else if (b.mode === 'pounceWarn') { if (b.t <= 0) { b.mode = 'pounce'; b.t = T.pounce; b.from = b.x; const side = Math.sign(b.x - p.x) || 1; b.to = clamp(p.x + side * (b.phase > 1 && Math.random() < 0.5 ? -190 : 40), ARENA + 200, WORLD.max - 200); each(() => { if (p.on?.boss) throwOff(); }); shed(); } } // it lands where you stood, or right behind you
   else if (b.mode === 'pounce') { const k = clamp(1 - b.t / T.pounce, 0, 1); b.x = b.from + (b.to - b.from) * k * k * (3 - 2 * k); b.y = GROUND_Y - Math.sin(k * Math.PI) * 92; if (b.t <= 0) { b.x = b.to; b.y = GROUND_Y; slam(false); each(() => { if (Math.abs(p.x - b.x) < 54 && p.y > GROUND_Y - 60 && hurtPlayer(b.x)) { p.vx = (Math.sign(p.x - b.x) || 1) * 300; p.vy = -170; p.thrown = 0.4; } }); turnPages(); for (const g of bossPages()) { g.x = b.x + b.face * g.off; g.want = 0; g.up = 0.9; } b.bows = true; b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.8; } }
-  if (shadowed(b) && b.mode === 'idle') { const side = Math.sign(p.x - b.x) || b.face, far = Math.abs(p.x - b.x); if (b.leaf < T.leaf[2] - 1 && side !== b.face && far > 60) b.face = side; const v = far > 250 ? side : far < 130 ? -side : 0; b.x = clamp(b.x + v * 58 * dt, ARENA + 200, WORLD.max - 200); } // the shadow walks along the silk
+  if (shadowed(b) && b.mode === 'idle') { const side = Math.sign(p.x - b.x) || b.face, far = Math.abs(p.x - b.x); if (side !== b.face && far > 60) b.face = side; const v = far > 250 ? side : far < 130 ? -side : 0; b.x = clamp(b.x + v * 58 * dt, ARENA + 200, WORLD.max - 200); } // the shadow walks along the silk
   if (b.phase === 3) for (const g of bossPages()) g.want = 1;
   if (state !== 'play') return; b.step += Math.abs(b.x - was);
   for (const g of bossPages()) { const goal = b.x + b.face * g.off; g.x = ['pounce', 'blade'].includes(b.mode) || b.phase === 3 ? goal : toward(g.x, goal, 420 * dt); }
@@ -187,7 +183,7 @@ Object.assign(LEVEL, {
   aim({fly, angleTo}) {
     const b = boss, x = beakX(b), y = b.mode === 'stab' ? beakY(b) : b.y - HEAD.down[b.phase - 1] /* where the beak will be: the holes can be ready before */; if (p.arrows < 1 || b.guard || b.leaf < 0.8 || ['roar', 'turnHall', 'lampsOut', 'turnWarn', 'pounceWarn', 'pounce', 'foldWarn', 'blade', 'unfold'].includes(b.mode) || Math.abs(x - p.x) > 330 || b.mode !== 'stab' && (p.x - x) * b.face < 20) return null;
     const a = angleTo({x, y}, 0), way = [], open = beakOpen(); if (fly(a, (ax, ay) => { way.push([ax, ay]); return Math.abs(ax - x) < 12 && Math.abs(ay - y) < 12 ? 'beak' : ay > GROUND_Y || Math.abs(ax - p.x) > 340 ? 'past' : null; }) !== 'beak') return null;
-    const at = g => way.find(([ax]) => (ax - g.x) * (p.x - g.x) <= 0)?.[1] ?? y, whole = b.phase === 3 ? b.mode !== 'stab' && headDown() && Math.abs(beakY(b) - y) < 12 && !tornAt(x, y) : between(p.x, x).some(g => !holeAt(g, at(g), SILK.aim)); return whole || open ? a : null;
+    const at = g => way.find(([ax]) => (ax - g.x) * (p.x - g.x) <= 0)?.[1] ?? y, whole = b.phase < 3 && between(p.x, x).some(g => !holeAt(g, at(g), SILK.aim)); return whole || open ? a : null;
   },
 });
 sleepUntilEye(); // it sleeps in its hall until the Eye has shone on it, and it never comes to the city
