@@ -52,11 +52,12 @@ export function rig(root, models, wool) {
   const shown=new Uint8Array(5);
   const u = {climb:{value:0},ramp:{value:new T.Vector4()},wreath:{value:new T.Vector2()},crown:{value:0},drop:{value:0},pose:{value:matrices}, wool:{value:wool}, sun:{value:new T.Vector4()}, sleep:{value:0}, laugh:{value:0}, flash:{value:0}};
   u.combing={value:0};
+  u.browLift={value:0};
   const mesh = new T.Mesh(parts[0].solid[0], new T.ShaderMaterial({
     uniforms:u, vertexColors:true,
     vertexShader:`
     uniform mat4 pose[${bones.length}];
-    uniform float laugh,drop,crown,sleep,combing;
+    uniform float laugh,drop,crown,sleep,combing,browLift;
     uniform vec4 ramp;
     uniform vec2 wreath;
     attribute vec2 _kj;
@@ -143,7 +144,8 @@ export function rig(root, models, wool) {
         float gap=y-vP.y;
         vP.y=mix(vP.y,y-max(0.,gap-.13*smoothstep(-1.,0.,-gap)),smoothstep(.62,1.,ramp.y));
       }
-      vP.y-=crown*max(0.,vP.y-${HAIR.high*KING_PX-.77})*.91;
+      // Only the hair and face flatten against the walkable crown.
+      if(abs(position.x)<3.4||position.y>-.9)vP.y-=crown*max(0.,vP.y-browLift-${HAIR.high*KING_PX-.77})*.91;
       mat3 axes=mat3(m);
       vec3 scale=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
       vN=normalize(axes*(normal/max(scale,vec3(.00001))));
@@ -246,6 +248,8 @@ export function rig(root, models, wool) {
     if(b.parentBone) b.matrix.premultiply(b.parentBone.matrix);
   }
   function finish(lod) {
+    // Flatten only the crown above the moving forehead, never the face.
+    u.browLift.value=boss.phase===3&&boss.mode==='roar'?joints.neck.position.y-(HAIR.high*KING_PX-3.46):0;
     if(boss.phase!==2)u.combing.value=0;
     else u.combing.value*=1-.76*shared.uNight.value;
     mesh.geometry=parts[lod].solid[0];

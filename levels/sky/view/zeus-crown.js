@@ -247,21 +247,26 @@ export function makeCrown(root,wool){
   const cotton=new T.Color(),crest=new T.Color(1,1.02,1);
   const eye=new T.Vector3();
   function hair(b,s,cloud,up){
-    const drop=4.2*(1-up)+(b.mode==='roar'?2.9*(1-smooth(.59,.96,up)):0);
+    const sinking=b.mode==='roar';
+    const drop=sinking?(SHOULDERS.high*S+1.52)*(1-s.surface):4.2*(1-up);
     const level=SHOULDERS.high*S-drop;
     const w=SHOULDERS.wide*S*.5;
     // Grow out of the existing hair as the face lowers into place.
-    const rise=b.mode==='roar'?s.face.elements[13]-3.04:offset-drop;
+    const rise=b.mode==='roar'?s.face.elements[13]-3.04:
+      b.mode==='fallen'?offset+(s.face.elements[13]-3.04-offset)*(1-up):offset-drop;
     const spread=.67+.33*up;
-    // Fill the space between the lowering brow and the old cloud fringe.
-    if(b.mode==='roar'&&up<.98){
-      const fill=smooth(0,.18,up)*smooth(.98,.77,up);
-      if(fill>.001)put(locks,bump,0,5.19+rise,-5.43,3.8*fill,1.39*fill,1.22*fill);
+    // Unfold the landing from inside the existing hair. Its rear edge
+    // stays in the fringe until the front locks have covered the brow.
+    if(sinking){
+      const bloom=smooth(.14,1,up);
+      if(bloom>0)put(lane,path,0,top+rise-offset-1.42*(1-bloom),-4.6*(1-bloom),.58+.42*bloom,.62+.38*bloom,.73+.27*bloom);
+    }else{
+      const bloom=smooth(.69,1,up);
+      if(bloom>.001)put(lane,path,0,top+rise-offset-1.52*(1-bloom),-4.9*(1-bloom),bloom,bloom,bloom);
     }
-    const bloom=smooth(.69,1,up);
-    if(bloom>.001)put(lane,path,0,top+rise-offset-1.52*(1-bloom),-4.9*(1-bloom),bloom,bloom,bloom);
-    for(let i=-1;i<=1;i+=2){
-      put(cups,gold,i*SHOULDERS.x*S,level,0,i*w,1,1);
+    if(!sinking||s.surface>0)for(let i=-1;i<=1;i+=2){
+      const shrug=b.mode==='roar'?0:s.roots[i<0?0:1].y;
+      put(cups,gold,i*SHOULDERS.x*S,level+.22*shrug,0,i*w,1,1,.088*i*shrug);
       put(robe,violet,0,level-3.1,0,i*.83,1,1);
       cloud.put(i*9.46,.26-drop,-2.41,6.91,3.38,.11*i);
     }
@@ -269,11 +274,13 @@ export function makeCrown(root,wool){
     const comb=m==='roar'?0:s.comb;
     for(let j=0;j<waves.length;j++){
       const q=waves[j];
-      const size=j<9&&b.mode==='roar'?spread:up;
+      const size=sinking?spread:up;
+      // The temple curls roll behind the round hair as the crown relaxes.
+      const retreat=fallen?(1-up)*(j<9?4.7:7.8):(sinking?4.1:5.1)*(1-up);
       cotton.setRGB(.86+.14*smooth(-2.44,-1.55,q[2]),q[7],1);
-      put(locks,cotton,q[0]*spread*.86+(j>10?.71*s.face.elements[12]*up:0),3.04+(q[1]-3.04)*spread+rise-(j<9?.02:0),q[2]-5.1*(1-up)-(j===8?.35*comb:0),q[3]*size*.86,q[4]*up,q[5]*size,q[6]);
+      put(locks,cotton,q[0]*spread*.86+(j>10?.71*s.face.elements[12]*up:0),3.04+(q[1]-3.04)*spread+rise-(j<9?.02:0),q[2]-retreat-(j===8?.35*comb:0),q[3]*size*.86,q[4]*size,q[5]*size,q[6]);
     }
-    if(m!=='roar'&&s.frown)s.brow.set(-.42+.98*s.frown,.29-.35*s.frown,.14*s.frown);
+    if(m!=='roar'&&s.frown)s.brow.set(-.42*up+.98*s.frown,.29*up-.35*s.frown,.14*s.frown);
     if(comb)s.brow.y+=comb*(1-smooth(.02,.31,s.cross))*.67;
     const rake=!comb?0:m==='sway'?smooth(.48,.73,t):m==='wipe'?1:smooth(.29,.03,t);
     const after=m==='idle'?t*2*WIPE.hair*S/TUNE.boss.wipe:0;
@@ -298,7 +305,7 @@ export function makeCrown(root,wool){
     mat.uniforms.press.value.set((b.spot-b.x)*S,slapRadius(b)*S,tuck,beat);
     if(hits&&up>.01){
       const size=up*(.96*smooth(0,1,bruises)+.26*Math.max(0,bruises-1));
-      if(size>.001)put(locks,bump,-2.66,top-.42-drop,-3.38,1.08*size,.86*size,.93*size);
+      if(size>.001)put(locks,bump,-2.66,top-.42+(fallen?rise-offset:-drop),-3.38,1.08*size,.86*size,.93*size);
       if(fallen&&mark>.001){
         // Catch on the low side of the wreath, then stick to the eyelid as he sways.
         eye.set(-.84-.5*(1-mark),.13+.92*(1-mark),2.95).applyMatrix4(s.face);

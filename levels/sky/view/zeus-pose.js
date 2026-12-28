@@ -63,7 +63,148 @@ function arm(rig,side,sign) {
   // Pose the same bones from the waking stretch through to the ladder.
   const rotation=new T.Quaternion(),target=new T.Euler(),cap=new T.Object3D();
   const pivot=new T.Vector3(),tip=new T.Vector3(),size=new T.Vector3();
+  // The hand starts below its plate. Keep a grip on the last hover when
+  // she drops to the road, even if she ran across him before jumping off.
+  const heldWrist=new T.Vector3(),heldElbow=new T.Vector3(),heldPalm=new T.Quaternion(),heldScale=new T.Vector3();
+  const socket=SHOULDERS.x*KING_PX,step=SHOULDERS.high*KING_PX,top=HAIR.high*KING_PX;
+  let owner,heldBend=0,heldLift=0;
+  function summitArm(s){
+    const b=s.b,m=b.mode,t=kingAge(b),hover=m==='feel',slap=m==='slap',idle=m==='idle';
+    const chase=s.chase,comb=s.comb,down=m==='dizzy'||m==='fallen';
+    if(s.restart||!chase&&!hover)owner=null;
+    const caught=chase&&owner===b;
+    const active=sign===(comb?-b.face:b.face);
+    const x=kingX(b.spot-b.x);
+    const home=sign*(socket+2.03);
+    let lift=0,bend=0,fan=0;
+    base.set(sign*(socket+.33),step-1.42,-3.39);
+    elbow.set(home,-2.36,-4.75);
+    wrist.set(home,-4.16,-3.19);
+    palm.scale.setScalar(.87);
+    palm.rotation.set(.18,-sign*1.35,0,'YXZ');
+    shoulder.matrix.makeScale(0,0,0);
+    cloak.matrix.makeScale(0,0,0);
+    if(active&&(hover||slap||down)){
+      const lock=TUNE.boss.locks,load=hover?Math.min(.5,b.long-lock+.061):1;
+      const wind=hover?t/load:1;
+      const hit=hover?smooth(.19,0,b.t):slap?1:smooth(.29,0,t);
+      const tense=hover?smooth(lock,.29,b.t)*(1-hit):0;
+      const pat=slap&&!b.scored?.37*sin(Math.PI*t/b.long):0;
+      const count=m==='fallen'?LEVEL.hits[2]:b.hits;
+      const half=(down&&b.scored?TUNE.boss.slapR[max(0,count-1)]:slapRadius(b))*KING_PX;
+      const lead=down?smooth(.84,.24,t):smooth(0,.84,wind);
+      const up=down?smooth(.79,.21,t):smooth(.07,.89,wind);
+      const reach=down?smooth(.63,.12,t):smooth(.21,1,wind);
+      lift=down?smooth(.92,.26,t):smooth(0,.69,wind);
+      elbow.y=lerp(elbow.y,top+2.06-1.73*hit,lead);
+      elbow.x+=sign*lead*(.69+.36*hit-.54*(1-sign*x/socket));
+      elbow.z+=lead*1.35;
+      wrist.x=lerp(home,x+sign*.94*half,reach);
+      wrist.y=lerp(wrist.y,top+2.88-2.37*hit+.27*tense+pat,up);
+      wrist.z=lerp(wrist.z,-2.58,reach)-2.34*sin(Math.PI*reach);
+      palm.rotation.set(.18-.08*reach-.17*tense,-sign*(1.35+.19*reach),sign*.09*reach,'YXZ');
+      palm.scale.z=lerp(.87,half*.449,reach);
+      bend=reach*(-.44-.23*hit+.12*tense);
+      if(hover){
+        owner=b;heldWrist.copy(wrist);heldElbow.copy(elbow);heldPalm.copy(palm.quaternion);
+        heldScale.copy(palm.scale);heldBend=bend;heldLift=lift;
+      }
+    }else if(active&&comb){
+      const cross=s.cross,load=m==='sway'?t/b.long:1;
+      const lead=idle?smooth(.78,.26,t):smooth(0,.61,load);
+      const rise=idle?smooth(.71,.24,t):smooth(.06,.68,load);
+      const reach=idle?smooth(.61,.12,t):smooth(.18,.78,load);
+      const press=idle?smooth(.19,0,t):smooth(.56,.87,load);
+      lift=lead;
+      elbow.lerp(pivot.set(sign*(8.61-6.57*cross),top+1.79+.65*sin(Math.PI*cross),-5.31),lead);
+      wrist.x=lerp(home,x+sign*.56,reach);
+      wrist.y=lerp(wrist.y,top+2.06-1.63*press,rise);
+      wrist.z=lerp(-3.19,-3.34,reach)-3.94*sin(Math.PI*reach);
+      palm.rotation.set(.14,-sign*(1.35-1.13*reach),-.09*sign,'YXZ');
+      palm.scale.lerp(size.set(.58,.78,.81),reach);
+      bend=-.48*reach;fan=press;
+    }else if(caught&&!active&&m==='sway'){
+      // She crossed the entire crown. Fold this arm into its own bank
+      // before the opposite elbow rises under the marked shoulder.
+      const tuck=smooth(0,.52,t);
+      lift=heldLift*(1-tuck);
+      elbow.lerp(heldElbow,1-tuck);
+      wrist.lerp(heldWrist,1-tuck);
+      wrist.z-=3.1*sin(Math.PI*tuck);
+      palm.quaternion.slerp(heldPalm,1-tuck);
+      palm.scale.lerp(heldScale,1-tuck);
+      bend=heldBend*(1-tuck);
+    }else if(active&&chase){
+      const f=b.face,delay=s.chasing!==f?.36:0;
+      const u=m==='sway'?max(0,(t-delay)/(b.long-delay)):1;
+      const pass=(f*x-WIPE.slide[0]*KING_PX)/kingX(WIPE.slide[1]-WIPE.slide[0]);
+      const edge=socket+SHOULDERS.wide*KING_PX*.5;
+      const roll=smooth(-.79,.93,(f*x-edge)/(WIPE.half*KING_PX));
+      const lead=smooth(0,.76,u),turn=smooth(.13,.88,u),place=smooth(.28,.92,u);
+      const sink=idle?smooth(.06,.54,t):0,returning=idle?smooth(.22,.88,t):0;
+      const press=smooth(.62,.95,u);
+      if(caught){
+        wrist.copy(heldWrist);elbow.copy(heldElbow);palm.quaternion.copy(heldPalm);
+        palm.scale.copy(heldScale);bend=heldBend;
+      }
+      lift=lerp(caught?heldLift:0,.86,lead)*(1-place)*(1-sink);
+      const extend=smooth(.02,.91,pass);
+      const fold=smooth(0,.29,pass);
+      const ex=f*(9.31-2.2*fold+3.9*extend),ey=step+2.07-.75*fold-1.49*extend;
+      elbow.lerp(pivot.set(ex,ey,-3.12-1.52*fold+2.36*extend),lead);
+      elbow.lerp(pivot.set(home,-2.36,-4.75),idle?smooth(.03,.81,t):0);
+      const h=step*(1-roll)+WIPE.high*KING_PX*.41;
+      wrist.x=lerp(wrist.x,x+f*(.61-1.56*roll),turn);
+      if(!caught)wrist.y=lerp(wrist.y,step+2.14,smooth(.05,.54,u));
+      wrist.y=lerp(wrist.y,h+.74*(1-press)+.38*roll,place);
+      wrist.z=lerp(wrist.z,-1.32-.04*roll,turn);
+      wrist.y=lerp(wrist.y,-4.16,sink);
+      wrist.x=lerp(wrist.x,home,returning);
+      wrist.z=lerp(wrist.z,-3.19,returning);
+      palm.quaternion.slerp(q.setFromEuler(target.set(.065+.51*roll*(1-roll),f*(-.15+1.29*roll),-.07*f,'YXZ')),turn);
+      palm.scale.lerp(size.set(.55,.74,.62),turn);
+      bend=lerp(bend,-.53,turn);fan=press;
+    }
+    // With both hands under the bank he turns his right palm up.
+    // The full-size walkable surface follows this same wrist on the rise.
+    if(m==='fallen')base.y-=3.6*smooth(2.1,3.54,t);
+    const gateArm=sign>0&&m==='fallen'?s.offer:0;
+    if(gateArm){
+      const sweep=smooth(3.75,4.97,t),rise=smooth(4.74,5.48,t);
+      wrist.x=lerp(home,s.wristX,sweep);
+      wrist.y=lerp(wrist.y,s.palmY-.86/KING_SCALE,rise);
+      wrist.z=lerp(wrist.z,-1.92/KING_SCALE,sweep);
+      elbow.lerp(pivot.set(s.wristX+7.82,.81+s.breath+.72*s.rise,-2.36),smooth(4.24,5.49,t));
+      base.x-=1.86*gateArm;
+    }
+    // Move the rim with the deltoid. The step settles before a low wipe.
+    s.roots[sign<0?0:1].y=lift;
+    base.y+=.46*lift;
+    base.x+=sign*.31*lift;
+    shoulder.matrix.setPosition(sign*socket,step+.22*lift,0);
+    if(!lift&&!gateArm&&wrist.y<-3.9&&elbow.y<-2){
+      upper.matrix.makeScale(0,0,0).setPosition(base);
+      fore.matrix.makeScale(0,0,0).setPosition(elbow);
+      palm.matrix.makeScale(0,0,0).setPosition(wrist);
+      back.matrix.copy(palm.matrix);thumb.matrix.copy(palm.matrix);
+      for(let i=0;i<4;i++)digits[i].matrix.copy(palm.matrix);
+      return;
+    }
+    link(upper,fore,base,elbow,.91,1);
+    link(fore,palm,elbow,wrist,.85+.15*gateArm,1);
+    if(gateArm)palm.scale.setScalar(0);
+    palm.position.copy(wrist);
+    apply(palm);apply(back);
+    thumb.rotation.set(-.32,sign*.18,-sign*.17);
+    apply(thumb);
+    for(let i=0;i<4;i++){
+      const d=digits[i];
+      d.rotation.set(bend+.04*(i-1),sign*(i-1.5)*fan*.11,0);
+      d.scale.x=1;apply(d);
+    }
+  }
   return (s,x,y,z,t,weight=0)=>{
+    if(s.b.phase===3&&s.b.mode!=='roar')return summitArm(s);
     const left=sign<0, up=s.hands, shrug=s.shrug*(1+.14*sign);
     shoulder.position.y=shoulderY+shrug;
     shoulder.rotation.z=sign*(.09*up+.22*shrug);
@@ -76,16 +217,11 @@ function arm(rig,side,sign) {
     palm.scale.setScalar(width);
     wrist.set(sign*.44,-.26,-1.15).multiplyScalar(width).applyQuaternion(palm.quaternion);
     wrist.x+=x; wrist.y+=y; wrist.z+=z;
-    if(!left && s.offer){
-      wrist.lerp(dir.set(s.wristX,s.palmY-.86/KING_SCALE,-1.92/KING_SCALE),s.offer);
-      palm.scale.multiplyScalar(1-smooth(.25,.78,s.offer));
-    }
     dir.subVectors(wrist,base).normalize();
     pole.set(sign*.71,-1,-.28);
     pole.addScaledVector(dir,-pole.dot(dir)).normalize();
     const length=base.distanceTo(wrist);
     elbow.lerpVectors(base,wrist,.48).addScaledVector(pole,Math.sqrt(max(1,25*width*width-length*length*.25))+.18*sin(t*1.6+sign));
-    if(!left && s.offer) elbow.lerp(dir.set(s.wristX+7.82,.81+s.breath+1.68*(1-s.offer)+.72*s.rise,-2.36),s.offer);
     let plant=0,grip=0,reach=0;
     if(weight){
       const b=s.b,near=sign===b.face,wind=b.mode==='windup',age=kingAge(b);
@@ -179,7 +315,7 @@ export function animate(rig) {
   const face=['L','R'].map((side,i)=>({eye:child('eye'+side,head),iris:child('iris'+side,head),lid:child('lid'+side,head),beard:child('beard'+side,head),sign:i?1:-1}));
   const s={lip:new T.Vector3(),roots:[new T.Vector3(),new T.Vector3()],base:new T.Vector3(),elbow:new T.Vector3(),wrist:new T.Vector3(),sit:0,stand:0};
   const arms={left,right};
-  const sleeves=Object.keys(j).filter(name=>/^(cloak|shoulder|upper|elbow|palm|wrist|digit|thumb)/.test(name)).map(name=>j[name]);
+  let hovering,flinch=0;
   let trail=0,previous=-1;
   function pose(b,t,dt,fresh,quiet,rise) {
     jaw.position.z=jaw.bind.z;
@@ -191,7 +327,6 @@ export function animate(rig) {
     s.breath=fallen?smooth(5.65,6.25,age)*sin(t*1.38)*(quiet?.045:.145):0;
     const awake=s.awake=fallen?1-smooth(4.37,5.46,age):m==='roam'?0:m==='roar'?smooth(.14,2.77,age):1;
     const hair=summit(b),arm=extension(b),strike=impact(b)*arm,rest=ready(b);
-    const hide=hair;
     const offer=s.offer=fallen?smooth(3.75,5.52,age):0;
     // Give the wrist a little weight behind her movement. At the lock the
     // last of the lag is gone, even if the player immediately turns back.
@@ -217,6 +352,9 @@ export function animate(rig) {
     const release=hair&&m==='idle'&&b.wiped&&b.swept&&b.long===.9;
     s.restart=fresh;
     s.chase=hair&&b.low&&(m==='sway'||m==='wipe'||m==='idle'&&age<b.long&&Math.abs(b.spot-b.x)>=WIPE.slide[1]-1);
+    if(!s.chase||fresh||hovering!==b)s.chasing=f;
+    if(!s.chase||m!=='sway'||fresh||hovering!==b)flinch=m==='feel'?smooth(.098,0,b.t):0;
+    hovering=m==='feel'||s.chase?b:null;
     const watch=s.chase?(m==='sway'?smooth(.03,.31,age):m==='wipe'?1:smooth(b.long,.28,age)):0;
     const grin=s.chase?(m==='wipe'?smooth(0,.18,age):m==='idle'?smooth(.62,.07,age):0):0;
     const comb=s.comb=b.low?0:hair&&m==='sway'?smooth(0,.52,age):hair&&m==='wipe'?1:release?smooth(.78,.11,age):0;
@@ -224,10 +362,10 @@ export function animate(rig) {
     const squint=comb*smooth(.28,.025,Math.abs(cross-.5));
     const seek=lerp(lerp(searching?.75*sin(b.lean*3.1):look,f*(cross*2-1)*1.76,comb),look,watch);
     s.brow=u.brow.value;
-    const stunned=(m==='dizzy'||fallen)&&b.scored?smooth(2.36,1.14,age):0;
+    const stunned=(m==='dizzy'||fallen)&&b.scored?smooth(fallen?2.36:b.long,1.14,age):0;
     const calmEyes=hair*(1-stunned);
     s.frown=.47*calmEyes+.28*watch-.57*grin;
-    const squeeze=m==='slap'?1:m==='dizzy'||fallen?smooth(.27,0,age):0;
+    const squeeze=m==='slap'?1:m==='dizzy'||fallen?smooth(.27,0,age):flinch*(m==='sway'?smooth(.21,0,age):1);
     const daze=fallen?1:b.hits/LEVEL.hits[2];
     const sway=stunned*(quiet?.25:1)*(.49+.94*daze)*sin(age*(4.2+daze));
     const breath=asleep?sin(t*1.55):0;
@@ -242,7 +380,7 @@ export function animate(rig) {
     s.daze=stunned;s.beard=1-.23*hair;
     s.rise=rise;
     s.wristX=fallen?kingX(gate.foot+HAND.run+HAND.wide-b.x)+.31/KING_SCALE:0;
-    s.palmY=fallen?HAND.high*KING_PX+rise+.45*smooth(5.5,4.7,age):0;
+    s.palmY=fallen?handAt(gate.x)*KING_PX+rise:0;
     // The trunk turns under the pinned shoulder. The crown stays in world space.
     const headY=fallen?lerp(3.13,4.91,smooth(3.16,4.47,age))-1.54*doze+.92*rise+.84*s.breath
                        :10.85-7.12*(1-awake)+.12*breath;
@@ -309,19 +447,11 @@ export function animate(rig) {
     }
     u.sun.value.set(0,0,0,0);
     u.sleep.value=1-awake;
-    u.flash.value=u.drop.value=0;
-    if(hide>.999){
-      for(let i=0;i<sleeves.length;i++)sleeves[i].matrix.makeScale(0,0,0);
-    }else{
-      const y=fallen?.88-1.12*offer:3.12+.24*breath-4*(1-awake)-6*hide;
-      left(s,-9.18,y+.41*breath-4.2*offer,-4.1,s.time,rest);
-      right(s,9.18,y,-4.1,s.time,rest);
-      const fade=1-smooth(0,.55,hide);
-      if(fade<1)for(let i=0;i<sleeves.length;i++){
-        const a=sleeves[i].matrix.elements;
-        for(let k=0;k<12;k++)a[k]*=fade;
-      }
-    }
+    u.flash.value=0;
+    u.drop.value=fallen?.52*smooth(2.07,2.77,age):0;
+    const y=3.12+.24*breath-4*(1-awake);
+    left(s,-9.18,y+.41*breath,-4.1,s.time,rest);
+    right(s,9.18,y,-4.1,s.time,rest);
     return s;
   }
   return pose;

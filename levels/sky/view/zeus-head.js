@@ -1,10 +1,10 @@
-// The king's fists, the walkable arm and the open palm over the crown.
+// The folds at the shoulders and the cloud displaced by the king's arms.
 import {extension,summit,ready} from './zeus-pose.js';
 import * as T from 'three';
 import {kingX as X,KING_PX as S} from './zeus-rig.js';
-import {ball,turned,lerp,smooth} from './kit.js';
+import {ball,lerp,smooth} from './kit.js';
 const {sin,cos,atan2}=Math;
-const skin=0xbc684e, gold=0xda9031, bronze=0x9d5425, deltoid=0xbb684e;
+const deltoid=0xbb684e;
 function paint(wool){
   return new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:{wool:{value:wool}},
@@ -66,8 +66,6 @@ export function makeHead(root,wool){
     return mesh;
   }
   const forms=batch(ball(20,14),36,ball(14,10),ball(10,7));
-  const cuffShape=n=>turned('kingBand',[[0,-.5],[.93,-.5],[1,-.38],[1,.38],[.93,.5],[0,.5]],n);
-  const band=batch(cuffShape(32),22,cuffShape(22),cuffShape(14));
   function put(shape,c,x,y,z,w,h,d,r=0,tilt=0){
     stamp.position.set(x,y,z);
     stamp.scale.set(w,h,d);
@@ -139,180 +137,15 @@ export function makeHead(root,wool){
       }
     }
   }
-  function cuff(x,y,z,r,a,tilt=0){
-    const dx=-sin(a)*.32*cos(tilt),dy=cos(a)*.32*cos(tilt),dz=.32*sin(tilt);
-    put(band,bronze,x,y,z,r,.79,r,a,tilt);
-    put(band,gold,x-dx,y-dy,z-dz,r*1.05,.21,r*1.05,a,tilt);
-    put(band,gold,x+dx,y+dy,z+dz,r*1.05,.21,r*1.05,a,tilt);
-  }
-  // One rounded finger, with a continuous bend from knuckle to nail bed.
-  const digit=new T.CylinderGeometry(1,1,1,14,18,true), q=digit.attributes.position;
-  for(let i=0;i<q.count;i++){
-    const u=q.getY(i)+.5,r=.44*(1-.18*u)*Math.sqrt(1-smooth(.79,1,u)**2);
-    q.setXYZ(i,u*2.35,.52*sin(u*3.67)+r*q.getX(i),r*q.getZ(i));
-  }
-  digit.computeVertexNormals();
-  for(let i=0;i<digit.attributes.normal.array.length;i++)digit.attributes.normal.array[i]*=-1;
-  const fingers=batch(digit,4);
-  // A continuous bend through deltoid, elbow and wrist. Cross sections stay
-  // normal to the tangent even with the palm reaching across the centre.
-  const bend=new T.CylinderGeometry(1,1,1,20,32,true);
-  const surface=bend.attributes.position, normal=bend.attributes.normal;
-  const bent=batch(bend,1);
-  const start=new T.Vector3(),upper=new T.Vector3(),joint=new T.Vector3(),end=new T.Vector3();
-  const arc=new T.CubicBezierCurve3(start,upper,joint,end);
-  const at=new T.Vector3(),along=new T.Vector3(),side=new T.Vector3(),out=new T.Vector3(),v=new T.Vector3();
-  function flex(f,x,y,lift,down){
-    start.set(f*SHOULDERS.x*S,lerp(-4,1.6,lift),-3.34);
-    upper.set(f*10.29,lerp(-2,6.6,lift)-down,-5.64);
-    joint.set(f*9.39,lerp(-2,8.52,lift)-2*down,-4.19);
-    end.set(x,y,-2.98);
-  }
-  function bendArm(size){
-    for(let i=0;i<=32;i++){
-      const u=i/32;
-      arc.getPoint(u,at);
-      along.subVectors(upper,start).multiplyScalar((1-u)*(1-u))
-        .addScaledVector(v.subVectors(joint,upper),2*u*(1-u))
-        .addScaledVector(v.subVectors(end,joint),u*u).normalize();
-      side.set(-along.y,along.x,0).normalize();
-      out.crossVectors(along,side);
-      const r=1.36+.44*Math.exp(-45*(u-.25)**2)+.13*Math.exp(-380*(u-.52)**2)+.24*Math.exp(-69*(u-.72)**2)-.23*smooth(.79,1,u);
-      for(let j=0;j<=20;j++){
-        const a=j*Math.PI*.1,n=i*21+j;
-        v.copy(side).multiplyScalar(sin(a)).addScaledVector(out,cos(a));
-        normal.setXYZ(n,v.x,v.y,v.z);
-        v.multiplyScalar(r*size).add(at);
-        surface.setXYZ(n,v.x,v.y,v.z);
-      }
-    }
-    normal.needsUpdate=surface.needsUpdate=true;
-    put(bent,skin,0,0,0,1,1,1);
-  }
-  // The wrist turns towards the camera. The four fingertips rake the front
-  // of the crown while the elbow passes behind it, on the starting side.
-  function comb(b,s){
-    const t=kingAge(b),f=-b.face,back=b.mode==='idle',cross=s.cross;
-    const lift=s.comb, reach=back?smooth(.69,.22,t):b.mode==='wipe'?1:smooth(.09,.64,t);
-    const press=back?smooth(.16,0,t):b.mode==='wipe'?1:smooth(.51,.74,t);
-    const drag=smooth(.03,.46,cross);
-    const x=lerp(f*9.06,X(b.spot-b.x),reach);
-    const y=lerp(-1.95,HAIR.high*S+2.42,back?smooth(.59,.16,t):b.mode==='wipe'?1:smooth(.015,.51,t))-1.91*press;
-    const z=-2.41-3.63*(1-reach)-(back?3.7*smooth(.06,.32,t):0);
-    const shoulder=f*(SHOULDERS.x*S-1.42*cross*lift),half=WIPE.half*S;
-    start.set(shoulder,lerp(-3.2,2.52+.64*cross,lift),-4.34);
-    upper.set(f*(11.27-3.24*cross),lerp(-1.4,9.14,lift),-6.46);
-    joint.set(f*(10.25-9.83*cross),lerp(-1.4,10.45,lift)-1.12*press,-5.37);
-    end.set(x+f*half*(.86+.18*drag),y+.14,z-.96);
-    bendArm(.86);
-    cuff(end.x,end.y,end.z,1.12,atan2(along.y,along.x)+Math.PI*.5);
-    put(forms,skin,x+.11*f,y,z,half,.78,1.6,.045*f);
-    put(forms,skin,x-f*.69*half,y-.16,z+.22,.42,.46,1.05,-.21*f,.38);
-    for(let i=0;i<4;i++){
-      const a=i-1.5, len=.86-.07*a*a+.04*a;
-      const bx=x+f*half*(.439*a+.12),by=y+.065-.046*a*a,bz=z+.78;
-      const angle=-Math.PI*.5+f*(.079*a-.054-.024*drag);
-      const tilt=-.29+.26*(1-press)+.028*a;
-      stamp.position.set(bx,by,bz);
-      stamp.scale.set(len,.74,.72);
-      stamp.rotation.set(0,angle,tilt,'YZX');
-      stamp.updateMatrix();
-      fingers.setMatrixAt(fingers.count,stamp.matrix);
-      fingers.setColorAt(fingers.count++,tint.setHex(skin));
-      v.set(2.11,-.066,0).applyMatrix4(stamp.matrix);
-      put(forms,skin,v.x,v.y,v.z,.294,.306,.302);
-      put(forms,0xcf8666,v.x,v.y+.139,v.z+.209,.142,.078,.175,0,1.04);
-    }
-  }
-  // The rules retarget the instant she leaves. Keep the last hover as the
-  // starting pose, even if the arm was still rising or she crossed his head.
-  let owner,fromX,fromY,fromSide,fromLift,fromDrop,fromCurl;
-  function slap(b,s,cloud){
-    const m=b.mode,t=kingAge(b),low=s.chase;
-    const hover=m==='feel',lock=TUNE.boss.locks;
-    const back=low&&m==='idle'?smooth(0,b.long,t):0;
-    const u=low?(m==='sway'?t/b.long:1):0;
-    if(s.restart||!low||m!=='sway')owner=null;
-    const caught=low&&owner===b;
-    const raised=caught?fromLift:hover?smooth(0,Math.min(.46,(b.long-lock)*.83),t):m==='slap'?1:m==='dizzy'||m==='fallen'?smooth(.83,.03,t):0;
-    if(!low&&!raised)return;
-    const down=caught?fromDrop:hover?smooth(.17,0,b.t):m==='slap'?1:smooth(.38,0,t);
-    const tense=caught?fromCurl:hover?smooth(lock,.29,b.t)*(1-down):0;
-    const pat=m==='slap'&&!b.scored?.37*sin(Math.PI*t/b.long):0;
-    const height=hover?smooth(0,.82,raised):raised;
-    const side=b.face,f=caught?fromSide:side;
-    const x=caught?fromX:lerp(f*SHOULDERS.x*S,X(b.spot-b.x),raised);
-    const y=caught?fromY:lerp(-2,HAIR.high*S+2.95,height)-2.47*down+.35*tense+pat;
-    if(hover){
-      owner=b;fromSide=f;fromX=x;fromY=y;
-      fromLift=raised;fromDrop=down;fromCurl=tense;
-    }
-    const hit=(m==='dizzy'||m==='fallen')&&b.scored;
-    const hits=m==='fallen'?LEVEL.hits[2]:b.hits;
-    const span=(hit?TUNE.boss.slapR[Math.max(0,hits-1)]:slapRadius(b))*S/2.9;
-    flex(f,x+2.32*f*span,y,raised,down);
-    const half=WIPE.half*S;
-    const turn=caught?smooth(.19,.8,u):low?1:0;
-    const tap=caught?smooth(0,.12,u)*smooth(.24,.13,u):0;
-    const lift=caught?1:smooth(0,.48,u);
-    const place=smooth(.41,.89,u);
-    const px=X(b.spot-b.x);
-    const dx=side*px-(SHOULDERS.x+SHOULDERS.wide*.5)*S;
-    const roll=low?smooth(-.42*half,.82*half,dx):0;
-    // Only the palm straddling the rounded edge bridges the two heights.
-    const edge=!low?0:roll>0&&roll<1?SHOULDERS.high*S*(1-roll):wipeHigh(b.spot)*S;
-    const reach=lerp(side*(SHOULDERS.x*S+2.6),px,smooth(.39,.84,u));
-    const land=lerp(lerp(-2.8,SHOULDERS.high*S+2.25,lift),edge+WIPE.high*S*.45,place);
-    const hx=lerp(x,lerp(reach,side*(SHOULDERS.x*S+2.8),back),turn);
-    const hy=lerp(y-.63*tap,land-4.1*back,turn);
-    const hz=lerp(-2.63,-.16-4.1*(1-lift)-5.9*back,turn);
-    const size=lerp(1,.63,turn);
-    // Keep the cuff on the turning palm, even when crossing from the far side.
-    const yaw=f===side?f*Math.PI*turn:0,dir=f*cos(yaw),front=f*sin(yaw);
-    if(low){
-      const swing=caught?smooth(.18,.79,u):1;
-      // Round the elbow in front of the side locks until the palm leaves the cup.
-      const fold=place*smooth(1.7*half,0,side*px-WIPE.slide[0]*S);
-      const base=side*SHOULDERS.x*S;
-      start.lerp(v.set(base,-3.1+4.9*lift-4*back,-3.34),swing);
-      upper.lerp(v.set(base+side*(.93+2.65*(1-place)),-2+8.22*lift-8*back,-3.15+3.46*fold),swing);
-      joint.lerp(v.set(hx-side*(1.86+1.41*roll),hy+1.93*roll+.9,-.15-4*back+.59*fold),turn);
-      const heel=lerp(2.32*span,half*.86,turn);
-      end.set(hx+dir*heel,hy+turn*(.12+.44*roll),hz-front*heel-.35+.23*turn);
-      if(m==='wipe'||back){
-        const foam=roll*(1-smooth(0,.46,back));
-        const lead=px+side*half;
-        cloud.put(lead+.46*side,.36+.35*foam,-1.2,3.54,3.23*foam,-.51*side);
-        cloud.put(lead+.96*side,.23,.49,3.15,2.1*foam,-.31*side);
-        cloud.put(lead-.24*side,.14,.83,2.46,1.43*foam,.18*side);
-      }
-    }
-    bendArm(size);
-    const origin=lerp(f,side,turn)*SHOULDERS.x*S;
-    const base=lerp(-3.9,SHOULDERS.high*S-.44,raised)-5*turn;
-    if(turn<1){
-      put(robe,0x71354d,origin,base,-3.29,f*1.78,2.52,1.69,-.11*f);
-      put(band,bronze,origin,base,-3.29,1.58,.18,1.56,-.11*f);
-    }
-    cuff(end.x,end.y,end.z+.06,1.31*size,atan2(along.y,along.x)+Math.PI*.5);
-    const w=lerp(span,half/2.64,turn);
-    put(forms,skin,hx+.63*dir*w,hy+.1,hz,2.13*w,1.01*size,1.63*size,.07*dir);
-    put(forms,skin,hx+1.52*dir*w,hy,hz-.31-1.52*front*w,1.16*w,1.08*size,1.21*size,.07*dir);
-    put(forms,skin,hx-.69*dir*w,hy-.66*size,hz-.51*size+.69*front*w,1.51*w,.39*size,.45*size,.16*dir);
-    for(let j=0;j<4;j++){
-      const row=j-1.5, knuckle=w*(.43-.55*row);
-      const h=hy+(.21+.11*row-.25*turn)*size;
-      const len=(1.02-.057*row*row)*w;
-      const angle=tense*(.22-.037*row)*(1-turn)-.35*tap-.32*roll*(1-roll)*4-.12*turn*row;
-      stamp.position.set(hx-dir*knuckle,h,hz+front*knuckle+(-.05+.72*row)*size);
-      stamp.scale.set(-f*len,size,size);
-      stamp.rotation.set(0,yaw,-f*angle,'YZX');
-      stamp.updateMatrix();
-      fingers.setMatrixAt(fingers.count,stamp.matrix);
-      fingers.setColorAt(fingers.count++,tint.setHex(skin));
-      v.set(2.12,.18,0).applyMatrix4(stamp.matrix);
-      put(forms,0xe39775,v.x,v.y,v.z+.155*size,.23*size,.087*size,.189*size,dir*(.72-angle),.51);
-    }
+  function foam(b,cloud){
+    const side=b.face,half=WIPE.half*S,px=X(b.spot-b.x);
+    const edge=(SHOULDERS.x+SHOULDERS.wide*.5)*S;
+    const back=b.mode==='idle'?smooth(0,b.long,kingAge(b)):0;
+    const foam=smooth(-.79*half,.93*half,side*px-edge)*(1-smooth(0,.46,back));
+    const lead=px+side*half;
+    cloud.put(lead+.46*side,.36+.35*foam,-1.2,3.54,3.23*foam,-.51*side);
+    cloud.put(lead+.96*side,.23,.49,3.15,2.1*foam,-.31*side);
+    cloud.put(lead-.24*side,.14,.83,2.46,1.43*foam,.18*side);
   }
   return (b,s,t,cloud,lod)=>{
     for(let i=0;i<groups.length;i++)groups[i].count=0;
@@ -341,8 +174,7 @@ export function makeHead(root,wool){
     }
     if(b.phase===2&&s.focus)s.brow.x=.41*s.focus;
     if(b.phase===1&&s.road>-.32)plough(b,s.road,cloud);
-    if(up>0&&b.mode!=='roar'&&s.comb)comb(b,s);
-    else if(up>0&&b.mode!=='roar')slap(b,s,cloud);
+    if(up>0&&b.mode!=='roar'&&s.chase&&b.mode!=='sway')foam(b,cloud);
     if(b.mode==='fallen'){
       // The bank rises in front of the shoulder rims as he sinks.
       const crest=smooth(2.06,2.93,kingAge(b))*smooth(4.68,3.32,kingAge(b));

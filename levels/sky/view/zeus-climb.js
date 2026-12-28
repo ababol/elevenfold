@@ -241,27 +241,31 @@ export function treasure(root){
   return (b,s,t,cloud,lod)=>{
     const change=b.mode==='roar', age=kingAge(b);
     const enter=change&&b.phase===2, sink=change&&b.phase===3;
-    const length=enter?smooth(.78,2.38,age):sink?1-smooth(.13,1.04,age):+(b.phase===2);
-    fall.visible=length>.001;
+    const length=enter?smooth(.78,2.38,age):sink?1-s.plunge:+(b.phase===2);
+    fall.visible=sink?length>0:length>.001;
     curls.visible=false;
     if(sink){
-      // Back the parting while the old fringe folds under the new crown.
-      const fill=smooth(.42,.64,age)*smooth(1.02,.86,age);
-      if(fill>.001)cloud.puff(0,s.face.elements[13]+1.72,-6.59,3.54*fill,1.15*fill,0,1,0,.61);
+      // The wrist breaks the surface first. The shoulder pushes up
+      // the larger roll and the wake settles outside the new footholds.
+      const wrist=smooth(.13,.36,age)*smooth(.82,.43,age);
+      const wash=smooth(.29,.69,age)*smooth(1.46,.79,age);
+      for(let i=-1;i<=1;i+=2){
+        cloud.put(i*9.7,.34+.53*wrist,-1.34,7.3,5.1*wrist,.12*i);
+        cloud.put(i*(6.37+1.5*s.surface),.42+.86*wash,-.15,10.6,6.12*wash,.12*i);
+        cloud.put(i*8.46,.83*wash,.27,5.1,3.8*wash,-.24*i);
+      }
       if(s.inhale>.001)for(let i=-1;i<=1;i+=2){
         cloud.put(i*(9.72-.41*s.inhale),.52+.22*s.inhale,.32,6.14,4.57*s.inhale,.11*i);
       }
-      const wash=sin(Math.PI*smooth(.13,2.4,age));
-      if(wash>0)for(let i=-1;i<=1;i+=2)cloud.put(i*(6.9+age*1.52),-.46,-1.03,9.2,9*wash);
     }
     if(!fall.visible)return;
     fall.geometry=shapes[lod];
     curls.geometry=rolls[lod];
-    // Submerge the hem while keeping the top of the beard under the chin.
-    const tip=sink?.32*(1-length)+length:length;
-    fall.scale.set(1.23*(.51+.49*length),KING_SCALE*tip,1);
-    const y=sink?s.lip.y+.35-12.04*tip-1.6*smooth(.62,1.04,age):enter?(1-length)*(s.lip.y-.53):0;
-    fall.position.set(.55*s.rattle+(1-length)*s.lip.x*KING_SCALE,y*KING_SCALE,-1.47*(1-length));
+    // Carry the four rolls down at full width, in the same space as the beard.
+    const tip=sink?1:length;
+    fall.scale.set(1.23*(.51+.49*tip),KING_SCALE*tip,1);
+    const y=sink?-s.depth:enter?(1-length)*(s.lip.y-.53):0;
+    fall.position.set(.55*s.rattle+(1-tip)*s.lip.x*KING_SCALE,y*KING_SCALE,-1.47*(1-tip));
     fall.material.uniforms.chin.value=s.chin;
     fall.material.uniforms.tousle.value=s.tousle;
     const press=b.mode==='sway'?smooth(.47,.19,b.t):b.mode==='wipe'?1:
@@ -283,23 +287,24 @@ export function treasure(root){
       const elapsed=timer.start-left;
       const snap=timer.start>0?smooth(0,.12,elapsed):1;
       const opening=smooth(.35,0,left);
-      const tight=(timer.from+(1-timer.from)*snap)*(1-opening);
+      const tight=sink&&last===b?cue.y:(timer.from+(1-timer.from)*snap)*(1-opening);
       const bounce=left>0&&elapsed>=.12&&elapsed<.24?sin(Math.PI*(elapsed-.12)/.12):0;
       const spring=left>0&&left<.35?sin(opening*Math.PI*2)*.13:0;
       const singe=timer.start===TUNE.boss.furl&&left>0?smooth(.27,.064,elapsed):0;
       cue.set(heat,tight,singe,3.8*tight+.28*bounce+spring);
       const v=ledges[i],c=CURLS[i],start=1.62+i*.44;
-      const k=enter?smooth(start,start+.42,age):sink?1-smooth(.03,.62,age):1;
+      const k=enter?smooth(start,start+.42,age):1;
       const plop=enter?.14*sin(18*(age-start-.42))*smooth(start+.77,start+.42,age)*k:0;
       const sway=red?.048*sin(62*red)*(.54+.46*red)*(s.quiet?.16:1):0;
       const wind=tight+.055*bounce+spring;
       const w=c[2]*S, span=w+(1.54-w)*wind;
       const x=c[0]*S*(1-.5*wind), y=c[1]*S+.24*wind+.48*sin(Math.PI*tight);
       const height=1-.23*tight+.06*bounce;
-      stamp.position.set(x*(.47+.53*k)+s.rattle*(1.16-.24*i),y-(1-k)*1.1+sway+1.46*plop,-.21*tight);
+      const level=y-(1-k)*1.1+sway+1.46*plop;
+      stamp.position.set(x*(.47+.53*k)+s.rattle*(1.16-.24*i),level-(sink?s.depth*KING_SCALE:0),-.21*tight);
       stamp.scale.set(span*(k+.59*plop),height*(k+plop),k);
       stamp.rotation.z=.14*s.rattle;
-      v.set(stamp.position.x,stamp.position.y+.49*tight,span,k*(1-.46*tight));
+      v.set(stamp.position.x,level+.49*tight,span,k*(1-.46*tight));
       if(singe>0){
         const puff=.29*sin(Math.PI*elapsed/.27);
         if(puff>.001)cloud.puff((x+Math.sign(x)*span*.41)/KING_SCALE,(y+.13+elapsed*2.9)/KING_SCALE,.03,puff,puff*.79,.35,1,0,i*.32);
@@ -310,9 +315,8 @@ export function treasure(root){
     }
     last=b;
     curls.instanceMatrix.needsUpdate=true;
-    const foam=sink?sin(Math.PI*smooth(.12,1.65,age)):0;
+
     cloud.put(-1.6,-.04,-.72,11,4.14*length);
     cloud.put(2.6,-.05,-.81,10.4,3.84*length);
-    if(foam>0)for(let i=-1;i<=1;i+=2)cloud.put(7.7*i,.4,-1.7,9,8.3*foam);
   };
 }
