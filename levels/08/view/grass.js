@@ -18,21 +18,21 @@ const LOOKS = {
   b:{
     height:[1,.94,1.02], density:[1,1,1],
     tint:['#fff3cd','#ffe3cc','#ffefcc'], shade:[.47,.45,.44],
-    depth:[1.62,1.18,.85,.99], fill:[.33,.6,.34,.29],
-    size:[.94,1.33,1.28,1.53,.85], width:[1.16,1.34,1.69,2.08,1.09],
+    depth:[1.68,1.17,.85,.99], fill:[.28,.6,.38,.28],
+    size:[.94,1.33,1.28,1.53,.85], width:[1.21,1.57,2.06,2.64,1.09],
     flowers:.69, heads:.15, accents:.78, weights:[3,3,2,2],
     group:.6, drift:4, ribbon:1.55, clump:.55,
     wind:[.42,1.05,21,1.08], rim:.145, glow:.36, touch:.38,
-    night:[1.48,.46,.39], hollow:[1.31,1.03,.39]
+    night:[1.64,.72,.44], hollow:[1.31,1.03,.39]
   },
   a:{
     height:[1,.97,1], density:[1,.96,1],
     tint:['#e6fff6','#dffbff','#caffff'], shade:[.41,.4,.42],
-    depth:[3.84,1.3,.74,.85], fill:[.195,.44,.28,.21],
+    depth:[4.07,1.76,.86,.92], fill:[.205,.55,.42,.18],
     size:[1.2,1.29,1.16,1.19,.99], width:[1.61,1.63,1.96,1.88,1.14],
     flowers:.34, heads:.14, accents:.58, weights:[3,2,1.5,2],
     group:.89, drift:4.65, ribbon:1.75, clump:.8,
-    wind:[.34,1.14,23,1], rim:.095, glow:.44, touch:.43,
+    wind:[.38,1.17,25,1], rim:.095, glow:.44, touch:.43,
     night:[.08,.87,1.26], hollow:[.16,1.26,1.04]
   },
 };
@@ -131,20 +131,39 @@ function roots(place,groundAt,add){
       const lane=smooth(-1.04,-.2,z)*(1-smooth(.62,1.53,z));
       if(rnd(n,27)<lane*.42)continue;
       // Keep the long ribbons below the crowns of the cuttable kelp.
-      const blade=choice==='a' && back?Math.min(4.11+1.23*k,h):h;
+      const blade=choice==='a' && back?Math.min(3.88+1.87*k,h):h;
       const short=lerp(blade,Math.min(blade,.34+.21*k),lane);
       const near=choice==='c'?0:smooth(-.86,.02,z);
       const width=w*(.58+.42*keep)*(1-.26*lane);
-      add(x,z,short,k,width*(1-.44*near),tile,y-.052-.046*near);
+      if(choice!=='c' && z>-.5){
+        // A few runners from the main bed, never chips scattered on the sand.
+        if(z>.64 || keep<.56 || short<.36 || rnd(n,32)>.45)continue;
+        add(x,z,short,k,.71*width,12+(n%2),y-.07);
+      }else{
+        add(x,z,short,k,width*(1-.44*near),tile,y-.052-.046*near);
+        if(choice==='c' || short<1.17 || z< -3.25)continue;
+        // A lower fan at the foot of the stipe hides the line where it enters the sand.
+        const tx=x+(k-.5)*.49,tz=z+.21;
+        add(tx,tz,.49+.53*k,rnd(n,34),.75+.46*k,12+(n%2),groundAt(tx,tz)-.08);
+        if(z< -1.6 || rnd(n,36)>.61 || keep<.76)continue;
+        // Occasional lobes narrow down to the bank with the same sweep.
+        const reach=1.42+.68*rnd(n,37);
+        for(let r=0;r<5;r++){
+          const u=r/4,px=x+u*.44+.38*(rnd(n,r+38)-.5),pz=lerp(z+.53,reach,u);
+          const f=1-.46*u;
+          add(px,pz,f*(.73+.25*k),rnd(n,r+48),f*1.17,12+(r%2),groundAt(px,pz)-.062);
+        }
+      }
     }
   }
   strip(-14,-6,1.32,0,5);
   strip(-6,-1.45,2.85,0,3.6);
   strip(-1.45,1.33,4.55,1,.55);
-  strip(1.33,2.12,4.65,2,2.25);
-  strip(1.73,2.84,8.35,3,2.9);
+
   // A low creeping mat binds the tufts to the lip of the canal.
   if(choice!=='c')return;
+  strip(1.33,2.12,4.65,2,2.25);
+  strip(1.73,2.84,8.35,3,2.9);
   const length=b-a+3;
   for(let i=0;i<length*8;i++){
     const n=++seed,x=a-1.5+(i+rnd(n,1))/8;
@@ -270,10 +289,10 @@ function leaves(scene,u,sea){
       transformed.x+=joint*bend*min(1.35,h)*breeze.w;
       ${choice==='a'?`
       // Travelling S bend, with the turn of the tide reaching the tip last.
-      float roll=.08+.58*sin(phase-.82*y)+.62*(k-.5)+.23*sin(x*.93+z);
-      float curl=sin(5.71*y+roll)-sin(roll);
-      transformed.x+=(.133*curl*min(h,4.)*(.69+.31*y)*(.89+.22*k)
-        +joint*lean*max(0.,h-1.35)*.91)*(1.-.83*wake)*(1.-fold);
+      float roll=.42+.85*sin(phase-.82*y)+.56*(k-.5)+.19*sin(x*.93+z);
+      float curl=sin(6.6*y+roll)-sin(roll);
+      transformed.x+=(.117*curl*min(h,4.7)*(.58+.52*y)*(.89+.22*k)
+        +joint*(lean*max(0.,h-1.35)*.89+.13*h*sin(phase-1.75*y)))*(1.-.83*wake)*(1.-fold);
       `:''}
       ${choice==='b'?`
       transformed.x+=.119*h*sin(5.5*y+.61*sin(phase))*(.44+.56*y)*smoothstep(0.,.26,y)*(1.-fold);
@@ -322,7 +341,7 @@ function leaves(scene,u,sea){
         float light=(.085+.63*shine.y)*glade*bud+(.15+.65*shine.z)*touch*(.48+.52*bud);
         vec3 hue=mix(vec3(.045,.86,.82),vec3(.09,.49,1.),smoothstep(.44,.94,drift_));
         hue=mix(hue,vec3(.54,.24,1.),smoothstep(.37,.95,sin(x*.97-z*.75+k)));
-        ${choice==='b'?'hue=mix(vec3(.99,.52,.24),vec3(.44,.67,.95),bud*touch);':''}
+        ${choice==='b'?'hue=mix(vec3(.87,.64,.41),vec3(.44,.67,.95),bud*touch);':''}
         emission=hue*uNight*light*.92*(1.-.93*shelter);
       }
     `);
@@ -358,14 +377,15 @@ function leaves(scene,u,sea){
         lit=mix(lit,vec3(.62,.44,1.34)*(.033+.48*grey+.26*value)*(.51+.49*stem),fan);
         `:''}
         ${choice==='a'?`
-        float edge=smoothstep(.05,.17,ink.r)*smoothstep(.2,.48,ink.g);
+        float edge=smoothstep(.039,.145,ink.r)*smoothstep(.17,.48,ink.g);
         lit*=mix(vec3(.82,.56,.81),vec3(.67,1.,1.02),stem);
-        lit+=vec3(.052,.51,.65)*edge*(.22+.78*stem);
+        lit+=vec3(.052,.43,.58)*edge*(.22+.78*stem);
         `:''}
         lit*=1.-.21*shelter;
         ${choice==='b'?`
         lit*=mix(vec3(.52,.56,1.19),vec3(1.1,1.23,.82),stem);
-        lit+=vec3(.018,.014,.046)+vec3(.37,.15,.042)*smoothstep(.13,.5,grey)*stem;
+        lit+=vec3(.047,.018,.037)+vec3(.48,.228,.045)*smoothstep(.11,.49,grey)*(.45+.55*stem);
+        lit+=vec3(.095,.21,.26)*smoothstep(.31,.67,ink.b);
         colour=mix(colour,lit,min(1.,moon*1.14));`:`
         colour=mix(colour,lit,moon*.64);`}
       }
@@ -450,7 +470,7 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
         return [i,Math.sign(d)*smooth(3.7,1.58,Math.hypot(d,z))];
       });
       g.setAttribute('vent',new T.InstancedBufferAttribute(new Float32Array(plume),2));
-      const strips=choice==='a'?9:choice==='b'?5:2,vertices=[],index=[];
+      const strips=choice==='a'?16:choice==='b'?10:2,vertices=[],index=[];
       for(let j=0;j<=strips;j++){
         vertices.push(-.5,j/strips,0,.5,j/strips,0);
         const t=j*2;

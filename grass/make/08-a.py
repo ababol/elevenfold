@@ -53,12 +53,12 @@ def ribbon(d,x,h,dx,w,sway,phase,pigment,pearl):
     # The long axis rolls. Light passes across the fold to the other edge.
     twist=U(-2,2)
     extent=U(3.7,6.6)
-    freq=U(5.5,8.5)
+    freq=U(5.1,7.7)
     top=U(.18,.48)
-    ribs=(-1,-.83,-.24,-.05,.08,.51,.86,1)
+    ribs=(-1,-.75,-.24,-.05,.08,.51,.86,1)
     def row(t):
         a=t*extent+twist
-        r=w*(.64+.36*sin(a)**2)*(.21+.87*sin(pi*t*.90))*min(1,((1-t)*3.1)**.69)
+        r=w*(.64+.36*sin(a)**2)*(.21+.83*sin(pi*t*.84))*min(1,((1-t)*4.3)**.56)
         def centre(t):
             return x+dx*t**1.5+sway*t*sin(phase+t*freq),508-h*t
         cx,cy=centre(t)
@@ -81,23 +81,23 @@ def ribbon(d,x,h,dx,w,sway,phase,pigment,pearl):
         last=this
         if n==pearlAt: edge=this[0]
     if pearl:
-        bubble(d,*edge,U(12,17))
+        bubble(d,*edge,U(14,18))
         if U(0,1)<.53: bubble(d,*row((pearlAt-6)/64)[0],U(7,11))
 
 def paint(d,j):
     low=j>=12
     mass=j<3 or low
-    n=(3 if not low else 4) if mass else 2
+    n=(7 if not low else 5) if mass else 4
     palette=[(30,170,133),(28,148,160),(40,179,156),(73,198,168),
              (75,199,147),(45,187,190),(93,211,183),(51,159,186)]
     p=palette[j if j<8 else j-4 if j<12 else [2,0,1][j-12]]
     for i in range(n):
         k=2*i/(n-1)-1
-        x=256+k*27
-        h=U(303,442) if i!=j%n else 482
-        dx=k*(98 if mass else 79)+U(-14,14)
-        w=U(49,67) if low else U(62,78) if mass else U(69,89)
+        x=256+k*26
+        h=U(312,463) if i!=j%n else 482
+        dx=k*(142 if mass else 112)+U(-13,13)
+        w=U(30,45) if low else U(23,36) if mass else U(29,42)
         ph=U(0,6.28)
         pigment=col(mix(p,R.choice(palette[:4]),U(0,.35)),U(.76,1.08))
-        ribbon(d,x,h,dx,w,U(9,24),ph,pigment,not mass and i==j%n)
+        ribbon(d,x,h,dx,w,U(17,35),ph,pigment,not mass and i==j%n)
 if __name__=='__main__': atlas('a',paint)

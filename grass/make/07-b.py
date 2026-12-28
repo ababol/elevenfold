@@ -4,7 +4,7 @@ from canyon07 import *
 def leaves(x,y,h,n):
     for j in range(n):
         d=R(-1,1)
-        u,v=x+d*R(120,195),y+h*(1-.41*abs(d))*R(.24,.91)
+        u,v=x+d*R(116,183),y+h*(1-.41*abs(d))*R(.24,.91)
         c=scale(choice(['628340','568344','6e9148','538056','799548']),R(.8,1.07))
         blade((x+d*74,y-6),((u+x)/2,(v+y)*.59),(u,v),R(8,13),scale(c,.76),.2,.53)
         fan(u,v,pi/2-d*.98,R(41,81),R(9,17),c,7,1.47)
@@ -60,7 +60,7 @@ def draw(i):
         n=5 if species==2 else 4 if i>=8 else 3
         for j in range(n):
             d=(j-(n-1)*.5)*.51+R(-.12,.12)
-            u=256+186*d
+            u=256+max(-177,min(177,186*d))
             y=(393 if species==2 else 461)-abs(d)*R(47,178)+R(-41,13)
             s=R(.87,1.16)
             base=256+R(-51,51)

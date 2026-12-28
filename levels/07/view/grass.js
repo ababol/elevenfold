@@ -8,12 +8,12 @@ const LOOKS = {
   a:{ // Dry golden grass
     height:[1,.97,1], density:[1,1,1],
     tint:['#fff4e8','#fff5eb','#fff3ed'], shade:[.43,.44,.44],
-    depth:[1.24,1.12,.84,.83], fill:[1,.94,1.16,.94],
-    size:[1.13,1.24,1.27,1.18,1,.9], width:[1.32,1.43,1.34,1.19,1.14,1],
-    flowers:.23, heads:.18, accents:.58, weights:[2,1,2,2],
-    group:.85, drift:4.7, ribbon:1.55, clump:.68, gaps:.62,
-    wind:[.32,1.06,15,.97], rim:.17, glow:.23, touch:.19, flight:[.76,.36,1],
-    straw:[1.18,.92,.44], moon:[.71,.29,1.36], tips:[1.13,.64,1.65],
+    depth:[1.24,1.12,.88,.84], fill:[1,.94,1.16,.94],
+    size:[1.11,1.31,1.31,1.16,1,.9], width:[1.26,1.5,1.43,1.37,1.14,1],
+    flowers:.235, heads:.234, accents:.58, weights:[2,1,2,2],
+    group:.85, drift:4.7, ribbon:1.55, clump:.68, gaps:.61,
+    wind:[.30,.94,16,.94], rim:.17, glow:.23, touch:.19, flight:[.76,.36,1],
+    straw:[1.18,.92,.44], moon:[.78,.26,1.11], tips:[1.52,.62,.48],
   },
   b:{ // Desert after rain
     height:[1,.94,1], density:[1.14,1.08,1.11],
@@ -33,7 +33,7 @@ const LOOKS = {
     flowers:.21, heads:.41, accents:.58, weights:[1.4,1.5,1.3,1.1],
     group:.92, drift:4.15, ribbon:1.55, clump:.72, gaps:.62,
     wind:[.31,1.04,14,.94], rim:.135, glow:.26, touch:.24, flight:[.69,.55,.95],
-    straw:[.51,1.04,1.16], moon:[.49,.89,1.81], tips:[1.17,.71,1.24],
+    straw:[.51,1.04,1.16], moon:[.49,.89,1.81], tips:[1.08,.41,.42],
   },
 };
 const key=new URLSearchParams(location.search).get('grass'), look=LOOKS[key];
@@ -110,6 +110,8 @@ function roots(place,ground,add){
       const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
       // Preserve whole drifts behind the road, with gaps at the roots.
+      if(key==='a' && z>.3 && (bloom || kind===1) && rnd(n,22)<.44)continue;
+      if(key==='c' && z>1.3 && (tile===0 || tile===1 || tile===12) && rnd(n,22)<.38)continue;
       if(key==='b' && z>-.83 && !bloom && rnd(n,22)<.39)continue;
       const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.82+.36*rnd(n,12))*(1+far*.46);
       const h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
@@ -129,7 +131,7 @@ function roots(place,ground,add){
     const patch=fieldNoise(x*.69,z*1.1,62);
     const keep=smooth(-1.85,2.4,Math.min(x-a,b-x)+.42*Math.sin(x*3+z))*
       roomAt(x,z)*(.34+.82*patch);
-    if(rnd(n,4)>keep+.05 || (key==='c' && (keep<.45 || k<.4)) ||
+    if(rnd(n,4)>keep+.05 || (key==='a' && keep<.24) || (key==='c' && (keep<.45 || k<.4)) ||
          (key==='b' && (keep<.28 || k<.39)))continue;
     add(x,z,(.12+.26*k+.12*patch)*(.55+.45*keep),k,.51+.42*rnd(n,6),key==='c'&&k<.58?12:14,ground(x,z)-.057);
   }
@@ -270,7 +272,7 @@ function leaves(scene,u){
       // the stems beside dark boots, even in the trees' shadow.
       float level=transformed.y-z*cameraPosition.y/max(5.,cameraPosition.z);
       float head=smoothstep(.73,1.42,level);
-      light_*=1.-.52*head*shelter;
+      light_*=1.-.55*head*shelter;
       light_+=vec3(.31,.28,.26)*shelter*(1.-head)*(.92-.68*moon);
       light_*=mix(1.,.71+.38*y,bank);
       emission=vec3(0.);
@@ -290,7 +292,7 @@ function leaves(scene,u){
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
       // Short blades on the bank are close enough to see their veins.
-      float bias=-.49+.43*smoothstep(3.2,10.,footprint);
+      float bias=-.43+.51*smoothstep(3.2,10.,footprint);
       vec4 ink=texture2D(garden,tex,mix(bias,-.34,crown.y));
       // Thin the lower corners without stretching the painted veins.
       float base=abs(crown.x)*2.;
@@ -315,7 +317,7 @@ function leaves(scene,u){
       ${key==='a'?`
       // The sky stays copper at the rim after the canyon floor falls into shade.
       float dusk=smoothstep(.02,.23,moon)*(1.-smoothstep(.34,.88,moon));
-      colour+=vec3(.48,.16,.055)*grey*dusk*(.28+stem)*(1.-.71*shelter);`:''}
+      colour+=vec3(.48,.16,.055)*grey*dusk*(.28+stem)*(1.-.94*shelter);`:''}
       if(moon>.001){
         vec3 lit=vec3(${look.moon})*(.009+.30*grey)*(.36+.64*stem);
         ${key==='b'?`
@@ -326,11 +328,11 @@ function leaves(scene,u){
         ${key==='c'?`
         // Bells hold a warmer silver light than the blue shrub beneath them.
         float bell=smoothstep(.32,.54,ink.g);
-        lit=mix(lit,vec3(1.81,.48,1.22)*(.021+.42*grey),smoothstep(.024,.135,ink.r-ink.g)*(1.-shelter));
+        lit=mix(lit,mix(vec3(1.39,.19,.35),vec3(1.94,.56,.67),tip*tip)*(.018+.38*grey),smoothstep(.024,.135,ink.r-ink.g)*(1.-shelter));
         lit=mix(lit,vec3(.4,.36,.53)*(.42+.75*grey),bell*tip*(1.-shelter));`:''}
         lit*=1.-.31*shelter;
         ${key==='a'?`
-        lit*=mix(vec3(.8,.71,.83),vec3(1.28,1.47,1.06),tip);
+        lit=mix(lit,vec3(1.63,.65,.59)*(.014+.24*grey),tip*.92);
         colour=mix(colour,lit,smoothstep(.25,1.,moon));`:`
         colour=mix(colour,lit,moon*.97);`}
       }
@@ -561,7 +563,7 @@ function tracks(uniforms,pieces){
     if(nearby)for(const [who,a] of actors){
       const {x,y,z}=a.root.position;
       if(y>.74||margin(x)<-3||!a.root.visible)continue;
-      const heavy=who.kind==='crab'||who.kind==='coil', animal=who.kind==='hopper'||who.kind==='lizard';
+      const heavy=who.kind==='crab'||who.kind==='coil', animal=['hopper','lizard','hare','deer'].includes(who.kind);
       if(who.mode==='act'&&(next.get(who)||0)<shared.uTime.value){
         pieces.toss(x,z,heavy?7:4,who.face||0);
         next.set(who,shared.uTime.value+.22);

@@ -13,8 +13,8 @@ const LOOKS = {
     size:[1.12,1.12,1.22,1.15,1.31,.9], width:[1.13,1.06,1.61,1.49,1.22,.84],
     flowers:.159, heads:.08, accents:.46, weights:[2,2,1.4,1.5],
     group:.78, drift:4.15, ribbon:1.55, clump:.89,
-    wind:[.21,.77,15,.96], rim:.115, glow:1.21, touch:.49, flight:[.52,1,1.13],
-    moon:'#b6b9f1', hollow:'#8dafae', stars:true,
+    wind:[.18,.69,16,.96], rim:.115, glow:1.21, touch:.49, flight:[.52,1,1.13],
+    moon:'#b5dce1', hollow:'#8dafae', stars:true,
   },
   b: { // Moon grass
     height:[1,.94,1.01], density:[.91,.92,.97],
@@ -23,7 +23,7 @@ const LOOKS = {
     size:[1.49,1.34,1.36,1.33,1.27,.9], width:[1.24,1.13,1.22,1.05,1.08,.8],
     flowers:.079, heads:.089, accents:.32, weights:[3,3,1,2],
     group:.8, drift:6.7, ribbon:2.6, clump:.68,
-    wind:[.30,.72,18,1.02], rim:.067, glow:1.04, touch:.62, flight:[.51,1,1.11],
+    wind:[.255,.68,18,1.02], rim:.067, glow:1.04, touch:.62, flight:[.51,1,1.11],
     moon:'#b3caff', hollow:'#829ed8', comb:true,
   },
   c: { // Meadow of the gods
@@ -181,7 +181,7 @@ function leaves(scene,u){
       h*=1.-cut;
       float swell=hillY(x)*(1.-smoothstep(.22,2.38,abs(z)));
       float crest=smoothstep(.04,1.34,swell);
-      float slope=hillY(x-.21)-hillY(x+.21);
+      float slope=crest>0.?hillY(x-.21)-hillY(x+.21):0.;
       h*=1.-.44*crest;
       float phase=(x+.46*z)*6.283/breeze.z-uTime*breeze.y*.62+.78*sin(z*.56+x*.135-uTime*.19);
       // Shelter the far slopes. Subpixel leaves there should read as one mass.
@@ -242,8 +242,8 @@ function leaves(scene,u){
       float fold=party*(1.-smoothstep(-.4,.74,z));
       rise*=1.-.78*fold;
       // A low fan on either side keeps the pale cloud visible through the lane.
-      float window_=max(back,party)*(1.-smoothstep(-.2,.88,z));
-      rise*=1.-.56*window_;
+      float opening_=max(back,party)*(1.-smoothstep(-.2,.88,z));
+      rise*=1.-.56*opening_;
       float tread=(1.-smoothstep(.66,1.66,abs(dz)))*back;
       rise*=1.-.51*tread*(1.-smoothstep(-.4,.15,dz))*(1.-fold);
       // A folded blade lies beside the track instead of vanishing
@@ -264,7 +264,7 @@ function leaves(scene,u){
       transformed.z+=bank*joint*(.055+.16*k);
       transformed.y-=bank*joint*rise*(.02+.14*k);
       float mirror=${look.comb?'1.':'sign(k-.5)'};
-      petals=${look.comb?'step(3.5,tile)*step(tile,11.5)':'1.'};
+      petals=step(3.5,tile)*step(tile,11.5);
       tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(position.x*mirror,y-.5)*.953125)*.25;
       stem=y;
       // A stem in the way turns its head aside. Keep a jagged edge
@@ -286,7 +286,7 @@ function leaves(scene,u){
         float drift_=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
         float glade=smoothstep(.24,.83,drift_);
         float touch=max(track.b,reach*(1.-smoothstep(.25,2.25,length(vec2(dx,dz)))));
-        float light=(.62+.38*glade)*shine.y+shine.z*touch;
+        float light=(.69+.31*glade)*shine.y+shine.z*touch;
         emission=vec3(1.,.72,.39)*uNight*light*(1.-.93*shelter);
       }
     `);
@@ -314,13 +314,17 @@ function leaves(scene,u){
       pigment=mix(pigment,leaf,shelter*.93);
       float tip=petals*smoothstep(.51,.76,stem)*smoothstep(.48,.81,ink.r);
       ${look.rose?`
-      // The pink racemes hold their colour by moonlight.
+      // The bells keep their rose colour by moonlight.
       float rose=smoothstep(.09,.34,ink.r-ink.g)*tip;
       tip*=1.-.85*rose;
       `:''}
       ${look.rose?'pigment=mix(pigment,vec3(1.,.84,.56),.48*tip*smoothstep(.25,.55,ink.g-ink.b));':''}
       vec3 colour=pigment*light_+rimLight*(1.-ink.a)*.24;
       vec3 lit=moonTint*(.074+.72*grey)*(.64+.55*stem);
+      ${look.stars?`
+      // The white cloud bounces light into the lower leaves after sunset.
+      lit+=vec3(.055,.078,.099)*(1.-tip);
+      `:''}
       lit+=.32*colour+poolLight*vec3(.025,.022,.035);
       colour=mix(colour,lit*(1.-.09*shelter),moon);
       colour+=hollow*.18*shelter;
@@ -348,7 +352,7 @@ function cloudPrint(ground,patches,harvest){
       vec2 printAt=texture2D(prints,(v.xz-vec2(20.,-10.))/vec2(176.,14.)).rg;
       printAt*=smoothstep(-.4,.8,v.x-harvest);
       vec3 patchColour=cloudColour(light)*(1.-vec3(.36,.3,.2)*printAt.r);
-      patchColour+=vec3(.37,.212,.096)*night*printAt.g;
+      patchColour+=vec3(.46,.272,.128)*night*printAt.g;
       gl_FragColor=vec4(patchColour,1.);`);
   };
   return ()=>{
@@ -358,7 +362,7 @@ function cloudPrint(ground,patches,harvest){
       for(let i=0;i<spot.count;i++){
         const x=(spot.getX(i)-20)*8-.5,z=(spot.getY(i)+10)*8-.5;
         const tile=card.getY(i),glows=tile>=4&&tile<12;
-        const size=Math.min(1,spot.getZ(i))*card.getW(i), radius=2+size*5;
+        const size=Math.min(1,spot.getZ(i))*card.getW(i), radius=2+size*(glows&&look.stars?7:5);
         for(let j=Math.ceil(z-radius);j<=z+radius;j++)for(let k=Math.ceil(x-radius);k<=x+radius;k++){
           const d=Math.max(0,1-((x-k)**2+(z-j)**2)/(radius*radius));
           const at=2*(j*w+k),weight=d*d*size;
