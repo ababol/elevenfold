@@ -340,20 +340,37 @@ export function createGriffinMotion(T,J,options={}){
         }
       }else startFold.set(x)
     }
+    if(b.mode==='gustWarn')startFold.set(x)
     mode=b.mode||'idle';age=t;settled=false
     if(mode==='hurt'||b.flash>0)hit=t
   }
   function tick(b,t){
     frame=(frame+1)&127
+    // The downbeat is keyed to the wave. Give the rebound back to the
+    // normal reading springs with the stroke still in their history.
+    const returning=mode==='gust'&&left<=.278
+    if(options.windPose&&(mode==='gustWarn'||mode==='gust'&&!returning)){
+      options.windPose(mode==='gustWarn'?-left:.45-left,b,key,wings,legs)
+      const k=init||mode==='gust'?1:ramp(b.length-left,0,.37)
+      for(let i=0;i<key.length;i++){
+        x[i]=mix(startFold[i],key[i],k)
+        if(i<124)history[128*i+frame]=x[i]
+        v[i]=acc[i]=0
+      }
+      for(const leg of legs)place(leg,0,0)
+      return
+    }
     if(bookTimes[mode])return book(b,t)
     for(let i=156;i<x.length;i++)spring(i,0,i===157?14:28)
-    const m=mode,down=m==='fallen',idle=m==='idle',roam=m==='roam',air=m==='pounce'
+    const m=returning?'low':mode,down=m==='fallen',idle=m==='idle',roam=m==='roam',air=m==='pounce'
     const fanCast=m==='quillWarn'||m==='quill',drawing=m==='turnWarn'
     const offer=m==='low'||m==='high'||fanCast||drawing||idle&&b.headY!=null
     const side=b.side===-1?-1:1,near=b.face===1?-1:1
     const rage=clamp(((b.phase||1)-1)*.5),power=1+.18*rage
     const goal=clamp(b.headY??(m==='low'?1.15:fanCast?1.55:drawing?2:2.8),1.15,2.8)
-    const low=offer?(2.8-goal)/1.65:0
+    // During the lowering, sample the 130 px/s descent at substep time.
+    // The final sample still uses the rules' own beak height.
+    const low=offer?(2.8-(returning?max(goal,2.8-6.5*(.45-left)):goal))/1.65:0
     // Keep the offer postures distinct even with identical aiming heights.
     const bow=m==='low'?1:0,stretch=m==='high'?1:0
     // A weight shift leads the extremities. Seconds at either end stay
@@ -483,6 +500,9 @@ export function createGriffinMotion(T,J,options={}){
     spring(11,down?.37*foldNeck+.35*last+.17*pulse(t,.86,1.142,1.55):.045+.029*breath+.698*cry+.451*hurt+.42*slash+.19*flight+.226*spray+.059*low,32,9)
     spring(12,offer?1:0,19)
     spring(13,goal-1.65*keepLow,offer?18:32)
+    if(returning){
+      x[12]=1;x[13]=goal;v[12]=v[13]=0
+    }
     spring(14,down?ramp(t,1.05,1.46):0,27)
     for(const w of wings){
       const {s,b:i}=w,leading=s===side,close=s===near
