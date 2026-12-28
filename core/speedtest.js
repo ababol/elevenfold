@@ -6,9 +6,10 @@
 //   finger: with a finger that moves on the screen, as in a real game. 1/4 points: less for the graphics chip. not drawn: our code alone. double: every picture is drawn twice; if that is quicker, the phone only slows down because it has little to do. late: how many of 100 pictures came more than 25 ms after the one before; beat: the middle time between two, in ms.
 // ?speed=gpu: what each point costs the graphics chip once the phone has slowed itself down (?speed=why, 27 December 2026: 46 pictures a second there, 58 with a quarter of the points). At the glasshouse every picture is drawn twice, so that the chip is always behind and the pace shows what it needs for one, in ms. Every fourth line is the picture as it is.
 //   ms: 3 or more pictures (`many`, as many as take about 45 ms) are drawn for each one the screen shows, so the pace of the screen doesn't hide what there is to spare, and nothing waits for the graphics chip, which would let it doze. +: more than with everything, measured before and after.
+// ?speed=film: what plays by itself: the title screen, the opening shot, and after the last fight the zeppelin that comes and the flight, all as in the game (Arnaud, 28 December 2026). Each second counts for itself, so the table says when it was slow, and how long the longest stop was.
 // The clock of Safari has steps of 1 ms: a job of less than about 3 ms can't be timed, and its best time is never taken for less than 2 (the first version called a cold phone slow for this reason).
 import * as T from 'three';
-import {debug as Q, draw3, views, quality} from './view/view.js';
+import {debug as Q, draw3, views, quality, intro} from './view/view.js';
 import {drawHud} from './view/hud.js';
 
 const S = Q.screen, CITY = -100, RUINS = 1830; let many = 3;
@@ -73,6 +74,26 @@ const line = (name, seconds, begin, lines = 1, o = {}) => ({name, seconds, begin
 const plain = () => line('walk', 9, again), finger = () => line('finger', 9, again, 1, {finger: true}), few = begin => line('1/4 points', 9, begin, 1, {how: smaller(0.5)}), twice = begin => line('double', 9, begin, 1, {twice: true});
 const WHY = [line('start', 18, walk, 2), finger(), plain(), finger(), plain(), few(again), twice(again), line('not drawn', 9, again, 1, {how: ours}), plain(), few(again), twice(again), line('last boss', 9, boss3), few(boss3), twice(boss3)];
 
+/* ---------- what plays by itself ---------- */
+// Watches the running game until over() says so and answers the pictures of every second, the longest stop in ms and when it came. tend: what has to be done meanwhile.
+async function watch(name, over, most, tend = () => {}) {
+  const begun = await next(), first = window.painted, seconds = [], works = []; let last = begun, from = begun, was = first, seen = first, shown = begun, stop = 0, when = 0;
+  for (let t = begun; t - begun < most * 1000 && !over(); t = await next()) {
+    tend(); last = t; if (window.painted > seen) { if (t - shown > stop) { stop = t - shown; when = (t - begun) / 1000; } seen = window.painted; shown = t; }
+    if (t - from >= 1000) { seconds.push(1000 * (window.painted - was) / (t - from)); works.push(window.work); was = window.painted; from = t; }
+  }
+  const low = Math.min(...seconds); return {name, fps: 1000 * (seen - first) / Math.max(1, last - begun), low, at: seconds.indexOf(low), stop, when, work: Math.max(...works), step: quality.steady ? 's' : quality.level, phone: phone(), seconds: seconds.map(Math.round)};
+}
+// The jump leads to the last hit of the last fight, so the port, the ship, the troops that go aboard and the flight run as they do in the game. Sella is put on the deck, with E held and the musician free.
+async function film(quick, say) {
+  const rows = [], add = async (name, ...o) => { say(name); rows.push(await watch(name, ...o)); }; menu.open('title'); await add('title', () => false, 15 * quick);
+  menu.close(); for (const turn of ['opening', 'opening again']) { reset(); state = 'play'; views.snap = true; window.showOpening(); if (!intro.on) break; await add(turn, () => !intro.on, 20 * quick); }
+  if (!JUMPS.some(j => j.id === 'ending')) return rows;
+  devJump('ending'); views.snap = true; const hold = () => { p.hp = K.maxHp; }; await add('ship comes', () => gate?.open, 60 * quick, hold);
+  held.add('KeyE'); if (mate) mate.free ??= 99; await add('goes aboard', () => state !== 'play', 15 * quick, () => { hold(); if (state === 'play') { p.x = gate.x; if (Math.abs(p.y - gate.y) > 5) Object.assign(p, {y: gate.y - 1, vy: 0}); } }); held.clear();
+  if (state === 'ending') await add('flight', () => state !== 'ending', 70 * quick); return rows;
+}
+
 /* ---------- the test ---------- */
 const table = rows => rows.map(([n, ms, b, j]) => `${n.padEnd(23)}${num(ms)}  ${(ms - b >= 0 ? '+' : '-') + Math.abs(ms - b).toFixed(1).padStart(4)}  ${num(j)}`);
 export async function speedtest(quick = 1, what = /speed=(\w+)/.exec(location.search)?.[1]) { // quick: a shorter one, for our own tests
@@ -82,6 +103,9 @@ export async function speedtest(quick = 1, what = /speed=(\w+)/.exec(location.se
   // 1: the game as it is
   if (what === 'gpu') {
     window.auto = false; const {rows, base} = await chip(quick, s => say(please + s)), half = Math.ceil(rows.length / 2), t = table(rows); timed.push(...rows); L.push(`as it is: ${base.map(v => v.toFixed(0)).join(' ')} ms`, '', '                          ms      +  phone', ...t.slice(0, half)); M.push('                          ms      +  phone', ...t.slice(half));
+  } else if (what === 'film') {
+    window.auto = true; const rows = await film(quick, name => say(please + name)); document.getElementById('panel').hidden = true; log.push(...rows.map(r => ({...r, film: true})));
+    L.push('              fps low at s   stop at s  ours step', ...rows.map(r => `${r.name.padEnd(14)}${String(Math.round(r.fps)).padStart(3)}${String(Math.round(r.low)).padStart(4)}${String(r.at).padStart(5)}${String(Math.round(r.stop)).padStart(7)}${r.when.toFixed(0).padStart(5)}${num(r.work)}    ${r.step}`)); M.push('pictures in each second:', ...rows.flatMap(r => ['', r.name, ...r.seconds.join(' ').match(/.{1,44}(?: |$)/g) || []]));
   } else if (!parts) {
     window.auto = true; const set = quality.set; let n = 0; for (const {name, seconds, begin, lines, finger, how, twice, closer} of scenes) {
       if (why && n === 1) { quality.set(quality.most); quality.set = () => {}; } // from here on the same picture
