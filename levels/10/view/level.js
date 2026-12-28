@@ -11,6 +11,7 @@ import {griffin, poseGriffin, beakOf} from './boss.js';
 import {changes, closeIn, frameBook, passBook} from './change.js';
 import {makeStage} from './stage.js';
 import {makePages} from './pages.js';
+import {makeSecond} from './second.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
 import {DYES} from './people.js';
 import {DYE} from './recruit-banners.js';
@@ -22,9 +23,9 @@ export const INSIDE = true, RIFT_LIGHT = '#ff7a30', PERCH = [-2.7, -2.7];
 export const ledge = l => { const g = model('ledge-' + l.art); g.position.y = Y(l.y); return g; }; // the shelves hang: their models start at the shelf
 DYES.archer = {h: 0.105, s: 0.86}; DYE.archer = '#c98a1e'; // the archers' purple vanishes before the violet shelves: here they wear saffron
 const BEASTS = ['foe-louse', 'foe-knight', 'foe-owl', 'foe-moth', 'foe-press', 'boss'], SIZE = {'foe-moth': 1.25, 'foe-owl': 1.15}, LIFT = {'foe-louse': 2.4, 'foe-owl': 2.1, 'foe-press': 1.5, 'foe-moth': 1.2}; // LIFT: dark monsters before a dark hall
-let stage3 = null; // what the griffin does to the hall
+let stage3 = null, second3 = null; // what the griffin does to the hall; its second part
 export const first = () => Promise.all([loadLand(), loadBuildings()]);
-export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); stage3.prepareChange(); return []; };
+export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); await second3.load(); stage3.prepareChange(); return []; };
 
 const dusk = new T.Color('#543455');
 const INK = {deep: ['#430a78', '#4d0f62', '#1f0a52'], sky: ['#7d6cc4', '#a8708e', '#3a2f7c'], tint: ['#dcc2ff', '#f0bfd2', '#a894ee']}; // the canal by day, dusk and night
@@ -51,6 +52,7 @@ export function createLevel(o) {
 
   /* ---------- the griffin ---------- */
   let living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
+  second3 = makeSecond({scene, shown: () => paper});
   const born = name => { const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
   let change;
   stage3.prepareChange = () => {
@@ -62,6 +64,7 @@ export function createLevel(o) {
   };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
+    if (ready && second3.update(dt, now)) { shown = paper; living.root.visible = living.glow.visible = stage3.blade.root.visible = false; behindRoad(paper.behind.value); return; }
     if (ready && change?.(b)) { shown = paper.root.visible ? paper : living; stage3.blade.root.visible = false; return; }
     shown = stage3.paper || b.mode === 'lampsOut' ? paper : living;
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;
