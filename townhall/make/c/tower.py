@@ -5,16 +5,16 @@ sys.path.insert(0,os.path.abspath('../ref'))
 from bl import *
 from math import sin, cos, pi
 reset()
-stone=mat('marble honey','#ecd7b3')
-cream=mat('lime plaster','#eedac2')
+stone=mat('marble honey','#f4ddbb')
+cream=mat('lime plaster','#ffe8d0')
 shadeStone=mat('marble umber','#b18268')
 dark=mat('iron peacock','#214049')
 teal=mat('enamel','#286564')
 gold=mat('brass','#ffbe4a')
 cast=mat('casting','#ffc143')
-wine=mat('cloth wine','#822242')
+wine=mat('cloth wine','#641c3b')
 wood=mat('oak','#72362b')
-light=mat('dawn','#ffb54b')
+light=mat('dawn','#ffcb86')
 spark=mat('spark','#ffda7c')
 def block(x,y,z,w,h,d,m,b=0):
  return box('ashlar',(w,d,h),(x,-z,y),m=m,bevel=b,seg=1)
@@ -58,7 +58,7 @@ def bell(x,y,z,s,big=False):
  p=[(.766,-1.45),(.747,-1.37),(.59,-1.22),(.50,-1.04),(.43,-.56),(.38,-.39),(.25,-.27),(.12,-.236),(0,-.23)]
  paint(turn(p,cast),gild)
  turn([(0,-1.36),(.65,-1.48),(.75,-1.48),(.755,-1.405)],cider)
- turn([(.744,-1.454),(.773,-1.43),(.77,-1.38),(.73,-1.35)],sun)
+ turn([(.744,-1.454),(.785,-1.43),(.78,-1.36),(.71,-1.322)],sun)
  turn([(.415,-.52),(.46,-.49),(.43,-.423),(.39,-.407)],gold)
  band(x,y-.15*s,z,.119*s,.36*s,cider,10)
  band(x,y-1.436*s,z,.065*s,.26*s,cider,8)
@@ -115,7 +115,7 @@ def banner(x,top):
  for w,d,y,m in [(.236,1.054,low,sun),(.239,1.09,low+.09,wine)]:
   shape(x,0,d,[(-w,top),(w,top),(w,y+.253),(0,y),(-w,y+.253)],.055,m)
  for a in [-1,1]:
-  block(x+a*.194,(top+low+.37)/2,1.129,.034,top-low-.37,.03,cider)
+  block(x+a*.207,(top+low+.37)/2,1.129,.048,top-low-.37,.03,sun)
  star(x,low+.572,1.136,.129,sun,1.58)
  block(x,top,1.075,.74,.116,.181,gold,.022)
 def lancet(x,h,t,z,r):
@@ -150,9 +150,9 @@ def gallery(x,base):
 def sidebell(x,h,s):
  r=.77*s
  for a in [-r,r]:
-  course(x+a,h,.16,[(0,.325,.44),(.22,.325,.44),(.31,.203,.32),(.965*s,.203,.32),(1.018*s,.305,.44)],stone)
+  course(x+a,h,.16,[(0,.325,.44),(.22,.325,.44),(.31,.249,.36),(.965*s,.249,.36),(1.018*s,.305,.44)],stone)
   block(x+a,h+.99*s,.16,.333,.084,.452,gold)
- arch(x,h+1.01*s,.16,r-.114,.239,.39,stone)
+ arch(x,h+1.01*s,.16,r-.129,.254,.39,stone)
  arch(x,h+1.01*s,.329,r+.04,.089,.092,sun)
  block(x,h+1.535*s,.16,1.057*s,.103,.188,dark)
  bell(x,h+1.535*s,.16,.601*s)
@@ -186,12 +186,21 @@ def crown(i,Y,floor):
   shape(0,Y,1.132,[(a*x,y) for x,y in [(0,.109),(1.729,.109),(1.756,.178),(1.455,.151),(.566,.336),(0,.393)]],.036,cast)
   if i==3:wing(a,Y)
   else:jewel(a*1.738,Y+.28,1.049,.101,sun)
- jewel(0,Y+.233,1.111,.242,teal)
- star(0,Y+.248,1.276,.234,spark,1.33)
- band(0,Y+.478,-.25,.134,.118,cider)
- jewel(0,Y+.563,-.25,.106,sun)
+ if i<2:
+  jewel(0,Y+.233,1.111,.242,teal)
+  star(0,Y+.248,1.276,.234,spark,1.33)
+  band(0,Y+.478,-.25,.134,.118,cider)
+  jewel(0,Y+.563,-.25,.106,sun)
+ else:
+  # Lower the casting below the three rows of coins. A longer yoke carries it.
+  if i==2:
+   band(0,Y-.184,-.1,.089,.455,cider)
+   band(0,Y-.309,-.1,.176,.088,sun)
+  course(0,Y,-.25,[(.421,.834,.84),(.55,.53,.53),(.633,.32,.32)],gold,.021)
+  shape(0,Y,1.124,[(-.42,.09),(-.176,.559),(0,.7),(.176,.559),(.42,.09),(0,-.077)],.227,teal)
+  star(0,Y+.458,1.249,.345,spark,1.509)
 def tower(i,Y):
- floor=[3.339,4.421,5.531,6.435][i]
+ floor=[3.339,4.331,4.686,6.286][i]
  course(0,0,-.58,[(0,2.696,2.656),(floor,2.496,2.583)],cream,.054)
  course(0,0,-.58,[(0,2.961,2.92),(.49,2.961,2.92),(.64,2.798,2.78)],shadeStone,.028)
  for a in [-1,1]:
@@ -206,7 +215,7 @@ def tower(i,Y):
    block(0,3.552,.766,1.817,.079,.153,shadeStone)
   else:
    for a in [-1,1]:
-    lancet(a*.354,floor-.987,3.364,.764,.198)
+    lancet(a*.354,floor-.891,3.319,.764,.198)
    block(0,3.222,-.58,2.763,.164,2.833,stone,.03)
  if i>=2:
   gallery(-2.526,2.26)
@@ -227,7 +236,7 @@ def tower(i,Y):
    block(a*.328,floor+.117,1.087,.084,.307,.117,stone)
   block(0,floor+.261,1.087,3.012,.084,.147,gold,.016)
  crown(i,Y,floor)
-for i,Y in enumerate([5.59,6.77,7.96,8.86]):
+for i,Y in enumerate([5.59,6.77,7.32,8.86]):
  tower(i,Y)
  finish(join(list(bpy.context.scene.objects),'Tower'))
  if not i:

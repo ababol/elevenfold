@@ -30,6 +30,19 @@ def finish(o):
     for i in poly.loop_indices:
      glaze[i]=old.data[i].color[:]
  paint(o,colour)
+ for poly in me.polygons:
+  # Keep the long plaster faces bright. Occlusion at their corners would
+  # otherwise darken the entire wall under the gallery.
+  name=me.materials[poly.material_index].name
+  if name in ('lime plaster','marble honey'):
+   weight=.86 if name=='lime plaster' else .31
+   for i in poly.loop_indices:
+    corner=o.data.color_attributes['Col'].data[i]
+    corner.color=tuple(a*(1-weight)+b*weight for a,b in zip(corner.color,(1.,.945,.905,1.)))
+  if name=='dawn':
+   for i in poly.loop_indices:
+    corner=o.data.color_attributes['Col'].data[i]
+    corner.color=(.95,.90,.86,1)
  for i,c in glaze.items():
   if c[0]>.01:
    o.data.color_attributes['Col'].data[i].color=c

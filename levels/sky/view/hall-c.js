@@ -4,9 +4,9 @@ import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {M, still} from './models.js';
 import {convert} from './glb.js';
 
-const yoke = [5.59, 6.77, 7.96, 8.86];
+const yoke = [5.59, 6.77, 7.04, 8.86];
 const size = [1, 1.04, 1.10, 1.14];
-const surface = {joints:false, kinds:{'dawn*':'window', 'spark*':'lamp', 'casting*':'lamp'}};
+const surface = {joints:false, kinds:{'dawn*':'lamp', 'spark*':'lamp', 'casting*':'lamp'}};
 export async function load() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(yoke.map(async (y, i) => {
