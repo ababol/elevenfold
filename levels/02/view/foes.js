@@ -4,14 +4,30 @@ import {ownLamp} from './own-lamps.js';
 import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {GAITS} from './gaits.js';
-import {tellBarley} from './barley-tells.js';
+import {rnd, smooth} from './kit.js';
+import {tellBarley, castTime} from './barley-tells.js';
 import {doze, resetDoze, prepareDoze} from './waking.js';
 import {poseCalf} from './calf.js';
 const S = 0.05, SIZE = {redmane: 0.92, yearling: 0.95, drumox: 0.92}, MODEL = {redmane: 'bull', yearling: 'calf', drumox: 'ox'}, K = {bull: 1.5, ox: 1.74, calf: 0.775, barley: 3.6}, lerp = (a, b, k) => a + (b - a) * k;
 /* ---------- a rein: a red band with a pale hem, bent anew for every picture ---------- */
-const SEG = 26, red = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.7, side: T.DoubleSide, emissive: '#7a0a06', emissiveIntensity: 0.35});
-export function rein(width = 0.34) { const g = new T.BufferGeometry(), rows = [-1, -0.8, 0.8, 1], n = (SEG + 1) * 4, col = new Float32Array(n * 3), idx = [], hem = new T.Color('#ffe9d2'), mid = new T.Color('#e01812'); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3).fill(0).map((_, i) => i % 3 === 1 ? 0.8 : i % 3 === 2 ? 0.6 : 0), 3));
-  for (let i = 0; i <= SEG; i++) for (let j = 0; j < 4; j++) { (j % 3 ? mid : hem).toArray(col, (i * 4 + j) * 3); if (i < SEG && j < 3) { const a = i * 4 + j; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); } } g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, red.clone()); m.frustumCulled = false; m.castShadow = true;
+const STEMS = 52, SEG = 26, red = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.7, side: T.DoubleSide, emissive: '#7a0a06', emissiveIntensity: 0.35});
+export function rein(width = 0.34, heap = false) { const g = new T.BufferGeometry(), rows = [-1, -0.8, 0.8, 1], n = (SEG + 1) * 4 + (heap ? STEMS*4 : 0), col = new Float32Array(n * 3), idx = [], hem = new T.Color('#ffe9d2'), mid = new T.Color('#e01812'); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3).fill(0).map((_, i) => i % 3 === 1 ? 0.8 : i % 3 === 2 ? 0.6 : 0), 3));
+  for (let i = 0; i <= SEG; i++) for (let j = 0; j < 4; j++) { (j % 3 ? mid : hem).toArray(col, (i * 4 + j) * 3); if (i < SEG && j < 3) { const a = i * 4 + j; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); } }
+  // The cut straw under the horn shares the first band's dynamic buffer.
+  if (heap) {
+    for (let i=0; i<STEMS; i++) {
+      const k = 4*(SEG+1+i);
+      idx.push(k,k+1,k+2,k,k+2,k+3);
+      for (let j=0; j<4; j++) {
+        const light = i<4 ? .03 : (.45+1.4*rnd(i,7))*(j===0 ? .29 : 1);
+        col[3*(k+j)] = light;
+        col[3*(k+j)+1] = light*(.33+.48*rnd(i,4));
+        col[3*(k+j)+2] = light*(i%4 ? .05 : .28);
+      }
+    }
+    g.setDrawRange(0,SEG*18);
+  }
+  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, red.clone()); m.frustumCulled = false; m.castShadow = true;
   const p = g.attributes.position;
   m.segments = SEG;
   m.row = (i, x, y, z, twist = 0) => {
@@ -60,16 +76,48 @@ export function poseFoe(f, m, s, dt) {
     drape(f.strap, neck, m.face, back, s.time, m.held && [(m.held.x - m.x) * S, m.held.long * S], d => up * Math.max(0, 1 - d / (back * 0.55)) ** 1.6); }
 }
 /* ---------- Old Barley ---------- */
-export function barley() { const f = flat(figure('barley'), M.barley.solid); f.straps = [rein(0.62), rein(0.62)]; f.straps.forEach(r => f.root.add(r)); f.shown = {turn: -1, phase: 0, was: null, gone: [0, 0, 0, 0]}; f.P = [...POSES.stand]; f.lod = () => {}; f.eye = ownLamp('#38a8ff', 12); f.root.add(f.eye); prepareDoze(f); return f; }
+export function barley() { const f = flat(figure('barley'), M.barley.solid); f.straps = [rein(0.62,true), rein(0.62)]; f.straps.forEach(r => f.root.add(r)); f.shown = {turn: -1, phase: 0, was: null, gone: [0, 0, 0, 0]}; f.P = [...POSES.stand]; f.lod = () => {}; f.eye = ownLamp('#38a8ff', 12); f.root.add(f.eye); prepareDoze(f); return f; }
 const spot = new T.Vector3();
+function furrow(g,face,t) {
+  const p = g.attributes.position, rake = smooth(.45,1,t), load = smooth(.39,.91,t);
+  const x = 7.9-2.65*rake;
+  g.setDrawRange(0,SEG*18+STEMS*6);
+  for (let i=0; i<STEMS; i++) {
+    const k = 4*(SEG+1+i), a = rnd(i,1), b = rnd(i,2), z = .35+.65*rnd(i,3);
+    if (i<4) {
+      const y = .095+i*.008, d = -.84+i*.43;
+      p.setXYZ(k,face*(x-1.1*load),y,d);
+      p.setXYZ(k+1,face*(8.1+a*.6),y,d+.08);
+      p.setXYZ(k+2,face*(7.8+b*.85),y,d+.4);
+      p.setXYZ(k+3,face*(x-load),y,d+.52);
+      continue;
+    }
+    const root = x+load*(a*2.39-1.72);
+    const top = .09+(.29+b*1.16)*(1-.73*Math.abs(2*a-1))*load;
+    const dx = (a-.38)*1.3+.36*Math.sin(i*31), w = (.09+.17*b)*load;
+    p.setXYZ(k,face*(root-.3*load),.065,z);
+    p.setXYZ(k+1,face*(root+dx*.6*load-w),top*.77,z);
+    p.setXYZ(k+2,face*(root+dx*load),top,z);
+    p.setXYZ(k+3,face*(root+dx*.5*load+w),top*.44,z);
+  }
+}
 export function poseBarley(f, b, time, dt) {
+  const heap = f.straps[0].geometry;
+  heap.setDrawRange(0,SEG*18);
   if (b.mode === 'roam' || barleyWaking(b)) {
     doze(f, b, time, take, POSES.kneel);
     return;
   }
   if (f.dozing) resetDoze(f);
   const v = f.shown, near = r => 1 - Math.exp(-dt * r), kneel = b.mode === 'kneel', run = b.mode === 'charge' || b.mode === 'brake' && b.v > 60, k = 0.8, unit = 3.6 * k, P = f.P, J = f.J; v.turn += (b.face - v.turn) * near(4.5); const went = v.was === null ? 0 : Math.max(0, b.step - v.was) * S; v.was = b.step; v.phase += went / (unit * (run ? GAITS.bull.long : LONG)); const w = v.phase * 6.283;
-  if (b.mode === 'fallen') toward3(P, POSES.collapse, near(6)); else if (kneel) { toward3(P, POSES.kneel, near(8)); if (dt) P[2] += Math.sin(time * 5) * 0.01; } else if (b.mode === 'slamWarn') toward3(P, POSES.stomp, near(9)); else if (b.slammed > 0) toward3(P, POSES.ram, near(30)); else if (b.mode === 'chargeWarn') { toward3(P, POSES.ram, near(8)); P[5] = 0.25 + Math.sin(time * 9) * 0.25; P[6] = Math.max(0, Math.cos(time * 9)) * 0.16; } else if (b.mode === 'roar') { toward3(P, POSES.hit, near(10)); P[4] = 0.25; } else if (b.mode === 'rockWarn') { toward3(P, POSES.duck, near(7)); if (dt) P[2] += Math.sin(time * 14) * 0.05; } else if (b.mode === 'brake' && !run) toward3(P, POSES.skid, near(9)); else if (run) { const g = gallop(v.phase, GAITS.bull); for (let i = 0; i < 5; i++) g[i] = g[i] * 0.6 + POSES.charge[i] * 0.6; toward3(P, g, near(26)); } else if (went > 0.0005) toward3(P, walk(v.phase), near(20)); else { toward3(P, POSES.stand, near(6)); if (dt) P[2] += Math.sin(time * 1.1) * 0.004; }
+  // During the scoop and its recovery the underlying pose must not accumulate
+  // a breath per rendered picture. Meet the ordinary walk at its actual stride.
+  const dig = b.mode === 'ploughWarn', prior = f.tell;
+  const recovery = b.mode === 'idle' && (b.tossed>0 || prior?.boss===b && prior.fromPlough) && castTime(b)<=.6;
+  if (dig || recovery) {
+    P.fill(0);
+    if (recovery) toward3(P,walk(v.phase),smooth(0,6,b.step-(prior?.ploughStep ?? b.step)));
+  } else if (b.mode === 'fallen') toward3(P, POSES.collapse, near(6)); else if (kneel) { toward3(P, POSES.kneel, near(8)); if (dt) P[2] += Math.sin(time * 5) * 0.01; } else if (b.mode === 'slamWarn') toward3(P, POSES.stomp, near(9)); else if (b.slammed > 0) toward3(P, POSES.ram, near(30)); else if (b.mode === 'chargeWarn') { toward3(P, POSES.ram, near(8)); P[5] = 0.25 + Math.sin(time * 9) * 0.25; P[6] = Math.max(0, Math.cos(time * 9)) * 0.16; } else if (b.mode === 'roar') { toward3(P, POSES.hit, near(10)); P[4] = 0.25; } else if (b.mode === 'rockWarn') { toward3(P, POSES.duck, near(7)); if (dt) P[2] += Math.sin(time * 14) * 0.05; } else if (b.mode === 'brake' && !run) toward3(P, POSES.skid, near(9)); else if (run) { const g = gallop(v.phase, GAITS.bull); for (let i = 0; i < 5; i++) g[i] = g[i] * 0.6 + POSES.charge[i] * 0.6; toward3(P, g, near(26)); } else if (went > 0.0005) toward3(P, walk(v.phase), near(20)); else { toward3(P, POSES.stand, near(6)); if (dt) P[2] += Math.sin(time * 1.1) * 0.004; }
   take(f, P, 3.6, 0.15); const hit = b.flash > 0; J.head.rotation.y = hit ? 0.21 : 0; J.head.rotation.z = hit ? -0.2 : 0; J.guard.rotation.z = kneel ? Math.sin(time * 3) * 0.2 : 0; J.ringL.rotation.z = kneel ? -0.5 : -1.1; J.ringR.rotation.z = kneel ? 0.5 : 1.1; J.tailA.rotation.set(run ? 0.6 + 0.3 * Math.cos(w) : 0.18, Math.sin(time * 1.4) * 0.3, 0); for (let i = 0; i < 3; i++) J['mane' + i].rotation.x = 0.09 * Math.sin((run ? w : time * 1.3) - i) * (run ? 1 : 0.4);
   const off = (b.phase - 1) * 2; for (let i = 0; i < 4; i++) { const o = v.gone, q = J['plate' + i]; o[i] = i < off ? Math.min(1.6, o[i] + dt) : 0; const t = o[i]; q.rotation.z = (i < 2 ? -1 : 1) * Math.min(0.7, t * 3); q.position.y = f.rest['plate' + i][1] - Math.max(0, t - 0.25) ** 2 * 14; q.scale.setScalar(t > 1 ? 0.0001 : 1); } // each part of the fight costs him two plates of his armour
   f.rig.scale.setScalar(k); f.rig.rotation.set(0, v.turn * (Math.PI / 2 - 0.36), 0); f.rig.position.set(0, 0, -0.9); f.hot.value = 0;
@@ -77,5 +125,30 @@ export function poseBarley(f, b, time, dt) {
   tellBarley(f, b, dt);
   f.root.updateMatrixWorld(true);
   J.eye.getWorldPosition(spot); f.root.worldToLocal(spot); f.eye.position.set(spot.x + b.face * 0.8, spot.y, spot.z + 1); f.eye.intensity = 14;
-  f.straps.forEach((r, i) => { const held = b.reins?.[i]; J[i ? 'reinR' : 'reinL'].getWorldPosition(spot); f.root.worldToLocal(spot); const neck = spot.toArray(), long = (TUNE.boss.rein + i * 30) * S + Math.abs(neck[0]) - BARLEY.ring[i] * S; r.visible = b.mode !== 'fallen'; r.material.emissive.set('#ff2a12'); r.material.emissiveIntensity = 0.2 + (!held && run ? 0.4 : 0); drape(r, neck, b.face, long, time + i, held && [(held.x - b.x) * S, Math.abs((held.x - b.x) * S - neck[0]) * 1.001 + 0.01], d => neck[1] * Math.max(0, 1 - d / (long * 0.5)) ** 1.6); });
+  const cast = f.tell.cast;
+  if (dig && f.tell.t>.39) furrow(heap,b.face,f.tell.t);
+  // A bend travels down the loose band. A nailed one still takes the strain.
+  const clock = dig ? time - Math.max(0,.15-b.t) : cast<0 ? time : time - .15*(1-cast/.6);
+  for (let i=0; i<2; i++) {
+    const r = f.straps[i], held = b.reins?.[i];
+    J[i ? 'reinR' : 'reinL'].getWorldPosition(spot); f.root.worldToLocal(spot);
+    r.visible = b.mode!=='fallen'; r.material.emissive.setHex(0xff2a12); r.material.emissiveIntensity = .2+(!held && run ? .4 : 0);
+    const length = (TUNE.boss.rein+i*30-BARLEY.ring[i])*S + Math.abs(spot.x);
+    const pin = held ? (held.x-b.x)*S : 0, span = Math.abs(pin-spot.x);
+    const tight = span/(span*1.001+.01), hum = tight>.98 ? Math.sin((clock+i)*70)*.012 : 0;
+    for (let j=0; j<=SEG; j++) {
+      const u = j/SEG, d = u*length, t = clock+i;
+      if (held) {
+        const sag = Math.sin(u*Math.PI)*((1-tight)*.9-hum);
+        r.row(j,lerp(spot.x,pin,u),Math.max(.05,lerp(spot.y,.06,u)-sag),lerp(spot.z,.15,u),.2);
+        continue;
+      }
+      const wave = (cast-.31*u)/.28;
+      const sweep = wave>0 && wave<1 ? Math.sin(Math.PI*wave)*Math.sin(Math.PI*u) : 0;
+      const h = spot.y*Math.max(0,1-2*u)**1.6;
+      const flutter = Math.sin(d*3.2-t*9)*.1*Math.min(1,d)*(.4+u);
+      r.row(j,spot.x-b.face*(d+1.85*sweep),Math.max(.045,h+flutter)+1.85*sweep,
+        lerp(spot.z,.35,Math.min(1,u*2))+Math.sin(d*2.1-t*6)*.16*u,Math.sin(d*2-t*5)*.35*u+sweep);
+    }
+  }
 }
