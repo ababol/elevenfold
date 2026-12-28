@@ -1,0 +1,10 @@
+# Your fight: THE BOOK TOWER (second part, kind 'tower')
+A child's game with a hammer and a stack of blocks: the griffin sits proudly on a stack of giant books. Every arrow knocks one book out from under it, and it drops one floor with an astonished look. With the last book gone it falls on its backside: THE FALL is what hurts it.
+- THE TARGET: the books under it: 4.6 m wide, 1.6 m high (PLAYS.tower.high = 32 px), 3 m deep, thick covers, each a different clear colour that suits the hall (teal, ochre, ivory, crimson, violet), pale page edges towards the camera, gold bands on the spine, a ribbon. Slightly turned against each other. boss.books: how many are still under it (3 in the first round, then 4); its feet stand on them at boss.y. The stack must look loose and shootable: it wobbles, one feels it could fall.
+- s-stack: it whistles, books slide in along the road and hop under it one by one, lifting it up. It sits on top like a cat on a too small cushion, chest out, wings half open for balance.
+- s-beatWarn, s-sit: it beats its wings high over its head, twice, and books come loose from the vault: boss.drops, [{x, t, long}], each falls on a red zone in t seconds and stays there a moment, open, before it vanishes in paper scraps. Then it sits, sways, looks down at Sella.
+- An arrow in the stack: boss.gone2, [{x, y, d, t}]: that book shoots out to the side d, spinning flat along the road, and is gone in 1.6 s; the griffin and the books above drop one floor with a hard thud and wobble, wings out, eyes wide (boss.jolt runs from 0.4 to 0). This moment must be delicious.
+- s-hopWarn, s-hop (third round only, ONCE): the whole stack with the griffin crouches like a frog and hops at Sella, books gaping in the air and clapping shut on landing.
+- s-topple: the last book is gone: it hangs in the air for a blink, looks down, paddles, and falls.
+- s-hurt (1.2 s; the hit): it lands on its backside with all four paws in the air, the road shakes, and one last small book falls on its head and stays there like a hat. s-last: the same, bigger: a whole shower of books buries it, only the tail looks out.
+- s-rise: shakes the books off and stands.

@@ -99,16 +99,17 @@ export function makeStage({scene, renderer, camera, W, land}) {
       all.visible = bays.visible; paperHall.visible = false;
       W.hush?.(S.silkDown === 1); return;
     }
-    S.silkDown = b.phase < 3 || !play ? 0 : smooth(.84, 2.19, e);
-    all.visible = play; S.paper = play && (b.phase === 2 || b.phase === 3 && e < 2.85); paperHall.visible = S.paper;
+    const silk = b.phase === 3 && !THIRD.kind; // the shadow play behind the great silk. The other last parts (rules/third.js) stay in the hall of paper, only darker
+    S.silkDown = !silk || !play ? 0 : smooth(.84, 2.19, e);
+    all.visible = play; S.paper = play && (!silk || e < 2.85); paperHall.visible = S.paper;
     if (S.paper) moon.position.x = b.x * 0.05 - 9 + 0.12 * Math.sin(now * 0.5);
-    S.dark = !play ? 0 : b.phase === 3 ? lights(e) : 0; /* one lamp for each snap of its beak */ S.lit = b.phase === 3 && play ? smooth(1.17, 2.76, e) : 0; S.behind = b.phase === 3 && play ? smooth(2.92, 3.67, e) : 0;
-    bays.visible = b.phase === 3 && play && S.silkDown > 0; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
+    S.dark = !play ? 0 : b.phase === 3 ? silk || b.mode === 'fallen' ? lights(e) : THIRD.kind === 'lamps' ? 0.9 * (b.mode === 't-begin' ? clamp(1 - b.t / b.long, 0, 1) : 1) : 0 : 0; /* one lamp for each snap of its beak */ S.lit = silk && play ? smooth(1.17, 2.76, e) : 0; S.behind = silk && play ? smooth(2.92, 3.67, e) : 0;
+    bays.visible = silk && play && S.silkDown > 0; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
     W.hush?.(S.paper || bays.visible && S.silkDown >= 1); showTowers();
     if (b.mode === 'lampsOut' && bays.visible) lampX = project(shadow,b,e,renderer,SIZE,S.lit);
     else if (bays.visible && S.lit > 0) showShadow(dt); else if (!bays.visible) { clawArm.root.visible = bird.root.visible = false; for (const m of shafts) m.visible = false; shadow.of = null; }
   };
-  S.shadowed = () => S.ready && boss.phase === 3 && S.behind >= 1 && boss.mode !== 'fallen';
+  S.shadowed = () => S.ready && boss.phase === 3 && !THIRD.kind && S.behind >= 1 && boss.mode !== 'fallen';
   S.dim = (sun, sky) => { if (S.dark > 0) { sun.intensity *= 1 - 0.8 * S.dark; sky.intensity *= 1 - 0.62 * S.dark; scene.environmentIntensity = 0.75 * (1 - 0.6 * S.dark); } };
   return S;
 }

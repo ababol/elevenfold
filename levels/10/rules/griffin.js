@@ -12,7 +12,7 @@ const HEAD = {down: [23, 23, 56], up: [56, 60, 98], fast: 130, lifts: 0.4}; // h
 // It always strikes first (b.bows: it has struck since it turned its pages). After each attack it bows to read on, until it lifts its head for the next one. Who stands inside its pages makes it look up. In the last part the beak that is stuck in the road counts too.
 let headDown = (b = boss) => b.second > 0 || b.mode === 'stab' || b.mode === 'idle' && b.bows && !b.guard && b.leaf > 0 && b.t > HEAD.lifts;
 const beakX = b => b.mode === 'stab' ? b.aim : b.x + b.face * (b.phase === 3 ? 92 : GRIFFIN.beak), beakY = b => b.mode === 'stab' ? GROUND_Y - 24 : b.y - b.beak;
-const shadowed = (b = boss) => b.phase === 3 && !['roam', 'fallen', 'lampsOut'].includes(b.mode); // it stands behind the great silk
+let shadowed = (b = boss) => b.phase === 3 && !['roam', 'fallen', 'lampsOut'].includes(b.mode); // it stands behind the great silk
 let pops = [], tears = []; // pops: paper towers {x, h, up, t, art}. tears: holes in the great silk {x, y, t, age, r}
 const POPS = [{h: 40, art: 'pop-a'}, {h: 72, art: 'pop-b'}, {h: 100, art: 'pop-c'}], TEAR = {r: 30, life: 14, most: 7};
 calmBoss = function (x = BOSS_HOME) {
