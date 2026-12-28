@@ -86,7 +86,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
   let back = false; const behind = on => { if (on === back) return; back = on; sky.renderOrder = on ? -30 : 10; for (const m of W.farMats) m.depthWrite = !on; W.far.traverse(o => { if (o.isMesh) o.renderOrder = on ? -20 : 0; }); };
-  function away() { behind(false); if (!set) return; set.root.visible = set.hall.root.visible = false; set.hall.update(0, 0, {show: false}); for (const m of set.band) m.a.root.visible = false; for (const m of rocks()) m.g.visible = true; if (PHONE) free(); }
+  function away() { behind(false); W.far.visible = true; if (!set) return; set.root.visible = set.hall.root.visible = false; set.hall.update(0, 0, {show: false}); for (const m of set.band) m.a.root.visible = false; for (const m of rocks()) m.g.visible = true; if (PHONE) free(); }
   // phones: the graphics chip forgets the band and the hall again; whoever starts another new game waits a moment for them
   const free = () => { for (const r of [set.hall.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) o.material.map?.dispose(); }); };
   const path = (m, i, q, out) => { // the way of one light, q: 0 to 1, from the seat out of the hall and over the trees to its floor of the castle
@@ -107,7 +107,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       if (a.root.visible) { a.root.position.set(x, y + small * 1.2, z); a.root.scale.setScalar(size); a.update(dt, {time: now, wind: 1 + small * 3, pose: pose(m.how, b, shut, now)}); a.root.rotation.y = s.turn * (1 - small) + small * 2.4; a.flash.w = 0.9 * Math.exp(-Math.max(0, t - at) * 7) * (t > at ? 1 : 0) + small * 1.2; a.lit(camera, renderer, P.set(x, y + 0.9, z), light); }
       const flash = t > at ? Math.exp(-(t - at) * 5) : 0; cages.cage(i, x, y + small * 1.2, z, shut, shown && shut > 0 && size > 0.02 ? 0.55 * shut + 1.6 * flash + small * 0.5 : 0, Math.max(0.02, size), now * 0.25 + i);
       const bright = smooth(0.03, 0.3, q), there = smooth(0.94, 1, q), arrive = q >= 1 ? Math.exp(-(t - at - HOLD - FLY) * 3) : 0;
-      for (let j = 0; j < TAIL; j++) { const last = i === band.length - 1, back = clamp01((t - j * 0.014 - at - HOLD) / FLY), p = last ? ahead(m, i, t - j * 0.0034, ending, V) : path(m, i, back ** 2.3, V), f = (1 - j / TAIL) ** 1.6 * bright * (1 - there); cages.light(i, j, p, 1.15 * f, 0.82 * f, 0.42 * f, f > 0.004 ? (0.075 - (last ? 0.015 : 0.045) * q) * (1 - (last ? 0.3 : 0.55) * j / TAIL) : 0); }
+      for (let j = 0; j < TAIL; j++) { const last = i === band.length - 1, back = clamp01((t - j * 0.014 - at - HOLD) / FLY), p = last ? ahead(m, i, t - j * 0.0028, ending, V) : path(m, i, back ** 2.3, V), f = (1 - j / TAIL) ** 1.6 * bright * (1 - there); cages.light(i, j, p, 1.15 * f, 0.82 * f, 0.42 * f, f > 0.004 ? (0.075 - (last ? 0.015 : 0.045) * q) * (last ? 1.3 - 0.5 * j / TAIL : 1 - 0.55 * j / TAIL) : 0); }
       const glow = there * (0.55 + 0.45 * night) * (1 - smooth(BACK + 1.6, BACK + 3.2, t)) + arrive * 1.5; path(m, i, 1, V); cages.light(i, TAIL, V, 1.2 * glow, 0.85 * glow, 0.45 * glow, glow > 0.01 ? (0.05 + 0.08 * arrive) * near : 0); // the lamp that stays on their floor
     }
     cages.done(); hall.update(dt, now, {show: shown, dark: smooth(0.4, 1.2, clockLight), lod: 0, beat: b, open: 1 - 0.75 * smooth(TAKEN[2], LAST + 1, t), here});
@@ -123,7 +123,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     /** the hall and the band, fetched while the title screen is open. Gives a promise */
     bring() { return coming ||= fetchAll().catch(e => { coming = null; throw e; }); },
     start() { on = true; t = wait = veil = 0; leaving = said = false; castle = view = null; it.bring().catch(e => { console.warn('No opening', e); wait = WAIT + 1; }); day = {part: clock.part, t: clock.t, time: stats.time, light: clock.light}; it.calm = performance.now(); document.documentElement.dataset.film = '1'; },
-    stop() { if (!on) return; on = false; it.voice?.stop(); away(); it.calm = performance.now(); if (window.views) views.fresh = true; delete document.documentElement.dataset.film; },
+    stop() { if (!on) return; on = false; it.voice?.stop(); away(); it.calm = performance.now(); if (window.views) window.views.fresh = true; delete document.documentElement.dataset.film; },
     skip() { if (on && !leaving && t + wait > 0.4) { leaving = true; it.voice?.stop(); } },
     // The game's camera has just been set for Sella. For the land, light and lines it now stands beside the place we fly over.
     move(dt, white) {
@@ -138,11 +138,11 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       view = {at: v.at.clone(), to: v.to.clone(), fov: t < BACK ? wide(v.fov) : v.fov + (wide(26) - 26) * clamp01((v.fov - end.fov) / (26 - end.fov)), haze: lerp(lerp(castle.haze, 0.05, smooth(UP, THERE, t)), own.haze, k), castle: castle.at.clone().lerp(own.at, k), turn: lerp(castle.turn, own.turn, k)};
       camera.position.x += v.base - focus.x; focus.x = v.base; camera.updateMatrixWorld();
       // The night is only in the picture: look() gives the clock back before the level takes its next step.
-      clockLight = 2 * (1 - smooth(THERE - 0.6, HOME - 1.2, t)); clock.light = clockLight; if (clockLight > 0.9) { clock.part = 'night'; clock.t = 34; } if (first && window.views) views.fresh = true;
+      clockLight = 2 * (1 - smooth(THERE - 0.6, HOME - 1.2, t)); clock.light = clockLight; if (clockLight > 0.9) { clock.part = 'night'; clock.t = 34; } if (first && window.views) window.views.fresh = true;
     },
     look(dt, light) {
       if (!on || !view) return; clock.part = day.part; clock.t = day.t; clock.light = day.light; const c = W.castle; camera.fov = view.fov; camera.position.copy(view.at); camera.lookAt(V.copy(view.at).add(view.to)); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
-      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(0); W.graze(focus.x, 99, 99); behind(t > UP && t < HOME - 1); W.far.position.set(camera.position.x * 0.9, Math.max(0, view.at.y - 9) * FAR_UP, camera.position.z * 0.9 - 8); if (!set) return;
+      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE ? 1 : 0); W.far.visible = !(PHONE && t < UP - 0.1) /* behind the trees */; W.graze(focus.x, 99, 99); behind(t > UP && t < HOME - 1); W.far.position.set(camera.position.x * 0.9, Math.max(0, view.at.y - 9) * FAR_UP, camera.position.z * 0.9 - 8); if (!set) return;
       const there = t < THERE; for (const m of rocks()) if (there) m.g.visible = false; set.root.visible = true; stage(dt, light);
       if (there) { const a = her(); if (a) { a.root.position.set(HALL_AT + 8.1, 0, 3.2); a.root.rotation.y = Math.PI + 1; } } // she listens, in front of the stage
     },
