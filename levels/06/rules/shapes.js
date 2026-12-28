@@ -27,7 +27,8 @@ function changeShape() { // called by hitCore when a phase is over: it can't be 
 /* ---------- 2: the Lantern Moon ---------- */
 function rakeAt() { const b = boss, T = TUNE.boss, n = Math.floor((b.length - b.t) / T.rake), k = ((b.length - b.t) % T.rake) / T.rake; return {n, x: b.x + b.face * (n % 2 ? 1 - k : k) * T.rakeReach}; } // where the whiskers sweep the boards: out, and back
 function spitLamps() { const b = boss, n = TUNE.boss.lamps, m = mouthAt(); for (let i = 0; i < n; i++) { const goal = clamp(p.x + (i - (n - 1) / 2) * 74, LEFT, WORLD.max - 10), t = 1.5 + i * 0.12; rocks.push({fire: true, lamp: true, own: true, unseen: true, x: m.x, y: m.y, goal, vx: (goal - m.x) / t, vy: (302 - m.y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); } if (!calm) shake = 3; }
-function hitsBoats() { const b = boss; b.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 9; for (const d of [-1, 1]) waves.push({x: b.x + d * 80, from: b.x, d, own: true, water: true}); splash(b.x - 70, 3); splash(b.x + 70, 2); burst(b.x, 304, ['#fff', '#ffe9a8', '#6db6ff'], 26, 190); each(() => { if (Math.abs(p.x - b.x) < 84 && p.y > GROUND_Y - 86 && !p.on?.boss) hurtPlayer(b.x); }); for (const u of targets()) if (Math.abs(u.x - b.x) < 90) hurtUnit(u); }
+// No wave after the fall: she had just run out from under it, and that was one attack right after the other (Arnaud, 2026-12-28).
+function hitsBoats() { const b = boss; b.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 9; splash(b.x - 70, 3); splash(b.x + 70, 2); burst(b.x, 304, ['#fff', '#ffe9a8', '#6db6ff'], 26, 190); each(() => { if (Math.abs(p.x - b.x) < 84 && p.y > GROUND_Y - 86 && !p.on?.boss) hurtPlayer(b.x); }); for (const u of targets()) if (Math.abs(u.x - b.x) < 90) hurtUnit(u); }
 function stepLantern(dt) {
   const T = TUNE.boss, b = boss, set = (mode, t) => { b.mode = mode; b.t = b.length = t; }, float = (more = 0) => set('float', T.floatGap + more), gap = p.x - b.x, look = () => { if (Math.abs(gap) > 30) b.face = Math.sign(gap); };
   const swim = (x, high, fast = T.follow, rise = 2.6) => moveBoss(toward(b.x, clamp(x, HOLES[0] - 170, HOLES[2] + 150), fast * dt), b.high + (high - b.high) * Math.min(1, rise * dt)), beside = () => p.x - (Math.sign(gap) || -b.face) * T.near;
@@ -56,8 +57,16 @@ function stepLantern(dt) {
 /* ---------- 3: the Living Ink. Its body moves like the first shape (stepBoss in whisker.js); only what it attacks with is new ---------- */
 function paintWave(i) { const b = boss; waves.push({x: b.x + b.face * 60, from: b.x, d: b.face, own: true, ink: true, fast: TUNE.boss.inkSpeed, tall: i === 1 ? 30 : 0}); if (!calm) shake = 3; burst(b.x + b.face * 60, 300, ['#14121c', '#3a3f5c', '#c9a24a'], 12, 130); }
 function flyStroke(i) { const b = boss; strokes.push({x: b.x + b.face * 52, y: GROUND_Y - (i % 2 ? 58 : 20), d: b.face, from: b.x}); }
+// An arrow breaks the one stroke it hits, and drops at that place (Arnaud, 2026-12-28: "we should be able to break boss flake/shell with arrow too to prevent us from taking damage").
+function shootStrokes(dt) {
+  for (const a of arrows) { if (a.mode !== 'fly' || a.gone) continue;
+    const s = strokes.find(s => !s.gone && Math.abs(s.x - a.x) < 15 + Math.abs(a.vx - s.d * TUNE.boss.boltSpeed) * dt / 2 && Math.abs(s.y - a.y) < 26); if (!s) continue;
+    s.gone = true; sfx.slash(); hit(0.03, 2); burst(s.x, s.y, ['#14121c', '#3a3f5c', '#c9a24a', '#fff'], 16, 150);
+    if (a.pierce > 0) a.pierce--; else if (a.ghost) a.gone = true; else { a.mode = 'loose'; a.vx *= -0.1; a.vy = -90; a.age = 0; } }
+}
 function stepStrokes(dt) {
   if (boss.mode === 'fallen') { if (dt && boss.crumble < 3.4) strokes.length = 0; return; }
+  if (dt) { shootStrokes(dt); strokes = strokes.filter(s => !s.gone); }
   for (const s of strokes) { s.x += s.d * TUNE.boss.boltSpeed * dt; if (Math.abs(s.x - p.x) < 13 && Math.abs(s.y - (p.y - 18)) < 24) { if (p.catching > 0) { window.feel?.('parry'); p.catching = 0; s.gone = true; sfx.caught(); hit(0.06, 2); say(p.x, p.y - 50, 'Parry!', '#ffd766'); } else if (hurtPlayer(s.x)) s.gone = true; } if (Math.abs(s.x - s.from) > 560) s.gone = true; } strokes = strokes.filter(s => !s.gone); }
 function stepInk(dt, set, idle, look) { // true: this move was one of its own
   const T = TUNE.boss, b = boss;

@@ -109,7 +109,12 @@ Object.assign(LEVEL, {
   barTop: () => boss.act > 0, // in the two great scenes its life stands at the top
   aims: 'At the Fossil Eater she shoots when its eye is open: stand before the low hoop, between the great hoops, or below the eye', warns: ['strikeWarn', 'sweepWarn', 'spitWarn', 'leapWarn', 'rollWarn'],
   aim({fly, angleTo}) {
-    if (!eyeOpen()) return null; const e = eyeAt(), b = boss;
+    const b = boss, e = eyeAt();
+    if (b.act === 3 && /^roll/.test(b.mode)) { // the rim that comes towards her: a gap in its scales
+      const x = rimsAt(b.mode === 'roll' ? rolled(1 - b.t / b.len) : 0).find(x => (p.x - x) * b.side > 0 && Math.abs(p.x - x) < 300 && !bareAt(x, 18)); if (x === undefined) return null; const at = bonesNow().at, d = Math.sign(x - p.x);
+      for (const up of [0.05, 0.2, 0.4]) { const a = Math.atan2(-up, d); if (fly(a, (x, y) => at.some(q => Math.hypot(x - b.cx - q[0], y - q[1]) < EATER.bone) ? 'body' : y > GROUND_Y ? 'ground' : null) === 'body') return a; } return null;
+    }
+    if (!eyeOpen()) return null;
     if (b.act === 3) { const a = angleTo(e, 0); return fly(a, (x, y) => Math.hypot(x - e.x, y - e.y) < 40 ? 'eye' : y > GROUND_Y ? 'ground' : null) === 'eye' ? a : null; }
     const [x0, y0, r, d] = b.act === 2 ? [b.cx - b.side * ARENA2.hoop, ARENA2.y, ARENA2.r - 8, -b.side] : [b.x - RING_LOW, LOW, HOOP.r - 4, 1]; if ((x0 - p.x) * d < 8) return null;
     for (const up of [0, 0.05, 0.1, 0.2, -0.1, -0.2]) { const a = Math.atan2(-up, d); if (fly(a, (x, y) => (x - x0) * d >= 0 ? Math.abs(y - y0) < r ? 'in' : 'by' : y > GROUND_Y ? 'ground' : null) === 'in') return a; }
