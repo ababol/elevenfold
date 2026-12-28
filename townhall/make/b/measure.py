@@ -20,6 +20,6 @@ for path in sorted((Path(__file__).parent/'build').glob('hall-b-*.glb')):
     stage=int(path.stem[-1])
     assert np.isfinite(v).all()
     assert v[:,1].min()>=-.0001
-    assert 5.8+1.2*stage <= v[:,1].max() <= 6.3+1.2*stage
+    assert (8.0 if stage==2 else 5.8+1.2*stage) <= v[:,1].max() <= 6.3+1.2*stage
     assert np.ptp(v[:,0])<=6+stage
     assert v[:,2].max()<=1.6 and v[:,2].min()>=-4.2

@@ -9,6 +9,7 @@ out.mkdir(exist_ok=True)
 X,Y,Z=V((1,0,0)),V((0,1,0)),V((0,0,1))
 D=-1.32
 aim=-1.10
+half_x=3.445
 bpy.ops.wm.read_factory_settings(use_empty=True)
 mats={}
 def mat(name,c):
@@ -107,7 +108,7 @@ def obj(name):
                     w*=1-.55*max(0,(hypot(x/B,t)-.6)/.4)
                     for a,b,r in [(.4,-.17,.23),(.22,-.38,.13),(.44,.07,.155),(-.49,.28,.14),(-.29,.49,.088),(-.33,-.59,.119)]:
                         w*=1-.47*min(1,max(0,1.9-hypot(x/B-a,t-b)/r*1.7))
-                else:w*=.99-.28*x/B
+                else:w*=.99-.28*(x-(half_x if S==2 else 0))/B
             paint.data[j].color=(w*(1-.86*stain),w*(1-.98*stain),w*(1-.7*stain),1)
     o=bpy.data.objects.new(name,me)
     bpy.context.collection.objects.link(o)
@@ -248,7 +249,7 @@ def balcony():
 
 def tower():
     x=-3.0;z=-1.05
-    h=H-1.16
+    h=3.18 if S==2 else H-1.16
     block(x,0,z,1.8,h,2.08,cream,.26)
     block(x,0,z,1.97,.41,2.24,clay,.28,.05)
     for y in [.36,2.09,h-.19]:
@@ -279,7 +280,15 @@ def tower():
 
 def phase():
     y=H+R+.105
-    lathe((0,y-.235,D),Y,[(0,.48),(.15,.43),(.235,.22),(.34,.17)],gold,24)
+    # The third price has three rows. Seat the half moon on the high end of the hoop.
+    x0=0
+    if S==2:
+        lathe((0,y-.235,D),Y,[(0,.48),(.108,.43),(.174,.245),(.19,.08)],gold,24)
+        x0=half_x
+        y=6.602
+        lathe((3.55,y-.32,D+.025),Y,[(0,.129),(.217,.158),(.27,.29),(.34,.29),(.44,.109)],gold,16)
+    else:
+        lathe((0,y-.235,D),Y,[(0,.48),(.15,.43),(.235,.22),(.34,.17)],gold,24)
     if S==3:
         # A shallow lens sits in a turned gold setting.
         lathe((0,y+B,D),Z,[(-.16,.71),(-.04,B),(.07,B),(.141,.736)],gold,40)
@@ -293,7 +302,7 @@ def phase():
         outer=-cos(b)
         inner=[.17-.59*(1-h*h),.14-.37*(1-h*h),.0][S]
         x=(outer*(1-k)+inner*k)
-        return (B*(x*cos(a)-h*sin(a)+[.23,.23,.25][S])*[1.23,1.23,1.1][S],y+B*(1+x*sin(a)+h*cos(a)),D+z)
+        return (x0+B*(x*cos(a)-h*sin(a)+[.23,.23,.25][S])*[1.23,1.23,1.1][S],y+B*(1+x*sin(a)+h*cos(a)),D+z)
     loft([[pt(i,k,z) for k,z in [(0,-.076),(0,.12),(1,.12),(1,-.076)]] for i in range(29)],gold)
     loft([[pt(i,k,z) for k,z in [(.107,.111),(.18,.142),(.73,.162),(.89,.111)]] for i in range(1,28)],luna,True,False,False)
 def sphere(a,b,r):
@@ -334,7 +343,7 @@ def scope():
         panel(a,b,4,0,1.21,10,R-.065,navy,0)
         rib(i*.29,.064,R-.063,gilt,1.17,0)
     p=Y*H
-    elevation=.725 if S==2 else .61
+    elevation=.413 if S==2 else .61
     a=V((0,sin(elevation),cos(elevation)))
     end=R+[1.89,2,2.025,2.05][S]
     # The trunnions meet the moving shutters inside the slit.
@@ -368,7 +377,7 @@ def orbit(steep=False):
         u,v=V((2.88,1.78,.28)),V((-.82,1.47,-1.34))
     else:
         o=V((0,H+1.32,D+.025))
-        u,v=V((R+1.17,.339,0)),V((0,-.814,2.756))
+        u,v=V((R+1.17,.958 if S==2 else .339,0)),V((0,-.814,2.756))
     def ring(a):return o+u*cos(a)+v*sin(a)
     up=v.cross(u).normalized()
     for section,m in [
@@ -402,7 +411,7 @@ def build():
     scope()
     obj('Track')
 reset()
-for S,(H,R,B) in enumerate([(2.88,2.17,.56),(3.8,2.25,.62),(4.34,2.44,.727),(5.4,2.65,.8)]):
+for S,(H,R,B) in enumerate([(2.88,2.17,.56),(3.8,2.25,.62),(4.055,2.44,.727),(5.4,2.65,.8)]):
     build()
     bpy.ops.export_scene.gltf(filepath=str(out/f'hall-b-{S}.glb'),export_format='GLB',export_animations=False,export_vertex_color='ACTIVE')
     bpy.ops.object.select_all(action='SELECT')
