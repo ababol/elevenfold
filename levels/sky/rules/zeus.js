@@ -1,159 +1,247 @@
-// Zeus, the Light Sleeper, boss of the Sleeping Hills (picked by Arnaud, 2026-12-27). The hills of his land are his beard. A king from a fairy tale: curious, a little vain, dangerous when he laughs.
-// He sits behind the road and never leaves his place. She can walk past him on both sides (Arnaud, 2026-12-28: "i cannot access his right"); his hands work on his left side of the picture, lightning finds her on the other. His weak spot is the small sun he wears under his beard: two hits a part, and only while it is bare (boss.open near 1).
-// THE RULE OF THE FIGHT is the rule of the floor: raise a small cloud at the right moment, with a jump (swell.js).
-// 1, one eye open: he lies on his side and tries to pick her up. Tired, he lays his hand on the cloud in front of the sun. A hill under the hand lifts it off.
-// 2, sitting up: he rolls a ball of thunder along the road. A hill in front of it sends it back into his chest.
-// 3, the laugh: he breathes in and draws her near, holds his breath, and laughs: lightning grows out of the hills like trees, then again in the gaps. Then he wipes his eye and his sun is bare. The last lightning still runs along the cloud: a hill keeps her above it.
-// boss: mode, t, hand: {x, y} the middle of the hand that acts, in rules px; open: 0 to 1 how bare the sun is; ball: {x, y, v, spin, back}. bolts: [{x, t: seconds until it strikes, on: seconds it still burns, tree, n}].
-const ZEUS = {stop: 74, rest: 158, reach: 470, low: 40}; // stop: nearer to his middle than this his hands don't come; past it she is on his other side. rest: where the hand lies, before his middle. reach: how far his hand comes. low: how high the middle of the hand is while it lies on the cloud
-const SUN = [[-62, 56], [-12, 104], [-12, 148]], SUN_R = [27, [40, 28, 28]]; // the middle of the sun in each part: px from his middle, px above the cloud. SUN_R: an arrow that comes this close hits it, sideways and, for each part, up and down: in part 1 it can be hit from the road and from the top of a hill
-const GOLEM = {top: 210, half: 96, coreX: -62, aim: 60}, HAND = {run: 120, high: 42, wide: 74}; // HAND: the open hand at the end: a slope of `run` px, then the palm, `wide` px, `high` px above the cloud
-let bolts = [];
-const sunAt = () => { const [x, up] = SUN[boss.phase - 1]; return {x: boss.x + x, y: GROUND_Y - up}; }, bare = () => boss.open > 0.6 && boss.shut <= 0;
-const handAt = x => { // the open hand of the beaten Zeus is ground too
-  if (!gate || !boss || boss.mode !== 'fallen') return 0; const k = clamp(1 - boss.crumble / 1.4, 0, 1), d = x - gate.foot; if (d < 0 || d > HAND.run + HAND.wide) return 0; return k * HAND.high * clamp(d / HAND.run, 0, 1);
+// Climb the king, made simple (picked by Arnaud, 2026-12-28, after "its too messy i dont understand anything"): The stuck fist, The ladder, Slap yourself.
+// ONE RULE A PART. Only one thing moves at a time, nobody else gets in the way (the army stays at the last wall, the flock runs off), a fall costs nothing, and the gold sun is always what to shoot.
+// 1: his fist is stuck in the cloud, his arm is a ramp: run up and shoot the sun on that shoulder, then the same on the other side, and once more.
+// 2: four curls of his beard, always in the same places. He tucks in his chin and one curl turns red, then lightning runs through it. He laughs with his head thrown back: now the sun under his chin is bare. From the top curl she shoots it. Three times.
+// 3: he has sunk into the cloud up to his shoulders, she stands on his hair. A red hand shows where he will slap. She runs out of it and he hits himself. Four times.
+// THE SWEEP, in parts 1 and 3: before each blow but the first his open hand wipes flat along the cloud, later along his own hair. The whole way is red: jump over the hand.
+// Harder since 2026-12-28 (Arnaud: "a bit easy to dodge his attack no? Could we make some of them target more area a bit quicker? Or add additional one ?"): wider and quicker blows that follow her until TUNE.boss.locks seconds before they land, two red curls the second time, the sweep. Still one blow at a time, with a rest behind each, and a jump or a dodge is enough.
+// Taller and stricter since 2026-12-28, 13:20 UTC (Arnaud: "in phase 3 i can just leave his head to dodge his attack", "make it a bit taller too othwerwise with triple jump i dont even have to mount his arm", part 2: "introduce another mechanic too"): three jumps in a row lift her 214, so no sun can be hit from below 220. Part 2 has four curls, and he combs his beard: the hand crosses at the height she stands on. Part 3: he only hits himself while somebody is on his head; whoever leaves it is followed by the hand, down over his shoulder and along the cloud.
+// Nobody rests on the beard since 2026-12-28, 14:20 UTC (Arnaud, part 2: "i can stay on top really long, so it's easy, maybe those cloud should have thunder attack more often to force me to re-jump"): a curl that was struck rolls up for a moment (boss.furl), so a hop on the spot no longer keeps her up there. While the sun is bare, lightning goes on running into the curl she stands on (boss.spark, always with a red warning), and after a hit all curls let go of her.
+// boss.mode: roam, roar (waking and the two changes), idle, windup, stuck, shake, sway (the hand is laid down for the sweep), wipe (it sweeps) | gulp (curls are red), laugh (lightning in them) | feel, slap, dizzy, sway, wipe | fallen
+const GOLEM = {top: 360, half: 150, coreX: 0, aim: 70}, HAND = {run: 120, high: 42, wide: 74};
+// Heights above the road and distances from his middle, in pixels. ARM: the ramp, from the fist to the shoulder. CURLS: middle, height, width. HAIR: the top of his head in part 3, SHOULDERS: the steps to it from the road
+const WIPE = {near: 80, far: 400, half: 30, high: 34, beard: 150, hair: 126, slide: [135, 450]}; // the sweep: from and to beside him on the road, half the hand, how high it reaches, how far to both sides on his beard and on his hair. slide: part 3, from his shoulder down onto the cloud and on
+const ZEUS = {rest: 200, fist: 70, reach: [300, 375], sun: 28}, ARM = {out: 36, wrist: 46, end: 100, top: 228, in: 50};
+const CURLS = [[-84, 62, 106], [78, 124, 104], [-70, 186, 102], [62, 248, 100]], HAIR = {high: 166, wide: 270}, SHOULDERS = {x: 172, high: 78, wide: 80}, SHOT = [220, 240];
+Object.assign(TUNE.boss, {windup: [1.35, 1.15, 1], locks: 0.55, stuck: 6, tug: 1.4, waits: 5, gulp: [1.25, 1.1, 1], bolt: 0.35, feel: [1.3, 1.1, 1, 0.9], slapR: [58, 64, 70, 74], sway: [1, 1.05, 0.85], after: 1.1, wipe: 0.5, bare: [4.4, 4, 3.8], alone: 1.6, spark: 1, every: 2, furl: 2, lies: 8});
+let bolts = []; // reset along with the flock
+const handAt = x => {
+  if (!gate || !boss || boss.mode !== 'fallen') return 0;
+  const d = x - gate.foot;
+  return d < 0 || d > HAND.run + HAND.wide ? 0 : ease01((2.75 - boss.crumble) / 1.64) * HAND.high * clamp(d / HAND.run, 0, 1);
 };
+const kingMode = (mode, seconds) => { boss.mode = mode; boss.t = boss.long = seconds; };
 calmBoss = function (x = BOSS_HOME) {
-  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, open: 0, did: 0, spot: x - 200, hand: {x: x - ZEUS.rest, y: GROUND_Y - ZEUS.low}, ball: null, tickled: 0};
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, dir: -1, face: -1, t: 0, step: 0, turn: 0,
+    shut: 0, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, spot: x - 300, rung: 0, rungs: [], wiped: true, swept: null, low: false, level: 0, lost: 0, furl: CURLS.map(() => 0), spark: 0, zap: 0, next: 0, zaps: 0,
+    broken: 0, bare: false, last: 0, summit: false, scored: false, ledges: [], lean: 0};
+  kingMode('roam', 2);
   waves = []; rocks = []; flames = []; bolts = []; gate = null;
 };
 wakeBoss = function () {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x - 60, GROUND_Y - 200, 'One eye opens!', '#ffb0a0'); boss.mode = 'roar'; boss.t = boss.long = 2.4; if (!calm) shake = 5; sfx.thunder();
+  if (boss.mode !== 'roam' || nextRift()) return;
+  kingMode('roar', 3.2);
+  for (const m of mobs) if (Math.abs(m.x - boss.x) < 1100) m.mode = 'flee';
+  for (const s of swells) if (Math.abs(s.x - boss.x) < SWELL.zeus) sinkSwell(s);
+};
+devBoss = function (phase) {
+  calmBoss(); boss.lit = 1; boss.phase = phase; boss.broken = (1 << (2 * phase - 2)) - 1;
+  kingMode('idle', 1.35); kingSteps();
 };
 Object.assign(sfx, {thunder: () => { tone(95, 34, 0.9, 'sawtooth', 0.1); tone(1400, 300, 0.12, 'square', 0.03); }, giggle: () => chord([196, 247, 294, 247], 0.09, 0.06), slam: () => tone(110, 40, 0.3, 'sine', 0.12), sweep: () => tone(320, 120, 0.35, 'triangle', 0.06)});
-const shoo = a => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx = -90; a.vy = -120; };
+const kingAge = b => b.long - (b.mode === 'fallen' ? b.crumble : b.t);
+const kingBit = (part, side) => 1 << (2 * part - (side < 0 ? 2 : 1));
+const kingSide = () => boss.hits && boss.phase === 1 ? -boss.last : p.x < boss.x ? -1 : 1; // the arm that strikes next
+const kingSun = b => b.phase === 1 ? {x: b.face * 76, high: 262} : {x: 8, high: 288}; // where the sun of this part is
+const sunOpen = b => b.phase === 1 ? b.mode === 'stuck' : b.phase === 2 && !b.shut && (b.mode === 'laugh' || b.mode === 'idle' && b.bare); // part 2: he throws his head back when he laughs, then it is bare until he tucks in his chin again
+
+/* ---------- what she can stand on ---------- */
+// The arm: 0 where there is none. From the road over the fist and the wrist up to the shoulder, one slope
+function armAt(x) {
+  const b = boss; if (!b || b.mode !== 'stuck') return 0;
+  const u = b.face * (x - b.x), fist = Math.abs(b.spot - b.x);
+  return u < ARM.in || u > fist + ARM.out ? 0 : u > fist ? ARM.wrist * ease01((fist + ARM.out - u) / ARM.out) : u < ARM.end ? ARM.top : ARM.wrist + (ARM.top - ARM.wrist) * (fist - u) / (fist - ARM.end);
+}
+// Only players walk on it, from its foot upwards; who stands below it stays on the road and can jump up through it.
+LEVEL.stand = (x, who) => {
+  const low = floorAt(x), arm = GROUND_Y - armAt(x);
+  return arm < low && who && who.y <= arm + 14 && !(who.drop > 0) && heroes().includes(who) ? arm : low;
+};
+function kingStep(i, x, h, width) {
+  const l = boss.ledges[i] ||= {boss: true, rung: i};
+  l.x = boss.x + x - width / 2; l.y = GROUND_Y - h; l.w = width;
+}
+function kingSteps() {
+  const b = boss, age = kingAge(b), change = b.mode === 'roar';
+  if (!awake() || b.phase === 1 || change && age < (b.phase === 3 ? 0.94 : 1.1)) { b.ledges.length = 0; return; }
+  if (b.phase === 2) { if (change && age < 3.4) b.ledges.length = 0; else CURLS.forEach(([x, h, w], i) => kingStep(i, x, h, w)); return; }
+  kingStep(0, 0, HAIR.high, HAIR.wide); kingStep(1, -SHOULDERS.x, SHOULDERS.high, SHOULDERS.wide); kingStep(2, SHOULDERS.x, SHOULDERS.high, SHOULDERS.wide);
+}
+footholds = () => boss.phase === 2 ? boss.ledges.filter(l => !(boss.furl[l.rung] > 0)) : boss.ledges;
+function furlCurls(which, seconds) { // these curls roll up: whoever stands on one falls, and may still jump in the air
+  for (const i of which) boss.furl[i] = seconds;
+  each(() => { if (p.on?.boss && which.includes(p.on.rung)) { p.on = null; p.ground = false; } });
+}
+const onHair = q => q.y < GROUND_Y - HAIR.high + 12 && Math.abs(q.x - boss.x) < HAIR.wide / 2 + 8;
+function overHer(dt) { // sliding down his cloak: slow and soft
+  if (!(p.slide > 0)) return;
+  p.slide -= dt;
+  if (p.ground && p.slide < p.soft) p.slide = 0; else p.vy = Math.min(p.slow || 115, p.vy);
+}
+function releaseKing() {
+  const arm = boss.mode === 'stuck';
+  each(() => { if (p.on?.boss || arm && armAt(p.x) && p.ground && p.y < GROUND_Y - 24) { p.slide = 1.8; p.soft = 1.7; p.slow = 115; p.on = null; p.ground = false; p.vx = (p.x < boss.x ? -1 : 1) * 92; } });
+  boss.ledges.length = 0;
+}
+
+/* ---------- the sun ---------- */
+// Remember where the shot left the string. The sun sits in a cup of gold that is open at the top: a shot from the road rings against the cup.
+const cloudArrow = LEVEL.arrow;
+LEVEL.arrow = (a, dt) => {
+  if (a.mode === 'fly' && a.launch === undefined) a.launch = GROUND_Y - p.y;
+  return cloudArrow(a, dt);
+};
 arrowMeetsBoss = function (a) {
-  const b = boss; if (['fallen', 'roar'].includes(b.mode)) return false;
-  const e = sunAt(), d = Math.hypot((a.x - e.x) / SUN_R[0], (a.y - e.y) / SUN_R[1][b.phase - 1]);
-  if (b.phase === 1 && !bare() && b.mode !== 'roam' && Math.abs(a.x - b.hand.x) < 30 && Math.abs(a.y - b.hand.y) < 40 && a.age > 0.03) { shoo(a); sfx.block(); if (b.mode === 'rest') say(b.hand.x, b.hand.y - 60, 'Jump beside his hand'); return true; } // his palm stops it
-  if (d < 1) { const open = bare(); shoo(a); if (open) hitCore(); else { sfx.block(); burst(e.x, e.y, ['#fff', '#d8ccf4'], 8, 70); } return true; } // closed: it sinks into the beard
-  return false; // he sits behind the road: everything else flies past him
+  const b = boss; if (!awake() || !sunOpen(b)) return false;
+  const sun = kingSun(b), dx = a.x - b.x - sun.x, dy = a.y - GROUND_Y + sun.high;
+  if (dx * dx + dy * dy > ZEUS.sun * ZEUS.sun) return false;
+  if (a.launch < SHOT[b.phase - 1]) { if (a.rang) return false; a.rang = true; a.mode = 'loose'; a.vx *= -0.25; a.vy = -60; burst(a.x, a.y, ['#ffe989', '#fff'], 6, 80); sfx.block(); return true; }
+  comeBack(a); hitCore(); return true;
 };
 hitCore = function () {
-  const b = boss, e = sunAt(); b.hits++; b.flash = 0.35; b.shut = TUNE.boss.blink; window.feel?.('core'); sfx.kill(); sfx.caught(); hit(0.12, 8); burst(e.x, e.y, ['#ffd766', '#fff', '#ffb65c'], 38, 230);
-  if (b.hits < LEVEL.hits[b.phase - 1]) { b.t = Math.max(b.t, 1.6); return; } // time for a second one, for who is quick (Arnaud, 2026-12-24)
-  b.hits = 0; waves = []; bolts = []; rocks = []; b.ball = null; if (b.phase === 3) return bossFalls();
-  b.phase++; each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); }); b.mode = 'roar'; b.t = b.long = TUNE.boss.change[b.phase]; b.open = 0; b.did = 0; b.turn = 0; sfx.thunder(); if (!calm) shake = 9;
-  say(b.x - 40, GROUND_Y - 220, b.phase === 2 ? 'He sits up!' : 'He stands up!', '#ffb0a0');
+  const b = boss, part = b.phase, sun = kingSun(b);
+  if (part < 3) { b.last = part === 1 ? b.face : b.hits ? 1 : -1; burst(b.x + sun.x, GROUND_Y - sun.high, ['#ffe989', '#fff', '#58bcff'], 24, 166); } else b.last = b.face;
+  b.broken |= part === 3 ? 1 << (4 + b.hits) : kingBit(part, b.last); b.hits++; b.flash = 0.45; b.shut = 1;
+  window.feel?.('core'); sfx.caught(); hit(0.085, 5);
+  if (b.hits < LEVEL.hits[part - 1]) { if (part < 3) { releaseKing(); if (part === 2) { calmCurls(); furlCurls(CURLS.map((c, i) => i), 1.3); } kingMode('shake', part === 1 ? 1.5 : 1.7); } return; }
+  b.hits = 0; if (part === 3) { releaseKing(); return bossFalls(); }
+  if (part === 1) releaseKing(); else { // he sinks into the cloud and his hair comes up under her
+    each(() => { if (p.on?.boss || p.y < GROUND_Y - 100) { p.slide = 3.2; p.soft = 2.9; p.slow = 62; p.on = null; p.ground = false; p.vy = -190; p.vx = clamp((b.x - p.x) * 0.8, -60, 60); } }); b.ledges.length = 0;
+  }
+  calmCurls(); b.furl.fill(0); b.phase++; b.turn = 0; b.rung = 0; b.rungs = []; b.wiped = b.phase === 3;
+  each(() => { p.hp = Math.min(K.maxHp, p.hp + 1); });
+  kingMode('roar', TUNE.boss.change[b.phase]); sfx.thunder();
 };
 bossFalls = function () { // he yawns, lies down again and opens his hand on the cloud: that is the way on
-  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; const b = boss; b.mode = 'fallen'; b.crumble = b.long = TUNE.boss.lies; b.ball = null; b.open = 0; waves = []; rocks = []; bolts = []; for (const s of swells) sinkSwell(s, true); sfx.giggle();
+  window.feel?.('fall'); for (const m of mobs) m.mode = 'flee'; const b = boss; b.mode = 'fallen'; b.crumble = b.long = TUNE.boss.lies; b.ledges.length = 0; waves = []; rocks = []; bolts = []; for (const s of swells) sinkSwell(s, true); sfx.giggle();
   const foot = b.x - ZEUS.rest - HAND.run, x = foot + HAND.run + HAND.wide * 0.5, steps = [...Array(6)].map(() => ({x, y: 1900, w: 1, h: 1})); // the shared rules ask for steps: here they lie deep under the cloud
   gate = {x, y: GROUND_Y - HAND.high, steps, foot, lift: false, open: false}; buildLand(); chestLoot({x: foot - 90, y: 150, q: BEST}); dropCoins(foot - 60, 150, 14);
 };
 
-/* ---------- lightning ---------- */
-const strikeAt = (x, t, more) => bolts.push({x: clamp(x, LINES[LAST] + 60, WORLD.max - 40), t, on: 0, warn: t, n: Math.floor(Math.random() * 99), hit: false, ...more});
-const wideOf = q => q.tree ? TUNE.boss.treeR : 20;
-function stepBolts(dt) {
-  for (const q of bolts) {
-    if (q.t > 0) { q.t -= dt; if (q.t > 0) continue; q.on = q.tree ? 0.42 : 0.24; if (near(q.x)) { if (!q.quiet) sfx.thunder(); if (!calm) shake = Math.max(shake, 4); } burst(q.x, floorAt(q.x) - 4, ['#fff', '#bfe4ff', '#ffe9b0'], 12, 170); for (const u of targets()) if (Math.abs(u.x - q.x) < wideOf(q)) hurtUnit(u); for (const m of [...mobs]) if (Math.abs(m.x - q.x) < wideOf(q) + 8) damage(m, 2, q.x); }
-    else q.on -= dt;
-    if (q.on > 0.08 && Math.abs(p.x - q.x) < wideOf(q) + 3 && p.y > GROUND_Y - 230 && p.dodge <= 0) hurtPlayer(q.x);
-  }
-  bolts = bolts.filter(q => q.t > 0 || q.on > 0);
+/* ---------- his three gestures ---------- */
+function windFist() { // on her side, or with the other arm once the first sun is gone
+  const b = boss; b.face = kingSide(); b.wiped = false; aimFist(); kingMode('windup', TUNE.boss.windup[b.hits]);
 }
-// The ball of thunder rolls along the road. A hill in its way sends it back; jump over it, or roll through it.
-function stepBall(dt) {
-  const b = boss, q = b.ball; if (!q) return; q.x += q.v * dt; q.spin += q.v * dt / TUNE.boss.ballR; q.y = floorAt(q.x) - TUNE.boss.ballR;
-  if (!q.back) {
-    const s = swells.find(s => s.mode !== 'sink' && s.up > 0.25 && q.x - s.x > 0 && q.x - s.x < SWELL.half * 0.72); if (s) { q.back = true; q.v = 330; q.hop = 1; if (near(q.x)) sfx.caught(); hit(0.06, 5); burst(q.x, q.y, ['#bfe4ff', '#fff', '#d8ccf4'], 26, 220); say(q.x, q.y - 40, 'Back to him!', '#ffd766'); }
-    else if (Math.abs(p.x - q.x) < TUNE.boss.ballR + 3 && p.y > q.y - TUNE.boss.ballR + 8 && p.y - 34 < q.y + TUNE.boss.ballR && p.dodge <= 0 && hurtPlayer(q.x)) q.gone = true;
-    for (const u of targets()) if (Math.abs(u.x - q.x) < 20 && !(u.rolled > now - 1)) { u.rolled = now; hurtUnit(u); }
-    if (q.x < Math.max(LINES[LAST] + 40, b.x - 620)) q.gone = true;
-  } else { for (const m of [...mobs]) if (!MOBS[m.kind].flies && Math.abs(m.x - q.x) < 26) damage(m, 3, q.x - 20); if (q.x > b.x - 60) { q.gone = true; b.mode = 'dazed'; b.t = b.long = TUNE.boss.dazed; b.flash = 0.2; hit(0.1, 9); sfx.thunder(); if (!calm) shake = 10; const e = sunAt(); burst(e.x, e.y, ['#bfe4ff', '#fff', '#ffd766'], 40, 260); say(b.x - 40, GROUND_Y - 210, 'He is dizzy!', '#ffd766'); } }
-  if (q.gone) { burst(q.x, q.y, ['#bfe4ff', '#fff'], 14, 130); b.ball = null; }
+const aimFist = () => { const b = boss; b.spot = b.x + b.face * clamp(b.face * (p.x - b.x), ...ZEUS.reach); };
+const onCurl = () => heroes().find(q => q.on?.boss);
+// The sweep. Part 1: outwards along the road on her side. Part 2: across his beard, at the height of the curl she stands on, before every lightning. Part 3: right across his hair, or (low) after whoever left it: down over his shoulder and outwards along the cloud
+function layHand(low = false) {
+  const b = boss, on = b.phase === 2 && onCurl(); b.bare = false; if (!low) b.wiped = true; b.low = low; b.swept = []; b.lost = 0;
+  b.level = low || b.phase === 1 ? 0 : b.phase === 2 ? CURLS[Math.max(...heroes().map(q => q.curl || 0))][1] : HAIR.high; // the curl she last stood on, or the lowest, where she has to begin
+  b.face = ((on || p).x < b.x ? -1 : 1); b.spot = wipeAt(0); kingMode('sway', low ? TUNE.boss.after : TUNE.boss.sway[b.phase - 1]);
 }
-LEVEL.hazards = dt => { stepBolts(dt); if (awake()) stepBall(dt); };
-// His breath draws her towards him.
-function overHer(dt) {
-  const b = boss, side = p.x < b.x ? 1 : -1; if (!awake() || b.mode !== 'inhale' || p.dodge > 0 || Math.abs(p.x - b.x) < ZEUS.stop) return;
-  p.x += side * TUNE.boss.pull * (p.ground ? 1 : 1.3) * dt;
+const wipeWay = () => boss.phase === 1 ? [WIPE.near, WIPE.far] : boss.low ? WIPE.slide : boss.phase === 2 ? [-WIPE.beard, WIPE.beard] : [-WIPE.hair, WIPE.hair]; // across him it begins on the side she is not on
+const wipeAt = k => { const [from, to] = wipeWay(); return boss.x + boss.face * (from + (to - from) * k); };
+const wipeHigh = x => boss.low && Math.abs(Math.abs(x - boss.x) - SHOULDERS.x) < SHOULDERS.wide / 2 + 6 ? SHOULDERS.high : boss.level; // what the hand lies on there
+function kingWipe() { // the hand is on its way: whoever is not in the air is swept along
+  const b = boss, was = b.spot; b.spot = wipeAt(clamp(kingAge(b) / b.long, 0, 1));
+  each(() => {
+    const up = GROUND_Y - p.y - wipeHigh(p.x);
+    if (b.swept.includes(p.who) || p.dodge > 0 || up > WIPE.high || up < -14 && !b.low) return;
+    if (p.x < Math.min(was, b.spot) - WIPE.half || p.x > Math.max(was, b.spot) + WIPE.half) return;
+    b.swept.push(p.who); hurtPlayer(b.x + (b.spot - b.x) * 0.2);
+  });
 }
-
-/* ---------- what he does ---------- */
-const PLANS = [['pinch', 'flick', 'pinch', 'spark'], ['ball', 'bolt', 'ball', 'clap'], ['bolt', 'clap', 'spark']], BEFORE = [2, Infinity, 1]; // BEFORE: so many attacks, then his chance for her: the hand lies down, or the laugh. In part 2 the ball is the chance
-const behind = () => p.x > boss.x - ZEUS.stop + 14; // she is on the side where his hands don't reach
-const inReach = x => clamp(x, boss.x - ZEUS.reach, boss.x - ZEUS.stop + 10);
-function begin(what) {
-  const b = boss, T = TUNE.boss; b.mode = what + 'Warn'; b.t = b.long = T[what + 'Warn']; b.spot = inReach(p.x); b.struck = false;
-  if (what === 'bolt') for (let i = 0; i < 3; i++) strikeAt((behind() ? p.x : inReach(p.x)) + [0, -72, 72][i] * (b.phase > 2 ? 0.85 : 1), T.boltWarn + i * 0.3, {quiet: i > 0});
+function kingBlow() {
+  const b = boss; b.slammed = 0.45; window.feel?.('slam'); sfx.slam(); if (!calm) shake = 6;
+  each(() => { if (Math.abs(p.x - b.spot) < ZEUS.fist && p.dodge <= 0 && p.y > GROUND_Y - 80) hurtPlayer(b.spot); });
+  kingMode('stuck', TUNE.boss.stuck);
 }
-function nextMove() {
-  const b = boss, T = TUNE.boss; if (b.did >= BEFORE[b.phase - 1]) { b.did = 0; if (b.phase === 1) { b.mode = 'lay'; b.t = b.long = 0.8; } else { b.mode = 'inhale'; b.t = b.long = T.inhale; } return; }
-  b.did++; begin(behind() ? b.turn++ % 3 === 2 ? 'clap' : 'bolt' : PLANS[b.phase - 1][b.turn++ % PLANS[b.phase - 1].length]);
+function chargeCurl() { // the curl somebody stands on, or the next one in turn
+  const b = boss, on = onCurl(), n = CURLS.length; b.rung = on ? on.on.rung : (b.turn++) % n; b.rungs = [b.rung]; if (b.hits && on) b.rungs.push(b.rung === 0 ? 2 : b.rung === n - 1 ? n - 3 : b.rung + (b.turn++ % 2 ? 1 : -1)); kingMode('gulp', TUNE.boss.gulp[b.hits]); // the second time a second curl turns red, but one next to hers always stays white
 }
-const calmDown = (more = 0) => { boss.mode = 'idle'; boss.t = boss.long = TUNE.boss.gap[boss.phase - 1] + more; };
-// Where the hand that acts wants to be, and how fast it goes there. The picture hangs his arm on it.
-function handGoal() {
-  const b = boss, T = TUNE.boss, up = v => GROUND_Y - v, k = clamp(1 - b.t / (b.long || 1), 0, 1), sway = Math.sin(now * 1.1) * 8;
-  if (b.mode === 'roam') return {x: b.x - ZEUS.rest, y: up(ZEUS.low * 0.6), fast: 3};
-  if (b.mode === 'pinchWarn') return {x: b.spot, y: up(150 - 20 * k), fast: 7}; if (b.mode === 'pinch') return {x: b.spot, y: up(30), fast: 30};
-  if (b.mode === 'flickWarn') return {x: b.x - 200, y: up(46), fast: 6}; if (b.mode === 'flick') return {x: b.x - 250, y: up(50), fast: 24};
-  if (b.mode === 'sparkWarn') return {x: b.spot + 40, y: up(96 - 40 * k), fast: 6}; if (b.mode === 'spark') return {x: b.spot + 30, y: up(44), fast: 18};
-  if (b.mode === 'lay' || b.mode === 'rest') return {x: b.x - ZEUS.rest, y: up(ZEUS.low), fast: 6}; if (b.mode === 'tickled') return {x: b.x - ZEUS.rest - 70, y: up(140 + Math.sin(now * 9) * 6), fast: 9};
-  if (b.mode === 'ballWarn') return {x: b.x - 120, y: up(60 + 50 * (1 - k)), fast: 6}; if (b.mode === 'ball') return {x: b.x - 190, y: up(40), fast: 16};
-  if (b.mode === 'boltWarn') return {x: b.x - 150, y: up(230), fast: 6}; if (b.mode === 'clapWarn') return {x: b.x - 190, y: up(130), fast: 6}; if (b.mode === 'clap') return {x: b.x - 60, y: up(110), fast: 30};
-  if (b.mode === 'inhale' || b.mode === 'hold') return {x: b.x - 130, y: up(150), fast: 4}; if (b.mode === 'laugh') return {x: b.x - 230, y: up(210 + sway), fast: 5}; if (b.mode === 'dazed') return {x: b.x - 180, y: up(50), fast: 5}; if (b.mode === 'wipe') return {x: b.x - 40, y: up(215), fast: 5};
-  return {x: b.x - (b.phase === 1 ? 210 : 230), y: up((b.phase === 1 ? 96 : 120) + sway), fast: 3.5};
+// For the picture. kingRed: how far the warning in this curl is, 0 to 1, 0 without one. kingShock: how long lightning has been running through it, or -1. kingFurl: how many seconds it stays rolled up, 0 when she can stand on it
+const kingRed = (b, i) => !b.rungs.includes(i) ? 0 : b.mode === 'gulp' ? kingAge(b) / b.long : b.spark > 0 ? 1 - b.spark / TUNE.boss.spark : 0;
+const kingShock = (b, i) => !b.rungs.includes(i) ? -1 : b.mode === 'laugh' ? kingAge(b) : b.zap > 0 ? TUNE.boss.bolt - b.zap : -1;
+const kingFurl = (b, i) => b.phase === 2 ? b.furl[i] : 0;
+const calmCurls = () => { boss.spark = boss.zap = 0; boss.next = TUNE.boss.every; };
+const strikeCurls = () => each(() => { if (p.on?.boss && boss.rungs.includes(p.on.rung) && p.dodge <= 0) hurtPlayer(boss.x); });
+function thunderCurls(dt) { // while the sun is bare: into the upper curl somebody rests on, again and again; whoever is still climbing the lower two is left alone
+  const b = boss, T = TUNE.boss;
+  if (b.zap > 0) { strikeCurls(); b.zap = Math.max(0, b.zap - dt); if (!b.zap) { furlCurls(b.rungs, T.furl); b.next = T.every; } }
+  else if (b.spark > 0) { b.spark = Math.max(0, b.spark - dt); if (!b.spark) { b.zap = T.bolt; b.zaps++; sfx.thunder(); } }
+  else if (b.mode === 'idle' && b.bare && b.t > 0) { b.next -= dt; const on = onCurl(); if (b.next <= 0 && on && on.on.rung > 1) { b.rung = on.on.rung; b.rungs = [b.rung]; b.spark = T.spark; } }
 }
-function stepHand(dt) { const g = handGoal(), h = boss.hand, k = 1 - Math.exp(-g.fast * dt); h.x += (g.x - h.x) * k; h.y += (g.y - h.y) * k; }
-function pinched() { // thumb and finger close on the cloud where she stood
-  const b = boss, T = TUNE.boss; b.slammed = 0.3; window.feel?.('slam'); sfx.slam(); if (!calm) shake = 6; burst(b.spot, GROUND_Y - 6, ['#fff', '#ffe0c4', '#d8ccf4'], 20, 160);
-  each(() => { if (Math.abs(p.x - b.spot) > T.pinchR || p.y < GROUND_Y - 74) return; if (p.catching > 0) { p.catching = 0; window.feel?.('parry'); sfx.caught(); hit(0.09, 3); say(p.x, p.y - 50, 'Parry!', '#ffd766'); b.did = 99; } else if (p.dodge <= 0) hurtPlayer(b.spot); }); // whoever parries his fingers makes him lay the hand down
-  for (const u of targets()) if (Math.abs(u.x - b.spot) < T.pinchR) hurtUnit(u);
+const aimSlap = who => { boss.spot = boss.x + clamp(who.x - boss.x, -78, 78); };
+const slapRadius = b => TUNE.boss.slapR[b.hits];
+function feelAround() {
+  const b = boss, who = heroes().find(onHair); if (!who) return kingMode('idle', 0.4); // nobody up there: he only looks around
+  b.summit = true; b.lost = 0; b.face = who.x < b.x ? -1 : 1; b.wiped = false; aimSlap(who); b.scored = false; b.pair = false; kingMode('feel', TUNE.boss.feel[b.hits]);
 }
+function kingSlap() {
+  const b = boss; b.slammed = 0.45; window.feel?.('slam'); sfx.slam(); if (!calm) shake = 6; let missed = true;
+  each(() => { if (Math.abs(p.x - b.spot) < slapRadius(b) && p.dodge <= 0 && p.y > GROUND_Y - HAIR.high - 60 && onHair(p)) { missed = false; hurtPlayer(b.spot); } });
+  b.scored = missed; kingMode('slap', 0.5);
+}
+// The army waits at the last wall and looks on. It follows her again once he lies down.
+function keepArmy() {
+  if (units.some(u => u.follow)) { for (const u of units) u.follow = false; posts(); }
+}
+LEVEL.aloof = () => awake();
 stepBoss = function (dt) {
-  if (!dt) return; const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt; stepHand(dt);
-  if (b.mode === 'roam') return; // only the Eye wakes him
+  if (!dt) return;
+  const b = boss, T = TUNE.boss;
+  b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt);
+  if (b.mode === 'roam') return;
   if (b.mode === 'fallen') { b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; climbOut(); return; }
-  const wide = ['tickled', 'dazed', 'wipe'].includes(b.mode); b.open = toward(b.open, wide ? 1 : 0, dt * (wide ? 3.5 : 5));
-  b.away = heroes().every(q => Math.abs(q.x - b.x) > 800) ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'Zeus fell asleep again'); return calmBoss(b.x); }
-  if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; if (mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]) { spawnMob(pick([['lamb'], ['lamb', 'ram'], ['lamb', 'finch']][b.phase - 1]), clamp(p.x - 320, LINES[LAST] + 60, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#ffe0c4'], 14, 110); } }
-  if (b.mode === 'roar') { if (b.t <= 0) calmDown(0.2); }
-  else if (b.mode === 'idle') { if ((b.flinch = Math.max(0, (b.flinch || 0) - dt)) > 0 && (b.stall = (b.stall || 0) + dt) < 0.5) b.t = Math.max(b.t, 0.2); if (b.t <= 0) { b.stall = 0; nextMove(); } }
-  // part 1
-  else if (b.mode === 'pinchWarn') { if (b.t > T.aimed) b.spot = inReach(p.x); if (b.t <= 0) { b.mode = 'pinch'; b.t = b.long = T.pinch; pinched(); } }
-  else if (b.mode === 'pinch' || b.mode === 'flick' || b.mode === 'clap') { if (b.t <= 0) calmDown(); }
-  else if (b.mode === 'flickWarn') { if (b.t <= 0) { b.mode = 'flick'; b.t = b.long = 0.45; b.slammed = 0.2; sfx.sweep(); waves.push({x: b.x - 230, from: b.x - 230, d: -1, own: true}); burst(b.x - 235, GROUND_Y - 14, ['#fff', '#ffe0c4', '#d8ccf4'], 16, 160); } }
-  else if (b.mode === 'sparkWarn') { if (b.t > T.aimed) b.spot = inReach(p.x); if (b.t <= 0) { b.mode = 'spark'; b.t = b.long = 0.9; const d = p.x < b.spot ? -1 : 1; for (let i = 0; i < 3 + (b.phase > 2 ? 1 : 0); i++) strikeAt(b.spot + d * i * T.sparkStep, 0.02 + i * (T.sparkGap + 0.14), {quiet: i > 0}); } }
-  else if (b.mode === 'spark') { if (b.t <= 0) calmDown(0.2); }
-  else if (b.mode === 'lay') { if (b.t <= 0) { b.mode = 'rest'; b.t = b.long = T.lies1 + (b.hits ? 0 : 1.5); } }
-  else if (b.mode === 'rest') { const s = swells.find(s => s.mode !== 'sink' && s.up > 0.5 && Math.abs(s.x - b.hand.x) < SWELL.half * 0.8); if (s) { b.mode = 'tickled'; b.t = b.long = T.bare[0]; sfx.giggle(); say(b.x - 60, GROUND_Y - 200, 'That tickles!', '#ffd766'); } else if (b.t <= 0) calmDown(); }
-  else if (b.mode === 'tickled') { if (b.t <= 0) calmDown(0.3); }
-  // part 2
-  else if (b.mode === 'ballWarn') { if (b.t <= 0) { b.mode = 'ball'; b.t = b.long = 1; b.slammed = 0.2; b.ball = {x: b.x - 125, y: GROUND_Y - T.ballR, v: -T.ball[b.phase - 1], spin: 0, back: false}; sfx.sweep(); } }
-  else if (b.mode === 'ball') { if (b.t <= 0 && !b.ball) calmDown(); }
-  else if (b.mode === 'boltWarn') { if (b.t <= -0.7) calmDown(); }
-  else if (b.mode === 'clapWarn') { if (b.t <= 0) { b.mode = 'clap'; b.t = b.long = 0.5; b.slammed = 0.3; window.feel?.('slam'); sfx.slam(); if (!calm) shake = 7; waves.push({x: b.x - 90, from: b.x - 90, d: -1, own: true}, {x: b.x - 10, from: b.x - 10, d: -1, own: true}, {x: b.x + 90, from: b.x + 90, d: 1, own: true}); } }
-  else if (b.mode === 'dazed') { if (b.t <= 0) calmDown(0.3); }
-  // part 3
-  else if (b.mode === 'inhale') { if (b.t <= 0) { b.mode = 'hold'; b.t = b.long = T.hold; } }
-  else if (b.mode === 'hold') { if (b.t <= 0) { b.mode = 'laugh'; b.t = b.long = T.laugh; b.grown = 0; sfx.giggle(); if (!calm) shake = 8; } }
-  else if (b.mode === 'laugh') { const n = Math.floor((b.long - b.t) / T.treeEvery); if (b.grown <= n && b.grown < 3) { if (!b.grown) b.from = p.x; const off = b.grown % 2 ? T.treeGap / 2 : 0; for (let i = -4; i < 5; i++) { const x = b.from + off + i * T.treeGap; if (x > LINES[LAST] + 60 && x < WORLD.max - 40) strikeAt(x, T.treeWarn, {tree: true, quiet: i !== 0}); } b.grown++; } if (b.t <= 0) { b.mode = 'wipe'; b.t = b.long = T.bare[2]; b.run = 0.9; } }
-  else if (b.mode === 'wipe') { if ((b.run -= dt) <= 0 && b.t > 0.6) { b.run = T.crackle; for (const d of [-1, 1]) waves.push({x: b.x + d * 60, from: b.x + d * 60, d, own: true, crackle: true, fast: 300, tall: T.crackleHigh}); } if (b.t <= 0) calmDown(0.3); }
-  else calmDown();
+  b.t -= dt; b.lean += dt; keepArmy();
+  if (b.mode === 'roar' && b.phase === 1 && b.t <= 0.31 * b.long && b.t + dt > 0.31 * b.long) { if (!calm) shake = 5; sfx.thunder(); } // at his full height (view/waking.js)
+  b.away = heroes().every(q => Math.abs(q.x - b.x) > 800) ? b.away + dt : 0;
+  if (b.away > T.losesYou) { town.out = undefined; return calmBoss(b.x); }
+  if (b.t > T.locks && b.mode === 'windup') aimFist(); // the red follows her until shortly before the blow
+  if (b.mode === 'feel') { // nobody left on his head: he does not hit himself, his hand comes after her
+    const who = heroes().find(onHair); b.lost = who ? 0 : b.lost + dt;
+    if (who && b.t > T.locks) aimSlap(who); else if (b.lost > 0.3) layHand(true);
+  }
+  if (b.phase === 2) each(() => { if (p.on?.boss) p.curl = p.on.rung; else if (p.ground) p.curl = 0; });
+  if (b.mode === 'wipe') kingWipe();
+  if (b.phase === 2) {
+    b.furl = b.furl.map(t => Math.max(0, t - dt));
+    if (b.mode === 'laugh') { if (kingAge(b) < T.bolt) strikeCurls(); else if (kingAge(b) - dt < T.bolt) furlCurls(b.rungs, T.furl); } else thunderCurls(dt);
+  }
+  if (b.t <= 0) switch (b.mode) {
+    case 'roar': b.bare = false; kingMode('idle', 1.2); break;
+    case 'idle':
+      if (b.phase === 2 && (b.spark > 0 || b.zap > 0)) break; // one blow at a time
+      if (b.phase === 2) { if (b.wiped) chargeCurl(); else layHand(); }
+      else if (b.phase === 3) { if (heroes().some(onHair)) { if (b.wiped) feelAround(); else layHand(); } else if (b.t < -T.alone) layHand(true); }
+      else if (!b.wiped && Math.abs(p.x - b.x) < WIPE.far + 60) layHand();
+      else if (b.hits && kingSide() * (p.x - b.x) < 60 && b.t > -T.waits) break; // he waits for her to come round to his other arm
+      else windFist();
+      break;
+    case 'windup': kingBlow(); break;
+    case 'sway': kingMode('wipe', T.wipe); break;
+    case 'wipe': kingMode('idle', b.phase === 2 ? 0.6 : 0.9); break;
+    case 'stuck': releaseKing(); kingMode('shake', 1.5); break;
+    case 'shake': b.bare = false; if (b.phase === 2) b.wiped = false; kingMode('idle', b.phase === 1 ? 0.8 : 1); break;
+    case 'gulp': kingMode('laugh', 1.3); sfx.thunder(); break;
+    case 'laugh': b.bare = true; b.wiped = false; calmCurls(); kingMode('idle', T.bare[b.hits]); break;
+    case 'feel': if (heroes().some(onHair)) kingSlap(); else layHand(true); break;
+    case 'slap': kingMode('dizzy', b.scored ? 2 : 1.2); if (b.scored) hitCore(); break;
+    case 'dizzy': kingMode('idle', 0.9); break;
+  }
+  kingSteps();
 };
-// The lightning that runs along the cloud does not climb hills: on one she is above it.
-{ const hazards0 = LEVEL.hazards; LEVEL.hazards = dt => { hazards0(dt); for (const w of waves) if (w.crackle && hillAt(w.x, SWELL.half * 0.6)) { w.gone = true; burst(w.x, floorAt(w.x) - 6, ['#bfe4ff', '#fff'], 10, 110); } waves = waves.filter(w => !w.gone); }; }
-
-// The red places on the road (Arnaud, 2026-12-24: "red hint target zone where he attacks"): from a to b in px, k = how near the blow is, run = the way it moves.
-function dangers() {
-  const b = boss, T = TUNE.boss, list = []; if (!awake() || gate) return list; const k = clamp(1 - b.t / (b.long || 1), 0, 1);
-  if (b.mode === 'pinchWarn') list.push({a: b.spot - T.pinchR, b: b.spot + T.pinchR, k});
-  if (b.mode === 'sparkWarn') list.push({a: b.spot - 20, b: b.spot + 20, k});
-  if (b.mode === 'flickWarn') list.push({a: b.x - 480, b: b.x - 230, k, run: -1, faint: true}); if (b.mode === 'clapWarn') list.push({a: b.x - 380, b: b.x - 90, k, run: -1, faint: true}, {a: b.x + 90, b: b.x + 380, k, run: 1, faint: true});
-  if (b.mode === 'ballWarn') list.push({a: b.x - 440, b: b.x - 150, k, run: -1, faint: true});
-  for (const q of bolts) if (q.t > 0 && q.warn > 0.3) list.push({a: q.x - wideOf(q), b: q.x + wideOf(q), k: clamp(1 - q.t / q.warn, 0, 1)});
-  return list;
+const bossDown = bossFalls; bossFalls = function () { bossDown(); town.out = undefined; };
+function dangers(mark) { // from, to, how high it lies, how far the warning is, and what it is
+  const b = boss, k = kingAge(b) / b.long;
+  if (b.mode === 'windup') mark(b.spot - ZEUS.fist, b.spot + ZEUS.fist, 0, k, 'fist');
+  else if (b.mode === 'feel') mark(b.spot - slapRadius(b), b.spot + slapRadius(b), HAIR.high, k, 'hand');
+  else if (b.mode === 'sway' || b.mode === 'wipe') {
+    const [from, to] = wipeWay().map(d => b.x + b.face * d), l = Math.min(from, to) - WIPE.half, r = Math.max(from, to) + WIPE.half, how = b.mode === 'wipe' ? 1 : k;
+    if (!b.low) return mark(l, r, b.level, how, 'wipe');
+    const step = b.x + b.face * SHOULDERS.x, half = SHOULDERS.wide / 2, edge = step + b.face * half; // his shoulder, then the cloud beyond it
+    mark(step - half, step + half, SHOULDERS.high, how, 'wipe'); mark(b.face > 0 ? edge : l, b.face > 0 ? r : edge, 0, how, 'wipe');
+  }
 }
-devBoss = function (phase) { calmBoss(); boss.lit = 1; boss.phase = phase; boss.mode = 'idle'; boss.t = boss.long = 2.5; const g = handGoal(); boss.hand = {x: g.x, y: g.y}; }; // the developer menu starts a part of the fight
-
-/* ---------- simple phone controls: Sella shoots by herself ---------- */
 Object.assign(LEVEL, {
-  aims: 'Jump to raise a cloud. She shoots at the sun of Zeus while it is bare', warns: ['pinchWarn', 'flickWarn', 'sparkWarn', 'ballWarn', 'boltWarn', 'clapWarn'], eyeUp: -20, close: 60,
+  hits: [3, 3, 4], barTop: () => true,
+  how: () => boss.phase === 1 ? ['sway', 'wipe'].includes(boss.mode) ? 'Jump over his hand' : 'Run up his stuck arm and shoot the sun on his shoulder' : boss.phase === 2 ? ['sway', 'wipe'].includes(boss.mode) ? 'Jump over his hand' : 'Climb his curls and shoot the sun under his chin' : 'Stay on his head: run away from the red hand and jump over the sweep',
+  aims: 'Run up his arm, then climb his beard. She shoots the sun by herself. On his head, run away from the red hand',
+  warns: ['windup', 'gulp', 'feel', 'sway'], eyeUp: -20, close: 60,
   aim({angleTo}) {
-    const b = boss, e = sunAt(); return bare() && Math.hypot(e.x - p.x, e.y - p.y) < 330 && (b.phase < 3 || Math.abs(e.y - p.y + 20) < 125) ? angleTo({x: e.x, y: e.y}, 0) : null;
-  },
+    const b = boss, up = GROUND_Y - p.y, sun = kingSun(b);
+    return awake() && sunOpen(b) && up >= SHOT[b.phase - 1] ? angleTo({x: b.x + sun.x, y: GROUND_Y - sun.high}, 0) : null;
+  }
 });
-sleepUntilEye(); // only the Eye wakes him, and he never comes to the city
+sleepUntilEye();
