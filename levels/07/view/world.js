@@ -10,8 +10,9 @@ import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
-// Computers only. ?grass=today shows the floor without its plants.
-const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+// ?grass=today keeps the original scrub.
+const field = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+const grass = PHONE && !field?.PHONE_GRASS ? null : field;
 if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
@@ -126,6 +127,7 @@ export function makeWorld(scene, sky) {
     for (const {g, offset} of ridges) g.position.x = amount * offset;
   };
   const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) {
+    if (PHONE && grass && o.fine) grass.clearScrub(list);
     if (!list.length) continue;
     const g = many(name, list, o.lod || 0, {shadow: o.shadow, solid: o.solid});
     if (CLIFFS.includes(name)) {
