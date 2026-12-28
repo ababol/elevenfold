@@ -21,7 +21,7 @@ for (const dir of process.argv.slice(2)) try {
   t(['E takes the gear that lies there first, and does not leave with the same press', g.do('state') === 'play' && g.do('run.gear[SLOTS[1]]') === 0, g.do('state')]);
   g.do('if (mate.free !== null && !LEVEL.guest) { mate.x = LEVEL.mateAt?.() ?? gate.foot - MATE.before; mate.from = null; }'); /* the quick presses have called them already */
   g.do('S(0.1); bags = []; S(TUNE.leave + 0.1, "KeyE")'); t(['holding E leaves', g.do('state') === 'ending', g.do('state')]);
-  if (g.do('mate.free !== null && !LEVEL.guest')) { const far = g.do('Math.round(p.x - mate.x)'), waits = g.do('(() => { let i = 0; while (ending === 0 && i < 9 / STEP) { step(STEP); i++; } return i * STEP; })()'); t(['the musician comes and stands beside her', g.do('Math.abs(p.x - JOIN.beside - mate.x) < 3 && Math.abs(mate.y - wayUp(mate.x)) < 2') && waits < JOIN_LATE, `${far} px in ${waits.toFixed(1)} s`]); }
+  if (g.do('mate.free !== null && !LEVEL.guest')) { const far = g.do('Math.round(p.x - mate.x)'), waits = g.do('(() => { let i = 0; while (ending === 0 && i < 9 / STEP) { step(STEP); i++; } return i * STEP; })()'); t(['the musician comes and goes through the light first', g.do('mate.through && Math.abs(gate.x - mate.x) < 3') && waits < JOIN_LATE, `${far} px in ${waits.toFixed(1)} s`]); }
   if (g.do('!!LEVEL.guest')) t(['the musician is aboard', g.do('mate.aboard < 60')]);
   g.do('for (let i = 0; i < 90 / STEP && state === "ending"; i++) step(STEP)'); t(['and the level is won', /won|paradise/.test(g.do('state')), g.do('state')]);
 } catch (e) { ok(dir, 'runs', false, e.stack.slice(0, 500)); }
