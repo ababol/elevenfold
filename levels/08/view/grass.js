@@ -1,9 +1,10 @@
 // Bubble Trench. Fixed roots, shared light and the track grid from the meadow.
 import * as T from 'three';
-import {shared} from './mat.js';
+import {shared, PHONE} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
+export const PHONE_GRASS = true;
 const look = {
   height:[1,.97,1], density:[1,.96,1],
   tint:['#e6fff6','#dffbff','#caffff'], shade:[.41,.4,.42],
@@ -20,6 +21,7 @@ const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
   atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
+  if(PHONE)atlas=phoneAtlas(atlas.image);
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -376,6 +378,7 @@ function holdfasts(material,harvest,moon){
 
 export function plant(W,scene,height,treeZ,xs,zs,sea){
   const groundAt=sand(height,xs,zs);
+  if(PHONE)return plantPhone(W,scene,groundAt,sea);
   const vents=LEVEL.springs.filter(g=>margin(g.x/20)>-4);
   const u={garden:{value:atlas},harvest:{value:0},tints:{value:look.tint.map(c=>new T.Color(c))},
     shades:{value:new T.Vector3(...look.shade)},breeze:{value:new T.Vector4(...look.wind)},
@@ -758,3 +761,266 @@ function scatter(scene,u){
     update(){mesh.visible=until>shared.uTime.value;}
   };
 }
+
+// PHONE: begin
+// Average colour with coverage, then bleed one texel for the linear filter.
+// Canvas works premultiplied and gives straight colour back on readout.
+function phoneAtlas(image){
+  const c=document.createElement('canvas');
+  c.width=c.height=1024;
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.setTransform(1,0,0,-1,0,1024);
+  ctx.drawImage(image,0,0,1024,1024);
+  ctx.resetTransform();
+  ctx.globalCompositeOperation='copy';
+  const levels=[];
+  for(let n=1024;n>=1;n/=2){
+    if(n<1024)ctx.drawImage(c,0,0,n*2,n*2,0,0,n,n);
+    const data=new Uint8Array(ctx.getImageData(0,0,n,n).data.buffer);
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3])continue;
+      let j=i;
+      if(data[i+7])j+=4;
+      else if(data[i-1])j-=4;
+      else if(data[i+n*4+3])j+=n*4;
+      else if(data[i-n*4+3])j-=n*4;
+      else continue;
+      data[i]=data[j]; data[i+1]=data[j+1]; data[i+2]=data[j+2];
+    }
+    levels.push({data,width:n,height:n});
+  }
+  const t=new T.DataTexture(levels[0].data,1024,1024);
+  t.mipmaps=levels;
+  t.magFilter=T.LinearFilter;
+  t.minFilter=T.LinearMipmapLinearFilter;
+  t.needsUpdate=true;
+  return t;
+}
+
+export const replaces = x => margin(x)>=0;
+
+function phoneRoots(place,groundAt,add){
+  const [a,b]=crossing[place],l=look;
+  const vents=LEVEL.springs.map(g=>g.x/20).filter(x=>x>a-6&&x<b+6);
+  let seed=place*100000;
+  function room(x,z,k){
+    const edge=margin(x)+.72*Math.sin(z*1.65+x*.36)+1.2*(k-.5);
+    const space=Math.min(Math.abs(x-MERCHANT.x/20)-1.96,Math.abs(x-CAMP/20)-4.95,
+      Math.abs(x-CHESTS[0].x/20)-.62,Math.abs(x-LINES[1]/20)-1.6,Math.abs(x-LINES[3]/20)-1.8);
+    const gap=smooth(-.12-.72*smooth(.46,2.1,Math.abs(z)),2.37,space+.38*Math.sin(z*3)+Math.max(0,-z-1.6)*1.8);
+    const vent=Math.min(...vents.map(s=>Math.abs(x-s)));
+    const bowl=smooth(1.20,2.22,vent+.69*Math.max(0,-z-.43)+.13*Math.sin(5*z+x));
+    return Math.min(smooth(-.18,3.2,edge),gap,lerp(bowl,.62+.38*bowl,smooth(1.06,2.28,z)));
+  }
+  function fan(x,z,h,k,w,tile){
+    add([x,z,h,k,w,tile,groundAt(x,z)-.065]);
+  }
+  // Stagger the tall crowns across the dunes. Short fans grow at their feet.
+  function bed(lo,hi,step){
+    for(let at=a-.6;at<b+.6;at+=step/l.density[place]){
+      const n=++seed,k=rnd(n,3),x=at+step*rnd(n,1),z=lerp(lo,hi,rnd(n,2));
+      const keep=room(x,z,k);
+      if(keep<.1||rnd(n,4)>Math.sqrt(keep))continue;
+      const patch=fieldNoise(x/l.drift*1.55,z*l.ribbon/l.drift*1.55,33);
+      const bloom=rnd(n,5)<l.flowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
+      const kind=bloom?(z< -2.35&&rnd(n,7)<l.accents?3:2):rnd(n,8)<l.heads?1:0;
+      const tile=bloom?(kind===3?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
+      const dune=fieldNoise(x*.35+.24*Math.cos(z),z*.49,79);
+      const lush=fieldNoise(x*.51,z*.61,48);
+      const rise=lerp(1.02,l.depth[0],smooth(.54,2.54,-z));
+      const scale=lerp(1,.46+.66*smooth(.28,.8,dune),smooth(1.38,4,-z));
+      const h=rise*scale*l.size[kind]*l.height[place]*(.59+.47*lush+.34*rnd(n,13))*(.06+.94*keep);
+      const w=l.width[kind]*(.94+.25*rnd(n,12))*(.7+.3*keep);
+      // Let the sand show between groups, especially at the camp.
+      const channel=smooth(.19,.62,fieldNoise(x*.48,z*.24,91));
+      if(rnd(n,22)>.75+.25*channel)continue;
+      const tall=Math.min(h,4.28+1.45*k)*(.73+.32*channel)*(.72+.28*keep);
+      if(tall<.48)continue;
+      fan(x,z,tall,k,Math.min(w,.4+.79*tall),tile);
+      if(z< -2.83||tall<1.17)continue;
+      fan(x+(k-.5)*.49,z+.24,.68+.64*k,rnd(n,34),.76+.26*k,n%2?8:3);
+    }
+  }
+  bed(-6.48,-3.3,1.14);
+  bed(-3.64,-1.62,.76);
+  bed(-1.97,-.57,.61);
+  // Runners reach towards the water in loose fingers with sand channels between.
+  for(let at=a;at<b;at+=.59){
+    const n=++seed,x=at+.44*rnd(n,1),k=rnd(n,3);
+    const lush=fieldNoise(x*.51,1.03,48);
+    const reach=lerp(.18,2.08,smooth(.24,.74,lush+.48*(k-.5)));
+    const slope=(rnd(n,4)-.5)*.89;
+    for(let z=-.94+.5*rnd(n,2);z<reach;z+=.47+.28*rnd(seed,14)){
+      const i=++seed,t=rnd(i,3),px=x+slope*z+.43*(t-.5);
+      const keep=room(px,z,t);
+      if(keep<.41||rnd(i,6)>keep*.66)continue;
+      const h=(.93+.48*rnd(i,7)+.17*lush)*(1.-.54*smooth(-.87,1.63,z))*(.69+.31*keep);
+      fan(px,z,h,t,.4+.39*h,[8,3,11,6][i%4]);
+    }
+  }
+}
+
+function plantPhone(W,scene,groundAt,sea){
+  const sheet=bladeSheet({scene,uniforms:shared,faces:[0,.9,.42],
+    lit:new T.MeshStandardMaterial({roughness:1,envMapIntensity:.35}),
+    head:`uniform float uTime,uNight; ${sea}`,
+    body:'held=1.;at=vec3(spot.x,.68*spot.z,spot.y);hue=seaLight(at,uTime,uNight);'});
+  // A second view of the same instant must see the same caustics.
+  const paint=sheet.paint;
+  let previous=null,time=-1,at=Infinity;
+  sheet.paint=(renderer,camera)=>{
+    if(previous===camera&&time===shared.uTime.value&&at===shared.uCam.value&&shared.uWind.value)return;
+    previous=camera; time=shared.uTime.value; at=shared.uCam.value;
+    paint(renderer,camera);
+  };
+  const harvest={value:0},feet=new Float32Array(16);
+  const vary='varying vec2 tex; varying vec3 light_,sky,glow;';
+  const m=new T.ShaderMaterial({
+    uniforms:{...shared,...sheet.uniforms,harvest,feet:{value:feet},garden:{value:atlas},
+      tints:{value:look.tint.map(c=>new T.Color(c))},shades:{value:new T.Vector3(...look.shade)}},
+    userData:{blades:true},blending:T.NoBlending,
+    vertexShader:`
+      ${vary} ${sheet.vertex}
+      attribute vec4 spot,card;
+      uniform float uTime,uWind,uNight,harvest;
+      uniform vec3 uPlayer,uSunCol,uSunDir,tints[3],shades;
+      uniform vec4 uShaft,uTrenchMood,feet[4];
+      void main(){
+        float x=spot.x,z=spot.y,h=spot.z,k=spot.w,y=position.y;
+        float wild=smoothstep(-.45,.64,x-harvest-k*.5);
+        if(wild<.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float phase=(x+.46*z)*${2*Math.PI/look.wind[2]}-uTime*${look.wind[1]*.36}+.78*sin(z*.56+x*.135-uTime*.145);
+        float wave=sin(phase+.82*y)*(1.-.79*smoothstep(1.,11.,-z))*(.45+.55*smoothstep(.35,1.22,h));
+        float lean=(k-.5)*.26+wave*uWind*${look.wind[0]*2.08};
+        // Part the short runners and leave a darker hollow behind the traveller.
+        vec2 d=spot.xy-uPlayer.xz;
+        float ray=d.x+(x-cameraPosition.x)*d.y/max(4.,cameraPosition.z-z);
+        float space=(1.-smoothstep(.17,1.04,uPlayer.y))*(1.-smoothstep(.61,1.78,abs(ray+.19*lean)));
+        // Leave sand behind low figures without a moving trail texture.
+        float road=x+(x-cameraPosition.x)*z/max(4.,cameraPosition.z-z);
+        vec4 gap=min(abs(feet[0]-road)+feet[2],abs(feet[1]-road)+feet[3]);
+        vec2 pair=min(gap.xy,gap.zw);
+        float other=1.-smoothstep(.72,2.13,min(pair.x,pair.y));
+        float near=max(space,other);
+        float fold=near*(1.-smoothstep(1.16,3.47,abs(z)));
+        float joint=y*(.35+.65*y);
+        float bend=lean*(1.-.72*fold)+.54*min(space,fold)*clamp(1.75*d.x,-1.,1.);
+        float runner=smoothstep(-1.,.04,z);
+        float rise=h*wild*(1.-(.64-.52*runner)*fold)*(1.-.27*bend*bend);
+        float sink=smoothstep(.22,.96,fold)*smoothstep(-2.66,-.83,z)*(1.-smoothstep(.46,1.35,z));
+        vec3 p=vec3(x+position.x*card.x*(1.-.31*fold),card.z+(y-sink)*rise,z);
+        // The middle turns before the tips as the tide reverses.
+        float roll=.42+.85*sin(phase)+.56*(k-.5)+.19*sin(x*.93+z);
+        float curl=sin(6.6*y+roll)-sin(roll);
+        p.x+=joint*bend*(min(h,1.35)+.89*max(0.,h-1.35));
+        p.x+=(.117*curl*min(h,4.7)*(.58+.52*y)*(.89+.22*k)+joint*.13*h*sin(phase-.93*y))*(1.-.83*fold);
+        // Put the tips behind feet and loot along the sightline. Keep roots in the sand.
+        if(z> -1.6){
+          float push=min((z+1.6)/max(4.,cameraPosition.z-z),max(0.,p.y-.04)/max(.8,cameraPosition.y-p.y));
+          p+=(p-cameraPosition)*push*.86;
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        tex=(vec2(mod(card.y,4.),3.-floor(card.y*.25))+.5+vec2(position.x*sign(k-.5),y-.5)*.953125)*.25;
+        int place=x<59.?0:x<120.?1:2;
+        vec3 sun=bladeOf().rgb;
+        float pool=.5+.5*sin(.96*x+sin(z*1.6)+z*.74);
+        light_=mix(sun,sun.ggg,.26)*tints[place]*(.83+.28*k+.10*wave)*mix(vec3(.82,.72,1.02),vec3(.97,1.04,.82),pool);
+        float shaft=uShaft.w*(1.-smoothstep(.8,6.2,abs(x-uShaft.y-y*h*uShaft.x)));
+        light_*=mix(vec3(.84,.86,1.07),vec3(1.24,.87,.94),shaft);
+        light_*=mix(1.,.61,smoothstep(3.8,10.,-z))*mix(shades[place],1.15,y);
+        light_+=uSunCol*${look.rim*.78}*y*y*(.72+.28*wave)*(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
+        light_*=1.-.51*space;
+        light_*=mix(vec3(1.,.86,.96),vec3(1.,.98,1.),card.w);
+        light_*=.74+.38*card.w;
+        light_*=1.+.21*y*runner;
+        // The simplified sky still sends the red moon through the trench light.
+        float red=smoothstep(0.,.86,uTrenchMood.y);
+        float day=1.-smoothstep(.04,.64,uNight);
+        light_*=mix(vec3(1.),vec3(1.09,.98,.85),day);
+        light_*=mix(vec3(1.),vec3(1.,.61,.64),red);
+        float moon=uNight*(1.-.32*space);
+        light_*=1.-.64*uNight;
+        sky=mix(vec3(.08,.92,1.26),vec3(.42,.51,.63),red)*moon*(.24+.61*y);
+        glow=vec3(.022,.005,.002)*day+vec3(.009,.0,.0)*red;
+        float drift=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
+        vec3 hue=mix(vec3(.045,.86,.92),vec3(.54,.24,1.),smoothstep(.37,.95,sin(x*.97-z*.75+k)));
+        glow+=hue*moon*(1.-space)*(.08+.27*smoothstep(.24,.83,drift)*k)*(1.-.92*red)*smoothstep(.44,.9,y);
+      }`,
+    fragmentShader:`
+      ${vary}
+      uniform sampler2D garden;
+      void main(){
+        vec4 ink=texture2D(garden,tex,.42);
+        if(ink.a<.37)discard;
+        float grey=dot(ink.rgb,vec3(.27,.58,.15));
+        vec3 c=mix(ink.rgb,vec3(grey),.145)*light_;
+        c+=vec3(.006,.011,.028)+sky*(.017+.32*grey)+glow*smoothstep(.028,.24,grey);
+        gl_FragColor=vec4(c,1.);
+      }`
+  });
+  const rows=[];
+  for(let i=0;i<crossing.length;i++)phoneRoots(i,groundAt,row=>rows.push(row));
+  rows.sort((a,b)=>Math.floor(a[0])-Math.floor(b[0])||b[1]-a[1]);
+  // Spend the extra joints only on ribbons long enough to show the turn.
+  function bunches(short,widths){
+    const roots=[],spots=[],cards=[],points=[],indices=[],cuts=[];
+    for(const [x,z,h,k,w,tile,foot] of rows){
+      if((h<1.35)!==short)continue;
+      while(cuts.length<=x)cuts.push(indices.length);
+      spots.push(x,z,h,k);
+      const light=smooth(.16,.78,fieldNoise(x*.67,z*.57,143));
+      for(let j=0;j<widths.length;j++){
+        const i=points.length/3;
+        for(const side of [-1,1]){
+          points.push(side*widths[j],j/(widths.length-1),0);
+          roots.push(x,z,h,k);
+          cards.push(w,tile,foot,light);
+        }
+        if(j+1<widths.length)indices.push(i,i+1,i+2,i+2,i+1,i+3);
+      }
+    }
+    cuts.push(indices.length);
+    const g=new T.BufferGeometry();
+    g.setIndex(indices);
+    g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    g.setAttribute('card',new T.Float32BufferAttribute(cards,4));
+    g.setAttribute('spot',new T.Float32BufferAttribute(roots,4));
+    g.userData.corners=widths.length*2;
+    g.instanceCount=spots.length/4;
+    const mesh=new T.Mesh(g,m);
+    mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false;
+    mesh.layers.set(1);
+    mesh.renderOrder=short?2:3;
+    mesh.userData.span3=[-6.5,2.1];
+    sheet.part(mesh,spots);
+    scene.add(mesh);
+    const at=x=>cuts[Math.max(0,Math.min(cuts.length-1,Math.floor(x)))];
+    return (x,near)=>{
+      const start=at(Math.max(x-near-4,harvest.value-1)),end=at(x+near+5);
+      mesh.visible=state!=='title'&&end>start;
+      g.setDrawRange(start,Math.max(0,end-start));
+    };
+  }
+  const front=bunches(true,[.15,.22,.35,.41,.43,.41]);
+  const back=bunches(false,[.14,.18,.23,.29,.34,.38,.42,.45,.44,.42,.41]);
+  W.graze=(x,near=99)=>{front(x,near);back(x,near);};
+  W.tracks=(dt,actors)=>{
+    const edge=shared.uTownR.value;
+    const wall=town.walls.find(w=>w.x===edge*20);
+    const start=wall?.line?LINES[wall.line-1]/20:edge;
+    harvest.value=start+(edge-start)*Math.min(1,(wall?.age??99)/1.55);
+    if(margin(shared.uCam.value)<-26||shared.uCam.value+26<harvest.value)return;
+    // A few positions suffice. Release the leaves gradually as a creature jumps.
+    feet.fill(0);
+    let count=0;
+    for(const [who,a] of actors){
+      if(!a.root.visible||!(MOBS[who.kind]||who.kind==='knight'||who.kind==='kip'))continue;
+      const {x,y}=a.root.position;
+      if(y>1.3||Math.abs(x-shared.uCam.value)>21||margin(x)<-2)continue;
+      feet[count]=x;
+      feet[8+count++]=2.2*smooth(.08,1.3,y);
+      if(count===8)break;
+    }
+  };
+}
+// PHONE: end

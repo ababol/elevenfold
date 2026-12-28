@@ -10,8 +10,9 @@ import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {AREA_GLSL, FINE as palette, LOOK, weigh} from './areas.js';
 
-// Computers only. ?grass=today shows the floor without its plants.
-const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+// Keep the old floor available without loading the painting.
+let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+if (PHONE && !grass?.PHONE_GRASS) grass = null;
 if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
@@ -98,7 +99,10 @@ export function makeWorld(scene, sky) {
   W.hall = own.hall; scene.add(W.hall.group); W.hall.group.userData.rear3 = true; /* the great vault stands wholly behind the road: core/view/backdrop.js */ shared.uMoss.value.set(C.overgrow);
 
   /* ---------- planting ---------- */
-  const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length) continue; const g = many(name, list, o.lod || 0, {shadow: o.shadow, solid: o.solid}); if (o.layer) g.traverse(m => m.layers.set(o.layer)); scene.add(g); chunks.push({g, x: cx, r: o.r || 90, wild: !!o.wild, fine: !!o.fine}); } }, put = (o, name, e) => (o[name] ||= []).push(e);
+  const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length) continue; const g = many(name, list, o.lod || 0, {shadow: o.shadow, solid: o.solid}); if (o.layer) g.traverse(m => m.layers.set(o.layer)); scene.add(g); chunks.push({g, x: cx, r: o.r || 90, wild: !!o.wild, fine: !!o.fine}); } }, put = (o, name, e) => {
+    if (PHONE && grass?.replaced(name, e.x)) return;
+    (o[name] ||= []).push(e);
+  };
   const barkMat = solid({tag: 'cedar', patch: s => { s.uniforms.uTime = shared.uTime; s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{vec2 q=vWP.xz-vWP.y*vec2(1.1,.38);float b=sin(q.x*.8+sin(q.y*1.6))+sin(q.y*1.1+q.x*.45)+.5*sin(q.y*3.1+sin(q.x*4.));outgoingLight*=mix(vec3(.60,.66,.84),vec3(1.16,1.10,1.02),smoothstep(-.5,.7,b));}\n#include <opaque_fragment>'); }}), hasW = /varying vec3 vWP/;
   // The fight with the Root Hydra moves the trees (view/lung.js): they bow towards it, and those that stand where the lung closes sink away
   const SW = W.sway = {bow: {value: 0}, bowX: {value: 0}, sink: {value: 0}, mid: {value: 0}}; { const first = barkMat.onBeforeCompile; barkMat.onBeforeCompile = (s, r) => { first.call(barkMat, s, r);
@@ -325,6 +329,7 @@ export function makeWorld(scene, sky) {
       const weight = smooth(.52, 1, light) * (1-palette.arena({x}));
       const night = smooth(1,2,light), blood = weight*red;
       W.goldLight.value = weight;
+      if (W.fernBlood) W.fernBlood.value = blood;
       const blue = weight-blood;
       // Use the same dusk and night sky and distance layers in the phone cache.
       // Keep direct lighting and the red moon under the shared renderer.

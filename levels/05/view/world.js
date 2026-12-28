@@ -11,8 +11,9 @@ import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {LOOK, weigh} from './areas.js';
 
-// Computers only. ?grass=today shows the floor without its plants.
-const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+// ?grass=today keeps the old floor and skips the picture.
+let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+if (PHONE && !grass?.PHONE_GRASS) grass = null;
 if (grass) await grass.loadGrass();
 
 const rgb = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -110,7 +111,9 @@ export function makeWorld(scene, sky) {
     if (bedOn) for (let i = 0; i < 3; i++) put(floor, 'bed', {x: cx + 4 + i * 8, z: 0.4, y: LOW, turn: 0});
     // pearls in open shells, in small groups: in front of the road and behind it
     for (let i = 0; i < 3; i++) { if (R(i, 2) < 0.25) continue; const x0 = cx + (i + R(i, 3)) * 8, back_ = R(i, 4) < 0.6, z0 = back_ ? -3.4 - R(i, 5) * 3.5 : 2.5; for (let j = 0; j < 1 + Math.floor(R(i, 6) * 3); j++) { const x = x0 + (j - 0.5) * 1.3 + R(i * 7 + j, 7) * 0.5, z = z0 + (R(i * 7 + j, 8) - 0.5) * (back_ ? 1.4 : 0.4); put(near, R(i * 5 + j, 9) < 0.5 ? 'oyster-a' : 'oyster-b', on(x, z, {s: (back_ ? 0.8 : 0.5) * (0.6 + R(i * 9 + j, 10) * 0.6), turn: (R(i * 3 + j, 11) - 0.5) * 1.3})); } }
-    for (let i = 0; i < 2 + deep * 5; i++) { const x = cx + R(i, 12) * 24, z = -5 - R(i, 13) * 8; put(near, 'kelp', on(x, z, {s: 0.8 + R(i, 14) * 0.8, turn: R(i, 15) * 6.28})); }
+    for (let i = 0; i < 2 + deep * 5; i++) { const x = cx + R(i, 12) * 24, z = -5 - R(i, 13) * 8;
+      if (PHONE && grass?.replacesKelp(x)) continue;
+      put(near, 'kelp', on(x, z, {s: 0.8 + R(i, 14) * 0.8, turn: R(i, 15) * 6.28})); }
     if (deep > 0.4) for (let i = 0; i < 4; i++) { const x = cx + (i + R(i, 16)) * 6, z = -8.6 - R(i, 17) * 5; put(back, TREES[R(i, 18) < 0.65 ? 0 : 1], on(x, z, {s: 1.15 + R(i, 19) * 0.6, turn: R(i, 20) * 6.28, sink: 0.1})); }
     if (R(1, 21) < 0.5 && nest < 0.5) { const x = cx + R(1, 22) * 24; put(near, 'marker', on(x, -3.2, {turn: R(1, 23) - 0.5, s: 1.1, sink: 0.2})); }
     // black stacks in the water behind, in two rows with gaps for the moon

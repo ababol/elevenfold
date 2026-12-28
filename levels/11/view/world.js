@@ -9,8 +9,9 @@ import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 
-// Computers only. ?grass=today shows the floor without its plants.
-const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+// Keep the old floor available without fetching the painting.
+let grass = new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+if (PHONE && !grass?.PHONE_GRASS) grass = null;
 if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
@@ -176,6 +177,7 @@ export function makeWorld(scene, sky) {
     const back = {}, low = {}, bank = {}, dry = {}, stars = {}, group = (o, n, x0, z0, wx, wz, s, k, name = 'sedge') => { for (let i = 0; i < n; i++) { const a = rnd(i, k) * 6.28, r = Math.sqrt(rnd(i, k + 1)), x = x0 + Math.cos(a) * r * wx, z = z0 + Math.sin(a) * r * wz; put(o, name, {x, z, y: groundAt(x, z) - 0.02, s: s * (0.7 + rnd(i, k + 2) * 0.7), tall: 1.15 + rnd(i, k + 4) * 0.8, turn: rnd(i, k + 3) * 6.28}); } };
     for (let i = 0; i < 2; i++) group(back, 70, cx + (i + rnd(i, cx + 60)) * 6, -3.7 - rnd(i, cx + 61) * 2.6, 1.7, 1.0, 1.3, cx * 11 + i * 19); for (let i = 0; i < 2; i++) group(low, 34, cx + (i + rnd(i, cx + 54)) * 6, 11 + rnd(i, cx + 55) * 0.5, 2.2, 0.5, 1.2, cx * 5 + i * 13); for (let i = 0; i < 2; i++) group(bank, 50, cx + rnd(i, cx + 56) * 12, 13.2 + rnd(i, cx + 57) * 3, 3.2, 1.2, 1.6, cx * 7 + i * 11);
     group(dry, 14, cx + 6, 0.4, 7, 1.7, 1, cx * 3, 'litter'); group(dry, 8, cx + 6, -2.9, 7, 0.8, 1.1, cx * 3 + 1, 'litter'); for (const o of dry.litter) { o.y += 0.03; o.tall = 1; } group(stars, 5, cx + rnd(cx, 63) * 12, -4.4, 2.4, 1.6, 1, cx * 13, 'plant-a'); group(stars, 5, cx + rnd(cx, 64) * 12, -4.8, 2.2, 1.5, 1, cx * 17, 'plant-b');
+    if (PHONE && grass) grass.clearRide(W, scene, many, grassMat, cx + 6, back, stars);
     plant(back, cx + 6, {r: 36, wild: true, fine: true, solid: grassMat}); plant(low, cx + 6, {r: 32, fine: true, solid: grassMat, layer: 1}); plant(bank, cx + 6, {r: 38, solid: grassMat, layer: 1}); plant(dry, cx + 6, {r: 30, fine: true, layer: 1}); plant(stars, cx + 6, {r: 30, fine: true, wild: true, solid: grassMat, layer: 1});
   }
   /* ---------- the canal of wine: stone banks, copper leaves on it. All of it on layer 1: the mirror leaves it out ---------- */
