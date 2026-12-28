@@ -49,7 +49,7 @@ TUNE.boss = {
 
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 13, key: 'sky', hall: true, name: 'The Sleeping Hills', boss: 'Zeus',
-  elite: {name: 'The Golden Fleece', model: true, like: 'brass', hw: 34, h: 66}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it if its file doesn't come
+  elite: {name: 'Brontes', model: true, like: 'brass', hw: 42, h: 78}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   dry: true, // nobody fishes in dew
   way: 'Step onto his open hand', wake: 'Wake Zeus with the Eye', leaving: ['Zeus lifts you up in his hand', 'The next floor is waiting'],

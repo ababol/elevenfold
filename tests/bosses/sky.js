@@ -1,29 +1,36 @@
-// How the test player fights Zeus: it keeps out of the red places, raises a hill where the fight asks for one, and shoots his bare sun. god: it can't die. slow: seconds before it sees what he does. hand: seconds between two key presses.
-function fight(from, god, slow = 0, hand = 0.2) {
-  devJump(from); if (!awake()) { boss.lit = 1; wakeBoss(); } p.x = boss.x - 300; p.hp = K.maxHp; const hurtBy = {}, log = []; let t = 0, taken = 0, react = 0, lastMode = '', shotAt = -9, n = 0, jumped = -9; stats.time = 0;
-  const key = (c, on) => { if (!on) held.delete(c); else if (!held.has(c)) { press(c); held.add(c); } }, shoot = keys => { const k = keys.split('+'); shotAt = t; if (k.length === 1) return shootAt(k[0]); shootAt(k[0]); held.add(k[0]); shootAt(k[1]); held.delete(k[0]); };
-  const jump = () => { if (!p.ground) return; jumped = t; press('KeyW'); held.add('KeyW'); };
-  for (; t < 300 && state === 'play' && !gate; t += STEP) {
-    const b = boss, T = TUNE.boss; if (god) p.hp = K.maxHp; for (const w of town.walls) w.hp = w.max; if (b.mode !== lastMode) { react = slow; lastMode = b.mode; log.push([+t.toFixed(1), b.phase, b.mode]); } react -= STEP;
-    if (n++ % 6 === 0 && react <= 0) {
-      for (const k of ['ArrowUp', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'KeyW']) held.delete(k); const e = sunAt(), open = bare(), high = e.y < p.y - 60;
-      const wave = waves.find(w => Math.abs(w.x - p.x) < 62 && Math.sign(p.x - w.x) === w.d && !(w.crackle && p.y < GROUND_Y - 30)), ball = b.ball && !b.ball.back && b.ball.x - p.x < 72 && b.ball.x > p.x - 10; if (wave || ball) jump(); if (t - jumped < 0.45) held.add('KeyW'); if (ball && !p.ground && p.vy > -60 && p.jumps > 0) { press('KeyW'); held.add('KeyW'); jumped = t; }
-      const zones = [...dangers().filter(d => !d.run), ...bolts.filter(q => q.on > 0).map(q => ({a: q.x - 26, b: q.x + 26}))], zone = zones.find(d => p.x > d.a - 16 && p.x < d.b + 16);
-      const foe = mobs.filter(m => Math.abs(m.x - p.x) < 130).sort((u, v) => Math.abs(u.x - p.x) - Math.abs(v.x - p.x))[0], lost = arrows.find(a => a.mode === 'stuck' && Math.abs(a.x - p.x) < 260), hill = swells.find(s => s.mode !== 'sink' && Math.abs(s.x - p.x) < 140);
-      let x = b.phase === 1 ? b.x - ZEUS.rest - 52 : b.phase === 2 ? b.x - 310 : b.x - 190; if (b.phase === 3 && open && hill) x = hill.x; else if (b.mode === 'wipe' || b.mode === 'dazed') x = b.x - 170; else if (p.arrows < 3 && lost && !open) x = lost.x;
-      if (zone) x = [zone.a - 22, zone.b + 22].filter(q => q < b.x - ZEUS.stop && !zones.some(d => q > d.a - 12 && q < d.b + 12)).sort((u, v) => Math.abs(u - p.x) - Math.abs(v - p.x))[0] ?? zone.a - 22; x = Math.min(x, b.x - ZEUS.stop - 4);
-      key('KeyD', x - p.x > 7); key('KeyA', x - p.x < -7);
-      if (t - shotAt > hand && p.arrows) {
-        const dx = e.x - p.x, dy = p.y - 20 - e.y;
-        if (open && Math.abs(dy) < SUN_R[1][b.phase - 1] - 3) shoot('ArrowRight'); else if (open && Math.abs(dx - dy) < 30) shoot('ArrowRight+ArrowUp'); else if (open && b.phase > 1 && p.ground && dy > 24 && dy < 110 && dx < 232) jump();
-        else if (b.mode === 'rest' && !swells.some(s => s.mode !== 'sink' && Math.abs(s.x - b.hand.x) < 60) && Math.abs(b.hand.x - p.x - 40) < 30) jump();
-        else if (b.ball && !b.ball.back && b.ball.x - p.x < 250 && b.ball.x - p.x > 100 && !hill) jump();
-        else if (b.mode === 'wipe' && b.phase === 3 && !hill && b.t > 2 && p.x > b.x - 205) jump();
-        else if (foe && p.arrows > 3 && !open && t - shotAt > 0.45) shoot(foe.x > p.x ? 'ArrowRight' : 'ArrowLeft');
-      }
+// She steps out of the red, runs up the arm from outside, climbs the curls one by one, and runs out of the red hand.
+function fight(from, god, slow = 0) {
+  devJump(from); if (!awake()) { boss.lit = 1; wakeBoss(); }
+  p.x = boss.x - 300; p.hp = K.maxHp;
+  const hurtBy = {}, log = [];
+  let t = 0, taken = 0, react = 0, mode = '', jump = -1, fired = -1, flee = 0, goal = 0;
+  for (; t < 180 && state === 'play' && !gate; t += STEP) {
+    const b = boss, m = b.mode, up = GROUND_Y - p.y;
+    if (god) p.hp = K.maxHp;
+    for (const w of town.walls) w.hp = w.max;
+    if (m !== mode) { mode = m; if (m !== 'wipe') react = slow + 0.17; log.push([+t.toFixed(1), b.phase, m]); flee = p.x < b.spot && b.spot > b.x - 60 || b.spot > b.x + 60 ? -1 : 1; }
+    react -= STEP;
+    if (slow && react > 0) { held.delete('KeyA'); held.delete('KeyD'); } // she stands still while she thinks
+    if (react <= 0) {
+      const d = kingSide(); let x = d * 470, climb = false;
+      if (m === 'sway' || m === 'wipe') { // over the hand
+        const [from, to] = wipeWay(), way = b.face * (p.x - b.x) - from, down = b.phase === 3 && up < HAIR.high - 10, at = (m === 'sway' ? b.t : -kingAge(b)) + way / (to - from) * TUNE.boss.wipe;
+        x = b.phase === 1 ? clamp(Math.abs(p.x - b.x), 150, 300) * Math.sign(p.x - b.x) : b.phase === 2 || down ? p.x - b.x : 0; if (at < 0.24 && at > -0.05 && p.ground && (b.low || up - b.level > -20) && t - jump > 0.4) { press('KeyW'); jump = t; }
+      } else if (b.phase === 1) { if (m === 'stuck') { x = b.face * (up > 20 || b.face * (p.x - b.x) > Math.abs(b.spot - b.x) + 20 ? 84 : 400); } }
+      else if (b.phase === 2) {
+        const on = p.on?.boss ? p.on.rung : -1, hot = i => kingRed(b, i) > 0 || kingShock(b, i) >= 0 && kingShock(b, i) < 0.4 || kingFurl(b, i) > 0.5, next = on + 1;
+        if (m === 'shake' || m === 'roar') x = -190; else if (on === 3) { x = hot(3) ? -60 : 40; climb = false; } else if (on < 0 && up > 20) { x = goal; climb = p.vy > 40; } else { x = CURLS[Math.min(3, next)][0]; climb = !hot(next); if (on >= 0 && hot(on)) { const free = [on + 1, on - 1].find(i => i >= 0 && i < 4 && !hot(i)) ?? -1; x = free < on ? CURLS[on][0] + (on % 2 ? 90 : -90) : CURLS[free][0]; climb = free > on; }} goal = x;
+      } else { if (!p.on?.boss && up < 150) { x = (p.x < b.x ? -1 : 1) * SHOULDERS.x; climb = p.ground || p.vy > 40; if (p.jumps < 1 && goal && Math.abs(goal) < 100) x = goal; } else if (up < 150) { x = (p.x < b.x ? -1 : 1) * 80; climb = true; }  else x = m === 'feel' || m === 'slap' ? b.spot - b.x + (b.spot > b.x + 30 ? -1 : b.spot < b.x - 30 ? 1 : flee) * 84 : 0; if (m === 'feel' && b.t < 0.27 && Math.abs(p.x - b.spot) < slapRadius(b) + 6 && p.ground && t - jump > 0.4) { press('KeyW'); jump = t; } }
+      const dx = b.x + x - p.x;
+      held.delete('KeyA'); held.delete('KeyD');
+      if (Math.abs(dx) > 8) held.add(dx > 0 ? 'KeyD' : 'KeyA');
+      if (climb && (p.ground || p.vy > 40 && t - jump > 0.4 && t - jump < 1) && Math.abs(dx) < 90 && t - jump > 0.4) { press('KeyW'); jump = t; }
+      if (t - jump < 0.4) held.add('KeyW'); else held.delete('KeyW');
+      const sun = kingSun(b); if (sunOpen(b) && p.ground && up > SHOT[b.phase - 1] && t - fired > 0.45) { shootAt(b.x + sun.x > p.x ? 'ArrowRight' : 'ArrowLeft'); fired = t; }
     }
-    if (p.hp < 2 && god) p.hp = K.maxHp; byItself(); const hp = p.hp; step(STEP); if (p.hp < hp) { taken += hp - p.hp; const why = b.mode + (bolts.some(q => q.on > 0 && Math.abs(q.x - p.x) < 40) ? '/bolt' : waves.some(w => Math.abs(w.x - p.x) < 40) ? '/wave' : ''); hurtBy[why] = (hurtBy[why] || 0) + 1; }
+    byItself(); const hp = p.hp; step(STEP);
+    if (p.hp < hp) { taken += hp - p.hp; hurtBy[m] = (hurtBy[m] || 0) + 1; }
   }
   held.clear(); return {t: +t.toFixed(1), gate: !!gate, state, taken, hp: p.hp, hurtBy, log};
 }
-FIGHTS = [['all parts, as a player with hearts', slow => fight('boss1', false, slow)], ['all parts, can not die', slow => fight('boss1', true, slow)], ['part 2 on', slow => fight('boss2', true, slow)], ['part 3', slow => fight('boss3', true, slow)]];
+FIGHTS = [['all parts', slow => fight('boss1', false, slow)], ['all parts, unlimited hearts', slow => fight('boss1', true, slow)], ['part 2 on', slow => fight('boss2', true, slow)], ['part 3', slow => fight('boss3', true, slow)]];
