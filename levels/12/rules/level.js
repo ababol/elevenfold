@@ -43,7 +43,7 @@ Object.defineProperty(TUNE, 'gravity', {get: () => other?.round ? 720 : 900}); /
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 12, hall: true, close: 50 /* the low platforms float 66 above the road */, id: 'orbit', name: 'Night Meridian', boss: 'The Long Comet',
   elite: {name: 'The Eclipse Warden', model: true, like: 'beetle', hw: 20, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [2, 3, 4], // for each form of the dragon
+  hits: [3, 4, 5], // for each form of the dragon. One more in each part than before (Arnaud, 2026-12-28, every boss)
   dry: true, wet: [0, 7000], // wet: hares and deer stay on the bridge, there is no meadow behind it
   wallHalf: 17, // wallHalf: the tops of these walls are 1.7 m wide
   wake: 'Wake the Long Comet with the Eye', way: () => gate.open ? 'Climb the stairs to the top' : 'The dragon becomes the way up',

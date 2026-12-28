@@ -1,8 +1,8 @@
 // The griffin's second part, the Tower of Books. Picked by Arnaud on 2026-12-28 from four films, because the old second part was "too similar to phase 1".
 // It sits on a stack of giant books and beats more books down on the red spots. Every arrow knocks one book out from under it. With the last one it falls on its backside: the fall is the hit. Its beak is never the target here, and arrows spring off its body.
-// Round 1: three books. Round 2: four, and more of them fall. Round 3: first the whole stack hops at you once. LEVEL.hits[1] falls end the part.
+// Round 1: three books. Round 2: four, and more of them fall. From round 3 on: first the whole stack hops at you once. LEVEL.hits[1] falls end the part.
 // Every strike is one single hit with its own warning, and nothing runs along the road after it (Arnaud, 2026-12-28: "wave when grifin impale is super haard to dodge").
-// The view (view/tower.js) reads: boss.mode ('s-...'), boss.t (seconds left), boss.long (how long this mode lasts), boss.round (0, 1, 2), boss.x, boss.y (its feet), boss.face,
+// The view (view/tower.js) reads: boss.mode ('s-...'), boss.t (seconds left), boss.long (how long this mode lasts), boss.round (0, 1, 2, 3), boss.x, boss.y (its feet), boss.face,
 //   boss.books (how many are still under it), boss.goal (how many there were), boss.gone2 ([{x, y, d, t}] the ones knocked out), boss.drops ([{x, t, long}] books on their way down), boss.jolt, boss.lift.
 const BOOKS = {high: 32, half: 46, holds: ['s-sit', 's-beatWarn', 's-stack', 's-hopWarn']}; // px: how high one book is, half the width of the stack. holds: while it sits on them, an arrow can knock one out
 const onTower = (b = boss) => b.phase === 2 && b.mode.startsWith('s-');

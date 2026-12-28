@@ -40,7 +40,7 @@ Object.assign(TUNE, {riftHp: [2, 2]});
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 5, hall: true, id: 'tide', name: 'Pearl Lowlands', boss: 'the Net Kraken',
   elite: {name: 'The Pearl Admiral', model: true, like: 'turtle', hw: 20, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [2, 2, 2],
+  hits: [3, 3, 3], // one more in each part than before (Arnaud, 2026-12-28, every boss)
   dry: true, // nobody fishes: the sea is where the monsters come from
   way: 'Walk up to the pearl gate', wake: 'Wake the Net Kraken with the Eye', leaving: ['The pearl gate is open', 'The next floor is waiting'],
   how: () => boss.phase === 2 ? 'Jump over its rush. Shoot the eye when it comes out of the water' : boss.phase === 3 ? 'Climb the pillar on your arrows and shoot the eye' : 'Shoot arrows into the arm it plants, climb up and shoot the eye',

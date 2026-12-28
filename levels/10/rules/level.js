@@ -46,7 +46,7 @@ TUNE.boss = {
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 10, hall: true, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
   elite: {name: 'The Bookend Lion', model: true, like: 'press', hw: 33, h: 66}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [4, 3, 5], // the last part: two hits each time the beak comes through the silk, so it shows up at least three times
+  hits: [5, 4, 6], // one more in each part than before (Arnaud, 2026-12-28, every boss). The last part: two hits each time the beak comes through the silk, so it shows up at least three times
   way: 'Step into the open book', wake: 'Wake the griffin with the Eye', leaving: ['The book is open', 'The next floor is waiting'],
   how: () => boss.phase === 3 ? 'Get out of the red. When its beak breaks through the silk, shoot it' : boss.phase === 2 ? 'Shoot the books out from under it, one arrow each, until it falls' : 'Cut a hole in both pages. When it bows its head, shoot its open beak through them',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it

@@ -5,7 +5,7 @@
 const OTHER = {fold: 0.64, slow: 0.2, girth: 810, from: ARENA, far: 24300, curl: 2.4}; // far: the planet lies this far out on the road (30 times round it), so the town and its people stay where they are; slow: how slowly she hangs in the air while the world folds. girth: once round the planet, three star bowls of 270
 const FORM = {change: [0, 0, 4.5, 4.8], cold: 4.6, heart: 31, stare: 2.7, breath: 2.3, chase: 285, rear: 0.7, duck: 0.45, jaw: 34, nape: 34};
 const blink = to => { other.blink = {t: 0, to}; }; // the same fold, but it opens on the round road ('planet') or back on the bridge ('home')
-// Hits for each form (LEVEL.hits): They were 4, 4 and 6 (Arnaud, 2026-12-24, 23:42 UTC: "every boss should have 1/3 less life its too hard")
+// Hits for each form: LEVEL.hits in rules/level.js
 const freshWorld = () => { other = {noon: 0, to: null, t: 0, hold: false, curl: 0, round: false, dark: 0, moved: other?.moved || 0, /* counted on: the camera follows its changes */ told: {}, blink: null, globe: false, far: 0}; }; freshWorld();
 GROUND.w = 1e6;
 // Stairs of light and what waits on them.
