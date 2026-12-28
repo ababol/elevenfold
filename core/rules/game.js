@@ -150,7 +150,7 @@ function spots() {
       else if (next) add(at, `Raise the town hall to unlock ${next.walls}`, 0, null, {reach: Math.min(26, room), last: 20, lock: 'hall'});
     }
     const n = town.walls.length;
-    if (n < LINES.length && LINES[n] < (nextRift()?.x ?? 1e9)) work('line' + n, LINES[n], 'Extend your wall to here', TUNE.extend[n], 9, () => extendTown(n), {reach: 34});
+    if (n < LINES.length && LINES[n] < (nextRift()?.x ?? 1e9)) work('line' + n, LINES[n], 'Extend your wall to here', TUNE.extend[n], 9, () => extendTown(n), {reach: 60, last: 10});
     for (const x of towerSpots()) work('tower' + x, x, `Build a ${STAGES[0].tower}`, TUNE.tower, 7, () => { town.towers.push({x, age: 0, stage: 0}); posts(); sfx.build(); burst(x, 270, ['#ffd766', '#fff'], 20); }, {reach: 24, first: 4});
     for (const x of farmPlots()) work('farm' + x, x, 'Build a farm', TUNE.farm, 7, () => { farms.push({x, age: 0, grow: 0, purse: 0}); sfx.build(); burst(x, 280, ['#ffd766', '#7ccb4a', '#fff'], 20); }, {reach: 40});
     for (const t of town.towers) {
@@ -170,8 +170,8 @@ function spots() {
   }
   if (town.build <= 0) { waySpots(add, work); siegeSpots(add); } folkSpots(add, work); merchantSpots(add); orbSpot(add); bandSpots(add);
   if (p.hp < K.maxHp) add(PRIEST.x, 'The priest heals 1 heart', TUNE.heal, () => { p.hp++; p.healed = now; sfx.dawn(); burst(p.x, p.y - 22, ['#fff6d0', '#ffd766', '#ff9a8f'], 22, 90); }, {reach: 40});
-  // The place of the ballista house before it stands there: what to do first, the level of the base, then the wall around it.
-  const siege = workshop(); if (!shops().includes(siege)) add(siege.x, 'The siege workshop comes here', 0, null, {reach: 44, last: 30, lock: town.stage < siege.level ? 'hall' : 'wall'});
+  // The place of the ballista house before it stands there: raise the base first. Only once a wall stands around it: out in the wild nobody knows what the sign means (Arnaud, 2026-12-28: "make sure its hidden while wall has not be extended").
+  const siege = workshop(); if (inTown(siege.x) && !shops().includes(siege)) add(siege.x, 'The siege workshop comes here', 0, null, {reach: 44, last: 30, lock: 'hall'});
   return list;
 }
 // Only one thing at a time. The one you have stays yours until another one is clearly closer, so it never flickers between two (Arnaud, 2026-12-25).
@@ -182,7 +182,7 @@ function spot() {
   let best = null, score = 1e9;
   for (const s of spots()) {
     // What you can do goes before what is missing.
-    const d = Math.abs(p.x - s.x), y = s.y ?? standAt(s.x); if (d > (s.reach || 28) || Math.abs(p.y - y) > 30) continue;
+    const d = Math.abs(p.x - s.x), y = s.y ?? standAt(s.x); if (d > (s.reach || 28) || Math.abs(p.y - y) > (LEVEL.lifted || 30)) continue; // lifted: a level that raises the ground under her says how high
     const v = d - (s.first || 0) + (s.last || 0) + (s.act ? 0 : 60) - (s.act && chosen !== null && s.x === chosen ? KEEP : 0); if (v < score) { score = v; best = s; }
   }
   chosen = best?.act ? best.x : null; return best;
@@ -190,9 +190,11 @@ function spot() {
 // Hold E (Arnaud, 2026-12-23: "long press should dezoom and show the fortress"): the eye steps back to where you get what is missing here, for as long as you hold. Where nothing is missing it shows the main house, the next thing to raise.
 // The world stands still meanwhile. hold: the key is down but not yet for long enough. guide: the eye is on its way, there, or coming back.
 let hold = null, guide = null, tapped = -9; // tapped: when E was let go too early, the sign then shows how it is done
+// Where you get what is missing, and what it costs.
+const wanted = what => { const n = town.walls.length; return {hall: [20, STAGES[town.stage + 1]?.cost], wall: [LINES[n], TUNE.extend[n]], builder: [HUT.x, TUNE.builder], folk: [camp.x, TUNE.invite], bow: [SHOPS[0].x, TROOPS.kip.cost], eye: [orb.x, EYE.cost]}[what] || []; };
 function lead(what) {
   if (what === 'mate') { const far = Math.abs(p.x - mate.x); guide = {what, x: (p.x + mate.x) / 2, far: false, t: 0, go: 0.6, stay: 1.3, wide: far / 2 + 150, least: 1.15}; sfx.pick(); return; } // the way out waits for the musician: both of them in one picture
-  const n = town.walls.length, [x, cost] = {hall: [20, STAGES[town.stage + 1]?.cost], wall: [LINES[n], TUNE.extend[n]], builder: [HUT.x, TUNE.builder], folk: [camp.x, TUNE.invite], bow: [SHOPS[0].x, TROOPS.kip.cost], eye: [orb.x, EYE.cost]}[what] || []; if (x === undefined) return sfx.empty();
+  const [x, cost] = wanted(what); if (x === undefined) return sfx.empty();
   const d = Math.abs(x - p.x), far = d > 800; guide = {what, x, cost, far, t: 0, go: far ? 0.32 : clamp(d / 800, 0.55, 0.9), stay: far ? 2 : 1.3, wide: what === 'hall' ? clamp(edge(1) + 60, 440, 640) : 330}; sfx.pick(); // wide: how much you see to each side of it. least: how far the eye steps back at the least, where it stands far back already
 }
 function stepHold(dt) {
