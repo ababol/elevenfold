@@ -12,13 +12,14 @@ Cheeks 239 px, crown 307 px. Targets 26 px radius. Thunder after 2.1 s, every 0.
 Slap warning 2.35 s, radii 43/63 px. Phone assistance extends warnings.
 Game files are levels/sky/rules/zeus.js, view/zeus*.js, view/danger.js and boss-sounds.js. The king GLBs are unchanged.
 Also core/elf/boss-hints.js for the three new hints, tests/bosses/sky*.js and only the sky entry in tests/casual.js.
+The palm opens around the moving wrist. The chest settles with the neck. Rules and wreath unchanged in round two.
 Fresh build 439 files, 60 level files. Body after dropping the unused sun faces has 24,990 / 10,412 / 3,379 triangles.
-Automated runs took 59.4 s with manual aim and 60.4 s with auto-aim, zero hearts lost. Casual passed 12/12. Co-op matched. All 104 programs prepared.
+Six moving locks add 10,080 / 5,520 / 3,264 triangles. The round cheek and beard puffs add up to 8,448 / 5,760 / 1,974.
+Automated runs took 59.4 s with manual aim and 60.4 s with auto-aim, zero hearts lost. Casual passed 12/12. Co-op matched. All 106 programs prepared.
 Saves matched in all three parts and ending. Walked to +520.625 px in each part. Holding E on the palm won the level.
-Mac median frame times were 5.5 / 6.6 ms before changes and 6.0 / 7.3 ms during them. Worst 10.5 ms. No matched baseline or physical iPhone test.
+Mac median frame times were 7.0 / 6.0 ms before changes and 6.1 / 6.2 ms during them. Worst 11.3 ms. No matched baseline or physical iPhone test.
 Weak spots include longer gaps between shots through changes, a short fight for experts and angular fingers at low detail.
-The curls can overlap, and a slice of the scenery shows at the far left in some frames.
+The lowest curls can overlap as they sway. A slice of scenery shows at the far left in some frames.
 Existing sounds reused. A straining grunt, two pitched brass bell breaks and a soft double head slap would help.
 Reviewed all seven film sheets. Scripts in code/ include the 25 s cut. The workshop records MP4s and 1600 × 900 stills.
 Take stills from part1 at 5.23 s, part2 at 3.67 s and part3 at 6.90 s.
-First round. Tested on ab87f03 (Blue Distance, foam): boss.js 59.4 s, simple=1 60.4 s, casual 12/12, coop same, late 104 programs, none new. A second round on the hanging beard and on lying down follows over it.

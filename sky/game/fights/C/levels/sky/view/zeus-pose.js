@@ -65,7 +65,7 @@ function arm(rig,side,sign) {
     wrist.x+=x; wrist.y+=y; wrist.z+=z;
     if(!left && s.offer){
       wrist.lerp(base.set(s.wristX,s.palmY-.86,-.15),s.offer);
-      palm.scale.multiplyScalar(1-smooth(.43,.88,s.offer));
+      palm.scale.multiplyScalar(1-smooth(.25,.78,s.offer));
     }
     palm.position.copy(wrist);
     apply(palm); apply(back);
@@ -128,11 +128,14 @@ export function animate(rig) {
     s.palmY=fallen?HAND.high*S+rise+2.28*smooth(6.89,5.25,age):0;
     const look=(clamp01(.5+(p.x-b.x)/480)*2-1)*(1-s.offer);
     const x=.43*look+.66*sway+.52*b.face*strike+1.14*b.face*s.grasp;
-    trunk.position.set(x,10.75+1.83*sit+.42*stand-9.52*(1-awake)+bend+.8*rise-3.1*s.offer,-7.41);
+    // Settle the neck and rib cage together, rolling the near shoulder into the pillow.
+    const headY=10.85+1.46*sit+.36*stand-7.12*(1-awake)+bend+.95*rise+1.53*s.offer;
+    const chestY=10.75+1.83*sit+.42*stand-9.52*(1-awake)+bend+.8*rise;
+    trunk.position.set(x,lerp(chestY,headY-1.82,s.offer),-7.41);
     trunk.rotation.set(.01-.091*laugh,.16*look+.41*s.grasp*b.face,.09*look-.12*b.face*strike+.18*b.face*(fist-strike)+.1*pull+.13*sway,'YXZ');
     trunk.scale.set(.99+.09*stand,.93+.07*stand,1);
     apply(trunk);
-    head.position.set(x+.39*look+1.36*(1-awake),10.85+1.46*sit+.36*stand-7.12*(1-awake)+bend+.95*rise+1.53*s.offer,-5.51);
+    head.position.set(x+.39*look+1.36*(1-awake),headY,-5.51);
     head.scale.setScalar(1.19+.12*(1-awake));
     const lean=.17*look-.38*(1-awake)+.19*(strike-fist*.54)*b.face;
     head.rotation.set(.17-.39*laugh-.27*draw+.47*stoop-.31*shock-.34*seek-.32*slap,

@@ -1,8 +1,9 @@
 // Thunder stones cut as sapphires, set in folded gold.
 import * as T from 'three';
+import {fleece} from './zeus-cloud.js';
 import {X,Y,S,smooth,lerp} from './kit.js';
 export function treasure(root){
-  const weave=locks();
+  const weave=locks(root);
   const spin=new T.Object3D(), tint=new T.Color();
   const cut=new T.OctahedronGeometry(1), gems=new T.InstancedMesh(cut,new T.ShaderMaterial({
     vertexShader:`varying vec3 N,C;void main(){N=mat3(instanceMatrix)*normal;C=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
@@ -142,64 +143,113 @@ export function treasure(root){
 }
 
 const {sin,cos}=Math;
-// The centres follow a cubic. Each lock rolls back into itself at the tip.
-function locks(){
-  const v=new T.Vector3();
-  function point(a,b,c,d,k){
-    const l=1-k;
-    return a*l*l*l+3*b*k*l*l+3*c*k*k*l+d*k*k*k;
-  }
+// Sweep a soft, scalloped section down each wave, then roll the last turn towards us.
+function locks(root){
+  const v=new T.Vector3(), data=new T.Matrix4();
+  const tips=[-4.18,-3.23,-1.47,.72,2.52,4.27];
+  const steps=[2,1,0,0,1,1], lift=[0,-.26,0,.76,.02,1.57];
+  const meshes=[new T.PlaneGeometry(1,1,14,60),new T.PlaneGeometry(1,1,10,46),new T.PlaneGeometry(1,1,8,34)];
+  const flash={value:0};
+  const hair=new T.InstancedMesh(meshes[0],new T.ShaderMaterial({
+    uniforms:{wool:{value:fleece()},flash},
+    vertexShader:`
+    varying vec3 normalHair;
+    varying vec4 comb;
+    varying vec2 glow;
+    void main(){
+      vec4 start=instanceMatrix[0], tip=instanceMatrix[1], wave=instanceMatrix[2];
+      float side=start.w, grow=tip.w, seed=wave.x;
+      float f=min(1.,uv.y*2.), roll=max(0.,uv.y*2.-1.);
+      float phi=6.283185*uv.x, a=6.283185*f;
+      float lengthY=start.y-tip.y;
+      float sway=wave.y*sin(a*.5)+.62*sin(a);
+      float slope=1.57*wave.y*cos(.5*a)+3.9*cos(a);
+      vec3 p=mix(start.xyz,tip.xyz,f);
+      p.x+=grow*(sway+side*.96*f);
+      vec2 tangent=vec2(tip.x-start.x+grow*(slope+side*.96),-lengthY);
+      float cap=clamp(1.-7.*f,0.,1.);
+      float radius=(1.61-.43*f-.58*f*f)*sqrt(1.-cap*cap);
+      float line=f*lengthY;
+      if(roll>0.){
+        float turn=9.425*roll;
+        float r=.96-.89*roll;
+        vec2 spoke=vec2(side*cos(turn),-sin(turn));
+        p.xy=tip.xy+grow*r*spoke;
+        p.z+=.77*roll;
+        tangent=vec2(-side*sin(turn),-cos(turn))-.094*spoke/max(.1,r);
+        radius=(.6-.42*roll)*(1.-smoothstep(.93,1.,roll));
+        line+=5.1*roll;
+      }
+      tangent=normalize(tangent+vec2(0.,-.001));
+      vec2 right=vec2(-tangent.y,tangent.x);
+      float billow=4.1*line+.76*sin(3.*phi+seed)+seed;
+      float swell=.117*cos(billow)+.06*sin(phi*4.+line);
+      vec3 n=vec3(right*cos(phi),sin(phi));
+      p+=n*vec3(1.,1.,.72)*grow*radius*(1.+swell);
+      normalHair=n+vec3(tangent,0.)*(.32*sin(billow)+.11-2.2*cap);
+      comb=vec4(cos(phi),line,seed,roll);
+      glow=vec2(smoothstep(.22,2.24,abs(p.x)),smoothstep(f-.21,f+.06,wave.z)*wave.w);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`,
+    fragmentShader:`
+    varying vec3 normalHair;
+    varying vec4 comb;
+    varying vec2 glow;
+    uniform sampler2D wool;
+    uniform float flash;
+    void main(){
+      vec4 a=texture2D(wool,comb.xy*vec2(.39,.24)+comb.z);
+      vec3 n=normalize(normalHair);
+      float l=dot(n,normalize(vec3(-.69,.84,.57)));
+      float d=.48*l+.31*a.a+.235*a.z+.245*(a.g-a.r);
+      float light=smoothstep(-.22,1.03,d);
+      vec3 c=mix(vec3(.21,.265,.44),vec3(1.,.921,.84),light);
+      float stripe=comb.x+.074*sin(1.43*comb.y+comb.z);
+      float groove=abs(fract(stripe*1.94+.5)-.5);
+      c*=1.-.19*(1.-smoothstep(.014,.099,groove))*(1.-comb.w);
+      c*=mix(vec3(.48,.58,.78),vec3(1.),glow.x);
+      c=mix(c,c*vec3(.31,.52,1.16)+vec3(.035,.089,.49),glow.y*mix(.24,1.,glow.x));
+      gl_FragColor=vec4(c+flash*vec3(.115,.21,.45)*light,1.);
+    }`
+  }),6);
+  hair.frustumCulled=false;
+  root.add(hair);
   return (b,s,t,cloud,lod)=>{
     const m=b.mode, age=kingAge(b);
     const grow=m==='fallen'?smooth(3.75,1.22,age):m==='roar'&&b.phase===2?smooth(.94,2.9,age):+(b.phase>1);
+    const puff=cloud.puff;
+    hair.count=grow>.01?6:0;
+    hair.geometry=meshes[lod];
+    flash.value=s.light;
     if(grow>0){
       const shake=m==='gulp'?smooth(.06,1,age):m==='laugh'?smooth(1.7,.3,age):0;
-      for(let j=0;j<3;j++){
-        const l=b.phase>1?b.ledges[j]:null, side=j%2?1:-1;
-        const x=l?X(l.x-b.x+l.w/2):side*1.57, y=l?Y(l.y):2.7+j*2.9;
-        const edge=x+side*(l?l.w*.021:3.3);
-        const tip=lerp(s.lip.y-1.52,y-.83-1.57*s.stoop,grow), z=-1.52+j*.23;
-        const charge=m==='gulp'?.72*age/b.long:m==='laugh'?.72+age*.72:-1;
-        const spent=m==='laugh'?smooth(1.71,.68,age):1;
-        for(let i=0;i<2;i++){
-          const d=i?-side:side;
-          v.set(d*(.49+j*.48),-1.42,2.1).applyMatrix4(s.face);
-          v.y=Math.min(s.lip.y-1.69,v.y-1.12);
-          const u=lerp(v.x,i?x-.9*side:edge,grow);
-          const sway=sin(1.42*t-j*.6)*.52;
-          const ax=v.x+d*(.94+shake)+sway,ay=v.y-1.37;
-          const cx=u-d*(1.9+.38*sin(t+j)),cy=tip-1.97;
-          const count=9-j*2-lod;
-          for(let a=0;a<=count;a++){
-            const f=a/count, angle=f*13+j*3+.73*sin(t*1.77-f*3);
-            const px=point(v.x,ax,cx,u,f)+.31*cos(angle);
-            const py=Math.min(s.lip.y-1.71,point(v.y,ay,cy,tip,f)+.22*sin(angle));
-            const dark=i?.47:.79, hot=i?0:smooth(f-.21,f+.06,charge)*spent;
-            const size=(3.46-.31*f+.18*sin(angle))*grow;
-            const r=dark*(1-.62*hot),g=dark+.055-.38*hot,blue=.27+.75*dark+.27*hot;
-            const depth=z-.58+.49*f-.28*i;
-            cloud.put(px,py,depth,size,size*1.08,.24*sin(angle),r,g,blue);
-            if(a>0&&a<count&&lod===0)cloud.put(px-.37*d,py-.23,depth+.02,size*.68,size*.69,.28*d,r*.79,g*.87,blue);
-            if(a%2===0&&lod<2)cloud.put(px+.64*d,py-.22,z-.41+.43*f,size*.67,size*.62,angle,r*.95,g,blue);
-          }
-          const hot=i?0:smooth(.79,1,charge)*spent;
-          for(let a=0;a<5;a++){
-            const angle=a*1.18-.68, w=grow*(2.88-a*.24);
-            cloud.put(u+d*(.81*cos(angle)-.28),tip-.26+.51*sin(angle),z+a*.073,w,w*.81,angle*d,
-              (i?.56:.88)-.43*hot,(i?.65:.94)-.37*hot,1.08+.21*hot);
-          }
-        }
+      const charge=m==='gulp'?.72*age/b.long:m==='laugh'?.72+age*.72:-1;
+      const spent=m==='laugh'?smooth(1.71,.68,age):1;
+      for(let i=0;i<6;i++){
+        const side=i<3?-1:1, j=steps[i];
+        const l=b.ledges[j], sway=l?X(l.x-b.x+l.w/2)-(j===1?1.55:-1.55):0;
+        const y=l?Y(l.y):2.7+j*2.9;
+        const depth=i===2?-2.07:i===0||i===5?-2.62:-2.36;
+        v.set((i-2.5)*1.24,-1.28,2.09).applyMatrix4(s.face);
+        const start=Math.min(s.lip.y-.38,v.y+.26);
+        const end=lerp(start,y-1.11+lift[i]-1.57*s.stoop,grow);
+        const u=lerp(v.x,tips[i]+sway,grow);
+        const wave=.41*sin(1.42*t-i*.29)+.31*side*shake;
+        data.set(v.x,u,i*.68,0, start,end,wave,0, -3.32,depth,charge,0, side,grow,spent,1);
+        hair.setMatrixAt(i,data);
+        // Fleece in the hollows keeps the belt hidden behind the moving locks.
+        puff((v.x+u)*.5,(start+end)*.5,-3.88,1.86*grow,(start-end)*.55+.83*grow,0,.21,0,i*.73);
+        if(i>0&&i<5)puff(v.x,start-.87,-2.61,1.17*grow,.87*grow,.23*side,
+          .5+.5*side*(i-2.5)/1.5,smooth(-.21,.06,charge)*spent*.58,i*.37);
       }
-      // A cup of darker fleece underneath the moustache.
-      cloud.put(0,7.44-3*s.stoop,-.91,3.98*grow,2.18*grow,0,.38,.48,.72);
-      for(let d=-1;d<=1;d+=2)cloud.put(1.21*d,7.82-3*s.stoop,-.82,2.46*grow,1.37*grow,.58*d,.67,.78,1);
+      hair.instanceMatrix.needsUpdate=true;
       const high=s.stand*(m==='fallen'?smooth(2.8,.1,age):1);
       if(high>0){
         for(let d=-1;d<=1;d+=2){
           const l=b.ledges[d<0?3:4];
           const h=(l?Y(l.y):11.95)-4.2*s.stoop;
-          cloud.put(d*4.29,h-.9,-1.34,5.27*high,2.94*high,.14*d);
-          cloud.put(d*4.89,h-.62,-1.13,2.75*high,2.08*high,-.19*d);
+          puff(d*4.13,h-.9,-2.24,1.79*high,1.01*high,.14*d,1,0,.49);
+          puff(d*5.12,h-.8,-2.15,1.01*high,.81*high,-.19*d,1,0,.84);
         }
         for(let i=-3;i<=3;i++){
           const top=kingTop(b)*S-4.2*s.stoop;

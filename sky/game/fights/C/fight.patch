@@ -482,15 +482,16 @@ index 6c484da..99c46bd 100644
  }
 diff --git a/levels/sky/view/zeus-climb.js b/levels/sky/view/zeus-climb.js
 new file mode 100644
-index 0000000..382e551
+index 0000000..8727e80
 --- /dev/null
 +++ b/levels/sky/view/zeus-climb.js
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,261 @@
 +// Thunder stones cut as sapphires, set in folded gold.
 +import * as T from 'three';
++import {fleece} from './zeus-cloud.js';
 +import {X,Y,S,smooth,lerp} from './kit.js';
 +export function treasure(root){
-+  const weave=locks();
++  const weave=locks(root);
 +  const spin=new T.Object3D(), tint=new T.Color();
 +  const cut=new T.OctahedronGeometry(1), gems=new T.InstancedMesh(cut,new T.ShaderMaterial({
 +    vertexShader:`varying vec3 N,C;void main(){N=mat3(instanceMatrix)*normal;C=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
@@ -630,64 +631,113 @@ index 0000000..382e551
 +}
 +
 +const {sin,cos}=Math;
-+// The centres follow a cubic. Each lock rolls back into itself at the tip.
-+function locks(){
-+  const v=new T.Vector3();
-+  function point(a,b,c,d,k){
-+    const l=1-k;
-+    return a*l*l*l+3*b*k*l*l+3*c*k*k*l+d*k*k*k;
-+  }
++// Sweep a soft, scalloped section down each wave, then roll the last turn towards us.
++function locks(root){
++  const v=new T.Vector3(), data=new T.Matrix4();
++  const tips=[-4.18,-3.23,-1.47,.72,2.52,4.27];
++  const steps=[2,1,0,0,1,1], lift=[0,-.26,0,.76,.02,1.57];
++  const meshes=[new T.PlaneGeometry(1,1,14,60),new T.PlaneGeometry(1,1,10,46),new T.PlaneGeometry(1,1,8,34)];
++  const flash={value:0};
++  const hair=new T.InstancedMesh(meshes[0],new T.ShaderMaterial({
++    uniforms:{wool:{value:fleece()},flash},
++    vertexShader:`
++    varying vec3 normalHair;
++    varying vec4 comb;
++    varying vec2 glow;
++    void main(){
++      vec4 start=instanceMatrix[0], tip=instanceMatrix[1], wave=instanceMatrix[2];
++      float side=start.w, grow=tip.w, seed=wave.x;
++      float f=min(1.,uv.y*2.), roll=max(0.,uv.y*2.-1.);
++      float phi=6.283185*uv.x, a=6.283185*f;
++      float lengthY=start.y-tip.y;
++      float sway=wave.y*sin(a*.5)+.62*sin(a);
++      float slope=1.57*wave.y*cos(.5*a)+3.9*cos(a);
++      vec3 p=mix(start.xyz,tip.xyz,f);
++      p.x+=grow*(sway+side*.96*f);
++      vec2 tangent=vec2(tip.x-start.x+grow*(slope+side*.96),-lengthY);
++      float cap=clamp(1.-7.*f,0.,1.);
++      float radius=(1.61-.43*f-.58*f*f)*sqrt(1.-cap*cap);
++      float line=f*lengthY;
++      if(roll>0.){
++        float turn=9.425*roll;
++        float r=.96-.89*roll;
++        vec2 spoke=vec2(side*cos(turn),-sin(turn));
++        p.xy=tip.xy+grow*r*spoke;
++        p.z+=.77*roll;
++        tangent=vec2(-side*sin(turn),-cos(turn))-.094*spoke/max(.1,r);
++        radius=(.6-.42*roll)*(1.-smoothstep(.93,1.,roll));
++        line+=5.1*roll;
++      }
++      tangent=normalize(tangent+vec2(0.,-.001));
++      vec2 right=vec2(-tangent.y,tangent.x);
++      float billow=4.1*line+.76*sin(3.*phi+seed)+seed;
++      float swell=.117*cos(billow)+.06*sin(phi*4.+line);
++      vec3 n=vec3(right*cos(phi),sin(phi));
++      p+=n*vec3(1.,1.,.72)*grow*radius*(1.+swell);
++      normalHair=n+vec3(tangent,0.)*(.32*sin(billow)+.11-2.2*cap);
++      comb=vec4(cos(phi),line,seed,roll);
++      glow=vec2(smoothstep(.22,2.24,abs(p.x)),smoothstep(f-.21,f+.06,wave.z)*wave.w);
++      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
++    }`,
++    fragmentShader:`
++    varying vec3 normalHair;
++    varying vec4 comb;
++    varying vec2 glow;
++    uniform sampler2D wool;
++    uniform float flash;
++    void main(){
++      vec4 a=texture2D(wool,comb.xy*vec2(.39,.24)+comb.z);
++      vec3 n=normalize(normalHair);
++      float l=dot(n,normalize(vec3(-.69,.84,.57)));
++      float d=.48*l+.31*a.a+.235*a.z+.245*(a.g-a.r);
++      float light=smoothstep(-.22,1.03,d);
++      vec3 c=mix(vec3(.21,.265,.44),vec3(1.,.921,.84),light);
++      float stripe=comb.x+.074*sin(1.43*comb.y+comb.z);
++      float groove=abs(fract(stripe*1.94+.5)-.5);
++      c*=1.-.19*(1.-smoothstep(.014,.099,groove))*(1.-comb.w);
++      c*=mix(vec3(.48,.58,.78),vec3(1.),glow.x);
++      c=mix(c,c*vec3(.31,.52,1.16)+vec3(.035,.089,.49),glow.y*mix(.24,1.,glow.x));
++      gl_FragColor=vec4(c+flash*vec3(.115,.21,.45)*light,1.);
++    }`
++  }),6);
++  hair.frustumCulled=false;
++  root.add(hair);
 +  return (b,s,t,cloud,lod)=>{
 +    const m=b.mode, age=kingAge(b);
 +    const grow=m==='fallen'?smooth(3.75,1.22,age):m==='roar'&&b.phase===2?smooth(.94,2.9,age):+(b.phase>1);
++    const puff=cloud.puff;
++    hair.count=grow>.01?6:0;
++    hair.geometry=meshes[lod];
++    flash.value=s.light;
 +    if(grow>0){
 +      const shake=m==='gulp'?smooth(.06,1,age):m==='laugh'?smooth(1.7,.3,age):0;
-+      for(let j=0;j<3;j++){
-+        const l=b.phase>1?b.ledges[j]:null, side=j%2?1:-1;
-+        const x=l?X(l.x-b.x+l.w/2):side*1.57, y=l?Y(l.y):2.7+j*2.9;
-+        const edge=x+side*(l?l.w*.021:3.3);
-+        const tip=lerp(s.lip.y-1.52,y-.83-1.57*s.stoop,grow), z=-1.52+j*.23;
-+        const charge=m==='gulp'?.72*age/b.long:m==='laugh'?.72+age*.72:-1;
-+        const spent=m==='laugh'?smooth(1.71,.68,age):1;
-+        for(let i=0;i<2;i++){
-+          const d=i?-side:side;
-+          v.set(d*(.49+j*.48),-1.42,2.1).applyMatrix4(s.face);
-+          v.y=Math.min(s.lip.y-1.69,v.y-1.12);
-+          const u=lerp(v.x,i?x-.9*side:edge,grow);
-+          const sway=sin(1.42*t-j*.6)*.52;
-+          const ax=v.x+d*(.94+shake)+sway,ay=v.y-1.37;
-+          const cx=u-d*(1.9+.38*sin(t+j)),cy=tip-1.97;
-+          const count=9-j*2-lod;
-+          for(let a=0;a<=count;a++){
-+            const f=a/count, angle=f*13+j*3+.73*sin(t*1.77-f*3);
-+            const px=point(v.x,ax,cx,u,f)+.31*cos(angle);
-+            const py=Math.min(s.lip.y-1.71,point(v.y,ay,cy,tip,f)+.22*sin(angle));
-+            const dark=i?.47:.79, hot=i?0:smooth(f-.21,f+.06,charge)*spent;
-+            const size=(3.46-.31*f+.18*sin(angle))*grow;
-+            const r=dark*(1-.62*hot),g=dark+.055-.38*hot,blue=.27+.75*dark+.27*hot;
-+            const depth=z-.58+.49*f-.28*i;
-+            cloud.put(px,py,depth,size,size*1.08,.24*sin(angle),r,g,blue);
-+            if(a>0&&a<count&&lod===0)cloud.put(px-.37*d,py-.23,depth+.02,size*.68,size*.69,.28*d,r*.79,g*.87,blue);
-+            if(a%2===0&&lod<2)cloud.put(px+.64*d,py-.22,z-.41+.43*f,size*.67,size*.62,angle,r*.95,g,blue);
-+          }
-+          const hot=i?0:smooth(.79,1,charge)*spent;
-+          for(let a=0;a<5;a++){
-+            const angle=a*1.18-.68, w=grow*(2.88-a*.24);
-+            cloud.put(u+d*(.81*cos(angle)-.28),tip-.26+.51*sin(angle),z+a*.073,w,w*.81,angle*d,
-+              (i?.56:.88)-.43*hot,(i?.65:.94)-.37*hot,1.08+.21*hot);
-+          }
-+        }
++      const charge=m==='gulp'?.72*age/b.long:m==='laugh'?.72+age*.72:-1;
++      const spent=m==='laugh'?smooth(1.71,.68,age):1;
++      for(let i=0;i<6;i++){
++        const side=i<3?-1:1, j=steps[i];
++        const l=b.ledges[j], sway=l?X(l.x-b.x+l.w/2)-(j===1?1.55:-1.55):0;
++        const y=l?Y(l.y):2.7+j*2.9;
++        const depth=i===2?-2.07:i===0||i===5?-2.62:-2.36;
++        v.set((i-2.5)*1.24,-1.28,2.09).applyMatrix4(s.face);
++        const start=Math.min(s.lip.y-.38,v.y+.26);
++        const end=lerp(start,y-1.11+lift[i]-1.57*s.stoop,grow);
++        const u=lerp(v.x,tips[i]+sway,grow);
++        const wave=.41*sin(1.42*t-i*.29)+.31*side*shake;
++        data.set(v.x,u,i*.68,0, start,end,wave,0, -3.32,depth,charge,0, side,grow,spent,1);
++        hair.setMatrixAt(i,data);
++        // Fleece in the hollows keeps the belt hidden behind the moving locks.
++        puff((v.x+u)*.5,(start+end)*.5,-3.88,1.86*grow,(start-end)*.55+.83*grow,0,.21,0,i*.73);
++        if(i>0&&i<5)puff(v.x,start-.87,-2.61,1.17*grow,.87*grow,.23*side,
++          .5+.5*side*(i-2.5)/1.5,smooth(-.21,.06,charge)*spent*.58,i*.37);
 +      }
-+      // A cup of darker fleece underneath the moustache.
-+      cloud.put(0,7.44-3*s.stoop,-.91,3.98*grow,2.18*grow,0,.38,.48,.72);
-+      for(let d=-1;d<=1;d+=2)cloud.put(1.21*d,7.82-3*s.stoop,-.82,2.46*grow,1.37*grow,.58*d,.67,.78,1);
++      hair.instanceMatrix.needsUpdate=true;
 +      const high=s.stand*(m==='fallen'?smooth(2.8,.1,age):1);
 +      if(high>0){
 +        for(let d=-1;d<=1;d+=2){
 +          const l=b.ledges[d<0?3:4];
 +          const h=(l?Y(l.y):11.95)-4.2*s.stoop;
-+          cloud.put(d*4.29,h-.9,-1.34,5.27*high,2.94*high,.14*d);
-+          cloud.put(d*4.89,h-.62,-1.13,2.75*high,2.08*high,-.19*d);
++          puff(d*4.13,h-.9,-2.24,1.79*high,1.01*high,.14*d,1,0,.49);
++          puff(d*5.12,h-.8,-2.15,1.01*high,.81*high,-.19*d,1,0,.84);
 +        }
 +        for(let i=-3;i<=3;i++){
 +          const top=kingTop(b)*S-4.2*s.stoop;
@@ -698,12 +748,74 @@ index 0000000..382e551
 +  };
 +}
 diff --git a/levels/sky/view/zeus-cloud.js b/levels/sky/view/zeus-cloud.js
-index ea04f75..99d6511 100644
+index ea04f75..1c1e79c 100644
 --- a/levels/sky/view/zeus-cloud.js
 +++ b/levels/sky/view/zeus-cloud.js
-@@ -124,9 +124,9 @@ function mantle(root,wool) {
+@@ -3,7 +3,7 @@ import * as T from 'three'
+ // Periodic relief shared by locks, prints and the meadow. One tile holds
+ // fused lobes, their light-facing slope and the occlusion in their hollows.
+ let tile
+-function fleece(){
++export function fleece(){
+  if(tile)return tile
+  const N=512,R=rnd(381),H=new Float32Array(N*N),tex=new Uint8Array(N*N*4)
+  const k=(i,j)=>(i&511)+N*(j&511)
+@@ -123,10 +123,62 @@ function mantle(root,wool) {
+     time.value=t;
    };
  }
++// Shared by the cheeks and the long locks, with light travelling down each lock.
++function billows(root,wool,flash){
++  const stamp=new T.Object3D(), tint=new T.Color();
++  const shapes=[new T.SphereGeometry(1,11,8),new T.SphereGeometry(1,9,7),new T.SphereGeometry(1,7,5)];
++  const hair=new T.InstancedMesh(shapes[0],new T.ShaderMaterial({
++    uniforms:{wool:{value:wool},flash},
++    vertexShader:`
++    varying vec3 n,local,dye;
++    void main(){
++      dye=instanceColor;
++      local=position;
++      mat3 m=mat3(instanceMatrix);
++      n=m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
++      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
++    }`,
++    fragmentShader:`
++    varying vec3 n,local,dye;
++    uniform sampler2D wool;
++    uniform float flash;
++    void main(){
++      vec4 f=texture2D(wool,local.xy*.32+local.z*.08+dye.b);
++      vec3 N=normalize(n);
++      float l=dot(N,normalize(vec3(-.69,.84,.57)));
++      float d=.52*l+.25*f.a+.19*f.z+.17*(f.g-f.r);
++      float light=smoothstep(-.22,1.03,d);
++      vec3 c=mix(vec3(.21,.265,.44),vec3(1.,.921,.84),light);
++      c+=vec3(.22,.12,.065)*pow(1.-abs(N.z),3.)*light;
++      c*=mix(vec3(.52,.63,.82),vec3(1.),dye.r);
++      c=mix(c,c*vec3(.31,.52,1.16)+vec3(.035,.089,.49),dye.g);
++      gl_FragColor=vec4(c+flash*vec3(.115,.21,.45)*light,1.);
++    }`
++  }),64);
++  hair.frustumCulled=false;
++  hair.setColorAt(0,tint);
++  root.add(hair);
++  function puff(x,y,z,r,h,angle,light,heat,seed){
++    stamp.position.set(x,y,z);
++    stamp.scale.set(r,h,r*.78);
++    stamp.rotation.z=angle;
++    stamp.updateMatrix();
++    hair.setMatrixAt(hair.count,stamp.matrix);
++    hair.setColorAt(hair.count++,tint.setRGB(light,heat,seed));
++  }
++  function begin(lod){
++    hair.count=0;
++    hair.geometry=shapes[lod];
++  }
++  function finish(){
++    hair.instanceMatrix.needsUpdate=hair.instanceColor.needsUpdate=true;
++  }
++  return {begin,puff,finish};
++}
  export function banks(root) {
 -  const wool=fleece(), R=rnd(411), geo=new T.PlaneGeometry(), tint=new T.Color(), stamp=new T.Object3D();
 +  const flash={value:0}, wool=fleece(), R=rnd(411), geo=new T.PlaneGeometry(), tint=new T.Color(), stamp=new T.Object3D();
@@ -713,7 +825,7 @@ index ea04f75..99d6511 100644
      vertexShader:`
      varying vec2 p;
      varying vec3 dye;
-@@ -136,6 +136,7 @@ export function banks(root) {
+@@ -136,6 +188,7 @@ export function banks(root) {
      }`,
      fragmentShader:`
      uniform sampler2D tex,wool;
@@ -721,7 +833,7 @@ index ea04f75..99d6511 100644
      varying vec2 p;
      varying vec3 dye;
      void main(){
-@@ -144,13 +145,13 @@ export function banks(root) {
+@@ -144,16 +197,17 @@ export function banks(root) {
        vec2 edge=min(p,1.-p);
        if(m.a<.45 || min(edge.x,edge.y)<.018+.086*(1.-f.a)) discard;
        float l=m.r+.2*(f.g-f.r), light=m.g;
@@ -741,7 +853,11 @@ index ea04f75..99d6511 100644
    mesh.frustumCulled=false;
    mesh.setColorAt(0,tint);
    root.add(mesh);
-@@ -162,7 +163,7 @@ export function banks(root) {
++  const hair=billows(root,wool,flash);
+   const fall=mantle(root,wool), locks=[], v=new T.Vector3(), {sin,cos}=Math;
+   for(const side of [-1,1]) for(let i=0;i<32;i++){
+     const a=R(), x=side*(i<13?2.29+1.19*a:.51+2.01*a);
+@@ -162,7 +216,7 @@ export function banks(root) {
    }
    let n=0;
    function put(x,y,z,w,h,angle=0,r=1,g=1,b=1){
@@ -750,7 +866,7 @@ index ea04f75..99d6511 100644
      stamp.position.set(x,y,z);
      stamp.scale.set(w,h,1);
      stamp.rotation.z=angle;
-@@ -170,24 +171,19 @@ export function banks(root) {
+@@ -170,23 +224,21 @@ export function banks(root) {
      mesh.setMatrixAt(n,stamp.matrix);
      mesh.setColorAt(n++,tint.setRGB(r,g,b));
    }
@@ -759,6 +875,7 @@ index ea04f75..99d6511 100644
 +  function draw(head,t,s,lod) {
 +    const {awake,sit,stand,wind}=s;
 +    flash.value=s.light;
++    hair.begin(lod);
      n=0;
      for(let i=0;i<locks.length;i++){
 +      if(lod===2&&i%3===0)continue;
@@ -767,20 +884,22 @@ index ea04f75..99d6511 100644
        const sweep=cheek ? .39 : .24;
        v.set(q.x+Math.sign(q.x)*sweep*s.laugh,q.y+wag+(cheek ? .09:-.28)*s.laugh,q.z).applyMatrix4(head.matrix);
 -      const w=q.w*head.scale.x*(1-.18*s.laugh);
-+      const w=(i%32>=13&&i%32<25?s.beard:1)*q.w*head.scale.x*(1-.18*s.laugh);
-       put(v.x,v.y,v.z,w,w*q.h,q.a*1.27+head.rotation.z*.69);
-     }
+-      put(v.x,v.y,v.z,w,w*q.h,q.a*1.27+head.rotation.z*.69);
+-    }
 -    // A curl on either side of the amber centre draws back at the opening.
 -    for(let i=-1;i<=1;i+=2){
 -      const cover=s.jewel*(1-open);
 -      put(sun.x+i*(1.13+open),sun.y+.29+.06*sin(t*2+i),-.31+i*.014,2.64*cover,3.04*cover,i*.72,1.05,.95,1.);
 -      put(sun.x+i*(1.58+open),sun.y+.85,-.37+i*.016,2.31*cover,2.37*cover,-i*.38);
 -      put(sun.x+i*.65,sun.y+1.14,-.42+i*.021,2.94*cover,2.61*cover,i*.12);
--    }
++      const w=(i%32>=13&&i%32<25?s.beard:1)*q.w*head.scale.x*(1-.18*s.laugh);
++      const a=q.a*1.27+head.rotation.z*.69;
++      if(i%32<25)hair.puff(v.x,v.y,v.z-.32,w*.43,w*q.h*.39,a,1,0,i*.16);
++      else put(v.x,v.y,v.z,w,w*q.h,a);
+     }
      for(let i=-5;i<=5;i++){
        const x=i*2.7;
-       put(x, -.12+.51*sin(i*43+t*.53),-2.51+.2*cos(i),8.4+1.76*sin(i*32),4.48+1.13*cos(i*46)+(2.4+.98*sin(4*i))*(1-awake));
-@@ -212,16 +208,15 @@ export function banks(root) {
+@@ -212,16 +264,15 @@ export function banks(root) {
        put(sign*(5.2+f*6),(.6+sit*6+stand*4)*(1-f*f),-3.63,5.7*wind*sin(f*3.14),4.13*wind*sin(f*3.14),sign*f);
      }
      if(s.offer>0){
@@ -801,11 +920,22 @@ index ea04f75..99d6511 100644
      for(let i=0;i<5;i++){
        const k=(i*.2+t*.31)%1;
        v.set(-.6-k*3,-1+2*k,3).applyMatrix4(head.matrix);
+@@ -229,8 +280,9 @@ export function banks(root) {
+     }
+   }
+   function finish(){
++    hair.finish();
+     mesh.count=n;
+     mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+   }
+-  return {draw,put,finish,wool};
++  return {draw,put,puff:hair.puff,finish,wool};
+ }
 diff --git a/levels/sky/view/zeus-lift.js b/levels/sky/view/zeus-lift.js
-index 1d9d94f..5642bea 100644
+index 1d9d94f..07cbec2 100644
 --- a/levels/sky/view/zeus-lift.js
 +++ b/levels/sky/view/zeus-lift.js
-@@ -36,25 +36,27 @@ export function lift(root,halo) {
+@@ -36,25 +36,28 @@ export function lift(root,halo) {
    geo.setAttribute('band',new T.Float32BufferAttribute(bands,1));
    geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
    geo.setIndex(indices);geo.computeVertexNormals();
@@ -832,11 +962,12 @@ index 1d9d94f..5642bea 100644
          n=mat3(sleeve)*vec3(n.x*.017,n.yz);
        }else{
          p.y+=level*clamp(p.x/${run.toFixed(2)},0.,1.);
-+        p=mix(sleeve[3].xyz,p,deploy);
++        // The heel follows the cuff even while the fingers are opening.
++        p=sleeve[3].xyz+deploy*(p-vec3(${(edge+.31).toFixed(2)},level-.86,-.15));
          n.x-=n.y*level/${run.toFixed(2)}*step(p.x,${run.toFixed(2)});
        }
        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-@@ -89,18 +91,20 @@ export function lift(root,halo) {
+@@ -89,18 +92,20 @@ export function lift(root,halo) {
    root.add(palm,lamp);
    palm.frustumCulled=false;
    return (b,y,cloud,j)=>{
@@ -862,7 +993,7 @@ index 1d9d94f..5642bea 100644
      cloud.put(x+17.46,.38+.72*y,-.16,6.1,3.8,.12);
      cloud.put(x+16.68,.17+.72*y,.14,4.52,2.12,-.08);
 diff --git a/levels/sky/view/zeus-pose.js b/levels/sky/view/zeus-pose.js
-index 3273eb2..77a91a3 100644
+index 3273eb2..e195c21 100644
 --- a/levels/sky/view/zeus-pose.js
 +++ b/levels/sky/view/zeus-pose.js
 @@ -1,9 +1,9 @@
@@ -933,7 +1064,7 @@ index 3273eb2..77a91a3 100644
      if(!left && s.offer){
        wrist.lerp(base.set(s.wristX,s.palmY-.86,-.15),s.offer);
 -      palm.scale.multiplyScalar(1-s.offer);
-+      palm.scale.multiplyScalar(1-smooth(.43,.88,s.offer));
++      palm.scale.multiplyScalar(1-smooth(.25,.78,s.offer));
      }
      palm.position.copy(wrist);
      apply(palm); apply(back);
@@ -966,7 +1097,7 @@ index 3273eb2..77a91a3 100644
      link(upper,fore,base,elbow,size);
      link(fore,palm,elbow,wrist,size);
    };
-@@ -75,103 +94,88 @@ export function animate(rig) {
+@@ -75,103 +94,91 @@ export function animate(rig) {
    const {j,child,apply,u}=rig, head=j.neck, trunk=j.torso, jaw=child('jaw',head), mouth=child('laugh',head), teeth=child('teeth',head);
    const left=arm(rig,'L',-1), right=arm(rig,'R',1);
    const face=['L','R'].map((side,i)=>({eye:child('eye'+side,head),iris:child('iris'+side,head),lid:child('lid'+side,head),beard:child('beard'+side,head),sign:i?1:-1}));
@@ -1048,7 +1179,10 @@ index 3273eb2..77a91a3 100644
 +    s.palmY=fallen?HAND.high*S+rise+2.28*smooth(6.89,5.25,age):0;
 +    const look=(clamp01(.5+(p.x-b.x)/480)*2-1)*(1-s.offer);
 +    const x=.43*look+.66*sway+.52*b.face*strike+1.14*b.face*s.grasp;
-+    trunk.position.set(x,10.75+1.83*sit+.42*stand-9.52*(1-awake)+bend+.8*rise-3.1*s.offer,-7.41);
++    // Settle the neck and rib cage together, rolling the near shoulder into the pillow.
++    const headY=10.85+1.46*sit+.36*stand-7.12*(1-awake)+bend+.95*rise+1.53*s.offer;
++    const chestY=10.75+1.83*sit+.42*stand-9.52*(1-awake)+bend+.8*rise;
++    trunk.position.set(x,lerp(chestY,headY-1.82,s.offer),-7.41);
 +    trunk.rotation.set(.01-.091*laugh,.16*look+.41*s.grasp*b.face,.09*look-.12*b.face*strike+.18*b.face*(fist-strike)+.1*pull+.13*sway,'YXZ');
 +    trunk.scale.set(.99+.09*stand,.93+.07*stand,1);
      apply(trunk);
@@ -1057,7 +1191,7 @@ index 3273eb2..77a91a3 100644
 -    const lean=-.57*(1-sit)-.21*(sit-stand)-.13*s.spark+.1*s.cock-.12*s.flick-.06;
 -    head.rotation.set(.11+.1*sit+.1*draw-.366*laugh+.064*shake-.22*hit-.2*yawn,-.074-.43*look+.14*laugh+.16*wipe,
 -      lean+.34*s.offer+.06*shake+.18*daze*sin(t*3)+.19*point-.16*roll+.13*wipe,'YXZ');
-+    head.position.set(x+.39*look+1.36*(1-awake),10.85+1.46*sit+.36*stand-7.12*(1-awake)+bend+.95*rise+1.53*s.offer,-5.51);
++    head.position.set(x+.39*look+1.36*(1-awake),headY,-5.51);
 +    head.scale.setScalar(1.19+.12*(1-awake));
 +    const lean=.17*look-.38*(1-awake)+.19*(strike-fist*.54)*b.face;
 +    head.rotation.set(.17-.39*laugh-.27*draw+.47*stoop-.31*shock-.34*seek-.32*slap,

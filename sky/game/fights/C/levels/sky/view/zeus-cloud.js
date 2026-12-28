@@ -3,7 +3,7 @@ import * as T from 'three'
 // Periodic relief shared by locks, prints and the meadow. One tile holds
 // fused lobes, their light-facing slope and the occlusion in their hollows.
 let tile
-function fleece(){
+export function fleece(){
  if(tile)return tile
  const N=512,R=rnd(381),H=new Float32Array(N*N),tex=new Uint8Array(N*N*4)
  const k=(i,j)=>(i&511)+N*(j&511)
@@ -123,6 +123,58 @@ function mantle(root,wool) {
     time.value=t;
   };
 }
+// Shared by the cheeks and the long locks, with light travelling down each lock.
+function billows(root,wool,flash){
+  const stamp=new T.Object3D(), tint=new T.Color();
+  const shapes=[new T.SphereGeometry(1,11,8),new T.SphereGeometry(1,9,7),new T.SphereGeometry(1,7,5)];
+  const hair=new T.InstancedMesh(shapes[0],new T.ShaderMaterial({
+    uniforms:{wool:{value:wool},flash},
+    vertexShader:`
+    varying vec3 n,local,dye;
+    void main(){
+      dye=instanceColor;
+      local=position;
+      mat3 m=mat3(instanceMatrix);
+      n=m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
+      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+    fragmentShader:`
+    varying vec3 n,local,dye;
+    uniform sampler2D wool;
+    uniform float flash;
+    void main(){
+      vec4 f=texture2D(wool,local.xy*.32+local.z*.08+dye.b);
+      vec3 N=normalize(n);
+      float l=dot(N,normalize(vec3(-.69,.84,.57)));
+      float d=.52*l+.25*f.a+.19*f.z+.17*(f.g-f.r);
+      float light=smoothstep(-.22,1.03,d);
+      vec3 c=mix(vec3(.21,.265,.44),vec3(1.,.921,.84),light);
+      c+=vec3(.22,.12,.065)*pow(1.-abs(N.z),3.)*light;
+      c*=mix(vec3(.52,.63,.82),vec3(1.),dye.r);
+      c=mix(c,c*vec3(.31,.52,1.16)+vec3(.035,.089,.49),dye.g);
+      gl_FragColor=vec4(c+flash*vec3(.115,.21,.45)*light,1.);
+    }`
+  }),64);
+  hair.frustumCulled=false;
+  hair.setColorAt(0,tint);
+  root.add(hair);
+  function puff(x,y,z,r,h,angle,light,heat,seed){
+    stamp.position.set(x,y,z);
+    stamp.scale.set(r,h,r*.78);
+    stamp.rotation.z=angle;
+    stamp.updateMatrix();
+    hair.setMatrixAt(hair.count,stamp.matrix);
+    hair.setColorAt(hair.count++,tint.setRGB(light,heat,seed));
+  }
+  function begin(lod){
+    hair.count=0;
+    hair.geometry=shapes[lod];
+  }
+  function finish(){
+    hair.instanceMatrix.needsUpdate=hair.instanceColor.needsUpdate=true;
+  }
+  return {begin,puff,finish};
+}
 export function banks(root) {
   const flash={value:0}, wool=fleece(), R=rnd(411), geo=new T.PlaneGeometry(), tint=new T.Color(), stamp=new T.Object3D();
   const mesh=new T.InstancedMesh(geo,new T.ShaderMaterial({
@@ -155,6 +207,7 @@ export function banks(root) {
   mesh.frustumCulled=false;
   mesh.setColorAt(0,tint);
   root.add(mesh);
+  const hair=billows(root,wool,flash);
   const fall=mantle(root,wool), locks=[], v=new T.Vector3(), {sin,cos}=Math;
   for(const side of [-1,1]) for(let i=0;i<32;i++){
     const a=R(), x=side*(i<13?2.29+1.19*a:.51+2.01*a);
@@ -174,6 +227,7 @@ export function banks(root) {
   function draw(head,t,s,lod) {
     const {awake,sit,stand,wind}=s;
     flash.value=s.light;
+    hair.begin(lod);
     n=0;
     for(let i=0;i<locks.length;i++){
       if(lod===2&&i%3===0)continue;
@@ -182,7 +236,9 @@ export function banks(root) {
       const sweep=cheek ? .39 : .24;
       v.set(q.x+Math.sign(q.x)*sweep*s.laugh,q.y+wag+(cheek ? .09:-.28)*s.laugh,q.z).applyMatrix4(head.matrix);
       const w=(i%32>=13&&i%32<25?s.beard:1)*q.w*head.scale.x*(1-.18*s.laugh);
-      put(v.x,v.y,v.z,w,w*q.h,q.a*1.27+head.rotation.z*.69);
+      const a=q.a*1.27+head.rotation.z*.69;
+      if(i%32<25)hair.puff(v.x,v.y,v.z-.32,w*.43,w*q.h*.39,a,1,0,i*.16);
+      else put(v.x,v.y,v.z,w,w*q.h,a);
     }
     for(let i=-5;i<=5;i++){
       const x=i*2.7;
@@ -224,8 +280,9 @@ export function banks(root) {
     }
   }
   function finish(){
+    hair.finish();
     mesh.count=n;
     mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
   }
-  return {draw,put,finish,wool};
+  return {draw,put,puff:hair.puff,finish,wool};
 }

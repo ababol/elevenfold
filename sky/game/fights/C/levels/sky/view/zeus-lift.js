@@ -56,7 +56,8 @@ export function lift(root,halo) {
         n=mat3(sleeve)*vec3(n.x*.017,n.yz);
       }else{
         p.y+=level*clamp(p.x/${run.toFixed(2)},0.,1.);
-        p=mix(sleeve[3].xyz,p,deploy);
+        // The heel follows the cuff even while the fingers are opening.
+        p=sleeve[3].xyz+deploy*(p-vec3(${(edge+.31).toFixed(2)},level-.86,-.15));
         n.x-=n.y*level/${run.toFixed(2)}*step(p.x,${run.toFixed(2)});
       }
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
