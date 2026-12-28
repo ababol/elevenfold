@@ -3,7 +3,7 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, rnd, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {FINE, shared, solid} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
@@ -30,11 +30,63 @@ const shore = x => 0.16 * Math.sin(x * 0.83) + 0.11 * Math.sin(x * 2.1 + 1.3); /
 export function groundAt(x, z) { const y = land(x, z), cut = smooth(CANAL.from + shore(x), CANAL.from + 1.25 + shore(x), z) * (1 - smooth(CANAL.to - 0.3, CANAL.to + 0.9, z)); return y + (CANAL.bed - y) * cut; }
 const land = (x, z) => smooth(-3.4, -9, z) * (0.62 + 0.55 * wave(x, z)) + smooth(-14, -50, z) * (2.2 + 1.6 * wave(x * 0.5, z * 0.4)) - smooth(9, 20, z) * 0.5;
 // Sunlight broken by the water high above: slow bands of light, and one bright place under each shaft.
-export const LIGHT_GLSL = `vec3 placeLight(float x){vec3 c=vec3(1.);${Object.values(PLACES).map(([a, b, c]) => `c=mix(c,vec3(${c}),smoothstep(${a - 4}.,${a + 4}.,x)*(1.-smoothstep(${b - 4}.,${b + 4}.,x)));`).join('')}return c;}
+// Blend patterns, not clock rates. A change of rate after a long game would send
+// the ripples racing across the sand. Only the approach to the lair needs both.
+const caustic = FINE ? `
+  float net=0.;
+  if(uFine<1.) net=(1.-uFine)*seaNet(p,t);
+  if(uFine>0.) net+=uFine*seaNet(p,.22*t);` : 'float net=seaNet(p,t);';
+export const LIGHT_GLSL = `uniform vec4 uShaft,uTrenchMood,uSunset;
+vec3 placeLight(float x){vec3 c=vec3(1.);${Object.values(PLACES).map(([a, b, c]) => `c=mix(c,vec3(${c}),smoothstep(${a - 4}.,${a + 4}.,x)*(1.-smoothstep(${b - 4}.,${b + 4}.,x)));`).join('')}return c;}
 float seaNet(vec2 p,float t){vec2 q=p*1.5+.7*vec2(sin(p.y*1.3+t*.5+cos(p.x*1.7)),cos(.84*p.x-t*.42+sin(1.6*p.y)));float w=sin(q.x+.52*q.y+t*.3)+cos(q.y-.65*q.x-t*.23)+.62*cos(1.7*q.y+q.x+t*.36);return 1.-smoothstep(.0,.34,abs(w));}
-vec3 seaLight0(vec3 w,float t,float night){vec2 p=w.xz+w.y*vec2(.46,-.23);float n=sin(p.x*.55+cos(p.y*.9)+.34*sin(p.y*1.6))+cos(p.y*.47+p.x*.29);float s=1.-smoothstep(1.4,8.5,abs(mod(w.x+w.y*.4+w.z*.1,${LIGHTS}.)-${LIGHTS / 2}.));vec3 c=mix(vec3(.80,.84,.98),vec3(1.12,1.10,1.10),smoothstep(-1.6,1.5,n));c+=vec3(.16,.34,.44)*seaNet(p,t)*smoothstep(-.6,1.4,n);return mix(c*mix(vec3(.88,.92,1.05),vec3(1.22,1.2,1.16),s),vec3(1.),night*.6);}
+vec3 seaLight0(vec3 w,float t,float night){vec2 p=w.xz+w.y*vec2(.46,-.23);float n=sin(p.x*.55+cos(p.y*.9)+.34*sin(p.y*1.6))+cos(p.y*.47+p.x*.29);
+  float s=1.-smoothstep(1.4,8.5,abs(mod(w.x+w.y*.4+w.z*.1,${LIGHTS}.)-${LIGHTS / 2}.));
+  // The axis at the playing lane is the same one as in the surface view.
+  float pool=1.-smoothstep(.75,6.6,abs(w.x-uShaft.y-w.y*uShaft.x));
+  s=mix(s,pool,uShaft.w);
+  vec3 c=mix(vec3(.80,.84,.98),vec3(1.12,1.10,1.10),smoothstep(-1.6,1.5,n));${caustic}
+  vec3 ray=uSunset.rgb*uSunset.rgb;
+  c+=mix(vec3(.16,.34,.44),.62*ray,uSunset.w)*net*smoothstep(-.6,1.4,n);
+  // Reuse the moving net inside the pool and across the ripples in the sand.
+  c+=uShaft.w*(vec3(.11,.092,.13)*net+pool*mix(vec3(.006,.43,.28),.59*ray,uSunset.w)*(.68+.74*net+.12*n));
+  return mix(c*mix(vec3(.88,.92,1.05),vec3(1.22,1.2,1.16),s),vec3(1.),night*.6);}
 vec3 seaLight(vec3 w,float t,float night){return seaLight0(w,t,night)*placeLight(w.x);}`;
-export const sunken = (tag, more = '') => solid({tag, patch: s => { s.uniforms.uTime = shared.uTime; s.fragmentShader = s.fragmentShader.replace('void main() {', LIGHT_GLSL + '\nvoid main() {').replace('#include <opaque_fragment>', `outgoingLight*=seaLight(vWP,uTime,uNight);${more}\n#include <opaque_fragment>`); }});
+// Keep the grain, shadows and moving specular reflections of each material.
+// The wrecks catch copper light in the day. Kelp keeps its green at depth.
+function reefLight(tag) {
+  if (tag === 'soft' || tag === 'tall') return `
+    if(ki==0){
+      vec3 a=outgoingLight;
+      float leaf=smoothstep(-.05,.08,diffuseColor.g-diffuseColor.r);
+      vec3 jade=vec3(.52*a.r+.24*a.g,.89*a.g+.11*a.b,.45*a.b);
+      vec3 green=mix(vec3(a.r,1.56*a.g,.72*a.b),vec3(.42*a.r+.12*a.b,1.2*a.g+.58*a.b+.19*a.r,.68*a.b),uTrenchMood.y);
+      outgoingLight+=leaf*(uTrenchMood.z*(jade-a)+uTrenchMood.x*(green-a));
+    }else outgoingLight*=1.+uTrenchMood.z*vec3(.49,.44,.03);`;
+  if (tag !== 'sea') return '';
+  return `
+    if(uTrenchMood.z>0.){
+      vec3 a=outgoingLight;
+      if(ki==19){
+        vec3 pearl=vec3(1.11*a.r+.47*a.b,1.15*a.g+.20*a.b,.39*a.b+.24*a.g);
+        outgoingLight=mix(a,pearl,uTrenchMood.z);
+      }else if(ki==5 || ki==9 || ki==0){
+        outgoingLight*=1.+vec3(.38,.37,-.29)*uTrenchMood.z;
+      }
+    }`;
+}
+export const sunken = (tag, more = '') => solid({tag, patch: s => {
+  s.uniforms.uTime = shared.uTime;
+  s.uniforms.uTrenchMood = shared.uTrenchMood;
+  s.fragmentShader = s.fragmentShader.replace('void main() {', LIGHT_GLSL + '\nvoid main() {')
+    .replace('#include <opaque_fragment>', `outgoingLight*=seaLight(vWP,uTime,uNight);${more}${reefLight(tag)}
+      if(uSunset.w>0.){
+        float rim=smoothstep(.48,1.,.75*normal.y-.79*normal.x);
+        float tip=smoothstep(.35,4.,vWP.y);
+        float strength=mix(.29,.026,smoothstep(13.,20.,-vWP.z));
+        outgoingLight+=uSunset.rgb*uSunset.rgb*(strength*uSunset.w*rim*tip);
+      }
+      #include <opaque_fragment>`);
+}});
 const GROUND = `${AREA_GLSL}float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float inTown(float x){return smoothstep(uTownL-.05,uTownL+.05,x)*(1.-smoothstep(uTownR-.05,uTownR+.05,x));}
@@ -57,7 +109,15 @@ export function makeWorld(scene, sky) {
   const gp = [], gi = []; for (const z of zs) for (const x of xs) gp.push(x, groundAt(x, z), z);
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { /* column by column: a stretch of road is one run of the list */ const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.computeVertexNormals();
+  shared.uTrenchMood = {value: new T.Vector4()};
+  shared.uSunset = {value: new T.Vector4(1,1,1,0)};
+  shared.uShore = {value: 0};
+  W.cabins = new Float32Array(8);
+  W.gates = new Float32Array(4);
+  shared.uTrenchGates = {value: W.gates};
   const ground = W.ground = new T.Mesh(gg, inject(new T.MeshStandardMaterial({roughness: 1, envMapIntensity: 0.55}), 'trenchground', s => {
+    s.uniforms.uCabins = {value: W.cabins};
+    s.fragmentShader = 'uniform vec4 uCabins[2];uniform float uShore;\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uDetail;varying vec3 vW;uniform float uTime,uTownL,uTownR,uStage,uFrom,uSpread,uNight;vec3 gN;float gR;${GROUND}${LIGHT_GLSL}`).replace('#include <color_fragment>', `
       vec2 q=vW.xz;float it=inTown(q.x),mid=it*smoothstep(-1.95,-1.9,q.y)*(1.-smoothstep(1.92,1.97,q.y));vec3 g1,g2;float ro;
@@ -65,8 +125,50 @@ export function makeWorld(scene, sky) {
       // wet towards the water: darker, and it shines
       float wet=smoothstep(.02,-.26,vW.y)*smoothstep(1.,2.,q.y);gc=mix(gc,gc*${lin(C.wet)}*2.1,wet*.85);gR=mix(gR,.30,wet);gN*=1.-.6*wet;
       float curb=it*step(.5,uStage)*smoothstep(.10,.07,min(abs(q.y+1.86),abs(q.y-1.86)))*smoothstep(.006,.03,abs(fract(q.x/2.4)-.5)*2.4-.02);gc=mix(gc,${lin('#2a2440')},curb*.92);gR=mix(gR,.45,curb);
+      // Violet troughs in the sand at the camp. Retain the local colours
+      // further along the trench and the grain of each block in town.
+      float sandBed=1.-smoothstep(59.,71.,abs(q.x));
+      vec3 floorTone=mix(vec3(.88,.81,.94),vec3(.722,.573,.856),sandBed);
+      floorTone*=1.+.38*g1.y;
+      vec3 tileTone=mix(vec3(.59,.57,.65),vec3(.94,.912,.965),smoothstep(.043,.16,gc.g));
+      gc*=mix(vec3(1.),mix(floorTone,tileTone,mid),uShaft.w);
       gc*=seaLight(vW,uTime,uNight);
+      // Narrower than the broad pool on the dunes. Pick out ripple crests
+      // without raising the shadow in each joint or lighting the walkers.
+      float gap=abs(q.x-uShaft.y);
+      float caustic=(1.-smoothstep(.42,3.8,gap))*(.8+.2*sin(q.x*4.+q.y*6.+uTime*.36));
+      gc*=1.+mix(vec3(-.053,.56,.27),.61*uSunset.rgb,uSunset.w)*uShaft.w*caustic;
+      gc*=1.+vec3(.46,-.064,-.29)*uSunset.w*smoothstep(.033,.22,gc.g);
       diffuseColor.rgb=gc;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.5);');
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight*=1.+uTrenchMood.z*vec3(.07,-.36,-.16);
+      if(uTrenchMood.x>0.){
+        // The last daylight drains from the paving, leaving only local
+        // light under the cabin windows and just inside the gate.
+        vec3 shade=mix(vec3(.54,.46,.59),vec3(1.24,1.08,.87),uTrenchMood.w);
+        shade=mix(shade,vec3(.85,.43,.55),uTrenchMood.y);
+        float hot=smoothstep(.15,.55,outgoingLight.g);
+        shade*=1.-vec3(.64,.59,.35)*hot*uTrenchMood.w*(1.-uTrenchMood.y);
+        // A narrow strip of reflected skylight on the sand behind the lane
+        // separates boots and dark clothing from the shadows under the hulls.
+        float bank=1.-smoothstep(1.1,4.2,abs(q.y+3.1));
+        shade=mix(shade,vec3(1.19,1.31,1.47),bank*(.77-.33*hot));
+        shade*=1.-vec3(.01,.32,.16)*uTrenchMood.y*smoothstep(-2.,.36,q.y);
+        vec4 dx=q.x-uCabins[0], dx2=q.x-uCabins[1];
+        vec4 dd=min(dx*dx,dx2*dx2);
+        vec2 pair=min(dd.xy,dd.zw);
+        float dz=(q.y+1.88)*.74;
+        float cabin=max(0.,1.-.125*(min(pair.x,pair.y)+dz*dz));
+        float gate=max(0.,1.-.21*(gateDistance2(q.x)+(q.y-1.42)*(q.y-1.42)));
+        float spill=(1.03*cabin*cabin+.69*gate*gate)*(1.-.76*uTrenchMood.y)*(1.-.86*uTrenchMood.w);
+        vec3 lane=outgoingLight*shade+vec3(1.,.51,.19)*spill*gc;
+        outgoingLight=mix(outgoingLight,lane,uTrenchMood.x);
+      }
+      // The sand behind the walkers holds the last light longer than
+      // the shaft. Keep the grout, deep hollows and cast shadows dark.
+      float shore=(1.-smoothstep(2.4,6.8,abs(q.y+1.65)))*smoothstep(.028,.16,gc.g);
+      outgoingLight*=1.+uShore*shore*vec3(.69,.78,.62);
+      #include <opaque_fragment>`);
   })); ground.receiveShadow = true; ground.frustumCulled = false; ground.renderOrder = 2; scene.add(ground); // after what stands on it
   W.lay = (x, r = 1e4) => { const n = xs.length - 1, one = (zs.length - 1) * 6; let a = 0, b = n; while (a < n - 1 && xs[a + 1] < x - r) a++; while (b > a + 1 && xs[b - 1] > x + r) b--; gg.setDrawRange(a * one, (b - a) * one); }; W.thick = W.graze = () => {}; // there is no meadow here
   // what view.js asks for and this land doesn't have
@@ -100,7 +202,14 @@ export function makeWorld(scene, sky) {
   }
   /* ---------- the canal: opal water from the warm springs, with a shore of wet sand. On layer 1: the mirror leaves it out ---------- */
   const canal = W.canal = createLiquid(T, {preset: 'silver', x: (LAND.from + LAND.to) / 2, length: LAND.to - LAND.from, farZ: CANAL.from - 0.35, nearZ: CANAL.to + 0.9, y: CANAL.water, own: false, most: [960, 640]}); canal.uniforms.style.value.x = 1.02; canal.uniforms.style.value.z = 0.9; canal.mesh.renderOrder = 1; canal.mesh.layers.set(1); scene.add(canal.mesh); ground.layers.set(1);
-  // Rings on the water: every now and then one where a small bubble comes up.
+  // Keep the reflections long but let the gaps between them go dark.
+  canal.uniforms.uTrenchMood = shared.uTrenchMood;
+  canal.mesh.material.fragmentShader = 'uniform vec4 uTrenchMood;\n' + canal.mesh.material.fragmentShader.replace('gl_FragColor=vec4(colour,1.);', `
+    vec3 glass=mix(vec3(.59,.68,.62),vec3(1.03,.97,.92),uTrenchMood.w);
+    glass=mix(glass,vec3(.72,.72,.74),uTrenchMood.y);
+    colour*=mix(vec3(1.),glass,uTrenchMood.x);
+    colour.r+=uTrenchMood.z*.88*colour.r;
+    gl_FragColor=vec4(colour,1.);`);
   let drop = 1; W.wet = (dt, x) => { canal.update(dt); if ((drop -= dt) < 0) { drop = 0.5 + Math.random() * 1.2; canal.ripple(x + (Math.random() - 0.5) * 24, 3.4 + Math.random() * 5, 0.25 + Math.random() * 0.3); } };
   /* ---------- landmarks: wrecks with lit windows, ribs of buried ships, the hatch she came through ---------- */
   const marks = W.marks = [], mark = (name, x, z, o = {}) => { const g = still(name, 0, {solid: o.mat || seaMat}); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.set(0, o.turn || 0, o.tilt || 0); g.scale.setScalar(o.s || 1); scene.add(g); marks.push({g, x, wild: !!o.wild}); return g; };
@@ -121,16 +230,46 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the air: a little blue between the rows, shafts of light, plankton and small bubbles in them ---------- */
   const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}', ADD = {blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};
-  const shaftU = {uTime: shared.uTime, c: {value: new T.Color(C.shaft)}, a: {value: 1}}, shaftMat = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, ...ADD, uniforms: shaftU, vertexShader: 'varying vec2 u;varying float k;void main(){u=uv;k=modelMatrix[3].x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uTime,a;uniform vec3 c;varying vec2 u;varying float k;${NOISE}void main(){float e=smoothstep(0.,.3,u.x)*smoothstep(1.,.7,u.x);float rib=.62+.5*n(vec2(u.x*6.+k,uTime*.16));gl_FragColor=vec4(c,e*rib*smoothstep(0.,.35,u.y)*smoothstep(1.,.8,u.y)*(.85+.15*sin(uTime*.31+k))*a);}`});
-  const shafts = []; for (let g = 0; g < 2; g++) for (const [dx, w] of [[0, 4.6], [1.9, 0.5], [-2.1, 0.8], [0.8, 1.5]]) { const m = new T.Mesh(new T.PlaneGeometry(w, 30), shaftMat); m.userData = {at: LIGHTS * (g + 0.5) + dx, z: -8.6 + dx * 0.3}; m.rotation.z = 0.4; m.renderOrder = 4; m.layers.set(1); m.frustumCulled = false; scene.add(m); shafts.push(m); }
+  // The old fixed shafts still light the title, the lair and the night.
+  const slope = new T.Vector4();
+  shared.uShaft = {value: slope};
+  const shaftU = {uTime: shared.uTime, c: {value: new T.Color(C.shaft)}, a: {value: 1}};
+  const shaftMat = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, ...ADD, uniforms: shaftU,
+    vertexShader: `
+      varying vec2 u;
+      varying float k;
+      void main(){
+        u=uv;
+        k=modelMatrix[3].x;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      uniform float uTime,a;
+      uniform vec3 c;
+      varying vec2 u;
+      varying float k;
+      ${NOISE}
+      void main(){
+        float e=smoothstep(0.,.3,u.x)*smoothstep(1.,.7,u.x);
+        float rib=.62+.5*n(vec2(u.x*6.+k,uTime*.16));
+        gl_FragColor=vec4(c,e*rib*smoothstep(0.,.35,u.y)*smoothstep(1.,.8,u.y)*(.85+.15*sin(uTime*.31+k))*a);
+      }`});
+  const shafts = [];
+  for (let g = 0; g < 2; g++) for (const [dx, w] of [[0, 4.6], [1.9, 0.5], [-2.1, 0.8], [0.8, 1.5]]) {
+    const m = new T.Mesh(new T.PlaneGeometry(w, 30), shaftMat);
+    m.userData = {at: LIGHTS * (g + 0.5) + dx, z: -8.6 + dx * 0.3};
+    m.rotation.z = 0.4; m.renderOrder = 4; m.layers.set(1); m.frustumCulled = false; scene.add(m); shafts.push(m);
+  }
   const gold = new T.Color('#ffb842'), blood = new T.Color('#ff2915');
-  W.air = (x, n, day) => {
+  W.air = (x, n, day, lit) => {
     const sun = n.shaft ?? 1, red = n.red || 0, warm = n.warm || 0;
     shaftU.c.value.set(C.shaft).lerp(gold, warm).lerp(blood, 1 - sun);
-    shaftU.a.value = (0.05 + 0.26 * day) * sun + 0.36 * red;
+    shaftU.a.value = ((0.05 + 0.26 * day) * sun + 0.36 * red) * (1 - lit);
+    const angle = .4 * sun - .46 * (n.rise || 0);
     for (const m of shafts) {
       const u = m.userData, L = LIGHTS * 2, k = Math.round((x - u.at) / L);
-      m.position.set(u.at + k * L - 3, 8, u.z); m.rotation.z = 0.4 * sun - 0.46 * (n.rise || 0);
+      m.visible = lit < 1;
+      m.position.set(u.at + k * L - 3, 8, u.z); m.rotation.z = angle;
     }
   };
   { const N = 210, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.3 + rnd(i, 2) * 8, -12 + rnd(i, 3) * 13], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
