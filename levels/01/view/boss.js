@@ -1,6 +1,6 @@
 // The Wintering House, boss of level 1: a glasshouse that tore itself out of the ground. Model: src/g_boss.py.
 // The rules decide where the fists and the deck are; everything else (legs, back links, head, lids, things that hang) is worked out here.
-import {shutters, settle} from './waking.js';
+import {shutters, settle, pinBrow} from './waking.js';
 import * as T from 'three';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
@@ -26,7 +26,7 @@ export function gatekeeper(name = 'boss') {
   return rig(flat(figure(name), M[name].solid));
 }
 function rig(f) {
-  if (f.model === 'boss') f.shutters = shutters(M.boss.solid);
+  if (f.model === 'boss') f.shutters = shutters(M.boss.solid, f);
   f.at = {};
   for (const j of f.joints) f.at[j.name] = V(...j.world);
   f.legs = [['L', 0], ['R', 0.5]].map(([s, phase]) => ({s, phase, limb: new Limb(f, 'leg' + s, 'shin' + s, f.at['foot' + s], V(s === 'L' ? -0.55 : 0.55, 0, 0.85).normalize()), foot: f.J['foot' + s], home: f.at['foot' + s], hip: f.at['leg' + s]}));
@@ -255,6 +255,7 @@ export function poseGate(f, s, dt) {
   }
   J.head.position.copy(f.at.head).sub(f.at.body).add(axis.set(L.reach, L.neck, L.thrust));
   J.head.rotation.set(L.head, L.yaw, L.tilt);
+  if (s.wake) pinBrow(f, s.wake, time, inverse);
   J.jaw.rotation.x = L.jaw;
   // At full gape the lower jaw also slides forward along its hinge.
   const gape = ease(L.jaw, 0.7, 0.97);
