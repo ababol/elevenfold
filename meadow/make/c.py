@@ -25,10 +25,10 @@ def strip(at,lo,hi,col,k=1,start=0,end=1,count=10):
 
 def ribbon(x,y,dx,h,w,fall,k,mown=False):
     # A bronze leaf folds along a long bow. Its tip falls back to the ground.
-    pal = rng.choice([('3f4a27','827d39','c59f51'),('4c4a2c','91713d','cb9958'),
-                      ('364824','698431','b09f42'),('414426','7e723c','cbab64')])
+    pal = rng.choice([('41562e','827d39','c59f51'),('495028','948247','cb9958'),
+                      ('364824','698431','b09f42'),('465331','868443','cbab64')])
     if mown:
-        pal=('324827','628036','a5b84a')
+        pal=('3f5b2c','769643','afbc5b')
     dx=min(469-x,max(19-x,dx))
     def at(t,u):
         width = u*w*(1-t**1.65)
@@ -41,33 +41,33 @@ def ribbon(x,y,dx,h,w,fall,k,mown=False):
 def plume(x,y,dx,h,w,colour,k=1):
     # A straw continues into a thin bent spine. Tapered sprays
     # split off it at different heights, leaving air between them.
-    root=x-dx*.42
+    root=x-dx*.43
     def stem(t,u):
         return root+(x-root)*t*t+u,506+(y-506)*t
     strip(stem,-3.3,3.3,'908153',k)
-    strip(stem,-3,1.3,'d3bd85',k,.23)
+    strip(stem,-3,1.3,'e3cb96',k,.23)
     shade,mid,lit,edge=[
-        ('805567','be8191','e2abb1','f7d8ac'),
-        ('88603d','bc8757','e0b782','f1d59d'),
-        ('786343','a89368','ccb17f','ecd199')][colour]
-    arc=min(.94,abs(dx)/210)
+        ('835562','bb8092','dfa7b2','f7d8ad'),
+        ('88603d','c0895a','dfaa72','f1d59d'),
+        ('786343','aa926f','cfb58a','ecd199')][colour]
+    arc=min(.82,abs(dx)/247)
     sign=1 if dx>0 else -1
     def at(t,u):
         s=sign*w*u
-        return (x+dx*t*(.26+.74*t)+s*(1-.83*arc*t),
+        return (x+dx*t*(.37+.63*t)+s*(1-.83*arc*t),
                 y-h*t*(1+.97*arc*(1-t))+w*u*arc*t)
-    strip(at,-.14,.14,mid,k)
+    strip(at,-.18,.18,mid,k)
     # Fluffy centre and longer, lighter wisps on the side catching the sun.
     for i in range(7):
         a,b=i*.12,i*.12+.245
-        width=.46*sin(pi*(a+.12))
+        width=.55*sin(pi*(a+.12))
         patch([at(a,0),at(a+.1,-width),at(b,0),at(a+.1,width)],mid,k)
     for i in range(12):
         t=i*.068
         for side in (-1,1):
             t0=t+r(-.027,.023)
-            end=min(1.04,t0+r(.18,.32))
-            reach=side*r(.67,1.39)*(.34+.68*sin(pi*(t0+.1)))
+            end=min(1.04,t0+r(.18,.34))
+            reach=side*r(.63,1.36)*(.34+.68*sin(pi*(t0+.1)))
             centre=.5*(t0+end)
             tone=r(.87,1.07)*k
             patch([at(t0,0),at(centre,reach*.58),at(end,reach),
@@ -75,31 +75,38 @@ def plume(x,y,dx,h,w,colour,k=1):
             for j in range(3):
                 tip=min(1.03,end+r(-.065,.063))
                 width=reach*(.54+j*.43)
-                patch([at(t0+.025,.02*side),at(centre,width*.49),
-                       at(tip,width),at(centre,width*.30)],
+                patch([at(t0+.025,.02*side),at(centre,width*.56),
+                       at(tip,width),at(centre,width*.26)],
                       (mid if side>0 else lit) if j!=2 else (lit if side>0 else edge),tone)
+    if w>=18:
+        # Gold just along the crest. Allow breaks between groups of filaments.
+        for i in (.13,.21,.38,.48,.54,.67,.75):
+            length=.25 if i<.7 else .21
+            u=-.98*sin(pi*(i+.1))
+            patch([at(i,-.23),at(i+.08,u*.74),at(i+length,u*1.29),
+                   at(i+.11,u*.65)],edge,k)
     patch([at(.74,0),at(.91,-.22),at(1.025,0),at(.92,.13)],lit,k)
 
 def tuft(x,h,span,count,olive=False):
     for i in range(count):
         d=r(-1,1)
         ribbon(x+r(-span*.47,span*.47),507,d*span,h*r(.61,1.09),
-               r(10,18),r(8,78),r(.75,1.06),mown=olive)
+               r(10,15),r(8,78),r(.75,1.06),mown=olive)
 
 def grass(n):
     for i in range(5):
-        tuft(70+86*i,r(296,417),99,10)
+        tuft(70+86*i,r(275,399),99,10)
     # A few barely open buds break the lip of the leaves.
     for i in range(3):
-        plume(112+i*120,[158,128,199][(n+i)%3],r(-64,65),111,r(8,14),2,.93)
+        plume(112+i*120,[158,128,199][(n+i)%3],r(-64,65),111,r(7,12),2,.87)
     for i in range(5):
-        tuft(72+i*86,r(173,303),112,8,True)
+        tuft(72+i*86,r(208,291),112,8,True)
 
 def cosmos(x,y,R,kind):
-    deep,face,light=[('81424f','c97982','e6acab'),('ad8556','ead39c','f8e6bf'),
+    deep,face,light=[('844451','cb7c88','e9b3b0'),('ad8556','ead39c','f8e6bf'),
                      ('5e2230','943247','c5686d')][kind]
-    tilt=r(-.46,.44)
-    squash=r(.45,.63)
+    tilt=r(-.39,.37)
+    squash=r(.52,.72)
     phase=r(0,pi)
     for i in sorted(range(8),key=lambda j:sin(phase+j*pi/4)):
         a=phase+i*pi/4+r(-.07,.07)
@@ -132,35 +139,39 @@ def flower(x,y,radius,kind):
     cosmos(x,y,radius,kind)
 
 def spray(n):
-    # Use colour grouping for the grain as well as the flowers.
+    # Keep a drift of plumes together with the same grouping as the flowers.
     # A field of mixed pink and bronze on every card would read as one colour.
     for j in range(3):
-        tuft(110+129*j,r(214,309),104,5)
+        tuft(110+129*j,r(202,290),104,5,olive=n==3)
     if n==3:
-        plume(112,223,-71,143,15,2)
-        plume(163,235,84,132,21,2)
-        plume(371,281,55,115,10,2)
-        flower(304,59,61,0)
+        # The waterline uses this cell too. Keep it open and olive.
+        plume(143,247,-67,135,10,2,.86)
+        plume(242,179,73,154,17,2,.94)
+        plume(385,282,29,116,8,2,.8)
         return
     palette=n%2
     if n==4:
-        plume(122,238,-73,155,15,palette)
-        plume(187,258,174,226,30,palette)
-        plume(327,294,91,146,17,palette,.95)
+        plume(109,233,54,143,16,palette)
+        plume(267,249,-129,228,35,palette)
+        plume(348,263,76,160,20,palette,.95)
     elif n==5:
         plume(119,265,-63,150,18,palette)
         plume(282,239,102,181,25,palette)
-        flower(176,65,58,2)
+        flower(176,60,61,1)
     elif n in (6,7):
-        plume(135,251,-78,154,16,palette)
-        plume(158,320,45,139,11,palette,.88)
-        plume(216,260,173,221,29,palette)
-        plume(376,281,63,141,12,palette,.9)
+        plume(124,264,-58,142,18,palette)
+        plume(182,332,66,103,10,palette,.88)
+        plume(192,251,109,218,30,palette)
+        plume(376,253,-23,151,15,palette,.9)
     else:
-        plume(94,276,-55,142,15,palette,.94)
-        plume(163,256,172,213,28,palette)
-        plume(336,285,103,145,13,palette,.94)
-        if n==11:
+        plume(101,236,-40,137,19,palette,.94)
+        plume(239,241,-82,216,30,palette)
+        plume(322,262,97,163,16,palette,.94)
+        if n==9:
+            flower(323,60,57,2)
+        elif n==10:
+            flower(116,57,62,0)
+        elif n==11:
             flower(121,87,52,1)
             flower(300,62,55,0)
             flower(383,159,48,1)
@@ -174,7 +185,7 @@ def paint(n):
             for i in range(11):
                 dx=(i-5)*17+r(-20,17)
                 h=crown-r(0,125)-abs(dx)*.58
-                ribbon(x+r(-44,44),505,dx,h*1.14,r(12,21),r(4,63),r(.86,1.08),mown=True)
+                ribbon(x+r(-44,44),505,dx,h*1.14,r(12,23),r(4,63),r(1,1.14),mown=True)
         if n==12:
             plume(198,176,132,147,15,2,.92)
     elif n<3:

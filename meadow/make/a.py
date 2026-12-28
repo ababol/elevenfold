@@ -1,6 +1,6 @@
 """Paint wild grasses, poppies, ox-eyes and cornflowers with Pillow."""
 from pathlib import Path
-from math import sin, cos, pi
+from math import sin, cos, pi, hypot
 from random import Random
 from PIL import Image, ImageDraw
 
@@ -69,10 +69,15 @@ def flower(x,y,R,kind,profile=0):
     dot(x-.09*w,y-.31*w,.95*w,.48*w,['683236','f5ad2f','4b3b97'][kind])
     dot(x+.29*w,y-.56*w,.36*w,.28*w,['dda453','ffe676','b6cafc'][kind])
 
-def blade(x,y,dx,h,w,k,arch=0):
+def blade(x,y,dx,h,w,k,arch=0,fringe=False):
     # The ridge rolls into the sun as the blade bows.
     dark,leaf,edge = rng.choice([('435525','719539','bdd157'),('2c532d','558938','9fbc58'),
                                 ('445d29','829c37','c2ce69'),('2c502f','548941','9ac861')])
+    # All blades in a clump spring from a small crown.
+    if y>=500 and not fringe:
+        slide=(244-x)*.74
+        x+=slide
+        dx-=slide
     dx = max(6-x,min(482-x,dx))
     # Use the crown height, independent of how far the tip hangs over.
     h = min(y-6,h)
@@ -86,9 +91,12 @@ def blade(x,y,dx,h,w,k,arch=0):
         t=i/12
         u=x+dx*(turn*t+(1-turn)*t*t)
         v=y-lift*(1-(1-t/apex)**2)
-        width=w*(.21+.83*sin(pi*t)**.54)*(1-t**4)
+        # Keep the blade broad as it turns over the bank.
+        du=dx*(turn+2*(1-turn)*t)
+        dv=-2*lift*(1-t/apex)/apex
+        width=w*(.22+.8*sin(pi*t)**.6)*(1-t**4)*curl/max(1,hypot(du,dv))
         for out,a in [(left,-.5),(mid,.22*cos(5*t)),(right,.5)]:
-            out.append((u+curl*width*a,v+width*a*abs(dx/h)*t*1.35))
+            out.append((u-dv*width*a,v+du*width*a))
     patch(left+right[::-1],dark,k)
     patch(mid+right[::-1],leaf,k)
     patch(left[4:]+mid[:3:-1],edge,k)
@@ -110,7 +118,7 @@ def seeds(x,y,dx,z,k,kind):
     stem(x,y,dx,7*z,k,2)
     sign=1 if dx>0 else -1
     def p(u,v):
-        return x+sign*z*(u+.18*v+.002*v*v), y-z*v
+        return x+3.5*z+sign*z*(u-3+.18*v+.002*v*v), y-z*v
     def twig(a,b,w,c):
         patch([(a[0]-w,a[1]),(a[0]+w,a[1]),(b[0]+w,b[1]),(b[0]-w,b[1])],c,k)
     for i in range(6):
@@ -150,18 +158,18 @@ def grass(n):
     sweep = [53, -46, 79][n]
     for i in range(6):
         x=60+i*74+r(-17,17)
-        crown=[375,477,331][n]+r(-61,36)
+        crown=[387,461,352][n]+r(-61,36)
         for j in range(8):
             root=.68*x+78-sweep*.54+r(-28,28)
             dx=x-root+r(-109,106)+sweep
             h=495 if j==0 and i==n+2 else crown-r(0,120)
-            blade(root,503,dx,h,r(14,26),r(.83,1.1),r(-27,13)+abs(dx)*.25)
+            blade(root,503,dx,h,r(14,25),r(.79,1.08),r(-43,6)+abs(dx)*.14)
     if n==0:
         seeds(287,150,46,.9,.82,'tail')
     if n==2:
         seeds(181,156,-23,.86,.89,'quake')
     for j in range(39):
-        blade(r(24,464),510,r(-153,153),r(133,296),r(14,33),r(.63,1.02),r(-10,78))
+        blade(r(24,464),510,r(-153,153),r(121,274),r(14,33),r(.63,1.02),r(-42,66))
 
 def bouquet(n):
     kind=n%4
@@ -170,22 +178,27 @@ def bouquet(n):
         blade(r(120,375),512,r(-108,104),r(97,237),r(17,32),r(.71,1),r(-25,40))
     pts = [(216,54),(93,114),(361,168)] if n<8 else [(312,50),(178,93),(378,186),(88,218)]
     for j,(u,v) in enumerate(pts):
-        x,y=u+r(-13,13),max(54,v+r(-17,17))
+        x,y=u+r(-17,17),max(54,v+r(-17,17))
         stem(x,y,.58*(x-244),8,1,4)
         flower(x,y,r(44,53)*[1,.74,.91,.65][j],kind,j)
 
 def paint(n):
     if n in (12,13):
-        # Sparse sedges let the earth and old lawn show through on the waterline.
+        # Three small fans share the slope. Stagger the roots to keep the
+        # clump from coming to a point where the bank shows through.
+        lean=-41 if n==12 else 33
         for j in range(3):
             x=[101,226,365][j]+r(-24,24)
-            crown=487 if j==n-11 else r(296,402)
-            for i in range(11):
-                dx=(i-5)*33+r(-20,17)
-                h=crown-r(0,125)-abs(dx)*.28
-                blade(x+r(-37,37),507,dx,h,r(14,24),r(.76,1),r(-19,46)+abs(dx)*.66)
-        for x,d in [(126,166),(345,-170),(230,206),(215,-199)]:
-            blade(x,502,d,r(269,349),r(19,31),1.01,155)
+            crown=487 if j==n-11 else r(331,423)
+            for i in range(8):
+                dx=(i-3.5)*52+r(-20,17)
+                h=crown-r(0,106)-abs(dx)*.17
+                base=244+(x-244)*.48+r(-22,22)
+                blade(base,507,dx+lean,h,r(12,22),r(.86,1.13),r(-37,41)+abs(dx)*.49,fringe=True)
+        for x,d in [(203,166),(264,-170),(230,232),(265,-242)]:
+            blade(x,502,d,r(231,345),r(17,26),1.03,195,fringe=True)
+        for i in range(9):
+            blade(r(158,320),511,r(-163,156),r(120,226),r(17,24),r(.8,1),87,fringe=True)
         if n==13:
             stem(159,153,-72,8,.95,2)
             flower(159,153,25,1)
@@ -218,18 +231,18 @@ def paint(n):
             patch([(x-61,462),(x-40,365),(x+63,291),(x+31,394)],'d8a64d')
             patch([(x-61,462),(x-40,365),(x+63,291)],'ffe085')
     if n!=15:
-        # Break the soil line into small rooted tufts. The bank shows some of the feet.
+        # Break the soil line where the bank shows through.
         fringe=Random(139+n)
         root=fringe.uniform
-        for x in range(0,488,6):
-            edge=abs((x-244)/244)**3
-            skirt=24+15*sin(x*.057+n)+10*sin(x*.126+n)+root(-11,11)
-            y=488-int(68*edge+skirt)
-            lean=round(root(-6,6))
-            pen.polygon([(x*S,488*S),((x+lean)*S,y*S),((x+lean+4)*S,(y-6)*S),
-                         ((x+8)*S,488*S)],(0,0,0,0))
-            bottom=min(488,y+int(root(9,24)))
-            pen.rectangle((x*S,bottom*S,(x+6)*S,488*S),fill=(0,0,0,0))
+        for x in range(0,488,8):
+            edge=abs((x-244)/244)
+            skirt=23+13*sin(x*.057+n)+10*sin(x*.126+n)+root(-12,10)
+            y=488-int(51*edge**2+skirt)
+            lean=round(root(-5,5))
+            pen.polygon([(x*S,488*S),((x+lean)*S,y*S),((x+lean+4)*S,(y-19)*S),
+                         ((x+10)*S,488*S)],(0,0,0,0))
+            bottom=min(488,y+int(root(13,28)))
+            pen.rectangle((x*S,bottom*S,(x+8)*S,488*S),fill=(0,0,0,0))
 
 # Propagate solid colour into the transparent gutter for texture filtering.
 def bleed(im):

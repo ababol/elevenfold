@@ -7,46 +7,46 @@ import {rnd, smooth, lerp} from './kit.js';
 const LOOKS = {
 // LOOK a: begin
   a: {
-    picture:'meadow-a.png', height:[1,.92,1], density:[1,1,1],
-    tint:['#e8fcff','#bedeff','#71ccff'], shade:[.31,.29,.36],
-    depth:[1.08,1.05,1,1.08], fill:[1,1,1,1],
-    size:[1.31,1.43,1.15,1.07,1.19,.9], width:[1.15,1.39,1.17,1.06,1.16,.82],
-    flowers:.205, heads:.145, accents:.31, weights:[1.6,3,3.3,2.1],
+    picture:'meadow-a.png', height:[1,.81,1], density:[1,.85,1],
+    tint:['#e8fcff','#bde3f7','#71ccff'], shade:[.31,.35,.36],
+    depth:[1.04,1.04,.99,.96], fill:[1,1,1,1],
+    size:[1.26,1.39,1.11,1.05,1.18,.9], width:[1.15,1.3,1.14,1.06,1.04,.82],
+    flowers:.205, heads:.127, accents:.31, weights:[1.6,3,3.3,2.1],
     group:1, drift:4.65, ribbon:1.75, clump:1,
-    wind:[.33,.79,15,1.06], rim:.15, glow:.76, touch:.59, flight:[1,.4,1],
+    wind:[.29,.83,15,1], rim:.17, glow:.62, touch:.56, flight:[1,.4,1],
   },
 // LOOK a: end
 // LOOK b: begin
   b: {
     picture:'meadow-b.png', height:[1,.94,1], density:[1.2,1.14,1.17],
-    tint:['#f1f8fb','#cde7ee',new T.Color(1.54,1.54,.67)], shade:[.4,.35,.24],
-    depth:[.97,.83,.74,.83], fill:[.92,1,.71,.61],
+    tint:['#f1f8fb','#cde7ee',new T.Color(1.68,1.63,.67)], shade:[.4,.35,.24],
+    depth:[.97,.83,.74,.79], fill:[.92,1,.71,.51],
     size:[.89,.91,1,1,1,1], width:[.85,.94,1.19,1.05,.95,.84],
     flowers:.69, heads:.08, accents:.35, weights:[3,3,3,3],
     group:1, drift:10.75, ribbon:4.15, clump:.23,
-    wind:[.19,.86,13,.83], rim:.09, glow:.21, touch:.12, flight:[1,.9,.95],
+    wind:[.145,.79,15.5,.83], rim:.09, glow:.29, touch:.17, flight:[1,.9,.95],
   },
 // LOOK b: end
 // LOOK c: begin
   c: {
     picture:'meadow-c.png', height:[1,.96,1], density:[1,1,1],
-    tint:['#eff8ff','#c2ceff','#80d7ff'], shade:[.39,.35,.37],
-    depth:[1,.94,.87,1], fill:[1,1,1,1],
-    size:[.91,1.21,1.08,1.04,.88,.9], width:[1.02,1.19,1.23,1.08,.86,.82],
-    flowers:.38, heads:.079, accents:.21, weights:[3,.65,3,3.35],
-    group:.91, drift:6.14, ribbon:.94, clump:.84,
-    wind:[.41,.63,20,1.16], rim:.35, glow:.33, touch:.32, flight:[1,.19,1],
+    tint:['#eef6ff','#baceff','#80d7ff'], shade:[.52,.46,.47],
+    depth:[1,.94,.87,.94], fill:[.91,1,.97,.88],
+    size:[.92,1.02,1.09,1.07,.88,.9], width:[1.04,1.04,1.19,1.05,1.14,.82],
+    flowers:.445, heads:.086, accents:.225, weights:[2.35,.8,3.55,3.3],
+    group:.87, drift:6.15, ribbon:.87, clump:.58,
+    wind:[.41,.72,18.5,1.11], rim:.365, glow:.215, touch:.26, flight:[1,.19,1],
   },
 // LOOK c: end
 // LOOK d: begin
   d: {
-    picture:'meadow-d.png', height:[1,.96,1], density:[.97,.94,.96],
-    tint:['#fffaff','#e0f6ff','#82daef'], shade:[.28,.25,.35],
-    depth:[1,.87,.85,1.39], fill:[1.07,.95,1.04,.63],
-    size:[.85,.86,.69,1.07,1,.75], width:[1.22,1.28,1.52,1.22,1.31,.76],
-    flowers:.48, heads:.08, accents:1, weights:[2.3,2.7,2.7,2.3],
-    group:1, drift:3.34, ribbon:1.04, clump:.89,
-    wind:[.12,.8,14,.60], rim:.10, glow:.66, touch:.45, flight:[1,.85,1.1],
+    picture:'meadow-d.png', height:[1,.96,1], density:[.92,.88,.92],
+    tint:['#fffaff','#e0f6ff','#82daef'], shade:[.28,.27,.34],
+    depth:[1,.91,.77,1.14], fill:[1.02,.93,1.08,.56],
+    size:[.85,.9,.72,1.01,1,.75], width:[1.21,1.19,1.37,1.24,1.54,.76],
+    flowers:.40, heads:.1, accents:1, weights:[2.5,2.4,2.7,2.4],
+    group:1, drift:3.26, ribbon:1.12, clump:.96,
+    wind:[.12,.8,14,.60], rim:.10, glow:.59, touch:.45, flight:[1,.85,1.1],
   },
 // LOOK d: end
 };
@@ -150,15 +150,23 @@ function roots(place,groundAt,add){
     const edge=smooth(-2.8,2.1,Math.min(x-a,b-x)+.55*Math.sin(x*2+down*4));
     const patch=fieldNoise(x*.48+down*.25,1.5*down,66);
     const lush=smooth(.19,.75,patch);
-    if(rnd(n,5)>edge*(.94-.75*down+lush*1.14))continue;
+    if(rnd(n,5)>edge*(.76-.68*down+lush*1.55))continue;
     let z=2.24;
     for(let d=.8;d>.004;d*=.5)if(bankAt(x,z+d,groundAt)>bed)z+=d;
-    const bloom=rnd(n,7)<.075+.27*l.flowers;
+    const bloom=rnd(n,7)<.1+.32*l.flowers;
     const kind=bloom?2:rnd(n,9)<.34?0:4;
     const tile=bloom?4+colour(x,z,rnd(n,8)):kind?12+Math.floor(k*2):Math.floor(k*3);
-    const w=(bloom?.43:.37+.23*lush)*l.width[kind]*(.82+.31*k);
+    const lip=1-smooth(.09,.55,down);
+    const w=(bloom?.43:.28+.25*lush)*l.width[kind]*(.73+.37*k+.24*lip);
     const h=(.47+.4*lush+.24*rnd(n,10)+.13*bloom-.17*down)*l.size[kind]*l.depth[3]*l.height[place];
-    add(x,z,h*(.46+.54*edge)+.1,k,w,tile,bed-.095);
+    const tall=h*(.46+.54*edge)+.1+.13*lip*edge;
+    add(x,z,tall,k,w,tile,bed-.095);
+    // Let loose blades break up the round outline of isolated crowns.
+    if(rnd(n,11)<.5+.34*down){
+      const offset=x+w*(rnd(n,12)-.5)*1.12;
+      add(offset,z+.04,tall*(.69+.38*rnd(n,13)),rnd(n,14),w*.89,3,
+        bankAt(offset,z+.04,groundAt)-.088);
+    }
   }
 }
 
@@ -178,7 +186,7 @@ function leaves(scene,u){
     paint(renderer,camera);
   };
   const m=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,alphaToCoverage:true,userData:{blades:true}});
-  const vary='varying vec2 tex; varying vec3 light_, emission; varying float stem, shelter; varying vec3 rimLight; varying vec2 crown;';
+  const vary='varying vec2 tex; varying vec3 light_, emission; varying float stem, shelter, opening; varying vec3 rimLight; varying vec2 crown;';
   m.customProgramCacheKey=()=>'meadow';
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,shared,sheet.uniforms,u);
@@ -202,15 +210,24 @@ function leaves(scene,u){
         gl_Position=vec4(2.,2.,2.,1.);return;
       }
       h=mix(h,cutSize.y*(1.24+.83*k),cut);
-      float phase=(x+.46*z)*6.283/breeze.z-uTime*breeze.y*.81+.78*sin(z*.56+x*.135-uTime*.19);
+      float phase=(x+.46*z)*6.283/breeze.z-uTime*breeze.y*.62+.78*sin(z*.56+x*.135-uTime*.19);
       // Shelter the far slopes. Subpixel leaves there should read as one mass.
-      float wave=(sin(phase)+.19*sin(phase*2.+.48))*(1.-.52*smoothstep(3.,16.,-z));
-      float lean=.08+(k-.5)*.39+wave*uWind*2.22*breeze.x;
+      float wave=(sin(phase)+.09*sin(phase*2.+.48))*(1.-.79*smoothstep(1.,11.,-z));
+      // Only the tall free tips catch the whole gust.
+      wave*=.45+.55*smoothstep(.35,1.22,h);
+      float lean=.08+(k-.5)*.39+wave*uWind*2.08*breeze.x;
       vec4 track=vec4(0.,.502,0.,0.);
       if(abs(z)<5.9 && abs(x-trackCentre)<${trackWidth/2-.15})
         track=texture2D(tracks,vec2((x-trackCentre)/${trackWidth}.,z/12.)+.5);
       // The trailing groove outlives the pressure of the feet. Its sides spring independently.
       float press=smoothstep(.73,.995,track.r);
+      // Read clearance along the camera ray, including at the sides of
+      // the picture where near and far stems line up at different x.
+      float lane=0.;
+      if(z> -6. && abs(x-trackCentre)<${trackWidth/2-2}. && cameraPosition.z>4.){
+        float roadX=x+(x-cameraPosition.x)*z/(cameraPosition.z-z);
+        lane=texture2D(tracks,vec2((roadX-trackCentre)/${trackWidth}.+.5,.55)).a;
+      }
       float spring=track.g*2.-1.004;
       float dx=x-uPlayer.x, dz=z-uPlayer.z;
       float reach=gait.w*(1.-smoothstep(.17,1.04,uPlayer.y));
@@ -232,6 +249,9 @@ function leaves(scene,u){
       float apron=smoothstep(.05,.73,dz)*reach*(1.-smoothstep(.5,1.27,abs(side)));
       rise*=1.-(.33+.49*front)*wake;
       rise=mix(rise,min(h,.64+.24*k+.17*shoulder),apron*(1.-track.a*.86));
+      // Part the front rank for passing feet and the coins on the path.
+      float clear=max(track.a,lane)*smoothstep(-.4,.51,z)*(1.-smoothstep(2.12,2.95,z));
+      rise=mix(rise,min(rise,.21+.17*z+.12*k),clear);
       rise+=.062*pulse;
       rise*=1.-min(.3,.31*bend*bend);
       // A fan of leaves grows from one small crown on the sloping bank.
@@ -248,15 +268,12 @@ function leaves(scene,u){
       tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(position.x*sign(k-.5),y-.5)*.953125)*.25;
       stem=y;
       float wall=(1.-smoothstep(.74,1.76,length(vec2(side,(z+1.36)*.41))))*reach;
-      // A figure also shades the row behind its shoulders. A standing
-      // stem there need not bend to catch light from the opening.
-      float party=track.a;
-      if(z<0. && z>-5. && abs(x-trackCentre)<${trackWidth/2-.15}){
-        float lane=texture2D(tracks,vec2((x-trackCentre)/${trackWidth}.+.5,.55)).a;
-        party=max(party,lane*(1.-smoothstep(1.6,4.7,-z)));
-      }
-      float shade=max(wall*recovery,party)*(1.-shoulder);
+      float party=max(track.a,lane*(1.-smoothstep(2.6,5.8,-z)));
+      float shade=max(wall*recovery,party*uNight)*(1.-shoulder);
       shelter=shade*(1.-smoothstep(.0,.65,z));
+      // A charging animal opens the canopy. Its back rank sees daylight,
+      // but Sella keeps the shaded hollow when the two paths cross.
+      opening=party*(1.-wall)*(1.-uNight)*(1.-smoothstep(.0,1.05,z));
       vec3 sun=bladeOf().rgb;
       float pool=.84+.16*sin(.96*x+sin(z*1.6)+z*.74);
       light_=mix(sun,sun.ggg,.26)*tints[place]*(.91+.18*k+.10*wave)*(place==1?pool:1.);
@@ -266,21 +283,36 @@ function leaves(scene,u){
       light_+=rimLight*.78;
       light_*=mix(1.,.24+.83*y,bank);
       // The garden lamps are strongly blue. Borrow some green from the leaf light.
-      if(place==2)light_.b=mix(light_.b,light_.g,.48*uNight);
+      if(place==2){
+        light_.b=mix(light_.b,light_.g,.48*uNight);
+        light_*=1.-.6*max(party,wall)*uNight;
+      }
       emission=vec3(0.);
-      if(place==2 && tile>=3. && tile<12.){
-        vec3 hue=mix(vec3(.11,.82,1.),vec3(.48,.22,1.),fract(k*16.));
-        emission=hue*uNight*(shine.y*smoothstep(.6,.91,k)+shine.z*max(wake,.7*track.b));
+      if(place==2 && tile<12. && uNight>.01 && cut<.01){
+        float drift_=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
+        float glade=smoothstep(.24,.83,drift_);
+        float distanceToHand=length(vec2(dx,dz));
+        float touch=max(track.b,reach*(1.-smoothstep(.25,2.25,distanceToHand)));
+        float bud=smoothstep(.36,.79,fract(31.7*k));
+        float light=shine.y*glade*bud+shine.z*touch*(.48+.52*bud);
+        vec3 hue=mix(vec3(.045,.86,.82),vec3(.09,.49,1.),smoothstep(.44,.94,drift_));
+        hue=mix(hue,vec3(.54,.24,1.),smoothstep(.37,.95,sin(x*.97-z*.75+k)));
+        emission=hue*uNight*light*1.32*(1.-.67*shade)*(1.-.91*party);
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       ${vary} uniform sampler2D garden; uniform float uNight;`).replace('#include <color_fragment>',`
-      vec4 ink=texture2D(garden,tex,.28);
+      // Blend the edges over more coverage samples when a painted blade
+      // is less than a pixel across. Leave close flowers sharp.
+      float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
+      vec4 ink=texture2D(garden,tex,.12+.89*smoothstep(3.2,10.,footprint));
       // Thin the lower corners without stretching the painted veins.
       float base=abs(crown.x)*2.;
       ink.a*=1.-crown.y*smoothstep(.08,.51,base-.04-stem*1.12);
-      ink.a*=mix(1.,smoothstep(.06,.24,stem),crown.y);
-      if(ink.a<.2)discard;
+      // Let the real soil and turf show through the lowest leaves.
+      float fringe=.055*sin(44.*crown.x+2.7*sin(23.*crown.x));
+      ink.a*=mix(1.,smoothstep(.155,.49,stem+fringe),crown.y);
+      if(ink.a<.14)discard;
       vec3 pigment=ink.rgb;
       float grey=dot(pigment,vec3(.27,.58,.15));
       pigment=mix(pigment,vec3(grey),.08);
@@ -288,10 +320,17 @@ function leaves(scene,u){
       // stems warms the hollow without bleaching petals across its rim.
       float hollow=shelter*(1.-smoothstep(.65,1.,stem));
       pigment=mix(pigment,pigment*vec3(1.23,.84,.59)+grey*vec3(.16,.06,.02),hollow);
-      pigment=mix(pigment,vec3(.43,.234,.106),crown.y*(1.-smoothstep(.14,.46,stem))*.85);
+      // Ground colour reaches between the blades at the root.
+      float dirt=crown.y*(1.-smoothstep(.23,.48,stem))*.65;
+      vec3 soil=mix(vec3(.49,.29,.135),vec3(.028,.024,.029),uNight);
+      pigment+=opening*(.32*sqrt(pigment)+vec3(.066,.093,.027));
       vec3 bounce=rimLight*(1.-ink.a)*vec3(.42,.31,.16);
-      diffuseColor.rgb=pigment*light_+bounce+emission*smoothstep(.6,.93,stem)*smoothstep(.05,.46,max(max(ink.r,ink.g),ink.b));
-    `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.16,.57,ink.a);');
+      // The top of a green fern is still a leaf. Only warm seeds or
+      // coloured petals get the travelling light.
+      float bloom=max(ink.r,ink.b);
+      float tip=smoothstep(.58,.85,stem)*smoothstep(.043,.28,bloom)*smoothstep(-.018,.06,bloom-ink.g*.84);
+      diffuseColor.rgb=mix(pigment*light_+bounce,soil,dirt)+emission*tip;
+    `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
   return {sheet,m};
 }
@@ -374,7 +413,7 @@ export function plant(W,scene,groundAt,treeZ){
   const graze=W.graze;
   W.graze=(x,near,far=99)=>{
     graze(x,near,far);
-    for(const {centre,mesh} of patches)mesh.visible=Math.abs(centre-x)<far+6;
+    for(const {centre,mesh} of patches)mesh.visible=Math.abs(centre-x)<far+9;
   };
   const trace=tracks(u,scatter(scene,u));
   W.tracks=(dt,actors)=>{
@@ -426,7 +465,7 @@ function tracks(uniforms,pieces){
       Math.abs(x-CHESTS[0].x/20)-.54),0,.74);
   }
   let stride=0;
-  let decay=0, empty=true, swinging=false;
+  let decay=0, fade=0, empty=true, swinging=false;
   function stamp(x,z,rx,rz,force,dir=0,live=false,falloff=1.56){
     // A chest or a crowd well inside the cut cannot move any standing plants.
     if(!force||x+rx<=uniforms.harvest.value&&x-rx>=shared.uTownL.value)return;
@@ -490,7 +529,12 @@ function tracks(uniforms,pieces){
       if(Math.abs(dx)>=width)empty=true;
     }
     if(swinging)drive.fill(0);
-    decay+=dt*65;
+    // Release the first third in four metres and the last of the crease
+    // by ten. A stopped traveller still sees the grass rise behind her.
+    decay+=dt*Math.max(21,Math.abs(p.vx)*.34);
+    fade+=dt*127.5;
+    const dim=Math.floor(fade);
+    fade-=dim;
     const drop=Math.floor(decay);
     decay-=drop;
     if(!empty&&drop)for(let i=0;i<data.length;i+=4){
@@ -499,7 +543,7 @@ function tracks(uniforms,pieces){
     // A is instantaneous clearance. R persists independently under it.
     const nearby=margin(centre.value)>-trackWidth/2-6;
     if(!empty)for(let i=3;i<data.length;i+=4)data[i]=Math.max(0,data[i]-Math.ceil(dt*1080));
-    if(!empty)for(let i=2;i<data.length;i+=4)data[i]=Math.max(0,data[i]-Math.ceil(dt*370));
+    if(!empty)for(let i=2;i<data.length;i+=4)data[i]=Math.max(0,data[i]-dim);
     const hero=shared.uPlayer.value;
     const ease=1-Math.exp(-dt*8);
     gait.x+=(p.face-gait.x)*ease;
@@ -522,7 +566,7 @@ function tracks(uniforms,pieces){
       const speed=Math.min(1,Math.abs(gait.y));
       const touch=reach*(1-T.MathUtils.smoothstep(hero.y,0,.52));
       const push=gait.x*(.74+.22*speed)*Math.min(1,speed*6)+.07*gait.z;
-      stamp(hero.x+.17*gait.x,hero.z-.07,.94,.86,(.94+.06*speed)*touch,.23*push);
+      stamp(hero.x+.17*gait.x,hero.z-.07,.94,.86,touch,.23*push);
       // A broad light brush excites both rims, leaving the centre pressed.
       const shoulder=gait.x*Math.min(1,speed*6)*(.74+.22*speed);
       stamp(hero.x+.06*gait.x,hero.z,.65,4.24,.16*touch,shoulder*6.25, false,1.32);
@@ -542,8 +586,12 @@ function tracks(uniforms,pieces){
         pieces.toss(x,z,heavy?7:4,who.face||0);
         next.set(who,shared.uTime.value+.22);
       }
-      stamp(x,z,heavy?2.45:1.55,2.1,1,.48*(who.face||0),true);
-      stamp(x,.74,heavy?2.46:1.5,2.17,1,.28*(who.face||0),true);
+      // Light footsteps ripple the tips. Only a charge should flatten
+      // the entire lane and snap it back as the last soldier passes.
+      const light=who.kind==='kip'||who.kind==='knight';
+      const weight=light?.77:1, push=(who.face||0)*(light?.36:1);
+      stamp(x,z,heavy?2.45:1.55,2.1,weight,.48*push,true,light?1.32:1.56);
+      stamp(x,.74,heavy?2.46:1.5,2.17,weight,.28*push,true,light?1.32:1.56);
       if(animal)stamp(x,-1,1.58,3.2,1,0,true);
     }
     for(const c of coins)stamp(c.x/20,.94,1.25,2.6,1,0,true);
