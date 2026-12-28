@@ -7,16 +7,25 @@ PY=os.path.expanduser('~/.cache/codex-runtimes/codex-primary-runtime/dependencie
 def holder():
     try: return open(MARK).read().strip() if time.time()-os.path.getmtime(MARK)<1200 else ''
     except OSError: return ''
+HOLD=240; REST=62; GAP=12; use=[0.,0.,0.]  # house rule: the card at most 4 minutes at a time, then free for a minute; use = taken at, given back at, seconds held since the last full rest
 def take():
+    if use[1]:
+        if time.time()-use[1]<REST and use[2]>100: time.sleep(max(0,REST-(time.time()-use[1])))  # the next order may not fit any more
+        elif time.time()-use[1]<GAP: time.sleep(GAP-(time.time()-use[1]))  # a gap after every order: whoever waits gets the card
+        if time.time()-use[1]>=REST: use[2]=0
     while True:
         while holder() not in ('',ME): time.sleep(.4)
         open(MARK,'w').write(ME); time.sleep(.6)  # somebody else may have written at the same moment: the last one has it
-        if holder()==ME: return
+        if holder()==ME: use[0]=time.time(); return
 def give():
     if holder()==ME: os.remove(MARK)
+    if use[0]: use[1]=time.time(); use[2]+=use[1]-use[0]; use[0]=0
+def left(): return HOLD-use[2]-(time.time()-use[0]) if use[0] else HOLD
+def breathe(need):  # between the parts of a long order: gives the card back for a minute when the next part may not fit
+    if use[0] and left()<need: give(); use[2]=HOLD; take()
 def run(a,sec,keep=5000,**e):
-    try: r=subprocess.run(a,cwd=R,capture_output=True,text=True,timeout=sec,env={**os.environ,'CHROME':'1','PW':PW,'NODE_PATH':os.path.dirname(PW),**e}); return (r.stdout+r.stderr)[-keep:].replace(H+'/','')
-    except subprocess.TimeoutExpired: return 'too slow, stopped after %d s\n'%sec
+    try: r=subprocess.run(a,cwd=R,capture_output=True,text=True,timeout=max(20,min(sec,left())),env={**os.environ,'CHROME':'1','PW':PW,'NODE_PATH':os.path.dirname(PW),**e}); return (r.stdout+r.stderr)[-keep:].replace(H+'/','')
+    except subprocess.TimeoutExpired: return 'too slow, stopped: the graphics card may be held 4 minutes at most. Order it again later or in smaller parts (fewer scenes, fewer seconds).\n'
 def two(jobs):
     with ThreadPoolExecutor(2) as x: return list(x.map(lambda f:f(),jobs))
 def errors(l): return '\n'.join(sorted({y for x in l for y in x.split('\n') if y.strip() and y!='no errors'}))[:3000] or 'no errors'
@@ -52,7 +61,7 @@ def work(a):
         n=L[0] if L and k=='film' else 'calm' if k=='calm' else 'wade'; d=f'{H}/out/film-'; w='-phone' if phone else ''; o=['1.5','60'] if k=='calm' else ['6','30']; 
         def one(v,t): shutil.rmtree(f'{d}{t}{w}/{n}',ignore_errors=True); return run(['node',T+'/film.js',v,f'{d}{t}{w}','1280x590' if k=='calm' else '1180x542',n,*o],280,**e)
         r=errors([one(OLD,'today'),one(NEW,'now')]); A,B=f'{d}today{w}/{n}',f'{d}now{w}/{n}'
-        q=run([PY,T+'/pictures.py','flicker',A,B],100) if k=='calm' else run([PY,T+'/pictures.py','moments',A,B,f'{d}{n}{w}.jpg'],100)+f'12 moments, today left, now right: out/film-{n}{w}.jpg'
+        breathe(60); q=run([PY,T+'/pictures.py','flicker',A,B],100) if k=='calm' else run([PY,T+'/pictures.py','moments',A,B,f'{d}{n}{w}.jpg'],100)+f'12 moments, today left, now right: out/film-{n}{w}.jpg'
         for x in (A,B): shutil.rmtree(x,ignore_errors=True)  # the sheet is made: the single pictures go
         return r+'\n'+q
     if k=='strip':
@@ -69,9 +78,12 @@ def work(a):
         try: A,B=(json.loads(y.strip().split('\n')[-1]) for y in r)
         except Exception: return 'read.js failed\n'+'\n'.join(r)
         return ''.join(y for y in r if 'ERRORS' in y)+f'figures against what is behind them, today > now ({g})\n'+'\n'.join('%-7s light %5.1f > %5.1f   colour %5.1f > %5.1f   area %5.2f > %5.2f %s'%(n,p['light'],q['light'],p['colour'],q['colour'],p['area'],q['area'],'' if q['light']>=p['light']*.98 and q['colour']>=p['colour']*.98 and q['area']>=p['area']*.93 else '  < TODAY IS CLEARER') for n in L for p,q in [(A.get(n),B.get(n))] if p and q)
-    if phone: return ''.join(f'== {n}\n'+run(['node','tests/cost.js',v,n,'slow'],290,9000) for n,v in (('today',OLD),('now',NEW)))
+    if phone:
+        r=''
+        for n,v in (('today',OLD),('now',NEW)): breathe(200); r+=f'== {n}\n'+run(['node','tests/cost.js',v,n,'slow'],290,9000)
+        return r
     x=','.join(L or ['town','tents','wade','herd','mown','night','boss1','boss2','boss3']); r=[]
-    for v in (OLD,NEW,NEW,OLD): r.append(run(['node',T+'/time.js',v,'2332x1458',x],200,9000))  # there and back: a Mac that gets warm slows both down
+    for v in (OLD,NEW,NEW,OLD): breathe(70); r.append(run(['node',T+'/time.js',v,'2332x1458',x],200,9000))  # there and back: a Mac that gets warm slows both down
     try: J=[json.loads(y.strip().split('\n')[-1]) for y in r]
     except Exception: return 'time.js failed\n'+'\n'.join(r)
     m=lambda a,b,n,i:min(a[n][i],b[n][i]); return 'ms a picture, today > now (the better of two runs), 2332x1458\n'+'\n'.join('%-7s ours %4.1f > %4.1f   all %5.1f > %5.1f  (%+.1f)   orders %d > %d   thousand triangles %d > %d'%(n,m(J[0],J[3],n,0),m(J[1],J[2],n,0),m(J[0],J[3],n,1),m(J[1],J[2],n,1),m(J[1],J[2],n,1)-m(J[0],J[3],n,1),J[0][n][2],J[1][n][2],J[0][n][3]/1000,J[1][n][3]/1000) for n in J[0])

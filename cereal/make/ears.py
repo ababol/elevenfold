@@ -120,28 +120,29 @@ for n in range(4):
     d=ImageDraw.Draw(im)
     for j in range(5):
         x=25+j*27+rng.uniform(-7,7)
-        y=rng.uniform(66,108) if j!=2 else 60
+        y=rng.uniform(76,119) if j!=2 else 66
         root=x+rng.uniform(-17,17)
         v=rng.uniform(110,220)
         def stem(t):
             return root+(x-root)*t*t,247+(y-247)*t
         for i in range(12):
-            line(stem(i/12),stem((i+1)/12),rng.uniform(5,7),v*(.54+.031*i))
+            line(stem(i/12),stem((i+1)/12),rng.uniform(4.4,6.1),v*(.56+.033*i))
         a,b=stem(.44)
         side=1 if j<2 else -1
         hull([(a,b),(a+side*15,b-23),(a+side*32,b-40),(a+side*12,b-13)],v*.58)
         # One rachis, two rows of glumes and short silky awns.
         color=rng.uniform(175,250)
-        for i in range(7):
-            lean=(n-1.5)*.49+(x-root)*.064
+        for i in range(6):
+            lean=(n-1.5)*.64+(x-root)*.061+(j-2)*.12*i
             line((x,y),(x+lean,y-6),5,color*.6)
             for sign in (-1,1):
-                w=sign*(10-i*.65)
-                tone=color*(1 if sign<0 else .7)*rng.uniform(.8,1.08)
-                line((x+w*.61,y-5),(x+w*1.35+lean*2,y-rng.uniform(13,25)),1.6,tone*.9)
-                hull([(x,y+3),(x+w,y-2),(x+w*.78+lean,y-9),(x,y-6)],tone)
-                line((x,y+1),(x+w*.78+lean,y-9),2.3,tone*1.35)
-            x,y=x+lean,y-5
+                w=sign*(11.2-i*.78)
+                tone=color*(1.12 if sign<0 else .65)*rng.uniform(.78,1.10)
+                line((x+w*.61,y-5),(x+w*1.35+lean*2,y-rng.uniform(16,28)),1.45,tone*.9)
+                hull([(x,y+4),(x+w,y-1),(x+w*.82+lean,y-11),(x,y-6)],tone*.58)
+                hull([(x,y+1),(x+w*.71,y-3),(x+w*.82+lean,y-11),(x,y-5)],tone)
+                line((x,y+1),(x+w*.78+lean,y-10),2.55,tone*1.52)
+            x,y=x+lean,y-7
     atlas.paste(im.resize((160,244),Image.Resampling.LANCZOS),(160*n,640))
 # Keep the coverage in the mip chain so fine hairs don't turn into black edges.
 publish(Image.frombytes('RGBA',atlas.size,atlas.convert('RGBa').tobytes()),'ears')
