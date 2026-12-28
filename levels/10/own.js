@@ -14,8 +14,8 @@ export const VOICES = {louse: foe('louse-warn', 'louse-leap', 'louse-down'), kni
 const open = new WeakMap();
 export function hearFirst({now, o, a, at, loop}) {
   const mine = now.own, was = o.own; loop('ink-loop', state === 'play' ? 0.14 : 0);
-  if (a.rip) at(mine.cranes < was.cranes ? 'crane-down' : 'silk-rip', p.x, 0.8); if (a.page && !now.boss.awake) at('page-turn', p.x, 0.6); if (a.quill) at('quill-shot', shots.filter(s => !s.ally).at(-1)?.x, 0.7);
-  if (mine.sewing && !was.sewing) at('moth-sew', mobs.find(m => m.mode === 'sew')?.x, 0.6); if (mine.cranes > was.cranes) o.foeShots = now.foeShots; // paper cranes make no sound of a dart
+  if (a.rip) at('silk-rip', p.x, 0.8); if (a.page && !now.boss.awake) at('page-turn', p.x, 0.6); if (a.quill) at('quill-shot', shots.filter(s => !s.ally).at(-1)?.x, 0.7);
+  if (mine.sewing && !was.sewing) at('moth-sew', mobs.find(m => m.mode === 'sew')?.x, 0.6);
   if (a.block) { const press = mobs.find(m => m.kind === 'press' && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (press || now.boss.awake && Math.abs(boss.x - p.x) < 260) { press ? at('press-clang', press.x, 0.8) : at('wing-stick', p.x, 0.55); a.block = 0; } }
   for (const m of mobs) if (m.kind === 'press') { const now_ = m.gap > 0, before = open.get(m); open.set(m, now_); if (before !== undefined && before !== now_) at('press-screw', m.x, 0.5); }
 }
