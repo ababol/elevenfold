@@ -37,8 +37,8 @@ Object.assign(TUNE, {riftHp: [2, 2]});
 EYE.mast = true; // the Eye on poles, so the archers on the wall don't hide it
 TUNE.boss = { // wind-ups long enough to read the body (Arnaud, 2026-12-24)
   waveSpeed: 235, waveReach: 430, rockGravity: 500, fireLife: 2.6, flinch: 0.3, losesYou: 6,
-  // per part: gap = the pause between two attacks, stuck = how long its fingers are within a crane's reach, reach = how far to each side of a crane, jam = how long the crane holds them: the heart is bare for all but the first 0.62 s of it
-  perJam: 2, gap: [0.5, 0.45, 0.4], stuck: [2.9, 2.5, 2.9], reach: [120, 150, 135], jam: [2.8, 2.6, 2.4], home: 0.75,
+  // per part: gap = the pause between two attacks, stuck = how long its fingers are within a crane's reach, reach = how far to each side of a crane, jam = how long the crane holds them: without the first 0.62 s (HAND.bare) the heart is open for 2.5, 2.2 and 2 s (Arnaud, 2026-12-28)
+  perJam: 2, gap: [0.5, 0.45, 0.4], stuck: [2.9, 2.5, 2.9], reach: [120, 150, 135], jam: [3.12, 2.82, 2.62], home: 0.75,
   walk: 125, close: 150, raise: 1.15, raise2: 0.8, chase: 330, lock: 0.34, slam: 0.17, // 1: fist
   float: 260, apart: 214, aim: 0.95, every: 0.48, flight: 0.62, // 2: flying fingers
   beat: 0.42, keyWarn: 0.75, keyUp: 0.4, chord: 1.25, // 3: piano
