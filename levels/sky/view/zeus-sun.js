@@ -69,6 +69,10 @@ export function makeSun(root){
     if(!disc.visible)return;
     const at=cup?shoulder:chin;
     disc.position.set(at.x*S*(cup?side:1),at.high*S-1.71*(1-lift),-.34);
+    if(change&&b.phase===3){
+      disc.position.y-=s.depth*KING_SCALE;
+      disc.position.z-=6*smooth(.12,.38,age);
+    }
     if(sinking){
       // The parent already follows the incoming plate.
       const to=(side<0?s.left:s.right).elements,from=(side<0?s.right:s.left).elements;
