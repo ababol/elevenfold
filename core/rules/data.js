@@ -32,7 +32,7 @@ const TUNE = {
   extend: [0, 3, 3, 3, 3], tower: 4, farm: 5, inTower: {dmg: 2, wait: 0.75}, palisade: 64, rebuild: 1, rebuildTime: 5, arrowStays: 15, arrowHome: 6, // a broken wall costs this many coins to stand again; seconds after which an arrow that is still out flies back to you, and at most how long it flies
  
   strays: 3, // lone enemies between the town and each rift by day: early coins
-  wallSight: 240, sight: 330, roamSight: 270, march: 140, // enemies see you from this far, and hurry across empty land
+  wallSight: 240, sight: 330, roamSight: 270, aside: 440, march: 140, // enemies see you from this far, and hurry across empty land. aside: so far from a wall that is being built the monsters that live there wait: behind their portal
   nightMore: 1.2, // every night this many times the plan in NIGHT (Arnaud, 2026-12-23: "a bit higher", then "much more enemy, and you have to back up")
   raidsAt: [42, 42], crowd: 28, crowdAll: 48,   // raids by daylight: one on days 1 to 3, then two a day. No more than `crowd` attackers walk at once, the others wait their turn
 };
