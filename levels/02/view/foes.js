@@ -5,13 +5,23 @@ import {figure, still, M} from './models.js';
 import {flat} from './flat.js';
 import {GAITS} from './gaits.js';
 import {tellBarley} from './barley-tells.js';
+import {doze, resetDoze, prepareDoze} from './waking.js';
 import {poseCalf} from './calf.js';
 const S = 0.05, SIZE = {redmane: 0.92, yearling: 0.95, drumox: 0.92}, MODEL = {redmane: 'bull', yearling: 'calf', drumox: 'ox'}, K = {bull: 1.5, ox: 1.74, calf: 0.775, barley: 3.6}, lerp = (a, b, k) => a + (b - a) * k;
 /* ---------- a rein: a red band with a pale hem, bent anew for every picture ---------- */
 const SEG = 26, red = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.7, side: T.DoubleSide, emissive: '#7a0a06', emissiveIntensity: 0.35});
 export function rein(width = 0.34) { const g = new T.BufferGeometry(), rows = [-1, -0.8, 0.8, 1], n = (SEG + 1) * 4, col = new Float32Array(n * 3), idx = [], hem = new T.Color('#ffe9d2'), mid = new T.Color('#e01812'); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3).fill(0).map((_, i) => i % 3 === 1 ? 0.8 : i % 3 === 2 ? 0.6 : 0), 3));
   for (let i = 0; i <= SEG; i++) for (let j = 0; j < 4; j++) { (j % 3 ? mid : hem).toArray(col, (i * 4 + j) * 3); if (i < SEG && j < 3) { const a = i * 4 + j; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); } } g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx); const m = new T.Mesh(g, red.clone()); m.frustumCulled = false; m.castShadow = true;
-  m.bend = f => { const p = g.attributes.position; for (let i = 0; i <= SEG; i++) { const [x, y, z, twist = 0] = f(i / SEG); for (let j = 0; j < 4; j++) p.setXYZ(i * 4 + j, x, y + rows[j] * width / 2 * Math.sin(0.95 + twist) + width * 0.36, z + rows[j] * width / 2 * Math.cos(0.95 + twist)); } p.needsUpdate = true; }; return m; }
+  const p = g.attributes.position;
+  m.segments = SEG;
+  m.row = (i, x, y, z, twist = 0) => {
+    const dy = width / 2 * Math.sin(.95 + twist), dz = width / 2 * Math.cos(.95 + twist);
+    for (let j = 0; j < 4; j++) p.setXYZ(i * 4 + j, x, y + rows[j]*dy + width*.36, z + rows[j]*dz);
+    if (i === SEG) p.needsUpdate = true;
+  };
+  m.bend = f => { for (let i = 0; i <= SEG; i++) m.row(i, ...f(i / SEG)); };
+  return m;
+}
 // up(d): height in metres d metres behind the neck. Held: a tight line to the arrow.
 function drape(m, neck, face, long, time, held, up) {
   if (held) { const tight = Math.min(1, Math.abs(neck[0] - held[0]) / held[1]), sag = (1 - tight) * 0.9, hum = tight > 0.98 ? Math.sin(time * 70) * 0.012 : 0; m.bend(t => [lerp(neck[0], held[0], t), Math.max(0.05, lerp(neck[1], 0.06, t) - Math.sin(t * Math.PI) * sag + hum * Math.sin(t * Math.PI)), lerp(neck[2], 0.15, t), 0.2]); return; }
@@ -50,9 +60,14 @@ export function poseFoe(f, m, s, dt) {
     drape(f.strap, neck, m.face, back, s.time, m.held && [(m.held.x - m.x) * S, m.held.long * S], d => up * Math.max(0, 1 - d / (back * 0.55)) ** 1.6); }
 }
 /* ---------- Old Barley ---------- */
-export function barley() { const f = flat(figure('barley'), M.barley.solid); f.straps = [rein(0.62), rein(0.62)]; f.straps.forEach(r => f.root.add(r)); f.shown = {turn: -1, phase: 0, was: null, gone: [0, 0, 0, 0]}; f.P = [...POSES.stand]; f.lod = () => {}; f.eye = ownLamp('#38a8ff', 12); f.root.add(f.eye); return f; }
+export function barley() { const f = flat(figure('barley'), M.barley.solid); f.straps = [rein(0.62), rein(0.62)]; f.straps.forEach(r => f.root.add(r)); f.shown = {turn: -1, phase: 0, was: null, gone: [0, 0, 0, 0]}; f.P = [...POSES.stand]; f.lod = () => {}; f.eye = ownLamp('#38a8ff', 12); f.root.add(f.eye); prepareDoze(f); return f; }
 const spot = new T.Vector3();
 export function poseBarley(f, b, time, dt) {
+  if (b.mode === 'roam' || barleyWaking(b)) {
+    doze(f, b, time, take, POSES.kneel);
+    return;
+  }
+  if (f.dozing) resetDoze(f);
   const v = f.shown, near = r => 1 - Math.exp(-dt * r), kneel = b.mode === 'kneel', run = b.mode === 'charge' || b.mode === 'brake' && b.v > 60, k = 0.8, unit = 3.6 * k, P = f.P, J = f.J; v.turn += (b.face - v.turn) * near(4.5); const went = v.was === null ? 0 : Math.max(0, b.step - v.was) * S; v.was = b.step; v.phase += went / (unit * (run ? GAITS.bull.long : LONG)); const w = v.phase * 6.283;
   if (b.mode === 'fallen') toward3(P, POSES.collapse, near(6)); else if (kneel) { toward3(P, POSES.kneel, near(8)); if (dt) P[2] += Math.sin(time * 5) * 0.01; } else if (b.mode === 'slamWarn') toward3(P, POSES.stomp, near(9)); else if (b.slammed > 0) toward3(P, POSES.ram, near(30)); else if (b.mode === 'chargeWarn') { toward3(P, POSES.ram, near(8)); P[5] = 0.25 + Math.sin(time * 9) * 0.25; P[6] = Math.max(0, Math.cos(time * 9)) * 0.16; } else if (b.mode === 'roar') { toward3(P, POSES.hit, near(10)); P[4] = 0.25; } else if (b.mode === 'rockWarn') { toward3(P, POSES.duck, near(7)); if (dt) P[2] += Math.sin(time * 14) * 0.05; } else if (b.mode === 'brake' && !run) toward3(P, POSES.skid, near(9)); else if (run) { const g = gallop(v.phase, GAITS.bull); for (let i = 0; i < 5; i++) g[i] = g[i] * 0.6 + POSES.charge[i] * 0.6; toward3(P, g, near(26)); } else if (went > 0.0005) toward3(P, walk(v.phase), near(20)); else { toward3(P, POSES.stand, near(6)); if (dt) P[2] += Math.sin(time * 1.1) * 0.004; }
   take(f, P, 3.6, 0.15); const hit = b.flash > 0; J.head.rotation.y = hit ? 0.21 : 0; J.head.rotation.z = hit ? -0.2 : 0; J.guard.rotation.z = kneel ? Math.sin(time * 3) * 0.2 : 0; J.ringL.rotation.z = kneel ? -0.5 : -1.1; J.ringR.rotation.z = kneel ? 0.5 : 1.1; J.tailA.rotation.set(run ? 0.6 + 0.3 * Math.cos(w) : 0.18, Math.sin(time * 1.4) * 0.3, 0); for (let i = 0; i < 3; i++) J['mane' + i].rotation.x = 0.09 * Math.sin((run ? w : time * 1.3) - i) * (run ? 1 : 0.4);

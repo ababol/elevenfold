@@ -87,6 +87,7 @@ export function createLevel(o) {
     palace.show(ctx.fall ? gate : null, b, ctx.fall && seen(gate.x, 60));
     if (!ctx.change && !ctx.fall) morph.clear(b);
     forms.show(b, now, dt, ctx);
+    if (golem) golem.brow.value = 0;
     if (golem) golem.root.visible = near && !forms.hides(b);
     if (ctx.fall && golem) {
       behind(golem.behind.value); morph.finish(b, palace, near);
@@ -97,6 +98,15 @@ export function createLevel(o) {
       golem.lod(Math.min(1, quality3.coarse)); golem.root.position.set(X(b.x) + (b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), 0); poseArcher(golem, b, now, dt, forms); behind(golem.behind.value); golem.flash.w = b.flash > 0 ? (b.mode === 'open' && !b.taken ? .36 : .5) : 0;
       const bare = b.mode === 'open' && b.shut <= 0, ease = r => o.fresh ? 1 : 1 - Math.exp(-dt * r); golem.shine = (golem.shine || 0) + ((bare ? 1 : 0) - (golem.shine || 0)) * ease(12); golem.glow.visible = golem.shine > 0.02; golem.shines.value = golem.shine; golem.glow.scale.setScalar((5 + Math.sin(now * 11) * 0.6) * golem.shine); // the mask shines only while it can be hurt. What she does next is told by her body alone (Arnaud, 2026-12-24)
       struckGlow(golem, b);
+      if (golem.s.sleep && (b.mode === 'roam' || firstHunt(b))) {
+        golem.shine = golem.shines.value = 0;
+        const {sleep, up} = golem.s;
+        const open = huntEase(up, .18, .24);
+        const flare = .61 * sleep.light + open * (1 - huntEase(up, .41, 1.04));
+        golem.brow.value = open - 1 + 2.4 * flare + .54 * open * (1 - huntEase(up, 1.73, 2.27));
+        golem.glow.visible = flare > .01;
+        golem.glow.scale.setScalar(3.5 * flare);
+      }
       golem.hurt.value += ((b.mode === 'fallen' ? 0.25 : bossHurt() * 0.55) - golem.hurt.value) * ease(5);
     }
     forms.bow(golem, b, now, dt, ctx);

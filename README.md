@@ -42,12 +42,18 @@ Optional, each explained where the core asks for it:
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page, `close` how far above or below her a monster still counts as next to her (80), less when the lowest ledge is lower than that. Without `aim` she shoots at the lit heart as in level 1. `pace` is the time in seconds between two of these arrows, if the usual one is too slow (level 3 has three heads to hit).
-- `eyeUp`: how many units the Eye's beam climbs on the sleeping boss while it wakes it; 110 if not set, below 0 for a boss that lies on the ground.
+- `wakeAt()`: the point the Eye's beam holds on to while it wakes the sleeping boss, `{x, y, z}`: its closed eye, for example. x and y as everything in the rules, z in metres in front of the road (1.2 if not said). See "How the Eye wakes a boss". `wakeWide`: how far the sleeping body reaches to the right of `boss.x`, so that the picture shows all of it.
 - also from `view/level.js`: `openTitle` gets `light(x, hour, {sun, moon})`, a morning if only x is given; `MOONLIT` fights the boss by moonlight at every hour; a third number in `PERCH` is how much further back each next archer on a wall stands. `LAND` in `view/world.js` may hold `bank` (where people stand at the water) and `soil` (the height of a field's bed)
 - `fast` and `tall` on a wave give it its own speed and height; a burning stone with `own: true` is the level's to draw too; `tops: {gap, back}` says how archers stand on the level's real walls
 - the picture: `barTop`, `leaving` (two lines when a floor is left). An enemy's shot, a wave or a falling stone with `own: true` is drawn by the level itself; `ARROWS` in `view/level.js` gives arrows and their trails other colours and lengths (see level 11); `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
+
+### How the Eye wakes a boss
+
+Arnaud, 28 December 2026: "the beam should clearly wake them up". The same story on every floor, in `core/rules/orb.js`: the boss is visibly asleep (mode `roam`), the beam stays on one point of it (`LEVEL.wakeAt`) and knocks four times (`EYE.knocks`, parts of the 4.5 s of `EYE.wake`), and the last knock wakes it (`roar`). `boss.lit` goes from 0 to 1 meanwhile, `boss.woke` counts the seconds since. The picture stays on the beam and the boss until its first `roar` is over, so that roar is as long as getting up needs.
+
+How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
 
 ### The red moon
 

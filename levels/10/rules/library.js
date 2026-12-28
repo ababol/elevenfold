@@ -39,5 +39,8 @@ LEVEL.mob = (m, dt) => {
 };
 Object.assign(LEVEL, {
   reset: () => resetPages(LEVEL.pages.map(x => ({x}))), steady: silkSteady,
-  step(dt) { const wall = edge(1); for (const g of pages) if (!g.boss) g.want = g.x < wall + 40 || rifts.some(r => r.open && Math.abs(r.x - g.x) < 60) ? 1 : 0; stepPages(dt); }, // inside the town the pages are rolled up
+  step(dt) {
+    // Carry a rider with the rising back before the next landing test.
+    if (nesting(boss)) each(() => { if (p.ground && p.on?.boss && !p.on.arrow) p.y = boss.y - bodyTop(); });
+    const wall = edge(1); for (const g of pages) if (!g.boss) g.want = g.x < wall + 40 || rifts.some(r => r.open && Math.abs(r.x - g.x) < 60) ? 1 : 0; stepPages(dt); }, // inside the town the pages are rolled up
 });

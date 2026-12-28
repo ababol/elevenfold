@@ -183,6 +183,9 @@ export function createWhiskerMotion(T,J,options={}){
       surface:pose([[.68,.74,-.08],[.21,.90,-.43],[-.13,.93,-.42],[-.63,.76,-.28],[-.88,.41,-.19]].map(d=>V().fromArray(d).applyAxisAngle(X,-1.285).toArray()),0),
       fan:pose([[.77,.04,.62],[.67,-.08,.81],[.24,-.05,1],[-.29,.34,.82],[-.51,.7,-.04]],-.64),
       back:pose([[.84,.12,-.52],[.56,.02,-.87],[.23,.04,-1],[-.34,.4,-.79],[-.6,.6,.03]],-.64),
+      hook:pose([[.88,-.25,.25],[.94,.04,-.23],[.48,.88,-.27],[-.73,.63,.1],[-.79,-.56,.04]],0),
+      seek:pose([[.82,.38,.45],[.36,.74,.57],[-.19,.71,.74],[-.77,.44,.47],[-.73,-.37,.59]],0),
+      hanging:pose([[.77,-.32,.56],[.51,-.71,.56],[.12,-.83,.56],[-.3,-.87,.36],[-.72,-.44,-.15]],0),
       lash:pose(strike,0),suck:pose(stream,-.56),fallen:pose(drop,-.119),
       bias:1+.065*noise(),offset:noise()*.08,
       bend:flex&&links.every(Boolean)?bend(T,links,deltas):null})
@@ -200,7 +203,7 @@ export function createWhiskerMotion(T,J,options={}){
     v[i]=max(-cap,min(cap,v[i]))
     x[i]+=v[i]*H
   }
-  function tick(state,t,left,deep){
+  function tick(state,t,left,deep,nap){
     prev.set(x)
     const phase=(state.phase||1)-1,arm=state.arm!==false
     if(init){anger=phase;broken=arm?0:1}
@@ -359,12 +362,24 @@ export function createWhiskerMotion(T,J,options={}){
       spring(b+36,lead?(.31*beat(l,-.055,.038,.118)-.63*beat(l,.079,.243,.49)):0,71)
       spring(b+37,swell?ramp(u,0,.395):0,33)
       spring(93+k,suck?(lead?.31:.49)*beat(t,.068,.25,.435):0,52)
-      solve(sides[k])
+      if(nap){
+        const weight=nap.weight, loose=nap.loose
+        spring(b,mix(x[b],(2.1-(s>0?nap.crack:0))*(1-nap.eyes),weight))
+        spring(b+3,mix(x[b+3],nap.jolt*.54-.38*nap.rear,weight))
+        spring(b+2,mix(x[b+2],-.55+.21*nap.breath+.71*beat(nap.two,.11,.31,.76)+nap.alert*.29+1.07*nap.rear,weight))
+        spring(b+4,mix(x[b+4],-.23+.14*nap.breath+.32*nap.rear,weight))
+        for(let i=0;i<5;i++){
+          const j=b+6+6*i
+          spring(j,mix(x[j],.07*sin(nap.time*1.57-i*.38+s*.3),loose))
+          spring(j+1,x[j+1]*(1-loose))
+        }
+      }
+      solve(sides[k],nap)
     }
   }
   // Limit local slew even if gameplay interrupts a completely different
   // pose. Keep this on the simulation clock, never the display clock.
-  function solve(side){
+  function solve(side,nap){
     const {b,s}=side
     parent.identity()
     for(let i=0;i<5;i++){
@@ -375,6 +390,16 @@ export function createWhiskerMotion(T,J,options={}){
       vector.copy(side.lash[i]).multiplyScalar(reach).addScaledVector(side.suck[i],streaming).addScaledVector(side.fallen[i],dead)
       vector.addScaledVector(lead?side.fan[i]:side.back[i],x[b+37]*(1-streaming))
       vector.lerp(side.surface[i],x[91])
+      if(nap){
+        const delay=i*.052, t=nap.three-delay
+        const seek=.69*nap.settle*ramp(t,0,.24)+.34*beat(t,.04,.3,.86)
+        const curl=s>0?beat(nap.one-delay,.05,.22,.79)+.18*nap.settle*ramp(nap.one,0,.54):0
+        const u=nap.up-delay, whip=beat(u,.29,.56,.94)
+        vector.copy(side.hanging[i]).lerp(side.hook[i],curl).lerp(side.seek[i],seek)
+        vector.lerp(side.back[i],whip).multiplyScalar(nap.loose)
+        aim.premultiply(q.setFromAxisAngle(X,.5*beat(u,.1,.33,.62)-.78*whip+.47*beat(u,.62,.86,1.32)))
+        aim.premultiply(q.setFromAxisAngle(X,-.55*beat(nap.two-delay,.04,.24,.71)))
+      }
       aim.slerp(identity,x[91])
       const h=vector.length()
       if(h>1e-8){
@@ -431,11 +456,11 @@ export function createWhiskerMotion(T,J,options={}){
     prior.deep=state.deep??0;prior.rising=state.rising;prior.t=state.t;prior.length=state.length
   }
   function timed(s){return s.length>0&&Number.isFinite(s.t)}
-  function reset(state){
+  function reset(state,nap){
     face();remember(state)
     rem=clock=crossing=0;mode=state.mode
     age=timed(state)?max(0,state.length-state.t):0
-    init=true;tick(state,age,timed(state)?state.t:Infinity,prior.deep);init=false
+    init=true;tick(state,age,timed(state)?state.t:Infinity,prior.deep,nap);init=false
     return write(state)
   }
   function enter(state){

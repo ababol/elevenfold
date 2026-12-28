@@ -10,6 +10,7 @@ import {loadLand, LAND} from './world.js';
 import {loadHouses, tonePlain} from './houses.js';
 import {MIST, OPEN, KEYS, weigh} from './areas.js';
 import {file} from './foes.js';
+import {pillow} from './waking.js';
 import {catfish, poseCatfish, brokenWhisker, dropWhisker} from './boss.js';
 import {fishChange} from './change.js';
 import {shape} from './shapes.js';
@@ -37,7 +38,7 @@ export const openTitle = o => title({...o, birds: birds3});
 
 export function createLevel(o) {
   tonePlain(); const {scene, camera, screen, W, focus, still, crowd, halo, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o, V = new T.Vector3(), Cc = new T.Color(), soft = halo('#fff', 1).material.map;
-  const sparks = W.sparks, birds = birds3 = makeBirds(scene, {sparks, canal: W.canal}), print = woodblock(screen), list = all => all.filter(q => seen(q.x)); let count = 0, dark = 0, vane = null;
+  const boats = pillow(scene), sparks = W.sparks, birds = birds3 = makeBirds(scene, {sparks, canal: W.canal}), print = woodblock(screen), list = all => all.filter(q => seen(q.x)); let count = 0, dark = 0, vane = null;
   /* ---------- the Long Whisker ---------- */
   let whisker = null, arm = null, lantern = null, ink = null, ready = false, red = 0; const MID = {2: 2.45, 3: 2.75}; // the height of the boats below it is b.y (the rules), its middle is MID metres higher
   const change = fishChange(o);
@@ -97,7 +98,9 @@ export function createLevel(o) {
   const platforms = crowd(() => model('scaffold'), 6); // behind a palisade the archers stand on a scaffold
   return {
     boss(dt) { const near = seen(boss.x, 60) && !(boss.mode === 'fallen' && (gate?.open || !boss.crumble)); count++; change.restore(); change.wayOut(seen); catfishAt(dt, near); shapes(dt, near); },
+    floor: boats.floor,
     things(dt, now) {
+      boats.rock(boss, now);
       platforms(town.walls.filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1 && seen(w.x)), (m, w) => m.position.set(X(w.x - 24), 0, -2.2)); if (vane) vane.rotation.z = -now * 0.7; if (!dt) return; // no time passes: only what a travel portal shows
       for (const b of birds.birds) b.eye = focus.x; birds.update(flock, dt, now); W.rafts(boss, dt); fireworks(dt); sparks.update(dt, camera.aspect); thrown();
     },

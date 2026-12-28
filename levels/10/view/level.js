@@ -65,12 +65,16 @@ export function createLevel(o) {
   };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
+    if (!nesting(b)) living?.releasePose();
     if (ready && change?.(b)) { shown = paper.root.visible ? paper : living; stage3.blade.root.visible = false; return; }
     shown = stage3.paper || b.mode === 'lampsOut' ? paper : living;
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;
     shown.lod(Math.min(1, quality3.coarse)); shown.root.position.set(X(b.x) + (b.onTop > T0.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), shown.deep); poseGriffin(shown, b, now, dt); shown.rig.position.z -= stage3.behind * 6; if (shown === paper) thin(b, now); behindRoad(shown.behind.value);
     shown.flash.w = 0.16 * clamp01(b.flash / 0.35); shown.hurt.value += (bossHurt() - shown.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
-    const glow = shown.glow; glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
+    const glow = shown.glow;
+    if (shown.eye) return shown.eyeGlow(glow);
+    glow.material.color.setHex(0xffb040);
+    glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
   }
   // Phase 2: it folds itself flat and slides along the road as a blade of paper.
   function thin(b, now) {

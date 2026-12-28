@@ -19,8 +19,13 @@ calmBoss = function (x = BOSS_HOME) {
   boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, from: x, to: x, taken: 0, leaf: TUNE.boss.leaf[0], beak: HEAD.up[0], bows: false, guard: false, swept: 0, quilled: 0};
   waves = []; rocks = []; flames = []; gate = null; pops = []; tears = []; pages = pages.filter(g => !g.boss); GRIFFIN.pages.forEach((d, i) => pages.push(newPage(x - d, {boss: true, i, off: d, up: 1, want: 1, life: 30})));
 };
+const FIRST_CRY = 2.45;
+const firstCry = b => b.mode === 'roar' && b.phase === 1 && b.woke >= 0;
+const nesting = b => b.mode === 'roam' || firstCry(b);
 wakeBoss = function () {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 190, 'The Griffin wakes!', '#ffb0a0'); boss.mode = 'roar'; boss.t = 1.3; boss.face = Math.sign(p.x - boss.x) || -1; for (const g of bossPages()) { g.x = boss.x + boss.face * g.off; g.want = 0; } if (!calm) shake = 6;
+  if (boss.mode !== 'roam' || nextRift()) return;
+  boss.mode = 'roar'; boss.t = FIRST_CRY; boss.face = -1;
+  if (!calm) shake = 6;
 };
 footholds = function () {
   const paper = pops.filter(q => q.up > 0.9).map(q => ({x: q.x - 30, y: GROUND_Y - q.h * q.up, w: 60, pop: q}));
@@ -47,7 +52,13 @@ function arrowMeetsShadow(a) {
   const open = beakOpen(); if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx *= -0.12; a.vy = -60; if (open) { if (b.mode !== 'stab') tear(x, y); hitCore(); } else beakShut(a); return true;
 }
 // How high its body really is now: when it presses itself down or folds itself flat nothing is left up there, so nothing may stand, stick or stop there either (Arnaud, 24 December: arrows stuck in an invisible wall).
-const bodyTop = (b = boss) => { const k = 1 - b.t / TUNE.boss.foldWarn; return b.mode === 'pounceWarn' ? 58 : b.mode === 'foldWarn' ? k < 0.3 ? 72 : k < 0.84 ? 56 : 30 : GOLEM.top; };
+const bodyTop = (b = boss) => {
+  if (nesting(b)) {
+    const up = b.woke || 0, stand = clamp((up - 0.19) / 0.5, 0, 1);
+    const back = 20 * (griffinHeight(now - up) + griffinStir(b.lit || 0) + 1.53);
+    return back + (GOLEM.top - back) * stand * stand * (3 - 2*stand);
+  }
+  const k = 1 - b.t / TUNE.boss.foldWarn; return b.mode === 'pounceWarn' ? 58 : b.mode === 'foldWarn' ? k < 0.3 ? 72 : k < 0.84 ? 56 : 30 : GOLEM.top; };
 const shed = () => { for (const a of arrows) if (a.mode === 'planted') { a.mode = 'loose'; a.vx = (a.x < boss.x ? -1 : 1) * 60; a.vy = -60; } };
 // Quick players hit twice (Arnaud, 2026-12-24, every boss): after the first hit of an opening the beak stays open for T.second, then it closes for a moment. It stays open whatever the griffin was about to do, even when that hit ends a phase.
 hitCore = function () {
@@ -129,8 +140,13 @@ stepBoss = function (dt) {
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; return;
   }
+  const rising = firstCry(b);
+  if (rising) {
+    b.t = FIRST_CRY - b.woke;
+    if (b.woke >= 1.82) for (const g of bossPages()) g.want = 0;
+  }
   b.away = Math.abs(p.x - b.x) > 760 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Griffin lost sight of you'); return calmBoss(); }
-  if (!['turnHall', 'lampsOut'].includes(b.mode) && (b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['louse'], ['louse', 'knight'], ['knight', 'knight', 'owl']][b.phase - 1]), clamp(b.x - b.face * (i ? 90 : 40), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff2dd', '#a02b48'], 14, 110); } }
+  if ((!rising || b.t < 1.3) && !['turnHall', 'lampsOut'].includes(b.mode) && (b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['louse'], ['louse', 'knight'], ['knight', 'knight', 'owl']][b.phase - 1]), clamp(b.x - b.face * (i ? 90 : 40), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff2dd', '#a02b48'], 14, 110); } }
   const near2 = inside2(), gap = p.x - b.x; const changes = ['turnHall', 'lampsOut'].includes(b.mode); b.guard = near2 && b.mode !== 'roar'; if (b.phase === 3) b.leaf = T.leaf[2]; /* it has no pages to turn there */ const behind = gap * b.face < -30; if (b.mode !== 'turnWarn' && b.mode !== 'roar' && !changes) b.leaf -= dt * (behind ? 5 : 1);
   b.beak = toward(b.beak, HEAD[headDown() ? 'down' : 'up'][b.phase - 1], dt * HEAD.fast); stepPops(dt); stepCranes(dt); for (const h of tears) { h.age += dt; if ((h.t -= dt) <= 0) h.shut = true; h.open = toward(h.open ?? 0.4, h.shut ? 0 : 1, dt * (h.shut ? 2.5 : 7)); } tears = tears.filter(h => !(h.shut && h.open <= 0)); if (b.hand && (b.hand.t -= dt) <= 0) b.hand = null;
   if ((b.flinch = Math.max(0, (b.flinch || 0) - dt)) > 0 && b.mode === 'idle' && (b.stall = (b.stall || 0) + dt) < 0.5) b.t = Math.max(b.t, 0.2);
@@ -160,6 +176,7 @@ stepBoss = function (dt) {
   if (state !== 'play') return; b.step += Math.abs(b.x - was);
   for (const g of bossPages()) { const goal = b.x + b.face * g.off; g.x = ['pounce', 'blade'].includes(b.mode) || b.phase === 3 ? goal : toward(g.x, goal, 420 * dt); }
   if (['pounceWarn', 'foldWarn'].includes(b.mode)) for (const a of arrows) if (a.mode === 'planted' && b.y - a.y > bodyTop(b) + 4) { a.mode = 'loose'; a.vx = a.vy = 0; } // they fall with it
+  if (rising) return; // Give anyone riding the book the whole cry.
   b.onTop = p.on?.boss && p.y < b.y - bodyTop(b) + 4 ? b.onTop + dt : 0; if (b.onTop > T.topTime) { throwOff(); b.onTop = 0; if (!calm) shake = 5; }
 };
 // Where it is about to strike, for the red zones on the road (view/zones.js), exactly where it hurts. x: the middle, w: half as wide (px), k: 0 to 1, how close the blow is, dir: the way it goes.
@@ -174,7 +191,8 @@ let dangerZones = () => {
 };
 // The developer menu: every part starts with what the griffin does to the hall.
 devBoss = function (phase) {
-  calmBoss(); boss.lit = 1; wakeBoss(); boss.phase = phase; boss.mode = ['roar', 'turnHall', 'lampsOut'][phase - 1]; boss.t = phase > 1 ? TUNE.boss[boss.mode] : 0.8; if (phase > 1) for (const g of bossPages()) g.want = 1;
+  calmBoss(); boss.lit = 1; wakeBoss(); boss.phase = phase; boss.mode = ['roar', 'turnHall', 'lampsOut'][phase - 1]; boss.t = phase > 1 ? TUNE.boss[boss.mode] : 0.8; boss.face = Math.sign(p.x - boss.x) || -1;
+  for (const g of bossPages()) { g.x = boss.x + boss.face * g.off; g.want = phase > 1 ? 1 : 0; }
 };
 Object.assign(LEVEL, {fly: (a, dt) => craneFalls(a) || silkArrow(a, dt), shot: (s, dt) => !s.crane && silkShot(s, dt)});
 // On a phone Sella shoots by herself (controls/controls.js): at the beak, through the silk between them. First whatever is still whole on that line, then only while the beak can be hurt.
@@ -187,3 +205,17 @@ Object.assign(LEVEL, {
   },
 });
 sleepUntilEye(); // it sleeps in its hall until the Eye has shone on it, and it never comes to the city
+
+// The near wing covers the tucked head. Its hinge travels with the rib cage.
+const griffinBreath = t => Math.sin(t * Math.PI / 2);
+const griffinHeight = t => 1.15 + 0.115 * griffinBreath(t);
+LEVEL.wakeWide = 128;
+function griffinStir(lit) {
+  const second = (lit - EYE.knocks[1]) * EYE.wake, third = (lit - EYE.knocks[2]) * EYE.wake;
+  return 0.12 * clamp(second * 5, 0, 1) + clamp(third * 4, 0, 1) * (0.29 + 0.23 * clamp((0.88 - third) * 2, 0, 1));
+}
+LEVEL.wakeAt = () => {
+  // stepOrb samples the target just before it writes the new lit.
+  const lit = orb.mode === 'fire' ? orb.t / EYE.wake : boss.lit;
+  return {x: boss.x - 9.8, y: boss.y - 20 * (griffinHeight(now) + griffinStir(lit) + 0.79), z: 2.42};
+};

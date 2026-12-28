@@ -2,6 +2,7 @@
 //   const B = makeBubbles(scene, {spring: () => ({root, open(k, shut)}), uTime});   B.update(springs, bubbles, x of the camera in metres, dt, now, night)
 import * as T from 'three';
 import {X, Y, rnd, clamp01} from './kit.js';
+import {exhale} from './waking.js';
 import {bubbleDepth} from './change.js';
 const ADD = {blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor}, OVER = {blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};
 const VERT = 'uniform float wob,uTime,k;varying vec3 n,v,o;void main(){o=normal;vec3 p=position*(1.+wob*(.045*sin(uTime*3.1+k+position.y*2.6)+.03*sin(uTime*4.7+k*2.+position.x*3.)));n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(p,1.);v=-q.xyz;gl_Position=projectionMatrix*q;}';
@@ -36,6 +37,8 @@ export function makeBubbles(scene, o) {
       known.add(b); if (b.arrow) b.way = b.arrow.way; const fresh = !b.mesh, m = b.mesh ||= take(), u = m.material.uniforms; if (fresh) { u.burst.value = 0; u.k.value = b.sway * 7; b.trail = 0; } u.veil.value += ((b.arrow || b.foe ? 0.035 : 0.13) - u.veil.value) * Math.min(1, dt * 8); u.ready.value += ((b.arrow ? 1 : 0) - u.ready.value) * Math.min(1, dt * 8);
       const s = b.r * 0.05, q = 0.05 * Math.sin(b.age * 5 + b.sway); m.position.set(X(b.x), Y(b.y), bubbleDepth(b)); m.scale.set(s * (1 + q), s * (1 - q), s); if ((b.trail -= dt) < 0) { b.trail = 0.09 + Math.random() * 0.1; bit(m.position.x + (Math.random() - 0.5) * 0.7, m.position.y - s, m.position.z + (Math.random() - 0.5) * 0.6, 0.02 + Math.random() * 0.06, 0, 1.3 + Math.random() * 0.8, 0, 0.7 + Math.random() * 0.8); } }
     for (let i = gone.length; i--;) { const e = gone[i]; e.t += dt / 0.24; if (e.t >= 1) { e.m.visible = false; pool.push(e.m); gone.splice(i, 1); continue; } e.m.material.uniforms.burst.value = 0.12 + e.t * 0.88; e.m.scale.setScalar(e.r * (1 + e.t * 0.22)); }
-    let n = 0; for (let i = bits.length; i--;) { const b = bits[i]; b.age += dt; if (b.age > b.life) { bits.splice(i, 1); continue; } b.vx *= 1 - 2.4 * dt; b.vz *= 1 - 2.4 * dt; b.vy += (1.5 - b.vy) * 2 * dt; b.x += b.vx * dt + Math.sin(now * 5 + b.k) * 0.12 * dt; b.y += b.vy * dt; b.z += b.vz * dt; D.position.set(b.x, b.y, b.z); D.scale.setScalar(b.r * Math.min(1, (b.life - b.age) * 5, b.age * 12)); D.updateMatrix(); mini.setMatrixAt(n++, D.matrix); } mini.count = n; mini.instanceMatrix.needsUpdate = true;
+    let n = 0; for (let i = bits.length; i--;) { const b = bits[i]; b.age += dt; if (b.age > b.life) { bits.splice(i, 1); continue; } b.vx *= 1 - 2.4 * dt; b.vz *= 1 - 2.4 * dt; b.vy += (1.5 - b.vy) * 2 * dt; b.x += b.vx * dt + Math.sin(now * 5 + b.k) * 0.12 * dt; b.y += b.vy * dt; b.z += b.vz * dt; D.position.set(b.x, b.y, b.z); D.scale.setScalar(b.r * Math.min(1, (b.life - b.age) * 5, b.age * 12)); D.updateMatrix(); mini.setMatrixAt(n++, D.matrix); }
+    if (boss.mode === 'roam' && Math.abs(X(boss.x)-x) < 38) n = exhale(boss, now, mini, D, n, MANY);
+    mini.count = n; mini.instanceMatrix.needsUpdate = true;
   }, clear() { for (const e of gone) { e.m.visible = false; pool.push(e.m); } gone.length = bits.length = 0; for (const b of known) if (b.mesh) { b.mesh.visible = false; pool.push(b.mesh); b.mesh = null; } known.clear(); }};
 }

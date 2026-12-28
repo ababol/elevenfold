@@ -703,7 +703,7 @@ export function createGriffinMotion(T,J,options={}){
   }
 
   function put(j,a,y=0,z=0){j.rotation.set(a,y,z,'XYZ')}
-  function write(){
+  function write(waking){
     if(bookTimes[mode])for(const leg of legs)place(leg,0,0)
     const body=J.body,chest=J.chest
     const rear=clamp(x[165]),hook=clamp(abs(x[166])),flat=clamp(x[156]),tuck=clamp(x[160])
@@ -717,6 +717,7 @@ export function createGriffinMotion(T,J,options={}){
     body.position.y+=x[153]+arch
     chest.position.x=withers.x-.83*x[154]*x[2]
     chest.position.y=withers.y-.282*x[152]-x[153]-arch
+    if(waking)waking.settle(body,chest,legs)
     chestP.copy(chest.position).applyQuaternion(body.quaternion).add(body.position)
     chestQ.multiplyQuaternions(body.quaternion,chest.quaternion)
     let lower=0
@@ -927,7 +928,7 @@ export function createGriffinMotion(T,J,options={}){
     else if(init||x[156]<=0)previous.press=0
     previous.length=b.length;previous.phase=b.phase;previous.headY=b.headY;previous.flash=b.flash||0
   }
-  function reset(b={}){
+  function reset(b={},waking){
     clear()
     rem=walk=track=0;hit=10
     phase=options.offset||0;beat=phase*2.39
@@ -935,7 +936,8 @@ export function createGriffinMotion(T,J,options={}){
     init=true
     enter(b,max(0,(b.length||duration[b.mode]||left)-left))
     speed=(b.vx||0)*(b.face===1?1:-1);vy=b.vy||0
-    tick(b,age);init=false;remember(b);write()
+    tick(b,age);init=false;remember(b);write(waking)
+    if(waking)waking.fold(wings)
   }
   function update(dt,b){
     if(!mode||dt<0||dt>.25)return reset(b)
