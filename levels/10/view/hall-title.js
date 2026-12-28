@@ -20,7 +20,7 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
       const wide = camera.aspect > 1, sway = still ? 0 : Math.sin(clock * 0.13) * 0.35, fly = ease(gone / leave) * 1.6; camera.fov = wide ? 42 : 54; camera.position.set(AT - 3.4 + sway, 1.5 + fly * 0.6, 8.2 - fly * 2.6); camera.lookAt(AT + (wide ? 0.4 : 0.6), 2.6 + fly, -2); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       if (n % 20 === 1) W.update(AT, () => false, quality.near, quality.coarse, 1); W.motes.material.uniforms.high.value = screen.h || 720; page.flap = 0.12 * Math.sin(t * 0.5); pages.update([page], AT, dt); W.turn(dt, t); W.wet(dt, AT);
       sella.root.position.set(AT, 0, 0); sella.z = 0; sella.update(dt, {time: t, face: 1, mode: 'stand', yaw: 0.6, wind: 0.35});
-      const now = light(AT); for (const [i, l] of lamps.entries()) if (!i) { l.position.set(AT - 1.7, 1.7, 0.4); l.color.set('#ffad57'); l.intensity = 11; l.distance = 9; } sella.lit(camera, renderer, V.set(AT, 0.9, 0), now); screen.last.uniforms.white.value = gone < 0 ? 0 : ease(gone / leave); screen.apart(camera, 0, now); screen.render(scene, camera);
+      W.title = true; const now = light(AT); W.title = false; for (const [i, l] of lamps.entries()) if (!i) { l.position.set(AT - 1.7, 1.7, 0.4); l.color.set('#ffad57'); l.intensity = 11; l.distance = 9; } sella.lit(camera, renderer, V.set(AT, 0.9, 0), now); screen.last.uniforms.white.value = gone < 0 ? 0 : ease(gone / leave); screen.apart(camera, 0, now); screen.render(scene, camera);
     },
     end() { if (!open) return; open = false; W.lamps.splice(W.lamps.indexOf(spot), 1); group.removeFromParent(); sella.root.removeFromParent(); for (const o of hidden) o.visible = true; },
   };

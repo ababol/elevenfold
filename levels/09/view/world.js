@@ -3,7 +3,7 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {FINE, PHONE, shared, solid, fineGround} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod, mats, MAT} from './models.js';
 import {loadGlb} from './glb.js';
@@ -51,6 +51,7 @@ export function makeWorld(scene, sky) {
       .replace('#include <color_fragment>', `if(vN1.y>.5){vec2 q=vW.xz;float s=abs(q.x)<uSpread?uStage:uFrom;if(q.x>uTownR+.1)s=0.;diffuseColor.rgb=tiles(q,s,gR,gM);float rim=min(q.y+11.6,-1.5-q.y);float edge=smoothstep(.17,.14,rim);gM=max(gM,edge);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.56,.27),edge);}
         else{float b=smoothstep(.03,.02,abs(abs(vW.y+.45)-.36));gM=b;gR=.45;diffuseColor.rgb=mix(vec3(.035,.055,.07),vec3(.62,.42,.22),b)*(vN1.y<-.5?.5:1.);}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gM*.8;'); };
+  fineGround(plate);
   for (const q of PIECES) { const w = (q.b - q.a) * S, deep = -1.5 - BACK, m = new T.Mesh(new T.BoxGeometry(w, 0.9, deep), plate); m.position.set((q.a + q.b) / 2 * S, -0.47, (-1.5 + BACK) / 2); m.receiveShadow = true; scene.add(m); q.slab = m; }
   let first = true, snap = false; W.snap = v => { snap = v; }; W.deck = dt => { const wall = edge(1); for (const q of PIECES) { const want = q.camp || q.b <= wall ? 1 : 0; q.flat = first || snap ? want : q.flat + Math.max(-dt * 0.7, Math.min(dt * 0.7, want - q.flat)); const k = smooth(0, 1, q.flat); q.shown = k > 0.001; q.slab.position.y = -0.47 - (1 - k) * 2.2; } first = false; };
   // The road: Astra's rim of the wheel, rolled out straight, teeth and all
@@ -58,13 +59,99 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the canal of black ink in front, and a dark still lake of it behind the road ---------- */
   const canal = W.canal = createLiquid(T, {preset: 'ink', x: (LAND.from + LAND.to) / 2, length: LAND.to - LAND.from, farZ: CANAL.from, nearZ: CANAL.to, y: CANAL.water, own: false, most: [960, 640]}); canal.mesh.renderOrder = 5; canal.mesh.layers.set(1); scene.add(canal.mesh);
-  const lake = new T.Mesh(new T.PlaneGeometry(700, 150).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({color: '#0a1a24', roughness: 0.22, metalness: 0.55, envMapIntensity: 1.1})); lake.position.set((LAND.from + LAND.to) / 2, LAKE, -76.4); lake.renderOrder = 6; lake.receiveShadow = true; scene.add(lake);
+  // A few broken gold crests follow the sun across the existing mirror.
+  // Use the surface's own ripples, including those from falling objects.
+  const ink = canal.mesh.material;
+  ink.uniforms.uEvening = shared.uEvening;
+  ink.uniforms.worksSun = sky.u.sunD;
+  ink.uniforms.uWorksDay = shared.uWorksDay;
+  ink.fragmentShader = 'uniform vec3 worksSun,uEvening;uniform float uWorksDay;\n' +
+    ink.fragmentShader.replace('colour*=.69', `
+      if(uWorksDay>0.){
+        float across=eye.x*worksSun.z-eye.z*worksSun.x+.032*wave+.024*slope.x;
+        float path=1.-smoothstep(.0,.062,abs(across));
+        float fleck=smoothstep(.02,.46,wave+.22*slope.y);
+        // Keep the rolled edge of the curtain in the gaps in the mirror.
+        colour+=vec3(.001,.036,.023)*uWorksDay*(.4+.56*nearBank+.3*wave);
+        colour+=vec3(.92,.56,.18)*uWorksDay*path*path*(.105+fleck*fleck);
+      }
+      // Plum in the troughs, with amber still mirrored on the crests.
+      float trough=uEvening.z*(1.-smoothstep(.016,.14,colour.g));
+      colour*=1.-vec3(.31,.0,.0)*trough;
+      colour+=vec3(.0,.005,.024)*trough;
+      colour.r*=1.-(.25*uEvening.x+.44*uEvening.y)*(1.-smoothstep(.024,.18,colour.r));
+      // Leave the coloured shadows intact under long lamp reflections.
+      colour*=1.+dot(uEvening,vec3(.28,.23,.47))*smoothstep(.028,.22,colour.r+colour.g);
+      colour.g+=.003*uEvening.x;
+      ${PHONE ? `colour*=1.-vec3(.07,.17,.35)*dot(uEvening,vec3(1.));` : ''}
+      colour*=.69`);
+  const lake = new T.Mesh(new T.PlaneGeometry(700, 150).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({color: '#0a1a24', roughness: 0.22, metalness: 0.55, envMapIntensity: 1.1})); lake.position.set((LAND.from + LAND.to) / 2, LAKE, -76.4); lake.renderOrder = 6; lake.receiveShadow = true; fineGround(lake.material); scene.add(lake);
+  // Keep the near bank in the shadow of the rim, with the blue of the
+  // open sky farther out. Use view depth on both phone and desktop.
+  const ground = lake.material.onBeforeCompile;
+  lake.material.onBeforeCompile = function (shader, renderer) {
+    ground.call(this, shader, renderer);
+    shader.uniforms.uWorksDay = shared.uWorksDay;
+    shader.fragmentShader = 'uniform float uWorksDay;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      if(uWorksDay>0.){
+        float openWater=smoothstep(40.,61.,vViewPosition.z);
+        vec3 lakeBlue=outgoingLight*vec3(.15,.41,.19)+openWater*vec3(.014,.067,.129);
+        outgoingLight=mix(outgoingLight,lakeBlue,uWorksDay);
+      }
+      #include <opaque_fragment>`);
+  };
   let drop = 1; W.wet = (dt, x) => { canal.update(dt); W.deck(dt); if ((drop -= dt) < 0) { drop = 1.4 + Math.random() * 2.4; canal.ripple(x + (Math.random() - 0.5) * 24, 4.4 + Math.random() * 5, 0.14 + Math.random() * 0.2); } };
 
   /* ---------- the city of gears: great wheels that turn slowly in the ink, stacks between them, dark shapes far away ---------- */
   const marks = W.marks = [], far3 = (() => { const m = new T.MeshBasicMaterial({color: '#fff', vertexColors: false, fog: true}); return m; })();
-  const mark = (name, x, y, z, o = {}) => { if (name === 'wheel' && x > 244 && z > -30) { o.dark = D2; z = -44; } const g = new T.Group(), q = still(name, 1, o.dark ? {solid: o.dark} : {}); g.position.set(x, y, z); g.rotation.set(o.tilt || 0, o.turn || 0, 0); g.scale.setScalar(o.s || 1); g.add(q); if (name === 'wheel' && (!o.dark || z > -30) && o.pier !== false) { const b = still('pier', z > -30 ? 0 : 1, o.dark ? {solid:o.dark} : {}); for (const m of b.children) m.castShadow = false; g.add(b); } scene.add(g); for (const m of q.children) m.castShadow = false; marks.push({g, q, x, near: z > -30, far: o.r || 80, spin: o.spin || 0, seed: rnd(x, z)}); return g; };
-  const shade = c => new T.MeshBasicMaterial({color: c}), D1 = shade('#0c2c44'), D2 = shade('#123b55'); W.cityTones = [D1, D2];
+  const mark = (name, x, y, z, o = {}) => {
+    if (name === 'wheel' && x > 244 && z > -30) { o.dark = D2; z = -44; }
+    const g = new T.Group(), q = still(name, 1, o.dark ? {solid: o.dark} : {});
+    g.position.set(x, y, z); g.rotation.set(o.tilt || 0, o.turn || 0, 0);
+    g.scale.setScalar(o.s || 1); g.add(q);
+    const near = z > -30;
+    if (name === 'wheel' && (!o.dark || z > -30) && o.pier !== false) {
+      const b = still('pier', near ? 0 : 1, o.dark ? {solid: o.dark} : {});
+      for (const m of b.children) m.castShadow = false;
+      g.add(b);
+    }
+    scene.add(g);
+    for (const m of q.children) m.castShadow = false;
+    // The highest gears wind down into the canal by day. Reserve the
+    // bottom of the solar arc at the normal road camera height and depth.
+    const tip = name === 'stack' ? 19.27 : name === 'cog' ? 1.05 : 6.62;
+    const ceiling = 4.1 + (.114 - .018 * rnd(x, 81)) * (21.5 - z);
+    const travel = near && x > 236 ? 0 : Math.max(0, y + g.scale.y * tip - ceiling);
+    marks.push({g, q, x, y, travel, near, far: o.r || 80, spin: o.spin || 0, seed: rnd(x, z)});
+    return g;
+  };
+  // Use the silhouette mesh's own normals for the light on the far
+  // teeth. A vertex colour suffices at this distance.
+  const shade = c => {
+    const m = new T.MeshBasicMaterial({color: c});
+    m.onBeforeCompile = shader => {
+      shader.uniforms.uWorksDay = shared.uWorksDay;
+      shader.uniforms.uSunset = shared.uSunset;
+      if (FINE) shader.uniforms.uFine = shared.uFine;
+      shader.vertexShader = 'uniform float uSunset;' + (FINE ? 'uniform float uFine;' : '') + 'varying vec3 skyline,farSteel;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        vec3 n=normalize(normalMatrix*normal);
+        float h=(modelMatrix*vec4(position,1.)).y;
+        float ridge=max(0.,n.y-.31*n.x);
+        float high=smoothstep(-1.,18.,h);
+        skyline=${FINE ? 'uFine' : '0.'}*(vec3(.16,.76,.53)*ridge+vec3(.07,.46,.31)*high-vec3(.28,.31,.16));
+        float distanceToMill=-(modelViewMatrix*vec4(position,1.)).z;
+        float air=smoothstep(59.,111.,distanceToMill);
+        farSteel=mix(vec3(.007,.032,.074),vec3(.029,.086,.165),air);
+        farSteel+=vec3(.019,.024,.034)*(ridge+.77*(1.-high));
+        // Copper on the teeth that face the setting sun, plum in the shade.
+        farSteel=mix(farSteel,mix(vec3(.026,.018,.062),vec3(.105,.044,.092),air)+vec3(.26,.085,.022)*max(0.,.8*n.y-.75*n.x),.9*uSunset);`);
+      shader.fragmentShader = 'uniform float uWorksDay; varying vec3 skyline,farSteel;\n' + shader.fragmentShader.replace('#include <fog_fragment>', `
+        #include <fog_fragment>
+        gl_FragColor.rgb=mix(gl_FragColor.rgb*(1.+skyline),farSteel,uWorksDay);`);
+    };
+    return m;
+  }, D1 = shade('#0c2c44'), D2 = shade('#123b55'); W.cityTones = [D1, D2];
   const behindCrane = x => x>243 || MACHINES.some(v=>Math.abs(X(v)-x)<19);
   for (let i = 0, x = -30; x < LAND.to; i++, x += 27 + rnd(i, 3) * 15) { const up = rnd(i, 2), s = 1.0 + rnd(i, 4) * 0.75; if (i % 3 === 2) mark('stack', x, -7 + up * 4 - 2, -24 - rnd(i, 1) * 10, {dark: behindCrane(x) ? D1 : null, s: 0.55 + rnd(i, 4) * 0.35, turn: rnd(i, 5) * 6.28}); else mark(i % 3 ? 'lift' : 'wheel', x, i % 3 ? LAKE + (up - 0.45) * 5 * s : LAKE + 4 * s, -17 - rnd(i, 1) * 12, {s, dark: behindCrane(x) ? D1 : null, turn: (rnd(i, 5) - 0.5) * 0.7, spin: (i % 2 ? 1 : -1) * (0.05 + 0.05 * rnd(i, 6)) / s}); }
   for (let i = 0, x = -70; x < LAND.to + 60; i++, x += 13 + rnd(i, 13) * 13) { const z = -48 - rnd(i, 11) * 34, dark = z < -64 ? D2 : D1; if (i % 2) mark('stack', x, -11 + rnd(i, 12) * 10, z, {s: 1 + rnd(i, 14) * 0.7, turn: rnd(i, 15) * 6.28, r: 120, dark}); else mark(i % 4 ? 'wheel' : 'lift', x, rnd(i, 12) * 13 - 3, z, {s: 1.4 + rnd(i, 14) * 1.4, r: 120, dark, spin: (rnd(i, 7) > 0.5 ? 1 : -1) * 0.03}); }
@@ -87,9 +174,16 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the air: slow sparks and iron dust ---------- */
   { const N = 110, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, -1.5 + rnd(i, 2) * 11, -13 + rnd(i, 3) * 14], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
-    W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: {uTime: shared.uTime, uCam: shared.uCam, high: {value: 720}}, vertexShader: 'uniform float uTime,uCam,high;varying float a,h;void main(){vec3 p=position;float k=p.x*7.3;h=fract(k*.37);p.x=mod(p.x-uTime*.10+sin(uTime*.23+k)*.6-uCam+25.,50.)-25.+uCam;p.y=mod(p.y+1.5+uTime*.10,11.)-1.5;vec4 m=modelViewMatrix*vec4(p,1.);a=(.2+.8*pow(sin(uTime*.7+k*3.)*.5+.5,3.))*(1.-smoothstep(20.,25.,abs(p.x-uCam)));gl_Position=projectionMatrix*m;gl_PointSize=.055*(.5+fract(k))*high/-m.z*1.9;}', fragmentShader: 'varying float a,h;void main(){vec2 p=abs(gl_PointCoord-.5)*2.;float d=length(p),s=max(0.,1.-d);float star=s*s+.6*max(0.,1.-p.x*7.)*(1.-p.y)+.6*max(0.,1.-p.y*7.)*(1.-p.x);gl_FragColor=vec4(mix(vec3(.35,1.0,.95),vec3(1.4,.80,.35),step(.6,h))*star,a*.75);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); W.motes.renderOrder = 20; scene.add(W.motes); }
+    W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: {uTime: shared.uTime, uCam: shared.uCam, clearDay: sky.u.clearDay, high: {value: 720}}, vertexShader: 'uniform float uTime,uCam,high,clearDay;varying float a,h;void main(){vec3 p=position;float k=p.x*7.3;h=fract(k*.37);p.x=mod(p.x-uTime*.10+sin(uTime*.23+k)*.6-uCam+25.,50.)-25.+uCam;p.y=mod(p.y+1.5+uTime*.10,11.)-1.5;vec4 m=modelViewMatrix*vec4(p,1.);a=(.2+.8*pow(sin(uTime*.7+k*3.)*.5+.5,3.))*(1.-smoothstep(20.,25.,abs(p.x-uCam)));a*=1.-clearDay*smoothstep(3.,5.,p.y);gl_Position=projectionMatrix*m;gl_PointSize=.055*(.5+fract(k))*high/-m.z*1.9;}', fragmentShader: 'varying float a,h;void main(){vec2 p=abs(gl_PointCoord-.5)*2.;float d=length(p),s=max(0.,1.-d);float star=s*s+.6*max(0.,1.-p.x*7.)*(1.-p.y)+.6*max(0.,1.-p.y*7.)*(1.-p.x);gl_FragColor=vec4(mix(vec3(.35,1.0,.95),vec3(1.4,.80,.35),step(.6,h))*star,a*.75);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); W.motes.renderOrder = 20; scene.add(W.motes); }
 
   W.castle = new T.Group(); W.castle.userData = {haze: {value: new T.Color()}, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // no floating castle: we are inside it
+  // Lower the tallest machinery while the sun crosses the Works.
+  let wound = 0;
+  W.wind = amount => {
+    if (wound === amount) return;
+    wound = amount;
+    for (const m of marks) if (m.travel) m.g.position.y = m.y - m.travel * amount;
+  };
   W.sway = t => { D1.color.copy(scene.fog.color).multiplyScalar(0.5); D2.color.copy(scene.fog.color).multiplyScalar(0.74); for (const m of marks) if (m.spin && m.g.visible) m.q.rotation.z = m.seed * 6.28 + t * m.spin; };
   W.update = (x, hidden, near = 1, coarse = 0, behind = 0) => {
     for (const r of road3) { const d = Math.max(0, Math.abs(r.x - x) - TILE / 2); r.g.visible = d < 36 + behind * 60; relod(r.g, d > 14 || coarse ? 1 : 0); }
