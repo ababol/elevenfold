@@ -20,3 +20,17 @@ node src/check.cjs checks shots, safe play, every run and hole, launches, contac
 show/scenes.js supplies the inputs for out/one.mp4, two.mp4, three.mp4 and end.mp4, plus hole0 through hole4.
 sh src/pictures.sh builds shape.jpg, holes.jpg and best.jpg in out from the films and the helper stills.
 Part two uses the same rules and timings. Five layouts at 60 Hz showed up to two overlapping pull frames and none while held.
+
+# Part 3: the finger that does not play (check: src/check-piano.cjs --piano)
+1. Four fingers lift for the chord. The spare nail faces the camera, softly lit.
+2. The wrist drops around it. The tip stays 65.6 px above the key with 31.6 px clear over Sella.
+3. The turquoise halo brightens on impact. The crane eyes stay dim while she aims.
+4. Her upward arrow flares the nail. The bent finger reaches the plate first at 0.263 s.
+5. The other four peel off nearest first. The heart opens on the original 0.62 s beat.
+6. On a miss the light goes out as the hand rises.
+7. Level 09 changes are in view/ivory.js and view/magnets.js. No rules or times changed.
+8. One cached two-triangle halo brings the hand and effects to 25,134 triangles before ink. Still 29 joints.
+9. show/scenes.js drives three, end and hole0–4. The arrow is in flight at 1.33 s in end.
+10. node src/check.cjs --piano checks all keys, geometry, light, gestures, catches, releases and clean play.
+11. In a centered catch the palm briefly hides the bell. The main film shows the sideways pull.
+12. The full checker still reports the separate part-two dart overlap.

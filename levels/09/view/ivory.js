@@ -18,12 +18,14 @@ function quicksilver(f) {
   const clay = color.array.slice(), silver = clay.slice(), rest = position.array.slice(), blade = rest.slice();
   const palette = ['#594392','#a993e0','#effdff','#8194be','#3f527b','#71dccd','#eeffff','#828fda','#493d71'].map(c=>new T.Color(c));
   const metal = new Float32Array(color.count), lamp = new Float32Array(color.count);
+  const nail = new Int8Array(color.count).fill(-1);
   const band = new Float32Array(color.count), kind = new Uint8Array(color.count);
   for (let i=0;i<color.count;i++) {
     const j = f.joints[k.getY(i)], id = j.name, x = position.getX(i), y = position.getY(i);
     const z=position.getZ(i), digit=id[0]==='d', petal=id.startsWith('petal');
     const material=kind[i]=k.getX(i);
     if (/^d[0-4]2$/.test(id)) {
+      nail[i]=4-id[1];
       const u = clamp01((y-j.world[1])/reach[+id[1]]);
       blade[3*i] = j.world[0]+(x-j.world[0])*(1-u*u*.94);
       blade[3*i+1] += 1.22*u;
@@ -46,11 +48,11 @@ function quicksilver(f) {
       silver[3*i+c] = lerp(palette[a][key],palette[a+1][key],h*8-a)*1.24;
     }
   }
-  let last=-1, lastVein=-1, lastLight=-1;
-  return (amount,vein,light) => {
-    if (amount===last && vein===lastVein && light===lastLight) return;
+  let last=-1, lastVein=-1, lastLight=-1, lastKey=-1;
+  return (amount,vein,light,note=-1) => {
+    if (amount===last && vein===lastVein && light===lastLight && note===lastKey) return;
     const reshape=last!==amount;
-    last = amount; lastVein=vein; lastLight=light;
+    last = amount; lastVein=vein; lastLight=light; lastKey=note;
     for (let i=0;i<color.count;i++) {
       const q = smooth(band[i],band[i]+.36,amount), m=max(kind[i]===0?q:0,vein*metal[i]);
       const heat=light*lamp[i];
@@ -60,6 +62,17 @@ function quicksilver(f) {
         if(reshape) position.array[c]=lerp(rest[c],blade[c],q);
       }
       k.setX(i,m>.6?23:kind[i]);
+      // Keep the enamel dark around the luminous inlay, even in the aurora.
+      if(note>=0 && nail[i]===note) {
+        if(kind[i]) {
+          k.setX(i,13);
+          color.setXYZ(i,.045,1.12,.92);
+        } else {
+          k.setX(i,0);
+          const edge=.38+.62*Math.abs(normal.getX(i));
+          color.setXYZ(i,.013*edge,.44*edge,.52*edge);
+        }
+      }
     }
     if(reshape) position.needsUpdate=true;
     color.needsUpdate=k.needsUpdate=true;
@@ -97,6 +110,8 @@ export function hand(halo, canal) {
   f.glow=halo('#ffa21c',6.1);
   f.J.palm.add(f.glow);
   f.glow.position.z=2.8;
+  f.note=halo('#50ffea',5.4);
+  f.root.add(f.note);
   f.coat=quicksilver(f);
   f.palm=remembered(f.J.palm);
   f.origin=point(); f.pivot=point();
@@ -105,7 +120,7 @@ export function hand(halo, canal) {
     const length=[parts[1].j.position.y,parts[2].j.position.y,r];
     for(const a of parts) f.rig.add(a.j);
     return {i,parts,length,seat:f.J['seat'+i],pins:[point(),point(),point(),point()],
-      tip:point(),start:point(),axis:point(),mode:'',socket:0,depart:0};
+      knuckle:point(),hinge:point(),tip:point(),start:point(),axis:point(),mode:'',socket:0,depart:0};
   });
   return f;
 }
@@ -166,10 +181,17 @@ function plant(d,b,y,piano) {
     z.set((n-2)*HAND.key*S,height-y,3.15);
     m.copy(a).lerp(z,.47); m.x+=(n-2)*.35; m.y+=1.47; m.z+=1.92;
     h.copy(z); h.y+=2.72-1.62*lift; h.z+=.57+1.28*lift; h.x+=(n-2)*.18;
-    // Flex into depth under the palm. Even the spared finger has a
-    // descending silhouette, with the last phalanx hooked away from us.
-    const tuck=rest ? (b.mode==='stuck'?1:smooth(0,.34,t)) : chord ? .23*lift : lift;
-    if(tuck>0) {
+    // The wrist drops around the spare nail. Keep it facing the camera
+    // and fixed in world space above the archer.
+    const tuck=chord ? .23*lift : lift;
+    if(chord) m.x=lerp(m.x,z.x,b.mode==='stuck'?1:smooth(0,.42,t));
+    if(rest) {
+      const lane=z.x, u=b.mode==='stuck'?1:smooth(0,.32,t);
+      m.lerp(v.set(lane,5.84-y,5.58),u);
+      if(i===4) for(const {j} of d.parts) j.scale.x*=1-.14*u;
+      h.lerp(v.set(lane,5.28-y,3.98),u);
+      z.lerp(v.set(lane,3.28-y,3.15),u);
+    } else if(tuck>0) {
       const row=-2.95, lane=(n-2)*HAND.key*S;
       m.lerp(v.set(lerp(a.x,lane,.8),row,5.55),tuck);
       h.lerp(v.set(lane,row-1.2,3.76),tuck);
@@ -186,6 +208,44 @@ function hang(d,b,y,z) {
   m.x+=(1.5-i)*.76+sway; h.x+=(1.5-i)*.41-sway;
   m.z+=.57; h.z+=.45;
   if(i===4) { m.x-=1.28; h.x-=1.07; m.z-=1.8; m.y+=1.15; }
+  // Peel from the actual planted pose. The struck nail leads with a
+  // hooked knuckle, then the pull travels outwards along the keyboard.
+  if(b.phase===3 && b.rung>=0 && b.t<.68) {
+    const distance=Math.abs(4-i-b.rung), delay=distance?.037+.028*distance:0;
+    const u=smooth(delay,distance?.305+.037*distance:.263,b.t);
+    const pull=X(b.at-b.x);
+    if(b.rung===0 && i===4) for(const part of d.parts) part.j.scale.x*=.86+.14*u;
+    end.x+=pull; m.x+=.41*pull; h.x+=.72*pull;
+    w.set(X(b.x),y,z);
+    end.lerp(v.copy(d.start).sub(w),1-u);
+    m.lerp(v.copy(d.knuckle).sub(w),1-u);
+    h.lerp(v.copy(d.hinge).sub(w),1-u);
+    const bend=sin(PI*smooth(delay,.48,b.t));
+    m.z+=3.2*bend; h.z+=1.85*bend;
+    h.y+=1.45*bend;
+    // Carry the roll through vertical, then settle into the hanging pose.
+    if(b.t<.48) {
+      for(let n=0;n<3;n++) {
+        const part=d.parts[n], j=part.j;
+        v.copy(up).applyQuaternion(part.q);
+        w.subVectors(d.pins[n+1],d.pins[n]);
+        j.scale.y=max(.02,w.length()/d.length[n]);
+        j.quaternion.copy(part.q).premultiply(turn.setFromUnitVectors(v,w.normalize()));
+        part.q.copy(j.quaternion);
+      }
+    } else {
+      span(d,false);
+      const settle=smooth(.48,.68,b.t);
+      for(const part of d.parts) {
+        const q=part.j.quaternion;
+        w.copy(up).applyQuaternion(q);
+        q.slerp(part.q,1-settle);
+        v.copy(up).applyQuaternion(q);
+        q.premultiply(turn.setFromUnitVectors(v,w));
+      }
+    }
+    return;
+  }
   span(d,false);
 }
 // A short tangent out of the socket, then a cubic down to the road.
@@ -295,6 +355,9 @@ export function poseHand(f,b) {
     for(const d of f.digits) {
       for(const a of d.parts) save(a);
       d.start.copy(d.tip); d.turned=false;
+      if(phase===3 && mode==='held') {
+        d.knuckle.addVectors(d.pins[1],f.origin); d.hinge.addVectors(d.pins[2],f.origin);
+      }
     }
   }
   const piano=phase===3, held=mode==='held', stuck=mode==='stuck', bye=mode==='fallen';
@@ -379,7 +442,7 @@ export function poseHand(f,b) {
       roll+=.082*weight;
       pitch-=.063*cos(PI*2*t/Tm.beat);
     }
-    if(mode==='chord') pitch-=.34*sin(PI*smooth(0,Tm.chord,t));
+    if(mode==='chord'||stuck) pitch-=.26*(stuck?1:smooth(0,.64,t));
   }
   const k=f.first?1:smooth(0,time,t);
   if(!f.first) z=lerp(f.origin.z,z,k);
@@ -399,11 +462,19 @@ export function poseHand(f,b) {
     palm.position.z-=z;
     palm.position.multiplyScalar(lock);
   }
+  if(piano && (mode==='chord'||stuck)) {
+    // Drop around the centre of the hidden heart, leaving the sockets
+    // above the playable lanes.
+    palm.position.y=2.16*size*sin(pitch)*(stuck?1:smooth(0,.6,t));
+  }
   if(!f.first) palm.position.lerp(f.pivot,1-k);
   f.root.visible=!bye || t<HAND.fall-.08;
   f.flash.w=.34*hit;
 
-  f.coat(b.tide,b.storm,open);
+  const note=piano && (mode==='chord'||stuck) ? b.hole : -1;
+  const spark=piano && held && b.rung>=0 && t<.24;
+  f.note.visible=note>=0 || spark;
+  f.coat(b.tide,b.storm,open,note);
   shutter(f,open,hit,t);
   // Assemble attached chains out from the palm. Loose chains run backwards
   // from the rule's moving tip. Stagger the last part of the trip home.
@@ -438,8 +509,8 @@ export function poseHand(f,b) {
       }
     } else if(held) {
       hang(d,b,y,z);
-      const order=piano ? (i===2?3.5:0) : i===2?2.85:i;
-      mix=f.first?1:smooth(.022*order,.46+.045*order,t);
+      const order=i===2?2.85:i;
+      mix=f.first || piano?1:smooth(.022*order,.46+.045*order,t);
     } else if(phase===2 && (mode==='aim'||mode==='throw')) {
       const until=mode==='aim'?Tm.aim-t:Tm.every*b.thrown-t;
       const twitch=ORDER[b.thrown]===i?sin(PI*smooth(0,.235,until)):0;
@@ -502,5 +573,10 @@ export function poseHand(f,b) {
       }
     }
     d.tip.addVectors(pins[3],f.root.position);
+    if(f.note.visible && 4-i===(spark?b.rung:note)) {
+      f.note.position.copy(pins[3]).lerp(pins[2],.48);
+      f.note.position.z+=1.14;
+      f.note.material.opacity=spark ? 2.8*(1-smooth(.02,.24,t)) : stuck ? .98 : .42*smooth(0,.23,t);
+    }
   }
 }

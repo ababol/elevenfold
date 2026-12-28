@@ -147,7 +147,7 @@ function impactEye(r,g,last) {
 
 function spark(r,g,last) {
   const {arc,current,eyes,arm,f,height}=r, t=g.t;
-  const start=g.part==='lift' && t<.34;
+  const start=g.part==='lift' && t<.34 && !(g.cover && boss.rung>=0);
   if (start && (!r.active || r.site!==g)) impactEye(r,g,last);
   r.site=g;
   r.active=start;
@@ -207,7 +207,7 @@ function pose(r,g,now) {
   J.bell.position.set(cx,h,plate);
   J.bell.rotation.z=.065*nod*(1-smooth(.3,.46,t));
   J.ropes.scale.x=1+.09*(load+recoil);
-  const lit=canLift(g);
+  const lit=!(g.boss && boss.phase===3) && canLift(g);
   const blink=on ? smooth(0,.075,t)-smooth(.10,.23,t) : 0;
   const sleeping=off ? smooth(0,.09,t)-smooth(.65,MAG.rest,t) : 0;
   const lid=1-.97*(blink+sleeping);
@@ -215,7 +215,7 @@ function pose(r,g,now) {
     const {glass,glow}=eyes[i];
     glass.scale.y=lid;
     const contact=i===0 && g.boss && hold;
-    glow.visible=lit || contact || (on && t<.4);
+    glow.visible=lit || contact || (on && t<.4 && !(g.boss && boss.phase===3));
     glow.position.set(i ? (i===1?-arm:arm) : cx,i ? MAG.low*S : h,i ? r.footZ+1.02 : plate+2.58*J.bell.scale.z);
     glow.material.opacity=lid*(contact ? .66 : lit ? .87+.10*Math.sin(now*6) : .49*(1-smooth(.22,.40,t)));
   }

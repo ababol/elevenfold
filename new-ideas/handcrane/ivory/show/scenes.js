@@ -45,7 +45,7 @@ var SCENES={
     if(b.mode==='bare') shot(.59);
     if(b.mode==='held') {shot(1.02);shot(2);}
   }),
-  three:take(3,13.98,5310,5420,(b,t,run,once,shot)=>{
+  three:take(3,13.6,5191,5310,(b,t,run,once,shot)=>{
     if(b.mode==='play') {
       // If the left key goes first, cut inside it. Otherwise pass outside.
       if(b.run[0].includes(0)) { if(t>.45 && t<1.26) run(-1); }
@@ -53,20 +53,20 @@ var SCENES={
       else if(t>b.run.length*TUNE.boss.beat+.45 && p.x<keyX(0)-5) run(1);
     }
     if(b.mode==='chord' && t>.15 && p.x<keyX(b.hole)-5) run(1);
-    if(b.mode==='stuck') {if(p.x>5190) run(-1); shot(1.25);}
-    if(b.mode==='held') {shot(1.1);shot(2.12);}
+    if(b.mode==='stuck' && once(.798)) press('ArrowUp');
+    if(b.mode==='held') {if(t>.09 && p.x>b.at-158) run(-1); shot(1.14);shot(2.12);}
   }),
-  end:take(3,7.8,5186,5310,(b,t,run,once,shot)=>{
-    if(b.mode==='stuck') shot(.39);
-    if(b.mode==='held') shot(1.28);
+  end:take(3,8.35,5310,5310,(b,t,run,once,shot)=>{
+    if(b.mode==='stuck' && once(.798)) press('ArrowUp');
+    if(b.mode==='held') {if(t>.09 && p.x>b.at-119) run(-1); shot(1.28);}
   })
 };
 const endingStart=SCENES.end.start;
 SCENES.end.start=()=>{
   endingStart();
-  Object.assign(boss,{tide:0,big:1,storm:1,bloom:0,hits:2,hover:HAND.floatY,hole:0,at:5310});
+  Object.assign(boss,{tide:0,big:1,storm:1,bloom:0,hits:2,hover:HAND.floatY,hole:2,at:5310});
   turnTo('chord'); boss.t=TUNE.boss.chord-.45;
-  for(let n=1;n<5;n++) {press1(n,.45); keys.at(-1).last=true;}
+  for(let n=0;n<5;n++) if(n!==boss.hole) {press1(n,.45); keys.at(-1).last=true;}
 };
 
 // Start each chord just before impact, with Sella already on the safe key.
