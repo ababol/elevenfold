@@ -155,7 +155,7 @@ function crop(scene, atlas, common) {
         float crease=wake*(.79+.18*k);
         press=max(max(crease,part),max(fringe,flash));
         float outer=smoothstep(.33,3.,z);
-        lean=(.16+.13*outer+(.066-.033*outer)*g+(k-.5)*.18)*(1.-.92*wall);
+        lean=(.16+.13*outer+(.049-.026*outer)*g+(k-.5)*.18)*(1.-.92*wall);
         sweep=rock*(.77+.34*k)*(1.-.63*wall)+bowWave*(.32+.34*speed)*gait.x;
         depth=.37*rock*clamp(z*2.,-1.,1.)+.1*(k-.5);
         sweep+=flash*(burst.w+delta.x/(dist+.01))*.88;
@@ -169,9 +169,14 @@ function crop(scene, atlas, common) {
         // The roots at the near shoulder bow too. Follow the slowly
         // releasing centre of the track, while their tips swing freely.
         float trail=0.;
-        if(z>-.18&&z<5.4&&abs(q.x-trackCentre)<${trackWidth/2-.15})
-          trail=texture2D(tracks,vec2(.5+(q.x-trackCentre)/${trackWidth}.,.5)).r;
-        float shoulder=smoothstep(.14,.72,trail)*smoothstep(-.18,.54,z)*
+        if(z>-.18&&z<5.4&&abs(q.x-trackCentre)<${trackWidth/2-.75}){
+          // The shoulder gives over a stem length. Avoid dropping a whole
+          // row as the first foot crosses the centre of one track cell.
+          vec2 uv=vec2(.5+(q.x-trackCentre)/${trackWidth}.,.5);
+          vec2 reach=vec2(.52/${trackWidth}.,0.);
+          trail=.5*texture2D(tracks,uv).r+.25*(texture2D(tracks,uv-reach).r+texture2D(tracks,uv+reach).r);
+        }
+        float shoulder=smoothstep(.085,.67,trail)*smoothstep(-.18,.54,z)*
           (1.-smoothstep(3.41,5.4,z))*(1.-flash);
         h=mix(h,min(h,.29+.215*z+.23*k),shoulder);
         h=mix(h,.81+.19*d.y+.105*k,front*(1.-flash));
@@ -194,7 +199,7 @@ function crop(scene, atlas, common) {
         h*=edgeGrow;
         if(shortRow>.5)h=(.14+.15*k)*(1.-press);
         // Filter thin stems at rest, retain the detail of exposed ears.
-        bias_=mix(.31-.47*outer,-.18,max(wall,.65*abs(rock)));
+        bias_=mix(${PHONE?".59":".38"}-.09*outer,-.16,max(wall,.67*abs(rock)));
       }else{
         if(z>1.96)press*=.13;
         lean=mix(lean,(track.g-.5)*1.75,press);
@@ -337,18 +342,18 @@ function crop(scene, atlas, common) {
       // Light on the exposed back rank separates the dark silhouettes
       // from the crease, without whitening the flattened ears at their feet.
       if(z<-.8&&z> -9.&&bankEdge> -10.&&abs(q.x-trackCentre)<${trackWidth/2-.15}){
-        float band=texture2D(tracks,vec2(.5+(q.x-trackCentre)/${trackWidth}.,.5)).a;
+        float band=texture2D(tracks,vec2(.5+(q.x-trackCentre)/${trackWidth}.,.56)).a;
         // Sunlit straw behind the camp and the merchant's awning.
         float clearing=1.-smoothstep(6.6,9.,abs(q.x-${(CAMP+MERCHANT.x)/40}));
-        float back=max(clearing*.87,band)*smoothstep(-9.,-3.,z)*smoothstep(-10.,-6.,bankEdge)*(1.-wall);
-        back*=1.-.7*press;
-        tip+=sun*back*vec3(.62,.83,.68);
+        float back=max(clearing*.91,band)*smoothstep(-9.,-3.,z)*smoothstep(-10.,-6.,bankEdge)*(1.-wall);
+        back*=1.-.42*press;
+        tip+=sun*back*vec3(.64,.9,.8);
         foot=mix(foot,tip,back*.97);
       }
       if(stand){
-        float shadeIn=max(wall,.94*press*(1.-.21*fringe));
+        float shadeIn=max(wall,.94*press*(1.-.34*fringe));
         // Gold heads below the shoulder catch the light as they spring up.
-        float rim=smoothstep(.15,.83,fringe)*(1.-wall)*(1.-smoothstep(-.87,-.08,z));
+        float rim=fringe*(1.-wall)*(1.-smoothstep(-.72,.05,z));
         // Stem and head retain the local light and the grain of the painting.
         vec3 amber=vec3(.15,.10,.067)*(light+.37*sun*min(1.,abs(gait.y)))*(.74+.46*k);
         foot=mix(foot,amber,shadeIn);
@@ -358,8 +363,8 @@ function crop(scene, atlas, common) {
         tip*=mix(vec3(1.),vec3(1.02,1.,.91),nearHeads*(1.-uNight));
         height_=y-.09-.209*nearHeads-shadeIn*(.56+.08*k);
         height_+=flash*.42;
-        height_+=.24*rim;
-        tip+=sun*vec3(.45,.54,.42)*rim;
+        height_+=.27*rim;
+        tip+=sun*vec3(.52,.68,.55)*rim;
         tip=mix(tip,vec3(1.55,1.34,.74)*light,flash*(.64+.35*k));
         // Turn the width of streaming sheaves across their new direction.
         transformed.y+=position.x*flash*(k-.5)*.81;
@@ -698,7 +703,7 @@ function tracks(uniforms,W){
   const drive=new Float32Array(pixels.length);
   let stride=0;
   let decay=0, elapsed=0, empty=true;
-  function stamp(x,z,rx,rz,force,dir=0,live=false){
+  function stamp(x,z,rx,rz,force,dir=0,live=false,falloff=1.56){
     if(Math.abs(x-centre.value)>trackWidth/2+rx||Math.abs(z)>6+rz)return;
     x=(x-centre.value)*cells+width/2-.5;
     z=z*cells+height/2-.5;
@@ -708,7 +713,7 @@ function tracks(uniforms,W){
       const end=Math.min(width-1,x+edge);
       for(let i=Math.max(0,Math.ceil(x-edge));i<=end;i++){
         const dx=(i-x)/rx, a=4*(i+j*width);
-        const t=Math.min(1,(1-dx*dx-dz*dz)*1.56);
+        const t=Math.min(1,(1-dx*dx-dz*dz)*falloff);
         if(t<=0)continue;
         const v=Math.round(255*force*t*t*(3-2*t));
         const cell=a>>2;
@@ -823,12 +828,14 @@ function tracks(uniforms,W){
       else {
         // The small escort brushes the near shoulder. Keep the standing
         // heads behind them steady as several soldiers run past together.
-        stamp(x,z+.71-.18*overhead,1.45,1.17+.28*overhead,
-          .73+.09*overhead,.36*(who.face||0),true);
+        // A gentler pressure gradient starts before the first footfall.
+        // At a low viewing angle there's less need to push the rear row.
+        stamp(x,z+1.02-.47*overhead,2.1,1.36+.44*overhead,
+          .83+.11*overhead,(.16+.38*overhead)*(who.face||0),true,1.08);
       }
       // Even at the low angle from the road, clear the line to a distant soldier.
-      if(!heavy&&margin(x)>-1)stamp(x,1.42-.14*overhead,calf?1.81:1.52,
-        calf?2.36:1.45,calf?.97:.72,(calf?1:.36)*(who.face||0),true);
+      if(!heavy&&margin(x)>-1)stamp(x,1.42-.14*overhead,calf?1.81:2.06,
+        calf?2.36:1.78,calf?.97:.82,(calf?1:.23)*(who.face||0),true,calf?1.56:1.08);
       if(calf)stamp(x+who.face*1.35,z,.88,1.18,.67+.14*Math.sin(shared.uTime.value*22),who.face);
     }
     if(boss.mode!=='fallen'&&!stage.on&&margin(boss.x/20)>0)
