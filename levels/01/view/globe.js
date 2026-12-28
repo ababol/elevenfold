@@ -17,7 +17,32 @@ export function makeGlobe(scene, {shared, have, model, crowd, halo, flame}) {
   const plain = () => { const g = new T.Group(), m = new T.MeshStandardMaterial({color: '#3a3038', roughness: 0.5, metalness: 0.5}); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, front = Math.abs(((a + Math.PI) % (Math.PI * 2)) - Math.PI) < 0.88, q = new T.Mesh(new T.TorusGeometry(HIGH, 0.16, 5, 24, front ? Math.PI / 2 - 0.62 : Math.PI / 2), m); q.rotation.set(0, Math.PI / 2 - a + Math.PI, 0); if (front) { q.geometry.rotateZ(0.62); } q.geometry.scale(-1, 1, 1); g.add(q); } const r = new T.Mesh(new T.TorusGeometry(HIGH, 0.45, 6, 72), m); r.rotation.x = Math.PI / 2; r.position.y = 0.3; g.add(r); return g; };
   const lump = (geo, color) => () => new T.Mesh(geo, new T.MeshStandardMaterial({color, roughness: 0.7})), use = (name, other) => () => { const g = new T.Group(); g.add(have(name) ? model(name) : other()); return g; },
     figures = [], drawn = name => () => { const g = new T.Group(); if (have(name)) { for (const q of M[name].solid) if (!q.attributes.skinIndex) { const n = q.attributes.position.count, w = new Uint8Array(n * 4); for (let i = 0; i < n; i++) w[i * 4] = 255; q.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(n * 4), 4)); q.setAttribute('skinWeight', new T.BufferAttribute(w, 4, true)); } const f = flat(figure(name), M[name].solid); figures.push(f); g.add(f.root); } return g; }; // drawn like the enemies, with a line round it
-  const roots3 = crowd(drawn('boss-root'), 14), blooms3 = crowd(drawn('boss-bloom'), 5), seeds3 = crowd(drawn('boss-seed'), 6), pods3 = crowd(drawn('boss-seed'), 2), shards3 = crowd(drawn('boss-shard'), 6), petals3 = crowd(() => model('boss-petal'), 26);
+  const maxRoots = 22, roots3 = crowd(drawn('boss-root'), maxRoots), blooms3 = crowd(drawn('boss-bloom'), 5), seeds3 = crowd(drawn('boss-seed'), 6), pods3 = crowd(drawn('boss-seed'), 2), shards3 = crowd(drawn('boss-shard'), 6), petals3 = crowd(() => model('boss-petal'), 26);
+  const visibleRoots = new Array(maxRoots);
+  let rootTime = 0;
+  function poseRoot(m, r) {
+    // Let the tips shiver in front of the fists. Each thorn still breaks
+    // through on its own burst, including the later ones in the middle.
+    const G = GLOBE, crown = r.roof && boss.kind === 'crown';
+    const up = r.t - (r.roof ? G.roofGrow : G.rootWarn), long = r.roof ? G.roofUp : G.rootUp;
+    const tip = crown ? .28 : .13, big = r.roof ? G.roofHigh / G.rootHigh : 1;
+    const h = up < 0 ? tip * smooth(0, crown ? .16 : .3, r.t)
+      : up < long ? tip + (1 - tip) * smooth(0, crown ? .055 : .09, up) * (1 + .12 * Math.sin(Math.min(1, up * 5) * Math.PI))
+      : 1 - smooth(long, long + .35, up);
+    const shake = up < 0 ? Math.sin(rootTime * 50 + r.seed) * (crown ? .1 : .05) : 0;
+    m.position.set(X(r.x) + shake, (r.roof ? Y(boss.y - GOLEM.top) : 0) - .05, crown ? 1.15 : 0);
+    const width = (.75 + .25 * h) * big;
+    m.scale.set(r.d * width, Math.max(.01, h * big), width);
+    m.rotation.y = 0;
+  }
+  const EDGE = 0.5, FRONT = 2; // metres: how thick the edge of its roof is, and how far in front of the path
+  // The red light on its roof while the thorns are coming. The camera looks along the roof, so a flat zone as in levels 2 and 10 would not be seen: the front edge of the roof turns red, filling from both ends to the middle until the thorns come, and a red haze stands on it as high as they will.
+  const zone = new T.Mesh(new T.PlaneGeometry(GOLEM.half * 2 * S, EDGE + GLOBE.roofHigh * S).translate(0, (GLOBE.roofHigh * S - EDGE) / 2, 0), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {k: {value: 0}, a: {value: 0}, size: {value: new T.Vector2(EDGE, GLOBE.roofHigh * S)}},
+    vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'uniform vec2 size;uniform float k,a;varying vec2 q;void main(){float side=min(q.x,1.-q.x),y=q.y*(size.x+size.y)-size.x,s=smoothstep(0.,.01,side),slab=1.-smoothstep(-.02,.05,y),full=smoothstep(k*.5+.012,k*.5-.012,side),h=max(0.,1.-y/size.y);gl_FragColor=vec4(mix(vec3(1.,.05,.04),vec3(1.15,.02,.01),slab*full),a*s*mix(h*h*(.3+.4*full),.62+.38*full,slab));}'}));
+  zone.visible = false; zone.layers.set(1); zone.renderOrder = 2; scene.add(zone);
+  const stepZone = dt => { const u = zone.material.uniforms, warn = boss.mode === 'crownWarn' || boss.mode === 'slamWarn' && globe?.season === 2 && boss.above > 0, r = roots.find(r => r.roof), on = warn || r && r.t < GLOBE.roofGrow + 0.05, all = boss.full + GLOBE.roofGrow; if (on) u.k.value = clamp01((warn ? boss.full - boss.t : boss.full + r.t) / all);
+    u.a.value += ((on ? 1 : 0) - u.a.value) * (1 - Math.exp(-dt * (on ? 14 : 18))); zone.visible = u.a.value > 0.03; zone.position.set(X(boss.x), Y(boss.y - GOLEM.top), FRONT); };
   let storm = 0; shared.uFall.value = 0;
   const ready = () => { if (!ribs) { ribs = have('globe') ? model('globe') : plain(); if (have('globe')) for (const m of ribs.children) m.material = iron; root.add(ribs); } };
   return {ready, root, figures, update(dt, now, snap) {
@@ -35,7 +60,13 @@ export function makeGlobe(scene, {shared, have, model, crowd, halo, flame}) {
       } else for (const m of pieces) m.visible = false;
     } else for (const m of pieces) m.visible = false;
     const G = GLOBE; if (!have('boss-shard')) return; // still on their way
-    roots3(roots.filter(r => r.t > 0), (m, r) => { const up = r.t - G.rootWarn, h = up < 0 ? 0.13 * smooth(0, 0.3, r.t) : up < G.rootUp ? 0.13 + 0.87 * smooth(0, 0.09, up) * (1 + 0.12 * Math.sin(Math.min(1, up * 5) * Math.PI)) : 1 - smooth(G.rootUp, G.rootUp + 0.35, up); m.position.set(X(r.x) + (up < 0 ? Math.sin(now * 50 + r.seed) * 0.05 : 0), -0.05, 0); m.scale.set(r.d * (0.75 + 0.25 * h), Math.max(0.01, h), 0.75 + 0.25 * h); m.rotation.y = 0; });
+    rootTime = now;
+    let count = 0;
+    for (let i = 0; i < roots.length && count < maxRoots; i++)
+      if (roots[i].t > 0) visibleRoots[count++] = roots[i];
+    visibleRoots.length = count;
+    roots3(visibleRoots, poseRoot);
+    stepZone(dt);
     blooms3(blooms, (m, f) => { const grow = smooth(0, 0.5, f.t) * (1 - smooth(G.bloomLife - 0.8, G.bloomLife, f.t)), press = f.hit < 0.6 ? Math.sin(f.hit * 16) * Math.exp(-f.hit * 6) * 0.45 : 0; m.position.set(X(f.x), 0, -0.1); m.scale.set(grow * (1 + press * 0.4), Math.max(0.01, grow * (1 - press)), grow * (1 + press * 0.4)); m.rotation.y = f.x; });
     seeds3(rocks.filter(r => r.seed), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.rotation.set(now * 5, now * 3, 0); }); pods3(balls2, (m, o) => { m.position.set(X(o.x), 0.85, 0); m.scale.setScalar(1.55); m.rotation.set(0, 0, -o.a); });
     shards3(shards, (m, s) => { const sh = s.shake ? Math.sin(now * 55 + s.seed) * 0.06 : 0, goal = s.mode === 'hang' ? 1 : 0; s.lay = snap || s.lay === undefined ? goal : s.lay + (goal - s.lay) * (1 - Math.exp(-dt * (goal ? 5 : 16))); // it lies flat in the air: a step. It falls with its point down and stands in the ground

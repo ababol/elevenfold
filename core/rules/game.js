@@ -577,8 +577,8 @@ function blast(a, first) {
 }
 
 /* ---------- mobs ---------- */
-// Where a guard walks up and down: never so close to a wall of the town that it keeps a builder from a broken one.
-const homeOf = x => { const w = town && town.walls.find(w => Math.abs(x - w.x) < 320); return w ? w.x + 320 : x; };
+// Where a guard walks up and down: never so close to a wall of the town that it keeps a builder from a broken one. Once a new wall is paid for they draw back behind the portal until it stands: the bulls of the Threshing Plain charged through the building site all day (2026-12-28).
+const homeOf = x => { const w = town && town.walls.find(w => Math.abs(x - w.x) < 320), j = town && !w && jobs.find(j => /^line/.test(j.key) && Math.abs(x - j.x) < TUNE.aside); return w ? w.x + 320 : j ? j.x + TUNE.aside : x; };
 function spawnMob(kind, x, more = {}) {
   if (more.home) x = homeOf(x);
   if (gate) return; // the garden is free
@@ -640,7 +640,9 @@ function stepMob(m, dt) {
   let sees = m.hunts || open && !(walled && Math.abs(m.x) - line < 90 && far > 130) && far < (m.home && !m.awake ? TUNE.roamSight : m.home ? 440 : TUNE.sight);
   // Attackers with wings pass over the knights and go for the archers up on the wall and the towers.
   if (T.wants === 'wall' && !m.awake && !m.hunts) sees = false;
-  let u = null; if (!sees) for (const o of T.flies ? [...targets(), ...aloft()] : targets()) if (Math.abs(o.x - m.x) < T.reach + 20 && !(m.home && o.job && rebuilds(o)) && (!walled || o.x * side > line || T.does === 'lob' || T.flies && o.lift > 9) && !(T.flies && walled && (m.wave || m.raid) && !(o.lift > 9)) && (!u || Math.abs(o.x - m.x) < Math.abs(u.x - m.x))) u = o;
+  // One that lives out here and has noticed nobody lets troops and builders come as close as you, however far it can charge.
+  const reach = m.home && !m.awake ? Math.min(T.reach + 20, TUNE.roamSight) : T.reach + 20;
+  let u = null; if (!sees) for (const o of T.flies ? [...targets(), ...aloft()] : targets()) if (Math.abs(o.x - m.x) < reach && !(m.home && o.job && rebuilds(o)) && (!walled || o.x * side > line || T.does === 'lob' || T.flies && o.lift > 9) && !(T.flies && walled && (m.wave || m.raid) && !(o.lift > 9)) && (!u || Math.abs(o.x - m.x) < Math.abs(u.x - m.x))) u = o;
   let goal, prey = null;
   if (sees) { goal = p.x; prey = p; m.awake = true; } else if (u) { goal = u.x; prey = u; }
   else if (m.home && !(atWall && m.awake)) { goal = homeOf(m.spawnX) + Math.sin(m.sway * 0.35) * 70; m.awake = false; }

@@ -6,7 +6,7 @@ const GOLEM = {top: 220, half: 132, coreX: 62, stone: [[-132, 132, 220, 160], [-
 // Its stone can't be hurt, but arrows stick in it and hold the player's weight. The core on its back only opens from above.
 // Buried until the Eye finds it. A developer jump goes straight to the old starting stance.
 function calmBoss(x = BOSS_HOME, buried = BURIED) {
-  boss = {x, lit: 0, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fists: {L: {x: 0, up: -buried}, R: {x: 0, up: -buried}}, dip: SLEEP + buried, kind: '', full: 1, since: 99, thrown: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, fly: 0, flown: 0, low: 0};
+  boss = {x, lit: 0, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fists: {L: {x: 0, up: -buried}, R: {x: 0, up: -buried}}, dip: SLEEP + buried, kind: '', full: 1, since: 99, thrown: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, fly: 0, flown: 0, low: 0, above: 0};
   boss.y = GROUND_Y + boss.dip;
   waves = []; rocks = []; flames = []; gate = null; clearGlobe();
 }
@@ -168,6 +168,7 @@ function stepBoss(dt) {
     // Between blows it comes after you, but it doesn't leave its land before it is really angry.
     const gap = p.x - b.x; if (!p.on?.boss && !(b.low > 0) && !p.on?.shard && !(b.push > 0) && Math.abs(gap) > 150 && !((b.flinch -= dt) > 0)) { const v = Math.sign(gap) * (T.chase[b.phase - 1] || T.chase[1]) * dt; b.x = globe ? clamp(b.x + v, Math.min(b.x, globe.x - GLOBE.room + 190), Math.max(b.x, globe.x + GLOBE.room - 190)) : clamp(b.x + v, Math.min(roamFrom(), b.x), BOSS_HOME); b.step += Math.abs(v); }
     if (b.phase === 3 && !globe && !atWall && !(b.push > 0) && !((b.flinch -= dt) > 0)) { const v = T.walk * (b.x - stopAt > 900 ? 2.2 : 1) * dt; b.x -= v; b.step += v; }
+    if (b.above > GLOBE.roofWait && !(b.open > 0)) b.t = Math.min(b.t, 0.15); // she stays up there: it answers
     if (b.t <= 0 && !seasonMove(b, T)) {
       const guards = mobs.filter(m => Math.abs(m.x - b.x) < 900).length; const call = b.call <= 0 && guards < T.guards[b.phase - 1]; if (b.call <= 0) b.call = T.calls[b.phase - 1];
       if (!call) b.turn++;
@@ -179,6 +180,7 @@ function stepBoss(dt) {
     }
   } else if (b.mode === 'fireWarn') { if (b.t <= 0) { throwFire(b.thrown++); b.since = 0; b.t = T.fireGap; if (b.thrown >= T.fires) { b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.6; } } }
   else if (b.mode === 'rockWarn') { if (b.t <= 0) { throwRock(b.thrown++); b.since = 0; b.t = 0.35; if (b.thrown === 3) { b.mode = 'idle'; b.t = T.gap[b.phase - 1]; } } }
+  else if (b.mode === 'crownWarn') { if (b.t <= 0) { window.feel?.('slam'); b.slammed = 0.3; b.since = 0; b.above = -1.6; if (!calm) shake = 7; roofThorns(); b.mode = 'idle'; b.t = T.gap[1]; } }
   else if (b.t <= 0) { // slamWarn or wallWarn
     const wall = b.mode === 'wallWarn'; if (wall && season() === 2) { b.slammed = 0.3; b.since = 0; rollBall(); } else slam(); b.mode = 'idle'; b.t = season() === 3 ? GLOBE.rest + 0.5 : T.gap[b.phase - 1];
     if (wall && !globe) { if (blocked) hurtWall(blocked, Math.ceil(blocked.max * T.wallShare)); else hurtHall(Math.ceil(town.hall.max * T.wallShare)); }
@@ -191,6 +193,8 @@ function stepBoss(dt) {
   for (const r of rifts) if (r.open && b.phase === 3 && Math.abs(r.x - b.x) < 60) { r.open = false; burst(r.x, 270, ['#cf9bff', '#fff'], 40, 200); say(r.x, 230, 'It crushed the rift'); }
   if (houseRising(b)) return;
   b.onTop = p.on?.boss && p.y < b.y - GOLEM.top + 4 ? b.onTop + dt : 0;
+  b.above = season() !== 2 ? 0 : overRoof() ? b.above + dt : toward(b.above, 0, (b.above > 0 ? 3 : 1) * dt);
+  if (season() === 2 && roofBusy()) b.onTop = Math.min(b.onTop, T.topTime - 0.9); // one thing at a time: it shakes her off after the thorns
   if (b.onTop > T.topTime && !(b.open > 0)) { throwOff(); b.onTop = 0; if (!calm) shake = 5; tone(110, 60, 0.3, 'sawtooth', 0.1); }
   if (p.vy > 60 && p.dodge <= 0 && Math.abs(p.x - b.x - GOLEM.coreX) < 17 && p.y > b.y - GOLEM.top - 14 && p.y < b.y - GOLEM.top + 6 && b.shut <= 0 && !(b.open > 0)) { hitCore(); if (b.open > 0) { p.vy = -300; p.bounce = true; p.on = null; } } // a landing hits once and bounces her up; the second hit must be an arrow
 }
