@@ -41,11 +41,12 @@ export function shadowPose(T,J){
   })
   const face=new T.Group()
   frame.add(face)
-  plate(face,[[-.29,.43],[-1.16,.41,-1.91,-.15,-1.44,-.82],
+  const bill=plate(face,[[-.29,.43],[-1.16,.41,-1.91,-.15,-1.44,-.82],
     [-1.48,-.42,-1.27,-.24,-.78,-.22],[-.32,-.23,-.05,.08,-.29,.43]],'shadowBill')
   const jaw=plate(face,[[.16,.17],[-.26,.03,-.74,.01,-1.05,-.13],
     [-.86,-.33,-.28,-.42,.09,-.2],[.2,-.12,.22,.07,.16,.17]],'shadowMandible')
   jaw.position.set(-.3,-.16,0)
+  bill.userData.mask=jaw.userData.mask='bill'
   const eye=plate(face,[[-.11,.065],[.05,.025,.13,.02,.25,.105],[.17,-.043,.034,-.084,-.11,.065]],'shadowEye')
   eye.userData.mask='eye'
   eye.position.z=.04
