@@ -681,8 +681,8 @@ export function royalGate(model,figure,halo,scene) {
     const t=out.t=g.open || !b.crumble ? 4.65 : b.long-b.crumble;
     const yaw=.43*(1-ease(t,3.38,4.62));
     out.turn.setFromAxisAngle(up,yaw);
-    out.x=(g.x-b.x)*.05+2.4;
-    f.root.position.set(g.x*.05+2.4,0,0);
+    out.x=(g.x-b.x)*.05;
+    f.root.position.set(g.x*.05,0,0);
     f.root.quaternion.copy(out.turn);
     f.root.visible=seen && t>1.13;
     for(let i=0;i<4;i++) {
