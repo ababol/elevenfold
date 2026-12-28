@@ -33,7 +33,7 @@ const MOBS = {
 const LETTER = {d: 'chick', t: 'needle', s: 'kite', b: 'hen', p: 'hammer'}, WILD = ['ddt', 'dtdts', 'dtsdtb', 'tdbtsdp', 'tsdbtpds']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 4, more: 1.5, grow: 0.08, most: 50, freed: 0.58, army: {from: 10, each: 0.25}, group: 5, heavy: 0.02, calm: 12}; // as in level 1, explained there. With these numbers the computer player (tests/games.js) wins 6 of 10 games, half of them within 15 minutes
 // Loot (approved by Arnaud, 2026-12-26: levels 1 to 3 nothing better than blue, 4 to 8 purple, 9 to 12 legendary).
-const BEST = 1, LUCK = [[0.15, 0, 0], [0.2, 0, 0], [0.25, 0, 0]];
+const BEST = 2, LUCK = [[0.2, 0.01, 0], [0.25, 0.03, 0], [0.25, 0.05, 0]]; // floors 3 to 7: nothing better than purple. It was blue while this was floor 2
 const DROP = {chick: 0, needle: 0.006, kite: 0.006, hen: 0.02, hammer: 0.02, tough: 0.02, night: 0.3};
 TUNE.riftHp = [2, 2];
 TUNE.boss = {
@@ -48,7 +48,7 @@ TUNE.boss = {
 const LEVEL = {number: 3, hall: true, name: 'The Breathing Wood', boss: 'The Root Hydra',
   elite: {name: 'The Bellows Bear', model: true, like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2], // how often all three heads have to come off at the same time
-  way: 'Step through the woven gate', wake: 'Wake the Root Hydra with the Eye', how: 'Shoot off all three heads before the first one has grown back', done: 'The third floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The third floor of the castle is waiting'],
+  way: 'Step through the woven gate', wake: 'Wake the Root Hydra with the Eye', how: 'Shoot off all three heads before the first one has grown back', leaving: ['You climbed to the next floor', 'The next floor is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1480, dry: true,

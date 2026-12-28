@@ -1,4 +1,4 @@
-import {stir, sleepingHead, uncoil, liftHead, eyes, ripple, shed} from './waking.js';
+import {stir, uncoil, liftHead, eyes, ripple, shed} from './waking.js';
 import {roots,earth} from './hydra-step.js';
 import {wind} from './hydra-wind.js';
 import {sapMaterial, knot, sprout, pulse} from './hydra-sap.js';
@@ -70,7 +70,7 @@ function shoot(root, halo) {
   const puff=halo('#caefff',2.4);
   root.add(puff);
   return {f, J, light, puff,
-    breath:0, x:0, y:0, angle:0, look:0, flick:0, ageUp:0, fold:0, crest:0,
+    pose:null, breath:0, x:0, y:0, angle:0, look:0, flick:0, ageUp:0, fold:0, crest:0,
     sap:sapMaterial(f), progress:0, whip:0, shoulder:0, bend:0, trailX:0, trailY:0, turn:0, pitch:0, yaw:0, opened:0, direction:0, tilt:0, gape:0, coil:0, cut:false, age:0, since:0, duration:0, retreat:0, sprouting:false, sx:0, sy:0, spin:0, drift:0, shake:0, release:0, rings: joints(J,'n',17), petals: joints(J,'petal',6), blooms:joints(J,'bloom',6), sprigs:joints(J,'sprig',6), vines:joints(J,'fern',4), chips: joints(J,'chip',14),
     centre:new T.Vector3(), startB:new T.Vector3(), startC:new T.Vector3(), startD:new T.Vector3(), transition:0,
     a:new T.Vector3(), b:new T.Vector3(), c:new T.Vector3(), d:new T.Vector3()};
@@ -199,13 +199,10 @@ function cutPose(n,b,h,i,reset,dt,dir,bx,by) {
 function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   const h = b.heads[i], phase = b.phase, wide = phase===3;
   const {opening,change,clock}=motion;
-  if(opening) {
-    sleepingHead(n,motion,i,bx,by);
-    liftHead(n,motion,i,h);
-  }
+  if(opening) liftHead(n,motion,i,h,bx,by);
   const sleep=opening?n.fold:0;
   const x=opening?n.x:X(h.x), y=opening?n.y:Y(h.y);
-  const {J,f,a,d,light} = n, z = .56-i*.21+(i===0 ? .29*sleep : 0);
+  const {J,f,a,d,light} = n, z = opening?lerp(.56-i*.21,n.pose.z,sleep):.56-i*.21;
   if (change!==n.transition || reset) {
     n.transition=change;
     n.startB.copy(n.b); n.startC.copy(n.c); n.startD.copy(d);
@@ -312,7 +309,7 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
     pitch=lerp(pitch,n.angle,sleep);
     dir=lerp(dir,n.look,sleep);
   }
-  gape=lerp(lerp(gape,.94,roar),.01,sleep);
+  gape=lerp(lerp(gape,.94,roar),opening?n.pose.mouth:.01,sleep);
   const follow=reset?1:1-exp(-dt*(strike||coil?38:17));
   dir=n.direction=lerp(n.direction,dir,follow);
   pitch=n.tilt=lerp(n.tilt,pitch,follow);
@@ -359,8 +356,8 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
   d.z += sin(yaw)*.57;
   cutPose(n,b,h,i,reset,dt,dir,bx,by);
   if(opening) {
-    ripple(n,motion,i);
-    if(n.ageUp>.25) shed(n,i);
+    ripple(n,motion);
+    shed(n,i,motion);
   }
   n.sap.w=chosen?draw:0;
   const span = abs(a.x-d.x);
@@ -417,10 +414,11 @@ function pose(n, b, i, dt, reset, time, bx, by, height, face, coarse, motion) {
     n.b.z+=inertia*(face-n.turn)*.52;
   }
   if (sleep) {
-    n.b.x=lerp(n.b.x,-face*2.7,sleep);
-    n.c.x=lerp(n.c.x,-face*2.2,sleep);
-    n.b.y=lerp(n.b.y,2.68+.19*i+.31*n.breath+.9*motion.bump,sleep);
-    n.c.y=lerp(n.c.y,2.53+.22*i+.25*n.breath+.64*n.flick+(i===1?motion.list:0),sleep);
+    const lift=n.pose.lift;
+    n.b.x=lerp(n.b.x,lerp(2.7,1.44+i*.35,lift),sleep);
+    n.c.x=lerp(n.c.x,lerp(2.2,d.x+.48,lift),sleep);
+    n.b.y=lerp(n.b.y,2.68+.19*i+.31*n.breath+.9*motion.bump-.74*lift,sleep);
+    n.c.y=lerp(n.c.y,lerp(2.53+.22*i+.25*n.breath,d.y+1.02,lift)+.39*n.flick,sleep);
   }
   if (change===4) {
     // Let go of the fighting pose only as the wave reaches each joint.
@@ -470,7 +468,7 @@ export function createHydra({scene,halo,behindRoad}) {
   J.pool.scale.setScalar(0);
   scene.add(root);
   const front=new T.Vector2(1,0), stage=new T.Vector2();
-  const motion={opening:false, brow:null, list:0, peek:0, stir:0, bump:0, up:-1, grip:0, brace:0, heave:0, shout:0,
+  const motion={opening:false, fire:0, release:0, last:0, bump:0, up:-1, grip:0, brace:0, heave:0, shout:0,
     heroX:0,heroY:0,attend:0,aim:0,charge:0,muzzle:-1,kick:0,offset:0,change:0,clock:0,sleep:0,roar:0,fall:0,age2:0,age3:0,gust:0, blow:0, rain:0, sweep:0, impact:0, lean:0, flash:0, flinch:0};
   let last, flashAge=.1, previousFlash=0, time=0, face=0;
   return {root, lit(one) {

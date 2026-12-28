@@ -2,7 +2,7 @@
 // core/view/view.js calls createLevel once and then these functions for every picture. A level leaves out what it doesn't need.
 import {sleeping, snowCaps} from './waking.js';
 import * as T from 'three';
-import {S, X, smooth} from './kit.js';
+import {S, X} from './kit.js';
 import {shared} from './mat.js';
 import {townLight} from './areas.js';
 import {M, have, still as model, figure} from './models.js';
@@ -118,7 +118,7 @@ export function createLevel(o) {
       poseGate(g, {...bossMove, wake, fists: b.fists, dip: b.dip, ridden: !!p.on?.boss, arm: b.arm || !!old, step: b.step,
         walking: b.slammed <= 0 && b.mode === 'idle', closed: b.shut > 0 && !(b.open > 0) || !awake(), roar: b.mode === 'roar', time: now}, dt);
       g.flash.w = b.flash > 0 ? 0.5 : 0;
-      g.sleep.value.set(wake ? 1 - smooth(.34, 1.05, wake.up) : 0, wake?.asleep ? wake.knocks * .21 * wake.remaining : 1);
+      g.sleep.value.set(wake?.asleep ? wake.coat : 0, 1);
       if (wake) caps.draw(g, wake);
       drifts(wake?.bank || 0, X(b.x));
     }
