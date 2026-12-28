@@ -3,12 +3,16 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, rnd, clamp01, smooth} from './kit.js';
-import {FINE, shared, solid} from './mat.js';
+import {PHONE, FINE, shared, solid} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
+
+// Computers only. ?grass=today shows the floor without its plants.
+const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 330, water: -0.72};
@@ -284,5 +288,6 @@ export function makeWorld(scene, sky) {
     for (const m of marks) { const d = Math.abs(m.x - x); m.g.visible = d < 80 && !(m.wild && hidden(m.x)); relod(m.g, (d < 32 ? 0 : 1) + coarse); }
   };
   W.mirror = (renderer, c) => { c.updateMatrixWorld(); return canal.mesh.visible && canal.mirror(renderer, scene, c); };
+  grass?.plant(W, scene, groundAt, treeZ, xs, zs, LIGHT_GLSL);
   return W;
 }

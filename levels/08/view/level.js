@@ -268,6 +268,7 @@ export function createLevel(o) {
 
   return {
     view: inFrame,
+    late: W.tracks && (dt => W.tracks(dt, o.actors)),
     boss(dt) {
       // An arrow can wake the Nautilus while the camera is still outside its lair.
       const shade = awake() || gate ? 1 : 0;

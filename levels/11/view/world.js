@@ -3,11 +3,15 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, FINE} from './mat.js';
+import {shared, FINE, PHONE} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
+
+// Computers only. ?grass=today shows the floor without its plants.
+const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
+if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;
 export const LAND = {from: -138, to: 299, water: -0.32, cast: 5.75, twin: 0, twinFrom: 1e5, twinTo: 1e5};
@@ -251,5 +255,6 @@ export function makeWorld(scene, sky) {
     for (const c of chunks) { const d = Math.abs(c.x - x); c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r) && !(c.wild && hidden(c.x)); }
     for (const m of marks) { const d = Math.abs(m.x - x); m.g.visible = d < 90 && !(m.wild && hidden(m.x)); relod(m.g, (d < 40 ? 0 : 1) + coarse); }
   };
+  grass?.plant(W, scene, groundAt, treeZ);
   return W;
 }
