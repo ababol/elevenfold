@@ -31,8 +31,8 @@ function stepTurn(dt) {
 }
 /* ---------- spring: roots, seeds that become flowers, a thorn ball that comes back from the glass ---------- */
 function rootsOut(x) { for (const d of [-1, 1]) for (let i = 0; i < GLOBE.roots; i++) { const at = x + d * (86 + i * GLOBE.rootGap); if (Math.abs(at - globe.x) < GLOBE.room + 10) roots.push({x: at, d, t: -i * GLOBE.rootStep, seed: i * 0.37 + d}); } }
-// Is Sella on its roof, or in the air above it?
-const overRoof = () => Math.abs(p.x - boss.x) < GOLEM.half + 8 && p.y < boss.y - GOLEM.top + 10;
+// Is one of the players on its roof, or in the air above it?
+const overRoof = () => heroes().some(q => !q.down && Math.abs(q.x - boss.x) < GOLEM.half + 8 && q.y < boss.y - GOLEM.top + 10);
 // It strikes its own roof when she stays up there (Arnaud, 2026-12-28: "the attack of the boss should also hit above him otherwise its too simple").
 function roofThorns() { GLOBE.roof.forEach((dx, i, all) => roots.push({roof: true, dx, x: boss.x + dx, d: Math.sign(dx), t: -Math.min(i, all.length - 1 - i) * GLOBE.roofStep, seed: i * 0.37})); }
 const roofBusy = () => boss.mode === 'crownWarn' || boss.mode === 'slamWarn' || roots.some(r => r.roof && r.t < GLOBE.roofGrow + GLOBE.roofUp);
