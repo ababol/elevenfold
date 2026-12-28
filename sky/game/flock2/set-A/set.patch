@@ -1,0 +1,268 @@
+diff --git a/levels/sky/view/foe-set.js b/levels/sky/view/foe-set.js
+new file mode 100644
+index 0000000..5acfbdc
+--- /dev/null
++++ b/levels/sky/view/foe-set.js
+@@ -0,0 +1,118 @@
++// The island guard, the weather-maker and the invulnerable cat.
++import {leg,step,kick} from './foe-gait.js';
++const {sin,cos,min,max,sqrt,PI,abs,atan} = Math, TAU=2*PI;
++const ease = x => (x=max(0,min(1,x)),x*x*(3-2*x));
++const size = f => f.tough.value ? 1.1 : 1;
++function slope(m,r) {
++  return m.ground ? atan((floorAt(m.x+m.face*r)-floorAt(m.x-m.face*r))/(2*r)) : 0;
++}
++function flight(m) {
++  const fall=max(0,floorAt(m.x)-m.y);
++  const left=(sqrt(m.vy*m.vy+2*TUNE.gravity*fall)-m.vy)/TUNE.gravity;
++  return ease((m.thrown-.045)/max(.1,m.thrown+left-.075));
++}
++function plant(J,i,m,f,phase,duty,stride,lift,reach=0) {
++  const foot=step(phase,duty,stride), walk=f.life.go, z=foot.z*walk+reach;
++  leg(J,i,f.life.height,z*cos(f.yaw)*m.face,foot.up*walk*lift,z*abs(sin(f.yaw)),foot.pitch*walk,m,f.yaw,size(f));
++}
++function ant(J,m,s,f) {
++  const go=f.life.go,t=s.time,stride=SET.lamb.stride,phase=s.run/(stride*size(f)),w=TAU*phase;
++  const crouch=s.warn?ease(1-m.t/.32):0, tossed=m.thrown>0, fly=!m.ground;
++  const slip=m.mode==='rest'&&m.t<=.43?ease(m.t/.24):0;
++  const stun=s.stun&&!tossed?ease(m.t/.35):0;
++  J.body.position.y+=.114+go*(.047*abs(sin(w))-.028)-.289*crouch-.098*slip;
++  J.body.rotation.x=tossed?TAU*flight(m):fly?1.13+.0018*m.vy:slope(m,5)+.32*crouch+.1*go;
++  J.head.rotation.x=-.24*crouch-.19*slip+.052*sin(5*t);
++  J.helm.position.y+=.048+.036*go*sin(2*w-1)-.168*(slip+stun)+.165*tossed;
++  J.helm.rotation.x=.19*(slip+stun)-.16*crouch;
++  J.helm.rotation.z=.39*stun*sin(29*t)+.21*tossed;
++  J.base.scale.y=1-.16*crouch-.37*stun;
++  for(let i=0;i<2;i++) {
++    const sign=i?1:-1;
++    const arm=i?J.arm1:J['arm-1'];
++    arm.rotation.x=tossed?-2.22:fly?1.32:sign*.94*go*cos(w)+.9*crouch-1.6*slip;
++    arm.rotation.z=sign*(tossed?1.24:.21);
++    if(fly) kick(J,i,.36+sign*.68*sin(23*t),.41,-.35);
++    else plant(J,i,m,f,phase+i*.5,.48,stride,.131);
++  }
++}
++function seal(J,m,s,f) {
++  const t=s.time,go=f.life.go,w=TAU*s.run/(SET.kid.stride*size(f)),tossed=m.thrown>0;
++  const wind=s.warn?ease((.6-m.t)/.41):0, flick=s.warn?ease(1-m.t/.135):0;
++  const follow=s.act?ease(m.t/.37):0, stun=s.stun&&!tossed?ease(m.t/.6):0;
++  const swing=.085*go*sin(w)+.027*sin(t*4);
++  J.body.rotation.x=tossed?-TAU*flight(m):slope(m,11)+swing-.18*wind+.28*flick+.31*follow;
++  J.body.rotation.z=tossed?.43*sin(t*13):.052*go*sin(w);
++  J.body.scale.y=1+.17*wind-.16*follow;
++  J.body.position.y+=.098*wind+.025*go*cos(w);
++  J.head.rotation.x=-swing-.43*wind+.47*flick+.36*follow;
++  J.head.rotation.y=stun*.55*sin(t*31)+.071*go*sin(w);
++  J.tail.rotation.x=.27*sin(w+.8)*go+.08*sin(4*t)+.66*wind+.79*tossed;
++  J.base.scale.set(1+.26*stun,1-.49*stun,1+.22*stun);
++  for(let i=0;i<2;i++){
++    const fin=i?J.flipper1:J['flipper-1'];
++    fin.rotation.x=go*.84*sin(w+i*PI)-.53*wind+.85*follow;
++    fin.rotation.z=(i?1:-1)*(tossed?2.16+sin(t*22):.22+.24*go+.43*wind);
++  }
++  J.ball.scale.setScalar(wind);
++  J.ball.rotation.y=t*11;
++  J.ribbon.rotation.x=.21*sin(7*t)+.18*go+.53*wind+.54*tossed;
++  const whisk=.38*wind-.21*follow-.11*sin(6*t)+.66*tossed;
++  J.whisker1.rotation.x=J['whisker-1'].rotation.x=-whisk;
++  J.eye1.scale.y=J['eye-1'].scale.y=tossed?1.34:1-.81*ease((cos(2.15*t+1)-.982)/.018);
++  // Follow the moving nose in base space until the last flick.
++  const at=J.ball.position;
++  at.set(0,.54,.465).applyQuaternion(J.head.quaternion).add(J.head.position);
++  at.multiply(J.body.scale).applyQuaternion(J.body.quaternion).add(J.body.position);
++  at.y+=.092+.36*wind;
++  at.y+=(3.1/size(f)-at.y)*flick;
++  if(flick>0) {
++    // The shared ember travels at z=0 even when the seal is in another lane.
++    const x=.9*m.face, z=-f.root.position.z, a=cos(f.yaw), b=sin(f.yaw);
++    at.x+=((x*a-z*b)/size(f)-at.x)*flick;
++    at.z+=((x*b+z*a)/size(f)-at.z)*flick;
++  }
++}
++function lion(J,m,s,f) {
++  const t=s.time,stride=SET.brass.stride,phase=s.run/(stride*size(f)),w=TAU*phase, go=f.life.go;
++  const roll=m.bare>0?ease((3.2-m.bare)/.46)*ease(m.bare/.44):0;
++  const lift=s.warn?ease(1-m.t/.5):s.act?ease((m.t-.30)/.14):0;
++  const impact=s.act?ease((.44-m.t)/.14)*ease(m.t/.25):0;
++  // Pivot around the hind hips. The strike lands .14 s into the action.
++  const rear=1.09*lift;
++  J.body.rotation.x=slope(m,15)*(1-roll)-rear+.247*impact+.042*go*sin(2*w);
++  J.body.position.z+=.81*(cos(rear)-1)-.125*sin(rear)+.41*impact;
++  J.spark.scale.setScalar(lift>.53 ? .94+.126*sin(t*47) : 0);
++  const wave=s.act?ease((.326-m.t)/.248):0;
++  if(wave>0 && wave<1) J.ring.scale.set(wave*1.64,2.1*sin(PI*wave),wave*1.64);
++  else J.ring.scale.setScalar(0);
++  J.body.rotation.z=-m.face*roll*(2.52+.17*sin(t*12));
++  J.body.position.y+=.81*sin(rear)+.125*(cos(rear)-1)-.192*impact-.037*go*(1+cos(2*w))-.16*roll;
++  J.links.scale.setScalar(clock.part==='night'?1:0);
++  J.belly.scale.set(1+.36*roll,1+1.35*roll,1+.12*roll);
++  J.head.rotation.x=.79*lift+.096*impact-.23*roll+.037*sin(4*t);
++  J.head.rotation.y=roll*.37*sin(17*t);
++  J.jaw.rotation.x=.58*lift+.44*roll+.11*go;
++  J.tail.rotation.x=.26*sin(5*t)+.34*lift-.67*roll;
++  J.tail.rotation.y=.38*sin(4*t);
++  J.mane.rotation.x=.13*sin(w)*go-.18*impact+.13*roll*sin(17*t);
++  for(let i=0;i<4;i++){
++    const front=i<2;
++    if(roll) {
++      const pedal=sin(14*t+i*2.7);
++      kick(J,i,.51*pedal,(front?1:-1)*.52-.26*pedal,.42*pedal);
++    } else if(front && lift) {
++      const arm=i?J.hip1:J.hip0;
++      arm.position.y-=.364*lift;
++      arm.position.z+=.195*lift;
++      kick(J,i,-(.83+i*.31)*lift,.127*lift,.54*lift);
++    } else {
++      plant(J,i,m,f,phase+(i%2)*.5+(front?0:.73),.65,stride,.166,front?1.06*impact:0);
++    }
++  }
++}
++export const SET = {
++  lamb:{name:'Myrmidon',pose:ant,stride:1.04},
++  kid:{name:'Telchin',pose:seal,stride:1.55},
++  brass:{name:'Nemean Lion',pose:lion,stride:1.38}
++};
+diff --git a/levels/sky/view/foes.js b/levels/sky/view/foes.js
+index 0ff478c..2047e4c 100644
+--- a/levels/sky/view/foes.js
++++ b/levels/sky/view/foes.js
+@@ -1,4 +1,5 @@
+-// Cloudlets, bell horns and the dew thief. All the moving details share one skin.
++// Set A beside the Bell Ram and the Dew Finch. All the moving details share one skin.
++import {SET} from './foe-set.js';
+ import {figure, M, load} from './models.js';
+ import {flat} from './flat.js';
+ import {leg, step, kick} from './foe-gait.js';
+@@ -6,9 +7,8 @@ import {X, Y} from './kit.js';
+ import {views} from './view.js';
+ const {sin, cos, PI, min, max, abs, exp} = Math, TAU = 2*PI;
+ const clamp = x => max(0,min(1,x)), soft = x => { x = clamp(x); return x*x*(3-2*x); };
+-export const STRIDE = {lamb: 1.12, ram: 1.58, kid: 1.07, brass: 1.28};
++export const STRIDE = {lamb: SET.lamb.stride, ram: 1.58, kid: SET.kid.stride, brass: SET.brass.stride};
+ export const file = kind => '../flock/' + kind;
+-const lambSize = 1.18;
+ // The arrow's origin is its tip. Put the beak one hand below it on the shaft.
+ const gripLift = size => 2.2-.12*cos(.5)-.71*size;
+ 
+@@ -18,13 +18,17 @@ function flockBars(project) {
+   return (x,y,z=0) => {
+     for (let i=0;i<mobs.length;i++) {
+       const m = mobs[i];
+-      if (x !== X(m.x) || z !== (m.lane || 0) || (m.kind !== 'lamb' && m.kind !== 'finch')) continue;
++      if (x !== X(m.x) || z !== (m.lane || 0) || (!SET[m.kind] && m.kind !== 'finch')) continue;
+       const size = m.tough ? 1.1 : 1, h = MOBS[m.kind].h*size;
+       if (y !== Y(m.y-h-9)) continue;
++      if (m.kind === 'kid' || m.kind === 'brass') {
++        const lob = m.kind === 'kid';
++        const up = m.mode === 'warn' ? soft(1-m.t/.48) : m.mode === 'act' ? soft((m.t-.28)/.16) : 0;
++        return project(x,Y(m.y-9)+size*(lob?1.84+up*1.61:2.45+up*1.03),z);
++      }
+       if (m.kind === 'lamb') {
+-        // The tough collar has two points above the wool.
+-        const height = m.tough || m.thrown > 0 ? 1.28 : 1.15;
+-        return project(x,Y(m.y-9)+height*lambSize*size,z);
++        const height = m.thrown > 0 ? 1.78 : 1.64;
++        return project(x,Y(m.y-9)+height*size,z);
+       }
+       const top = Y(m.y-9)+1.78*size;
+       return m.holds ? project(x,top+gripLift(size),0) : project(x,top,z);
+@@ -72,16 +76,14 @@ function bird(J, m, s, f) {
+   }
+ }
+ function sheep(J, m, s, f) {
+-  const lamb = f.kind === 'lamb', kid = f.kind === 'kid', ram = f.kind === 'ram', brass = f.kind === 'brass';
+-  const o = f.life, h = o.height, t = s.time, scale = (f.tough.value ? 1.1 : 1)*(lamb ? lambSize : 1);
+-  const charge = ram && s.act, go = charge ? 1 : o.go;
++  const o = f.life, h = o.height, t = s.time, scale = f.tough.value ? 1.1 : 1;
++  const charge = s.act, go = charge ? 1 : o.go;
+   const stride = charge ? 3.18 : STRIDE[f.kind], phase = s.run/(stride*scale), w = phase*TAU;
+   const warn = s.warn ? soft(1-m.t/MOBS[f.kind].warn) : 0;
+   const thrown = m.thrown > 0, bare = m.bare > 0;
+   const airborne = !m.ground && !thrown, rest = sin(t*3.4);
+   let dy = .018*rest+o.bob*.05, lean = .012*rest, nod = -.044*rest, open = 0;
+-  if (lamb) dy += go*(.32*max(0,-sin(w))-.065);
+-  else if (charge) {
++  if (charge) {
+     dy -= .078*cos(w*2-.5)+.028;
+     lean += .10*sin(w-.9);
+   } else {
+@@ -89,43 +91,16 @@ function sheep(J, m, s, f) {
+     lean += .042*go*sin(2*w);
+   }
+   if (s.warn || s.act) {
+-    if (ram) { lean += charge ? .073 : .145*warn; nod = charge ? .19 : .35*warn; dy -= .115*warn; }
+-    if (lamb) { dy -= .26*warn; nod = -.33*warn; open = .84*warn; }
+-    if (kid) {
+-      const butt = s.warn ? soft(1-m.t/.12) : 1;
+-      const follow = s.act ? soft(m.t/.37) : 1;
+-      lean += s.act ? .16*follow : -.16*warn+.32*butt;
+-      nod = s.act ? .48*follow : -.42*warn+.9*butt;
+-    }
+-    if (brass) {
+-      const blow = s.act ? soft((.44-m.t)/.14) : 0;
+-      lean += s.act ? -.32+.59*blow : -.32*warn;
+-      nod = s.act ? -.27+.52*blow : -.27*warn;
+-      dy += s.act ? .14-.36*blow : .14*warn;
+-    }
+-  }
+-  if (brass) {
+-    const expose = bare ? soft((3.2-m.bare)/.27)*soft(m.bare/.32) : 0;
+-    J.belly.scale.setScalar(expose);
+-  }
+-  if (ram) {
+-    const pulse = warn*(.86+.15*sin(t*34));
+-    J.air1.scale.setScalar(pulse);
+-    J['air-1'].scale.setScalar(pulse);
+-  }
+-  if (kid) {
+-    J.storm.scale.setScalar(.81+.21*sin(t*16));
+-    J.ball.scale.setScalar(warn);
+-    J.ball.rotation.y = t*12;
+-    const lob = s.warn ? soft(1-m.t/.12) : 0;
+-    // The rule hands the shot to the shared ember renderer 18 px ahead and 62 px high.
+-    J.ball.position.y += (3.1/scale-J.ball.position.y)*lob;
+-    J.ball.position.z += (.9/scale-J.ball.position.z)*lob;
++    lean += charge ? .073 : .145*warn;
++    nod = charge ? .19 : .35*warn;
++    dy -= .115*warn;
+   }
++  const pulse = warn*(.86+.15*sin(t*34));
++  J.air1.scale.setScalar(pulse);
++  J['air-1'].scale.setScalar(pulse);
+   if (airborne) {
+     lean = max(-.48,min(.48,m.vy*.0017));
+     nod = -.12;
+-    if (lamb) open = .46+.29*sin(22*t);
+   }
+   let squash = 0;
+   if (J.threads) J.threads.scale.setScalar(0);
+@@ -168,7 +143,6 @@ function sheep(J, m, s, f) {
+   J.tail.rotation.x = .28*sin(t*9+w)+.2*o.bob;
+   J.bell.rotation.x = -.3*go*sin(w)+.27*sin(t*6)-nod;
+   J.base.scale.set(1+squash*.35,1-squash,1+squash*.44);
+-  if (lamb) J.base.scale.multiplyScalar(lambSize);
+   J.fleece.scale.y = 1+.028*rest-.076*go*sin(2*w)-.06*o.bob;
+   face(J,thrown || bare,open,t+(m.spawnX || 0)*.017);
+   for(let i=0;i<4;i++) {
+@@ -183,16 +157,16 @@ function sheep(J, m, s, f) {
+       kick(J,i,-sign*.29+.49*pedal,sign*(.39-.35*pedal),-.2+.23*pedal);
+       continue;
+     }
+-    const offset = lamb ? (fore ? 0 : .095) : charge ? (fore ? 0 : .47)+side*.116 : (side+(fore?0:1))*.5+(brass && !fore ? .24 : 0);
+-    const foot = step(phase+offset,charge ? .235 : lamb ? .38 : brass ? .68 : .51,stride, charge ? .32 : 0);
+-    const paw = ram && s.warn && i===1 ? warn : 0;
++    const offset = charge ? (fore ? 0 : .47)+side*.116 : (side+(fore?0:1))*.5;
++    const foot = step(phase+offset,charge ? .235 : .51,stride, charge ? .32 : 0);
++    const paw = s.warn && i===1 ? warn : 0;
+     const z = foot.z*go+paw*.25*cos(32*m.t);
+-    const y = foot.up*go*(charge ? .303 : lamb ? .27 : .185)+paw*.21*(1+sin(32*m.t));
++    const y = foot.up*go*(charge ? .303 : .185)+paw*.21*(1+sin(32*m.t));
+     leg(J,i,h,z*cos(f.yaw)*m.face,y,z*abs(sin(f.yaw)),foot.pitch*go,m,f.yaw,scale);
+   }
+ }
+ const hoof = {pose: sheep};
+-export const FOES = {lamb: hoof, ram: hoof, kid: hoof, brass: hoof, finch: {pose: bird}};
++export const FOES = {...SET, ram: hoof, finch: {pose: bird}};
+ export function poseFoe(f,m,s,dt) {
+   const o = f.life, fresh = o.of !== m || f.fresh || s.fresh, walk = s.moving && !s.warn && !s.act && !s.stun;
+   const yaw = m.face*(PI/2-(m.holds ? 0 : s.act ? .18 : .31));
