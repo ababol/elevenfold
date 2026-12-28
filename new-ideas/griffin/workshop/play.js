@@ -21,9 +21,9 @@ const PLAY2 = {
   page(q) {
     const b = boss; if (!q.z.length) return collect(q); q.go(b.page.hole, 14); if (b.mode === 's-race' && Math.abs(p.x - b.page.hole) < 22 && Math.abs(b.x - p.x) < 150 && b.shoved <= 0.1) q.fire(q.side);
   },
-  puppet(q) {
-    const b = boss; if (q.inz) return q.go(b.mid + (p.x > b.mid ? 185 : -185)); const t = target2();
-    if (t && b.mode === 's-hang') { const dx = t.x - p.x; if (Math.abs(dx) < 60) { if (Math.abs(dx) > 7) q.go(t.x); else q.fire('ArrowUp'); } else if (Math.abs(dx) > 150) q.fire('ArrowUp', dx > 0 ? 'ArrowRight' : 'ArrowLeft'); return; } collect(q);
+  puppet(q) { // one ribbon in a pause, so that the film shows the swing on two ribbons and on the last one (the rules allow two)
+    const b = boss, H = q.H; if (H.pause !== b.swings) { H.pause = b.swings; H.had = b.hits; } if (q.inz) return q.go(b.mid + (p.x > b.mid ? 185 : -185)); const t = target2(), near = b.mid + (p.x > b.mid ? 172 : -172); // near: right beside the red zone, so that the whole swing stays in the picture
+    if (t && b.mode === 's-hang') { if (b.hits > H.had || arrows.some(a => a.mode === 'fly')) return q.go(near, 14); const dx = t.x - p.x; if (Math.abs(dx) < 60) { if (Math.abs(dx) > 7) q.go(t.x); else q.fire('ArrowUp'); } else if (Math.abs(dx) > 150) q.fire('ArrowUp', dx > 0 ? 'ArrowRight' : 'ArrowLeft'); return; } if (!collect(q)) q.go(near, 14);
   },
   tower(q) {
     const b = boss; if (q.inz) return q.go(b.mode === 's-sit' ? q.inz.x + (p.x >= q.inz.x ? 50 : -50) : p.x + (p.x >= q.inz.x ? 60 : -60)); if (p.arrows < 2 && collect(q)) return;
