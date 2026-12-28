@@ -115,6 +115,7 @@ export function hand(halo, canal) {
   f.coat=quicksilver(f);
   f.palm=remembered(f.J.palm);
   f.origin=point(); f.pivot=point();
+  f.slide={from:0,launch:0,age:0,land:0,drive:0,gather:0};
   f.digits=reach.map((r,i)=>{
     const parts=[0,1,2].map(n=>remembered(f.J['d'+i+n]));
     const length=[parts[1].j.position.y,parts[2].j.position.y,r];
@@ -157,9 +158,30 @@ function fan(d,palm,k,fold) {
     lerp(k,thumb?1.1:1.39,fold),lerp(k,thumb?1.38:1.61,fold),
     lerp(.22,thumb?.51:1.12,fold),thumb?1.62*fold:0);
 }
+// The clock in play runs across tunes. Keep the takeoff mark through
+// the first beat, even when the tune changes on the last moving frame.
+function slide(s,b) {
+  const Tm=TUNE.boss, chord=b.mode==='chord';
+  if(!chord && !b.rest && (!b.line || b.beat>.38)) {
+    s.from=b.x;
+    return null;
+  }
+  if(chord && (!b.rest || b.t>.32)) return null;
+  if(!chord && b.rest) {
+    s.launch=b.t-b.rest+Tm.lift;
+    if(b.rest<Tm.lift) s.from=b.x;
+  }
+  const age=s.age=chord ? b.rest-Tm.lift+b.t : b.t-s.launch;
+  const distance=b.x-s.from;
+  const aim=!chord && b.rest ? inHand(p.x)-s.from : distance;
+  s.drive=max(-1,min(1,aim/128));
+  s.land=age-Math.abs(distance)/Tm.leap;
+  s.gather=smooth(-.098,.055,age);
+  return s;
+}
 // Looking at the back of the hand, the thumb is on the leftmost key.
 // Build each arch from the socket and the tip so wrist motion never lifts a pressed key.
-function plant(d,b,y,piano) {
+function plant(d,b,y,piano,move) {
   const {i,pins:[a,m,h,z]}=d, n=4-i, t=b.t;
   if(!piano) {
     const phase=b.step*.097+now*2.15+stepOffset[i], lift=max(0,sin(phase));
@@ -168,13 +190,19 @@ function plant(d,b,y,piano) {
     h.copy(z); h.y+=1.57; h.z+=.49;
   } else {
     const chord=b.mode==='chord'||b.mode==='stuck', rest=chord && n===b.hole;
-    let height=3.09+.37*sin(b.step*.023+1.3*i+t*3), lift=0;
+    const idle=3.09+.37*sin(b.step*.023+1.3*i+t*3);
+    let height=idle, lift=0, previous=0;
     for(const k of keys) if(k.n===n) {
       const raised=smooth(0,k.all*.56,k.all-k.t);
       const down=smooth(0,1,1-k.t/(k.last?.235:.185));
-      const release=k.last?0:smooth(.085,TUNE.boss.keyUp,k.struck);
-      lift=raised*(1-down);
-      height=lerp(height+lift*(k.last?1.35:3.85),0,down*(1-release));
+      const release=k.last?0:smooth(.085,!chord && b.rest ? TUNE.boss.lift-.02 : TUNE.boss.keyUp,k.struck);
+      // HER can repeat a key while its first warning is still active.
+      // Finish the first strike, then rebound into the second wind-up.
+      const rebound=previous?smooth(.085,.225,previous):1;
+      lift=raised*(1-down)*rebound;
+      height=lerp(height,lerp(idle+lift*(k.last?1.35:3.85),0,down*(1-release)),rebound);
+      if(!k.struck) break;
+      previous=k.struck;
     }
     if(b.mode==='stuck' && !rest) height=0;
 
@@ -197,6 +225,29 @@ function plant(d,b,y,piano) {
       h.lerp(v.set(lane,row-1.2,3.76),tuck);
       z.lerp(v.set(lane*.94,row-1.65,1.42),tuck);
     }
+    if(move) {
+      const {age,land,drive,gather}=move, strength=Math.abs(drive);
+      const lag=(2+(i-2)*drive)*.027;
+      const swing=smooth(lag-.03,lag+.105,land);
+      const settle=1-smooth(lag+.105,lag+(chord?.205:.255),land);
+      // The leading finger curls first. Let the nails fall behind the
+      // knuckles, then swing through their lanes as the wrist brakes.
+      const air=chord ? 0 : gather*(1-swing);
+      const wave=sin(15*(age-lag*2.35));
+      const trail=drive*air*smooth(-.04,.12,age);
+      const past=drive*swing*settle*(chord?2.45:1.28);
+      const gatherX=(2-n)*.43*strength*air;
+      const high=air*(.31+strength*(1.47+1.31*wave));
+      z.x+=gatherX-1.82*trail+past; z.y+=high;
+      if(!chord && age>=0 && b.rest) z.y=max(z.y,2.85-y);
+      h.x+=gatherX*.78-.94*trail+.66*past; h.y+=high*.74;
+      h.x=max(z.x-.56,min(z.x+.56,h.x));
+      m.x+=gatherX*.4+.29*past; m.y+=high*.47;
+      h.z+=strength*air*.72; m.z+=strength*air*.55;
+    }
+    // Keep a downward tangent when the wrist rolls through a raised
+    // knuckle. A span aimed directly at the camera loses its roll axis.
+    if(b.mode==='play') m.y=min(m.y,a.y-.64);
   }
   span(d,true);
 }
@@ -361,10 +412,12 @@ export function poseHand(f,b) {
     }
   }
   const piano=phase===3, held=mode==='held', stuck=mode==='stuck', bye=mode==='fallen';
+  const move=piano && (mode==='play'||mode==='chord') ? slide(f.slide,b) : null;
   const hit=sin(PI*b.flash/.48)*Math.exp((b.flash-.48)*3);
   const stomp=b.slammed?sin(b.slammed*35)*b.slammed:0;
   let y=b.hover*S,z=-2.25,x=X(b.x),pitch=-.13,yaw=-.14,roll=.1;
   let time=.28,fold=0,size=1+.69*big,open=b.bloom;
+  let wristX=0,wristY=0;
   if(bye) {
     time=.52;
     const rest=smooth(1.34,2.52,t), wave=smooth(.08,.47,t)*(1-smooth(1.04,1.72,t));
@@ -443,6 +496,19 @@ export function poseHand(f,b) {
       pitch-=.063*cos(PI*2*t/Tm.beat);
     }
     if(mode==='chord'||stuck) pitch-=.26*(stuck?1:smooth(0,.64,t));
+    if(move) {
+      const {age,land,drive}=move;
+      const lift=smooth(-Tm.lift,-.005,age)*(1-smooth(0,.18,land));
+      const lead=smooth(-.09,.12,age)*(1-smooth(.015,.19,land));
+      const wind=sin(PI*smooth(-Tm.lift,.025,age));
+      const check=sin(PI*smooth(.04,.31,land));
+      const strength=Math.abs(drive);
+      roll+=drive*(-.17*wind+.28*lead-.12*check);
+      yaw+=drive*(-.09*lead+.08*wind);
+      pitch-=lift*(.04+.095*strength);
+      wristX=drive*(.84*lead-.55*wind);
+      wristY=(.32+.92*strength)*lift-.28*strength*check;
+    }
   }
   const k=f.first?1:smooth(0,time,t);
   if(!f.first) z=lerp(f.origin.z,z,k);
@@ -467,6 +533,7 @@ export function poseHand(f,b) {
     // above the playable lanes.
     palm.position.y=2.16*size*sin(pitch)*(stuck?1:smooth(0,.6,t));
   }
+  if(move) { palm.position.x=wristX; palm.position.y+=wristY; }
   if(!f.first) palm.position.lerp(f.pivot,1-k);
   f.root.visible=!bye || t<HAND.fall-.08;
   f.flash.w=.34*hit;
@@ -535,7 +602,7 @@ export function poseHand(f,b) {
         if(!d.turned) { for(const a of parts) save(a); d.turned=true; }
         mix=smooth(.94,2.38,t);
       }
-      plant(d,b,y,true);
+      plant(d,b,y,true,move);
       if(stuck) mix=1;
     } else if(phase===1 && (mode==='walk'||mode==='idle'||mode==='free')) {
       if(i===4) curl(d,palm,1.12+.09*sin(now*4),-.1,.42,.42,-.45);
