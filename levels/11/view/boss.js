@@ -1,6 +1,7 @@
 // The White Archer, boss of level 11: a huntress on the body of a white greyhound, taller than the tents (model and movements by Astra: hunt/archer.glb, hunt-archer.js).
 // The rules say where she stands and what she does (boss.mode, boss.t); her front is +z before she is turned along the ride.
 import * as T from 'three';
+import {wakeOf} from './wake.js';
 import {turnGuard} from './hunt-back.js';
 import {drawn} from './figure.js';
 import {createMotion} from './hunt-motion.js';
@@ -24,16 +25,26 @@ function counter(o, b) {
   o.rise = a == null ? 0 : -Math.sin(a);
 }
 export function poseArcher(f, b, now, dt, forms) {
+  f.s.sleep = null;
   if (b.form !== 'archer') return poseWild(f, b, dt, forms); if (f.s.garden || f.s.wild) { f.s.garden = f.s.wild = false; f.rig.rotation.y = 0; f.root.scale.x = 1; f.yaw = null; f.s.mode = ''; }
-  const o = f.s, d = min(dt, 0.1), walks = abs(b.speed) > 8, mode = doing(b, o, walks), first = !o.mode;
+  const o = f.s, d = min(dt, 0.1), walks = abs(b.speed) > 8, mode = firstHunt(b) ? 'roam' : doing(b, o, walks), first = !o.mode;
   if (mode === 'dread' && o.mode !== mode) f.beforeGuard = f.yaw;
   if (mode !== o.mode) { o.mode = mode; o.t = 0; o.length = max(0.1, b.mode === 'fallen' ? 2.4 : b.long || b.t); } else o.t += d;
   if (o.fixed) [o.t, o.length] = o.fixed;
   o.speed = abs(b.speed) * 0.05; o.run = b.step * 0.05; o.phase = b.phase; const from = bowAt(); o.aim = Math.atan2(from.y - (p.y - 20), max(30, abs(p.x - from.x))); // how far she aims up (+) or down (-)
   counter(o, b);
   const u = o.t / o.length; if (f.J.arrow) f.J.arrow.visible = mode === 'draw' && u >= 0.55;
-  if (first) f.motion.reset(o);
-  f.motion.update(d, o);
+  if (b.mode === 'roam' || firstHunt(b)) {
+    const w = wakeOf(b);
+    o.up = w.asleep ? -1 : b.woke ?? b.long - b.t;
+    o.sleep = LEVEL.doze(now - max(0, o.up), w.lit);
+    o.t = 0;
+    f.yaw = null;
+    f.motion.reset(o);
+  } else {
+    if (first) f.motion.reset(o);
+    f.motion.update(d, o);
+  }
   const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - (mode === 'gallop' ? 0.12 : 0.34)); if (mode === 'dread') f.yaw = turnGuard(f.beforeGuard ?? yaw, yaw, o.t);
   else if (f.yaw === null || mode === 'open') f.yaw = yaw;
   else f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6)); f.root.rotation.y = f.yaw;
