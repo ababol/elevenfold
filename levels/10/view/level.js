@@ -14,7 +14,7 @@ import {makeStage} from './stage.js';
 import {makeTower} from './tower.js';
 import {makePages} from './pages.js';
 import {makeZones} from './zones.js';
-import {KEYS, MIST, OPEN, weigh} from './areas.js';
+import {gateShade, FINE, KEYS, MIST, OPEN, weigh} from './areas.js';
 import {DYES} from './people.js';
 import {DYE} from './recruit-banners.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
@@ -29,7 +29,8 @@ let stage3 = null, tower3 = null; // what the griffin does to the hall; its towe
 export const first = () => Promise.all([loadLand(), loadBuildings()]);
 export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); await tower3.load(); stage3.prepareChange(); return []; };
 
-const dusk = new T.Color('#543455');
+const moonblue = new T.Color('#142d61'), ruby = new T.Color('#66102f');
+const dusk = new T.Color('#543455'), skylight = new T.Color('#586d91');
 const INK = {deep: ['#430a78', '#4d0f62', '#1f0a52'], sky: ['#7d6cc4', '#a8708e', '#3a2f7c'], tint: ['#dcc2ff', '#f0bfd2', '#a894ee']}; // the canal by day, dusk and night
 export const BOSS_DEPTH = [-5.5, 5.5]; // the griffin comes nearer to the eye than the garden's boss
 // The beat of its wings runs along the road: a low roll of air with feathers in it.
@@ -38,6 +39,80 @@ const ADD = {transparent: true, depthWrite: false, side: T.DoubleSide, blending:
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, land, still, shared, crowd, halo, beamMat, trail, seen, behindRoad, lampOff, quality3, sun, sky, mixed} = o;
+  // Both screen recipes can reach full scale after tint and bloom. Roll
+  // the top end off together, preserving hue and the folds in light cloth.
+  const finish = screen.last.onBeforeCompile;
+  W.eye = camera;
+  screen.last.onBeforeCompile = function(shader, renderer) {
+    finish.call(this, shader, renderer);
+    shader.uniforms.uHall = shared.uHall;
+    shader.uniforms.uPane = shared.uPane;
+    shader.uniforms.uSetting = shared.uSetting;
+    shader.uniforms.uSunSpot = W.sunSpot;
+    // The fine pass has already separated the figures, gate and lamps.
+    shader.fragmentShader = 'uniform vec4 uPane,uSunSpot,uHall;uniform vec2 uSetting;vec3 libraryMask=vec3(0.);float libraryWall=0.,libraryTown=0.,libraryFar=0.,libraryShelf=0.;\n' + shader.fragmentShader.replace('void main()', 'void libraryPicture()') + `
+      void main(){
+        libraryPicture();
+        vec3 rgb=gl_FragColor.rgb;
+        float peak=max(rgb.r,max(rgb.g,rgb.b));
+        // Take magenta out of the darkest stacks and the ink. The lanterns
+        // keep their own colour, even when the light in the vault turns red.
+        float shadow=1.-smoothstep(.19,.62,peak);
+        vec3 night=uHall.x*vec3(.07,.08,.04)+uHall.y*vec3(.03,.03,.06);
+        vec3 shade=vec3(.13,-.03,.05)*uHall.y+vec3(.05,.05,.01)*uHall.x;
+        vec3 blood=uHall.z*(vec3(.04,.12,.04)+shadow*vec3(0.,.39,-.06));
+        float dark=uHall.x+uHall.z;
+        vec3 trim=night+shade*shadow+blood;
+        trim=mix(trim,vec3(.012,.012,.16)*dark,libraryMask.y);
+        // Lit doorposts frame moving silhouettes. Preserve the light side
+        // and deepen the ink in shaded folds without lifting skin or hair.
+        trim*=1.-libraryMask.z;
+        float folds=1.-smoothstep(.15,.55,peak);
+        float town=uHall.x-uHall.y;
+        // The green channel carries most of the brightness. Keep the red
+        // stitching and blue slates saturated in the darker town bays.
+        trim-=town*shadow*vec3(.17,-.045,.055);
+        // Keep a crisp ink contour where the lit gate meets dark cloth.
+        vec3 ink=vec3(folds*(.30*dark+.20*(town+uHall.z)));
+        trim=mix(trim,ink,libraryMask.x);
+        gl_FragColor.rgb*=1.-trim*(1.-white);
+        // Opposite the gate at night the haze lifts off the shelves: readable
+        // spines in blue green shade. In town the hall keeps its violet.
+        float camp=min(1.,uHall.y*1.6)*(1.-uHall.z), quiet=(1.-white)*(1.-libraryMask.x);
+        vec3 page=gl_FragColor.rgb;
+        vec3 clear=max(page-mix(vec3(.030,.030,.022),vec3(.070,.070,.050),libraryFar),0.)*vec3(1.55,1.22,1.42);
+        page=mix(page,clear,camp*libraryShelf*(1.-smoothstep(.34,.62,peak)));
+        page*=1.-camp*quiet*(1.-libraryShelf)*(1.-libraryMask.y)*vec3(.16,.09,.16)*(1.-smoothstep(.25,.6,peak));
+        // The skylight is thin here. Books and rosewood carry the colour.
+        float beamed=max(0.,page.b-.21)*camp*libraryShelf*(1.-smoothstep(.55,.75,peak));
+        page-=beamed*vec3(.42,.40,.62);
+        float hue=(max(page.r,max(page.g,page.b))-min(page.r,min(page.g,page.b)))/max(.02,max(page.r,max(page.g,page.b)));
+        float red=smoothstep(.10,.42,(page.r-page.b)/max(.03,page.r));
+        float near=camp*quiet*(1.-libraryMask.y)*(1.-.8*libraryFar)*(1.-smoothstep(.3,.6,peak));
+        page*=1.+near*(.02+.36*hue*libraryShelf);
+        page*=1.+near*mix(vec3(-.22,-.01,.10),vec3(.36,.16,-.12),red);
+        // The lamps in town reach the wood beside them.
+        float warmth=smoothstep(.03,.22,page.r-page.b);
+        page*=1.+town*libraryTown*vec3(.03,.06,.14)*(.55+.45*warmth);
+        // Clearer steps between light and shade on spines, planks and carvings.
+        float lum=max(.004,dot(page,vec3(.30,.55,.15)));
+        float open=1.-smoothstep(.42,.72,lum);
+        float bite=(uPane.w*.33+town*.30)*libraryWall+camp*mix(.50,.15,libraryFar)*libraryShelf;
+        float grain=(uPane.w*.26+town*.22)*libraryTown;
+        float around=mix(.115,.225,uPane.w);
+        page*=mix(1.,clamp(pow(lum/around,bite+grain),.45,mix(1.75,1.5,camp)),open);
+        gl_FragColor.rgb=page;
+        if(peak>.918 && uPane.w>0.){
+          vec2 offset=(v-uSunSpot.xy)*uSunSpot.zw;
+          float surface=smoothstep(.35,.47,dot(offset,offset));
+          // On near-neutral cloth let each channel keep its midtones.
+          float excess=peak-.918;
+          vec3 high=max(rgb-.918,0.);
+          vec3 roll=rgb*(excess*excess/((excess+.043)*peak));
+          gl_FragColor.rgb-=surface*uPane.w*(1.-white)*mix(roll,high*high/(high+.043),.72);
+        }
+      }`;
+  };
   toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); W.uncovered = () => { screen.fresh = true; }; /* the far land is drawn anew at once */ const pages3 = makePages(scene), zones3 = makeZones(scene);
   W.mirror = (r, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(r, scene, c); };
 
@@ -83,7 +158,7 @@ export function createLevel(o) {
     boss(dt) { showGriffin(dt, now); },
     // She goes past a silk page and the griffin on the near side, so that they never hide her.
     depth: (o, z) => o !== p ? z : gate ? passBook(z, gate) : z > 0.9 ? z : z + (pages.some(g => g.up < 0.7 && Math.abs(g.x - p.x) < 34) ? 0.8 : 0),
-    dressed(slot, level) { if (slot.kind === 'hall') vane = vaneOf(slot, level); },
+    dressed(slot, level) { W.shades(slot); if (slot.kind === 'hall') vane = vaneOf(slot, level); },
     things(dt, now) {
       zones3(dt);
       const here = list => list.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; W.turn(dt, still ? 0 : now);
@@ -104,7 +179,20 @@ export function createLevel(o) {
     lit(one) { one(living, 5, 9); one(paper, 5, 9); tower3.lit(one); for (const f of stage3.figures || []) one(f, 3, 6); },
     // The hall is dim, so its lamps count by day too. all: [x, y, z, colour, strength, reach, how far away]
     lamps(all, L) {
-      const dark = 0.35 + 0.65 * clamp01(L * 0.6 - 0.1), STRONG = {'#ffc76a': 0.8 * dark, '#ff9a48': 1.2 * dark, '#c4d6ff': 0.3 * dark}, list = all.filter(l => !STRONG[l[3]]), add = (x, y, z, c, r = 13) => seen(x, 34) && list.push([X(x), y, z, c, STRONG[c], r, Math.abs(X(x) - focus.x)]);
+      // Core passes the town bulbs as numeric colours during the blend.
+      // Replace them once here just as we do for the ordinary string colour.
+      const townBulb = l => typeof l[3] === 'number' && l[1] === 2.5 && l[2] === -0.5;
+      const dark = 0.35 + 0.65 * clamp01(L * 0.6 - 0.1), STRONG = {'#ffc76a': (0.8 + FINE.lamps.boost * shared.uFine.value) * dark, '#ff9a48': 1.2 * dark, '#c4d6ff': 0.3 * dark}, list = all.filter(l => !STRONG[l[3]] && !townBulb(l)), add = (x, y, z, c, r = 13) => seen(x, 34) && list.push([X(x), y, z, c, STRONG[c], r, Math.abs(X(x) - focus.x)]);
+      // The travel gate has its own point light, distinct from the rifts.
+      const gates = shared.uGateLamps.value;
+      gates.set(1e4, 1e4, 0, 0);
+      let slot = 0;
+      for (const l of list) if (slot < 2 && l[1] === 1.9 && l[2] === -1.6) {
+        const amount = gateShade.value;
+        gates.setComponent(slot, l[0]);
+        gates.setComponent(slot + 2, smooth(0, .35, l[4]) * amount * 2);
+        slot++;
+      }
       for (const l of list) if (l[3] === RIFT_LIGHT) l[4] = 0.35 + dark * 0.9; // the portals
       for (const x of TOWN.lamps) if (inTown(x) && !lampOff(x)) add(x, 2.5, -0.5, '#ffc76a'); for (const x of [TOWN.fire, camp.x + 74]) add(x, 1, -1.2, '#ff9a48'); add(p.x + p.face * 14, 2.4, 1.6, '#c4d6ff', 9);
       for (const [x, y, z] of W.lamps) if (Math.abs(x - focus.x) < 18) list.push([x, y, z + 0.7, '#ffad57', 0.5 + 0.4 * dark, 11, Math.abs(x - focus.x) + 5]); // a lamp of the hall gives way to one of the town
@@ -114,13 +202,25 @@ export function createLevel(o) {
       if (boss.mode !== 'fallen' && awake() && (!stage3.shadowed() || boss.mode === 'stab') && beakOpen()) add(beakX(boss), Y(beakY(boss)), 1.4, '#ffa03c', 0.45);
       if (stage3.lit > 0) { for (const d of [-190, 0, 190]) add(boss.x + d, 1.2, -1.2, '#ff8a34', 0.8 * stage3.lit, 9); add(p.x + p.face * 8, 2.2, 2.2, '#ffd9b0', 0.55 * stage3.lit, 7); }
     },
+    hour(n) {
+      // sky.hour encodes cos(pi * path) in the X/Z ratio before the red turn.
+      // Undo the cosine so equal intervals always cover equal lengths of glass.
+      const side = .5 * n.light.x / ((n.night < .5 ? .88 : .6) * n.light.z);
+      n.across = 2 / Math.PI * Math.asin(T.MathUtils.clamp(side, -1, 1));
+    },
     sky(n, L) {
       const at = i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], weigh(k, focus.x)), OPEN[i]); scene.fog.near = at(0); scene.fog.far = at(1);
       // Keep the shadows between the windows cool enough to see the last gold rays.
       if (n.warm) scene.fog.color.lerp(dusk, 0.8 * n.warm);
       // Draw the red haze through the stacks and leave the nearest books clear.
       if (n.rise) { scene.fog.far -= 28 * n.red; scene.fog.color.lerp(n.ember, 0.24 * n.rise); }
-      W.dark.color.copy(scene.fog.color).multiplyScalar(0.32); W.air(focus.x, n, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6)); for (const k in INK) mixed(W.canal.uniforms[k].value, INK[k], L);
+      W.air(focus.x, n, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), L);
+      scene.fog.color.lerp(skylight, .26 * shared.uPane.value.w);
+      const hall = shared.uHall.value;
+      gateShade.value = hall.x / 3 + hall.z * .5;
+      scene.fog.color.lerp(moonblue, .76 * hall.y).lerp(ruby, .52 * hall.z);
+      W.dark.color.copy(scene.fog.color).multiplyScalar(0.32);
+      for (const k in INK) mixed(W.canal.uniforms[k].value, INK[k], L);
     },
     late() { stage3.dim(sun, sky); }, // the lamps go out for the shadow play
     // The griffin has fallen: the great book and she are both in the picture.

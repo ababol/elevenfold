@@ -26,7 +26,7 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
     10: [near(220), near(220), near(180)],
     11: [near(320), near(320), near(320)],
     12: [near(130), near(130), near(180)],
-    sky: [near(190, 1), near(320, 1), near(170, 2)]}['${LV}'];
+    sky: [[() => boss.x + (boss.mode === 'stuck' ? boss.face * 84 : kingSide() * 470), 0], [() => boss.x + (boss.mode === 'shake' ? -190 : CURLS[p.next = p.on?.boss ? Math.min(3, p.on.rung + 1) : p.ground ? 0 : p.next || 0][0]), 2], [() => boss.x + (GROUND_Y - p.y < 76 || !p.ground && GROUND_Y - p.y < 160 && Math.abs(p.x - boss.x) > 140 ? (Math.sign(p.x - boss.x) || -1) * SHOULDERS.x : boss.mode === 'feel' ? boss.spot - boss.x - (Math.sign(boss.spot - boss.x) || 1) * 88 : 0), 2]]}['${LV}'];
   window.go = (part, sec) => {
     devJump('boss' + part); if (boss.mode === 'roam') { boss.lit = 1; wakeBoss(); } units = []; p.x = boss.x - 250; stats.time = 0; const [at, jumps] = DO[part - 1], log = []; let t = 0, n = 0, jumped = 0, dry = 0, hits = 0, last = boss.hits, lost = 0;
     const over = () => gate || boss.phase !== part || boss.mode === 'fallen';

@@ -3,7 +3,7 @@ import * as T from 'three'
 // Periodic relief shared by locks, prints and the meadow. One tile holds
 // fused lobes, their light-facing slope and the occlusion in their hollows.
 let tile
-function fleece(){
+export function fleece(){
  if(tile)return tile
  const N=512,R=rnd(381),H=new Float32Array(N*N),tex=new Uint8Array(N*N*4)
  const k=(i,j)=>(i&511)+N*(j&511)
@@ -123,10 +123,62 @@ function mantle(root,wool) {
     time.value=t;
   };
 }
+// Shared by the cheeks and the long locks, with light travelling down each lock.
+function billows(root,wool,flash){
+  const stamp=new T.Object3D(), tint=new T.Color();
+  const shapes=[new T.SphereGeometry(1,11,8),new T.SphereGeometry(1,9,7),new T.SphereGeometry(1,7,5)];
+  const hair=new T.InstancedMesh(shapes[0],new T.ShaderMaterial({
+    uniforms:{wool:{value:wool},flash},
+    vertexShader:`
+    varying vec3 n,local,dye;
+    void main(){
+      dye=instanceColor;
+      local=position;
+      mat3 m=mat3(instanceMatrix);
+      n=m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2])));
+      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+    fragmentShader:`
+    varying vec3 n,local,dye;
+    uniform sampler2D wool;
+    uniform float flash;
+    void main(){
+      vec4 f=texture2D(wool,local.xy*.32+local.z*.08+dye.b);
+      vec3 N=normalize(n);
+      float l=dot(N,normalize(vec3(-.69,.84,.57)));
+      float d=.52*l+.25*f.a+.19*f.z+.17*(f.g-f.r);
+      float light=smoothstep(-.22,1.03,d);
+      vec3 c=mix(vec3(.21,.265,.44),vec3(1.,.921,.84),light);
+      c+=vec3(.22,.12,.065)*pow(1.-abs(N.z),3.)*light;
+      c*=mix(vec3(.52,.63,.82),vec3(1.),dye.r);
+      c=mix(c,c*vec3(.31,.52,1.16)+vec3(.035,.089,.49),dye.g);
+      gl_FragColor=vec4(c+flash*vec3(.115,.21,.45)*light,1.);
+    }`
+  }),64);
+  hair.frustumCulled=false;
+  hair.setColorAt(0,tint);
+  root.add(hair);
+  function puff(x,y,z,r,h,angle,light,heat,seed){
+    stamp.position.set(x,y,z);
+    stamp.scale.set(r,h,r*.78);
+    stamp.rotation.z=angle;
+    stamp.updateMatrix();
+    hair.setMatrixAt(hair.count,stamp.matrix);
+    hair.setColorAt(hair.count++,tint.setRGB(light,heat,seed));
+  }
+  function begin(lod){
+    hair.count=0;
+    hair.geometry=shapes[lod];
+  }
+  function finish(){
+    hair.instanceMatrix.needsUpdate=hair.instanceColor.needsUpdate=true;
+  }
+  return {begin,puff,finish};
+}
 export function banks(root) {
-  const wool=fleece(), R=rnd(411), geo=new T.PlaneGeometry(), tint=new T.Color(), stamp=new T.Object3D();
+  const flash={value:0}, wool=fleece(), R=rnd(411), geo=new T.PlaneGeometry(), tint=new T.Color(), stamp=new T.Object3D();
   const mesh=new T.InstancedMesh(geo,new T.ShaderMaterial({
-    uniforms:{tex:{value:relief()},wool:{value:wool}},
+    uniforms:{flash,tex:{value:relief()},wool:{value:wool}},
     vertexShader:`
     varying vec2 p;
     varying vec3 dye;
@@ -136,6 +188,7 @@ export function banks(root) {
     }`,
     fragmentShader:`
     uniform sampler2D tex,wool;
+    uniform float flash;
     varying vec2 p;
     varying vec3 dye;
     void main(){
@@ -144,16 +197,17 @@ export function banks(root) {
       vec2 edge=min(p,1.-p);
       if(m.a<.45 || min(edge.x,edge.y)<.018+.086*(1.-f.a)) discard;
       float l=m.r+.2*(f.g-f.r), light=m.g;
-      vec3 c=mix(vec3(.251,.332,.531),vec3(.588,.625,.752),.24*l+.62*p.y+.18*m.b);
-      c+=vec3(.116,.091,.07)*light;
-      c=mix(c,vec3(1.075,.94,.845),pow(light,1.3)*smoothstep(.39,.92,l));
-      c+=vec3(.78,.665,.498)*light*exp(-4.3*m.b)*(.45+l);
-      gl_FragColor=vec4(c*dye,1.);
+      vec3 c=mix(vec3(.123,.193,.342),vec3(.51,.612,.817),.24*l+.62*p.y+.18*m.b);
+      c+=vec3(.17,.089,.073)*light;
+      c=mix(c,vec3(1.,.91,.824),pow(light,1.3)*smoothstep(.39,.92,l));
+      c+=vec3(1.54,1.08,.56)*light*exp(-4.3*m.b)*(.45+l);
+      gl_FragColor=vec4(c*dye+vec3(.116,.21,.45)*flash*light,1.);
     }`
-  }),160);
+  }),288);
   mesh.frustumCulled=false;
   mesh.setColorAt(0,tint);
   root.add(mesh);
+  const hair=billows(root,wool,flash);
   const fall=mantle(root,wool), locks=[], v=new T.Vector3(), {sin,cos}=Math;
   for(const side of [-1,1]) for(let i=0;i<32;i++){
     const a=R(), x=side*(i<13?2.29+1.19*a:.51+2.01*a);
@@ -162,7 +216,7 @@ export function banks(root) {
   }
   let n=0;
   function put(x,y,z,w,h,angle=0,r=1,g=1,b=1){
-    if(w<.01 || h<.01 || n>=160)return;
+    if(w<.01 || h<.01 || n>=288)return;
     stamp.position.set(x,y,z);
     stamp.scale.set(w,h,1);
     stamp.rotation.z=angle;
@@ -170,30 +224,32 @@ export function banks(root) {
     mesh.setMatrixAt(n,stamp.matrix);
     mesh.setColorAt(n++,tint.setRGB(r,g,b));
   }
-  function draw(head,sun,t,s,lod) {
-    const {awake,sit,stand,open,wind}=s;
+  function draw(head,t,s,lod) {
+    const {awake,sit,stand,wind}=s;
+    flash.value=s.light;
+    const shelter=s.offer;
+    hair.begin(lod);
     n=0;
     for(let i=0;i<locks.length;i++){
+      if(lod===2&&i%3===0)continue;
       const q=locks[i], wag=.09*sin(t*1.6+i);
       const cheek=Math.abs(q.x)>2 && q.y>-1.9;
       const sweep=cheek ? .39 : .24;
       v.set(q.x+Math.sign(q.x)*sweep*s.laugh,q.y+wag+(cheek ? .09:-.28)*s.laugh,q.z).applyMatrix4(head.matrix);
-      const w=q.w*head.scale.x*(1-.18*s.laugh);
-      put(v.x,v.y,v.z,w,w*q.h,q.a*1.27+head.rotation.z*.69);
+      // Tuck the low curls behind the forearm instead of piercing its surface.
+      if(shelter)v.z-=shelter*Math.max(0,4.52-v.y)*.86;
+      const w=(i%32>=13&&i%32<25?s.beard:1)*q.w*head.scale.x*(1-.18*s.laugh);
+      const a=q.a*1.27+head.rotation.z*.69;
+      if(i%32<25)hair.puff(v.x,v.y,v.z-.32,w*.43,w*q.h*.39,a,1,0,i*.16);
+      else put(v.x,v.y,v.z,w,w*q.h,a);
     }
-    // A curl on either side of the amber centre draws back at the opening.
-    for(let i=-1;i<=1;i+=2){
-      const cover=s.jewel*(1-open);
-      put(sun.x+i*(1.13+open),sun.y+.29+.06*sin(t*2+i),-.31+i*.014,2.64*cover,3.04*cover,i*.72,1.05,.95,1.);
-      put(sun.x+i*(1.58+open),sun.y+.85,-.37+i*.016,2.31*cover,2.37*cover,-i*.38);
-      put(sun.x+i*.65,sun.y+1.14,-.42+i*.021,2.94*cover,2.61*cover,i*.12);
-    }
+    // Let the arm rest in front of the bank as the hand unfolds.
     for(let i=-5;i<=5;i++){
       const x=i*2.7;
-      put(x, -.12+.51*sin(i*43+t*.53),-2.51+.2*cos(i),8.4+1.76*sin(i*32),4.48+1.13*cos(i*46)+(2.4+.98*sin(4*i))*(1-awake));
+      put(x, -.12+.51*sin(i*43+t*.53),-2.51+.2*cos(i)-3*shelter,8.4+1.76*sin(i*32),4.48+1.13*cos(i*46)+(2.4+.98*sin(4*i))*(1-awake));
     }
     // The last fold of the robe disappears into the cloud at his feet.
-    put(-1.24,.29,-2.14,12.7,3.54+.28*stand,.023);
+    put(-1.24,.29,-2.14-3*shelter,12.7,3.54+.28*stand,.023);
     const crest=.6+sit*4.3+stand*7.33+1.68*wind;
     fall(t,crest,lod);
     for(let i=-1;i<=1;i+=2){
@@ -217,11 +273,7 @@ export function banks(root) {
         put(-8.1+1.79*sin(j*6.92),1.03+cos(j*3.89),-1.11-j*.07,7.37*cover,5.1*cover,j*.29);
       }
     }
-    if(s.inhale>0) for(let j=0;j<15;j++){
-      const f=(t*.74+j*.37)%1;
-      put(s.lip.x-(1-f)*(5+j*.98),s.lip.y*f*f+1+.83*sin(j*4),-.79,
-        2.76*sin(f*3.14)*s.inhale,.72*s.inhale,.7*f);
-    }
+    if(s.b.mode==='fallen')return;
     for(let i=0;i<5;i++){
       const k=(i*.2+t*.31)%1;
       v.set(-.6-k*3,-1+2*k,3).applyMatrix4(head.matrix);
@@ -229,8 +281,9 @@ export function banks(root) {
     }
   }
   function finish(){
+    hair.finish();
     mesh.count=n;
     mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
   }
-  return {draw,put,finish,wool};
+  return {draw,put,puff:hair.puff,finish,wool};
 }

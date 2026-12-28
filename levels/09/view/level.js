@@ -54,6 +54,13 @@ export const RIFT_LIGHT = '#ff5aa8'; // the light of the monster portals
 // Outside the town the road is a narrow rim: nobody walks behind it, except at the camp.
 export const depth = (x, z) => x > edge(1) && !(x > 1080 && x < 1400) ? Math.max(-1.3, z) : z;
 
+// Finish the transition before the original far-land palette begins at x=238.
+export function mood(land, x) {
+  // The brass steps keep the old starlit sky and full-height wheels.
+  const start = X(RUINS[0].x - 150), end = X(RUINS[2].x + 50);
+  land.steps = smooth(start - 14, start, x) * (1 - smooth(end, end + 14, x));
+  land.approach = smooth(220, 238, x);
+}
 const CANAL = {deep: ['#050b12', '#0b0914', '#03070f'], sky: ['#1b5a66', '#3c356c', '#163a58'], tint: ['#b4dcea', '#c8b8ea', '#a4c4e4']}; // the ink by day, dusk and night
 // Whatever is on the road stays visible in front of the boss, which is deeper than others: see behindRoad in view/view.js
 const FRONT = 5, BACK = -5.5, ROAD = -0.3;
@@ -64,6 +71,50 @@ const beam = (color, {a = 1, bands = 14, sheet = false} = {}) => new T.ShaderMat
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, crowd, halo, seen, sky3, mixed} = o;
+  // The phone backdrop has no depth. Before bloom, the solar disc is
+  // several times brighter than white in all three channels. On desktop
+  // the sky already supplies its visible coverage in the alpha channel.
+  const last = screen.last, finish = last.onBeforeCompile;
+  last.uniforms.uWorksDay = shared.uWorksDay;
+  last.uniforms.uEvening = shared.uEvening;
+  last.uniforms.uSunset = shared.uSunset;
+  last.fragmentShader = last.fragmentShader.replace('c+=texture2D(b1,v).rgb*.22',
+    'float disc=smoothstep(1.7,3.8,min(c.r,min(c.g,c.b)));c+=texture2D(b1,v).rgb*.22');
+  last.onBeforeCompile = function (shader, renderer) {
+    finish.call(this, shader, renderer);
+    // Roll the channels together before the white fade so bright cloth
+    // and polished metal keep their colours. Only the disc stays white.
+    const fade = 'c=mix(c,vec3(1.,.97,.88),white);';
+    // The full shader already has the actor mask. Do not lift ink
+    // outlines or reduce the contrast of lit faces against the night.
+    shader.fragmentShader = 'uniform float uWorksDay,uSunset;uniform vec3 uEvening;float figure=0.;\n' + shader.fragmentShader.replaceAll(fade, `
+      if(uWorksDay>0.){
+        float peak=max(c.r,max(c.g,c.b)), excess=max(0.,peak-.65);
+        vec3 soft=c*(1.-excess*excess/((.21+excess)*max(.65,peak)));
+        c=mix(c,mix(soft,mix(vec3(1.,.905,.645),vec3(1.,.60,.24),uSunset),disc),smoothstep(0.,.18,uWorksDay));
+        float toeLift=1.-smoothstep(.003,.011,dot(c,vec3(.2126,.7152,.0722)));
+        c+=vec3(.0024,.0042,.0064)*toeLift*(1.-figure)*smoothstep(0.,.18,uWorksDay);
+      }
+      // Dusk, moonlight and the red moon share the same shoulder.
+      // Keep the cores of the lamps warm as the masonry cools.
+      if(dot(uEvening,vec3(1.))>0.){
+        float fire=smoothstep(.51,.96,c.r)*smoothstep(.05,.42,c.r-c.b);
+        vec3 blue=uEvening.x*vec3(.20,.29,.12)+uEvening.y*vec3(.26,.26,.14);
+        vec3 amber=vec3(.027,.053,.17)*uEvening.x+vec3(.008,.015,.33)*uEvening.y;
+        vec3 copper=mix(vec3(.23,.19,.15),vec3(.01,.43,.69),fire);
+        // Preserve the key on bright trim. Give unlit panels a deeper
+        // toe so silhouettes stay distinct against the lit shops.
+        float value=dot(c,vec3(.2126,.7152,.0722));
+        float low=1.-smoothstep(.035,.23,value);
+        vec3 dim=mix(blue,amber,fire)+uEvening.z*copper;
+        float trim=uEvening.z*(.13*low-.09)*(1.-fire);
+        c*=1.-(dim+trim)*(1.-figure);
+        c*=1.-figure*low*dot(uEvening,vec3(.22,.15,.09));
+        c+=vec3(.0006,.001,.0014)*(uEvening.x+uEvening.y)*
+           (1.-smoothstep(.002,.016,dot(c,vec3(.2126,.7152,.0722))));
+      }
+      ${fade}`);
+  };
   camera.far = 700; for (const n of ['rock-a', 'rock-b', 'rubble']) tone(n, 'rock', 0.12); for (const n of ['well', 'bench', 'fence', 'planter-a', 'planter-b', 'signpost']) tone(n, 'wood');
   const magnets3 = makeMagnets(scene, shared), danger3 = makeDangers(scene, crowd, shared);
   W.mirror = (renderer, c) => W.canal.mesh.visible && W.canal.mirror(renderer, scene, c);
@@ -102,7 +153,20 @@ export function createLevel(o) {
     view(at, eye) { const side = 1 - smooth(0, 1, eye.close), port = (eye.port || 0) * side; return {...at, dist: lerp(at.dist, Math.min(at.dist, 24), port), cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * side - port * 3.6}; },
     // Through the gate: a last look over the dark city in the morning
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 9, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
-    sky(n, L) { const x = focus.x; for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); scene.environmentIntensity = 0.8; scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], weigh(k, x)), OPEN[0]); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], weigh(k, x)), OPEN[1]); },
+    sky(n, L) {
+      // The fog also colours the far gears. Keep that layer dark crimson.
+      const blood = shared.uBlood.value;
+      // Three smoothly overlapping weights for the same shaders on
+      // desktop and phone. The Hand and its dawn retain their own light.
+      const shade = sky3.outside * smooth(.65, 1.24, L);
+      const red = n.red || 0, night = smooth(1.49, 1.96, L);
+      shared.uEvening.value.set(shade * (1 - red) * (1 - night), shade * (1 - red) * night, shade * red);
+      scene.fog.color.r *= 1 + .68 * blood;
+      scene.fog.color.g *= 1 - .32 * blood;
+      scene.fog.color.b *= 1 + .39 * blood;
+      // The great wheels stand at their full height at every hour. The sun passes behind them.
+      W.wind(0);
+      const x = focus.x; for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); scene.environmentIntensity = 0.8; scene.fog.near = KEYS.reduce((v, k) => lerp(v, MIST[k][0], weigh(k, x)), OPEN[0]); scene.fog.far = KEYS.reduce((v, k) => lerp(v, MIST[k][1], weigh(k, x)), OPEN[1]); },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.snap(o.fresh); W.wet(dt, focus.x); W.sway(shared.uTime.value); },
     sharp(level) { W.canal.setQuality(PHONE ? ['medium', 'low', 'low'][level] : ['high', 'medium', 'medium', 'low'][level]); },

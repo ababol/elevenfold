@@ -1,17 +1,15 @@
 // The sounds of Zeus: each thing he does has its own (Arnaud, 2026-12-24, for all bosses). core/sound.js calls seeBoss for every picture and gives this file what was there now and one picture before.
-const lit = new WeakSet();
-export const seeBoss = () => ({ball: !!boss.ball, back: !!boss.ball?.back, sparks: waves.filter(w => w.crackle).length, bolts: bolts.filter(q => { if (q.t > 0 || lit.has(q)) return false; lit.add(q); return true; }).map(q => ({x: q.x, tree: !!q.tree, soft: !!q.quiet}))}); // bolts: those that struck in this very picture
-const WARN = {pinchWarn: 'z-reach', flickWarn: 'z-reach', sparkWarn: 'z-charge', ballWarn: 'z-knead', boltWarn: 'z-charge', clapWarn: 'z-reach', lay: 'z-yawn', tickled: 'z-tickle', inhale: 'z-inhale', laugh: 'z-laugh', dazed: 'z-dazed', pinch: 'z-pinch', flick: 'z-flick', ball: 'z-flick', clap: 'z-clap'};
-const RATE = {pinchWarn: 1.1, flickWarn: 0.9, clapWarn: 0.8, boltWarn: 0.85, ball: 0.75};
-export function hearBoss({now, o, at, loop}) {
-  const b = now.boss, c = o.boss, big = (n, g = 1, q, x = boss.x) => at(n, p.x + Math.max(-240, Math.min(240, x - p.x)), Math.abs(x - p.x) < 900 ? g : 0, q); // he is so big that he is heard from everywhere on his road
+const CUES = {windup: 'z-reach', stuck: 'k-slam', shake: 'k-pop', gulp: 'z-inhale', laugh: 'z-laugh', feel: 'z-reach', slap: 'k-slap', sway: 'z-reach', wipe: 'k-sweep', dizzy: 'k-ow', fallen: 'z-fall'};
+/** Zeus pulls at his stuck fist again and again, and his laugh sends lightning through his curls one after the other: how often so far */
+export const seeBoss = () => ({tugs: boss.mode === 'stuck' ? 1 + Math.floor(kingAge(boss) / TUNE.boss.tug) : 0, curls: boss.mode === 'laugh' ? Math.min(3, 1 + Math.floor(kingAge(boss) / 0.39)) : 0, zaps: boss.zaps || 0});
+export function hearBoss({now, o, at}) {
+  const b = now.boss, c = o.boss, big = (n, g = 1, q) => at(n, p.x + Math.max(-240, Math.min(240, boss.x - p.x)), Math.abs(boss.x - p.x) < 900 ? g : 0, q); // he is so big that he is heard from everywhere on his road
   if (b.mode !== c.mode) {
-    if (b.mode === 'roar') big(c.mode === 'roam' ? 'z-wake' : 'z-rise', 1.1); else if (b.mode === 'fallen') big('z-fall', 1.2);
-    else if (WARN[b.mode]) big(WARN[b.mode], /Warn$|lay/.test(b.mode) ? 0.85 : 1.05, {rate: RATE[b.mode] || 1});
-    if (b.mode === 'pinch') big('poof', 1, {rate: 0.6}, boss.spot);
+    const name = b.mode === 'roar' ? c.mode === 'roam' ? 'z-wake' : 'z-rise' : b.mode === 'dizzy' && !boss.scored || b.mode === 'shake' && b.phase > 1 ? 'z-dazed' : CUES[b.mode];
+    if (name) big(name, 1.05);
   }
-  if (b.hits > c.hits || b.phase > c.phase || b.mode === 'fallen' && c.mode !== 'fallen') big('z-hurt', 1.1);
-  let n = 0; for (const q of now.own.bolts) if (n++ < 2) big(q.tree ? 'z-tree' : 'z-bolt', q.soft ? 0.6 : 0.95, {}, q.x);
-  if (now.own.sparks > o.own.sparks) big('z-crackle', 0.9); if (now.own.back && !o.own.back) big('kid-lob', 1.1, {rate: 0.8}, boss.ball?.x);
-  loop('z-roll-loop', now.own.ball && state === 'play' ? 0.9 * Math.max(0, 1 - Math.abs(boss.ball.x - p.x) / 700) : 0);
+  if (now.own.tugs > o.own.tugs && now.own.tugs > 1) big('k-strain', 0.95);
+  if (now.own.curls > o.own.curls) big('k-curl', 0.9, {rate: 1.2 - now.own.curls * 0.12});
+  if (now.own.zaps > o.own.zaps) big('k-curl', 1);
+  if ((b.hits > c.hits || b.phase > c.phase) && c.phase < 3) { big('k-sun', 1.1); big('z-hurt', 0.9); }
 }
