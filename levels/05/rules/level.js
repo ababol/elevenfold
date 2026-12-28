@@ -47,6 +47,7 @@ const LEVEL = {number: 5, hall: true, id: 'tide', name: 'Pearl Lowlands', boss: 
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4475}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it
   merchant: 1425, // on the deck of the wreck (DECK in tide.js), beside the camp
+  covers: x => x < quay.end + 30, // the quay stands on these corals
   vistas: [[ARENA, 6400]], // no corals to cut in the land of the boss (Arnaud, 2026-12-25)
   quiet: [[CAMP - 230, CAMP + 400]],
   strays: [['crab', 'hound'], ['crab', 'hound', 'hound', 'kite']], heavy: ['turtle'], hunters: n => n < 3 ? [n % 2 ? 'kite' : 'crab'] : ['kite', n % 4 ? 'crab' : 'hound'],
