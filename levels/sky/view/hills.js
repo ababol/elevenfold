@@ -1,7 +1,7 @@
 // The bank and its flowers read the same jump profile as the rules.
 import * as T from 'three';
 import {X, S} from './kit.js';
-const capacity = 6; // Two standing folds plus those settling behind them.
+const capacity = 8; // Two standing folds plus those settling behind them.
 export const uHills = {value: Array.from({length: capacity}, () => new T.Vector4(0, 0, 1, 0))};
 export const HILLS = `
 uniform vec4 uHills[${capacity}];
