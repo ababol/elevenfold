@@ -1,3 +1,4 @@
+import {plant as plantMeadow} from './meadow.js';
 // The land of the garden: sky, ground, meadow, river, woods, ruins, mountains and the floating castle.
 import * as T from 'three';
 import {Reflector} from '../vendor/Reflector.js';
@@ -366,6 +367,7 @@ export function makeWorld(scene, sky) {
   const thin = list => { for (const o of talls) o.list.forEach((e, i) => { const off = gone(e, list); if (off === o.off[i]) return; o.off[i] = off; D.position.set(e.x, e.y, e.z); D.rotation.set(0, e.turn, 0); D.scale.set(e.s, e.s * e.tall, e.s); D.updateMatrix(); if (off) shown.makeScale(0, 0, 0); else shown.copy(D.matrix); for (const m of o.g.children) { m.setMatrixAt(i, shown); m.instanceMatrix.needsUpdate = true; } }); };
   const treeZ = (x, r) => (x > ARENA ? -6.2 : -3.3) - r * 2.6; // further back where the boss walks: they stood in its hands
   W.trees = (list, hidden) => { thin(list); const n = {}; list.forEach((o, i) => { const k = o.cut ? 'stump' : KIND[o.kind.slice(5)], inside = hidden(o.x), r = rnd(i, 60); if (o.cut && inside) return; D.position.set(X(o.x), 0, inside ? -12.6 - r * 3 : treeZ(o.x, r)); D.position.y = groundAt(D.position.x, D.position.z); D.rotation.set(0, r * 6.28, 0); D.scale.setScalar(o.cut ? 1 : 0.86 + rnd(i, 61) * 0.2); D.updateMatrix(); (n[k] ||= []).push([D.position.x, D.matrix.clone()]); }); grown = n; W.stand(); };
+  plantMeadow(W, scene, groundAt, treeZ);
   // Only the trees near enough to be in the picture, or to throw a shadow into it, are drawn.
   let grown = {}, stood = [0, 1e4]; W.stand = (x = stood[0], r = stood[1]) => { stood = [x, r]; for (const k in road) { let n = 0; for (const [at, matrix] of grown[k] || []) if (Math.abs(at - x) < r) { for (const m of road[k].children) m.setMatrixAt(n, matrix); n++; } for (const m of road[k].children) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } } };
 
