@@ -3,7 +3,7 @@
 // The model file stays the kind the game loads: colour per point, _kj = (kind, joint). Kinds used: 0 plain, 13 glowing, 14 flashes when it is about to hit.
 import * as T from 'three';
 import {Look} from './ink.js';
-import {SURFACES, shared} from './mat.js';
+import {SURFACES, shared, PHONE} from './mat.js';
 // The fan over the travel gate, as Arnaud picked it (28 December 2026): each leaf glows warm at the lamp and cools to a pale blue green at its tip,
 // rounded towards its frame, the middle leaf brightest. All leaves stand upright in the model file and are turned by their joints, so vP.y runs along the leaf.
 const FAN = `
@@ -20,6 +20,10 @@ const FAN = `
           gl_FragColor.rgb *= mix(vec3(1.), vec3(.74, .72, .98), leafy * uFanLate);
         }
         `;
+// Soft noise in cells of one metre. Phones look it up in a small cube (32 cells, then it repeats): worked out at each point it was 24 sines for the cracks of a boss that fills the picture.
+const NOISE = PHONE ? 'uniform highp sampler3D uNoise; float cn(vec3 p) { vec3 i = floor(p), f = fract(p); return textureLod(uNoise, (i + f * f * (3. - 2. * f) + .5) / 32., 0.).r; }'
+  : 'float cn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(ch(i), ch(i + vec3(1, 0, 0)), f.x), mix(ch(i + vec3(0, 1, 0)), ch(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ch(i + vec3(0, 0, 1)), ch(i + vec3(1, 0, 1)), f.x), mix(ch(i + vec3(0, 1, 1)), ch(i + vec3(1, 1, 1)), f.x), f.y), f.z); }';
+let cube = null; const clouds = () => { if (cube) return cube; const N = 32, a = new Uint16Array(N ** 3); for (let i = 0; i < a.length; i++) { const v = Math.sin(i % N * 127.1 + (i / N | 0) % N * 311.7 + (i / N / N | 0) * 74.7) * 43758.5; a[i] = T.DataUtils.toHalfFloat(v - Math.floor(v)); } cube = new T.Data3DTexture(a, N, N, N); Object.assign(cube, {format: T.RedFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.RepeatWrapping, unpackAlignment: 1, needsUpdate: true}); return cube; };
 export const LEVEL = {line: .36, near: .35, colour: '#32212b', tone: .44, rim: .9, soft: .19, fill: .14}; // Sella's own numbers
 function lineNormals(g) { // one shared direction per place and joint: an unbroken line round hard edges
   if (g.attributes._sn) return; const p = g.attributes.position, n = g.attributes.normal, k = g.attributes._kj, at = new Map(), out = new Float32Array(p.count * 3), id = new Array(p.count);
@@ -30,7 +34,7 @@ export const prepare = m => { for (const g of m.solid) lineNormals(g); }; // slo
 export function flat(f, geometries = []) {
   const U = {uFlash: {value: f.flash}, uHot: f.hot, uFade: f.fade, uTough: f.tough, uHurt: f.hurt, uTime2: {value: 0}, uBehind: f.behind = {value: new T.Vector2(1, 0)}}; for (const g of geometries) lineNormals(g);
   U.uQuiet = f.quiet = {value: new T.Vector3(0, 99, 99)}; /* these joints (from y to z) step back into dull brass: x = how much */ U.uSeason = f.season = {value: new T.Vector3()}; U.uSleep = f.sleep = {value: new T.Vector2()}; // the sleeping house: x = how much of the snow is left on it, y = how many of its windows are lit
-  Object.assign(U, SURFACES.drawn.uniforms?.(f));
+  Object.assign(U, SURFACES.drawn.uniforms?.(f)); if (PHONE) U.uNoise = {value: clouds()};
   const fan = f.model === 'gate-a'; if (fan) U.uFanLate = shared.uHush, U.uFanRed = shared.uBlood;
   // A program that may throw points away keeps a phone's chip from skipping what lies behind something else, so everything inside a boss was coloured too. So only what is just fading has such a program (warm.js prepares both).
   const looks = [], fades = on => { for (const m of looks) { if (on) m.defines.FADES = ''; else delete m.defines.FADES; m.needsUpdate = true; } }; let gone = f.fade.value;
@@ -41,7 +45,7 @@ export function flat(f, geometries = []) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform vec3 uSeason; uniform vec2 uSleep;
         flat varying float vK, vQ; varying vec3 vP; uniform float uHot, uFade, uTough, uHurt, uTime2; uniform vec4 uFlash; float ch(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
-        float cn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(ch(i), ch(i + vec3(1, 0, 0)), f.x), mix(ch(i + vec3(0, 1, 0)), ch(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ch(i + vec3(0, 0, 1)), ch(i + vec3(1, 0, 1)), f.x), mix(ch(i + vec3(0, 1, 1)), ch(i + vec3(1, 1, 1)), f.x), f.y), f.z); }${SURFACES.glsl}${SURFACES.drawn.glsl || ''}${fan ? 'uniform float uFanLate, uFanRed;' : ''}`)
+        ${NOISE}${SURFACES.glsl}${SURFACES.drawn.glsl || ''}${fan ? 'uniform float uFanLate, uFanRed;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         int ki = int(vK + .5);
         #ifdef FADES

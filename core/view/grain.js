@@ -11,7 +11,7 @@ export const GRAIN = `{
       float planeOffset=dot(vP,vN0);
       float bend=fwidth(planeOffset);
       float footprint=max(length(dx),length(dy));
-      float relief=(1.-smoothstep(10.4,11.1,-vWP.z))*(1.-smoothstep(.045,.13,footprint));
+      float relief=(1.-smoothstep(10.4,11.1,-vWP.z))*(1.-smoothstep(.045,GRAIN_END,footprint)); // metres in one point of the picture
       if(surface>0 && relief>0.){
         vec3 n=abs(vN0);
         vec3 U=n.x>max(n.y,n.z)?vec3(0,0,1):vec3(1,0,0);
