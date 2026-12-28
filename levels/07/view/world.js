@@ -10,8 +10,8 @@ import {loadGlb} from './glb.js';
 import {inside} from './inside.js';
 import {AREA_GLSL, LOOK, weigh} from './areas.js';
 
-const grass = !PHONE && /^[abc]$/.test(new URLSearchParams(location.search).get("grass"))
-  ? await import("./grass.js") : null;
+// Computers only. ?grass=today shows the floor without its plants.
+const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
 if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;

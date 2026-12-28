@@ -1,49 +1,26 @@
-// Sleeping Hills trial. The roots, palette and cloud profile belong to this floor.
+// The Sleeping Hills. The roots, palette and cloud profile belong to this floor.
 import * as T from 'three';
 import {shared} from './mat.js';
 import {uHills,HILLS,hillY} from './hills.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-  a: { // Tall star flowers
-    height:[1,.94,1], density:[1,.95,1],
-    tint:['#fff9ef','#fff9ef','#fff9ef'], shade:[.54,.56,.54],
-    depth:[.97,1,.87,.96], fill:[1,1,1,1],
-    size:[1.12,1.12,1.22,1.15,1.31,.9], width:[1.13,1.06,1.61,1.49,1.22,.84],
-    flowers:.159, heads:.08, accents:.46, weights:[2,2,1.4,1.5],
-    group:.78, drift:4.15, ribbon:1.55, clump:.89,
-    wind:[.18,.69,16,.96], rim:.115, glow:1.21, touch:.49, flight:[.52,1,1.13],
-    moon:'#b5dce1', hollow:'#8dafae', stars:true,
-  },
-  b: { // Moon grass
-    height:[1,.94,1.01], density:[.91,.92,.97],
-    tint:['#fff9ff','#fff9ff','#fff9ff'], shade:[.41,.4,.42],
-    depth:[.92,1,.9,.95], fill:[1,1,1,1],
-    size:[1.49,1.34,1.36,1.33,1.27,.9], width:[1.24,1.13,1.22,1.05,1.08,.8],
-    flowers:.079, heads:.089, accents:.32, weights:[3,3,1,2],
-    group:.8, drift:6.7, ribbon:2.6, clump:.68,
-    wind:[.255,.68,18,1.02], rim:.067, glow:1.04, touch:.62, flight:[.51,1,1.11],
-    moon:'#b3caff', hollow:'#829ed8', comb:true,
-  },
-  c: { // Meadow of the gods
-    height:[1,.91,1], density:[1,.99,1],
-    tint:['#fff8fd','#fff8fd','#fff8fd'], shade:[.48,.46,.47],
-    depth:[.98,.96,.85,.86], fill:[1,1,1,1],
-    size:[1.07,1.05,1.22,1.19,1.16,.9], width:[1.18,1.09,1.68,1.45,1.06,.8],
-    flowers:.235, heads:.12, accents:.38, weights:[2.3,4,2.4,.51],
-    group:.79, drift:4.9, ribbon:1.9, clump:.77,
-    wind:[.18,.85,12,.87], rim:.123, glow:.83, touch:.45, flight:[.51,1,1.1],
-    moon:'#bdd8e5', hollow:'#90b59d', rose:true,
-  },
+const look = {
+  height:[1,.94,1], density:[1,.95,1],
+  tint:['#fff9ef','#fff9ef','#fff9ef'], shade:[.54,.56,.54],
+  depth:[.97,1,.87,.96], fill:[1,1,1,1],
+  size:[1.12,1.12,1.22,1.15,1.31,.9], width:[1.13,1.06,1.61,1.49,1.22,.84],
+  flowers:.159, heads:.08, accents:.46, weights:[2,2,1.4,1.5],
+  group:.78, drift:4.15, ribbon:1.55, clump:.89,
+  wind:[.18,.69,16,.96], rim:.115, glow:1.21, touch:.49, flight:[.52,1,1.13],
+  moon:'#b5dce1', hollow:'#8dafae',
 };
 const crossing = [[31,54],[64,84],[158,187]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
-let atlas,look;
-export async function load(letter){
-  look=LOOKS[letter];
-  atlas=await new T.TextureLoader().loadAsync('tex/grass-'+letter+'.png');
+let atlas;
+export async function loadGrass(){
+  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -116,14 +93,12 @@ function roots(place,groundAt,add){
       const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
       const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
-      // Give the silk a second, high sweep beyond the walking lane.
-      const sweep=l.comb?smooth(1.05,3.05,-z)*(1-far*.73)*smooth(.18,.88,keep):0;
-      const h=(1+sweep*(bloom?.29:1))*[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
+      const h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.12+.88*keep**.96);
       // A few stars lean out of the near fold. Keep their shape when they face the camera.
-      if(l.stars&&zone===2&&keep>.62&&rnd(n,31)<.128)
+      if(zone===2&&keep>.62&&rnd(n,31)<.128)
         add(x,z,1.03*keep,k,1.23,4+colour(x,z,rnd(n,10)),y-.067);
-      else add(x,z,h,k,w*(.48+.52*keep)*(1+(bloom?.23:0)*sweep),tile,y-.061);
+      else add(x,z,h,k,w*(.48+.52*keep),tile,y-.061);
     }
   }
   strip(-9.2,-4,2.4,0,4);
@@ -237,7 +212,7 @@ function leaves(scene,u){
       rise=mix(rise,min(rise,.21+.17*z+.12*k),clear);
       // The near lip leaves gaps around the feet, especially in the evening.
       float path=smoothstep(-.74,.22,z)*(1.-smoothstep(1.64,2.13,z));
-      float edgeStar=${look.stars?'step(3.5,tile)*step(tile,11.5)*smoothstep(.85,1.26,z)':'0.'};
+      float edgeStar=step(3.5,tile)*step(tile,11.5)*smoothstep(.85,1.26,z);
       rise=mix(rise,min(rise,.37+.31*k+.12*z+.3*edgeStar),path);
       rise*=1.-path*max(clear,nearby)*(.32+.19*uNight);
       // See the ground beyond a dark silhouette where the stems fold.
@@ -265,7 +240,7 @@ function leaves(scene,u){
       // Leaves arch down over the lip and hide the straight line of turf.
       transformed.z+=bank*joint*(.055+.16*k);
       transformed.y-=bank*joint*rise*(.02+.14*k);
-      float mirror=${look.comb?'1.':'sign(k-.5)'};
+      float mirror=sign(k-.5);
       petals=step(3.5,tile)*step(tile,11.5);
       tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(position.x*mirror,y-.5)*.953125)*.25;
       stem=y;
@@ -282,10 +257,6 @@ function leaves(scene,u){
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
         *(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
       light_+=rimLight*.78;
-      ${look.comb?`
-      // The moving silver edge turns to the light as a lock bends.
-      light_+=vec3(.21,.22,.21)*smoothstep(.59,.98,y)*(.74+.26*wave);
-      `:''}
       light_*=mix(1.,.71+.38*y,bank);
       emission=vec3(0.);
       if(tile<12. && uNight>.01 && cut<.01){
@@ -319,25 +290,15 @@ function leaves(scene,u){
       vec3 leaf=hollow*(.72+1.22*min(.32,grey));
       pigment=mix(pigment,leaf,shelter*.93);
       float tip=petals*smoothstep(.51,.76,stem)*smoothstep(.48,.81,ink.r);
-      ${look.rose?`
-      // The bells keep their rose colour by moonlight.
-      float rose=smoothstep(.09,.34,ink.r-ink.g)*tip;
-      tip*=1.-.85*rose;
-      `:''}
-      ${look.rose?'pigment=mix(pigment,vec3(1.,.84,.56),.48*tip*smoothstep(.25,.55,ink.g-ink.b));':''}
       vec3 colour=pigment*light_+rimLight*(1.-ink.a)*.24;
       vec3 lit=moonTint*(.074+.72*grey)*(.64+.55*stem);
-      ${look.stars||look.rose?`
       // The white cloud bounces light into the lower leaves after sunset.
       lit+=vec3(.055,.078,.099)*(1.-tip);
-      `:''}
       lit+=.32*colour+poolLight*vec3(.025,.022,.035);
       colour=mix(colour,lit*(1.-.09*shelter),moon);
-      ${look.comb?'colour+=moon*vec3(.071,.088,.128)*smoothstep(.46,.93,stem);':''}
       colour+=hollow*.18*shelter;
       colour+=vec3(.09,.112,.166)*poolLight*(1.-.76*moon);
       diffuseColor.rgb=colour+emission*tip+tip*(1.-moon)*vec3(.33,.21,.08)*(1.-shelter);
-      ${look.rose?'diffuseColor.rgb+=moon*rose*vec3(.59,.22,.38)*(1.-shelter);':''}
       // The Sleeping Hills' red moon peaks at .8. Let the stars keep a warm core.
       if(uBlood>0.){
         float red=smoothstep(0.,.8,uBlood);
@@ -385,7 +346,7 @@ function cloudPrint(ground,patches,harvest){
       for(let i=0;i<spot.count;i++){
         const x=(spot.getX(i)-20)*8-.5,z=(spot.getY(i)+10)*8-.5;
         const tile=card.getY(i),glows=tile>=4&&tile<12;
-        const size=Math.min(1,spot.getZ(i))*card.getW(i), radius=2+size*(glows&&look.stars?7:5);
+        const size=Math.min(1,spot.getZ(i))*card.getW(i), radius=2+size*(glows?7:5);
         for(let j=Math.ceil(z-radius);j<=z+radius;j++)for(let k=Math.ceil(x-radius);k<=x+radius;k++){
           const d=Math.max(0,1-((x-k)**2+(z-j)**2)/(radius*radius));
           const at=2*(j*w+k),weight=d*d*size;
@@ -459,8 +420,8 @@ export function plant(W,scene){
         let room=1;
         for(const [tx,tz] of close){
           const d=Math.hypot((tx-x)*.91,(tz+.77-z)*.46);
-          const clearing=look.comb?smooth(1.24,2.08,d):smooth(.98,1.95,d);
-          const road=look.comb?.14+.86*smooth(.99,2.06,Math.abs(tx-x)):.4+.6*smooth(.47,1.51,Math.abs(tx-x));
+          const clearing=smooth(.98,1.95,d);
+          const road=.4+.6*smooth(.47,1.51,Math.abs(tx-x));
           room=Math.min(room,clearing,lerp(1,road,smooth(tz-.25,tz+1,z)*(1-smooth(-.4,1.1,z))));
         }
         card.setW(i,room);

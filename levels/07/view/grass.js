@@ -4,45 +4,22 @@ import {shared} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-  a:{ // Dry golden grass
-    height:[1,.97,1], density:[1,1,1],
-    tint:['#fff4e8','#fff5eb','#fff3ed'], shade:[.43,.44,.44],
-    depth:[1.24,1.12,.88,.84], fill:[1,.94,1.16,.94],
-    size:[1.11,1.31,1.31,1.16,1,.9], width:[1.26,1.5,1.43,1.37,1.14,1],
-    flowers:.235, heads:.234, accents:.58, weights:[2,1,2,2],
-    group:.85, drift:4.7, ribbon:1.55, clump:.68, gaps:.61,
-    wind:[.30,.94,16,.94], rim:.17, glow:.23, touch:.19, flight:[.76,.36,1],
-    straw:[1.18,.92,.44], moon:[.78,.26,1.11], tips:[1.52,.62,.48],
-  },
-  b:{ // Desert after rain
-    height:[1,.94,1], density:[1.14,1.08,1.11],
-    tint:['#e5faff','#e9ffff','#e8fafa'], shade:[.47,.5,.5],
-    depth:[1.11,1.09,.81,1], fill:[1.09,1.24,1.45,1.04],
-    size:[.88,1.08,1.24,1.11,.9,.9], width:[.98,.96,1.28,1.15,.88,1],
-    flowers:.47, heads:.047, accents:.56, weights:[2,3.8,1.44,2],
-    group:.988, drift:4.2, ribbon:1.13, clump:.37, gaps:.51,
-    wind:[.29,.92,14,.86], rim:.135, glow:.26, touch:.27, flight:[.82,.48,1.03],
-    straw:[.57,1.22,.58], moon:[1.06,.52,1.89], tips:[.84,.63,1.47],
-  },
-  c:{ // Blue sage and yucca
-    height:[1,.94,1], density:[.74,.71,.76],
-    tint:['#f5fcff','#f5fcff','#f5fcff'], shade:[.41,.4,.42],
-    depth:[1.16,1.08,.82,.96], fill:[1.22,1.24,1.01,.71],
-    size:[1.02,1.58,1.52,1.56,.95,.8], width:[1.3,1.59,1.55,1.42,1.05,1],
-    flowers:.21, heads:.41, accents:.58, weights:[1.4,1.5,1.3,1.1],
-    group:.92, drift:4.15, ribbon:1.55, clump:.72, gaps:.62,
-    wind:[.31,1.04,14,.94], rim:.135, glow:.26, touch:.24, flight:[.69,.55,.95],
-    straw:[.51,1.04,1.16], moon:[.49,.89,1.81], tips:[1.08,.41,.42],
-  },
+const look = {
+  height:[1,.94,1], density:[.74,.71,.76],
+  tint:['#f5fcff','#f5fcff','#f5fcff'], shade:[.41,.4,.42],
+  depth:[1.16,1.08,.82,.96], fill:[1.22,1.24,1.01,.71],
+  size:[1.02,1.58,1.52,1.56,.95,.8], width:[1.3,1.59,1.55,1.42,1.05,1],
+  flowers:.21, heads:.41, accents:.58, weights:[1.4,1.5,1.3,1.1],
+  group:.92, drift:4.15, ribbon:1.55, clump:.72, gaps:.62,
+  wind:[.31,1.04,14,.94], rim:.135, glow:.26, touch:.24, flight:[.69,.55,.95],
+  straw:[.51,1.04,1.16], moon:[.49,.89,1.81], tips:[1.08,.41,.42],
 };
-const key=new URLSearchParams(location.search).get('grass'), look=LOOKS[key];
 const crossing = [[31,54],[64,84],[169,187]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
-  atlas=await new T.TextureLoader().loadAsync('tex/grass-'+key+'.png');
+  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -104,15 +81,13 @@ function roots(place,ground,add){
       if(keep<.028||rnd(n,4)>Math.sqrt(keep)*(1-dry))continue;
       const patch=fieldNoise(x/l.drift*1.55,z*l.ribbon/l.drift*1.55,33);
       const chance=l.flowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
-      const bloom=(key!=='c'||z<.35) && rnd(n,5)<chance && rnd(n,6)<.47+.53*smooth(.16,.76,keep);
+      const bloom=z<.35 && rnd(n,5)<chance && rnd(n,6)<.47+.53*smooth(.16,.76,keep);
       const accent=back && z< -2.35 && rnd(n,7)<l.accents;
       const kind=fringe?4:bloom?(accent?3:2):rnd(n,8)<l.heads?1:0;
       const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
       // Preserve whole drifts behind the road, with gaps at the roots.
-      if(key==='a' && z>.3 && (bloom || kind===1) && rnd(n,22)<.44)continue;
-      if(key==='c' && z>1.3 && (tile===0 || tile===1 || tile===12) && rnd(n,22)<.38)continue;
-      if(key==='b' && z>-.83 && !bloom && rnd(n,22)<.39)continue;
+      if(z>1.3 && (tile===0 || tile===1 || tile===12) && rnd(n,22)<.38)continue;
       const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.82+.36*rnd(n,12))*(1+far*.46);
       const h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.21+.79*keep**.81);
@@ -131,9 +106,8 @@ function roots(place,ground,add){
     const patch=fieldNoise(x*.69,z*1.1,62);
     const keep=smooth(-1.85,2.4,Math.min(x-a,b-x)+.42*Math.sin(x*3+z))*
       roomAt(x,z)*(.34+.82*patch);
-    if(rnd(n,4)>keep+.05 || (key==='a' && keep<.24) || (key==='c' && (keep<.45 || k<.4)) ||
-         (key==='b' && (keep<.28 || k<.39)))continue;
-    add(x,z,(.12+.26*k+.12*patch)*(.55+.45*keep),k,.51+.42*rnd(n,6),key==='c'&&k<.58?12:14,ground(x,z)-.057);
+    if(rnd(n,4)>keep+.05 || keep<.45 || k<.4)continue;
+    add(x,z,(.12+.26*k+.12*patch)*(.55+.45*keep),k,.51+.42*rnd(n,6),k<.58?12:14,ground(x,z)-.057);
   }
   // Isolated outliers lead into each stretch.
   for(const end of [a,b])for(let i=0;i<32;i++){
@@ -267,7 +241,6 @@ function leaves(scene,u){
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
         *(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
       light_+=rimLight*.78;
-      ${key==='a'?'light_*=mix(vec3(1.),vec3(1.13,.71,.68),smoothstep(5.,11.,-z));':''}
       // Open the silhouette behind pale hair and keep reflected light on
       // the stems beside dark boots, even in the trees' shadow.
       float level=transformed.y-z*cameraPosition.y/max(5.,cameraPosition.z);
@@ -302,7 +275,6 @@ function leaves(scene,u){
       ink.a*=smoothstep(.025,.19,stem+fringe);
       if(ink.a<.14)discard;
       vec3 pigment=ink.rgb;
-      ${key==='b'?'pigment*=mix(vec3(1.),vec3(1.34,.9,.95),smoothstep(.0,.08,ink.g-ink.r));':''}
       float grey=dot(pigment,vec3(.27,.58,.15));
       pigment=mix(pigment,vec3(grey),.08);
       // Keep veins and value differences when a flower bends away.
@@ -314,27 +286,14 @@ function leaves(scene,u){
       float bloom=max(ink.r,ink.b);
       float tip=smoothstep(.56,.85,stem)*smoothstep(.043,.28,bloom)*smoothstep(-.018,.06,bloom-ink.g*.84);
       vec3 colour=pigment*light_+bounce;
-      ${key==='a'?`
-      // The sky stays copper at the rim after the canyon floor falls into shade.
-      float dusk=smoothstep(.02,.23,moon)*(1.-smoothstep(.34,.88,moon));
-      colour+=vec3(.48,.16,.055)*grey*dusk*(.28+stem)*(1.-.94*shelter);`:''}
       if(moon>.001){
         vec3 lit=vec3(${look.moon})*(.009+.30*grey)*(.36+.64*stem);
-        ${key==='b'?`
-        // Pale cups catch the moon. Violet and rose spires keep different hues.
-        vec3 petals=mix(vec3(.48,.37,1.52),vec3(1.,.33,1.12),smoothstep(-.17,.23,ink.r-ink.b));
-        petals=mix(petals,vec3(.55,1.17,1.78),smoothstep(.2,.52,ink.g));
-        lit=mix(lit,petals*(.073+.31*grey+.11*bloom),tip*(1.-shelter));`:''}
-        ${key==='c'?`
         // Bells hold a warmer silver light than the blue shrub beneath them.
         float bell=smoothstep(.32,.54,ink.g);
         lit=mix(lit,mix(vec3(1.39,.19,.35),vec3(1.94,.56,.67),tip*tip)*(.018+.38*grey),smoothstep(.024,.135,ink.r-ink.g)*(1.-shelter));
-        lit=mix(lit,vec3(.4,.36,.53)*(.42+.75*grey),bell*tip*(1.-shelter));`:''}
+        lit=mix(lit,vec3(.4,.36,.53)*(.42+.75*grey),bell*tip*(1.-shelter));
         lit*=1.-.31*shelter;
-        ${key==='a'?`
-        lit=mix(lit,vec3(1.63,.65,.59)*(.014+.24*grey),tip*.92);
-        colour=mix(colour,lit,smoothstep(.25,1.,moon));`:`
-        colour=mix(colour,lit,moon*.97);`}
+        colour=mix(colour,lit,moon*.97);
       }
       diffuseColor.rgb=colour+emission*tip;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');

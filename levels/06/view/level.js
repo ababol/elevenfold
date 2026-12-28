@@ -257,7 +257,7 @@ export function createLevel(o) {
     },
     water(dt) { W.wet(dt, focus.x); },
     sharp(level) { W.canal.setQuality(level > 2 ? 'low' : level || PHONE ? 'medium' : 'high'); },
-    late(dt) { W.tracks?.(dt, o.actors); if (state === 'ending' && ending < 1.2) screen.last.uniforms.white.value = ending / 1.2; },
+    late() { if (state === 'ending' && ending < 1.2) screen.last.uniforms.white.value = ending / 1.2; },
     flat: () => print.spread.x > 0, // the woodblock print paints its own sky behind whatever is far away
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); }, // a last look over the canal from above
     get golem() { return boss.shape === 2 ? lantern : boss.shape === 3 ? ink : whisker; }, birds,

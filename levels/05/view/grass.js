@@ -4,109 +4,22 @@ import {shared} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {X, Y, rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-  a:{
-    height:[1,.97,1], density:[1,.94,1],
-    tint:['#fffef3','#e5ffff','#fffdfb'], shade:[.24,.29,.26],
-    depth:[1.14,.99,.57,.72], fill:[1,1,1,1],
-    size:[1.76,1.61,1.75,1.51,1.37], width:[1.23,1.31,1.27,1.13,1.27],
-    flowers:.34, heads:.136, accents:.64, weights:[2,2,2,2],
-    group:.87, drift:3.1, ribbon:1.55, clump:.89, gaps:.93,
-    wind:[.183,.68,14,1], rim:.17, glow:.15, touch:.19, flight:[.81,.65,.78],
-    moon:[.56,.86,1.25], leaf:[.98,1.11,.48]
-  },
-  b:{
-    height:[1,.94,1], density:[.73,.69,.76],
-    tint:['#e6fff7','#defff9','#edfaff'], shade:[.35,.33,.31],
-    depth:[1.04,.98,.79,.92], fill:[1,1,1,.96],
-    size:[1.46,1.41,1.32,1.21,1.31], width:[1.43,1.46,1.33,1.26,1.51],
-    flowers:.23, heads:.093, accents:.48, weights:[2,2,2,2],
-    group:.89, drift:4.7, ribbon:2.55, clump:.89, gaps:.69,
-    wind:[.34,.66,11,1.12], rim:.19, glow:.16, touch:.28, flight:[.82,.94,.71],
-    moon:[.08,1.03,1.41], leaf:[.32,1.19,.67]
-  },
-  c:{
-    height:[1,.94,1], density:[.88,.84,.91],
-    tint:['#fff3fc','#fff0ff','#fff1ff'], shade:[.4,.4,.43],
-    depth:[1,.95,.77,.87], fill:[1.06,1.08,1.21,1.03],
-    size:[1.24,1.21,1.26,1.16,1.38], width:[1.24,1.16,1.42,1.38,1.2],
-    flowers:.42, heads:.18, accents:.31, weights:[3.8,2.1,3.8,1.51],
-    group:.89, drift:3.64, ribbon:2.31, clump:.75, gaps:.41,
-    wind:[.18,.79,9,.86], rim:.135, glow:.17, touch:.21, flight:[.82,.54,.73],
-    moon:[.42,.84,1.34], leaf:[.56,1.17,.9]
-  },
-  d:{
-    height:[1,.94,1], density:[.55,.53,.56],
-    tint:['#fff9e9','#fffad9','#fff7ed'], shade:[.41,.4,.42],
-    depth:[1.11,.86,.59,.78], fill:[1,.81,.76,.76],
-    size:[1.46,1.22,1.21,1.17,1.15], width:[1.61,1.33,1.48,1.37,1.62],
-    flowers:.36, heads:.077, accents:.58, weights:[1.7,1.1,2.1,1.6],
-    group:.69, drift:2.31, ribbon:1.55, clump:.51, gaps:.77,
-    wind:[.26,.53,10,1.15], rim:.141, glow:.109, touch:.184, flight:[.84,.85,.77],
-    moon:[.19,1.03,1.04], leaf:[.56,1.18,.52]
-  },
-  e:{
-    height:[1,.94,1], density:[.59,.55,.59],
-    tint:['#fff1f4','#fff4ec','#fff6f1'], shade:[.46,.44,.49],
-    depth:[1.06,.79,.55,.72], fill:[.58,.68,.43,.22],
-    size:[1.12,1.18,1.16,1.11,1.17], width:[1.18,1.05,1.32,1.18,1.23],
-    flowers:.52, heads:.24, accents:.68, weights:[3.4,1.8,2.1,2.1],
-    group:.81, drift:2.9, ribbon:1.66, clump:.45, gaps:.93,
-    wind:[.22,.72,14,.91], rim:.17, glow:.246, touch:.21, flight:[.74,.92,.72],
-    moon:[.41,.77,1.19], leaf:[.54,.99,1.08]
-  },
+const look = {
+  height:[1,.94,1], density:[.73,.69,.76],
+  tint:['#e6fff7','#defff9','#edfaff'], shade:[.35,.33,.31],
+  depth:[1.04,.98,.79,.92], fill:[1,1,1,.96],
+  size:[1.46,1.41,1.32,1.21,1.31], width:[1.43,1.46,1.33,1.26,1.51],
+  flowers:.23, heads:.093, accents:.48, weights:[2,2,2,2],
+  group:.89, drift:4.7, ribbon:2.55, clump:.89, gaps:.69,
+  wind:[.34,.66,11,1.12], rim:.19, glow:.16, touch:.28, flight:[.82,.94,.71],
+  moon:[.08,1.03,1.41], leaf:[.32,1.19,.67]
 };
-const key=new URLSearchParams(location.search).get('grass'), look=LOOKS[key];
 const low=Y(SEA), crossing=[[37,51.8],[78,95],[155,189]];
-// Shallow pans caught between sand ripples. Share the existing reflection.
-const pans=[[41.1,1.8,1.54,.67],[46.9,.05,1.41,.84],[49.1,2.1,1.13,.53],
-  [81.7,1.9,1.74,.61],[85.8,-.25,1.56,1.12],[90.6,1.9,1.51,.7],
-  [157.1,.12,1.45,.76],[162.8,1.9,1.57,.6],[170.7,.1,1.32,.82],
-  [174.2,1.64,1.55,.72],[179.8,-.3,1.91,.86],[185.5,1.67,1.54,.74]];
-function pools(scene,canal,u){
-  const vertices=[], tex=[];
-  for(const [x,z,w,h] of pans)for(const [a,b] of [[-1,-1],[-1,1],[1,-1],[1,-1],[-1,1],[1,1]]){
-    vertices.push(x+a*w*1.12,low+.037,z+b*h*1.12);
-    tex.push(a*1.12,b*1.12);
-  }
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  g.setAttribute('uv',new T.Float32BufferAttribute(tex,2));
-  const {reflection,reflected}=canal.uniforms;
-  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
-    uniforms:{reflection,reflected,uTime:shared.uTime,surface:u.surface,harvest:u.harvest},
-    vertexShader:`
-      uniform mat4 reflected; uniform float surface;
-      varying vec4 projected; varying vec2 q,at;
-      void main(){
-        q=uv; at=position.xz;
-        projected=reflected*vec4(position.x,2.*surface-position.y,position.z,1.);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      uniform sampler2D reflection; uniform float uTime,surface,harvest;
-      varying vec2 q,at; varying vec4 projected;
-      void main(){
-        float d=length(q)+.094*sin(at.x*6.4+at.y*4.)+.058*sin(at.x*9.-at.y*7.);
-        float ripple=sin(at.y*19.+1.1*sin(at.x*4.)+uTime*1.56);
-        vec2 st=projected.xy/projected.w*.5+.5+vec2(.002,.003)*ripple;
-        vec3 c=texture2D(reflection,st).rgb;
-        c=vec3(.012,.065,.094)+.86*c/(1.+c);
-        c+=vec3(.09,.17,.18)*smoothstep(.78,.93,d)*(.61+.39*ripple);
-        float a=smoothstep(.15,2.2,at.x-harvest)*(1.-smoothstep(-2.51,-2.36,surface));
-        gl_FragColor=vec4(c,.87*a*(1.-smoothstep(.84,1.,d)));
-      }`});
-  const m=new T.Mesh(g,mat);
-  m.layers.set(1);
-  m.visible=false;
-  scene.add(m);
-  return m;
-}
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
-  atlas=await new T.TextureLoader().loadAsync('tex/grass-'+key+'.png');
+  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -169,19 +82,15 @@ function roots(place,groundAt,shells,add){
       room*=smooth(3.55,5.94,steps+3.1*shoulder);
       const sign=Math.min(Math.abs(x-X(LINES[1])),Math.abs(x-X(LINES[3])));
       room*=.34+.66*smooth(.14,1.94,sign+Math.max(0,-z-1.6));
-      if(key==='a'){
-        for(const [px,pz,rx,rz] of pans)if(Math.abs(px-x)<3)
-          room*=smooth(.84,1.54,Math.hypot((px-x)/rx,(pz-z)/rz));
-      }
       const shoal=fieldNoise(x*.39+Math.sin(z*1.13)*.24,z*.67,175);
       const vigor=1-l.gaps*(1-smooth(.16,.54,shoal));
       const keep=edge*room*(1-far*.8)*(.22+.78*vigor);
       if(keep<.055||rnd(n,4)>Math.sqrt(keep)*(1-.63*far))continue;
       // Alpha-tested clumps behind other clumps are expensive at full resolution.
-      const rateHere=key==='a' ? .57 : back ? .68 : key==='c' ? .85 : .84;
+      const rateHere=back ? .68 : .84;
       if(rnd(n,24)>rateHere*(1.-.49*far))continue;
       const patch=fieldNoise(x/l.drift*1.55,z*l.ribbon/l.drift*1.55,33);
-      const nearFlowers=zone===2 ? (key==='c' ? .86 : .49) : 1;
+      const nearFlowers=zone===2 ? .49 : 1;
       const chance=l.flowers*nearFlowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
       const bloom=rnd(n,5)<chance && rnd(n,6)<.36+.64*smooth(.16,.76,keep);
       const accent=back && z< -2.35 && rnd(n,7)<l.accents;
@@ -191,36 +100,11 @@ function roots(place,groundAt,shells,add){
       let w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
       let h=[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.74+.29*fieldNoise(x*.51,z*.61,48)+.25*rnd(n,13))*(.21+.79*keep);
-      if(key==='d' && !fringe){
-        // Wrack and kelp follow separate seams in the sand.
-        const bed=fieldNoise(x*.48,z*.39+Math.sin(x*.72)*.32,281);
-        const wrack=bed>.642 && z< -1.21;
-        const kelp=bed<.28 && (back || z>1.47);
-        if(wrack || kelp){
-          tile=kelp?(k<.5?6:10):[3,4,5,8,9][Math.floor(k*5)];
-          w*=kelp ? .84 : .99;
-          h*=kelp?1.31:1.04;
-        }else tile=[0,1,2,7,11][Math.floor(rnd(n,34)*5)];
-      }
-      // Leave channels between colonies. Only the anemones and stars
-      // occupy the path. Bare sand at the lip keeps the tables grounded.
-      if(key==='e'){
-        if(keep<.24 || z>2.91 || shoal<.38)continue;
-        if(!back && z<1.38)tile=k<.51?3:14;
-        else if(fringe || !back && k<.44)tile=k<.25?14:k<.57?13:12;
-        else if(back && k<.14)tile=1;
-        const brain=tile===0 || tile===2;
-        const size=brain?1.87:tile===1?1.68:1.41;
-        w*=size*(.84+.16*keep);
-        h=Math.min(back?1.76+.25*k:z<1.38?1.08:.53+.16*k,h*size);
-      }
       const slope=smooth(2.42,3.72,z);
       if(z>2.65 && rnd(n,22)<smooth(2.65,3.68,z)*(.24+.67*smooth(.28,.65,shoal)))continue;
       // At the lip an occasional long ribbon trails into the water.
-      if(key==='b' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.43)
+      if(fringe && z>2.65 && z<3.19 && keep>.45 && k>.43)
         add(x,z,1.08+.39*k,k,1.01,14,low-.048);
-      if(key==='d' && fringe && z>2.65 && z<3.19 && keep>.45 && k>.48)
-        add(x,z,1.02+.52*rnd(n,41),k,.87+.46*rnd(n,42),14,low-.048);
       add(x,z,h*(1-.29*slope),k,w*(.65+.35*keep)*(1-.38*slope),tile,y-.061-.073*slope-.07*far);
     }
   }
@@ -248,12 +132,7 @@ function leaves(scene,u){
   };
   const m=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,alphaToCoverage:true,userData:{blades:true}});
   const vary='varying vec2 tex; varying vec3 light_, emission; varying float stem, shelter, moon, wet; varying vec3 rimLight; varying vec2 crown;';
-  if(key==='a')m.defines={...m.defines,RUSH:1};
-  if(key==='b')m.defines={...m.defines,EEL:1};
-  if(key==='c')m.defines={...m.defines,THRIFT:1};
-  if(key==='d')m.defines={...m.defines,ALGAE:1};
-  if(key==='e')m.defines={...m.defines,REEF:1};
-  m.customProgramCacheKey=()=>'shore-'+key;
+  m.customProgramCacheKey=()=>'shoreGrass';
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,shared,sheet.uniforms,u);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
@@ -275,18 +154,9 @@ function leaves(scene,u){
       h*=1.-cut;
       w*=1.-.52*cut;
       float flood=smoothstep(-.22,1.38,surface-card.z);
-      #ifdef EEL
         // At ebb the long leaf rests on its neighbour. Lift off in succession.
         float lift=smoothstep(-.05,1.95,surface-card.z+.14*sin(x*1.6+z*2.9));
         h*=mix(.94,1.48,lift);
-      #endif
-      #ifdef RUSH
-        // A flexible blade between the uprights bows further at the tip.
-        bool reedLeaf=tile<3. || tile>=12.;
-      #endif
-      #ifdef REEF
-        bool hardReef=tile!=3. && tile!=14.;
-      #endif
       float crest=surgeX-x+.26*sin(z*1.4);
       float surge=1.-smoothstep(.4,2.,abs(crest));
       float phase=(x+.46*z)*6.283/breeze.z-uTime*breeze.y*.62+.78*sin(z*.56+x*.135-uTime*.19);
@@ -296,22 +166,12 @@ function leaves(scene,u){
       wave*=.45+.55*smoothstep(.35,1.22,h);
       float swell=sin(x*.79+z*.43+uTime*1.03+.47*sin(x*.42-uTime*.36));
       float lean=.045+(k-.5)*.32+mix(wave*2.08*breeze.x,.5*swell,flood)*uWind;
-      #ifdef EEL
         float curl=cos(z*2.05+x*.87-uTime*.47);
         lean=mix(.59+.34*wave+.22*curl+.165*(k-.5),
           .53*swell+.14*sin(x*1.24+uTime*1.2+z),lift);
         h*=1.+.14*sin(phase+.7)*(1.-lift);
         lean*=smoothstep(.0,.43,h)*(1.-.7*smoothstep(2.,3.4,z));
         lean-=.52*surge;
-      #endif
-      #ifdef RUSH
-        if(reedLeaf)lean+=.095+.16*wave+.15*(k-.5);
-      #endif
-      #ifdef ALGAE
-        float lift=flood;
-        lean=.13+.21*wave+.105*sin(.6*x+z*.87+uTime*.68)+.17*(k-.5)+.19*flood*swell;
-        h*=1.+.13*flood;
-      #endif
       lean-=.84*surge;
       lean+=.24*sin(crest*1.25)*smoothstep(1.,2.,-crest)*(1.-smoothstep(2.,7.,-crest));
       vec4 track=vec4(0.,.502,0.,0.);
@@ -348,9 +208,7 @@ function leaves(scene,u){
       float bend=lean*(1.-.7*wake)+(spring*.65+push)*(1.-shoulder);
       float front=smoothstep(-.45,1.35,z);
       float rise=mix(h,min(h,.79+.32*k+.075*sin(k*36.)),front);
-      #ifdef EEL
         rise=mix(rise,h,lift*.84);
-      #endif
       // Keep a knee-high rank across the near side of the hollow.
       float apron=smoothstep(.05,.73,dz)*reach*(1.-smoothstep(.5,1.27,abs(side)));
       rise*=1.-(.33+.49*front)*wake;
@@ -371,60 +229,37 @@ function leaves(scene,u){
       bend+=.29*fold*(1.-shoulder)*clamp(spring*2.+k-.5,-1.,1.);
       rise+=.062*pulse;
       rise*=1.-min(.3,.31*bend*bend);
-      #ifdef REEF
-        if(hardReef){
-          bend=0.;
-          rise=h;
-          wake=0.;
-          wave=0.;
-        }
-      #endif
       // A fan of leaves grows from one small crown on the sloping bank.
       float bank=smoothstep(2.29,3.53,z);
       crown=vec2(position.x,bank);
       float ground=mix(foot.x,foot.y,position.x+.5);
       vec3 transformed=vec3(x+position.x*w,card.z+y*rise+(1.-y)*ground,z);
       float joint=mix(y,y*y,clamp(.65*breeze.w,0.,1.));
-      #ifdef EEL
         joint=y*(.44+.56*y);
         transformed.y+=rise*.37*y*(1.-y)*(1.-lift);
         // Keep the leaning tips off the shoulders of the party.
         float nearTip=x+joint*bend*min(1.35,h)*breeze.w-uPlayer.x;
         transformed.y-=max(0.,rise-.448)*y*smoothstep(.03,.6,z)*reach*
           (1.-smoothstep(.48,1.,abs(nearTip)))*.79;
-      #endif
       transformed.x+=joint*bend*min(1.35,h)*breeze.w;
       transformed.z+=(1.-bank)*joint*(.14*wave+.63*wake*clamp(dz*2.,-1.,1.))*(1.-cut);
       // Leaves arch down over the lip and hide the straight line of turf.
       transformed.z+=bank*joint*(.055+.16*k);
       transformed.y-=bank*joint*rise*(.02+.14*k);
-      #if defined(EEL) || defined(ALGAE)
         if(tile==14.){
           float t=y*y;
           transformed.y=card.z+(1.47*y-2.11*t+1.84*t*lift)*h;
           transformed.x=x+position.x*w+y*h*(.33*lean+.24+.31*sin(x*3.));
           transformed.z=z+(1.-lift)*h*y*1.14;
-          #ifdef ALGAE
-            transformed.x+=y*y*(.3*sin(uTime*.86+z+x*.94)+.71*sin(x*4.18));
-          #endif
           bank=0.;
           crown.y=0.;
         }
-      #endif
       tex=(vec2(mod(tile,4.),3.-floor(tile*.25))+.5+vec2(position.x*sign(k-.5),y-.5)*.953125)*.25;
       stem=y;
       // A stem in the way turns its head aside. Keep a jagged edge
       // across the opening rather than painting a disc behind the actor.
       float shade=max(back*recovery,party)*(1.-smoothstep(.0,.84,z));
       shelter=smoothstep(.06,.84,shade+.38*(k-.5))*min(1.,shade*3.);
-      #ifdef RUSH
-        shelter=max(shelter,(1.-smoothstep(.72,1.54,abs(ray)))*reach*(1.-smoothstep(-.43,.14,z)));
-        shelter=max(shelter,lane*(1.-smoothstep(3.,6.,-z))*(1.-smoothstep(-.2,.36,z)));
-      #endif
-      #ifdef REEF
-        // Solid colonies stay upright, so shade the ones just behind a runner.
-        shelter=max(shelter,lane*(1.-smoothstep(4.5,6.,-z))*(1.-smoothstep(-1.,0.,z)));
-      #endif
       moon=uNight;
       wet=1.-smoothstep(-.12,.15,transformed.y-surface);
       vec3 sun=bladeOf().rgb;
@@ -435,27 +270,9 @@ function leaves(scene,u){
         *(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
       light_+=rimLight*.84+vec3(.09,.15,.082)*(.64+.36*y);
       light_*=mix(1.,.71+.38*y,bank);
-      #ifdef RUSH
-        light_*=mix(vec3(.87,.99,.97),vec3(1.69,1.38,.93),y)*(1.-.44*shelter);
-      #endif
-      #ifdef THRIFT
-        light_+=vec3(.11,.17,.14)*(.65+.45*y)*(1.-shelter);
-      #endif
-      #ifdef EEL
         float glint=pow(max(0.,cos(phase*1.81+1.6*z+.53*k)),7.);
         light_*=vec3(1.13,.99,.89)*(.94+.26*sin(phase*1.7+.26*z))*(1.-.26*shelter);
         light_+=vec3(.38,.47,.55)*glint*y*(1.-shelter)*(1.-flood);
-      #endif
-      #ifdef ALGAE
-        float glint=pow(max(0.,cos(phase*1.9+z*.87+k)),6.);
-        light_*=vec3(.86,.74,.88)*(1.-.33*shelter);
-        light_+=vec3(.063,.092,.127)*glint*y*(1.-shelter);
-      #endif
-      #ifdef REEF
-        float sheen=.5+.5*sin(x*1.54+z*.91-uTime*.55+.6*sin(phase));
-        light_*=vec3(1.26,1.08,1.13)*(.93+.21*sheen)*(1.-.48*shelter);
-        light_+=vec3(.14,.08,.096)*y*sheen*(1.-shelter);
-      #endif
       emission=vec3(0.);
       if(tile<12. && uNight>.01){
         float drift_=.5+.3*sin(.82*x+.46*z-.54*uTime)+.2*sin(1.63*z-.35*x+.31*uTime);
@@ -466,9 +283,6 @@ function leaves(scene,u){
         float light=shine.y*glade*bud+shine.z*touch*(.48+.52*bud);
         vec3 hue=mix(vec3(.045,.86,.82),vec3(.09,.49,1.),smoothstep(.44,.94,drift_));
         hue=mix(hue,vec3(.54,.24,1.),smoothstep(.37,.95,sin(x*.97-z*.75+k)));
-        #ifdef ALGAE
-          hue=vec3(.056,.84,.77);
-        #endif
         emission=hue*uNight*light*1.28*(1.-.93*shelter);
       }
     `);
@@ -476,9 +290,6 @@ function leaves(scene,u){
       ${vary} uniform float uBlood; uniform sampler2D garden; uniform vec3 leafTint,moonTint;`).replace('#include <color_fragment>',`
       // Keep high-contrast leaf edges soft against the distant reef.
       float bias=-.42;
-      #ifdef RUSH
-        bias=-.14;
-      #endif
       vec4 ink=texture2D(garden,tex,mix(bias,-.36,crown.y));
       // Thin the lower corners without stretching the painted veins.
       float base=abs(crown.x)*2.;
@@ -499,36 +310,11 @@ function leaves(scene,u){
       float tip=smoothstep(.58,.85,stem)*smoothstep(.043,.28,bloom)*smoothstep(-.018,.06,bloom-ink.g*.84);
       float silver=smoothstep(.02,.14,ink.r-ink.g*.84)*smoothstep(.48,.71,stem);
       vec3 colour=pigment*light_+bounce+silver*pigment*vec3(.17,.067,.018)*(1.-shelter);
-      #ifdef RUSH
-        colour*=1.-.12*silver;
-        colour+=vec3(.11,.061,.031)*ink.rgb*stem*(1.-shelter);
-      #endif
-      #ifdef EEL
         colour=mix(colour,vec3(grey)*light_,.046);
         float pearl=smoothstep(.19,.39,ink.r)*smoothstep(.05,.23,ink.b-ink.g*.83);
         colour+=vec3(.17,.24,.28)*pow(max(0.,grey),3.)*stem;
         colour=mix(colour,ink.rgb*vec3(.81,.75,.73),pearl*.79*(1.-shelter));
         tip=smoothstep(.32,.68,grey)*smoothstep(.42,.91,stem);
-      #endif
-      #ifdef THRIFT
-        // At night let the two flower colours separate from the pearl lights.
-        float petal=smoothstep(.04,.19,ink.b-ink.g)*smoothstep(.38,.57,stem)*(1.-shelter);
-        vec3 violet=mix(vec3(.77,.69,1.02),vec3(.53,.57,1.18),moon);
-        colour+=moon*vec3(.038,.06,.114)*tip*(1.-shelter);
-        colour=mix(colour,colour*violet+ink.rgb*vec3(.3,.115,.084),petal);
-      #endif
-      #ifdef ALGAE
-        tip=smoothstep(.55,.95,stem)*smoothstep(.17,.48,grey);
-        colour=mix(colour,vec3(.77,.94,1.12)*dot(colour,vec3(.28,.59,.13)),.18);
-        float bead=smoothstep(.48,.79,grey)*stem*(1.-shelter);
-        colour+=vec3(.088,.171,.194)*bead;
-        colour+=vec3(.004,.059,.074)*tip*moon*(1.-shelter);
-      #endif
-      #ifdef REEF
-        colour+=ink.rgb*vec3(.21,.125,.09)*stem*(1.-shelter);
-        tip=smoothstep(.54,.91,stem)*smoothstep(.11,.42,grey);
-        colour+=vec3(.031,.053,.075)*tip*(.5+moon)*(1.-shelter);
-      #endif
       if(moon>.001){
         vec3 lit=moonTint*(.014+.35*grey)*(.38+.62*stem);
         lit*=1.-.22*shelter;
@@ -551,8 +337,7 @@ function leaves(scene,u){
   // faint projection on the surface, outside the mirror and depth buffer.
   const under=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,transparent:true,depthWrite:false});
   under.forceSinglePass=true;
-  under.defines=m.defines;
-  under.customProgramCacheKey=()=>'submerged-'+key;
+  under.customProgramCacheKey=()=>'submergedGrass';
   under.onBeforeCompile=s=>{
     m.onBeforeCompile(s);
     s.vertexShader='varying float immersion;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -578,7 +363,6 @@ export function plant(W,scene,groundAt,treeZ,shells){
     shine:{value:new T.Vector3(look.rim,look.glow,look.touch)},
     surface:{value:low-.65},surgeX:{value:-100},
     moonTint:{value:new T.Vector3(...look.moon)},leafTint:{value:new T.Vector3(...look.leaf)}};
-  const poolsMesh=key==='a'?pools(scene,W.canal,u):null;
   const {sheet,m,under}=leaves(scene,u), patches=[];
   for(let place=0;place<3;place++){
     const chunks=new Map();
@@ -628,7 +412,6 @@ export function plant(W,scene,groundAt,treeZ,shells){
     // Opening the title after a walk clears the coral list and skips graze.
     if(!list.length){
       for(const {mesh,veil} of patches)mesh.visible=veil.visible=false;
-      if(poolsMesh)poolsMesh.visible=false;
       pieces.hide();
     }
     const feet=list.map((t,i)=>[t.x/20,treeZ(rnd(i,60))]);
@@ -648,7 +431,6 @@ export function plant(W,scene,groundAt,treeZ,shells){
     }
   };
   W.graze=(x,near,far=99)=>{
-    if(poolsMesh)poolsMesh.visible=state!=='title' && margin(x)>-far && x+far>X(quay.end);
     for(const {centre,mesh} of patches)
       mesh.visible=state!=='title' && Math.abs(centre-x)<far+6 && centre+4>X(quay.end);
   };

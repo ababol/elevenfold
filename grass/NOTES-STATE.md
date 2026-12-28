@@ -1,5 +1,8 @@
 # High grass on seven floors: state on 28 December 2026, 19:55
 
+**Picked by the owner on 28 December 2026:** sky a, 03 a, 05 b, 07 c, 08 a, 11 c, and floor 06 stays as it is. The last commit that holds all 23 looks, their leaves and the `?grass=a` to `e` switch is **cf886a6**. From here on only the picked look is in the code, on by default on computers, and `?grass=today` shows the floor without it. The leaves are `tex/grass.webp` (quality 88, from the png in cf886a6).
+
+
 Look with `?grass=a`, `b`, `c` (floor 05 also `d`, `e`) on the page of a floor. Without it every floor looks and plays exactly as before (checked, see below).
 Pictures and films: `grass/out-page/NN/LOOK-SCENE.jpg` and `LOOK-run.mp4`, `LOOK-fight.mp4`. `READY-NN.md`: Astra's own notes for each floor. Scripts that paint the leaves: `grass/make/`.
 

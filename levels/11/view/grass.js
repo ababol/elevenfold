@@ -5,45 +5,22 @@ import {shared} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-  a: {
-    height:[1,.97,1], density:[1,1,1],
-    tint:['#e8efff','#e3edff','#dae9ff'], shade:[.38,.36,.4],
-    depth:[1.09,1.08,.94,.98], fill:[1,1,1,1],
-    size:[1.17,1.15,.84,.83,1.16,.8], width:[1.13,1.12,1.57,1.5,1.03,.85],
-    flowers:.32, heads:.19, accents:.5, weights:[2.4,2,1.6,2.2],
-    group:.94, drift:3.85, ribbon:1.75, clump:.85,
-    wind:[.29,.89,16,1], rim:.135, glow:.21, touch:.31, flight:[.76,.58,1.13],
-    pressed:'#95a35a', moonLeaf:'#729480', moonBud:'#d285a9',
-  },
-  b: {
-    height:[1,.97,1], density:[.83,.83,.83],
-    tint:['#fff3ea','#fbeedf','#ffede7'], shade:[.47,.47,.46],
-    depth:[1.23,1.02,.95,1.05], fill:[1,1,1,1],
-    size:[1.29,1.19,1.17,1.15,1.13,.8], width:[1.49,1.82,2.1,1.91,1.36,.85],
-    flowers:.54, heads:.12, accents:.56, weights:[2.2,1.1,3.8,1.2],
-    group:.84, drift:4.7, ribbon:1.04, clump:.51,
-    wind:[.22,.72,13,.83], rim:.19, glow:.14, touch:.22, flight:[.84,.77,1.23],
-    pressed:'#9baa5d', moonLeaf:'#507e6d', moonBud:'#d77042',
-  },
-  c: {
-    height:[1,.97,1], density:[.61,.62,.62],
-    tint:['#ffe6e3','#ffe8eb','#ffdde5'], shade:[.39,.38,.43],
-    depth:[1.29,1.04,.89,.93], fill:[.85,.89,.76,.83],
-    size:[.92,1.45,1.45,1.47,1.07,.8], width:[1.16,1.41,2.13,2.18,1.04,.85],
-    flowers:.234, heads:.039, accents:.54, weights:[2.1,3.8,1.8,.66],
-    group:.65, drift:3.85, ribbon:1.75, clump:.65,
-    wind:[.34,.73,19,1.1], rim:.11, glow:.16, touch:.24, flight:[.81,.42,1.08],
-    pressed:'#b09a58', moonLeaf:'#9b6178', moonBud:'#ffd2c9',
-  },
+const look = {
+  height:[1,.97,1], density:[.61,.62,.62],
+  tint:['#ffe6e3','#ffe8eb','#ffdde5'], shade:[.39,.38,.43],
+  depth:[1.29,1.04,.89,.93], fill:[.85,.89,.76,.83],
+  size:[.92,1.45,1.45,1.47,1.07,.8], width:[1.16,1.41,2.13,2.18,1.04,.85],
+  flowers:.234, heads:.039, accents:.54, weights:[2.1,3.8,1.8,.66],
+  group:.65, drift:3.85, ribbon:1.75, clump:.65,
+  wind:[.34,.73,19,1.1], rim:.11, glow:.16, touch:.24, flight:[.81,.42,1.08],
+  pressed:'#b09a58', moonLeaf:'#9b6178', moonBud:'#ffd2c9',
 };
-const which=new URLSearchParams(location.search).get('grass'), look=LOOKS[which];
 const crossing = [[31,54],[64,84],[154,173]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
-  atlas=await new T.TextureLoader().loadAsync('tex/grass-'+which+'.png');
+  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -105,9 +82,7 @@ function roots(place,groundAt,add){
       // The stone curb begins at 2.3. Sink a ragged fringe into the last
       // sloping triangle of the ride, leaving the spouts and copper trim bare.
       const lip=smooth(1.48,2.22,z);
-      // Isolated fronds above the canopy break the outline of the bracken.
-      const plume=which==='b' && accent && bloom && room>.8 && z> -7 && rnd(n,22)<.29;
-      add(x,z,h*(plume?1.085:1)*(1-.28*lip),k,w*(1-.22*lip),tile,y-.065-.035*lip);
+      add(x,z,h*(1-.28*lip),k,w*(1-.22*lip),tile,y-.065-.035*lip);
     }
   }
   strip(-15,-6.5,1.88,0,4.75);
@@ -115,11 +90,6 @@ function roots(place,groundAt,add){
   strip(-1.45,1.36,5.25,1,.64);
   strip(1.36,1.97,6,2,1.9);
   strip(1.42,2.15,6.8,3,2.5);
-  // The finest silk shows best in an occasional open fan near the viewer.
-  if(which==='b')for(let x=a+3.4;x<b-2;x+=4.87){
-    if(clearance(x)<1.12)continue;
-    add(x,1.32,1.31,rnd(place,x),1.98,3,-.05);
-  }
   for(const end of [a,b])for(let i=0;i<54;i++){
     const n=seed+2000+i+end*100, k=rnd(n,4), t=rnd(n,2);
     const x=end+(end===a?-1:1)*(3.1*t-1.7), z=(i%2?1:-1)*(.87+1.01*rnd(n,3)+.19*t);
@@ -147,9 +117,7 @@ function leaves(scene,u){
   };
   const m=new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,alphaToCoverage:true,userData:{blades:true}});
   const vary='varying vec2 tex; varying vec3 light_, emission; varying float stem, shelter, moon, petals, low, mist; varying vec3 rimLight;';
-  m.customProgramCacheKey=()=>'huntGrass'+which;
-  if(which==='c')m.defines={...m.defines, HUNT_MIST:1};
-  if(which==='b')m.defines={...m.defines, HUNT_BRACKEN:1};
+  m.customProgramCacheKey=()=>'huntGrass';
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,shared,sheet.uniforms,u);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
@@ -254,13 +222,11 @@ function leaves(scene,u){
       float level=transformed.y-z*cameraPosition.y/max(5.,cameraPosition.z);
       low=1.-smoothstep(.48,1.07,level);
       moon=uNight;
-      #ifdef HUNT_MIST
       // Thin veils at the foot of the stems. Keep the path and the
       // foreground clear, even if a figure stands still in the mist.
       float fog=.5+.3*sin(.68*x+z*.86-uTime*.25)+.2*sin(x*1.07+z*.48-uTime*.31);
       mist=(.10+.35*fog)*smoothstep(.23,3.8,-z)*(1.-shelter)
         *(1.-smoothstep(.21,.89,transformed.y))*(1.-cut);
-      #endif
       petals=step(3.5,tile)*step(tile,11.5)+step(12.5,tile)*step(tile,13.5);
       vec3 sun=bladeOf().rgb;
       float pool=.84+.16*sin(.96*x+sin(z*1.6)+z*.74);
@@ -279,9 +245,6 @@ function leaves(scene,u){
         float bud=smoothstep(.36,.79,fract(31.7*k));
         float light=(.085+.63*shine.y)*glade*bud+(.15+.65*shine.z)*touch*(.48+.52*bud);
         vec3 hue=mix(vec3(.26,.55,.72),vec3(.51,.32,.82),petals);
-        #ifdef HUNT_BRACKEN
-        hue=mix(vec3(.32,.43,.53),vec3(.78,.32,.13),petals);
-        #endif
         emission=hue*uNight*light*.53*(1.-.95*shelter);
       }
     `);
@@ -304,43 +267,21 @@ function leaves(scene,u){
       // coloured petals get the travelling light.
       float bloom=max(ink.r,ink.b);
       float tip=smoothstep(.58,.85,stem)*smoothstep(.043,.28,bloom)*smoothstep(-.018,.06,bloom-ink.g*.84);
-      float flower=${which==='c'?'petals*tip':which==='b'?'tip*smoothstep(.07,.31,ink.r-ink.g)':'petals*smoothstep(.008,.066,ink.b-ink.g*.68)'};
+      float flower=petals*tip;
       vec3 colour=pigment*light_+bounce;
-      #ifdef HUNT_MIST
       colour+=vec3(.28,.26,.16)*flower*pigment*(1.-shelter)*(1.-moon);
-      #else
-      colour+=flower*(1.-shelter)*pigment*vec3(.21,.23,.32);
-      #endif
       if(moon>.001){
         // Skylight still picks out the ribs of leaves below the blooms.
         float value=dot(colour,vec3(.24,.57,.19));
         vec3 cool=mix(moonLeaf,moonBud,flower*(1.-shelter));
-        #ifdef HUNT_MIST
         cool=mix(cool,vec3(.57,.36,.4),tip*(1.-petals)*.67*(1.-shelter));
-        #else
-        cool=mix(cool,vec3(.37,.45,.6),tip*(1.-petals)*.62*(1.-shelter));
-        #endif
         vec3 lit=cool*(.052+.97*grey+.49*value+.083*flower*(1.-shelter))*(.5+.5*stem);
-        #ifdef HUNT_BRACKEN
-        // The autumn colour is strongest along the folded upper leaflets.
-        // Leave the lower forks in cool shadow, with dew catching the sky.
-        float copper=smoothstep(.01,.17,ink.r-.91*ink.g)*smoothstep(.1,.68,stem);
-        vec3 rust=ink.rgb*vec3(.31,.18,.16)+vec3(.022,.008,.012);
-        lit=mix(lit,rust,copper*.84*(1.-shelter));
-        lit+=vec3(.16,.069,.021)*(1.-ink.a)*tip*copper;
-        lit+=vec3(.004,.008,.016)*stem*stem;
-        #endif
         lit*=1.-.18*shelter;
         colour=mix(colour,lit,moon*.92);
       }
       vec3 straw=mix(pressed,moonLeaf*.14,moon);
       colour=mix(colour,colour*(.15+.41*low+.24*moon)+low*straw*(.36+1.03*grey),shelter);
-      #ifdef HUNT_BRACKEN
-      colour+=straw*.095*shelter*(1.-low);
-      #endif
-      #ifdef HUNT_MIST
       colour=mix(colour,mix(vec3(.67,.54,.39),vec3(.2,.103,.155),moon),mist);
-      #endif
       diffuseColor.rgb=colour+emission*tip;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };

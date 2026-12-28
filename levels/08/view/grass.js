@@ -4,45 +4,22 @@ import {shared} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-  c:{
-    height:[1,.94,1], density:[1,.98,1],
-    tint:['#fff0f8','#fbebff','#f2e7fa'], shade:[.47,.47,.46],
-    depth:[1.18,1,.72,.89], fill:[.82,.88,.86,.95],
-    size:[.85,.86,1.08,1.2,.89], width:[1.12,1.26,1.68,1.78,1.03],
-    flowers:.39, heads:.069, accents:.6, weights:[3.4,1.6,1.4,2.2],
-    group:.87, drift:4.08, ribbon:1.75, clump:.81,
-    wind:[.26,1.11,17,.92], rim:.102, glow:.37, touch:.45,
-    night:[.15,.88,1.37], hollow:[.35,1.04,1.17]
-  },
-  b:{
-    height:[1,.94,1.02], density:[1,1,1],
-    tint:['#fff3cd','#ffe3cc','#ffefcc'], shade:[.47,.45,.44],
-    depth:[2.02,1.3,.85,.99], fill:[.24,.58,.38,.28],
-    size:[.94,1.33,1.28,1.53,.85], width:[1.21,1.82,2.28,2.72,1.09],
-    flowers:.69, heads:.15, accents:.78, weights:[3,3,2,2],
-    group:.6, drift:4, ribbon:1.55, clump:.55,
-    wind:[.42,1.05,21,1.08], rim:.145, glow:.21, touch:.26,
-    night:[1.28,.57,.37], hollow:[1.31,1.03,.39]
-  },
-  a:{
-    height:[1,.97,1], density:[1,.96,1],
-    tint:['#e6fff6','#dffbff','#caffff'], shade:[.41,.4,.42],
-    depth:[4.23,1.76,.86,.92], fill:[.205,.55,.42,.18],
-    size:[1.2,1.29,1.16,1.19,.99], width:[1.61,1.63,1.96,1.88,1.14],
-    flowers:.34, heads:.14, accents:.58, weights:[3,2,1.5,2],
-    group:.89, drift:4.65, ribbon:1.75, clump:.8,
-    wind:[.38,1.17,25,1], rim:.095, glow:.44, touch:.43,
-    night:[.08,.87,1.26], hollow:[.16,1.26,1.04]
-  },
+const look = {
+  height:[1,.97,1], density:[1,.96,1],
+  tint:['#e6fff6','#dffbff','#caffff'], shade:[.41,.4,.42],
+  depth:[4.23,1.76,.86,.92], fill:[.205,.55,.42,.18],
+  size:[1.2,1.29,1.16,1.19,.99], width:[1.61,1.63,1.96,1.88,1.14],
+  flowers:.34, heads:.14, accents:.58, weights:[3,2,1.5,2],
+  group:.89, drift:4.65, ribbon:1.75, clump:.8,
+  wind:[.38,1.17,25,1], rim:.095, glow:.44, touch:.43,
+  night:[.08,.87,1.26], hollow:[.16,1.26,1.04]
 };
-const choice=new URLSearchParams(location.search).get('grass'), look=LOOKS[choice];
 const crossing = [[31,54],[64,85],[160,188]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
-  atlas=await new T.TextureLoader().loadAsync('tex/grass-'+choice+'.png');
+  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -113,10 +90,8 @@ function roots(place,groundAt,add){
       const chance=l.flowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
       const bloom=rnd(n,5)<chance && rnd(n,6)<.47+.53*smooth(.16,.76,keep);
       const accent=back && z< -2.35 && rnd(n,7)<l.accents;
-      // Keep short rosettes at our feet instead of squashing the taller kelp.
-      const rosette=choice==='b' && z>-.5 && rnd(n,28)<.72;
-      const kind=fringe?4:rosette?0:bloom?(accent?3:2):rnd(n,8)<l.heads?1:0;
-      const tile=fringe?12+Math.floor(rnd(n,9)*2):rosette?Math.floor(rnd(n,11)*3):bloom?
+      const kind=fringe?4:bloom?(accent?3:2):rnd(n,8)<l.heads?1:0;
+      const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
         (accent?8:4)+colour(x,z,rnd(n,10)):kind===1?3:Math.floor(rnd(n,11)*3);
       const w=[1.1,1,.82,1.05,.92][kind]*l.width[kind]*(.88+.24*rnd(n,12))*(1+far*.46);
       // Grow in drifts, with sand channels showing between distant fans.
@@ -124,25 +99,21 @@ function roots(place,groundAt,add){
       const dune=lerp(1,.36+.76*smooth(.28,.8,bed),smooth(1.38,4,-z));
       const h=dune*[1,1.23,1.3,1.58,.62][kind]*l.size[kind]*l.depth[zone]*l.height[place]
         *(.6+.46*fieldNoise(x*.51,z*.61,48)+.32*rnd(n,13))*(.15+.85*keep);
-      // Individual kelp stipes rise in small groups from the lower blades.
-      const tall=choice==='b' && back && kind!==0 && z< -2.35;
-      if(tall && rnd(n,22)>.23+.68*smooth(.28,.62,bed))continue;
       // Sandy gaps between the short runners where feet cross the road.
       const lane=smooth(-1.04,-.2,z)*(1-smooth(.62,1.53,z));
       if(rnd(n,27)<lane*.42)continue;
       // Keep the long ribbons below the crowns of the cuttable kelp.
-      const blade=choice==='a' && back?Math.min(4.5+1.19*k,h):
-        choice==='b' && back?Math.min(4.04+.95*k,h):h;
+      const blade=back?Math.min(4.5+1.19*k,h):h;
       const short=lerp(blade,Math.min(blade,.34+.21*k),lane);
-      const near=choice==='c'?0:smooth(-.86,.02,z);
+      const near=smooth(-.86,.02,z);
       const width=w*(.58+.42*keep)*(1-.26*lane);
-      if(choice!=='c' && z>-.5){
+      if(z>-.5){
         // A few runners from the main bed, never chips scattered on the sand.
         if(z>.64 || keep<.56 || short<.36 || rnd(n,32)>.45)continue;
         add(x,z,short,k,.71*width,12+(n%2),y-.07);
       }else{
         add(x,z,short,k,width*(1-.44*near),tile,y-.052-.046*near);
-        if(choice==='c' || short<1.17 || z< -3.25)continue;
+        if(short<1.17 || z< -3.25)continue;
         // A lower fan at the foot of the stipe hides the line where it enters the sand.
         const tx=x+(k-.5)*.49,tz=z+.21;
         add(tx,tz,.49+.53*k,rnd(n,34),.75+.46*k,12+(n%2),groundAt(tx,tz)-.08);
@@ -161,19 +132,6 @@ function roots(place,groundAt,add){
   strip(-6,-1.45,2.85,0,3.6);
   strip(-1.45,1.33,4.55,1,.55);
 
-  // A low creeping mat binds the tufts to the lip of the canal.
-  if(choice!=='c')return;
-  strip(1.33,2.12,4.65,2,2.25);
-  strip(1.73,2.84,8.35,3,2.9);
-  const length=b-a+3;
-  for(let i=0;i<length*8;i++){
-    const n=++seed,x=a-1.5+(i+rnd(n,1))/8;
-    const edge=smooth(-1.5,2.2,Math.min(x-a,b-x));
-    if(rnd(n,3)>edge)continue;
-    const z=2.04+.44*rnd(n,2),k=rnd(n,4);
-    const h=(.17+.115*k+.21*fieldNoise(x*.61,z,53))*(.55+.45*edge);
-    add(x,z,h,k,.71,14,groundAt(x,z)-.06);
-  }
 }
 
 // Light once per clump, including the sun, shadows and the trench caustics.
@@ -288,16 +246,12 @@ function leaves(scene,u,sea){
       vec3 transformed=vec3(x+position.x*w,card.z+y*rise+(1.-y)*ground,z);
       float joint=mix(y,y*y,clamp(.65*breeze.w,0.,1.));
       transformed.x+=joint*bend*min(1.35,h)*breeze.w;
-      ${choice==='a'?`
       // Travelling S bend, with the turn of the tide reaching the tip last.
       float roll=.42+.85*sin(phase-.82*y)+.56*(k-.5)+.19*sin(x*.93+z);
       float curl=sin(6.6*y+roll)-sin(roll);
       transformed.x+=(.117*curl*min(h,4.7)*(.58+.52*y)*(.89+.22*k)
         +joint*(lean*max(0.,h-1.35)*.89+.13*h*sin(phase-1.75*y)))*(1.-.83*wake)*(1.-fold);
-      `:''}
-      ${choice==='b'?`
-      transformed.x+=.119*h*sin(5.5*y+.61*sin(phase))*(.44+.56*y)*smoothstep(0.,.26,y)*(1.-fold);
-      `:''}
+
       transformed.z+=(1.-bank)*joint*(.14*wave+.63*wake*clamp(dz*2.,-1.,1.))*(1.-cut);
       // Leaves arch down over the lip and hide the straight line of turf.
       transformed.z+=bank*joint*(.035+.074*k);
@@ -312,22 +266,10 @@ function leaves(scene,u,sea){
       vec3 sun=bladeOf().rgb;
       float pool=.5+.5*sin(.96*x+sin(z*1.6)+z*.74);
       light_=mix(sun,sun.ggg,.26)*tints[place]*(.91+.18*k+.10*wave)*mix(vec3(.82,.72,1.02),vec3(.95,1.18,.69),pool);
-      ${choice==='c'?`
-      // Preserve rose and coral in the forest's turquoise pools.
-      if(tile>=3. && tile<12.)light_*=vec3(1.3,.81,.94);
-      `:''}
-      ${choice==='a'?`
       float shaft=uShaft.w*(1.-smoothstep(.8,6.2,abs(x-uShaft.y-y*h*uShaft.x)));
       light_*=mix(vec3(.84,.86,1.07),vec3(1.55,1.24,.99),shaft);
-      `:''}
+
       light_*=mix(1.,.61,smoothstep(3.8,10.,-z));
-      ${choice==='b'?`
-      // Backlit floats and olive blades seen through the trench's blue light.
-      float shaft=uShaft.w*(1.-smoothstep(.9,7.1,abs(x-uShaft.y-y*h*uShaft.x)));
-      light_*=mix(vec3(1.12,1.05,1.),vec3(1.56,1.21,.86),smoothstep(.2,.82,y));
-      light_*=mix(vec3(1.),vec3(1.,1.06,.87),shaft);
-      light_*=1.-.15*smoothstep(1.3,2.4,h)*(1.-uNight);
-      `:''}
       light_*=mix(shades[place],1.15,y)*mix(1.-.34*shelter,1.078,fold*(1.-back)*(1.-moon))*(1.-.035*wake);
       rimLight=uSunCol*shine.x*y*y*(.72+.28*wave)*(1.-.65*shelter)
         *(.78+.36*position.x*uSunDir.x-.22*uSunDir.z);
@@ -345,7 +287,6 @@ function leaves(scene,u,sea){
         float light=(.085+.63*shine.y)*glade*bud+(.15+.65*shine.z)*touch*(.48+.52*bud);
         vec3 hue=mix(vec3(.045,.86,.82),vec3(.09,.49,1.),smoothstep(.44,.94,drift_));
         hue=mix(hue,vec3(.54,.24,1.),smoothstep(.37,.95,sin(x*.97-z*.75+k)));
-        ${choice==='b'?'hue=mix(vec3(.87,.64,.41),vec3(.44,.67,.95),bud*touch);':''}
         emission=hue*uNight*light*.92*(1.-.93*shelter);
       }
     `);
@@ -376,23 +317,12 @@ function leaves(scene,u,sea){
       if(moon>.001){
         float value=dot(colour,vec3(.24,.57,.19));
         vec3 lit=nocturne*(.017+.24*grey+.34*value)*(.52+.48*stem);
-        ${choice==='c'?`
-        float fan=smoothstep(.04,.2,ink.r-ink.g*.7)*(1.-shelter);
-        lit=mix(lit,vec3(.62,.44,1.34)*(.033+.48*grey+.26*value)*(.51+.49*stem),fan);
-        `:''}
-        ${choice==='a'?`
         float edge=smoothstep(.039,.145,ink.r)*smoothstep(.17,.48,ink.g);
         lit*=mix(vec3(.82,.56,.81),vec3(.67,1.,1.02),stem);
         lit+=vec3(.052,.43,.58)*edge*(.22+.78*stem);
-        `:''}
+
         lit*=1.-.21*shelter;
-        ${choice==='b'?`
-        float olive=smoothstep(.70,1.04,ink.g/max(.035,ink.r));
-        lit*=mix(vec3(.54,.44,.77),vec3(.98,.92,.72),stem);
-        lit*=mix(vec3(1.),vec3(.72,1.36,.71),olive);
-        lit+=vec3(.021,.012,.02)+vec3(.19,.109,.024)*smoothstep(.085,.35,grey)*(.45+.55*stem);
-        colour=mix(colour,lit,min(1.,moon*1.14));`:`
-        colour=mix(colour,lit,moon*.64);`}
+        colour=mix(colour,lit,moon*.64);
       }
       vec3 glow=emission*tip;
       colour+=glow;
@@ -433,7 +363,7 @@ function holdfasts(material,harvest,moon){
   };
   return (x,z,tall,width)=>{
     const u=(x-20)*w/180-.5,v=(z+12)*h/16-.5;
-    const rx=width*(choice==='a'?.47:.36)*w/180;
+    const rx=width*.47*w/180;
     const rz=(.24+Math.min(.5,tall*.24))*h/16;
     for(let j=Math.max(0,Math.ceil(v-rz));j<h&&j<=v+rz;j++){
       for(let i=Math.ceil(u-rx);i<=u+rx;i++){
@@ -454,12 +384,12 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
     jets:{value:new Float32Array(vents.length)}};
   // Away from the fine light pass, the water still carries the moon's full signal.
   u.uBlood={value:0};
-  const anchor=choice==='c'?null:holdfasts(W.ground.material,u.harvest,u.uBlood);
+  const anchor=holdfasts(W.ground.material,u.harvest,u.uBlood);
   const {sheet,m}=leaves(scene,u,sea), patches=[];
   for(let place=0;place<3;place++){
     const chunks=new Map();
     roots(place,groundAt,(x,z,h,k,w,tile,y)=>{
-      anchor?.(x,z,h,w);
+      anchor(x,z,h,w);
       const centre=Math.floor(x/8)*8+4;
       if(!chunks.has(centre))chunks.set(centre,[]);
       chunks.get(centre).push([x,z,h,k,w,tile,y]);
@@ -489,7 +419,7 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
         return [i,Math.sign(d)*smooth(3.7,1.58,Math.hypot(d,z))];
       });
       g.setAttribute('vent',new T.InstancedBufferAttribute(new Float32Array(plume),2));
-      const strips=choice==='a'?16:choice==='b'?10:2,vertices=[],index=[];
+      const strips=16,vertices=[],index=[];
       for(let j=0;j<=strips;j++){
         vertices.push(-.5,j/strips,0,.5,j/strips,0);
         const t=j*2;
@@ -519,7 +449,7 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
         const x=spot.getX(i),z=spot.getY(i);
         let room=1;
         if(z< -1.32)for(const [tx,tz] of close){
-          const d=Math.hypot((tx-x)*(choice==='a'?1.14:1.37),(tz+.64-z)*.72);
+          const d=Math.hypot((tx-x)*1.14,(tz+.64-z)*.72);
           room=Math.min(room,.24+.76*smooth(.28,1.3,d));
         }
         card.setW(i,room);

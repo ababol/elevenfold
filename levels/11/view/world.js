@@ -9,9 +9,8 @@ import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
 import {AREA_GLSL, LOOK, PLACES, weigh} from './areas.js';
 
-// Keep the normal foe loader and skip the trial download on phones.
-const grass = !PHONE && /^[abc]$/.test(new URLSearchParams(location.search).get('grass'))
-  ? await import('./grass.js') : null;
+// Computers only. ?grass=today shows the floor without its plants.
+const grass = PHONE || new URLSearchParams(location.search).get('grass') === 'today' ? null : await import('./grass.js');
 if (grass) await grass.loadGrass();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, C = LOOK;

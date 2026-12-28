@@ -4,45 +4,22 @@ import {shared} from './mat.js';
 import {bladeSheet} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
-const LOOKS = {
-  a: { // Fern sea
-    height:[1,.92,1.04], density:[.46,.46,.44],
-    tint:['#eafdfa','#e1f3ff','#e1fbff'], shade:[.39,.4,.43],
-    depth:[1.16,1,.84,1.08], fill:[.82,1.1,.95,1.33],
-    size:[1.41,1.24,.74,1.15,1.23], width:[2.13,1.49,.95,2.52,1.62],
-    flowers:.23, heads:.16, accents:.58, weights:[1,1,1,1],
-    group:.6, drift:4.7, ribbon:1.55, clump:.89,
-    crowns:true, wind:[.17,.69,13,.83], rim:.11, glow:.26, touch:.32, flight:[.9,.26,1],
-    leaf:[.32,1.2,.69], night:[.069,.88,1.08], moon:[.42,.51,1.05]
-  },
-  b: { // Bluebell wood
-    height:[1,.92,1], density:[1.03,1.04,1.02],
-    tint:['#fff8ff','#e4edff','#edeaff'], shade:[.48,.46,.48],
-    depth:[1.07,.97,.87,1.21], fill:[1.1,1.09,1,.81],
-    size:[.85,.89,.92,.83,1.11], width:[1.12,1.13,1.44,1.41,1.21],
-    flowers:.69, heads:.052, accents:.77, weights:[3.8,3.7,3.35,.96],
-    group:.83, drift:4.4, ribbon:1.42, clump:.32,
-    bells:true, wind:[.215,.78,15.2,.86], rim:.135, glow:.32, touch:.34, flight:[.95,.86,1.05],
-    leaf:[.39,1.13,.91], night:[.09,.84,1.03], moon:[.5,.51,1.68]
-  },
-  c: { // Dew grass and foxgloves
-    height:[1,.92,1.03], density:[.94,.97,.92],
-    tint:['#fffef3','#edfafa','#fdf9f9'], shade:[.41,.4,.42],
-    depth:[1.05,1,.76,1.05], fill:[1.08,1.07,.94,.98],
-    size:[1.03,.96,1.42,1.57,1.06], width:[1.36,1.37,1.46,1.54,1.16],
-    flowers:.184, heads:.15, accents:.77, weights:[3.7,4.2,2.4,2.4],
-    group:.89, drift:4.7, ribbon:1.55, clump:.88,
-    spires:true, wind:[.24,.71,16,1.05], rim:.145, glow:.31, touch:.29, flight:[.91,.37,.87],
-    leaf:[.56,1.14,.86], night:[.16,.79,1.28], moon:[.55,.44,1.22]
-  },
+const look = {
+  height:[1,.92,1.04], density:[.46,.46,.44],
+  tint:['#eafdfa','#e1f3ff','#e1fbff'], shade:[.39,.4,.43],
+  depth:[1.16,1,.84,1.08], fill:[.82,1.1,.95,1.33],
+  size:[1.41,1.24,.74,1.15,1.23], width:[2.13,1.49,.95,2.52,1.62],
+  flowers:.23, heads:.16, accents:.58, weights:[1,1,1,1],
+  group:.6, drift:4.7, ribbon:1.55, clump:.89,
+  wind:[.17,.69,13,.83], rim:.11, glow:.26, touch:.32, flight:[.9,.26,1],
+  leaf:[.32,1.2,.69], night:[.069,.88,1.08], moon:[.42,.51,1.05]
 };
-const name=new URLSearchParams(location.search).get('grass'), look=LOOKS[name];
 const crossing = [[31,54],[64,84],[214,234]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
 let atlas;
 export async function loadGrass(){
-  atlas=await new T.TextureLoader().loadAsync('tex/grass-'+name+'.png');
+  atlas=await new T.TextureLoader().loadAsync('tex/grass.webp');
   atlas.colorSpace=T.SRGBColorSpace;
 }
 
@@ -96,7 +73,7 @@ function roots(place,groundAt,add){
       if(keep<.035||rnd(n,4)>Math.sqrt(keep))continue;
       const patch=fieldNoise(x/l.drift*1.55,z*l.ribbon/l.drift*1.55,33);
       const chance=l.flowers*lerp(1,2*smooth(.28,.72,patch),l.clump);
-      const bloom=(!l.spires || z<.66) && rnd(n,5)<chance && rnd(n,6)<.47+.53*smooth(.16,.76,keep);
+      const bloom=rnd(n,5)<chance && rnd(n,6)<.47+.53*smooth(.16,.76,keep);
       const accent=back && z< -2.35 && rnd(n,7)<l.accents;
       const kind=fringe?4:bloom?(accent?3:2):rnd(n,8)<l.heads?1:0;
       const tile=fringe?12+Math.floor(rnd(n,9)*2):bloom?
@@ -110,7 +87,7 @@ function roots(place,groundAt,add){
       // Isolated shuttlecocks rise above the canopy. Drop their neighbours
       // into shadow without cutting holes into the low growth.
       let crown=1;
-      if(l.crowns && z< -1.65 && kind!==2){
+      if(z< -1.65 && kind!==2){
         crown=.87+.33*smooth(.71,.96,k);
       }
       add(x,z,h*dip*crown,k,w,tile,y-.045-.048*bank);
@@ -167,11 +144,10 @@ function leaves(scene,u){
       // Skip the empty corners of the painted fans. Trim UV and position
       // together so a lighter mesh still draws the original silhouette.
       float across=position.x;
-      ${look.crowns?`
       if(tile<4. || tile>=8.){
         float top=tile==3.?.86:.73;
         across*=y==0.?.89:y==1.?top:.965;
-      }`:''}
+      }
       float cut=1.-smoothstep(-.45,.64,x-harvest-k*.5);
       if(cut>.999){gl_Position=vec4(2.,2.,2.,1.);return;}
       h*=1.-cut;
@@ -181,7 +157,6 @@ function leaves(scene,u){
       // Only the tall free tips catch the whole gust.
       wave*=.45+.55*smoothstep(.35,1.22,h);
       float lean=.08+(k-.5)*.39+wave*uWind*2.08*breeze.x;
-      ${look.spires?'if(tile>=4. && tile<12.)lean*=.36;':''}
       vec4 track=vec4(0.,.502,0.,0.);
       if(abs(z)<5.9 && abs(x-trackCentre)<${trackWidth/2-.15})
         track=texture2D(tracks,vec2((x-trackCentre)/${trackWidth}.,z/12.)+.5);
@@ -251,11 +226,10 @@ function leaves(scene,u){
       bend+=.29*fold*(1.-shoulder)*clamp(spring*2.+k-.5,-1.,1.);
       float crossing=max(lane,reach*(1.-smoothstep(.42,1.08,abs(ray))));
       rise*=1.-.19*crossing*smoothstep(.37,1.35,z);
-      ${look.crowns?`
       // The wide outside fronds can cross a boot even with the root far away.
       float pathEdge=reach*(1.-smoothstep(.72,1.52,abs(ray)));
       rise*=1.-.24*pathEdge*smoothstep(-.24,.61,z);
-      `:''}
+
       rise=min(h,rise+.062*pulse);
       rise*=1.-.52*length(gust);
       rise*=1.-min(.3,.31*bend*bend);
@@ -337,26 +311,13 @@ function leaves(scene,u){
         vec3 lit=hue*(.009+.29*grey+.38*value)*(.51+.49*stem)*(.81+.37*poolLight);
         colour=mix(colour,lit*(1.-.19*shelter),moon*.89);
       }
-      ${look.bells?`
-      float blue=smoothstep(.04,.31,ink.b-ink.g)*(1.-shelter);
-      colour+=blue*moon*vec3(.06,.072,.22)*(.36+.64*stem);
-      `:''}
-      ${look.crowns?`
       float low=1.-smoothstep(.35,.76,stem);
       colour*=1.-shelter*(1.-low)*.22;
       colour+=vec3(.014,.047,.034)*shelter*low*(1.-.48*moon);
       float rib=smoothstep(.22,.54,grey)*smoothstep(.2,.8,stem)*(1.-shelter);
       colour+=moon*rib*vec3(.017,.115,.15);
-      `:''}
-      ${look.spires?`
-      // The pink of the foxgloves goes lilac under the moon.
-      float bells=smoothstep(.02,.21,ink.r-ink.g)*(1.-shelter);
-      vec3 violet=mix(vec3(.82,.36,1.12),vec3(.36,.79,1.24),ink.g);
-      colour+=bells*mix(pigment*.26,violet*(.05+.31*grey),moon);
-      tip=max(tip,bells*.26);
-      `:''}
+
       vec3 glow=emission*tip;
-      ${look.crowns?`
       // The wood's red moon peaks at .74. Keep the shadowed feet plum,
       // with copper only on the tips that catch the rays.
       if(uBlood>0.){
@@ -368,7 +329,7 @@ function leaves(scene,u){
         colour=mix(colour,dry,red);
         glow*=1.-red;
       }
-      `:''}
+
       diffuseColor.rgb=colour+glow;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
@@ -714,11 +675,10 @@ function scatter(scene,u){
         vec4 ink=texture2D(garden,tex);
         if(ink.a<.2)discard;
         gl_FragColor=vec4(ink.rgb*(vec3(.39,.55,.69)+uSunCol*1.52)+mix(vec3(.11,.07,.026),vec3(.025,.1,.18),uNight),ink.a);
-        ${look.crowns?`
         if(uBlood>0.){
           float lit=dot(gl_FragColor.rgb,vec3(.28,.55,.17));
           gl_FragColor.rgb=mix(gl_FragColor.rgb,lit*vec3(1.,.51,.39),smoothstep(0.,.74,uBlood));
-        }`:''}
+        }
       }`
   });
   const mesh=new T.Mesh(g,m);
