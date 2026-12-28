@@ -1,7 +1,7 @@
 // What the monsters of the Sleeping Hills do, and what a hill does to them. The numbers are in level.js.
-// A hill that rises throws everything that stands on it: lambs high, rams on their backs. The Brass Ram is too heavy to fly: it rolls over and its soft belly lies open. A ram that runs into a hill flies off its top.
+// A hill that rises throws everything that stands on it: ants high, rams on their backs. The Temple Giant is too heavy to fly: it rolls apart and the light in it lies open. A ram that runs into a hill flies off its top.
 // m.thrown: in the air (seconds), m.bare: seconds its fleece doesn't protect it, m.robs: the hill a finch is after.
-const TOSS = {ram: 430, kid: 450, lamb: 500, ramp: 340, belly: 3.2, lands: 0.75, hurts: 1}; // how fast they fly up, px a second. belly: how long the Brass Ram lies on its back. lands: stunned after the fall. hurts: what the fall costs
+const TOSS = {ram: 430, kid: 450, lamb: 500, ramp: 340, belly: 3.2, lands: 0.75, hurts: 1}; // how fast they fly up, px a second. belly: how long the Temple Giant lies open. lands: stunned after the fall. hurts: what the fall costs
 function toss(m, s) {
   s.tossed.push(m); const T = MOBS[m.kind], side = Math.sign(m.x - s.x) || (m.face > 0 ? -1 : 1); if (T.flies) return;
   if (near(m.x)) { sfx.knock(); hit(0.03, 3); } burst(m.x, m.y - 4, ['#fff', '#ffe0c4', '#9fd8ff'], 12, 150); m.awake = true; stats.tossed = (stats.tossed || 0) + 1;

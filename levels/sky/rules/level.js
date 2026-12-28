@@ -20,13 +20,13 @@ const SHOPS = [ // who sells what, from which base level on
   {x: 815, kind: 'catapult', level: 2, art: 'workshop', name: 'Siege workshop'},
 ];
 
-// The flock of Zeus. hw = half width, h = height, warn = time between the warning and the blow. What a hill does to each: rules/flock.js
+// The creatures of Zeus. The names lamb, kid and brass are older than the ant, the nymph and the giant. hw = half width, h = height, warn = time between the warning and the blow. What a hill does to each: rules/flock.js
 const MOBS = {
-  lamb: {trick: {dodge: 0.16}, does: 'leap', hp: 1, speed: 98, hw: 12, h: 21, reach: 80, warn: 0.4, rest: 0.43, wall: 1, coins: 0.08, jumps: true, light: true}, // a ball of cloud on four legs
+  lamb: {trick: {dodge: 0.16}, does: 'leap', hp: 1, speed: 98, hw: 12, h: 21, reach: 80, warn: 0.4, rest: 0.43, wall: 1, coins: 0.08, jumps: true, light: true}, // the Myrmidon: an ant in a helmet far too large for it
   ram: {does: 'charge', hp: 2, speed: 100, hw: 18, h: 32, reach: 190, warn: 0.62, rest: 0.75, wall: 2, coins: 0.21}, // the Bell Ram: its hollow horns whistle just before it runs
   finch: {does: 'dive', act: 0.95, hp: 1, speed: 104, hw: 15, h: 20, reach: 165, warn: 0.5, rest: 0.9, wall: 1, coins: 0.2, flies: true, high: 126}, // the Dew Finch: pops the small clouds
-  kid: {does: 'lob', hp: 3, speed: 52, hw: 13, h: 34, reach: 230, warn: 0.6, rest: 2, wall: 3, coins: 0.42}, // the Thunder Kid: butts a small ball of storm over the wall
-  brass: {does: 'slam', hp: 7, speed: 36, hw: 28, h: 46, reach: 60, warn: 0.62, rest: 0.9, wall: 7, coins: 0.78, spiky: true, wants: 'wall'}, // the Brass Ram: arrows ring off its fleece of bronze from the front, until a hill turns it over
+  kid: {does: 'lob', hp: 3, speed: 52, hw: 13, h: 34, reach: 230, warn: 0.6, rest: 2, wall: 3, coins: 0.42}, // the Jar Nymph: a small storm flies out of her jar, over the wall
+  brass: {does: 'slam', hp: 7, speed: 36, hw: 28, h: 46, reach: 60, warn: 0.62, rest: 0.9, wall: 7, coins: 0.78, spiky: true, wants: 'wall'}, // the Temple Giant: arrows ring off its broken temple front, until a hill rolls it apart
 };
 const LETTER = {d: 'lamb', t: 'ram', s: 'finch', b: 'brass', k: 'kid'}, WILD = ['d', 'dddts', 'dtddtsdd', 'dtdbdddtk', 'tdtbdtskd']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 5, more: 2.3, grow: 0.12, most: 46, freed: 0.5, army: {from: 10, each: 0.3}, group: 5, heavy: 0.015, calm: 12}; // explained in level 1
