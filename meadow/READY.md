@@ -1,5 +1,5 @@
-All four stand-ins rendered walk, run, forest, night and town without errors.
-LOOKS and atlas contract are ready to tune. Replace your own marked entry and atlas only.
+All four stand-ins rendered walk, run, fight, forest, night and town without errors.
+IMPORTANT 16:34 update. Take world.js AND level.js again if already copied.
+The original first hook skipped monster models. The new loader restores them, verified in combat.
 Road, bank, mirror, three stretches, spring tracks, mowing, glow and flying pieces are in.
-I am refining exposed roots on the bank, the opening around figures and the shade.
-Tree-foot thinning just landed. Performance, parity and readability checks still to come.
+Use the latest meadow.js with your marked LOOK block. Keep your own atlas and script.

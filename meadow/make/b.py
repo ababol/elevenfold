@@ -25,10 +25,10 @@ def leaf(v):
 
 # The two violets are close enough for a continuous sweep of lavender.
 colours = [
-    ((60,41,98), (151,126,207), (226,190,246)),
-    ((97,40,79), (208,111,135), (255,207,168)),
-    ((36,46,99), (87,125,203), (176,200,248)),
-    ((72,41,103), (168,125,205), (246,195,232)),
+    ((60,49,94), (134,125,179), (208,188,237)),
+    ((87,47,72), (183,113,139), (236,185,158)),
+    ((42,53,92), (98,127,178), (177,198,227)),
+    ((66,49,93), (139,117,180), (215,183,235)),
 ]
 palette = colours[0]
 silver = False
@@ -121,6 +121,28 @@ def tuft(x,y,h,width,v,short=False):
             blade(*pos(t),dx*length/h+side*r(.18,.65)*length,-length,
                   r(3.8,7.2), v*(.56+.61*t)*r(.74,1.18))
 
+def fringe(cell):
+    # Reeds touch the sloping bank in small groups. Leave space between the roots.
+    rr = Random(213+cell).uniform
+    for j in range(4):
+        h = 305 if j==2 else rr(115,255)
+        x = 59+67*j+rr(-12,12)
+        for k in range(6):
+            angle = rr(-1,1)
+            dx = angle*rr(29,60)
+            length = h*(1-.38*abs(angle))*rr(.57,1.08)
+            a = x+angle*10+rr(-6,6)
+            b = 322+rr(-3,24)
+            tone = rr(.54,1.06)
+            blade(a,b,dx,-length,rr(4,8),tone)
+            if k%2:
+                side = -1 if angle<0 else 1
+                blade(a+dx*.5,b-length*.49,side*rr(13,40),-length*.33,rr(4,8),tone*.88)
+        if cell==13 and j in (1,2):
+            # A few blunt tips join the garden's existing rushes.
+            blade(x,322,22,-h,3.8,.86)
+            paint([(x+14,347-h),(x+18,319-h),(x+27,319-h),(x+26,345-h)],(177,154,107))
+
 def leaves(cell):
     short = cell == 14
     for j in range(3):
@@ -130,7 +152,7 @@ def leaves(cell):
             if j==0 and k==2:
                 h = 309
             tuft(x,323,h,26 if short else r(21,39),r(.69,1.01)-.12*j,short)
-        if cell in (0,2,12):
+        if cell in (0,2):
             for i in range(7):
                 fan(r(38,282),r(138,225)+j*41,r(.82,1.38),r(-1,1),r(.45,1.02)-j*.1)
 
@@ -178,6 +200,27 @@ def bits():
             poly([(-31,11),(14,-51),(34,-45),(28,9),(-14,47),(-34,28)],leaf(.68))
             poly([(-33,23),(14,-51),(34,-45),(10,-31)],(220,207,137))
 
+def roots(cell):
+    # Small irregular tufts break the straight edge where a clump meets the bank.
+    rr = Random(31+cell).uniform
+    if cell<4:
+        # Spaces between roots matter where the rising soil cuts across a tussock.
+        for x in range(0,320,13):
+            x += rr(-4,4)
+            y = rr(165,229)
+            tip = x+rr(-19,19)
+            width = rr(3.1,6.6)
+            paint([(x-width,322),(x-.64*width,246),(tip,y),
+                   (x+.68*width,241),(x+width,322)], (0,0,0,0))
+        for i in range(22):
+            blade(rr(29,291),322,rr(-52,52),-rr(61,131),rr(3,6),rr(.25,.55))
+    fringe = 87 if cell<4 else 40 if cell>=12 else 26
+    base = []
+    for x in range(-80,402,3):
+        y = W-fringe*(.39+.22*sin(.077*x)+rr(-.23,.22))
+        base.extend([(x,y),(x+rr(0,7),y+rr(4,fringe*.52))])
+    d.polygon([((x+80)*S,y*S) for x,y in base+[(401,340),(-80,340)]],(0,0,0,0))
+
 # Publish one card at a time to keep the masks and bleed separate.
 def bleed(im):
     pixels = np.array(im)
@@ -185,7 +228,7 @@ def bleed(im):
     # Carry the colour of the closest solid edge underneath the alpha fringe.
     y,x = np.indices(mask.shape,dtype=np.int32)
     near = np.where(mask,y*512+x,-1)
-    for delta in [16,8,4,2,1,1]:
+    for delta in [32,16,8,4,2,1,1]:
         trial = near.copy()
         dist = np.where(near<0,1<<25,(near//512-y)**2+(near%512-x)**2)
         for dy,dx in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
@@ -211,11 +254,14 @@ def main():
                 tuft(68+i*36,322,r(231,313),43,r(.64,1))
         elif 4<=n<=11:
             flowers(n)
+        elif n in (12,13):
+            fringe(n)
         elif n==15:
             bits()
         else:
             leaves(n)
         if n!=15:
+            roots(n)
             bounds = im.getbbox()
             im = im.crop((min(80*S,bounds[0])-S,bounds[1]-S,max(400*S,bounds[2])+S,S*W))
         else:

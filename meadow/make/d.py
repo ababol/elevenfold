@@ -15,13 +15,13 @@ def palette(hexes):
 
 
 # Cool recesses, warm planes catching light from above.
-laurel = palette('122e28 214832 35633c 59853e 87a83e c3ce60')
-fern = palette('203828 335633 557738 859a39 a6ba4d d8d970')
-iris = palette('112f30 1b4841 2b6351 488762 7aa955 b8c86b')
-rose = palette('562449 8a3666 bd4e79 e9728d ffa690 ffd3aa')
-apricot = palette('652737 a84250 d96d63 f49a75 ffc291 ffe2b7')
-blue = palette('30245c 433789 525bbe 6b8dec 9bc5ff d2e6ff')
-lilac = palette('362352 55408a 7760b3 9a85e3 c6b3ff e7d7ff')
+laurel = palette('19362f 245239 3d6745 57844d 89aa59 cad683')
+fern = palette('233f33 375736 517c42 7b9b4a a5bc62 d8d980')
+iris = palette('1a3530 22503f 306951 508961 7eaa64 b8c877')
+rose = palette('542943 843664 b04f7d d9769f f3a6b0 fdd3bc')
+apricot = palette('662d41 983d51 ca6c64 e6927e febf9a fce2bc')
+blue = palette('302454 4c468a 5c64aa 7690d5 9cc6ef d2e6f4')
+lilac = palette('302249 50467d 7567a3 9d90cb c5b8ee e9e4ff')
 
 
 def fill(col, *points):
@@ -118,6 +118,19 @@ def foliage(n, w, h):
         for j in range(9):
             fan(23+j*33,h+5,35,r(49,109),7,laurel if j%2 else fern,r(.67,1),True)
         return
+    if n in (12,13):
+        # Narrow feet on the slope, arching over the ochre bank.
+        fan(w*.49,h+12,.51*w,.83*h,9,laurel,.89,True)
+        if n==12:
+            for j in (-1,1):
+                frond(complex(w*(.5+j*.1),h+26),complex(w*(.5+j*.31),h*(.2+.09*j)),
+                      complex(-52*j,-79),shade(fern,1.05),.79)
+        else:
+            fan(w*.41,h+25,.45*w,h+23,6,laurel,1.01)
+        for j in range(5):
+            fan(w*(.19+.15*j),h+5,w*.22,h*r(.34,.7),5,
+                iris if j%2 else fern,.95,True)
+        return
     for i in range(3):
         x = w*(.22+.27*i)
         fan(x,h+33,.24*w,h*r(.62,.85),7,iris,.68,True)
@@ -127,11 +140,17 @@ def foliage(n, w, h):
                   shade(fern if y<120 else laurel,.96),1.04)
     else:
         fan(w*r(.4,.6),h+26,.48*w,h+35,9 if n!=0 else 6,
-            iris if n==2 else laurel, 1.09, n==2)
+            iris if n==2 else laurel, 1.04, n==2)
     for j in (-1,1):
         fan(w*(.5+j*.22),h+23,w*.29,h*r(.49,.81),6,
-            fern if n in (2,13) else laurel,.87,n in (0,13))
-    fan(w*.5,h+35,.46*w,h*.56,7,iris,.78,n in (2,13))
+            fern if n==2 else laurel,.87,n==0)
+    fan(w*.5,h+35,.46*w,h*.56,7,iris,.78,n==2)
+    if n==0:
+        state = rng.getstate()
+        for tip, bend, width, level in [(87,67,61,1),(253,64,74,.86),(360,-51,48,1.08)]:
+            blade(complex(222,h+15),complex(tip,h*r(.22,.45)),
+                  complex(bend,-78),width,shade(iris,level),.035)
+        rng.setstate(state)
     # A fringe of bent tips breaks up the contact line at the bank.
     for i in range(16):
         t = r(-.39,.39)
@@ -219,15 +238,17 @@ def spike(kind, a, b, s, lean, light):
     for j in range(4):
         pos = path(.02*j)
         bud(pos,complex(s*(.55+j*.14),j*s*(-1)**j*.15), c if j else leaf)
-    count = [13,14,7][kind]
+    count = [11,14,7][kind]
     for j in range(count):
         t = (j+.5)/count
-        pos = path(.08+.39*t)
+        pos = path(.08+.39*t+.009*sin(j*4.4))
         side = (-1)**j
         scale = s*(.71+.46*t)*r(.89,1.09)
         if kind==0:
-            scale *= 1.17
-            bell(pos, complex(scale,side*scale*r(-.1,.44)), c, side)
+            # Half-turned bells crowd the inside of the arch.
+            scale *= 1.34 if side>0 else .96
+            angle = r(-.03,.43)+.13*sin(j*1.76)
+            bell(pos, complex(scale*cos(angle),side*scale*sin(angle)), c, side)
         else:
             pos += scale*side*r(8,16)
             bloom(pos,scale*complex(1,r(-.38,.38)),c,kind==2)
@@ -240,7 +261,7 @@ def flowers(n, w, h):
         spike(kind,.51*w+1j*h,.21*w+1j*(top+[153,189,159,115][kind]),
               .82,[-36,-34,-28,42][kind],.86)
     spike(kind,.45*w+1j*h,w*(.67 if n>=8 else .48)+1j*top,
-          1.03 if n>=8 else .99,[-51 if n>=8 else -84,41,-38,37][kind],1)
+          1.03 if n>=8 else .99,[-71 if n>=8 else -107,41,-38,37][kind],1)
     fan(.5*w,h+32,.48*w,h*r(.38,.57),8,iris if kind==3 else laurel,.91,kind!=2)
 
 
@@ -267,10 +288,11 @@ def tile(n,w,h):
     # Avoid a ruler-straight baseline when the camera can see down to the roots.
     cuts = Random(87+n)
     for i in range(-60,w+60,5):
-        depth = cuts.uniform(.006,.057)*h
+        depth = cuts.uniform(.01,.087 if n<4 or n>=12 else .048)*h
+        depth += (.028+.018*sin(i*.091))*h
         draw.polygon([((64+i)*S,(64+h-depth)*S),
-                      ((64+i-3)*S,(64+h)*S),
-                      ((64+i+6)*S,(64+h)*S)],(0,0,0,0))
+                      ((64+i-4)*S,(64+h)*S),
+                      ((64+i+5)*S,(64+h)*S)],(0,0,0,0))
     x,y,end,_ = image.getbbox()
     half = max(w*S//2,(64+w//2)*S-x,end-(64+w//2)*S)
     mid = (64+w//2)*S

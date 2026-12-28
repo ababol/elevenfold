@@ -36,9 +36,9 @@ def flower(x,y,R,kind):
         k = r(.92,1.07)*(.98-.1*sin(a))
         if kind == 0:
             petal([(0,0),(.38,-.55),(.8,-.72),(1,-.38),(.96,-.16),
-                   (1.05,.14),(.95,.5),(.69,.68),(.34,.52)],'b42d38')
+                   (1.05,.14),(.95,.5),(.69,.68),(.34,.52)],'ae3646')
             petal([(.27,0),(.72,-.63),(.96,-.4),(.93,-.14),(1.05,.14),
-                   (.95,.5),(.71,.64)],'db5039')
+                   (.95,.5),(.71,.64)],'d85948')
             petal([(.55,-.18),(.99,-.35),(.95,-.14),(.78,-.11)],'ff9251')
             petal([(0,0),(.46,.19),(.31,-.04),(.42,-.22)],'831f39')
         elif kind == 1:
@@ -56,8 +56,8 @@ def flower(x,y,R,kind):
 
 def blade(x,y,dx,h,w,k,arch=0):
     # A blade twists halfway up, showing its lighter underside.
-    pal = rng.choice([('415a28','7c962e','c2bf47'),('324f2a','64862c','a4b83a'),
-                      ('465e28','889d31','c6c856'),('304d30','598331','95b33f')])
+    pal = rng.choice([('415a28','7c962e','b7c15b'),('324f2a','64862c','9bb951'),
+                      ('465e28','889d31','b3c963'),('304d30','598331','94b85c')])
     x = min(462,max(26,x))
     dx = max(11-x,min(477-x,dx))
     arch = max(h-y+5,arch)
@@ -92,41 +92,39 @@ def stem(x,y,dx,w,k,leaves):
 def seeds(x,y,dx,z,k):
     # A spray of oat-like spikelets hanging from a branching stem.
     stem(x,y,dx,6.5*z,k,2)
-    lean = dx*.006+r(-.22,.22)
+    lean = dx*.006+r(-.29,.29)
     for j in range(6):
         def p(u,v):
             return x+z*(u*cos(lean)+v*sin(lean)),y+z*(u*sin(lean)-v*cos(lean))
         patch([p(-2.6,0),p(2.6,0),p(2.6,19),p(-2.6,19)],'bbab4f',k)
-        a = (-1)**j*(1-j*.1)
-        branch = a*r(21,32)
+        a = (-1)**j*(1-j*.115)
+        branch = a*r(18,38)
         patch([p(0,0),p(branch,22),p(branch,27),p(0,7)],'c7ab44',k)
         for f in ([.64,1.04] if j<4 else [1]):
             u,v = branch*f,23*f
             def flake(points,col):
                 patch([p(u+i*a,v+t) for i,t in points],col,k)
             flake([(-3,-4),(6,2),(15,19),(4,16),(-5,7)],'b88936')
-            flake([(-3,0),(6,6),(15,19),(4,16),(-5,7)],'e5bd51')
-            flake([(-4,6),(15,19),(4,16)],'ffdf83')
+            flake([(-3,0),(6,6),(15,19),(4,16),(-5,7)],'e3c474')
+            flake([(-4,6),(15,19),(4,16)],'f8e39c')
         x,y=p(0,16)
-        lean+=dx*.00063
+        lean+=dx*.00118
     patch([p(-3,-2),p(4,4),p(1,28),p(-6,13)],'efcc6a',k)
 
 def grass(n):
-    short = n>=12
     # Different crowns and broken margins keep the repeating squares out of sight.
     for i in range(7):
         x=44+i*66+r(-13,13)
-        y=r(107,201) if short else r(97,170)
+        y=r(97,170)
         if i==n%4+2: y=7
         for j in range(9):
             root = .77*x+56+r(-26,26)
             dx = x-root+r(-77,77)
             h=490-y-r(-10,43)-j*r(8,26)
             blade(root,503,dx,max(h,88),r(13,25),r(.86,1.14),r(-14,50))
-    if not short:
-        for i in range([2,1,3][n]):
-            x=[107,191,340][i]+r(-32,42)+n%2*137
-            seeds(x,r(152,226),r(-46,54),r(.88,1.10),r(.74,.97))
+    for i in range([2,1,3][n]):
+        x=[107,191,340][i]+r(-32,42)+n%2*137
+        seeds(x,r(152,226),r(-60,64),r(.8,1.04),r(.74,.97))
     for j in range(62):
         x=r(16,470)
         blade(x,510,r(-104,98),r(106,276),r(14,32),r(.63,1.02),r(-16,37))
@@ -135,22 +133,31 @@ def bouquet(n):
     kind=[0,1,2,1][n%4]
     # These cells are taller than wide in the field.
     for i in range(13):
-        blade(r(120,375),512,r(-108,104),r(97,237),r(18,34),r(.71,1),r(-25,40))
+        blade(r(120,375),512,r(-108,104),r(97,237),r(17,32),r(.71,1),r(-25,40))
     pts = [(224,49),(102,134),(367,105)] if n<8 else [(310,51),(167,109),(391,169),(95,201)]
     if n%4==3:
         pts=[(320,56),(189,69),(90,147),(255,179),(398,132)]
     for j,(u,v) in enumerate(pts):
         x,y=u+r(-22,22),max(57,v+r(-10,10))
         stem(x,y,.58*(x-244),8,1,4)
-        flower(x,y,r(43,56)*(1 if j==0 else .84),kind)
+        flower(x,y,r(42,54)*(1 if j==0 else .84),kind)
 
 def paint(n):
-    if n<3 or n in (12,13):
+    if n in (12,13):
+        # Sparse sedges let the earth and old lawn show through on the waterline.
+        for j in range(3):
+            x=[101,226,365][j]+r(-24,24)
+            crown=457 if j==n-11 else r(244,376)
+            for i in range(11):
+                dx=(i-5)*17+r(-20,17)
+                h=crown-r(0,125)-abs(dx)*.58
+                blade(x+r(-37,37),507,dx,h,r(11,21),r(.73,.98),r(-44,40))
+    elif n<3:
         grass(n)
     elif n==3:
-        for i in range(6):
-            seeds(84+i*63+r(-16,16),[220,185,142,209,155,234][i],
-                  (i-2.5)*17+r(-20,17),r(.95,1.16),r(.89,1.08))
+        for x,y,dx,z,k in [(85,244,-38,.94,.85),(162,148,-21,1.09,.98),
+                          (219,184,19,.87,.82),(296,190,57,1.08,1.02),(365,243,29,.92,.89)]:
+            seeds(x,y,dx,z,k)
     elif n<12:
         bouquet(n)
     elif n==14:
@@ -167,10 +174,18 @@ def paint(n):
             patch([(x-61,462),(x-40,365),(x+63,291),(x+31,394)],'d8a64d')
             patch([(x-61,462),(x-40,365),(x+63,291)],'ffe085')
     if n!=15:
-        # Fray exposed feet and keep a few tall points inside the live area.
-        for x in range(0,488,5):
-            y=int(476+9*sin(x*.049)+r(-19,12))
-            pen.polygon([(x*S,488*S),((x+3)*S,y*S),((x+6)*S,488*S)],(0,0,0,0))
+        # Break the soil line into small rooted tufts. The bank shows some of the feet.
+        fringe=Random(139+n)
+        root=fringe.uniform
+        for x in range(0,488,6):
+            edge=abs((x-244)/244)**3
+            skirt=24+15*sin(x*.057+n)+10*sin(x*.126+n)+root(-11,11)
+            y=488-int(68*edge+skirt)
+            lean=round(root(-6,6))
+            pen.polygon([(x*S,488*S),((x+lean)*S,y*S),((x+lean+4)*S,(y-6)*S),
+                         ((x+8)*S,488*S)],(0,0,0,0))
+            bottom=min(488,y+int(root(9,24)))
+            pen.rectangle((x*S,bottom*S,(x+6)*S,488*S),fill=(0,0,0,0))
 
 # Propagate solid colour into the transparent gutter for texture filtering.
 def bleed(im):

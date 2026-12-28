@@ -1,4 +1,3 @@
-export {loadMeadow as first} from './meadow.js';
 // What only level 1 has in its picture: the Wintering House with its three seasons, the glass dome round it, the port and the zeppelin at the end, and the opening shot.
 // core/view/view.js calls createLevel once and then these functions for every picture. A level leaves out what it doesn't need.
 import {sleeping, snowCaps} from './waking.js';
@@ -133,7 +132,7 @@ export function createLevel(o) {
   const dome = () => globe3 ||= makeGlobe(scene, {shared, have, model, crowd, halo, flame});
   return {
     hour: townHour,
-    late(dt) { W.tracks?.(dt, o.actors); },
+    late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
