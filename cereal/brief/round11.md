@@ -22,6 +22,10 @@ In `real-now.jpg`, `meet-now.jpg`, `walk-now.jpg` the band from the road back to
 ## 4. The near ears repeat
 From a distance the near field looks knitted: all ears the same slant, the same length, the same plait (`real-now.jpg` below right). Vary the angle by plus or minus 12 degrees, the length by 20 %, turn some away so that one sees them from the side, let one tuft in eight lie across its neighbours. The contrast from tuft to tuft in `real` is 13, in the video 22 to 28: broader light and dark patches.
 
+## Measured after round 10, computer, today > now
+`rush` light 93.6 > 87.3, colour 86.9 > 79.2: there today's game is clearer, bring it back to today's value. `real` 71.0 > 71.9 and 77.5 > 76.7, `walk` and `meet` clearly better than today. The smaller area in `real` (covered legs) is wanted.
+The newest main is joined (core and rules changed a little, a new file core/goal.js); `before/02` is today's game built from it. 495 files.
+
 ## Limits
 As before: rules the same, no flicker (finer detail in the band behind must not shimmer when the camera runs: compare `calm` and consecutive pictures of `real`), at most 512 files, computer no slower than today's game, simulated phone too, figures at least as clear as today, figures' own light untouched, calm but never grey, never whitish. The graphics card is shared more strictly now: an order may hold it 4 minutes at most, and there are short pauses between orders. Order small parts.
 
