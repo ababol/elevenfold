@@ -2,7 +2,7 @@
 The tests, the build and scene.js come from repo/ and this folder (no job writes there), put together in bench/ID with links to the job's own core/ and levels/.
 MEASURING (in elevenfold/) is shared with every other job on this Mac: whoever works at the graphics card holds it; after 5 minutes it is given back for a moment."""
 import os,re,shutil,subprocess,time,glob,threading
-H=os.path.dirname(os.path.abspath(__file__)); K=os.path.dirname(H); MARK=K+'/MEASURING'; ME='level-9-new'; MOST=2; SHOPS=('ivory','hoist','both')
+H=os.path.dirname(os.path.abspath(__file__)); K=os.path.dirname(H); MARK=K+'/MEASURING'; ME='level-9-new'; MOST=2; SHOPS=('ivory','hoist','darts','piano','both')
 PW=os.environ.get('PW','/Users/ababol/.npm/_npx/9833c18b2d85bc59/node_modules/playwright'); room=threading.Condition(); active=[0]; since=[0]; building=threading.Lock(); N=r'[a-z][A-Za-z0-9]{0,15}'
 def say(*a): print(time.strftime('%H:%M:%S'),*a,flush=True)
 def holder():

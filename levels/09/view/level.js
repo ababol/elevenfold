@@ -81,7 +81,7 @@ export function createLevel(o) {
   return {
     boss(dt) {
       const b = boss, near = Math.abs(X(b.x) - focus.x) < 70; golem.root.visible = near && !gate?.open;
-      if (near) { behindRoad(golem.behind.value); poseHand(golem, b); }
+      if (near) { behindRoad(golem.behind.value); poseHand(golem, b, now, dt); }
       strike(b, near ? b.struck : -1);
       storm.eye = camera.position.x;
       storm.tide = smooth(0, 1, b.tide);

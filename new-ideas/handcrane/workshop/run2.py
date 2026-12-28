@@ -1,7 +1,7 @@
 """run.py ID [again] : one guarded Codex run (gpt-6.3-astra, high, standard speed) for the two halves of the picked fight of level 9 (ivory = the hand, hoist = the cranes). It may write only in its own folder level-9-new/ID. Prompt = runs/COMMON2.md + ID.md with the pictures of runs/show2/; again = a further round in the same conversation from runs/ID-again.md with the pictures in runs/ID-show/.
 Only the weekly allowance: starts below 88 %, stopped at 90 %, when the paid credit balance moves, or after 150 minutes. Waits while eight Astra runs are active on this Mac."""
 import subprocess,os,time,sys,json,signal,glob,fcntl
-H=os.path.dirname(os.path.abspath(__file__)); n=sys.argv[1]; again=len(sys.argv)>2; k=len(glob.glob(f'{H}/runs/{n}-log*.jsonl'))+1; assert n in('ivory','hoist'); D=f'{H}/{n}'
+H=os.path.dirname(os.path.abspath(__file__)); n=sys.argv[1]; again=len(sys.argv)>2; k=len(glob.glob(f'{H}/runs/{n}-log*.jsonl'))+1; assert n in('ivory','hoist','darts','piano'); D=f'{H}/{n}'
 def used():
     best=None
     def when(f):

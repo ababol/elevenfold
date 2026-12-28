@@ -4,6 +4,9 @@ import * as T from 'three';
 import {figure} from './models.js';
 import {flat} from './flat.js';
 import {X, smooth, lerp, clamp01} from './kit.js';
+import {pose as fist} from './ivory-1.js'; // part 1 'Fist', and roam, roar, fallen
+import {pose as darts} from './ivory-2.js'; // part 2 'Flying fingers', and drink
+import {pose as piano} from './ivory-3.js'; // part 3 'Piano', and rise
 const {sin,cos,PI,max,min} = Math;
 const front = new T.Vector2(1,0);
 const spread = [-.525,-.19,.095,.395,1.08];
@@ -144,17 +147,42 @@ function curl(f,i,splay,base,mid,tip,roll=0) {
   c.rotation.x=tip;
 }
 
-// PLACEHOLDER, to be replaced by the real movement: it only puts the hand where the rules say (rules/hand.js).
-export function poseHand(f,b) {
-  const open=b.bloom, fist=b.mode==='slam' || b.mode==='stuck' && b.phase===1 ? 1 : b.mode==='raise' ? smooth(.1,.8,b.t) : 0;
-  const s=lerp(1,1.6,b.big);
-  f.root.position.set(X(b.x),max(-4,b.hover/20),-1.9);
-  f.root.scale.setScalar(s);
-  f.root.rotation.set(-.2,-.1,0,'YXZ');
-  for(let i=0;i<5;i++) {
-    const thumb=i===4, gone=b.fingers[i].mode!=='on';
-    f.digits[i][0].scale.setScalar(gone ? .001 : 1);
-    curl(f,i,lerp(spread[i],thumb?.14:0,fist),lerp(.2,thumb?1.1:1.39,fist),lerp(.2,thumb?1.38:1.61,fist),lerp(.2,thumb?.51:1.12,fist),thumb?1.62*fist:0);
+// The knuckles run little, ring, middle, index. Couple all three hinges
+// after blending so recoil, release and the last part of a step obey the
+// same rule. Only the inverted walk and the flat slap need independent contact.
+function coupleFingers(digits,weight) {
+  const [,ring,middle,index]=digits;
+  for(let j=0;j<3;j++) {
+    const bend=middle[j].rotation;
+    const floor=max(ring[j].rotation.x,index[j].rotation.x);
+    if(bend.x<floor) bend.x=lerp(bend.x,floor,weight);
   }
-  f.coat(b.tide,b.storm,open); f.veil(b.t,0); shutter(f,open,0,b.t);
+}
+
+// One file for each part of the fight. Each poses the hand from nothing: before pose(f, b, now, dt) is called every joint is back in its rest pose and P below has its rest values.
+export {curl, coupleFingers, spread, reach};
+const TURN = new T.Quaternion();
+const PARTS = [fist, darts, piano];
+// What a part sets besides the joints. ease: seconds in which the shown pose flows from the one before into this one after a change of mode (0 = at once).
+const REST = {silver: 0, vein: 0, open: 0, veil: 0, recoil: 0, ease: .18};
+export function poseHand(f,b,now,dt) {
+  const {root}=f, all=f.all ||= [root,...Object.values(f.J)], P=f.P ||= {};
+  f.rest ||= all.map(j=>[j.position.clone(),j.quaternion.clone(),j.scale.clone()]);
+  f.shown ||= all.map(j=>[j.position.clone(),j.quaternion.clone(),j.scale.clone()]);
+  f.from ||= all.map(j=>[j.position.clone(),j.quaternion.clone(),j.scale.clone()]);
+  if (f.mode!==b.mode || b.t<f.t || f.of!==b) { // the pose on screen is where the next movement begins
+    if (f.of!==b) f.first=true; else { f.first=false; for(let i=0;i<all.length;i++) for(let k=0;k<3;k++) f.from[i][k].copy(f.shown[i][k]); }
+    f.mode=b.mode; f.of=b; f.since=0;
+  } else f.since+=dt;
+  f.t=b.t;
+  for(let i=0;i<all.length;i++) { all[i].position.copy(f.rest[i][0]); all[i].quaternion.copy(f.rest[i][1]); all[i].scale.copy(f.rest[i][2]); }
+  Object.assign(P,REST); P.free ||= new Set(); P.free.clear(); // free: joints that must be exactly where the part puts them, without flowing (a finger in the air)
+  PARTS[b.phase-1](f,b,now,dt);
+  const k=f.first || !P.ease ? 1 : smooth(0,P.ease,f.since);
+  for(let i=0;i<all.length;i++) {
+    const j=all[i], [p,q,s]=f.from[i], shown=f.shown[i];
+    if (k<1 && !P.free.has(j)) { j.position.lerpVectors(p,j.position,k); j.quaternion.slerpQuaternions(q,TURN.copy(j.quaternion),k); j.scale.lerpVectors(s,j.scale,k); }
+    shown[0].copy(j.position); shown[1].copy(j.quaternion); shown[2].copy(j.scale);
+  }
+  f.coat(P.silver,P.vein,P.open); f.veil(now,P.veil); shutter(f,P.open,P.recoil,now);
 }
