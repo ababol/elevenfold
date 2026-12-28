@@ -1,6 +1,7 @@
 // What only level 6 has in its picture: the canal town, the fishing birds, fireworks, and the Long Whisker in its three shapes (catfish, lantern moon, living ink).
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
+import {paintDay} from './canal-sky.js';
 import {S, X, Y, clamp01, lerp, smooth} from './kit.js';
 import {shared, PHONE} from './mat.js';
 import {M, have, still as model, figure} from './models.js';
@@ -39,6 +40,52 @@ export const openTitle = o => title({...o, birds: birds3});
 export function createLevel(o) {
   tonePlain(); const {scene, camera, screen, W, focus, still, crowd, halo, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o, V = new T.Vector3(), Cc = new T.Color(), soft = halo('#fff', 1).material.map;
   const boats = pillow(scene), sparks = W.sparks, birds = birds3 = makeBirds(scene, {sparks, canal: W.canal}), print = woodblock(screen), list = all => all.filter(q => seen(q.x)); let count = 0, dark = 0, vane = null;
+  // Share the daylight fade with the vault and the ordinary phone pass.
+  const day = W.hall.day, last = screen.last, prepare = last.onBeforeCompile;
+  const blueWater = {deep: new T.Color('#005773'), sky: new T.Color('#21abde'), tint: new T.Color('#c7f7ff')};
+  // One set of weights for evening, ordinary night and the siege, in that order.
+  const hour = W.hall.hour, painted = {value: 0};
+  paintDay(sky3.mesh.material, painted, W.canal.mesh.material, day, hour);
+  W.hall.disc.value = sky3.u.daySun.value;
+  let crossing = 0, sunset = 0;
+  last.name = 'Town colour';
+  last.uniforms.canalDay = day;
+  last.uniforms.uCanalHour = hour;
+  last.onBeforeCompile = function(shader, renderer) {
+    prepare.call(this, shader, renderer);
+    // Roll the hottest channel off smoothly, preserving hue on faces and cloth.
+    shader.fragmentShader = 'uniform vec3 uCanalHour;uniform float canalDay;float festivalSky=0.,festivalLamp=0.,festivalActor=0.;\n' +
+      shader.fragmentShader.replace('void main()', 'void townPicture()') + `
+      void main(){
+        townPicture();
+        // Preserve the silhouette, stars and glass. Pull only the brightest
+        // reflected light back from clipping on the paving and the gate.
+        float darkHour=uCanalHour.y+uCanalHour.z;
+        if(darkHour>0.){
+          vec3 rgb=gl_FragColor.rgb;
+          float peak=max(rgb.r,max(rgb.g,rgb.b));
+          float lane=(1.-festivalSky)*(1.-festivalActor)*(1.-festivalLamp);
+          float bright=smoothstep(.55,1.,peak);
+          vec3 shade=uCanalHour.y*vec3(.132,.082,.062)+uCanalHour.z*vec3(.052,.055,.024);
+          gl_FragColor.rgb*=1.-lane*(shade+darkHour*.053*bright);
+        }
+        // Hold the lit side of a face. Deepen the unlit folds against paper and wood.
+        float dusk=darkHour+uCanalHour.x;
+        float value=dot(gl_FragColor.rgb,vec3(.213,.715,.072));
+        float folds=mix(.32,.54,smoothstep(0.,.135,value))*(1.-smoothstep(.28,.485,value));
+        gl_FragColor.rgb*=1.-festivalActor*dusk*folds;
+        if(canalDay>0.){
+          vec3 c=gl_FragColor.rgb;
+          float peak=max(c.r,max(c.g,c.b)), h=max(0.,peak-.82);
+          float lamp=festivalLamp*(1.-smoothstep(.48,.65,c.g));
+          float protect=max(max(festivalSky,lamp),1.-smoothstep(.15,.22,v.y));
+          float luma=dot(c,vec3(.213,.715,.072));
+          float inkShadow=(1.-smoothstep(.09,.46,luma))*.25+.142*(1.-smoothstep(.37,.74,luma));
+          gl_FragColor.rgb*=1.-canalDay*inkShadow*(1.-protect);
+          gl_FragColor.rgb*=1.-canalDay*(1.-protect)*h*h/((.101+h)*max(.82,peak));
+        }
+      }`;
+  };
   /* ---------- the Long Whisker ---------- */
   let whisker = null, arm = null, lantern = null, ink = null, ready = false, red = 0; const MID = {2: 2.45, 3: 2.75}; // the height of the boats below it is b.y (the rules), its middle is MID metres higher
   const change = fishChange(o);
@@ -116,14 +163,94 @@ export function createLevel(o) {
       for (const r of rocks) if (r.lamp) add(r.x, Y(r.y), 0.6, '#ff9a48', 0.8, 9); if (awake() && boss.open > 0.3 && boss.shape === 1) add(boss.x + boss.face * 60, 2.2, 1.4, '#ffd27a', 1.5 * boss.open);
     },
     lamps(all, L) {
-      for (const l of all) if (l[3] === '#ffc76a') { l[2] = -1; l[3] = '#ff9a4e'; l[4] = 0.25 + dark * 0.8; } // the town's lamps are lanterns here, lit at every hour
+      // The shared renderer supplies numeric colours with the new lighting.
+      // Keep the town's own lantern colour and position in both modes.
+      for (const l of all) if (l[3] === '#ffc76a' || (typeof l[3] === 'number' && l[1] === 2.5 && l[2] === -0.5)) {
+        l[2] = -1; l[3] = '#ff9a4e'; l[4] = 0.25 + dark * 0.8;
+      }
+      const h = hour.value;
+      for (const l of all) l[4] *= 1 - .14 * day.value - .16*h.y - .22*h.z;
       for (const q of sparks.glows) if (q.k < 0.7) all.push([q.x, 9, -14, Cc.setRGB(q.c.x / 3, q.c.y / 3, q.c.z / 3).getStyle(), 1.2 * (1 - q.k), 40, 6]); all.sort((a, b) => a[6] - b[6]);
-      for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L); W.canal.glow(all.slice(0, 12).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9})));
+      for (const k in CANAL) {
+        const colour = W.canal.uniforms[k].value;
+        mixed(colour, CANAL[k], L);
+        colour.lerp(blueWater[k], day.value);
+      }
+      // The sharp daytime mirror already contains the paper lights. Avoid
+      // calculating twelve more streaks per water pixel on phones. Keep
+      // them in the painted fallback and fade them back in for night.
+      const spill = PHONE && !W.canal.uniforms.painted.value ? 1 - day.value : 1;
+      W.canal.glow(spill ? all.slice(0, 12).map(l => ({
+        x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9 * spill
+      })) : []);
     },
     lit(one) { one(lantern, 1, 5); one(ink, 1, 5); one(whisker, 5, 9); one(arm, 2, 9); for (const f of birds.birds) one(f, 0.6, 2); },
     view(at, eye) { const k = smooth(0, 1, eye.close); return change.frame({...at, cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * (1 - k)}); }, // a little lower than elsewhere: more of the water
+    hour(n) {
+      // Lift the key above the eaves at either end of the crossing. Its
+      // horizontal direction still follows the clock, including shadows.
+      const k = sky3.u.daySun.value.z * (1 - smooth(0, 1, clock.light));
+      if (k) {
+        n.light.y += .19 * k * Math.abs(n.light.x);
+        n.light.normalize();
+      }
+    },
     sky(n, L) {
+      const u = sky3.u;
+      // L includes the low-angle warmth at either end of a full day.
+      // Let the clock fade the sky and architecture together through dusk.
+      const disc = u.daySun.value;
+      // The shared path releases the sun as soon as the attack turn starts.
+      // Keep its last projected position for the first part of the fade.
+      if (clock.turn == null) crossing = disc.z;
+      else disc.z = crossing * (1 - smooth(0, .24 * RED.turn, clock.turn));
+      // Only the last few seconds of the day catch the afterglow. Carry
+      // its colour across the clock reset into dusk and the red turn.
+      const town = 1 - smooth(220, 241, focus.x);
+      // A time skip can start dusk with the sun still in the east.
+      // Follow the eased projection used by skyPath until it catches up.
+      if (clock.turn == null) {
+        const span = .89 * Math.tan(17 * Math.PI / 180) * Math.min(2.4, camera.aspect);
+        const progress = .5 - .5 * disc.x / span;
+        const phase = clock.part === 'day' ? clock.t / (TUNE.day + TUNE.dusk) : 1;
+        sunset = smooth(.82, .898, lerp(phase, progress, disc.z));
+      }
+      const turn = clock.turn == null ? 0 : smooth(0, .28 * RED.turn, clock.turn);
+      const evening = Math.max(sunset, smooth(.18, .81, clock.light)) * (1 - turn);
+      const night = smooth(.96, 1.44, L);
+      const blood = n.red ?? 0;
+      const h = hour.value.set(evening * (1 - night) * (1 - blood), night * (1 - blood), blood).multiplyScalar(town);
+      painted.value = disc.z * (1 - smooth(.24, 1, clock.light)) * (1 - smooth(.65, 1, L));
+      day.value = painted.value * (1 - .87 * h.x);
+      if (day.value) {
+        const blue = day.value;
+        // Flatten the arc above the eaves only during play in daylight.
+        if (clock.turn == null) {
+          const high = .167 + .25*(disc.y-.151);
+          const setting = .126 - .086 * smooth(0, .94, clock.light);
+          disc.y = lerp(disc.y, lerp(high, setting, h.x), painted.value);
+          disc.x *= 1 - .067 * painted.value;
+        }
+        n.dir.lerp(V.set(disc.x, disc.y, -1).normalize(), blue).normalize();
+        sun.color.lerp(Cc.set('#ffead6'), blue);
+        sun.intensity = lerp(sun.intensity, 4.4, blue);
+        sky.color.lerp(Cc.set('#a8d7ff'), blue);
+        sky.groundColor.lerp(Cc.set('#8b779a'), blue);
+        sky.intensity = lerp(sky.intensity, 1.24, blue);
+        n.fog.lerp(Cc.set('#5792dc'), blue);
+        scene.fog.color.copy(n.fog);
+      }
+      // Keep direct shadows, cool the sky fill and reduce the reach
+      // of the pink horizon as the blue hour sets in.
+      n.fog.lerp(Cc.set('#787ac9'), h.x*.83).lerp(Cc.set('#24458c'), h.y*.85);
+      scene.fog.color.copy(n.fog);
+      sky.color.lerp(Cc.set('#779fee'), h.y*.62);
+      sky.intensity *= 1 - .13*h.y - .03*h.z;
+      scene.environmentIntensity *= 1 - .19*h.y - .04*h.z;
+      sun.color.lerp(Cc.set('#9ecaff'), h.y*.76);
       dark = clamp01(L * 0.6 - 0.2); const fog = scene.fog, on = Object.fromEntries(KEYS.map(k => [k, weigh(k, focus.x)])); on.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, focus.x); [fog.near, fog.far] = [0, 1].map(i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], on[k]), OPEN[i]));
+      fog.near += 1 * day.value;
+      fog.far += 6 * day.value;
       const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from))); W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog);
       const eaten = smooth(0, 1, turned.moon), P = print.spread; if (eaten > 0) { sun.intensity *= 1 - 0.85 * eaten; sky.intensity *= 1 - 0.5 * eaten; scene.environmentIntensity *= 1 - 0.45 * eaten; sky3.u.sunC.value.multiplyScalar(1 - eaten); shared.uSunCol.value.multiplyScalar(1 - 0.8 * eaten); for (const k of ['top', 'mid', 'low', 'cloud']) sky3.u[k].value.multiplyScalar(1 - 0.72 * eaten); for (const c of [fog.color, H.haze.value, H.top.value]) c.multiplyScalar(1 - 0.66 * eaten); } // it ate the moon
       P.x = turned.print; if (P.x) { V.set(X(turned.x), 3, 0).project(camera); P.y = (V.x + 1) / 2; P.z = (V.y + 1) / 2; P.w = 1 / camera.aspect; } change.sky(P);

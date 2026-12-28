@@ -2,8 +2,9 @@
 // Same shape as the garden's (levels/01/view/world.js): makeWorld() returns W with trees(), fell(), falls(), update() ... for core/view/view.js.
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
+import {makeFestival} from './festival.js';
 import {X, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {shared, FINE, PHONE} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
@@ -34,6 +35,8 @@ vec3 slab(vec2 p,vec2 size,float shift,out float gap){float r=floor(p.y/size.y);
 `;
 
 export function makeWorld(scene, sky) {
+  shared.uTownDay = own.hall.day;
+  shared.uCanalHour = own.hall.hour;
   const W = {}; scene.add(sky.mesh); W.sparks = makeSparks(scene);
   const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); f(s); }; m.customProgramCacheKey = () => tag; return m; };
   /* ---------- the quay: stone slabs, wet and darker near the water, moss in the joints away from it ---------- */
@@ -57,16 +60,49 @@ export function makeWorld(scene, sky) {
   // Willow leaves and water plants bend in the wind and let the light through; trunks stay still.
   const plantMat = new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, roughness: 0.7, envMapIntensity: 0.5}); inject(plantMat, 'willow', s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind;varying float vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 w0=instanceMatrix[3].xyz;vLeaf=step(color.r*1.12,color.g);float r=length(position.xz),h=vLeaf*(.25+.75*smoothstep(.6,3.5,r))*clamp(position.y+.4,0.,1.);transformed.xz+=vec2(.13,.06)*h*uWind*(sin(uTime*.9+w0.x+position.x*.8)+.45*sin(uTime*2.1+position.z*1.7+position.y+w0.x));}');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;uniform vec3 uSunDir,uSunCol;').replace('#include <opaque_fragment>', '{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),2.);outgoingLight+=diffuseColor.rgb*uSunCol*(.10+.6*back)*vLeaf;}\n#include <opaque_fragment>'); });
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;uniform vec3 uSunDir,uSunCol;').replace('#include <opaque_fragment>', '{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),2.);outgoingLight+=diffuseColor.rgb*uSunCol*(.10+.6*back)*vLeaf;}\n#include <opaque_fragment>');
+    if (FINE) {
+      // Occlusion inside a willow or a clump of bamboo. Derive it once per vertex
+      // from the same radius as the wind, retaining the original leaf motion.
+      s.vertexShader = s.vertexShader.replace('varying float vLeaf;', 'varying float vLeaf, vCrown;')
+        .replace('transformed.xz+=', 'vCrown=smoothstep(.35,4.6,.64*r+.58*position.y);transformed.xz+=');
+      s.fragmentShader = s.fragmentShader.replace('varying float vLeaf;', 'varying float vLeaf, vCrown;uniform float uFine,uBlood;')
+        .replace('#include <opaque_fragment>', `
+          if (uFine>0.) {
+            vec3 leaf = outgoingLight*mix(vec3(.39,.46,.61), vec3(.88,1.04,1.12), vCrown);
+            // Return the leaf pigment in shadow. Copper catches only the
+            // exposed tips that face the moon above the left bank.
+            if (uBlood>0.) {
+              float rim = smoothstep(.43,.88,dot(normal,vec3(-.62,.78,.08)));
+              leaf *= 1.+uBlood*vLeaf*vec3(-.38,.29,.12);
+              leaf += uBlood*vLeaf*vCrown*vCrown*rim*rim*vec3(1.05,.21,.03)*(.28+leaf.g);
+            }
+            outgoingLight=mix(outgoingLight,leaf,uFine);
+          }
+          #include <opaque_fragment>`);
+    }
+  });
+  makeFestival({scene, plantMat});
   const lights = W.lamps = []; // where something burns: [x, y, z, colour, strength], for the lights and their streaks on the water
   const FRONTS = ['front-a', 'front-b', 'front-c'];
+  // The phone backdrop cuts instances to each strip. Give it three
+  // blocks per batch, keeping the middle row in the mirror as before.
+  const rowWidth = PHONE ? 72 : 24;
+  let mid = {}, far = {}, start = LAND.from;
   for (let cx = LAND.from; cx < LAND.to; cx += 24) { // houses behind the quay in three rows, willows between them
-    const near = {}, mid = {}, far = {}, will = {}; const wet = x => basin(x) || basin(x - 5) || basin(x + 5);
+    const near = {}, will = {}; const wet = x => basin(x) || basin(x - 5) || basin(x + 5);
     // Astra's fronts are 9 m wide and stand side by side in rows, open at the back; here and there one is missing.
     const row = (o, wide, z, s, gaps, seed, deep, ok = () => true) => { for (let k = Math.ceil(cx / wide); k * wide < cx + 24; k++) { const x = k * wide; if (ok(x) && rnd(k, seed) > gaps) put(o, FRONTS[(k + 300 + (rnd(k, seed + 1) < 0.5 ? 0 : 1)) % 3], {x, y: 0, z: z - rnd(k, seed + 2) * deep, s}); } };
     row(near, 9, -14.6, 1, 0.26, 40, 0.7, x => !wet(x)); row(mid, 10.4, -31, 1.15, 0.16, 43, 2); row(far, 14.6, -47, 1.6, 0.1, 46, 6);
     for (let i = 0; i < 2; i++) { const x = cx + (i + 0.2 + rnd(i, cx + 30) * 0.6) * 12; if (basin(x) || grove(x) || rnd(i, cx + 31) < 0.3) continue; const s = 0.85 + rnd(i, cx + 32) * 0.4; put(will, 'willow', {x, z: -8.4 - rnd(i, cx + 33) * 2, s, turn: rnd(i, cx + 34) * 6.28}); }
-    plant(near, cx + 12, {r: 56, wild: true, shadow: true, fades: true}); plant(mid, cx + 12, {lod: 1, r: 74}); plant(far, cx + 12, {lod: 1, r: 96, layer: 1}); plant(will, cx + 12, {r: 50, wild: true, shadow: true, solid: plantMat, fades: true});
+    plant(near, cx + 12, {r: 56, wild: true, shadow: true, fades: true});
+    if (cx + 24 - start === rowWidth || cx + 24 >= LAND.to) {
+      const centre = (start + cx + 24) / 2, extra = centre - start - 12;
+      plant(mid, centre, {lod: 1, r: 74 + extra});
+      plant(far, centre, {lod: 1, r: 96 + extra, layer: 1});
+      mid = {}; far = {}; start = cx + 24;
+    }
+    plant(will, cx + 12, {r: 50, wild: true, shadow: true, solid: plantMat, fades: true});
   }
   /* ---------- the quay's edge, what stands on it, and what floats beside it ---------- */
   for (let cx = LAND.from; cx < LAND.to; cx += 24) {
@@ -105,13 +141,92 @@ export function makeWorld(scene, sky) {
   /* ---------- the air: a little mist on the water far back, fireflies and sparks from the baskets ---------- */
   const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}';
   const mist = {value: new T.Color(C.mist)}, sheets = [[-12, 2.4, 0.10, 0.04], [-27, 6, 0.26, 0.03]].map(([z, high, a, v]) => { const m = new T.Mesh(new T.PlaneGeometry(130, high), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {uTime: shared.uTime, c: mist, a: {value: a}, v: {value: v}}, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime,a,v;uniform vec3 c;varying vec2 u;varying vec3 w;${NOISE}void main(){vec2 p=vec2(w.x*.12-uTime*v*3.,w.y*.4+w.z);float k=n(p)*.6+n(p*2.3+4.)*.4;gl_FragColor=vec4(c,min(.8,a*smoothstep(.2,.8,k+.2)*pow(max(0.,1.-u.y),1.4)*smoothstep(0.,.2,u.y)*2.));}`})); m.position.set(0, high / 2 - 1, z); m.renderOrder = 4; m.layers.set(1); m.frustumCulled = false; scene.add(m); return m; });
-  W.air = (x, dir, day, fog) => { for (const m of sheets) m.position.x = x; mist.value.copy(fog).lerp(new T.Color(C.mist), 0.35); };
-  { const N = 90, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.2 + rnd(i, 2) * 7, -13 + rnd(i, 3) * 15], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
-    W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {uTime: shared.uTime, uCam: shared.uCam, uNight: shared.uNight, high: {value: 720}}, vertexShader: 'uniform float uTime,uCam,uNight,high;varying float a;void main(){vec3 p=position;float k=p.x*7.3;p.x=mod(p.x+uTime*.13+sin(uTime*.3+k)*.5-uCam+25.,50.)-25.+uCam;p.y=mod(p.y+uTime*.09,7.)+sin(uTime*.4+k)*.25;vec4 m=modelViewMatrix*vec4(p,1.);a=(.2+.8*smoothstep(.2,.9,sin(uTime*.8+k*3.)*.5+.5))*(1.-smoothstep(20.,25.,abs(p.x-uCam)))*(.35+.65*uNight);gl_Position=projectionMatrix*m;gl_PointSize=.055*(.6+.8*fract(k))*high/-m.z*1.6;}', fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(1.5,.92,.34)*smoothstep(1.,.0,d)*a,1.);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); scene.add(W.motes); }
+  // Keep the willow crowns below the arc, also in shadows and reflections.
+  const willows = chunks.filter(c => c.g.userData.model === 'willow');
+  // The plants, boats and houses are placed by their instance matrices.
+  // Cache their identity transforms across phone strips, shadows and mirror.
+  if (PHONE) for (const {g} of chunks) {
+    if (g.userData.model === 'willow') continue;
+    // Narrow roofs and long hulls straddle the phone backdrop's clipping
+    // plane only in their bounding spheres. Supply the actual depth span.
+    const bounds = new T.Box3();
+    g.traverse(o => {
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+      if (o.isInstancedMesh) {
+        o.computeBoundingBox();
+        bounds.union(o.boundingBox);
+      }
+    });
+    // Margin for the lighter meshes and flexing stems.
+    if (!bounds.isEmpty()) g.userData.span3 = [bounds.min.z - .5, bounds.max.z + .5];
+  }
+  W.air = (x, dir, day, fog) => {
+    for (const {g} of willows) g.scale.y = 1 - .16 * W.hall.day.value;
+    for (const m of sheets) m.position.x = x;
+    mist.value.copy(fog).lerp(new T.Color(C.mist), 0.35);
+  };
+  { const N = 165, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.2 + rnd(i, 2) * 7, -13 + rnd(i, 3) * 15], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
+    // The existing firefly points turn into falling petals in daylight.
+    W.motes = new T.Points(g, new T.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      uniforms: {uTime: shared.uTime, uCam: shared.uCam, uNight: shared.uNight, high: {value: 720}, day: W.hall.day},
+      vertexShader: `
+        uniform float uTime,uCam,uNight,high,day;
+        varying float a,petal;
+        varying vec2 spin;
+        void main(){
+          vec3 p=position;
+          float k=p.x*7.3;
+          petal=day;
+          float turn=k+uTime*(1.12+.6*fract(k));
+          spin=vec2(cos(turn),sin(turn));
+          float drift=step(.5,petal);
+          float id=float(gl_VertexID);
+          p.x=mix(p.x,50.*fract(.618034*id),drift);
+          p.x=mod(p.x+uTime*(.13+(.36+.081*fract(k))*drift)+sin(uTime*.3+k)*.5-uCam+25.,50.)-25.+uCam;
+          p.y=mod(p.y+uTime*(.09-(.46+.18*fract(k))*drift),7.+6.*drift)+sin(uTime*.4+k)*.25;
+          float afloat=drift*max(step(135.,id),step(.845,fract(k*.36)));
+          // Scatter the nearer petals towards the open sky, keeping the
+          // walking lane clear. Every petal has downward drift.
+          p.z+=drift*4.4;
+          p.z=mix(p.z,3.1+4.9*fract(k*.27),afloat);
+          p.y=mix(p.y,-.86,afloat);
+          vec4 m=modelViewMatrix*vec4(p,1.);
+          a=(.2+.8*smoothstep(.2,.9,sin(uTime*.8+k*3.)*.5+.5))*(1.-smoothstep(20.,25.,abs(p.x-uCam)))*(.35+.65*uNight);
+          a*=1.-step(89.5,id);
+          a*=1.-smoothstep(0.,.5,day);
+          a+=smoothstep(.5,1.,petal)*mix(smoothstep(.15,1.3,p.y)*(1.-smoothstep(11.,13.,p.y)),.62,afloat);
+          spin=mix(spin,vec2(1.,.12*spin.y),afloat);
+          gl_Position=projectionMatrix*m;
+          if(day<=.5 && id>=90.)gl_Position=vec4(2.,2.,2.,1.);
+          gl_PointSize=mix(1.,.51+.7*fract(k*2.7),afloat)*(.055+.157*petal)*(.6+.8*fract(k))*high/-m.z*1.6;
+        }`,
+      fragmentShader: `
+        varying float a,petal;
+        varying vec2 spin;
+        void main(){
+          vec2 uv=2.*gl_PointCoord-1.;
+          vec2 leaf=vec2(dot(spin,uv),dot(vec2(-spin.y,spin.x),uv));
+          leaf.y=(leaf.y+.22*leaf.x*leaf.x)*(1.55+abs(spin.y));
+          leaf.y*=.78;
+          float d=length(mix(uv,leaf,petal));
+          d+=petal*.17*smoothstep(.35,.8,leaf.x)*(1.-smoothstep(.0,.32,abs(leaf.y)));
+          if(petal>0. && d>1.) discard;
+          vec3 c=mix(vec3(1.5,.92,.34),mix(vec3(.64,.134,.21),vec3(1.,.51,.49),smoothstep(.15,.83,d)),petal);
+          gl_FragColor=vec4(c*(1.-smoothstep(.55*petal,1.,d))*a,1.);
+        }`
+    })); W.motes.material.name = 'Petals'; W.motes.frustumCulled = false; W.motes.layers.set(1); scene.add(W.motes); }
 
   W.castle = new T.Group(); W.castle.userData = {haze: {value: new T.Color()}, hazeAmount: {value: 0}, first: {value: 0}, relod() {}}; // no floating castle: we are inside it
   W.update = (x, hidden, near = 1, coarse = 0, behind = 0) => {
-    for (const c of chunks) { const d = Math.abs(c.x - x); c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r) && !(c.wild && hidden(c.x)); if (c.g.visible && c.fades) relod(c.g, (d < 30 ? 0 : 1) + coarse); }
+    for (const c of chunks) {
+      const d = Math.abs(c.x - x);
+      c.g.visible = d < (c.fine ? c.r * near * (1 + behind * 0.5) : c.r) && !(c.wild && hidden(c.x));
+      // The phone detail selector visits meshes directly, even in hidden groups.
+      if (PHONE) for (const m of c.g.children) m.visible = c.g.visible;
+      if (c.g.visible && c.fades) relod(c.g, (d < 30 ? 0 : 1) + coarse);
+    }
     for (const m of marks) m.g.visible = Math.abs(m.x - x) < 90;
   };
   return W;
