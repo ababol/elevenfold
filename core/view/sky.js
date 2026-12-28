@@ -86,7 +86,7 @@ export function makeSky(renderer, shared) {
     const sources = {park:'park,q,.184',sky:'sky,q,.846',sunset:'sunset,q,.061',night:'nightMap,q,.1'};
     Object.assign(u,{park:probes.park, sunset:probes.sunset, sky:probes.sky, nightMap:probes.night,
       weights:{value:new T.Vector3()}, uFine:shared.uFine, uEmber:shared.uEmber, uBlood:shared.uBlood});
-    mat.fragmentShader='uniform float uFine,uEmber,uBlood;\n'+mat.fragmentShader
+    mat.fragmentShader='#define FINE_SKY\nuniform float uFine,uEmber,uBlood;\n'+mat.fragmentShader
       .replace('if(detail>.5&&night>.01)',`
   // The warm band stays above the silhouette as the sun drops below the hills.
   if(uEmber>.001){

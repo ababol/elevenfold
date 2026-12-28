@@ -5,6 +5,7 @@ import {M, many} from './models.js';
 import {loadGlb} from './glb.js';
 import {setDoor} from './gates.js';
 import {shared} from './mat.js';
+import {loadPainted} from './olympus.js';
 import {X} from './kit.js';
 
 export const BUILT = ['hall','home-a','home-b','builder-hut','bowmaker','armourer','workshop','gate-wall','town-wall','archer-tower','lamp','ledge'];
@@ -27,7 +28,7 @@ function make(name,...pieces) {
   M[name] = {name,solid:[g],leaf:[],glass:[],joints:[]};
 }
 export async function loadBase() {
-  await loadGlb(FILES);
+  await Promise.all([loadGlb(FILES),loadPainted()]);
   make('lamp-0',piece('lamp'));
   for (const k in sizes) {
     const s = sizes[k], shop = !k.startsWith('home');

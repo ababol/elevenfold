@@ -1,4 +1,5 @@
 // Portals are eddies of cold air. The gate at the western end is made of sunrise instead.
+import {hills,MILLS} from './olympus.js';
 import * as T from 'three';
 import {shared} from './mat.js';
 import {X,rnd} from './kit.js';
@@ -51,9 +52,10 @@ export function arches(scene,cloud) {
   };
 }
 
-export function streams(scene,cloud) {
+export function streams(scene,W){
+  const cloud=W.cloud;
   const places=[[128,5,-11],[141,7,-16],[154,3.8,-8],[168,6,-13],[181,4.7,-9],[195,6.1,-19]];
-  const cloudlets=cloud.batch(scene,30);
+  const cloudlets=hills(scene,W,12);
   const mat=new T.ShaderMaterial({name:'Dew falls',uniforms:{t:shared.uTime,night:shared.uNight,grain:cloud.uniforms.noiseMap},
     side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
@@ -82,9 +84,11 @@ export function streams(scene,cloud) {
       }`});
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,places.length),d=new T.Object3D();
   mesh.count=0;
-  for(const [x,y,z] of places){
-    cloudlets.put(x-1.3,y,z,8.2,3.67);cloudlets.put(x+1.25,y-.3,z+.21,6,2.5);
-    cloudlets.put(x,y+.23,z-.4,5.32,2.8);
+  for(const [x,y,near] of places){
+    // A spring beside a mill rises behind it, so that its cloud never cuts into the wall.
+    let z=near;for(const m of MILLS)if(Math.abs(x-m.x)<9)z=Math.min(z,m.z-3*m.s);
+    const sign=Math.sin(x)<0?-1:1;
+    cloudlets.put(x-.8,y+2.3,z-.4,12.5,1,sign);cloudlets.put(x+sign*1.6,y+1.25,z+.21,10,3,sign);
     d.position.set(x,y*.5,z+.49);d.scale.set(3.21,y+.34,1);d.updateMatrix();
     mesh.setMatrixAt(mesh.count++,d.matrix);
   }
