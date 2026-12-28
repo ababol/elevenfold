@@ -3,7 +3,7 @@ The sun rises from carved clouds over a hearth. A stepped porch grows into a mou
 The last roof holds Zeus’s bolt. Only the fire moves.
 Use ?hall=a. The trial lives in levels/sky/view/hall-a.js and levels/sky/hills/hall-a-{0,1,2,3}.glb.
 Run bash townhall/make/a/build.sh from repo. It uses temple.py, pack.mjs and the supplied ../ref helpers.
-The models are 6.27, 7.39, 8.63 and 9.84 m high and 5.86, 6.56, 7.75 and 8.70 m wide.
-Solid triangles are 7,212 / 9,452 / 11,848 / 14,260, plus 220 for the flame. Total GLB size is 1,102,824 bytes.
-The desktop and phone loader checks passed. The upper colonnades are tight at the last stage.
-The shared capture helper has yet to return the red, night and coin checks.
+Heights are 6.27, 7.10, 8.22 and 9.88 m. Widths are 5.86, 6.56, 7.81 and 8.81 m.
+The solids have 7,540 / 9,604 / 11,948 / 14,500 triangles plus 220 for the flame. Total GLB size is 1,143,696 bytes.
+Desktop and phone loaders passed, as did gameplay comparisons and the flame timing check at 15 and 144 fps.
+The third upgrade’s fixed coin rows overlap the upper gable. The shared HUD is unchanged.

@@ -6,7 +6,7 @@ function hearth() {
   const pos = [], colors = [], indices = [], sides = 10;
   function tongue(z, rings) {
     for (const [j, [x, y, radius, tint]] of rings.entries()) {
-      const first = pos.length / 3, color = new T.Color(tint);
+      const first = pos.length / 3, color = new T.Color(tint).multiplyScalar(1.62);
       for (let i = 0; i < sides; i++) {
         const a = i * 2 * Math.PI / sides;
         pos.push(x + radius * Math.cos(a), y, z + radius * Math.sin(a));
@@ -32,7 +32,7 @@ export function load() {
   const files = {};
   for (let i = 0; i < 4; i++) files['hall-' + i] = {
     url: 'hills/hall-a-' + i + '.glb', joints: false,
-    kinds: {sunlight: 'window', hearth: 'window'}
+    kinds: {sunlight: 'lamp', starshine: 'window', hearth: 'window', lightning: 'lamp', 'amber niche': 'pane'}
   };
   return loadGlb(files);
 }
