@@ -72,7 +72,7 @@ export function makeStage({scene, renderer, camera, W, land}) {
     const gape = beakOpen() ? 0.8 + 0.2 * Math.sin(now * 5) : b.mode === 'clawWarn' || b.mode === 'stabWarn' ? 0 : 0.12; const up = b.mode === 'clawWarn' || b.hand ? 1 : 0; s.claw = fresh ? up : (s.claw ?? 0) + (up - (s.claw ?? 0)) * (1 - Math.exp(-dt * 9)); s.gape = fresh ? gape : (s.gape ?? 0) + (gape - (s.gape ?? 0)) * (1 - Math.exp(-dt * 11)); /* the beak opens while it can be hurt */ s.pose({through: !!b.hand, bite: b.mode === 'stab', open: s.gape, claw: s.claw}); s.flip = flip; s.at += (X(b.x) - s.at) * (1 - Math.exp(-dt * 12)); lampX += (s.at - flip * 0.6 - lampX) * (1 - Math.exp(-dt * 3));
     const holes = tears.map(h => ({x: X(h.x), y: Y(h.y), radius: Math.max(0.01, (h.open ?? 0.4) * (h.r >= 26 ? h.r / 20 : h.r / 20 * 0.55)), kind: h.r >= 26 && h.r !== 30 ? 2 : h.kind % 2, open: h.open ?? 0.4, depth: h.depth, of: h}));
     s.play.material.uniforms.plant.value = Math.max(0,s.root.position.y*SIZE);
-    s.play.U.lit.value = S.lit; const hit = s.play.draw(renderer, {lamp: [lampX, 5], scale: SIZE, at: s.at + s.off, flip, soft: 0.35, holes}); // the light of its beak stands where the rules let it be hit
+    s.play.U.lit.value = S.lit; const hit = s.play.draw(renderer, {lamp: [lampX, 5], scale: SIZE, at: s.at + s.off, flip, soft: 0.35, holes, glow: s.glow = fresh ? 0 : (s.glow || 0) + ((beakOpen() && b.mode !== 'stab' ? 0.85 + 0.15 * Math.sin(now * 7) : 0) - (s.glow || 0)) * (1 - Math.exp(-dt * 14))}); // the light of its beak stands where the rules let it be hit
     if (b.mode !== 'stab') { const k = fresh ? 1 : 1 - Math.exp(-dt * 10); s.off += (X(beakX(b)) - hit.x) * k; s.root.position.y = lampsOff ? s.root.position.y * (1 - k) : clamp(s.root.position.y + (Y(beakY(b)) - hit.y) / SIZE * k, -0.35, 0.5); }
     S.hit = [hit.x, hit.y, s.root.position.y]; window.HIT = S.hit; const key = tears.map(h => (h.id ??= ++ids) + (h.open >= 1 ? 'o' : h.open?.toFixed(1))).join(); if (key !== clothKey) { clothKey = key; if (cloth) { all.remove(cloth); cloth.geometry.dispose(); cloth = null; } if (holes.length) { const cuts = anchorCuts(T, bays.children, holes, CLOTH); for (const c of cuts) c.of.depth = c.depth; /* found once for each tear */ cloth = tornSilk(T, cuts, CLOTH); all.add(cloth); } }
     shafts.forEach((m, i) => holes[i] ? shaft(m, holes[i], holes[i].x < lampX ? -1 : 1) : m.visible = false);
@@ -99,17 +99,16 @@ export function makeStage({scene, renderer, camera, W, land}) {
       all.visible = bays.visible; paperHall.visible = false;
       W.hush?.(S.silkDown === 1); return;
     }
-    const silk = b.phase === 3 && !THIRD.kind; // the shadow play behind the great silk. The other last parts (rules/third.js) stay in the hall of paper, only darker
-    S.silkDown = !silk || !play ? 0 : smooth(.84, 2.19, e);
-    all.visible = play; S.paper = play && (!silk || e < 2.85); paperHall.visible = S.paper;
+    S.silkDown = b.phase < 3 || !play ? 0 : smooth(.84, 2.19, e);
+    all.visible = play; S.paper = play && (b.phase === 2 || b.phase === 3 && e < 2.85); paperHall.visible = S.paper;
     if (S.paper) moon.position.x = b.x * 0.05 - 9 + 0.12 * Math.sin(now * 0.5);
-    S.dark = !play ? 0 : b.phase === 3 ? silk || b.mode === 'fallen' ? lights(e) : THIRD.kind === 'lamps' ? 0.9 * (b.mode === 't-begin' ? clamp(1 - b.t / b.long, 0, 1) : 1) : 0 : 0; /* one lamp for each snap of its beak */ S.lit = silk && play ? smooth(1.17, 2.76, e) : 0; S.behind = silk && play ? smooth(2.92, 3.67, e) : 0;
-    bays.visible = silk && play && S.silkDown > 0; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
+    S.dark = !play ? 0 : b.phase === 3 ? lights(e) : 0; /* one lamp for each snap of its beak */ S.lit = b.phase === 3 && play ? smooth(1.17, 2.76, e) : 0; S.behind = b.phase === 3 && play ? smooth(2.92, 3.67, e) : 0;
+    bays.visible = b.phase === 3 && play && S.silkDown > 0; if (bays.visible) bays.position.y = 21 * (1 - S.silkDown); curtain(shadow,b,bays,e); back.visible = bays.visible && S.lit > 0 && b.mode !== 'lampsOut'; back.position.x = lampX; back.material.uniforms.lit.value = S.lit;
     W.hush?.(S.paper || bays.visible && S.silkDown >= 1); showTowers();
     if (b.mode === 'lampsOut' && bays.visible) lampX = project(shadow,b,e,renderer,SIZE,S.lit);
     else if (bays.visible && S.lit > 0) showShadow(dt); else if (!bays.visible) { clawArm.root.visible = bird.root.visible = false; for (const m of shafts) m.visible = false; shadow.of = null; }
   };
-  S.shadowed = () => S.ready && boss.phase === 3 && !THIRD.kind && S.behind >= 1 && boss.mode !== 'fallen';
+  S.shadowed = () => S.ready && boss.phase === 3 && S.behind >= 1 && boss.mode !== 'fallen';
   S.dim = (sun, sky) => { if (S.dark > 0) { sun.intensity *= 1 - 0.8 * S.dark; sky.intensity *= 1 - 0.62 * S.dark; scene.environmentIntensity = 0.75 * (1 - 0.6 * S.dark); } };
   return S;
 }

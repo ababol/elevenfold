@@ -51,6 +51,13 @@ export function createBowMotion(T,limbs,J={}){
    const grow=m==='grow',sink=m==='gallopWarn',fall=m==='fallen'
    const draw=m==='bigDraw',loose=m==='bigLoose',low=m==='pluckWarn',pluck=m==='pluck'
    const shake=m==='shake',high=m==='shakeWarn',open=m==='open',hurt=m==='hurt'
+   const dread=m==='dread',haul=dread?ramp(p,.24,.89):0
+   // The stave follows her wrist. The outer bays and the wine lag
+   // behind it, crossing the centre just after she loses her purchase.
+   const load=open?ramp(t,.37,.73)*ramp(s.length-t,.35,.64):0
+   const pull=load*ramp(t,.88,1.42)*ramp(t,1.8,1.46)
+   const impact=open&&s.struck?1-ramp(t,.04,.32):0
+   const push=s.impact??-1
    const gone=m==='burst'||m==='gallop'||m==='ram'||m==='rise'
    const w=time+6.283*((s.seed||0)*.618034%1)
    const hit=t<.436?t-.06:t-.81,whip=pluck&&hit>0?exp(-9*hit)*sin(32*hit):0
@@ -62,6 +69,11 @@ export function createBowMotion(T,limbs,J={}){
    out.wine=clip(drive(65,gone?0:grow?ramp(p,.744,1):sink?1-ramp(p,0,.46):fall?1-ramp(t,0,1.24):1,dt))
    const held=clip(drive(66,hook,dt))
    palm(0,grip);palm(1,hand)
+   // The wrist flies clear. The rooted wood recoils later than her arm.
+   if(impact){
+     grip.x=mix(grip.x,-4.4-push*.62*sin(12*t),impact)
+     grip.y=mix(grip.y,5.4+.3*sin(16*t),impact)
+   }
    // During emergence the leader is rooted below her reaching fingers.
    const gather=drive(67,grow?1-ramp(p,0,.426):0,dt)
    grip.y=mix(grip.y,-.35,gather)
@@ -71,9 +83,9 @@ export function createBowMotion(T,limbs,J={}){
    grip.y-=5.9*burial
    const overhead=drive(69,high?ramp(p,.12,.65):shake?1:0,dt)
    const aim=drive(70,(s.aim||0)*(draw?ramp(p,.13,.69):loose?1-ramp(t,0,.45):0),dt)
-   const slack=drive(71,open?ramp(t,.04,.57):0,dt)
+   const slack=drive(71,open?ramp(t,.04,.57)*ramp(s.length-t,.03,.35):0,dt)
    const idle=drive(74,m==='idle'||m==='roam'?1:0,dt)
-   out.sag=1.35*slack
+   out.sag=1.35*slack+1.64*impact+load*.91*sin(5.15*t-2.2)
    const shorten=drive(75,draw||loose||low||pluck||open?1:0,dt)
    const twang=drive(72,whip,dt)
    const sway=drive(73,loose?exp(-7*t)*sin(30*t):0,dt)
@@ -107,7 +119,12 @@ export function createBowMotion(T,limbs,J={}){
        const ripple=.005*sin(2.64*w-.75*j+i)+.003*sin(5.36*w-j)+idle*.0034*sin(1.47*w-j*.29)
        const lowBend=i?(low?ramp(p,.21,.76)*.087:pluck?.087*(1-ramp(hit,0,.06))*(t<.436?1:ramp(t,.436,.74))-.19*whip:0):0
        const outer=i?0:j===3?-.104:j===4?-.187:j===5?-.203:j===6?.153:j===7?.19:0
-       const bend=b[2]*(.53+.47*flex-.21*slack)+outer*flex+(i?-.021:.066)*wave+
+       const delay=t-.026*j
+       const lash=open&&s.struck&&delay>0?sin(24*delay)*exp(-6*delay):0
+       const wrench=(j===0?(i?.16:-.31):.027)*haul
+       const kick=(j===0?(i?.34:-.39):(i?-.085:.15))*push*lash
+       const lean=i?-.065*load*sin(4.21*t):load*(.23*sin(4.21*t-.12*j-1.54)-.065)-.045*pull
+       const bend=lean*(j===0?1:j<4?.11:-.09)+wrench+kick+b[2]*(.53+.47*flex-.21*slack)+outer*flex+(i?-.021:.066)*wave+
          (!i&&j===0?.428*slack+.12*flex:0)+
          (j===0?(i?.18:-.12)*aim+(i?0:.456)*overhead:i&&j===1?.193*overhead:0)+ripple+lowBend*(j===1?-1:.58)
        const droop=fall?.43*(1-size):grow?-.28*(1-size)+.082*lock:0
@@ -124,9 +141,11 @@ export function createBowMotion(T,limbs,J={}){
    second.copy(grip).add(scratch.set(.02,-.78,-.17))
    string.lerpVectors(ties[1],ties[0],.349)
    string.x+=.048*sin(13*w)+slack*(1.1+.36*sin(w*3))-1.12*twang-.79*sway
-   string.y-=1.84*slack
+   string.x+=load*(1.65*sin(5.15*t-2.9)+.3)
+   string.y+=load*.85*sin(5.15*t-2.24)-1.84*slack
    string.z+=3.85*slack
    string.lerp(hand,held)
+   if(impact)string.x-=push*impact*(1.16+1.8*sin(24*t))
    grip.x*=-face;second.x*=-face;string.x*=-face;ties[0].x*=-face;ties[1].x*=-face
    last=t
    return out
@@ -142,7 +161,10 @@ export function createBowMotion(T,limbs,J={}){
        mode==='shakeWarn'&&s.mode==='shake'||mode==='pluckWarn'&&s.mode==='pluck'
      age=0;blend=mode==='shake'&&s.mode==='roam'?.5:paired?.038:.22;mode=s.mode;start.set(x);speed.set(v)
    }
-   time+=dt;age+=dt
+   if(mode==='dread'||mode==='open'){
+     blend=mode==='dread'?.21:0
+     age=time=s.t
+   }else{time+=dt;age+=dt}
    return pose(dt,s)
  }
  return {update,reset}

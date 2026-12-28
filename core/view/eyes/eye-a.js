@@ -9,10 +9,10 @@ const origin={
   gaze:[.235,0,0],iris:[0,0,0],stop:[.235,0,0],wick:[.235,0,0],
   sol:[.62,.026,-.408],luna:[-.665,-.028,.38],daylight:[0,0,0]
 };
-function reset(J,o){
+function reset(J,rest){
   for(const name in origin){
     const j=J[name];
-    j.position.set(...(o.rest?.[name]?.at ?? origin[name]));
+    j.position.set(...(rest?.[name]?.at ?? origin[name]));
     j.scale.set(1,1,1);
     j.rotation.set(0,0,0);
   }
@@ -90,7 +90,7 @@ function companions(J,clip,t){
   place(J,s,m,heat,size,spin);
 }
 export function pose(J, clip, t, o={}) {
-  reset(J,o);
+  reset(J,o.rest);
   companions(J,clip,t);
   const e=(a,b)=>ease(a,b,t), wave=(period)=>.5-.5*Math.cos(tau*t/period);
   let top=1, bottom=1, high=1, low=1;
@@ -402,4 +402,195 @@ function hood(J,top,bottom,high,low){
   J.chin.scale.set(1+.025*low,1,1);
   J.crown.position.x=.235-.108*high;
   J.chin.position.x=.235-.055*low;
+}
+
+// Boss shot. One strip and a camera-facing disc share one draw, including
+// the part over the boss where the chosen point can lie inside its skin.
+export function makeWakeBeam(T) {
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([
+    -1,-1,0, 1,-1,0, 1,1,0, -1,1,0,
+    -1,-1,1, 1,-1,1, 1,1,1, -1,1,1
+  ],3));
+  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  // Start with a valid span and radii for the warm-up draw.
+  const delta=new T.Vector3(1,0,0), ray=new T.Vector4(0,0,0,0);
+  const contact=new T.Vector4(0,1,0,0), pulse=new T.Vector4(0,0,1,0);
+  const daylight={value:0};
+  const mat=new T.ShaderMaterial({
+    uniforms:{delta:{value:delta},ray:{value:ray},contact:{value:contact},pulse:{value:pulse},tear:{value:0},daylight},
+    transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+    // Add light, with a little coverage at the gold edges against snow.
+    blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
+    vertexShader:`
+      uniform vec3 delta;
+      varying vec3 local;
+      varying float span;
+      void main(){
+        vec4 v=modelViewMatrix[3];
+        vec3 d=mat3(modelViewMatrix)*delta;
+        span=max(.001,length(d.xy));
+        local=position;
+        if(position.z<.5){
+          local.x=mix(-1.6,span+1.6,.5+.5*position.x);
+          local.y*=1.6;
+          v.xyz+=d*(local.x/span);
+          v.xy+=vec2(-d.y,d.x)*(local.y/span);
+        }else{
+          local.xy*=4.2;
+          v.xyz+=d;
+          v.xy+=local.xy;
+        }
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader:`
+      uniform vec4 ray,contact,pulse;
+      uniform float tear,daylight;
+      varying vec3 local;
+      varying float span;
+      const vec3 honey=vec3(1.,.43,.052), sun=vec3(1.,.84,.46);
+      float bell(float v){return exp(-v*v);}
+      // Long points on the axes, short ones between them.
+      float star(vec2 v){
+        vec2 a=abs(v);
+        vec2 b=abs(vec2(v.x+v.y,v.x-v.y))*1.12;
+        float d=min(max(a.x,a.y)+4.8*min(a.x,a.y),max(b.x,b.y)+3.6*min(b.x,b.y));
+        return 1.-smoothstep(.88,1.04,d);
+      }
+      void main(){
+        vec2 p=local.xy;
+        float alpha=0., glass=0.;
+        vec3 c=vec3(0.);
+        if(local.z<.5){
+          float x=p.x, head=span*ray.x;
+          float along=step(0.,x)*step(x,head);
+          float w=max(.037,.46*fwidth(p.y));
+          // Four splinters peel off in reverse order. Their torn ends burn
+          // hotter and shear apart while the light runs back to the lens.
+          float hot=0.;
+          if(tear>0.){
+            float u=clamp(x/span,0.,.99999);
+            float part=floor(4.*u), f=fract(4.*u);
+            float pull=smoothstep(.04*(3.-part),1.-.19*part,tear);
+            float split=smoothstep(0.,.20,tear);
+            p.y+=mix(-1.,1.,mod(part,2.))*f*(.19*split+.42*pull);
+            float end=1.-.09*split-.92*pull;
+            along*=step(f,end)*(1.-pull);
+            hot=split*bell((f-end)/.074);
+            w+=.065*split*smoothstep(0.,.20,min(f,end-f));
+          }
+          float y=abs(p.y);
+          float edge=bell(y/(w+.052));
+          c=along*(sun*1.52*bell(y/w)+honey*(.33*edge+(.11+hot)*bell(y/.22)));
+          alpha=along*.33*edge;
+          glass=along*(1.-smoothstep(w+.045,w+.136,y));
+          float lens=length(p);
+          c+=ray.y*(sun*bell(lens/.17)+honey*.45*bell(lens/.63));
+          c+=ray.w*(sun*1.6*star(p/.93)+honey*.9*bell(lens/.64));
+          vec2 tip=vec2(x-head,p.y);
+          c+=ray.z*(sun*2.*bell(length(tip)/.235)+honey*.65*bell(length(tip)/.63));
+          if(pulse.y>0.){
+            // A dart with two trailing barbs and a bright diamond at its head.
+            vec2 q=vec2(x-span*pulse.x,p.y)/pulse.y;
+            float d=abs(q.x+.52)*.59+abs(q.y)*1.52;
+            float wing=abs(abs(q.y)+.39*q.x-.26);
+            float trail=smoothstep(-2.2,-1.25,q.x)*(1.-smoothstep(-.5,0.,q.x));
+            float barb=bell(wing/.085)*trail;
+            float body=1.-smoothstep(.73,.97,d);
+            alpha=max(alpha,max(1.-smoothstep(1.,1.32,d),trail*bell(wing/.21)));
+            glass=max(glass,max(1.-smoothstep(1.24,1.53,d),trail*bell(wing/.27)));
+            c+=honey*(.31*bell(length(q)*1.12)+1.45*barb+.94*body)
+              +sun*(1.94*star(q/.95)+1.8*bell(d*1.7));
+          }
+        }else{
+          float r=length(p);
+          c=contact.x*(sun*1.8*bell(r/.13)+honey*(.52*bell(r/.39)+.16*bell(r/contact.y)))*(1.-smoothstep(3.,4.2,r));
+          if(contact.w>0.){
+            float edge=abs(r-contact.z);
+            float rim=1.-smoothstep(.039,.091,edge);
+            alpha=.86*contact.w*(1.-smoothstep(.09,.168,edge));
+            glass=contact.w*(1.-smoothstep(.142,.217,edge));
+            c+=contact.w*(sun*1.38*rim+honey*(.38*bell(edge/.21)+.23*bell(edge/.10)));
+          }
+          if(pulse.w>0.){
+            float cut=star(p/pulse.z);
+            alpha=max(alpha,pulse.w*star(p/(pulse.z+.38)));
+            c+=pulse.w*(honey*(1.2*cut+.33*bell(r/(.62*pulse.z)))
+              +sun*(2.45*star(p/(.83*pulse.z))+.42*bell(r/(.24*pulse.z))));
+          }
+        }
+        // Tint the existing edge coverage too, where the fins meet the dart.
+        // Blend the rest of the amber behind the luminous core.
+        vec3 amber=vec3(.69,.19,.006);
+        float tint=.89*daylight*glass;
+        float cover=tint*(1.-alpha);
+        c+=tint*max(vec3(0.),amber*alpha-c);
+        gl_FragColor=vec4(c+cover*amber,alpha+cover);
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.Mesh(geo,mat);
+  mesh.frustumCulled=mesh.visible=false;
+  mesh.renderOrder=100;
+  return {mesh,daylight,sun:[0,0,0],moon:[0,0,0],time(t,lit,up){
+    this.t=t; this.up=up;
+    let i=0;
+    while(i<EYE.knocks.length && (up>=0 || lit>=EYE.knocks[i])) i++;
+    const until=i<EYE.knocks.length ? EYE.knocks[i]*EYE.wake-t : 99;
+    // Measure backwards from the next knock so the dart reaches the
+    // target on the rules tick, even as the lens or the target moves.
+    const flight=Math.max(0,1-until/.41);
+    const force=.61+.13*i;
+    this.drawIn=force*ease(.76,.43,until)*(1-ease(0,.19,flight));
+    this.kick=force*(ease(0,.19,flight)-ease(.19,.89,flight));
+    // ray: reach, lamp, leading point, shutter light
+    const reach=Math.min(1,t/.25);
+    mat.uniforms.tear.value=Math.max(0,up/.35);
+    ray.set(reach,(1.3-.88*ease(.02,.26,t))*(1-ease(.23,.36,up)),1-ease(.22,.27,t),this.drawIn);
+    const age=up>=0 ? up : i ? t-EYE.knocks[i-1]*EYE.wake : 99;
+    const size=.44+.14*i, spread=1-(1-Math.min(1,age/.56))**3;
+    const flash=1-ease(.077,.149,age);
+    // contact: glow and radius, ring radius and opacity
+    // pulse: distance and size of the dart, radius and intensity of the star
+    contact.set(ease(.24,.26,t)*(1-ease(.08,.57,up)),1.1+.49*i,size*(1.23+2.2*spread),1-ease(.13,.5,age));
+    pulse.set(flight,1.17*force*ease(0,.085,flight),size*(2.04+.72*flash),flash);
+  },draw(from,to){
+    mesh.position.copy(from);
+    delta.subVectors(to,from);
+    mesh.visible=this.up<.57 && delta.lengthSq()>.001;
+  }};
+}
+
+// Pull the shells in around the lamp, then kick the barrel back as the light
+// escapes. The beam joint is a sibling of the drum, so follow its muzzle.
+export function poseWake(J,beat,rest) {
+  reset(J,rest);
+  const {t,up,drawIn,kick}=beat;
+  const seat=ease(.31,.82,up), blink=ease(.045,.15,up)-ease(.16,.255,up);
+  const close=ease(.28,.50,up);
+  const open=ease(0,.1,t)*(1-blink)*(1-close);
+  const lids=open*(1-.82*drawIn);
+  hood(J,.158*(1-close)+.95*lids,.163*(1-close)+.87*lids,lids,lids);
+  const bank=1-ease(.04,.44,up);
+  const lamp=Math.max(1-ease(0,.08,t),drawIn);
+  const strip=.001+.999*lamp;
+  J.stop.scale.setScalar(strip);
+  J.wick.scale.set(Math.min(1,strip*14),strip,Math.min(1,strip*14));
+  const fill=.001+.999*bank;
+  J.bank.scale.set(fill,Math.min(1,4*fill),fill);
+  J.iris.scale.setScalar(Math.max(.001,(1-.48*lamp)*(1-close)));
+  const lean=ease(.025,.215,up)-ease(.215,.59,up);
+  const tilt=.38*lean-.12*ease(.24,.56,up)+(.025+.028*(1-Math.cos(tau*up/5)))*seat;
+  const shift=(.036-.10*ease(.01,.14,t)+.12*drawIn-.24*kick)*(1-seat)-.29*lean;
+  J.drum.position.x=shift;
+  J.drum.rotation.z=tilt;
+  J.beam.position.x=shift+.98*Math.cos(tilt);
+  J.beam.position.y+=.98*Math.sin(tilt);
+  const fall=ease(.02,.72,up);
+  for(let i=0;i<3;i++){
+    beat.sun[i]=mix(sunFocus[i],sunRest[i],fall);
+    beat.moon[i]=mix(moonBack[i],moonRest[i],fall);
+  }
+  place(J,beat.sun,beat.moon,bank,.68+.32*fall);
 }

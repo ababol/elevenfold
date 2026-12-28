@@ -4,8 +4,11 @@
 // Part 3 was made a bit easier (Arnaud, 2026-12-24: "last phase should be a bit easier"): two attacks before the pillar stays, two pillars, more time to climb.
 const DEEP = {hy: 150, press: 128, far: 420, speed: 640, fin: 44, pearl: 202, top: 330, pearlX: -80, turn: 4.6, fall: 4.6};
 // It sleeps at BOSS_HOME, near enough for the Eye on the last wall. Woken, it slides back into its bay: the fight is at KRAKEN.x, clear of the quay.
-const KRAKEN = {x: 5640, arm: 185, armHalf: 15, slide: 2.4, eyeX: -48, eyeLow: 44, eyeHigh: 212, eyeR: 27, look: 92, keep: 96};
+const KRAKEN = {x: 5640, arm: 185, armHalf: 15, slide: 2.4, heave: 0.6, eyeX: -48, eyeLow: 44, eyeHigh: 212, eyeR: 27, look: 92, keep: 96};
 const GOLEM = {top: 250, half: 80, coreX: KRAKEN.eyeX, stone: []}; // what the shared rules ask of a boss
+// The front of the closed lids is the pivot of the sleeping pose.
+LEVEL.wakeAt = (at = {}) => { at.x = boss.x - 42; at.y = SEA - 62; at.z = 1.65; return at; };
+LEVEL.wakeWide = 186;
 let sweeps = []; // low waves its arms send along the sea floor: jump over them or dodge through
 function calmBoss() {
   boss = {x: KRAKEN.x, y: SEA, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, done: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, rise: 0, open: 0, taken: 0, slams: [], post: {x: KRAKEN.x - 170, up: 0}, sway: 0, cast: null, did: null, hx: KRAKEN.x - 60, hy: DEEP.hy, side: 1};
@@ -13,7 +16,7 @@ function calmBoss() {
 }
 const eyeUp = () => boss.phase === 2 ? boss.hy : boss.phase === 3 ? DEEP.pearl + 3 * Math.sin(now * 0.9) : KRAKEN.eyeLow + (KRAKEN.eyeHigh - KRAKEN.eyeLow) * boss.rise, eyeOf = () => ({x: boss.phase === 2 ? boss.hx : boss.phase === 3 ? boss.x + DEEP.pearlX : boss.x + KRAKEN.eyeX, y: SEA - eyeUp()});
 const armTop = () => boss.phase === 3 ? DEEP.top : KRAKEN.arm, armX = up => boss.post.x + (boss.phase === 3 ? boss.sway * 0.6 * Math.sin(Math.PI * up / DEEP.top) : boss.sway * (up / KRAKEN.arm) ** 2);
-function wakeBoss() { if (boss.mode !== 'roam') return; window.feel?.('wake'); say(boss.x - 150, SEA - 170, 'It wakes!', '#ffb0a0'); boss.mode = 'roar'; boss.t = KRAKEN.slide; boss.from = boss.x; if (!calm) shake = 6; }
+function wakeBoss() { if (boss.mode !== 'roam') return; window.feel?.('wake'); boss.mode = 'roar'; boss.t = KRAKEN.heave + KRAKEN.slide; boss.from = boss.x; if (!calm) shake = 6; }
 function footholds() {
   if (boss.mode === 'fallen' || boss.post.up < 0.95) return [];
   return arrows.filter(a => a.mode === 'planted').map(a => ({x: a.x - Math.cos(a.a) * 9 - 15, y: a.y - 2, w: 30, boss: true, arrow: a})).concat(boss.phase === 3 ? [] : {x: armX(KRAKEN.arm) - 13, y: SEA - KRAKEN.arm, w: 26, boss: true});
@@ -63,7 +66,7 @@ LEVEL.hazards = dt => {
 };
 // What it is about to do, for the picture (view/boss.js): cast = {what, k} with k from 0 (it begins to wind up) to 1 (it lets go), done = {what, t} with t the seconds since it let go.
 function tellBoss(dt) {
-  const b = boss, T = TUNE.boss, w = {slamWarn: 'slam', sweepWarn: 'sweep', inkWarn: 'ink', dashWarn: 'dash', plant: 'plant', roar: 'roar'}[b.mode], long = b.mode === 'plant' ? T.plant : b.mode === 'roar' ? (b.phase > 1 ? DEEP.turn : 1.5) : T[b.mode];
+  const b = boss, T = TUNE.boss, w = {slamWarn: 'slam', sweepWarn: 'sweep', inkWarn: 'ink', dashWarn: 'dash', plant: 'plant', roar: 'roar'}[b.mode], long = b.mode === 'plant' ? T.plant : b.mode === 'roar' ? (b.phase > 1 ? DEEP.turn : KRAKEN.heave + KRAKEN.slide) : T[b.mode];
   let cast = w ? {what: w, k: clamp(1 - b.t / long, 0, 1)} : b.mode === 'climb' && b.phase > 1 && b.spat < 1 ? {what: 'spit', k: clamp(1 - b.spat, 0, 1)} : null;
   if (b.did) b.did.t += dt; if (b.cast && (!cast || cast.what !== b.cast.what || cast.k < b.cast.k - 0.3)) b.did = {what: b.cast.what, t: 0}; b.cast = cast;
 }
@@ -88,6 +91,16 @@ function stepBoss(dt) {
   const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt); b.t -= dt; stepSlams(dt);
   const climbs = b.mode === 'climb', high = climbs && heroes().some(q => q.y < SEA - KRAKEN.look || q.on?.boss); b.seen = high ? Math.max(0.9, (b.seen || 0) - dt) : Math.max(0, (b.seen || 0) - dt);
   const press = b.mode === 'press'; b.rise = toward(b.rise, press ? 1 : b.phase === 2 ? 0 : b.phase === 3 && b.mode !== 'fallen' ? 1 : b.mode === 'fallen' ? 0.15 : climbs ? 1 : b.mode === 'roam' ? 0.22 : 0.34, dt * (press ? 1.5 : climbs ? 0.4 : 0.7)); b.open = toward(b.open, (climbs && b.seen > 0 || press) && b.rise > 0.7 && b.shut <= 0 ? 1 : b.mode === 'roar' ? 0.8 : b.mode === 'fallen' ? 0 : 0.18, dt * 4.5);
+  if (b.mode === 'roam') {
+    // Keep the last impact moving forward even if the wall goes down.
+    if (!b.lit || (orb.on === 'boss' && orb.mode === 'fire')) b.beamEnd = b.lit;
+    b.shut = b.lit < EYE.knocks[2] ? 1 : 0;
+    b.open = b.shut ? 0 : .12;
+  } else if (b.phase === 1 && b.mode === 'roar') {
+    const up = b.woke ?? KRAKEN.heave + KRAKEN.slide - b.t;
+    b.shut = Math.max(0, .18 - up);
+    b.open = Math.min(clamp((up - .18) / .12, 0, 1), .18 + .82 * clamp((2.72 - up) / .76, 0, 1));
+  }
   b.post.up = toward(b.post.up, b.mode === 'plant' || climbs ? 1 : 0, dt * (b.mode === 'plant' ? 1.4 : 2)); const sway = climbs && b.phase > 1 ? Math.sin(now * (b.phase > 2 ? 1.7 : 1.2)) * 11 : 0; b.sway = toward(b.sway, sway, 60 * dt);
   for (const a of arrows) if (a.mode === 'planted') { const x = armX(a.up) + a.side; if (p.on?.arrow === a) p.x += x - a.x; a.x = x; if (b.post.up < 0.9 || a.y > sea.y + 5) { a.mode = 'loose'; a.vx = -40; a.vy = 0; } } // the water washes the low ones out
   if (b.mode === 'roam') { sea.goal = 0; return; } // asleep: only the Eye wakes it

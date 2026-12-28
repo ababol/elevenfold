@@ -4,6 +4,7 @@ import * as T from 'three';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
 import {ease} from './foes.js';
+import {sleeping} from './waking.js';
 import {MOVES} from './boss-moves.js';
 const {PI, sin, cos, min, max, abs, exp} = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 export const HOOD = -1.34, SHIFT = 1.74; // how far the hood swings up to cover the hole; metres the model stands ahead of boss.x, so that the hole is where the rules have it
@@ -18,6 +19,7 @@ function movePlays(o, b, d) {
   return o.move;
 }
 export function poseNautilus(f, b, now, dt) {
+  if (b.mode === 'roam' || b.mode === 'roar' && b.phase === 1) return sleeping(f, b, now, HOOD);
   const o = f.life, d = min(dt, 0.1), T0 = TUNE.boss, name = b.mode; if (name !== o.name) { o.was = o.name; o.name = name; o.t = 0; } else o.t += d;
   const g = {}, t = o.t, br = sin(now * 1.1), k = clamp(abs(b.x - (o.x ?? b.x)) / max(dt, 0.001) / 60); o.x = b.x; o.go = mix(o.go ?? 0, k, 1 - exp(-d * 5)); const step = b.step * 0.05 * 1.9, warn = T0[b.mode] ? clamp(1 - b.t / T0[b.mode]) : 0;
   // what each part does at rest: the arms never stop searching the sand

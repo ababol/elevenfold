@@ -8,8 +8,7 @@
   "rules": [
     "rules/silk.js",
     "rules/library.js",
-    "rules/griffin.js",
-    "rules/second.js", "rules/third.js"
+    "rules/griffin.js"
   ],
   "late": []
 }

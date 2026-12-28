@@ -7,12 +7,11 @@ import {prepare} from './flat.js';
 import {loadGlb} from './glb.js';
 import {loadLand} from './world.js';
 import {loadBuildings, toneShared, vaneOf, BUILT} from './buildings.js';
+import {makeWind} from './griffin-wind.js';
 import {griffin, poseGriffin, beakOf} from './boss.js';
 import {changes, closeIn, frameBook, passBook} from './change.js';
 import {makeStage} from './stage.js';
 import {makePages} from './pages.js';
-import {makeSecond} from './second.js';
-import {makeThird} from './third.js';
 import {makeZones} from './zones.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
 import {DYES} from './people.js';
@@ -25,9 +24,9 @@ export const INSIDE = true, RIFT_LIGHT = '#ff7a30', PERCH = [-2.7, -2.7];
 export const ledge = l => { const g = model('ledge-' + l.art); g.position.y = Y(l.y); return g; }; // the shelves hang: their models start at the shelf
 DYES.archer = {h: 0.105, s: 0.86}; DYE.archer = '#c98a1e'; // the archers' purple vanishes before the violet shelves: here they wear saffron
 const BEASTS = ['foe-louse', 'foe-knight', 'foe-owl', 'foe-moth', 'foe-press', 'boss'], SIZE = {'foe-moth': 1.25, 'foe-owl': 1.15}, LIFT = {'foe-louse': 2.4, 'foe-owl': 2.1, 'foe-press': 1.5, 'foe-moth': 1.2}; // LIFT: dark monsters before a dark hall
-let stage3 = null, second3 = null, last3 = null; // what the griffin does to the hall; its second and its last part
+let stage3 = null; // what the griffin does to the hall
 export const first = () => Promise.all([loadLand(), loadBuildings()]);
-export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); await second3.load(); await last3.load(); stage3.prepareChange(); return []; };
+export const later = async () => { await loadGlb(Object.fromEntries(BEASTS.map(n => [n, {url: `silk/${n}.glb`, kinds: {'glow*': 'ember', '*': 'enamel'}, size: SIZE[n] || 1, lift: LIFT[n] || 1}]))); for (const n of BEASTS) prepare(M[n]); await stage3.load(); stage3.prepareChange(); return []; };
 
 const dusk = new T.Color('#543455');
 const INK = {deep: ['#430a78', '#4d0f62', '#1f0a52'], sky: ['#7d6cc4', '#a8708e', '#3a2f7c'], tint: ['#dcc2ff', '#f0bfd2', '#a894ee']}; // the canal by day, dusk and night
@@ -53,9 +52,9 @@ export function createLevel(o) {
   const scaffolds = crowd(() => model('scaffold'), 6); let vane = null;
 
   /* ---------- the griffin ---------- */
-  let living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
-  second3 = makeSecond({scene, shown: () => paper}); last3 = makeThird({scene, shown: () => paper});
-  const born = name => { const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
+  const rolls = [];
+  let wind, living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
+  const born = name => { wind ||= makeWind(scene,W); const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
   let change;
   stage3.prepareChange = () => {
     living ||= born('boss'); paper ||= born('griffin-paper');
@@ -66,13 +65,16 @@ export function createLevel(o) {
   };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
-    if (ready && (second3.update(dt, now) || last3.update(dt, now))) { shown = paper; living.root.visible = living.glow.visible = stage3.blade.root.visible = false; behindRoad(paper.behind.value); return; }
+    if (!nesting(b)) living?.releasePose();
     if (ready && change?.(b)) { shown = paper.root.visible ? paper : living; stage3.blade.root.visible = false; return; }
     shown = stage3.paper || b.mode === 'lampsOut' ? paper : living;
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;
     shown.lod(Math.min(1, quality3.coarse)); shown.root.position.set(X(b.x) + (b.onTop > T0.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), shown.deep); poseGriffin(shown, b, now, dt); shown.rig.position.z -= stage3.behind * 6; if (shown === paper) thin(b, now); behindRoad(shown.behind.value);
     shown.flash.w = 0.16 * clamp01(b.flash / 0.35); shown.hurt.value += (bossHurt() - shown.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
-    const glow = shown.glow; glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
+    const glow = shown.glow;
+    if (shown.eye) return shown.eyeGlow(glow);
+    glow.material.color.setHex(0xffb040);
+    glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
   }
   // Phase 2: it folds itself flat and slides along the road as a blade of paper.
   function thin(b, now) {
@@ -94,7 +96,14 @@ export function createLevel(o) {
       scaffolds(here(town.walls).filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1), (m, w) => m.position.set(X(w.x - 24), 0, -2.2)); // steps up to a wall without a walk
       if (stage3.ready) cranes(here(shots).filter(s => s.crane), (m, s) => { const f = m.userData.f, a = Math.sin(now * 13 + s.seed) * 0.8; f.J.wingL.rotation.z = a; f.J.wingR.rotation.z = -a; m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, (s.vx > 0 ? 1 : -1) * (Math.PI / 2 - 0.35), 0); f.root.rotation.x = -Math.atan2(-s.vy, Math.abs(s.vx)); });
       falling(here(rocks).filter(r => r.own), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.children[0].rotation.set(0, now * 9, Math.PI + Math.atan2(r.vx, Math.max(1, r.vy))); });
-      gusts(here(waves), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
+      let gust;
+      rolls.length = 0;
+      for (const w of waves) {
+        if (w.gust) gust = w;
+        else if (seen(w.x)) rolls.push(w);
+      }
+      wind?.(boss,gust);
+      gusts(rolls, (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
     },
     rifts(open) { portals(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(AXIS, now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     shots(theirs) { quills(theirs.filter(s => !s.crane), (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, 0, -s.a); m.userData.t.visible = !s.still; m.userData.t.scale.set(1.4, 0.22, 1); }); return true; },

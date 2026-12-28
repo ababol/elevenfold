@@ -16,7 +16,7 @@ const floorY=.294
 // Control channels followed by four sets of (longitudinal, lift, toe, hock, spread).
 const Y=0,Z=1,P=2,B=3,LEAN=4,NOD=5,LOOK=6,LIFT=7,AIM=8,GROW=9,PULL=10,
  SNAP=11,OPEN=12,KICK=13,RUN=14,LOW=15,DOWN=16,WIDE=17,SWING=18,WRIST=19,
- STRING=20,ALIVE=21,FLINCH=22,FLUTTER=23,LEG=24,NOCK=44,SWAY=45,WALK=46,CAST=47,SIGH=48,COIL=49,REAR=50,CALL=51,ARCH=52,BRACE=53,HUNT=54,POSE=55,TWIST=56,GX=57,GY=58,GZ=59,RX=60,RY=61,RZ=62,THRUST=63,ELBOW=64,DIP=65,HANG=66,WASH=67,N=68
+ STRING=20,ALIVE=21,FLINCH=22,FLUTTER=23,LEG=24,NOCK=44,SWAY=45,WALK=46,CAST=47,SIGH=48,COIL=49,REAR=50,CALL=51,ARCH=52,BRACE=53,HUNT=54,POSE=55,TWIST=56,GX=57,GY=58,GZ=59,RX=60,RY=61,RZ=62,THRUST=63,ELBOW=64,DIP=65,HANG=66,WASH=67,ROLL=68,DAZE=69,N=70
 
 function hermite(t,a,b,x,y,v=0,w=0){
  const f=(t-a)/(b-a)
@@ -140,8 +140,8 @@ export function createMotion(T,J,kind){
  // Garden targets use forward distance, height and camera depth in the left-facing pose.
  // The spanning arm drives the stave. Its full extension limits how high she can lift it.
  const gardenBow=joint('bow'),arrow=joint('arrow')
- const oldScale=gardenBow.scale.clone(),arrowScale=arrow.scale.clone()
- let garden=false
+ const restBow=gardenBow.position.z,oldScale=gardenBow.scale.clone(),arrowScale=arrow.scale.clone()
+ let garden=false,countering=false,guarding=false,side=-1
  function hunt(s,t,p,aim,breath,shift){
    const a=target, m=mode
    const call=m==='ram'||m==='rise',birth=m==='grow',down=m==='burst'
@@ -297,23 +297,39 @@ export function createMotion(T,J,kind){
        a[k+2]=(1.02+.31*i)*up-.18*swing
      }
    }
+   if(m==='dread'){
+     const flinch=beat(t,.02,.15,.354),haul=ramp(p,.24,.89)
+     a[Y]=3.21+.16*flinch-.41*haul
+     a[Z]=1.64-.46*flinch+.25*haul
+     a[P]=-.16*flinch+.12*haul;a[B]=-a[P]
+     a[LEAN]=-.59*flinch+.34*haul
+     a[NOD]=.34-.52*flinch+.33*haul
+     a[TWIST]=-.54-.76*haul;a[LOOK]=.11+.18*haul
+     a[GX]=4.6-.58*flinch-.2*haul
+     a[GY]=4.78+1.01*flinch+.62*haul+1.19*sin(PI*haul)
+     a[RX]=1.68+2.35*haul;a[RY]=4.57+1.26*haul
+     a[CAST]=.44*flinch
+     a[LEG+1]=.78*flinch;a[LEG]+=.68*haul
+   }
    if(open){
-     const jolt=beat(t,0,.136,.368),sag=ramp(t,.115,.612)
-     const pant=sin(5.61*t-.52)*sag
+     const hit=s.struck?1-ramp(t,.04,.235):0,d=s.impact??-1
+     const fold=beat(t,.08,.23,.46),sag=ramp(t,0,.60)
      a[OPEN]=sag
-     a[HANG]=ramp(t,.22,.932)
-     a[Y]=3.29+.096*jolt-1.015*sag+.148*pant
-     a[Z]=1.56-.256*jolt+.192*sag
-     a[P]=-.09*jolt+.245*sag-.044*pant;a[B]=.05*jolt-.16*sag+.032*pant
-     a[LEAN]=.08-.48*jolt+.59*sag-.11*pant
-     a[NOD]=.2-.51*jolt+.24*sag-.17*sin(5.61*t-1.2)*sag
-     a[LOOK]=.51+.055*shift
-     a[TWIST]=-.91-.22*sag
-     a[GX]=4.6+1.89*sag
-     a[GY]=5.17-1.67*sag+.17*jolt
-     a[RX]=2.29+.48*sag+.25*shift-.94*jolt
-     a[RY]=3.94-2.85*sag+.143*pant+1.03*jolt;a[RZ]=-.72
-     a[CAST]=.51*jolt
+     a[HANG]=ramp(t,.28,.84)
+     a[Y]=3.31-.91*sag+.23*hit*(s.rise||0)
+     a[Z]=1.58+.52*d*hit+.42*fold+.16*sag
+     a[P]=-.17*hit+.22*sag;a[B]=.08*hit-.15*sag
+     a[LEAN]=.05+.68*d*hit+.19*fold+.56*sag
+     a[NOD]=.2-.84*hit+.24*fold+.25*sag
+     a[LOOK]=.44-.88*hit
+     a[TWIST]=-.91-.22*sag-.92*d*hit
+     a[GX]=4.4+1.89*sag+1.48*d*hit
+     a[GY]=5.4-1.83*sag+1.62*hit
+     a[RX]=2.33+.46*sag+1.36*d*hit
+     a[RY]=3.94-2.85*sag+2.49*hit;a[RZ]=-.72
+     a[WRIST]=hit
+     a[CAST]=1.08*hit;a[THRUST]=hit
+     a[LEG]+=.68*(1-sag);a[LEG+1]=.53*hit
    }
    if(m==='hurt'||m==='roar'){
      const f=m==='hurt'?a[FLINCH]:a[CALL]
@@ -324,6 +340,128 @@ export function createMotion(T,J,kind){
    if(m==='gallopWarn'){
      a[GY]-=2.25*a[COIL];a[GX]-=.59*a[COIL]
      a[RY]-=1.34*a[COIL]
+   }
+ }
+ // A short check, then a late guard. Hands are in road axes, so the
+ // centre of the stave passes through bowAt on either side of the ride.
+ function counter(s,t,a){
+   const dread=mode==='dread', d=s.impact??-1, up=s.rise||0
+   const high=ramp(t,.12,s.length-.045), check=dread?beat(t,.025,.146,.34):0
+   const hit=dread||!s.struck?0:1-ramp(t,.038,.285)
+   const skid=hit*(.53+.47*ramp(t,0,.104))
+   const guard=dread?high:0
+   const brace=dread?.62*check+.65*guard:hit
+   a[POSE]=1
+   a[TWIST]=-.48-.57*guard-.97*d*hit
+   a[Y]=3.42-.26*brace+.24*hit*up
+   a[Z]=1.7+d*(.29*brace+.7*skid)
+   a[P]=-.104*brace+.11*hit
+   a[B]=.068*brace
+   a[LEAN]=dread?-.36*check-.07*guard:.48+hit*(.82*d-.48)
+   a[NOD]=dread?.22-.44*check+.23*up+.15*guard:.49-hit*(1.17+.38*up)
+   a[LOOK]=dread?.08+.21*guard:.28+.69*hit*d
+   a[CAST]=.36*check+1.04*hit
+   a[THRUST]=hit
+   a[OPEN]=dread?0:1-hit
+   a[GX]=dread?3.83+.67*guard:4.08+hit*(.42+.48*d)
+   a[GY]=dread?4.12+2.58*guard:3.87+hit*(2.85+.47*up)
+   a[GZ]=.61
+   a[RX]=dread?2.45+.84*guard:2.19+1.9*d*hit
+   a[RY]=dread?4.5+1.85*guard:3.33+3.41*hit
+   a[RZ]=-.84
+   a[WRIST]=dread?-.83+1.08*guard-.15*check:-.73+hit*(.73-1.28*d)
+   for(let i=0;i<4;i++){
+     const k=LEG+5*i
+     a[k]+=d*(i<2?-.32*brace+.51*skid:.71*skid+.32*brace)
+     a[k+1]=dread&&i===1?.71*check:0
+     a[k+2]=.23*a[k+1]
+   }
+ }
+ // First the knees fail, then the wrist. A single attempt to take up
+ // the weight, followed by a much quicker second wind at the bell.
+ function stunned(s,t,a){
+   const left=s.length-t, wake=ramp(left,.35,.065),startle=beat(left,.35,.22,.07)
+   const loose=ramp(t,.29,.56)*(1-wake)
+   const heave=beat(t,.92,1.43,1.69)*loose
+   const buckle=beat(t,.44,.69,1.04)+beat(t,1.49,1.73,2.24)
+   const shake=beat(t,1.75,1.96,2.22)*sin(t*34)
+   const roll=loose*sin(4.85*t),sway=loose*cos(4.85*t)
+   a[ROLL]=.29*roll+.13*shake-.17*startle
+   a[LOOK]+=.31*sway+.38*shake-.29*wake
+   a[NOD]+=.17*roll-.23*buckle-.12*heave-.34*wake-.21*startle
+   a[LEAN]+=.077*sway-.1*buckle-.08*heave-.14*wake
+   a[TWIST]+=.24*roll-.14*heave+.25*wake
+   a[SWAY]=.17*sway
+   a[P]+=.083*buckle-.06*heave-.11*wake
+   a[B]-=.10*buckle-.09*wake
+   a[CAST]+=.48*startle
+   a[LEG+5]+=.49*buckle
+   a[LEG+6]=.31*beat(t,.64,.76,1.0)+.34*startle
+   a[LEG+13]-=.21*buckle
+   a[LEG+18]-=.3*buckle
+   a[RY]+=.43*roll+1.12*heave+(garden?3.14:1.04)*wake
+   a[RX]+=.4*sway+.71*heave
+   a[HANG]*=1-wake
+   if(garden){
+     a[LEAN]+=.26*wake;a[NOD]+=.3*wake
+     a[GX]-=.35*heave+1.38*wake
+     a[GY]+=.21*sway+1.54*heave+1.69*wake
+   }else{
+     a[LEAN]+=.16*wake
+     a[GX]+=.37*roll+.96*heave+.69*wake
+     a[GY]+=.18*sway+1.82*heave+2.13*wake
+     a[WRIST]+=.096*roll+.68*heave+.76*wake
+   }
+
+   // The face is caught on the point. As she straightens her spine
+   // the locked chain pushes the dog down and forward under her.
+   const weight=a[DAZE]=ramp(t,.32,.6)*ramp(left,.35,.64)
+   if(!weight)return
+   const first=beat(t,.34,.72,1.27),second=beat(t,1.53,1.79,2.38)
+   const slip=first+second, claw=beat(t,.61,.8,.99)+beat(t,1.72,1.89,2.05)
+   const drag=beat(t,2.22,2.88,3.54)
+   const swing=sin(4.68*t-1.6),circle=cos(4.68*t-1.6)
+   const snap=sin(27*(t-2.03))*beat(t,2.03,2.26,2.54)
+   const front=garden?1:-side
+   const rock=first-second+.79*drag
+   a[LOOK]=mix(a[LOOK],front*(.32+.78*rock+.72*snap),weight)
+   a[ROLL]=mix(a[ROLL],front*(.68*swing+.45*snap),weight)
+   a[SWAY]=mix(a[SWAY],front*.56*circle,weight)
+   a[TWIST]+=weight*(.5*swing-.26*claw)
+   a[THRUST]+=.54*weight*claw
+   a[RX]+=weight*(1.03*swing+.27*claw)
+   a[RY]+=weight*(.82*circle+.67*claw+.22)
+   if(garden){
+     const haul=beat(t,.81,1.37,1.73)+.64*beat(t,1.94,2.23,2.55)
+     a[LEAN]=mix(a[LEAN],.34+.56*haul-.15*first-.04*second,weight)
+     a[NOD]=mix(a[NOD],.23+.72*haul-.54*first+.13*second+.21*snap,weight)
+     a[P]=mix(a[P],.26-.29*haul+.08*claw-.11*second,weight)
+     a[B]=mix(a[B],-.21+.13*haul,weight)
+     a[GX]=mix(a[GX],6.35-.46*haul+.52*swing,weight)
+     a[GY]=mix(a[GY],2.88+3.51*haul+.52*circle,weight)
+     a[HANG]*=1-.85*haul*weight
+     a[LEG]+=weight*(1.38*slip+.82*claw)
+     a[LEG+5]+=weight*(.89*slip-.7*claw)
+   }else{
+     const sink=slip+.56*drag
+     a[LEAN]=mix(a[LEAN],.64-.62*sink+.1*circle,weight)
+     a[NOD]=mix(a[NOD],.5-.94*sink+.16*circle+.32*snap,weight)
+     a[P]=mix(a[P],-.108+.34*sink-.1*claw,weight)
+     a[B]=mix(a[B],.076-.27*sink-.2*claw,weight)
+     a[LEG]+=weight*(1.29*sink+1.12*claw)
+     a[LEG+5]+=weight*(.94*sink-.48*claw)
+     a[LEG+1]+=weight*(.92*claw+.19*heave)
+     a[LEG+2]+=weight*(.59*claw+.13*heave)
+     a[GX]+=weight*(1.09*swing+.54*sink+.8*heave)
+     a[GY]+=weight*(.34*circle+.54*heave)
+     a[WRIST]+=weight*(.73*swing-.39*sink+.43*heave)
+     // Let the lowest tine brush the road at the bottom of the swing.
+     const support=3.74*abs(cos(a[WRIST]))-.983*sin(a[WRIST])
+     a[GY]+=min(.52*weight,max(0,support+.08-a[GY]))
+   }
+   for(let i=2;i<4;i++){
+     a[LEG+5*i]+=weight*(1.05*slip+.49*drag)
+     a[LEG+5*i+3]-=weight*.32*claw
    }
  }
  // Authored targets. The wind clock survives mode changes.
@@ -428,18 +566,7 @@ export function createMotion(T,J,kind){
        a[LEAN]-=.225*beat(u,.06,.32,.54)
      }
    }
-   if(mode==='open'){
-     const hold=1-ramp(t,max(.25,len-.3),len),jolt=beat(t,0,.052,.207)*power
-     a[OPEN]=hold
-     a[KICK]=jolt*.68
-     a[Y]-=.095*hold+.135*beat(t,.12,.28,.64)
-     a[Z]+=.106*hold
-     a[P]+=.044*hold
-     a[B]-=.056*hold
-     a[LEAN]=mix(a[LEAN],.46+.031*breath,hold)
-     a[NOD]=mix(a[NOD],.41+.042*sin(w*2.18-.6),hold)
-     a[LOOK]=mix(a[LOOK],.38+.025*shift,hold)
-   }
+   if(!garden&&(mode==='dread'||mode==='open'))counter(s,t,a)
    if(mode==='gallop'||mode==='walk')gait(a,run+(mode==='gallop'?runOffset:0),mode==='gallop',power)
    if(mode==='gallopWarn'){
      const coil=mark, scrape=beat(p,.24,.397,.578)
@@ -562,6 +689,7 @@ export function createMotion(T,J,kind){
      }
    }
    hunt(s,t,p,aim,breath,shift)
+   if(mode==='open')stunned(s,t,a)
  }
  // Acceleration at each attachment, measured before rendering. Absolute angles
  // travel down the chains, so a change of parent pitch doesn't whip every tip.
@@ -640,6 +768,7 @@ export function createMotion(T,J,kind){
      let duration=blend
      if(i===WASH&&start[WASH]>.1)duration=max(blend,.345)
      if(i===GROW)duration=min(.145,blend)
+     if(mode==='dread'&&(i===NOD||i===LOOK))duration=.077
      if((i===STRING||i===NOCK)&&mode==='loose')duration=.012
      if(i===AIM){
        if(mode!=='loose'&&start[GROW]>.55)duration=.081
@@ -669,8 +798,9 @@ export function createMotion(T,J,kind){
        for(let k=LEG;k<LEG+10;k+=5)x[k+1]+=.31*sin(PI*u)**2
      }
    }
-   flow(reset)
+   flow(reset||countering)
  }
+ const mask=joint('mask'),maskPoint=V()
  const euler=new T.Euler(),localQ=Q(),tmp=Q(),chest=Q(),skull=Q()
  const turn=(q,x,y=0,z=0)=>q.setFromEuler(euler.set(x,y,z,'YXZ'))
  const local=(j,parent,world)=>j.quaternion.copy(localQ.copy(parent).invert().multiply(world))
@@ -723,9 +853,23 @@ export function createMotion(T,J,kind){
    turn(tmp,mix(.55*a[LEAN]+.45*a[NOD]+.455*open,(a[NOD]-a[LEAN])*.45,up),mix(yaw,-.78,up))
    if(pose)tmp.slerp(turn(localQ,.48*a[LEAN]+.52*a[NOD]-.72*a[ELBOW]-.642*rear,-.18),pose)
    local(neck,chest,tmp)
-   turn(skull,a[NOD],a[LOOK])
+   turn(skull,a[NOD],a[LOOK],a[ROLL])
    local(head,tmp,skull)
    anchor.copy(base).applyQuaternion(body.quaternion).add(body.position)
+   // Keep the entire chain together. Correct the chest anchor before
+   // solving either hand or the four road contacts, never the mask bone.
+   if(countering&&mode==='open'&&age>.18){
+     const u=garden?ramp(age,0,.6):0,lock=ramp(age,.18,.3)
+     const yaw=garden?1.42:PI/2-.34, facing=garden?-1:side
+     maskPoint.copy(mask.position).applyQuaternion(skull)
+       .add(A.copy(head.position).applyQuaternion(tmp))
+       .add(A.copy(neck.position).applyQuaternion(chest)).add(anchor)
+     const at=maskPoint.z*sin(yaw)+facing*maskPoint.x*cos(yaw)
+     const dz=((garden?1.7+2.65*u:3.5)-at)*lock/sin(yaw)
+     const dy=((garden?7.25-2*u:6.5)-maskPoint.y)*lock
+     body.position.y=a[Y]+=dy;body.position.z=a[Z]+=dz
+     anchor.y+=dy;anchor.z+=dz
+   }
    const sn=sin(aim),cs=cos(aim),draw=clip(a[PULL]),snap=a[SNAP]
    grip.set(-1.31,2.875+.92*sn+.636*a[ARCH],1.32+.92*cs+.18*a[ARCH]).add(anchor)
    const depth=.94+1.268*draw+.365*snap
@@ -762,10 +906,36 @@ export function createMotion(T,J,kind){
      if(pose){
        const k=left?GX:RX, f=a[k],z=a[k+2]
        goal.set(.15022547*f*-1+.98865176*z,a[k+1],.98865176*f+.15022547*z).sub(origin)
-       if(left)solve(arm,goal,1,-.77,-.27,C,D)
+       if(guarding){
+         const yaw=PI/2-.34
+         goal.set(side*cos(yaw)*f-side*sin(yaw)*z,a[k+1],sin(yaw)*f+cos(yaw)*z).sub(origin)
+       }
+       // A dangling arm eases into full extension. Hitting a hard
+       // reach limit here would snap the elbow straight in one frame.
+       if(a[DAZE]){
+         const d=goal.length(),soft=.24*a[DAZE],ex=d-arm.l-arm.m+soft
+         if(ex>0)goal.multiplyScalar(1-ex*ex/((soft+ex)*d))
+       }
+       if(left){
+         const tuck=guarding&&side>0?a[DAZE]:0
+         solve(arm,goal,1,-.77+.47*tuck,-.27-.13*tuck,C,D)
+       }
        else solve(arm,goal,.36,-.21+1.43*a[ELBOW],-1,C,D)
        A.lerp(C,pose).normalize();Bv.lerp(D,pose).normalize()
-       palm.slerp(turn(tmp,left?-.08:.19,left?.03:.91),pose)
+       if(guarding&&left)palm.slerp(turn(tmp,a[WRIST],-.19,side*.12),pose)
+       else if(garden&&mode==='open'&&left)palm.slerp(turn(tmp,-.08-1.3*a[WRIST],.03+.81*a[WRIST]),pose)
+       else palm.slerp(turn(tmp,left?-.08:.19,left?.03:.91),pose)
+     }
+     if(tucked){
+       if(left){
+         goal.set(1.63,1.07+.37*(1-dream.grip)+.71*dream.catch+.32*dream.grip+3.09*haul,3.54+.62*haul-.4*dream.catch-.22*dream.grip).sub(origin)
+         solve(arm,goal,1,-.38,-.83,C,D)
+         palm.slerp(turn(tmp,1.57-.32*dream.catch-.14*dream.grip-.84*haul,-.14),tucked)
+       }else{
+         goal.set(-.82,.78+3.5*haul,3.65-1.42*haul).sub(origin)
+         solve(arm,goal,-1,-.62,-.54,C,D)
+       }
+       A.lerp(C,tucked).normalize();Bv.lerp(D,tucked).normalize()
      }
      upper.setFromUnitVectors(arm.d,A)
      lower.setFromUnitVectors(arm.e,Bv)
@@ -782,6 +952,9 @@ export function createMotion(T,J,kind){
      local(arm.w,lower,palm)
    }
    const stow=garden?1:clip(a[HUNT])
+   // The stave is parented to her palm. Rest it below the loose glove
+   // until the second strike closes the space between them.
+   gardenBow.position.z=restBow+(tucked?.37*(1-dream.grip):0)
    gardenBow.scale.copy(oldScale).multiplyScalar(max(.0001,1-stow))
    arrow.scale.copy(arrowScale).multiplyScalar(max(.0001,1-stow))
    if(!garden)grow(a[GROW],aim)
@@ -859,10 +1032,55 @@ export function createMotion(T,J,kind){
      if(commit)a.copy(b)
    }
  }
+ // Start each sample at frame zero of idle. Lay the sleeping channels
+ // over it, releasing each chain in its own time. No spring history.
+ let tucked=0, dream, haul
+ function sleep(d,t){
+   dream=d;haul=ramp(t,.29,1.02)
+   const brace=ramp(t,0,.07)*(1-ramp(t,.18,.31)), eyes=ramp(t,.18,.37)
+   const chestUp=ramp(t,.35,.92), hips=ramp(t,.66,1.14)
+   const arch=beat(t,.66,.97,1.32), shake=beat(t,.89,1.1,1.39)*sin(26*(t-.97))
+   const rise=ramp(t,.27,.87), mantle=1-ramp(t,.43,1.25)
+   const span=ramp(t,.91,1.49)*(1-ramp(t,2.01,2.56))
+   const draw=ramp(t,1.27,1.81)*(1-ramp(t,1.95,2.29))
+   const sight=beat(t,.39,.62,1.29)
+   tucked=1-ramp(t,.69,1.19)
+   out[Y]=mix(d.y,out[Y],chestUp)-.105*brace+.145*arch+.09*shake-.127*draw
+   out[Z]=mix(d.z,out[Z],chestUp)-.17*arch+.147*draw
+   out[P]=mix(d.pitch,out[P],chestUp)-.437*(chestUp-hips)-.043*shake
+   out[B]=mix(.024,out[B],hips)+.088*(chestUp-hips)
+   out[LEAN]=mix(d.lean,out[LEAN],rise)+.075*brace-.174*arch+.076*shake
+   out[NOD]=mix(d.nod,out[NOD],eyes)+.14*brace-.37*sight+.09*shake
+   out[LOOK]=mix(d.look,out[LOOK],rise)+.24*sight-.14*shake
+   out[ROLL]=.16*shake
+   out[LIFT]=span
+   out[PULL]=out[STRING]=draw
+   out[NOCK]=ramp(draw,0,.065)
+   out[AIM]=.044*draw
+   out[LEAN]*=1-span
+   out[NOD]=mix(out[NOD],.036,span)
+   out[LOOK]=mix(out[LOOK],.16,span)
+   out[ALIVE]=1-mantle
+   for(let i=0;i<4;i++){
+     const k=LEG+5*i,start=i===0?.37:i===1?.49:i===2?.76:.87
+     const plant=ramp(t,start,start+.39), paw=sin(PI*plant)**2
+     const z=i===0?3.83+.18*d.toe:i===1?3.34:i===2?-1.37-4.12*d.paw:-1.82
+     out[k]=mix(z,feet[i],plant)
+     out[k+1]=(i?.31:.46)*paw+(i===2?.62*d.paw:0)
+     out[k+2]=.29*paw+(i===2?.52*d.paw:0)
+     if(i>1)out[k+3]=mix(i===2?-1.24+2.36*d.paw*d.paw:-1.12,out[k+3],ramp(t,start-.08,start+.41))
+   }
+   for(let j=0;j<4;j++){
+     const tail=j===0?.22:j===1?.27:j===2?.15:-.51
+     r[12+j]=mix(tail+.13*d.paw,r[12+j],ramp(t,.76+.05*j,1.45+.05*j))+.24*shake
+   }
+   r[26]=mix(.57,r[26],hips);r[27]=mix(.63,r[27],hips)
+   for(let j=16;j<22;j++)r[j]=mix(j<20?.02:.04,r[j],chestUp)
+ }
  function skeleton(){
    body.position.set(home.x+out[SWAY],out[Y],out[Z]);body.rotation.set(out[P],0,0);rump.rotation.x=out[B]
-   for(let i=0;i<4;i++)leg(i)
    upperBody()
+   for(let i=0;i<4;i++)leg(i)
  }
  function render(s,t,run,aim,rate,angular){
    const f=carry/H
@@ -875,13 +1093,31 @@ export function createMotion(T,J,kind){
      for(let i=0;i<buffers.length;i++)buffers[i].set(backup[i])
      time-=H;age-=H
    }else{out.set(x);r.set(q)}
+   tucked=0
+   if(s.sleep)sleep(s.sleep,s.up)
    skeleton()
    if(limiting)bound(carry,false)
    for(let i=0;i<7;i++){
      const group=trains[i],k=i*4
      if(i<3){
-       const yaw=.045-(i===2?.21:.27)*out[LIFT]+.042*out[ALIVE]*sin(2.6*(time+carry)-i*.7)-(i===1?.6*out[LOW]:0)
+       let yaw=.045-(i===2?.21:.27)*out[LIFT]+.042*out[ALIVE]*sin(2.6*(time+carry)-i*.7)-(i===1?.6*out[LOW]:0)
+       if(out[DAZE])for(let j=0;j<4;j++){
+         const lag=time+carry-.053*j-.038*i
+         const whip=beat(lag,2.02,2.27,2.59)
+         r[k+j]+=out[DAZE]*(.13+.39*sin(4.68*lag-2.14)+whip*(.51+.43*sin(27*lag)))
+       }
        drapeLock(i,yaw)
+       if(s.sleep){
+         const d=s.sleep,t=s.up
+         yaw=mix(.03-.19*i-(i===2?.13:0),yaw,ramp(t,.42,1.08))
+         for(let j=0;j<4;j++){
+           const lag=t-.084*j-.046*i
+           const toss=beat(lag,.29,.69,1.29), fall=beat(lag,.89,1.21,1.75)
+           let rest=(j===0?-.2+.24*i:j===1?.16:j===2?.13:-.39)+.062*d.air+.16*d.stir
+           if(i===2)rest+=j===0?.16-.33*d.slip:j===1?-.43-.19*d.slip:j===2?-.28:-.24
+           r[k+j]=mix(rest,r[k+j],ramp(lag,.25,.93))+.45*toss-.17*fall
+         }
+       }
        // With the cheek low the hair streams just above the spine.
        const flatten=ramp(out[DIP],.34,.953)
        if(flatten)for(let j=0;j<4;j++){
@@ -936,25 +1172,36 @@ export function createMotion(T,J,kind){
  }
  function reset(s){
    garden=!!s.garden
+   side=s.side||s.face||-1
+   countering=s.mode==='dread'||s.mode==='open'
+   guarding=!garden&&countering
    primed=slam=launch=false;runOffset=0;start.fill(0)
    ready=true;resetLoose=true;folded=false;replant=false;mode=s.mode;age=1;carry=0;time=s.t||0;seed=((s.seed||0)*.618034%1)*tau
    run0=s.run||0;aim0=s.aim||0
    start.fill(0)
    lastT=time
+   if(countering){age=time;start.fill(0);speed.fill(0)}
    tick(s,time,run0,aim0,true)
    limiting=false
-   render()
+   render(s,time,run0,aim0,0,0)
+   if(countering){
+     x[Y]=out[Y];x[Z]=out[Z]
+     prev.set(x);start.set(x)
+   }
    bound(-1,true)
  }
  function update(dt,s){
    if(!ready||dt>.1||dt<0)return reset(s)
    garden=!!s.garden
+   side=s.side||s.face||-1
+   countering=s.mode==='dread'||s.mode==='open'
    const run=s.run||0,aim=s.aim??aim0,t=s.t||0
    if(mode!==s.mode||t<lastT-1e-6){
      for(let i=0;i<N;i++){
        start[i]=x[i]
        speed[i]=max(-30,min(30,(x[i]-prev[i])/H))
      }
+     guarding=!garden&&(countering||mode==='open'||mode==='dread')
      primed=mode==='rainWarn'&&s.mode==='rain'&&x[ARCH]>.93
      slam=mode==='stompWarn'&&s.mode==='stomp'&&x[REAR]>.85
      launch=mode==='gallopWarn'&&s.mode==='gallop'&&x[COIL]>.8
@@ -971,6 +1218,18 @@ export function createMotion(T,J,kind){
      const lowerArms=mode==='shake'&&s.mode==='roam'
      mode=s.mode;age=0
      blend=lowerArms?.5:mode==='bigLoose'&&start[ELBOW]>.99&&abs(start[RY]-3.77+.64*aim-.79*ramp(-aim,.31,.50))<.07?.046:warning&&quiet?.093:slam?landing:launch?.18:release?.069:mode==='open'?.236:mode==='hurt'?.195:.29
+   }
+   if(countering){
+     // No integration across a cut. Replay the interruption from its saved pose.
+     blend=mode==='dread'?.178:0
+     limiting=replant=false
+     age=time=t;carry=0
+     tick(s,t,run,aim,!blend)
+     render(s,t,run,aim,0,0)
+     x[Y]=out[Y];x[Z]=out[Z]
+     prev.set(x)
+     run0=run;aim0=aim;lastT=t
+     return
    }
    if(!limiting&&(garden||mode==='rise'||mode==='ram'||mode==='burst'||mode==='grow'||x[HUNT]>.001)){
      limiting=true;bound(-1,true)

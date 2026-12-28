@@ -1,6 +1,7 @@
 // The Long Comet, boss of level 12: a glass dragon without wings (models by Astra: orbit/dragon-*.glb).
 // The rules move only its head and keep the line it flew (boss.track). Here the body, one straight piece in the file, is bent along that line; legs and tail hang on it.
 import * as T from 'three';
+import {makeWake} from './waking.js';
 import {ownLamp} from './own-lamps.js';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
@@ -32,7 +33,7 @@ export function dragon() {
   const at = ownLamp('#5fd0ff', 11); at.layers.enable(1); root.add(at); D.light = at;
   D.rests = legs ? legs.joints.filter(j => j.parent === 'base' || j.parent === null).filter(j => j.name !== 'base').map(j => ({name: j.name, at: [...j.world]})) : [];
   D.tells = createTells(); // TELLS
-  D.spine = createSpine(T, N); /*TELLS*/
+  D.spine = createSpine(T, N); D.wake = makeWake(D); /*TELLS*/
   D.lit = (camera, renderer, pos, now) => { for (const f of parts) { v3.setFromMatrixPosition(f === body ? body.J['b12'].matrixWorld : f === tail ? tail.root.matrixWorld : head.root.matrixWorld); f.lit(camera, renderer, v3, now, 7); } };
   return D;
 }
@@ -48,21 +49,27 @@ function at(s, n) { let i = 1; while (i < n - 1 && pts[i].s < s) i++; const a = 
 const neutral = [0, 0, 0], noTells = {mode: 'idle'}, legPose = {reach: 0}; // TELLS
 const EYE = FILES.eye ?? 1.75; // TELLS: legacy track sample, distinct from the eye pivot
 export function poseDragon(D, b, now, dt, shake = 0) {
-  dt = min(dt, 0.1); D.time += dt; { const hot = b.phase === 2 && b.mode !== 'cold' && (b.mode !== 'change' || b.change > .45) || b.phase === 3 && b.mode === 'change' && !b.ate, cold = b.phase === 2 && b.mode === 'cold', black = b.phase === 3 && !hot, s = skin3.value, k = 1 - exp(-dt * 5); s.x += (hot - s.x) * k; s.y += (cold - s.y) * k; s.z += (black - s.z) * k; } if (D.of !== b) { D.of = b; D.fresh = true; } newPoints(D, b, dt); const track = b.track;
+  dt = min(dt, 0.1); const sleeping = b.phase === 1 && (b.mode === 'roam' || b.mode === 'roar');
+  if (sleeping) D.time = b.sweep; else D.time += dt;
+  { const hot = b.phase === 2 && b.mode !== 'cold' && (b.mode !== 'change' || b.change > .45) || b.phase === 3 && b.mode === 'change' && !b.ate, cold = b.phase === 2 && b.mode === 'cold', black = b.phase === 3 && !hot, s = skin3.value, k = 1 - exp(-dt * 5); s.x += (hot - s.x) * k; s.y += (cold - s.y) * k; s.z += (black - s.z) * k; }
+  if (sleeping) { skin3.value.setScalar(0); D.hurt.value = 0; }
+  if (D.of !== b) { if (sleeping) { D.walk = 0; D.z = -1.2; } D.of = b; D.fresh = true; } newPoints(D, b, dt); const track = b.track;
   // the line of the body, in metres, from the head backwards
   const hz = track[0]?.z ?? D.z; let n = 0; const add = (x, y, z, up) => { const q = pts[n]; q.p.set(X(x), Y(y), z); q.up.copy(up); q.s = n ? pts[n - 1].s + q.p.distanceTo(pts[n - 1].p) : 0; if (n && q.s - pts[n - 1].s < 0.02) return; n++; };
   add(b.x + shake, b.y, hz, track[0]?.up || UP); for (const p of track) if (n < 139) add(p.x, p.y, p.z, p.up);
   const live = b.mode === 'fallen' ? clamp(b.crumble / b.fell) : 1, gap = LONG / (N - 1), swim = 0.10;
   // TELLS: sample one shared spine for skin, head, legs and fan.
   const tell = D.tells, line = D.spine.line;
-  if (window.NOTELLS) tell.update(noTells, dt, b.face);
+  if (sleeping) tell.update(b, 0, b.face);
+  else if (window.NOTELLS) tell.update(noTells, dt, b.face);
   else tell.update(b, dt, window.AIM?.(b) ?? b.face);
   for (let i = 0; i < N; i++) {
     const s = EYE + i * gap, path = at(s, n), q = line[i];
     q.path.copy(path.p).addScaledVector(path.up, sin(s * .9 - D.time * 3.2) * swim * clamp(s / 5));
     q.pathUp.copy(path.up);
   }
-  const rot = D.spine.solve(tell, pts[0].p, D.head.J.eyeL.position.z, gap, dt); // TELLS
+  const rot = D.spine.solve(tell, pts[0].p, D.head.J.eyeL.position.z, gap, dt, sleeping); // TELLS
+  D.wake.spine(b, sleeping, gap);
   const on = s => {
     const x = clamp(s / gap, 0, N - 1.001), i = Math.floor(x), k = x - i, o = line[i], e = line[i + 1];
     here.p.lerpVectors(o.p, e.p, k); here.up.lerpVectors(o.up, e.up, k).normalize(); here.t.lerpVectors(o.t, e.t, k).normalize();
@@ -72,7 +79,7 @@ export function poseDragon(D, b, now, dt, shake = 0) {
   for (let i = 0; i < N; i++) { const k = clamp((live * (LONG + 3) - i * gap) / 2.2); put(D.body.J['b' + i], i * gap, k, line[i].size); }
   // the head: looks along its line, and towards what it aims at
   put(D.head.root, 0, clamp(live * 9)); { const h = tell.head, q = on(0); D.head.root.position.addScaledVector(q.up, h.up).addScaledVector(q.t, -h.back); D.head.root.quaternion.multiply(rot); } /*TELLS*/ const J = D.head.J, set = (name, x, y, z) => { const j = J[name]; if (j) j.rotation.set(x, y, z); };
-  const open = b.mode === 'roar' ? 0.75 + 0.06 * sin(now * 31) : b.jaw > 0 ? 0.55 : b.flash > 0 ? 0.6 : b.mode === 'low' || b.mode === 'lowWarn' ? 0.4 : 0.08 + 0.05 * sin(D.time * 1.7); D.jaw += (open - D.jaw) * (1 - exp(-dt * 11)); set('jaw', D.jaw * (1 - tell.weight) + tell.jaw * .6, 0, 0); /*TELLS*/
+  const open = b.jaw > 0 ? 0.55 : b.flash > 0 ? 0.6 : b.mode === 'low' || b.mode === 'lowWarn' ? 0.4 : 0.08 + 0.05 * sin(D.time * 1.7); if (sleeping) D.jaw = open; else D.jaw += (open - D.jaw) * (1 - exp(-dt * 11)); set('jaw', D.jaw * (1 - tell.weight) + tell.jaw * .6, 0, 0); /*TELLS*/
   const closed = b.shut > 0 && b.mode !== 'fallen' || b.flash > 0.2 ? 1 : (D.time * 0.31) % 1 > 0.975 ? 1 : 0; const wide = b.mode === 'come' && b.shut <= 0; D.lids += ((wide ? 0 : closed) - D.lids) * (1 - exp(-dt * 16)); FILES.lids?.(J, D.lids); // TELLS
   // TELLS: keep a little wind in posed joints. Eye sockets have no swim.
   const wind = 1 - .85 * tell.weight;
@@ -94,7 +101,9 @@ export function poseDragon(D, b, now, dt, shake = 0) {
   if (D.legs) for (const r of D.rests) { const s = -r.at[2], q = on(s), k = clamp((live * (LONG + 3) + r.at[2]) / 1.5), J2 = D.legs.J, bone = J2[r.name], front = r.name[3] === 'F', right = r.name[4] === 'R', ph = D.time * 2.6 + (front ? 0 : PI) + (right ? 1.2 : 0); // TELLS
     frameOf(q.t, q.up, q.p); bone.position.set(r.at[0], r.at[1], 0).applyMatrix4(m4); bone.quaternion.setFromRotationMatrix(m4); bone.scale.setScalar(max(0.0001, k));
     legPose.ph = ph; legPose.front = front; legPose.right = right; legPose.bone = bone;
-    FILES.leg?.(J2, r.name, legPose); tell.leg(J2, r.name, legPose); // TELLS
+    if (sleeping) D.wake.fold(bone);
+    FILES.leg?.(J2, r.name, legPose); tell.leg(J2, r.name, legPose);
+    if (sleeping) D.wake.leg(J2, r.name, front);
   }
   if (D.tail) { // TELLS
     put(D.tail.root, LONG - .05, clamp((live * (LONG + 3) - LONG) / 1.5));
@@ -105,4 +114,5 @@ export function poseDragon(D, b, now, dt, shake = 0) {
   }
   for (const f of D.parts) { f.flash.w = D.flash.w; f.hurt.value = D.hurt.value; f.behind.value.copy(D.behind.value); }
   D.light.position.set(X(b.x), Y(b.y), hz + 1.4); D.light.intensity = b.mode === 'fallen' ? 14 * live : 7; D.at = pts[0].p; D.fresh = false;
+  if (sleeping) D.wake.details();
 }

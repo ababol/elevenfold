@@ -12,6 +12,7 @@ import {split} from './parts.js';
 import {OPEN, MIST, KEYS, weigh} from './areas.js';
 import {loadLand, LAND} from './world.js';
 import {cutShell, prepareChange, changing, inFrame} from './change.js';
+import {leaveSleep} from './waking.js';
 import {nautilus, poseNautilus} from './boss.js';
 import {loadIsle, makeIsle, redZone} from './isle.js';
 import {makeBubbles} from './bubbles.js';
@@ -59,6 +60,7 @@ export function createLevel(o) {
   let hour = null, golem = null, isle3 = null; const zone3 = redZone(scene), doors = [];
 
   /* ---------- springs, bubbles, portals, arrows in a bubble ---------- */
+  const homeGlow = new T.Vector3();
   const bubbles3 = makeBubbles(scene, {spring, uTime: shared.uTime});
   const curtain = (color, a, bands, sheet) => new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: {uTime: shared.uTime, c: {value: new T.Color(color)}}, vertexShader: 'varying vec2 u;varying float e;void main(){u=uv;vec4 m=modelViewMatrix*vec4(position,1.);e=abs(dot(normalize(normalMatrix*normal),normalize(m.xyz)));gl_Position=projectionMatrix*m;}', fragmentShader: `uniform vec3 c;uniform float uTime;varying vec2 u;varying float e;void main(){float s=.75+.25*sin(u.y*${bands}.-uTime*3.);gl_FragColor=vec4(c*s*pow(max(0.,1.-u.y),1.4)*smoothstep(0.,.8,e)*${sheet ? 'smoothstep(0.,.45,u.x)*smoothstep(1.,.55,u.x)' : '1.'}*${a.toFixed(2)},1.);}`});
   const portals = crowd(() => {
@@ -73,6 +75,7 @@ export function createLevel(o) {
       if (near && !isle3 && have('boss-3') && have('torn-island')) { isle3 = makeIsle({scene, W, land, vents:bubbles3.sets, actors:o.actors, camera, renderer, shared, halo, still: o.still, lights: o.lights, sun, sky, behindRoad, hour: () => hour, get golem() { return golem; }}); isle3.build(); renderer.compileAsync(isle3.root, camera, scene).catch(() => {}); }
       if (near && !golem && have('boss')) { golem = nautilus(); prepareChange(golem); golem.glow = halo('#ffb04a', 3.4); golem.glow.renderOrder = 8; scene.add(golem.root, golem.glow); } if (!golem) return; golem.root.visible = near;
       if (isle3?.ending(b, now, near)) { golem.root.visible = golem.glow.visible = false; return; }
+      leaveSleep(golem,b);
       const morph = (near || golem.changing) && changing(golem, b, now, isle3?.bare);
       isle3?.poseBare(b, now, dt);
       if (near) {
@@ -80,7 +83,13 @@ export function createLevel(o) {
         if (!morph) poseNautilus(golem, b, now, dt);
         const shakes = b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0; golem.root.position.set(X(b.x) + golem.ahead + shakes, Y(b.y), b.mode === 'fallen' ? -1.2 : 0); behindRoad(golem.behind.value); golem.flash.w = b.flash > 0.12 ? 0.45 : 0;
         if (!morph) golem.hurt.value += (bossHurt() * 0.75 - golem.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
-        golem.glow.position.set(X(holeX()), Y(holeY()), 1.6); golem.glow.scale.setScalar((4.4 + Math.sin(now * 6) * 0.5) * golem.light); }
+        homeGlow.set(X(holeX()), Y(holeY()), 1.6);
+        if (golem.doze && golem.open) {
+          golem.J.hole.getWorldPosition(golem.glow.position);
+          golem.glow.position.z += 1;
+          golem.glow.position.lerp(homeGlow,golem.homeGlow);
+        } else golem.glow.position.copy(homeGlow);
+        golem.glow.scale.setScalar((4.4 + Math.sin(now * 6) * 0.5) * golem.light); }
       golem.glow.visible = near && golem.open; // it shines only while it can be hurt
     },
     // The giant bubble: for one picture the trench is put aside and the arena drawn instead.
