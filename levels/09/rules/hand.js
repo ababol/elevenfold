@@ -2,7 +2,7 @@
 // ONE RULE for the whole fight: its fingers guard its heart, and a crane takes the fingers away. Every attack puts them within a crane's reach, so she lures it there, dodges, and shoots one of the crane's round eyes. The heart then lies low enough for a straight shot (Arnaud: "we should be able to enable it without diagonal arrow").
 // Part 1, Fist: it walks on its fingers and slams down where she stands: once, then twice, then three times in a row. The last time it sticks in the road for a moment; the crane pulls it open.
 // Part 2, Flying fingers: it comes out of the canal in quicksilver. The fingers leave the hand one after the other and stick in the road; the crane catches them, in the air or out of the road.
-// Part 3, Piano: huge in the sky, it plays the road with its fingers (one run, later two), then strikes a chord with one key left out, where she is safe. The finger over that key stays up: she shoots it, straight up (Arnaud, 2026-12-28: "for piano maybe we should hit the finger that is not playing ?"). That knocks it into the magnet of the nearest crane, and the others follow.
+// Part 3, Piano: huge in the sky, it plays the road with its fingers in short tunes (two, later three) and slides over her after each one, then strikes a chord with one key left out, where she is safe. The finger over that key stays up: she shoots it, straight up (Arnaud, 2026-12-28: "for piano maybe we should hit the finger that is not playing ?"). That knocks it into the magnet of the nearest crane, and the others follow.
 // boss.t: seconds since the mode began. boss.x: the palm on the road, boss.hover: height of the heart over the road, both in px. view/ivory.js draws it from these numbers alone.
 const GOLEM = {top: 245, half: 68, coreX: 0, stone: [], aim: 96};
 const HAND = {home: BOSS_HOME, seedY: 44, seed: 30, // the heart while a crane holds the fingers: a straight arrow flies 20 px over the road
@@ -11,7 +11,9 @@ const HAND = {home: BOSS_HOME, seedY: 44, seed: 30, // the heart while a crane h
   fist: 46, tip: 17, key: 62, keyHalf: 25, // half widths of what they hit, and from key to key
   spare: [46, 132, 27], // the finger that doesn't play: from, to over the road, half its width
   drink: 3.2, rise: 3.4, fall: 4.65};
-const RUNS = [[[0], [1], [2], [3], [4]], [[4], [3], [2], [1], [0]], [[0, 4], [1, 3], [2]], [[1, 3], [0, 2, 4], [1, 3]], [[2], [1, 3], [0, 4]]]; // what it plays: keys from left to right, those in one bracket together
+// What it plays: short tunes, each a list of beats, each beat the keys that strike together, from left to right. HER: the key Sella stands on at that moment.
+// After every tune the hand slides over her again, so there is no safe place to wait (Arnaud, 2026-12-28: "if we are outside of it, i just have to wait for attack to end?"). The closing ones begin at both ends, so she dodges inside.
+const HER = -1, TUNES = [[[2], [1, 3], [0, 4]], [[0, 4], [1, 3], [2]], [[0], [1], [2], [3], [4]], [[4], [3], [2], [1], [0]], [[0, 4], [HER], [HER]], [[HER], [0, 2, 4], [1, 3]]];
 const NOTES = [294, 349, 392, 440, 523];
 const inHand = x => clamp(x, FIGHT.from, FIGHT.to), ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const keyX = n => boss.at + (n - 2) * HAND.key;
@@ -153,9 +155,20 @@ const STEPS = {
   bare(b, T, i) { if (b.t >= T.stuck[i]) { letGo(); turnTo('free'); } },
   // Part 3: the hand as wide as the road she stands on. A run of keys, then the chord.
   rise(b) { glide(HAND.floatY, 2.8); if (b.t >= HAND.rise) turnTo('idle'); },
-  float(b, T, i, dt) { glide(HAND.floatY, 0.6); const crane = PALMS.reduce((q, r) => Math.abs(r - p.x) < Math.abs(q - p.x) ? r : q); if (goTo(clamp(p.x, crane - T.reach[2], crane + T.reach[2]), T.float, dt) && b.t > 0.6 || b.t > 2) { b.at = b.x; const one = pick(RUNS.filter(r => r !== b.last)), two = pick(RUNS.filter(r => r !== one)); b.last = two; b.run = b.turn++ ? [...one, [], ...two] : one; b.thrown = 0; turnTo('play'); } },
-  play(b, T) { if (b.thrown < b.run.length) { if (b.t >= b.thrown * T.beat) for (const n of b.run[b.thrown++] || []) press1(n, T.keyWarn); } else if (!keys.some(k => !k.struck) && b.t > b.run.length * T.beat + T.keyWarn + 0.35) { // the free key is never the one she stands on, and never far
-      const on = Math.round((p.x - b.at) / HAND.key) + 2, free = [0, 1, 2, 3, 4].filter(n => n !== on && Math.abs(n - on) <= 2); b.hole = pick(free.length ? free : [on < 0 ? 0 : 4]); keys = []; for (let n = 0; n < 5; n++) if (n !== b.hole) { press1(n, T.chord); keys.at(-1).last = true; } turnTo('chord'); } },
+  float(b, T, i, dt) {
+    glide(HAND.floatY, 0.6); if (!(goTo(p.x, T.float, dt) && b.t > 0.6 || b.t > 2)) return;
+    b.at = b.x; b.run = []; for (let n = b.turn++ ? 3 : 2; n--;) b.run.push(b.last = pick(TUNES.filter(q => q !== b.last && !b.run.includes(q))));
+    b.line = b.note = b.beat = b.rest = 0; turnTo('play');
+  },
+  play(b, T, i, dt) {
+    const tune = b.run[b.line]; if (!tune) return turnTo('idle'); b.beat += dt;
+    if (b.note < tune.length) { if (b.beat >= b.note * T.beat) for (const n of tune[b.note++]) press1(n === HER ? clamp(Math.round((p.x - b.at) / HAND.key) + 2, 0, 4) : n, T.keyWarn); return; }
+    if (keys.some(k => !k.struck) || (b.rest += dt) < T.lift) return; // the last keys come up, then it slides over her
+    const there = goTo(p.x, T.leap, dt); b.at = b.x; if (!(there && b.rest > T.lift + 0.2 || b.rest > T.lift + 0.7)) return;
+    if (++b.line < b.run.length) { b.note = b.beat = b.rest = 0; return; }
+    const on = Math.round((p.x - b.at) / HAND.key) + 2, free = [0, 1, 2, 3, 4].filter(n => n !== on && Math.abs(n - on) <= 2); // the free key is never the one she stands on, and never far
+    b.hole = pick(free.length ? free : [on < 0 ? 0 : 4]); keys = []; for (let n = 0; n < 5; n++) if (n !== b.hole) { press1(n, T.chord); keys.at(-1).last = true; } turnTo('chord');
+  },
   chord(b, T) { if (b.t < T.chord - 0.2) return; b.hover = toward(b.hover, HAND.chordY, 900 / 60); if (keys.every(k => k.struck)) { sfx.wall(); window.feel?.('slam'); b.slammed = 0.3; turnTo('stuck'); } }
 };
 
