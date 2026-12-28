@@ -14,5 +14,5 @@
   "boss": {"jump": {"day": 8, "town": 5, "rifts": 2}, "x": 4900, "wait": 2},
   "title": {"id": "title", "wait": 1},
   "red": {"jump": {"day": 7, "town": 4, "rifts": 2}, "x": 4000, "wait": 2.6, "film": 8, "clock": {"part": "night", "t": 3, "light": 2, "bloody": {"x": 5500}}, "keys": [[0.3, "KeyD", 5]]},
-  "blood": {"jump": {"day": 7, "town": 4, "rifts": 2}, "x": 4120, "wait": 2.2, "film": 8, "clock": {"part": "night", "t": 3, "light": 2, "bloody": {"x": 5500}}, "keys": [[0, "KeyD", 9]], "pace": 0.275, "empty": 1}
+  "blood": {"jump": {"day": 7, "town": 4, "rifts": 2}, "x": 4310, "wait": 2.2, "film": 8, "clock": {"part": "night", "t": 3, "light": 2, "bloody": {"x": 5500}}, "keys": [[0, "KeyD", 9]], "pace": 0.275, "empty": 1}
 }
