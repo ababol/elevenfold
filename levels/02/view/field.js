@@ -1038,14 +1038,36 @@ export function plant(W,scene,common){
         if(r<22.5||r>92||(b>-2.25&&b<8.9))continue;
         const size=.85+.36*rnd(i,22);
         const hem=r<25||b>-4.3&&b<11;
-        rows.push([a,b,(1.13+.39*rnd(i,15))*size,2+rnd(i,14),2.13*size,hem?i%2:2+i%2,0]);
+        // Phones draw a metre there with 12 points: fewer and wider cards do.
+        const thin=PHONE&&r>48&&!hem;
+        if(thin&&rnd(i,31)<.45)continue;
+        rows.push([a,b,(1.13+.39*rnd(i,15))*size,2+rnd(i,14),(thin?2.75:2.13)*size,hem?i%2:2+i%2,0]);
         // Break up the boundary with smaller, loose heads among the exposed stems.
         if(hem)rows.push([a-.48,b+.25,.82*size,2+rnd(i,17),1.38*size,10+i%2,0]);
       }
     }
-    ring.add(rows);
-    // The parent turntable carries the entire annulus in one call.
-    ring.group.userData.turn=()=>{};
+    if(!PHONE){
+      // The parent turntable carries the entire annulus in one call.
+      ring.add(rows);
+      ring.group.userData.turn=()=>{};
+      return ring.group;
+    }
+    // Phones: only the pieces inside the picture. In one piece the whole plain, most of it beside or behind the camera, went through the wheat's long program twice a picture.
+    const PIES=12, pieces=Array.from({length:PIES*2},()=>[]);
+    for(const r of rows){
+      const x=r[0],z=r[1]-middle,pie=Math.floor((Math.atan2(x,z)/(2*Math.PI)+1)*PIES)%PIES;
+      pieces[pie+(Math.hypot(x,z)>48?PIES:0)].push(r);
+    }
+    const homes=[];
+    for(const piece of pieces)if(piece.length){
+      const o=ring.add(piece), box=new T.Box3();
+      for(const [x,z,h] of piece){box.expandByPoint(new T.Vector3(x,-2,z));box.expandByPoint(new T.Vector3(x,h*1.3,z));}
+      const ball=o.geometry.boundingSphere=box.getBoundingSphere(new T.Sphere());
+      ball.radius+=3; // the width of a card, and how far the storm bends it
+      homes.push([ball.center,ball.center.x]);o.frustumCulled=true;
+    }
+    // The vertex program moves the roots to the stage.
+    ring.group.userData.turn=()=>{for(const [c,x] of homes)c.x=x+shared.uStageX.value;};
     return ring.group;
   };
 }
