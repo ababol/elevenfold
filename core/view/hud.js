@@ -35,6 +35,7 @@ function badge(x, y, what, cross, size = 1) {
   else if (what === 'siege') { // a catapult: the frame, the long arm drawn down with its stone, the weight high at the other end
     g.lineWidth = 1.7; g.beginPath(); g.moveTo(-3.6, 6.4); g.lineTo(0.4, -3.2); g.lineTo(4.4, 6.4); g.moveTo(-6.4, 6.4); g.lineTo(7, 6.4); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(-7.2, 2); g.lineTo(5.4, -6.8); g.stroke(); g.fillRect(3.2, -7, 5, 4.4); g.beginPath(); g.arc(-7, 2.6, 2.2, 0, 7); g.fill(); }
   else if (what === 'bow') { g.rotate(-0.6); g.lineWidth = 1.8; g.beginPath(); g.arc(-2.6, 0, 7, -1.2, 1.2); g.stroke(); g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, -6.5); g.lineTo(-3.4, 0); g.lineTo(0, 6.5); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(-5, 0); g.lineTo(6.4, 0); g.stroke(); g.beginPath(); g.moveTo(9, 0); g.lineTo(5.4, -2.3); g.lineTo(5.4, 2.3); g.closePath(); g.fill(); g.rotate(0.6); }
+  else if (what === 'mate') { g.lineWidth = 1.7; g.beginPath(); g.moveTo(-3.2, 5); g.lineTo(-3.2, -5.4); g.lineTo(5.4, -7); g.lineTo(5.4, 3.4); g.stroke(); for (const [x, y] of [[-5.3, 5], [3.3, 3.4]]) { g.beginPath(); g.ellipse(x, y, 2.8, 2.2, -0.35, 0, 7); g.fill(); } } // two notes: the musician
   else if (what === 'folk') { g.beginPath(); g.arc(0, -3.6, 3.1, 0, 7); g.fill(); g.beginPath(); g.moveTo(-5.4, 6.6); g.quadraticCurveTo(-5.2, 0.6, 0, 0.6); g.quadraticCurveTo(5.2, 0.6, 5.4, 6.6); g.closePath(); g.fill(); }
   else if (what === 'wall') { g.fillRect(-6.6, -3.4, 13.2, 9); for (const x of [-6.6, -1.8, 3]) g.fillRect(x, -6.6, 3.6, 4); g.fillStyle = '#22343e'; g.beginPath(); g.arc(0, 2, 2, Math.PI, 0); g.fill(); g.fillRect(-2, 2, 4, 3.6); }
   else { g.rotate(0.7); g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, -3); g.lineTo(0, 7); g.stroke(); g.fillRect(-5, -6.2, 10, 4.2); g.rotate(-0.7); }
@@ -52,19 +53,24 @@ function holdKey(x, y, word, on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, af
   if (show) { g.beginPath(); g.arc(x, y, 11.5, -Math.PI / 2, -Math.PI / 2 + show * Math.PI * 2); g.lineCap = 'round'; g.strokeStyle = '#ffd24a'; const a = g.globalAlpha; g.globalAlpha = on ? a : a * 0.75; g.stroke(); g.globalAlpha = a; }
   g.save(); g.translate(x, y + press * 0.6); g.scale(1 - press * 0.07, 1 - press * 0.07); round(-6.5, -6.5, 13, 13, 3, UI.ivory); text(useKey(), 0, 3.8, 10, 'center', '#14363a', false); g.restore();
 }
-const lock = (x, y) => { g.lineWidth = 2; g.strokeStyle = '#dfe6ff'; g.beginPath(); g.arc(x, y - 2, 3.6, Math.PI, 0); g.lineTo(x + 3.6, y + 1); g.moveTo(x - 3.6, y - 2); g.lineTo(x - 3.6, y + 1); g.stroke(); round(x - 5.5, y, 11, 8, 2, '#dfe6ff'); g.fillStyle = '#22343e'; g.fillRect(x - 1, y + 2.4, 2, 3.4); };
 // The way out (Arnaud, 2026-12-27: "we should hold E to leave"): the sign stands over it as soon as you come near, and its ring fills while you hold E in it.
 function wayOut() {
   if (state !== 'play' || !gate?.open) return false; const here = atExit(), far = Math.abs(p.x - gate.x), second = useKey() !== useKey(0); if (!here && (far > 190 || second)) return false;
   const q = at(gate.x, gate.y - (second ? 86 : 60), 0); if (!q) return false; g.globalAlpha = here ? 1 : clamp((190 - far) / 60, 0, 0.8);
-  if (shut()) { // it stays shut until the musician is free (Arnaud, 2026-12-28)
-    const words = locked() ? 'Free the musician first' : 'The musician is on the way'; g.font = `800 12px ${FONT}`; const w = g.measureText(words).width / 2 + 13, x = clamp(q[0], w + 12, W - w - 12), y = clamp(q[1], 60, HIGH - 40); if (locked()) lock(x - w + 6, y - 1); text(words, x + (locked() ? 11 : 0), y + 4, 12, 'center', '#dfe6ff'); g.globalAlpha = 1; return here;
+  if (shut()) { // it stays shut until the musician is free (Arnaud, 2026-12-28): the same sign as wherever something is missing, and holding E shows the musician
+    const x = clamp(q[0], 60, W - 60), y = clamp(q[1], 90, HIGH - 40);
+    if (locked()) { badge(x, here ? y - 31 : y - 12, 'mate', true, 1.3); if (here) holdKey(x, y, true); } else text('The musician is on the way', clamp(x, 100, W - 100), y + 4, 12, 'center', '#dfe6ff'); g.globalAlpha = 1; return here;
   }
   holdKey(clamp(q[0], 50, W - 66), clamp(q[1], 60, HIGH - 40), true, here ? clamp(p.leave / TUNE.leave, 0, 1) || 0 : 0, 'to leave'); g.globalAlpha = 1; return here;
 }
 // While the eye is at the place you were sent to: the same icon above it, moving softly, and what it costs.
 function guided() {
   const {t, go, stay, far} = guide, end = go + stay, veil = far ? Math.max(t < go ? t / go : 1 - (t - go) / 0.4, t < end ? 1 - (end - t) / go : 1 - (t - end) / go) : 0;
+  if (guide.what === 'mate' && mate) { // the picture darkens round the musician who is still locked up
+    const on = clamp(Math.min(t / go, (end + go - t) / go), 0, 1), y0 = standAt(mate.x), q = at(mate.x, y0 - 24, mate.z ?? -1.35), up = at(mate.x, y0 - 74, mate.z ?? -1.35); if (!q || !up) return;
+    const r = Math.max(30, (q[1] - up[1]) * 1.15), glow = g.createRadialGradient(...q, r * 0.8, ...q, r * 2.6); glow.addColorStop(0, 'rgba(8,14,30,0)'); glow.addColorStop(1, `rgba(8,14,30,${0.55 * on})`); g.fillStyle = glow; g.fillRect(0, 0, W, HIGH);
+    g.globalAlpha = clamp((t - go * 0.6) * 4, 0, 1) * on; const y = Math.max(44, up[1] - 14 + Math.sin(now * 5) * 3); badge(q[0], y, 'mate', false, 1.6); text('Free the musician first', clamp(q[0], 90, W - 90), y - 26, 13, 'center'); g.globalAlpha = 1; return;
+  }
   if (guide.cost && t > go * 0.8 && t < end) { const q = above(guide.x, 30); if (q) { const y = q[1] + Math.sin(now * 5) * 3; g.globalAlpha = clamp((t - go * 0.8) * 4, 0, 1); badge(q[0], y - 12, guide.what, false, 2); const s = String(guide.cost); coin(q[0] - 8, y + 24, 6); text(s, q[0] + 3, y + 29, 14, 'left'); g.globalAlpha = 1; } }
   if (veil > 0) { g.fillStyle = `rgba(10,22,32,${clamp(veil, 0, 1)})`; g.fillRect(0, 0, W, HIGH); }
 }

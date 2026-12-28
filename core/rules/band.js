@@ -57,5 +57,6 @@ function mateComes(dt) {
   if (ending > 0 || LEVEL.guest || !mate || mate.free === null || (mate.waits || 0) > JOIN.late + (LEVEL.rises || 0)) return false; mate.waits = (mate.waits || 0) + dt; return !mate.through;
 }
 const shut = () => !!gate && (LEVEL.traitor ? !mate || !!LEVEL.tells?.() : !mate || mate.free === null || !!LEVEL.guestComes?.()); // the way out takes nobody yet. LEVEL.guestComes(): the level still waits for them (level 1: Linnea on her way aboard)
+const barred = () => atExit() && locked() && !LEVEL.traitor; // she stands in a way out that waits for the musician: holding E there shows them (Arnaud, 2026-12-28, of the bars that stood in it before: "this is uggly", "maybe just the dezoom thing when holding E? like on other building missing")
 const locked = () => !!mate && mate.free === null, bandHeard = () => !mate || LEVEL.traitor && mate.asked || mate.free > MATE.clear;
 function bandSpots(add) { if (LEVEL.traitor && locked() && mate.age > MATE.waits && !LEVEL.tells?.()) add(mate.x, LEVEL.gives, 0, freeMate, {reach: 44, first: 30, tell: LEVEL.gives}); }

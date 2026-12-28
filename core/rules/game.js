@@ -191,8 +191,9 @@ function spot() {
 // The world stands still meanwhile. hold: the key is down but not yet for long enough. guide: the eye is on its way, there, or coming back.
 let hold = null, guide = null, tapped = -9; // tapped: when E was let go too early, the sign then shows how it is done
 function lead(what) {
+  if (what === 'mate') { const far = Math.abs(p.x - mate.x); guide = {what, x: (p.x + mate.x) / 2, far: false, t: 0, go: 0.6, stay: 1.3, wide: far / 2 + 150, least: 1.15}; sfx.pick(); return; } // the way out waits for the musician: both of them in one picture
   const n = town.walls.length, [x, cost] = {hall: [20, STAGES[town.stage + 1]?.cost], wall: [LINES[n], TUNE.extend[n]], builder: [HUT.x, TUNE.builder], folk: [camp.x, TUNE.invite], bow: [SHOPS[0].x, TROOPS.kip.cost], eye: [orb.x, EYE.cost]}[what] || []; if (x === undefined) return sfx.empty();
-  const d = Math.abs(x - p.x), far = d > 800; guide = {what, x, cost, far, t: 0, go: far ? 0.32 : clamp(d / 800, 0.55, 0.9), stay: far ? 2 : 1.3, wide: what === 'hall' ? clamp(edge(1) + 60, 440, 640) : 330}; sfx.pick(); // wide: how much you see to each side of it
+  const d = Math.abs(x - p.x), far = d > 800; guide = {what, x, cost, far, t: 0, go: far ? 0.32 : clamp(d / 800, 0.55, 0.9), stay: far ? 2 : 1.3, wide: what === 'hall' ? clamp(edge(1) + 60, 440, 640) : 330}; sfx.pick(); // wide: how much you see to each side of it. least: how far the eye steps back at the least, where it stands far back already
 }
 function stepHold(dt) {
   if (!held.has('KeyE') || awake()) { if (!hold.free) { tapped = now; sfx.empty(); } hold = null; return; }
@@ -205,7 +206,7 @@ function stepGuide(dt) {
 // Only in front of a building, or of a place where something is missing, never out on the road, at a tree or a chest (Arnaud, 2026-12-23).
 const atBuilding = s => !!s && !awake() && !gate && !s.tree && !s.bag && !s.ware && (!!s.lock || inTown(s.x));
 function use() {
-  const s = spot(); if (!s?.act) { if (atBuilding(s)) hold = {t: 0, what: s.lock || 'hall', free: !s.lock}; return; }
+  const s = spot(); if (!s?.act) { if (barred()) hold = {t: 0, what: 'mate', free: false}; else if (atBuilding(s)) hold = {t: 0, what: s.lock || 'hall', free: !s.lock}; return; }
   p.leave = -1; if (!s.cost) return s.act();
   if (atBuilding(s)) hold = {t: -0.25, what: s.need || 'hall', free: true}; // held on while paying: the coins come back and you see the fortress
   if (pay && !isPaid(s)) giveBack(); if (pay?.coins.length >= s.cost) return; // the last coin is on its way
