@@ -47,7 +47,7 @@ const LEVEL = {number: 4, hall: true, id: 'mill', name: 'The Hanging Sawmill', b
   red: {strong: 0}, // the red moon's wave: no strong ones, its elite and logs are enough (tests/games.js)
   elite: {name: 'The Sawhorn', model: true, like: 'hound', soldiers: 5, z: 1.7, hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. z: in front of the logs on the ropeway, which would hide it. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [2, 3, 3],
-  way: 'Take the hoist to the next floor', wake: 'Wake the Master of Tongs with the Eye', done: 'The fourth floor of the castle comes next.', leaving: ['You climbed to the next floor', 'The fourth floor of the castle is waiting'],
+  way: 'Take the hoist to the next floor', wake: 'Wake the Master of Tongs with the Eye', leaving: ['You climbed to the next floor', 'The next floor is waiting'],
   how: () => ['Climb its log on your arrows and shoot into the open furnace', 'Jump over the saw. When it sticks, shoot into the open furnace', 'Dodge the claws and the log. Then shoot into the open furnace'][boss.phase - 1],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it

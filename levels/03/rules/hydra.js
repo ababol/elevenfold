@@ -156,43 +156,71 @@ function stepBoss(dt) {
 }
 function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; for (const h of boss.heads) { const g = headGoal(h); h.x = g.x; h.y = g.y; h.vx = h.vy = 0; } } // the developer menu starts a part of the fight
 
-// The front chin rests just clear of the middle snout. The Eye samples before
-// stepOrb writes lit, so use the current fire clock at that end of the beam.
-const brow = {x:0, y:0, z:0, pitch:0, twitch:0, first:0, second:0, third:0, fade:0};
+// The sleeping pile and three half-raised heads, in metres relative to the stock.
+// The Eye and the rig sample the very same pose, including the moving upper jaw.
+const brows = Array.from({length:3}, () => ({
+  x:0, y:0, z:0, pitch:0, look:0, mouth:0, breath:0, age:0, lift:0, shake:0, fade:0,
+  hitX:0, hitY:0, hitZ:0
+}));
 const contact = {x:0, y:0, z:0};
-function hydraBrow(lit) {
-  const peak = Math.max(lit, boss.lastLit || 0);
-  const fade = Math.max(0, 1 - (peak - lit) * 5);
-  const t = peak * EYE.wake, breath = Math.sin(now * 1.54 - .53);
-  let twitch = 0;
-  for (let i = 0; i < 3; i++) {
-    const u = t - EYE.knocks[i] * EYE.wake;
-    if (u < 0 || u >= .75) continue;
-    // The first flinch lingers past the bright centre of the Eye's flash.
-    const recoil = i ? u : u * .74;
-    twitch += (i ? .52 : 1) * Math.sin(recoil * 8.7) * Math.exp(-recoil * 4.7) * 2.28 * Math.min(1, (.75-u)*8);
-  }
-  twitch *= fade;
-  const rouse = fade * clamp((peak - EYE.knocks[0]) * 12, 0, 1);
-  brow.x = boss.x - 93 + 1.7 * breath + 10 * twitch - 4 * rouse;
-  brow.y = boss.y - 18 - 1.35 * breath - 14 * twitch - 3 * rouse;
-  brow.z = .85;
-  brow.pitch = .045 + .056 * breath + .33 * twitch + .06 * rouse;
-  brow.twitch = twitch;
-  brow.first = t - EYE.knocks[0] * EYE.wake;
-  brow.second = t - EYE.knocks[1] * EYE.wake;
-  brow.third = t - EYE.knocks[2] * EYE.wake;
-  brow.fade = fade;
-  return brow;
+function woodEase(a, b, t) {
+  const u = clamp((t-a)/(b-a), 0, 1);
+  return u*u*(3-2*u);
 }
+function hydraBrow(i, t, retreat = 0) {
+  const h = brows[i], first = i === 0, middle = i === 1;
+  const age = h.age = t - EYE.knocks[i]*EYE.wake;
+  const breath = h.breath = Math.sin(now*1.54 - .53 - i*.36);
+  // A broken beam leaves each head in its own pose, then the last up folds first.
+  const fade = h.fade = 1 - woodEase(0, .74, retreat);
+  const kick = woodEase(0,.115,age)*(1-woodEase(.23,.58,age))*fade;
+  const lift = h.lift = woodEase(.34,middle ? .88 : .7,age)*fade;
+  const sway = Math.sin(now*2.9 + i*2.4);
+  const watch = woodEase(.45,.88,age)*(1-woodEase(3.92,4.37,t))*lift;
+  const shake = h.shake = i===2 ? Math.sin((age-.41)*33)*woodEase(.39,.55,age)*(1-woodEase(.68,1,age))*fade : 0;
+  const snap = first ? woodEase(.33,.51,age)*(1-woodEase(.6,.68,age))*fade : 0;
+  const yawn = middle ? woodEase(.35,.8,age)*(1-woodEase(.88,1.15,age))*fade : 0;
+  const nod = middle ? woodEase(.83,1.12,age)*(1-woodEase(1.16,1.34,age))*fade : 0;
+  const restX = -5.35+1.88*i+.08*breath, restY = .84+.27*i+(.075+.03*i)*breath;
+  // Make room under the first chin as the ray reaches deeper into the pile.
+  const clear = woodEase(2.16,2.52,t)*(1-woodEase(3.91,4.42,t));
+  const highX = -6.89+3.16*i+.24*sway;
+  const highY = (first ? 3.24+.54*clear : middle ? 4.08 : 4.67)+.15*Math.cos(3.4*now+i);
+  // The chin rises first. Keep the mane beside the next snout until the
+  // light has crossed it, then let the neck stretch out of the pile.
+  const stretch = woodEase(.41,middle ? .86 : .72,age)*fade;
+  h.x = restX+(highX-restX)*stretch+.31*kick-.33*snap+.32*shake;
+  h.y = restY+(highY-restY)*lift+(.68-.1*i)*kick+.27*snap+.66*yawn-.54*nod;
+  h.z = .85+.27*i-1.17*lift;
+  h.look = -1+watch*(first ? .37 : .22)+.22*shake;
+  h.pitch = .035+.055*breath+.43*kick+lift*(.12+.14*sway)-.43*watch+.17*snap+.68*yawn-.56*nod+.25*shake;
+  h.mouth = .01+.16*lift+.84*snap+.81*yawn+.18*Math.abs(shake);
+  // Near brow (-.162, .65, -.679) around the maxilla hinge, then ZYX head rotation.
+  const jaw = .53*h.mouth, yaw = -Math.PI/2+1.31*h.look, roll = h.pitch*h.look;
+  const dx = .328*Math.cos(jaw)-.65*Math.sin(jaw)-.49, dy = .328*Math.sin(jaw)+.65*Math.cos(jaw);
+  const side = dx*Math.cos(yaw)-.679*Math.sin(yaw), scale = .96*.83;
+  h.hitX = h.x+scale*(side*Math.cos(roll)-dy*Math.sin(roll));
+  h.hitY = h.y+scale*(side*Math.sin(roll)+dy*Math.cos(roll));
+  h.hitZ = h.z+scale*(-dx*Math.sin(yaw)-.679*Math.cos(yaw));
+  return h;
+}
+
 function hydraContact() {
-  const h = hydraBrow(orb.mode === 'fire' ? orb.t / EYE.wake : boss.lit || 0);
-  // Near maxilla ridge (-.162, .65, -.679), after jaw rotation and yaw.
-  // 20 px/m times .96 times .83 at rest.
-  const c = Math.cos(h.pitch), s = Math.sin(h.pitch);
-  contact.x = h.x + 15.936 * (-.015 * c + .652 * s);
-  contact.y = h.y - 15.936 * (.015 * s + .652 * c);
-  contact.z = h.z + .49;
+  // stepOrb samples before it writes lit. Charge always looks at the first brow.
+  const t = orb.mode === 'fire' ? Math.min(orb.t,EYE.wake) : 0;
+  const i = t < EYE.knocks[1]*EYE.wake ? 0 : t < EYE.knocks[2]*EYE.wake ? 1 : 2;
+  // Let go before the snap, yawn or shake can drag the ray backwards.
+  const start = EYE.knocks[i]*EYE.wake+.22;
+  const from = hydraBrow(i,Math.min(t,start)), to = i<2 ? hydraBrow(i+1,t) : null;
+  const slide = woodEase(start,start+(i===0 ? .50 : .60),t);
+  const dip = i===0 ? 1.94 : i===1 ? 1.82 : 0;
+  // Cross the cheek and the next snout while they still overlap. Finish at the collar.
+  const x = to ? to.hitX : .24;
+  const y = to ? to.hitY : 1.44+.15*Math.sin(1.54*now);
+  const z = to ? to.hitZ : .03;
+  contact.x = boss.x+20*(from.hitX+(x-from.hitX)*slide);
+  contact.y = boss.y-20*(from.hitY+(y-from.hitY)*slide-dip*slide*(1-slide));
+  contact.z = from.hitZ+(z-from.hitZ)*slide;
   return contact;
 }
 

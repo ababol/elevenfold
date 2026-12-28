@@ -11,8 +11,23 @@ function calmBoss(x = BOSS_HOME, buried = BURIED) {
   waves = []; rocks = []; flames = []; gate = null; clearGlobe();
 }
 const SLEEP = 34, BURIED = 35; // crouch plus the old 1.75 m below the snow, including the footholds
-// Front hub of the round window. The sleeping house rocks about this point.
-LEVEL.wakeAt = () => ({x: boss.x - FIST_X, y: boss.y - 7.86 * 20, z: .9});
+// Brow in house metres. The roof face nods about this moving point.
+function houseBrow(lit, time, point) {
+  const t = (lit - .76) * EYE.wake, nod = bossEase(t,0,.14) - bossEase(t,.14,.56);
+  point.x = -1.2 + .44 * nod;
+  point.y = 12.98 + .22 * Math.sin(time * Math.PI / 2) + 1.04 * nod + .51 * bossEase(t,0,.22);
+  point.z = -1.52 - .33 * nod;
+}
+LEVEL.wakeAt = () => {
+  // stepOrb asks before it copies this step's fire clock into boss.lit.
+  const l = orb.mode === 'fire' ? orb.t / EYE.wake : 0, k = bossEase(l,.58,.72), a = {};
+  houseBrow(l, now, a);
+  const y = 7.86 + (a.y - 7.86) * k, top = bossEase(y,10.96,11.31);
+  const x = -5.6 + (5.6 + a.x) * k + k * (1-k) * (3.4 * top - 3 * (1-k)**4);
+  a.z = .9 - .48 * bossEase(k,.08,.19) + 1.17 * bossEase(k,.21,.3) + .52 * bossEase(k,.4,.5) - 4.38 * top + (a.z + 2.27) * bossEase(k,.79,1);
+  a.x = boss.x + 20 * x; a.y = boss.y - 20 * y;
+  return a;
+};
 LEVEL.wakeWide = 216;
 const houseRising = b => b.phase === 1 && b.mode === 'roar';
 function wakeBoss() {
