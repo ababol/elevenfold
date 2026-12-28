@@ -75,6 +75,7 @@ export function createLevel(o) {
   const dangers3 = makeDangers(scene, crowd, {uTime: shared.uTime}), wind3 = makeDrafts(scene, {feather: M.feather.solid[0], uTime: shared.uTime, tint: '#dff6ff', grate: grate3});
   return {
     view: frame,
+    late: W.tracks && (dt => W.tracks(dt, o.actors)),
     ahead() { if (have('lung-fold')) phases ||= createPhases({scene, shared, halo, wood: W.sway}); }, // what the fight itself brings, made during the title screen (computers)
     boss(dt) {
       const b = boss, ready = have('lung-fold');

@@ -416,6 +416,7 @@ export function createLevel(o) {
   // part of the day, place on the sky (-.61 to .72 are the edges of a wide screen)
   const sunStops = [[0,.268],[.22,.246],[.29,.160],[.37,.142],[.43,.075],[.55,.045],[.64,-.170],[.75,-.235],[.80,-.300],[.85,-.555],[.89,-.604],[1,-.607]];
   return {
+    late: W.tracks && (dt => W.tracks(dt, actors)),
     // Compile the environment refill during warm-up, before the first
     // change of hour. This uses the existing sky and its current colours.
     ahead() {
