@@ -1,14 +1,12 @@
-# The Sleeping Hills · land, second pass
-- Changed levels/sky/view/{world,base,areas,land,land-cloud,land-life}.js, hills/ledge.glb and sky/game/land-src/{build.py,pack.mjs}. Core and rules unchanged.
-- Land totals 21 game files including level.json, 450,769 bytes. Eleven meshopt models contain 12,398 triangles before instancing.
-- Day uses cream over lilac, with pink blossom and paler distance. Moonlight turns the folds silver, with a mauve body under the red moon.
-- Town stones use separate rounded outlines and the cloud palette. This removed the continuous bright edge in night2, night4, night6 and red.
-- The wider road folds clear the merchant stands. Benches sit 23 cm higher. Background trees leave a gap between the towers.
-- Stone ledge cores have 416 triangles and retain the rule widths and walking heights. Nine cloud crests surround each core.
-- Road, bank and island lilies use one instanced mesh of 28 triangles. The desktop disc has less bloom. The clock path is unchanged.
-- Rebuild only the ledge by passing -- ledge to the Blender script and ledge after the encoder path to pack.mjs.
-- The rules order beat all three phases and both players saw the same world.
-- Joined fight, before / during / after each change, full frame medians in ms. Part 2 ran at 7.9 / 7.1 / 6.2 and part 3 at 6.9 / 6.4 / 7.2. Worst frame 12.4 ms.
-- The six medians ranged from 488k to 528k triangles and 252 to 288 draws. One unnamed ShaderMaterial compiled during the first roar at 2.39 s. No errors. Physical iPhone speed unverified.
-- See out/shots-day2_hill_isles-1_5.jpg and out/shots-day2_night6_red_isles-9-phone.jpg. The phone jump from red to isles showed a lingering red halo and a doubled mill.
-- The road still looks more layered and regular than the pitch. Lilies read better at night. A high ledge can still hide part of a tree beyond the towers.
+# The Sleeping Hills · Blue Distance
+- Land edits in levels/sky/view/{land,areas,world,base,hills,hill-title,land-bank,land-cloud,land-life}.js. No changes to rules, core, foam, characters or building layouts.
+- 22 land files including level.json, 450,542 bytes. Estimated 440 files for the level before script joining. Ten loaded meshopt models total 11,982 triangles before instancing.
+- One opaque bank follows the jump profile without an arrow or foot light. Up to 17,212 triangles in the draw range. The bank and ledges share 512 × 256 relief. Two triangles per ledge replace the old stone mesh.
+- Three layers of blue silhouettes. The pink trees and smaller blue trees can still fall. Phone caching starts behind the moving mills in the islands.
+- The 28-triangle lilies open at night on the road and ledges. They stay out of the dew reflection. Red sky and waterfalls retained.
+- Rules passed all three phases in 41.1 s with full hearts. Both worlds matched.
+- Compared day2, foes, night4, isles and boss3 with the paintings on desktop and phone layouts. The phone showed one mill at 1.55 and 9 s and no red ring after red → isles.
+- See out/shots-day2_foes_boss3-1_55.jpg, out/shots-night4_red_isles-9-phone.jpg and out/red-before-after.jpg.
+- Still weaker than the paintings are the broader clumps of blossom, the shallower relief at the road edges and the busier islands.
+- Full frame medians before, during and after the changes were 7.3 / 5.1 / 5.3 ms into part 2 and 5.8 / 4.8 / 7.5 ms into part 3. Worst frame 10.2 ms. No errors.
+- Joined scene medians of 492k–531k triangles and 242–277 draws. Physical iPhone performance unverified.

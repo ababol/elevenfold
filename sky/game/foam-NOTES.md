@@ -1,0 +1,14 @@
+# Foam
+- Added levels/sky/view/foam.js and joined createFoam in levels/sky/view/level.js. No assets, core, rule or land changes.
+- Both players use the posed thighs and shins. The contact is interpolated between pictures and stays on the hill or cloud ledge.
+- Low curls grow with speed. Take-off and landing each spread one flat ring. Fall height strengthens the landing. All fade in 0.46 s.
+- Paving follows the road shader’s stage and bounds. Walls, towers, steps and the open hand get no foam. Dents stay with the land.
+- All quality settings share one pool of 16, 8 triangles each, at most 128 triangles and one draw when active. No texture, light, random calls or per-frame allocations.
+- Tested Sella at 15–144 fps, both rigs together at 60 fps, zero and 0.1 s steps, stops, turns, jumps and surface rejection.
+- Real level captures cover running, sprinting, stopping, jumping onto the swelling road, springing off and running on, plus a slow ledge crossing.
+- In out/, code-feet-trees-1_21_2_48.jpg and code-feet-night2-0_59_1_81_2_7-near.jpg include the original glowing tracks.
+- The night phone pair and daytime turn close-ups isolate the foam by hiding the older tracks for those previews. The blue 0_57 sheet is a diagnostic mask.
+- The bright orange footprints in this copy come from printLight in land-cloud.js. They can obscure the foam. Check again with the new land.
+- Whole-scene fight medians 9.1–10.8 ms, worst 15.2 ms, 252–325 median draws and 486k–567k triangles. Physical iPhone speed unverified.
+- An unnamed ShaderMaterial compiled at roar 2.39 s, also reported before foam. No rendering errors.
+- Rules passed all three parts and both co-op worlds matched.
