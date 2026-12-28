@@ -150,6 +150,9 @@ export class Look {
         float round=.5+.5*dot(normal,uKey);
         float level=mix(${this.pale==='eye' ? `.88,${scalar(.29*(style.hush ?? 1))}` : `1.,${scalar(.60*(style.catapult ?? 1))}`},paint)*(.60+.62*round)*mix(.80,1.16,towards);
         outgoingLight=mix(outgoingLight,outgoingLight*mix(vec3(1.),tint,.16+.2*uBlood)*level,uHush);
+        ${this.pale==='eye' ? `// Its gold falls softly on the shell just below the lens, never on the hood or the barrel.
+        float off=max(0.,length(vP.yz-vec2(1.58,0.))-.52);
+        outgoingLight+=uHush*diffuseColor.rgb*vec3(.17,.095,.03)*exp2(-40.*off*off)*smoothstep(.12,.62,vP.x)*(1.-smoothstep(1.10,1.50,vP.y));` : ''}
       }` : ''}` : actor ? `
       // Use the ordinary key, shadow steps, face fill and sun-facing rim above.
       // Only give the film curve a little room in the folds, without lifting the whites.
@@ -168,6 +171,9 @@ export class Look {
         lit*=1.+moon*${mat.name==='foe'? '(-.12*smoothstep(.08,.30,lightness))' : '(.095*shade-.055*smoothstep(.34,.62,lightness))'};
         outgoingLight=mix(outgoingLight,lit*${scalar(actorGain)},uFine);
       }` : ''} /* never so bright that the glow of the level washes out her eyes */ }\n#include <opaque_fragment>`);
+      // After sunset the lens is warm gold, lightest round the pupil.
+      if (this.pale==='eye') s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb * 1.65',
+        'diffuseColor.rgb * mix(vec3(1.65), mix(vec3(1.72,1.50,1.36),vec3(1.52,1.10,.62),smoothstep(.30,.56,length(vP.yz-vec2(1.58,0.)))), uHush)');
       if (original) {
         // The travel gate: its cream frame stays readable, a step below the lamps.
         s.uniforms.uHush=shared.uHush;
