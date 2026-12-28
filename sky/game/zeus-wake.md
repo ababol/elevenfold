@@ -2,19 +2,19 @@
 
 You are GPT 6.3 Astra (high). Arnaud, 28 Dec 2026, 01:16 UTC, on all bosses: **"i just notice that for each boss the eye animation to wake them up is kinda shitty (except maybe ground floor?) the beam should clearly wake them up, could you ask astra 6.3 high to work on that too"**.
 
-Read first: sky/game/COMMON.md, sky/game/zeus.md, sky/game/ZEUS-NOTES.md. Then core/rules/orb.js and what the shared part of main says about the waking (beam on one point of the boss, three knocks, then it wakes; the camera stays with the boss until its waking is over). Look at the waking of the ground floor's boss: that one Arnaud finds the best.
+Read first: sky/game/COMMON.md, sky/game/zeus.md, sky/game/ZEUS-NOTES.md. Then core/rules/orb.js and what the shared part of main says about the waking (beam on one point of the boss, three knocks, a fourth wakes it; the camera stays with the boss while its first 'roar' runs) and core/view/wake.js: wakeOf(boss) gives lit, knocks, since, jolt, up. Look at the waking of the ground floor's boss: that one Arnaud finds the best.
 
 ## What one must see, without a word of text
-While he sleeps `boss.mode` is 'roam'. While the beam burns, `boss.lit` runs from 0 to 1; if it breaks off, it falls slowly back. At 1 he wakes: mode 'roar', 2.4 s.
+While he sleeps `boss.mode` is 'roam'. While the beam burns, `boss.lit` runs from 0 to 1 in 4.5 s; if it breaks off, it falls slowly back. The knocks fall at `EYE.knocks`: 0.24, 0.5, 0.76 and 1. At 1 he wakes: mode 'roar', today 2.4 s; it may last up to 3 s if his rising needs it. `boss.woke` counts the seconds since then.
 1. **Asleep, plainly.** Chin in his hand, eyes shut, the whole land lifts and sinks with his breath, his beard drifts out as he snores. The sun behind his hand is dim.
-2. **First knock** (lit about a third): the light hits him between the brows. His beard scatters where it hits, he twitches, screws up his face, goes on snoring.
-3. **Second knock** (about two thirds): he waves at it with one hand as if at a fly; the cloud around the spot glows from inside and sparks run through his hair.
-4. **Third knock** (just before 1): the snoring stops. Silence, everything stands still for a moment.
-5. **Awake** (roar): one eye opens, lightning in it, looks straight along the beam to the Eye. The other eye. Then he rises, cloud pours off his shoulders like water, his light goes over the land and the sleeping hills around him jump. Thunder at his full height.
+2. **First knock** (lit 0.24): the light hits him between the brows. His beard scatters where it hits, he twitches, screws up his face, goes on snoring.
+3. **Second knock** (0.5): he waves at it with one hand as if at a fly; the cloud around the spot glows from inside and sparks run through his hair.
+4. **Third knock** (0.76): the snoring stops. Silence, everything stands still for a moment.
+5. **Awake** (1, roar): one eye opens, lightning in it, looks straight along the beam to the Eye. The other eye. Then he rises, cloud pours off his shoulders like water, his light goes over the land and the sleeping hills around him jump. Thunder at his full height.
 Between the knocks he moves on softly; each reaction starts within 0.1 s of its knock. If the beam breaks off he settles back, no jump.
 
 ## Bounds
-- Files: levels/sky/view/zeus*.js. No rules, no numbers, nothing in core. If the beam's point on him needs another height, say which `eyeUp` in the notes.
+- Files: levels/sky/view/zeus*.js. Two exceptions in levels/sky/rules/zeus.js: `LEVEL.wakeAt()`, which returns {x, y, z}, the point the beam holds on to, between his closed eyes (x and y in rules pixels on the road, z metres in front of it), and the length of that first roar. No other rule or number, nothing in core.
 - Nothing of the fight changes. At the end of 'roar' he is in the pose from which the fight begins today.
 - Works by day, at night and under the red moon, also on a phone in upright format: the face stays in the picture.
 - No new drawing program in the middle of play (tests/late.js), no more than 0.3 ms more a picture.
