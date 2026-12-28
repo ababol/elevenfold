@@ -110,57 +110,89 @@ for i in range(6):
         for s in (-1,1):
             card([(.74,-s*w,0),(1.53,-s*.44,0),(.79,0,0)],red,red,.06)
 
-# Reverse fold with a square shoulder. Origin at the centre of the landing.
+# Reverse fold. The crease across the top is the exact four-metre foothold.
+# The two panels under it turn inwards like the back of a closed envelope.
 part('step')
-card([(-4.18,-2.65,0),(-.28,-1.53,0),(-2,0,0)],milk,rose)
-face(gold,(-4.1,-2.59,.04),(-1.32,-1.62,.04),(-1.52,-1.88,.04))
-face(ink,(-3.73,-2.28,.05),(-1.14,-1.28,.05),(-2.87,-1.4,.05))
-face('63e5ff',(-3.43,-2.08,.06),(-2.16,-1.48,.06),(-2.83,-1.53,.06))
-face(snow,(-3.43,-2.08,.07),(-2.6,-1.61,.07),(-2.83,-1.58,.07))
-card([(-2,0,0),(-.28,-1.53,0),(2,0,0)],peach)
-card([(-.28,-1.53,0),(4.6,-2.5,0),(2,0,0)],milk)
-card([(-2,0,0),(2,0,0),(2,0,-1.65),(-2,0,-1.65)],snow)
-face(gold,(-2.08,-.13,.03),(2.11,-.13,.03),(2,0,.03),(-2,0,.03))
-face(gold,(-.28,-1.52,.04),(4.53,-2.47,.04),(1.03,-1.39,.04))
+tip=(-4.64,-3.2,-.44)
+heel=(4.48,-1.62,-.28)
+left=(-2,0,0)
+right=(2,0,0)
+valley=(.58,-.91,.12)
+base=(.14,-1.47,-.12)
+card([tip,base,valley],peach,milk)
+card([base,heel,valley],rose,peach)
+card([tip,valley,left],snow,milk)
+card([valley,heel,right],milk,peach)
+card([left,valley,right],peach,milk)
+card([left,right,(2,0,-1.74),(-2,0,-1.74)],snow,milk,.14)
+# Foil along the valleys and folded over the ramp.
+face(gold,(-2,0,.045),(.58,-.91,.16),(.61,-.81,.16))
+face(light,(.58,-.91,.16),(2,0,.045),(.61,-.81,.16))
+face(light,(-4.6,-3.12,-.39),(-2.01,-.05,.05),(-1.75,-.24,.06))
+face(gold,(1.75,-.12,.06),(4.46,-1.61,-.24),(2,0,.05))
+face(gold,(-2.08,-.14,.07),(2.21,-.14,.07),(2,0,.07),(-2,0,.07))
+face(light,(-2,-.04,.08),(2,-.04,.08),(2,0,.08),(-2,0,.08))
+face(gold,(-4.57,-3.12,-.39),(.14,-1.47,-.08),(.09,-1.35,-.06))
+face(gold,(.14,-1.47,-.08),(4.4,-1.61,-.24),(.09,-1.35,-.06))
+face(light,(1.18,-.83,.14),(3.86,-1.42,-.19),(2.35,-.89,.065))
 
-# The seal is made in two halves, including the bevel, so the break goes through it.
+# The bright iris shuts inside its ink mask when the point gets jammed.
+# Keep the original print in flight, with independent hinges for the lids.
+for name in ['port','starboard','keel']:
+    eye=[tri for tri in parts[name] if tri[0] in ('4edced','48e5ff')]
+    if name=='keel':
+        eye += [tri for tri in parts[name] if tri[0]==snow]
+    else:
+        eye += [tri for tri in parts[name] if tri[0]==snow and tri[1][1] == .12]
+    parts[name+'Eye']=eye
+    parts[name]=[tri for tri in parts[name] if tri not in eye]
+
+# A single seal, from its stamped cap down to the underside. The axial
+# profile is compressed in flight. Its jagged seam runs through the rim.
+jade='006f68'
+teal='00b18c'
+mint='0affc3'
 crack=[(0,-1),(.12,-.55),(-.17,-.29),(.1,.22),(-.13,.48),(0,1)]
+profile=[(.97,-.25,'81411d',0),(1.1,-.21,gold,.04),(1.1,-.07,light,.01),
+         (1.03,-.025,gold,-.03),(1.04,.04,jade,-.072),(1.04,.29,teal,.052),
+         (.97,.47,'00e5ac',-.022),(.85,.59,mint,.024),(.71,.64,'6bffda',0),
+         (.66,.63,jade,0),(.635,.63,teal,0)]
 for s,name in [(1,'rightWax'),(-1,'leftWax')]:
     part(name)
     prev=None
-    for r,h,col in [(1,-.24,ink),(1.1,-.15,wine),(1.1,.04,gold),(1.02,.12,light),
-                    (.95,.12,gold),(.93,.135,wine),(.87,.255,'ff162f'),(.78,.28,'ff4952'),
-                    (.72,.19,'ad001d'),(.64,.2,'dc001d')]:
+    for r,h,col,jog in profile:
         ring=[]
         for i in range(25):
             t=i*pi/24
-            a=r*(1+.024*sin(10*t)*sin(t))
-            ring.append((s*a*sin(t),-a*cos(t),h))
+            a=r*(1+.018*sin(10*t)*sin(t))
+            ring.append((s*a*sin(t)+jog*cos(t)**4,-a*cos(t),h))
         if prev:
             for i in range(24):
                 c=col
-                if i in (15,16,17,20) and h==.28 and s==-1: c='ffdfaa'
+                if i in (2,3,17) and h==.47 and s==-1: c='eaffee'
+                if i in (4,5) and h==.59 and s==1: c='cefff2'
                 face(c,prev[i],prev[i+1],ring[i+1],ring[i])
-        if prev:
             for a,b in zip(crack,crack[1:]):
-                def edge(q,r,z): return (q[0]*r,q[1]*r,z)
-                face(wine,edge(a,r,h),edge(b,r,h),edge(b,r0,h0),edge(a,r0,h0))
-        prev,r0,h0=ring,r,h
-    for i in range(24):
-        face('fa001f',(s*.36,0,.245),ring[i],ring[i+1])
-    for a,b in zip(crack,crack[1:]):
-        face('fa001f',(s*.36,0,.245),edge(a,r,h),edge(b,r,h))
-    face('ffb794',(s*.55,.26,.26),(s*.41,.45,.26),(s*.24,.46,.26),(s*.43,.37,.26))
+                def edge(q,r,z,j): return (q[0]*r+j,q[1]*r,z)
+                face(jade,edge(a,r,h,jog),edge(b,r,h,jog),edge(b,r0,h0,j0),edge(a,r0,h0,j0))
+        else:
+            bottom=ring
+        prev,r0,h0,j0=ring,r,h,jog
+    for cap,z,c in [(ring,.63,'00d59f'),(bottom,-.25,jade)]:
+        for i in range(24):
+            face(c,(s*.36,0,z),cap[i],cap[i+1])
+        for a,b in zip(crack,crack[1:]):
+            face(c,(s*.36,0,z),edge(a,r,z,0),edge(b,r,z,0))
+    # Gold impression of a pair of swept wings. Each stays on its half.
+    face(gold,(0,-.32,.675),(s*.57,.32,.675),(s*.07,.11,.675))
+    face(light,(0,-.32,.68),(s*.57,.32,.68),(s*.35,-.14,.68))
+    face(gold,(s*.08,-.36,.68),(s*.38,-.2,.68),(s*.17,-.4,.68))
 
-# A smooth pressed centre covers the cut until the first impact.
 part('waxFace')
 for i in range(32):
     def disc(a):
-        return (.699*cos(a),.699*sin(a),.31)
-    face('ee0026',(0,0,.32),disc(i*pi/16),disc((i+1)*pi/16))
-face('ffe3b1',(-.57,.14,.395),(-.32,.31,.395),(-.08,.56,.395),(-.4,.51,.395))
-face('fff8df',(-.55,-.04,.393),(-.44,.05,.393),(-.49,.12,.393),(-.57,.1,.393))
-face('be0021',(.01,-.54,.35),(.46,-.33,.35),(.59,.12,.35),(.36,-.21,.35))
+        return (.638*cos(a),.638*sin(a),.65)
+    face('00d59f',(0,0,.65),disc(i*pi/16),disc((i+1)*pi/16))
 part('wad')
 random.seed(54)
 rows=[]
@@ -182,7 +214,7 @@ for a,b in zip(rows,rows[1:]):
                 face(gold,mul(v[0],1.012),mul(v[1],1.012),add(mul(v[1],.91),mul(v[2],.1)))
 
 # One GLTF node per rigid hinge, baked vertex colours, hard normals.
-def write():
+def write(filename):
     data=bytearray()
     nodes=[]; meshes=[]; accessors=[]; views=[]
     def stream(values):
@@ -207,6 +239,26 @@ def write():
     j+=b' '*(-len(j)%4)
     header=struct.pack('<4s4I',b'glTF',2,28+len(j)+len(data),len(j),0x4e4f534a)
     output=header+j+struct.pack('<II',len(data),0x004e4942)+data
-    Path('repo/levels/10/silk/dart.glb').write_bytes(output)
+    (Path('repo/levels/10/silk')/filename).write_bytes(output)
     print(sum(map(len,parts.values())),'triangles,',len(output),'bytes')
-write()
+write('dart.glb')
+
+# The tear sits directly on the carpet, outside the boss's depth compression.
+parts.clear()
+part('tear')
+lip=[(-1.39,.03,0),(-.47,.05,.22),(-.92,.04,.87),(-.03,.04,.82),
+     (.6,.03,.92),(.46,.06,.37),(1.29,.04,.1),(.7,.04,-.32),
+     (.79,.05,-.51),(.04,.04,-.53),(-.62,.03,-.62),(-.49,.045,-.38)]
+for i,a in enumerate(lip):
+    b=lip[i-1]
+    face('200d2d',(0,.04,0),b,a)
+    face('a55059',a,b,mul(b,1.15),mul(a,1.15))
+for x,z,dx,h,w in [(-.56,.04,-.7,.76,.34),(-.35,.39,-.24,.49,.24),
+                    (.36,.38,.32,.36,.25),(.74,.12,.87,.49,.29),
+                    (-.79,-.23,-.33,1.06,.21),(.28,-.34,.4,.73,.32)]:
+    lo=(x-w,.03,z)
+    hi=(x+w,.03,z+.1)
+    peak=(x+dx,h,z+.16)
+    card([lo,hi,peak],peach,gold,.062)
+    face(light,lo,add(peak,(0,0,.035)),(x,.06,z+.13))
+write('snag.glb')

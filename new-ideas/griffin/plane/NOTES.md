@@ -1,17 +1,17 @@
-The griffin folds into a paper plane and dives at the red patch. Dodge, jump onto its back and shoot down through the red wax seal.
-Fold — knees tuck, shoulders clap shut, neck stretches to a point, wings fan flat and wax stamps down.
-Loop — bank across the paper moon, disappear behind an arcade, curl back out.
-Aim and dive — pivot nose onto the spot, draw back, fly straight down the diagonal.
-Stuck — buried tip, trembling high tail, horizontal gold lip and a sloping run off the back.
-First arrow — the two wax halves part along a lightning crack and the hinges spring apart.
-Hurt and last — buck into a crumpled ball, paws flailing, bigger bounce on the last hit.
-Rise — pull out, smooth the quills, plant feet. Pass warning and pass — drop to a flat skim and shoot across.
-Griffin joints — body, chest, neck, jaw, wing roots, paws, tail.
-Dart joints — keel, two leaves, stamp, wax halves, platform, ribbon chain, crumple.
-No changes to rules, timings, positions or red zones. Two hits break the first seal and the third ends the phase.
-The moon stays anchored during the flight so it cannot jump when the pass begins.
-Level 10 files — silk/dart.glb, view/second.js, view/second-motion.js, view/level.js and view/stage.js.
-Build with python3 src/dart.py. Check the player with node src/check.cjs. show/scenes.js adds a mirrored miss.
-Near total — 17,094 griffin + 1,830 dart = 18,924 triangles, two merged skinned meshes plus their ink outlines.
-Film — out/plane.mp4 (20.03 s). Stills — out/best.jpg, out/attack.jpg and out/hit.jpg at 1.90, 4.77 and 5.97 s.
-Weakest moment — the tail sits outside the frame for part of the low pass warning. The nose and red strip stay visible.
+The griffin folds into a paper plane and sticks nose first in the carpet. Dodge the dive, jump onto its turquoise button and shoot straight down to split the wax.
+Fold — knees tuck, shoulders clap shut, neck stretches to a point, wings fan flat and the gold stamp lands.
+Loop — bank across the paper moon, disappear behind an arcade and curl back out.
+Aim and dive — pivot towards the red spot, draw back and drive straight into it.
+Stuck — the nose tears the carpet, the tail shudders high and a gold-edged step opens from the keel.
+The 2.2 m turquoise dome rolls face up and sinks under Sella’s feet at the existing 50 px foothold.
+The first arrow cracks the wax and springs the folds open. The next throws both halves clear.
+Hurt and last — buck into a crumpled ball, paws flailing, with a bigger bounce on the last hit.
+Rise — smooth the quills and plant the feet. Pass warning and pass — drop to a flat skim and shoot across.
+Joints — chest, neck, paws, wing roots, keel, leaves, eyes, step, wax halves, ribbon chain and paper ball.
+Rules, timings, positions and red zones are unchanged. Two shots break the first seal and one ends the next round.
+Revised level 10 files — silk/dart.glb, silk/snag.glb, view/second.js, view/second-motion.js and view/level.js.
+Build with python3 src/dart.py and check with node src/check.cjs.
+show/scenes.js adds ridge for the roadside view and weight test, and escape for a mirrored miss.
+Near total — 17,094 griffin + 2,044 dart + 162 torn carpet = 19,300 triangles in three merged meshes plus ink.
+Film — out/plane.mp4. Stills — out/best.jpg, out/attack.jpg and out/hit.jpg at 1.90, 4.77 and 5.97 s.
+Weakest moment — the tail briefly leaves the frame during the low pass warning. The nose and red strip stay visible.

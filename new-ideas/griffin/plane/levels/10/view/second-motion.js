@@ -8,12 +8,14 @@ const feet = ['foreL1','foreR1','hindL1','hindR1'];
 const blades = ['wingL1','wingR1','tail1'];
 const spring = (x,hz,drag) => sin(hz*x)*exp(-drag*x);
 
-export function planeMotion(dart) {
+export function planeMotion(dart, snag, behindRoad) {
   const j = dart.J, root = dart.root;
   const silk = Array.from({length:6}, (_,i) => j['silk'+i]);
   const v = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler();
   const birdPose = {mode:'high', t:3, length:3, headY:3.75, phase:2, vx:0, vy:0};
-  let on = false, compression = 0, speed = 0;
+  const upright = new T.Quaternion(), contactDepth = new T.Vector2();
+  const deck = 2.5, centre = 4.1; // PLAYS.plane.back(), in metres
+  let compression = 0, speed = 0;
 
   function restore(g) {
     for (const n of feet) g.J[n].scale.setScalar(1);
@@ -67,6 +69,12 @@ export function planeMotion(dart) {
     bone.scale.set(width,width*(1-.5*skim),width);
   }
 
+  function iris(mark, leaf, open) {
+    mark.position.copy(leaf.position);
+    mark.quaternion.copy(leaf.quaternion);
+    mark.scale.copy(leaf.scale).multiplyScalar(open);
+  }
+
   function animate(g,b,dt,now) {
     const m=b.mode, t=max(0,b.long-b.t), k=min(1,t/b.long);
     const hurt=m==='s-hurt'||m==='s-last', last=m==='s-last', rise=m==='s-rise';
@@ -84,15 +92,18 @@ export function planeMotion(dart) {
     const crush=hurt ? smooth(.13,.35,k) : 0;
     const fixed=stuck || hurt || missed;
     const a= X(b.aim || b.x), bx=X(b.x), px=X(p.x);
-    const landed=stuck && (!!p.on?.boss || (Math.abs(px-a-side*4.1)<2 && Math.abs(Y(p.y)-2.5)<.2));
-    // The automatic player sometimes jumps again within one render tick.
-    if (landed && !on) speed=3.7;
-    on=landed;
+    // One-way foothold. Allow a jump up through the paper, then push
+    // the cap into its socket precisely as the soles descend to the lip.
+    const clearance=Y(p.y)-deck;
+    const over=stuck && Math.abs(px-a-side*centre)<1.32;
+    const touch=over && (p.on?.boss || (clearance>=0 && p.vy>=0) || compression>.05);
+    const load=touch ? 1-smooth(0,.92,Math.abs(clearance)) : 0;
     for(let d=min(dt,.2); d>0; d-=1/120) {
       const h=min(d,1/120);
-      speed+=h*(380*((landed ? .07 : 0)-compression)-23*speed);
+      speed+=h*(920*(load-compression)-42*speed);
       compression+=speed*h;
     }
+    const weight=min(1,max(load,compression));
 
     // Centre of the body and its three flight angles.
     let x=bx, y=3.75, z=-.6, pitch=-.08, bank=.62, yaw=0;
@@ -150,16 +161,21 @@ export function planeMotion(dart) {
       x=a+side*(d+4.1*cos(pitch)*cos(yaw)); y=d*250/230+4.1*sin(pitch);
       bank=.81-.17*pull; z=-.6;
     } else if(fixed) {
-      // The tip embeds before the back levels off. Loading the step
-      // flexes it independently of the larger kick in the tail.
-      const settle=stuck ? smooth(0,.15,t) : missed? smooth(.36,0,k) : 1;
+      // Continue down the dive line into the carpet. Keep the nose
+      // pinned there as the weight of the tail takes up the slack.
+      const drive=stuck ? smooth(0,.078,t) : missed ? smooth(.32,0,k) : 1;
+      const sag=stuck ? smooth(.07,.31,t) : missed ? smooth(.34,0,k) : 1;
+      platform=stuck ? smooth(.05,.33,t) : missed ? smooth(.29,0,k) : 1;
       split=hurt ? (b.taken===2?1:smooth(0,.07,t)) : b.taken ? smooth(0,.1,.35-b.flash) : 0;
-      shake=stuck ? .13*spring(t,37,8)+.024*sin(t*21)+.065*split*spring(.35-b.flash,40,9) : 0;
-      platform=settle;
-      pitch=lerp(.827,.515+shake+.025*split-.13*buck,settle);
-      bank=.64+.45*settle;
-      x=a+side*4.1*cos(pitch); y=4.1*sin(pitch)-.25*settle+buck*2.35;
-      z=-.6-1.11*settle;
+      const recoil=stuck ? .09*spring(max(0,t-.16),24,6) : 0;
+      const struggle=.022*sin(now*19)+.043*wave(.35,.68,1,sin(now*5.7));
+      shake=recoil+sag*(struggle-.035*weight+.085*split*spring(.35-b.flash,40,9));
+      pitch=atan2(250,230)-.117*sag+shake+.025*split-.13*buck;
+      bank=.64+.49*sag;
+      const insertion=.87*drive;
+      x=a+side*(centre-insertion)*cos(pitch);
+      y=(centre-insertion)*sin(pitch)+buck*2.35;
+      z=-.6-1.42*sag;
       if (missed) {
         const tug=smooth(.02,.4,k);
         x=lerp(x,bx,tug); y=lerp(y,3.75,tug);
@@ -191,46 +207,75 @@ export function planeMotion(dart) {
       }
     } else g.root.visible=false;
 
+    // A small cut opens at the contact, with no travelling debris.
+    const tear=stuck ? smooth(0,.085,t) : hurt ? smooth(.53,.19,k) : missed ? smooth(.39,.1,k) : 0;
+    snag.visible=tear>0;
+    if (snag.visible) {
+      snag.position.set(a+.1*side,.045,-.54);
+      snag.scale.set(side*tear,tear*(stuck ? 1+.43*spring(t,23,7) : 1),tear);
+    }
     root.visible=size>0 || ball>0;
     if (!root.visible) return;
+    // Bring the embedded point up to the carpet's depth without moving
+    // it in the picture or covering Sella. Restore normal flight depth on release.
+    const depth=dart.behind.value;
+    behindRoad(contactDepth, -5.5, -.3, -1.6);
+    depth.lerp(contactDepth,platform*(1-crush));
     root.scale.set(side,1,1);
     root.position.set(x,y,z);
     q.setFromEuler(e.set(bank,yaw,pitch,'YZX'));
     const width=size*(1-crush);
     const flare=(1-close)*(1-platform)*(.24-.19*skim);
     leaf(j.keel,0,width,skim);
-    leaf(j.port,-close*1.36-.18*platform-flare+.01*sin(now*21)-.09*split-.48*buck,width,skim);
-    leaf(j.starboard,close*1.36-.92*platform+flare+.025*sin(now*16)+.13*split+.42*buck,width,skim);
+    leaf(j.port,-close*1.36-.61*platform-flare+.01*sin(now*21)-.09*split-.48*buck,width,skim);
+    leaf(j.starboard,close*1.36+.25*platform+flare+.025*sin(now*16)+.13*split+.42*buck,width,skim);
+    const eyes=1-smooth(.09,.49,platform);
+    iris(j.portEye,j.port,eyes);
+    iris(j.starboardEye,j.starboard,eyes);
+    iris(j.keelEye,j.keel,eyes);
     v.set(2.4,-.17,0).multiplyScalar(width).applyQuaternion(q);
     for(let i=0;i<silk.length;i++) {
       const link=silk[i];
-      const angle=(.29-.17*skim)*sin(now*10-i*.94)+(.43+.17*sin(now*19-i*.6))*platform;
+      const angle=(.29-.17*skim)*sin(now*10-i*.94)+(.37+.17*sin(now*27-i*.6))*platform;
       link.position.copy(v);
       link.quaternion.setFromEuler(e.set(-bank*.7,0,angle)).premultiply(q);
       link.scale.setScalar(width);
       v.set(.78*width,0,0).applyQuaternion(link.quaternion).add(link.position);
     }
-    // The top lip has the exact dimensions of PLAYS.plane.back().
-    const sx=(a-x)*side+4.1, sy=2.5-y-compression+buck*2.35;
-    j.step.scale.setScalar(platform*width);
-    j.step.position.set(sx,sy,1.7);
-    j.step.rotation.z=.18*shake;
+    // Unfold the landing from the keel. Only the lip stays horizontal.
+    const sx=(a-x)*side+centre, sy=deck-y+buck*2.35;
+    // Swing out from the embedded point, keeping the nose fixed as
+    // the back expands. The hinge is the leading vertex in dart.py.
+    const tuck=.43*(1-platform);
+    const fan=width*smooth(0,.68,platform)*(.8+.2*platform);
+    j.step.scale.setScalar(fan);
+    j.step.rotation.z=tuck;
+    v.set(-4.64,-3.2,-.44).multiply(j.step.scale).applyQuaternion(j.step.quaternion);
+    j.step.position.set(sx-4.64*width,sy-3.2*width,.93-z-.44*width).sub(v);
+
+    // Roll the very same seal face-up, then compress the dome on contact.
     v.set(0,.5+(1-stamp)*2.1,0).applyQuaternion(q);
     v.x=lerp(v.x,sx,platform);
-    v.y=lerp(v.y,sy-.49+.05*sin(now*7),platform);
-    v.z=lerp(v.z,2.03,platform);
+    v.y=lerp(v.y,sy+.25-.218*weight,platform);
+    v.z=lerp(v.z,-z,platform);
+    const toss=hurt ? smooth(.01,.47,t) : 0;
+    const press=1+.22*wave(.77,.85,.96,fold)+.04*sin(now*9)*platform*(1-weight);
+    const radius=stamp*size*press*(hurt?smooth(.54,.32,t):1);
+    const height=lerp(.57,1-.79*weight,platform);
     for(let i=0;i<2;i++) {
       const half=i?j.rightWax:j.leftWax, sign=i?1:-1;
       half.position.copy(v);
-      half.position.x+=sign*(split*.145+crush*3);
-      half.position.y+=crush*1.6;
-      half.rotation.set(lerp(bank-1.36,-.71,platform),yaw,pitch*(1-platform)-sign*(.09*split+crush*3),'ZXY');
-      const press=1+.22*wave(.77,.85,.96,fold)+.06*sin(now*9)*platform;
-      half.scale.setScalar(stamp*width*press);
+      half.position.x+=sign*(split*.18+toss*4.4);
+      half.position.y+=split*.32*(1-weight)+toss*3.1;
+      half.position.z+=toss*.85;
+      half.rotation.set(bank-1.36,yaw,pitch,'ZXY');
+      upright.setFromEuler(e.set(-PI/2+toss*2,0,-sign*(.39*split*(1-weight)+toss*4),'ZXY'));
+      half.quaternion.slerp(upright,platform);
+      half.scale.set(radius,radius,radius*height);
     }
     j.waxFace.position.copy(v);
     j.waxFace.quaternion.copy(j.leftWax.quaternion);
-    j.waxFace.scale.setScalar(j.leftWax.scale.x*(split>0?0:1));
+    j.waxFace.scale.copy(j.leftWax.scale).multiplyScalar(split>0?0:1);
     j.wad.position.set((cx-x)*side,cy-y,-z+.5);
     j.wad.rotation.set(.3*ball,.25*sin(now*14)*ball,hurt ? -PI*2*smooth(.14,.81,k):0);
     j.wad.scale.setScalar(ball*scale*1.1);

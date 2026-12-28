@@ -54,7 +54,7 @@ export function createLevel(o) {
 
   /* ---------- the griffin ---------- */
   let living = null, paper = null, shown = null, book = null; // the one of flesh, the one of cut paper, the one in this picture; the great book it is pressed into
-  second3 = makeSecond({scene, shown: () => paper}); last3 = makeThird({scene, shown: () => paper});
+  second3 = makeSecond({scene, behindRoad, shown: () => paper}); last3 = makeThird({scene, shown: () => paper});
   const born = name => { const g = griffin(name); g.glow = halo('#ffb040', 3.4); scene.add(g.root, g.glow); return g; };
   let change;
   stage3.prepareChange = () => {
@@ -100,7 +100,7 @@ export function createLevel(o) {
     },
     rifts(open) { portals(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(AXIS, now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     shots(theirs) { quills(theirs.filter(s => !s.crane), (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.set(0, 0, -s.a); m.userData.t.visible = !s.still; m.userData.t.scale.set(1.4, 0.22, 1); }); return true; },
-    lit(one) { one(living, 5, 9); one(paper, 5, 9); one(second3.figure, 4, 10); for (const f of stage3.figures || []) one(f, 3, 6); },
+    lit(one) { one(living, 5, 9); one(paper, 5, 9); one(second3.figure, 4, 10); one(second3.tear, .3, 1); for (const f of stage3.figures || []) one(f, 3, 6); },
     // The hall is dim, so its lamps count by day too. all: [x, y, z, colour, strength, reach, how far away]
     lamps(all, L) {
       const dark = 0.35 + 0.65 * clamp01(L * 0.6 - 0.1), STRONG = {'#ffc76a': 0.8 * dark, '#ff9a48': 1.2 * dark, '#c4d6ff': 0.3 * dark}, list = all.filter(l => !STRONG[l[3]]), add = (x, y, z, c, r = 13) => seen(x, 34) && list.push([X(x), y, z, c, STRONG[c], r, Math.abs(X(x) - focus.x)]);

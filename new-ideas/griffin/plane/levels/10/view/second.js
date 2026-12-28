@@ -6,23 +6,29 @@ import {figure} from './models.js';
 import {flat} from './flat.js';
 import {planeMotion} from './second-motion.js';
 
-export function makeSecond({scene, shown}) {
+export function makeSecond({scene, behindRoad, shown}) {
   const pose = {};
-  let dart, animate, active = false;
+  let dart, snag, animate, active = false;
   return {
     async load() {
-      await loadGlb({dart: {url: 'silk/dart.glb', exact: true, lift: 1.32}});
+      await loadGlb({
+        dart: {url: 'silk/dart.glb', exact: true, lift: 1.32},
+        snag: {url: 'silk/snag.glb', exact: true},
+      });
       dart = flat(figure('dart'));
       dart.root.visible = false;
-      scene.add(dart.root);
-      animate = planeMotion(dart);
+      snag = flat(figure('snag'));
+      snag.root.visible = false;
+      scene.add(dart.root, snag.root);
+      animate = planeMotion(dart, snag.root, behindRoad);
     },
+    get tear() { return snag; },
     get figure() { return dart; },
     update(dt, now) {
       if (!dart) return false;
       const bird = shown();
       if (!inSecond() || SECOND.kind !== 'plane') {
-        dart.root.visible = false;
+        dart.root.visible = snag.root.visible = false;
         if (active) animate.restore(bird);
         active = false;
         // Leave the other prototypes available to the test player.
