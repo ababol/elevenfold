@@ -17,7 +17,7 @@ function hearth() {
     }
   }
   tongue(0, [[0, -.09, .27, 0xffc442], [-.02, .24, .33, 0xffb232], [.09, .55, .23, 0xff8a26],
-    [.07, .85, .14, 0xff9436], [-.07, 1.08, .08, 0xffb438], [-.04, 1.4, 0, 0xffd24b]]);
+    [.07, .85, .14, 0xff9436], [-.07, 1.08, .08, 0xffb438], [-.04, 1.4, 0, 0xffe07a]]);
   tongue(.2, [[0, -.1, .19, 0xfffcd3], [-.02, .18, .245, 0xfffaca], [.085, .48, .13, 0xffec88],
     [.02, .82, 0, 0xffe26b]]);
   tongue(.08, [[-.21, -.09, .13, 0xffdd42], [-.24, .21, .16, 0xffcf39], [-.34, .43, .09, 0xffb132],
@@ -32,7 +32,7 @@ export function load() {
   const files = {};
   for (let i = 0; i < 4; i++) files['hall-' + i] = {
     url: 'hills/hall-a-' + i + '.glb', joints: false,
-    kinds: {sunlight: 'lamp', starshine: 'window', hearth: 'window', lightning: 'lamp', 'amber niche': 'pane'}
+    kinds: {sunlight: 'lamp', starshine: 'lamp', hearth: 'window', lightning: 'lamp', 'amber niche': 'plaster'}
   };
   return loadGlb(files);
 }
@@ -48,7 +48,8 @@ export function create({light}) {
       const p = slot.m.position, s = slot.m.scale.y;
       flame.rotation.z = .082 * Math.sin(time * 1.57) + .046 * Math.sin(time * 2.63);
       flame.scale.y = .96 + .055 * Math.sin(time * 2.12);
-      light(p.x, (flame.position.y + .46) * s, p.z + .69, 3.9, 4.9 * s);
+      // A low glow across the stone. Leave the tip against the dark recess.
+      light(p.x, (flame.position.y + .32) * s, p.z + .69, 4.05, 4.3 * s);
     }
   };
 }
