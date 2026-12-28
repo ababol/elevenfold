@@ -67,7 +67,12 @@ export function createLevel(o) {
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits
     if (!nesting(b)) living?.releasePose();
+<<<<<<< HEAD
     if (ready && tower3.update(dt, now, change)) { shown = paper; living.root.visible = living.glow.visible = false; return; }
+=======
+    if (ready && onTower()) change?.(b); // the turning of the hall ends before the same joints are posed anew
+    if (ready && tower3.update(dt, now)) { shown = paper; living.root.visible = living.glow.visible = false; return; }
+>>>>>>> origin/main
     if (ready && change?.(b)) { shown = paper.root.visible ? paper : living; return; }
     shown = stage3.paper || b.mode === 'lampsOut' ? paper : living;
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (!near || !shown?.root.visible) return;

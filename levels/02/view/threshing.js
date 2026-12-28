@@ -52,6 +52,18 @@ export function makeThreshing({scene, halo, W, land, fixed, sun, sky, sky3, scre
   let change, disc = null, cogs = null, roller = null, old = null, giant = null, straps = null, eyeLight = null; // old: the bull he is while he has burst out of the wheel
   const build = () => {
     if (disc) return; const part = split('l2-disc', 'cogs'); disc = still('l2-disc', 0, {solid: skin()}); cogs = new T.Mesh(part.geometry, skin()); cogs.position.fromArray(part.at); cogs.castShadow = cogs.receiveShadow = true; disc.add(cogs); disc.traverse(o => o.layers.enable(1)); disc.visible = false; scene.add(disc);
+    // Light stone beyond the carpet separates the small defenders from
+    // the floor. Keep the red lane, metal, vertical faces and actors intact.
+    if(W.fieldAir)for(const m of disc.children)if(m.name==='solid'){
+      const {normal,position,color}=m.geometry.attributes;
+      for(let i=0;i<position.count;i++){
+        const r=color.getX(i),g=color.getY(i),b=color.getZ(i);
+        if(normal.getY(i)<.6||position.getY(i)<-.15||g<r*.29)continue;
+        const dust=smooth(1.1,3.8,-position.getZ(i));
+        color.setXYZ(i,r*(1+.42*dust),g*(1+.465*dust),b*(1+.51*dust));
+      }
+      color.needsUpdate=true;
+    }
     const body = name => { const f = flat(figure(name), M[name].solid); f.root.visible = false; scene.add(f.root); return f; };
     roller = body('roller'); old = body('barley'); old.root.scale.setScalar(0.8); giant = body('giant'); { const far = giant.meshes[0].geometry.userData.far; if (far) for (const hull of giant.look.hulls) { far.setAttribute('_sn', giant.meshes[0].geometry.attributes._sn); hull[0].geometry = far; hull[2] = true; } } /* phones: the line round him in fewer triangles; hull[2]: it keeps its own shape (ink.js) */ straps = [0, 1].map(() => { const r = rein(0.55); r.visible = false; scene.add(r); return r; }); eyeLight = ownLamp('#38a8ff', 14); eyeLight.layers.enable(1); scene.add(eyeLight);
     change = makeChange(old, roller, giant, straps, eyeLight);
