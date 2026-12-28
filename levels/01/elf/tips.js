@@ -48,9 +48,9 @@ function nextTip() {
 // In the developer menu: see both again.
 HELPS.push({id: 'tips', name: 'Show the tips again', act: () => { forgetTips(); tipRun = null; }});
 JUMPS.push({group: 'Places', id: 'opening', name: 'The opening shot', day: 1, town: 0, x: 30, more: () => window.showOpening?.()});
-// The goal on the pause screen (goal/goal.js): one sentence, what to do now.
+// The goal on the pause screen (core/goal.js): one sentence, what to do now.
 function goalLine() {
-  const n = town.walls.filter(w => w.hp > 0).length; if (state === 'ending' || state === 'won') return ''; if (gate) return gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you'; if (awake()) return 'Beat the guardian of the castle';
+  const n = town.walls.filter(w => w.hp > 0).length; if (state === 'ending' || state === 'won') return ''; if (gate && locked()) return goalText(); if (gate) return gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you'; if (awake()) return 'Beat the guardian of the castle';
   if (clock.part !== 'day') return 'Hold your wall until morning'; if (n < town.walls.length) return 'Rebuild your wall'; if (nextRift() && nextLine_() === null) return 'Burn the monster portal shut with the Eye';
   if (n < LINES.length) return 'Build a wall in every garden'; return 'Wake the guardian with the Eye';
 }

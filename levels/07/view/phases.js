@@ -66,7 +66,7 @@ export function makePhases(scene, shared, crowd, makeHoops) {
     serpent(f, b, now, dt) {
       if (!make) return null; if (b.morph || b.mode === 'fallen') { was=null; serpent.group.visible=true; return serpent.change(f,b); }
       f.wboss=b; const modes = {idle: 'guard', roar: 'guard'}, mode = modes[b.mode] || b.mode, own = mode === 'guard' || mode === 'open'; f.wage = f.wmode === mode ? (f.wage || 0) + dt : 0; f.wmode = mode; const length = own ? 99 : b.len;
-      const s = {phase: b.act, mode, t: own ? 99 - f.wage : Math.max(0, b.t), length, cx: X(b.cx), side: b.side, playerX: X(p.x), aimX: X(b.aim ?? p.x), up: b.up || 0, hurt: b.flash};
+      const s = {phase: b.act, mode, t: own ? 99 - f.wage : Math.max(0, b.t), length, cx: X(b.cx), side: b.side, playerX: X(p.x), aimX: X(b.aim ?? p.x), up: b.up || 0, hurt: b.flash, gaps: b.gaps, wide: SCALES.wide * S, back: SCALES.back};
       if (was !== b || f.wact !== b.act || (mode === 'open' && !b.taken && b.len-b.t-f.wage > .3)) { serpent.reset(s); was = b; f.wact = b.act; } serpent.group.visible = true; serpent.update(Math.min(dt, 0.1), s); return serpent;
     },
     hide() { if (serpent) serpent.group.visible = false; },

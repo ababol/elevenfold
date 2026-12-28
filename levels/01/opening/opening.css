@@ -1,0 +1,2 @@
+/* the opening shot: no buttons on the picture */
+html[data-film] #touch{opacity:0;pointer-events:none}

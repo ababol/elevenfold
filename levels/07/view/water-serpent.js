@@ -1,7 +1,7 @@
 import {makeChange} from './change.js'
 // The drowned Fossil Eater. All distances on the train run from nape to cuff.
 const {sin,cos,abs,min,max,sqrt,PI,floor}=Math
-const S=sin(.59), C=cos(.59), N=82, M=24, H=1.18
+const S=sin(.59), C=cos(.59), N=82, M=24, H=1.18, S0=1/20 // S0: metres in a unit of the rules
 function mix(a,b,x){return a+(b-a)*x}
 function ramp(x,a,b){x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
 function pulse(x,a,b,c){return ramp(x,a,b)*ramp(x,c,b)}
@@ -135,7 +135,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
  dark.index.array.set(ix)
  const back=new T.Mesh(dark,material(T,uniforms,0)),film=new T.Mesh(tube,material(T,uniforms,1))
  const bones=new T.InstancedMesh(bone,material(T,uniforms,2),N)
- const fins=new T.InstancedMesh(spine,material(T,uniforms,3),N)
+ const fins=new T.InstancedMesh(spine,material(T,uniforms,3),3*N)
  group.add(back,bones,fins,film)
  for(const o of group.children){o.frustumCulled=false;o.renderOrder=10+group.children.indexOf(o)}
  function dispose(){
@@ -173,6 +173,34 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    return 1.15*(1-.59*ramp(x,phase===3?57:26,phase===3?73:34))+
      api.throat*.43*pulse(x,swallow-3.1,swallow,swallow+3.1)
  }
+ // Scales an arrow has broken (rules/phases.js, breakScales): each one is known by its number on the train.
+ // A gap keeps its place on the ring. The scales under the arrow fall off in two pieces each; one that slides
+ // into a gap while the ring turns lies down, and stands up again behind it.
+ const lost=new Float32Array(512),bits=[]
+ let gaps=null,wide=2.5,broken=0,passed=0
+ function intact(id,r){
+   const n=id&511
+   let off=null
+   if(gaps)for(const g of gaps)if(Math.hypot(out.x-mid.x-g.x*S0,out.y-g.y*S0)<wide)off=g
+   if(off){
+     if(lost[n]<.5&&passed&&off.t>broken-.12&&plane(out)>0)for(let i=0;i<2&&bits.length<N;i++){
+       const away=2.4+2.6*Math.random()
+       bits.push({age:0,size:.5+.2*Math.random(),p:out.clone().addScaledVector(b,r+.3+.6*i),v:vec().copy(b).multiplyScalar(away).add(v.set(3*Math.random()-1.5,2+2*Math.random(),1+2*Math.random())),
+         q:new T.Quaternion().setFromRotationMatrix(mat.makeBasis(c,b,d)),turn:vec().set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize(),speed:5+6*Math.random()})
+     }
+     lost[n]=off.t>broken-.12?1:min(1,lost[n]+passed/.09)
+   }else lost[n]=passed?max(0,lost[n]-passed/(mode==='roll'?.16:.45)):0
+   return 1-ramp(lost[n],0,1)
+ }
+ function falling(){
+   for(let i=bits.length-1;i>=0;i--){
+     const o=bits[i];o.age+=passed
+     if(o.age>1.1||phase!==3){bits.splice(i,1);continue}
+     o.v.y-=16*passed;o.p.addScaledVector(o.v,passed)
+     o.q.premultiply(q.setFromAxisAngle(o.turn,o.speed*passed))
+     fins.setMatrixAt(spikes++,mat.compose(o.p,o.q,v.setScalar(o.size*ramp(o.age,1.1,.55))))
+   }
+ }
  // Path is ordered head first. Offset counts links travelling inside the portals.
  function draw(sign,offset,through=false){
    if(total<.001)return
@@ -208,8 +236,10 @@ export function createWaterSerpent(T,{bone,spine,sail}){
      bones.setMatrixAt(links++,mat)
      if(api.molting){morph.rib(l,links-1,c,b,d,out,r);continue}
      if((phase===2||Math.round(l-spin-.5)%2===0)&&l>1&&plane(out)>-.9){
-       const h=phase===3?(.88+.17*sin((l-spin)*.57))*ramp(l,0,4)*ramp(l,72,61):1
-       mat.makeBasis(c,b,d).scale(v.set(size,size*h,size)).setPosition(out.addScaledVector(b,r-.04))
+       const id=Math.round(l-spin-.5),whole=phase!==3?1:api.changing?1-lost[id&511]:intact(id,r)
+       if(whole<.02)continue
+       const h=whole*(phase===3?(.88+.17*sin((l-spin)*.57))*ramp(l,0,4)*ramp(l,72,61):1)
+       mat.makeBasis(c,b,d).scale(v.set(size,size*h,size*(.3+.7*whole))).setPosition(out.addScaledVector(b,r-.04))
        fins.setMatrixAt(spikes++,mat)
      }
    }
@@ -807,6 +837,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    }
    seat()
    draw(side*pole,0)
+   falling()
    let j=0,px=0,py=0
    for(let i=0;i<slots;i++){
      const k=i*(M+1)*3,l=k+3*M/2
@@ -822,6 +853,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
  function reset(s){
    api.sheath=1
    if(api.molting)morph.clear()
+   lost.fill(0);bits.length=0
    head.scale=H;tail.scale=1;pole=s.pole||1;scroll=0;mode='';clock=0;spin=0;lastHurt=0;hit=5;age=0
    return update(0,s)
  }
@@ -832,6 +864,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
      prev.t=max(0,prev.t-dt+t)
      update(dt-t,prev);dt=t
    }
+   passed=dt;gaps=s.gaps||null;wide=s.wide||2.5;broken=s.back||6
    phase=s.phase;cx=s.cx||0;side=s.side===1?1:-1
    const target=s.aimX??s.playerX??cx
    if(name!==mode){
@@ -863,7 +896,7 @@ export function createWaterSerpent(T,{bone,spine,sail}){
    clock+=dt;lastT=t;hit+=dt
    if(s.hurt>lastHurt)hit=0
    lastHurt=s.hurt||0
-   prev.mode=name;prev.t=s.t;prev.length=s.length;prev.cx=cx;prev.side=side;prev.aimX=target;prev.up=s.up;prev.phase=phase;prev.hurt=s.hurt
+   prev.mode=name;prev.t=s.t;prev.length=s.length;prev.cx=cx;prev.side=side;prev.aimX=target;prev.up=s.up;prev.phase=phase;prev.hurt=s.hurt;prev.gaps=s.gaps;prev.wide=s.wide;prev.back=s.back
    slots=links=spikes=points.count=0
    rimsX[0]=rimsX[1]=NaN
    swallow=0;fire=0;leapCut=0
