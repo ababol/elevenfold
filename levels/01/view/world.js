@@ -9,7 +9,8 @@ import {bladeSheet, bunch, instances} from './blades.js';
 import {townLight, GLOWS, AREAS, AREA_GLSL, weigh, clears, inPassage, hill, moved, site} from './areas.js';
 
 // Loaded here, because a level exporting `first` takes over loading its monsters as well.
-const meadow = PHONE || new URLSearchParams(location.search).get('meadow') === 'today' ? null : await import('./meadow.js');
+const field = new URLSearchParams(location.search).get('meadow') === 'today' ? null : await import('./meadow.js');
+const meadow = PHONE && !field?.PHONE_MEADOW ? null : field;
 if (meadow) await meadow.loadMeadow();
 
 const lin = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -142,7 +143,8 @@ export function makeWorld(scene, sky) {
   // The blades lie in cells of 4.75 m, near and far ones apart, so that only cells inside the picture are drawn. They travel with the camera, so which place a cell has changes: see W.graze.
   const CELLS = PHONE ? 6 : 16 /* phones: fewer orders count more than fewer blades */, ROWS = PHONE ? [-8, -12] : [-7] /* phones: where the far land may begin (core/view/view.js: BEHIND); a row lies wholly on one side of that */, WIDE = PATCH / CELLS, sorted = Array.from({length: CELLS * (ROWS.length + 1)}, () => []); for (let i = 0; i < COUNT; i++) { const back = rnd(i, 2) ** 1.3, front = rnd(i, 5) < 0.2, x = rnd(i, 1) * PATCH, z = front ? 1.45 + rnd(i, 6) ** 0.7 * 1.72 : -1.2 - back * 17; sorted[Math.min(CELLS - 1, x / WIDE | 0) + ROWS.filter(r => z < r).length * CELLS].push(x, z, 0.14 + rnd(i, 3) ** 1.6 * 0.3, rnd(i, 4) * 6.28); }
   const PLACE = `float gx=mod(spot.x-uCam+${PATCH / 2}.,${PATCH}.)-${PATCH / 2}.+uCam;vec2 gq=vec2(gx,spot.y);`, KEEP = `float keep=(1.-smoothstep(.0,.25,road(gq,gi)))*mix(1.,.55,gi);keep*=mix(.5,1.45,vn(gq*.22+5.))*mix(.6,1.25,vn(gq*1.3));keep*=(1.-arW(gx+(vn(gq)-.5)*4.)*(1.-.45*step(.80,vn(gq*1.1+9.))))*(1.-smoothstep(.05,.25,arF(gx))*step(gq.y,-1.7))*(1.-arP(gx)*step(gq.y,-1.5))*(1.+.25*arN(gx))*(1.+arL(gx)*(.35+.55*step(gq.y,-1.7)*vn(gq*.3+vec2(uTime*.25*uWind,0.))));`, HUE = 'vG=grassCol(gq)*mix(.75,1.2,fract(spot.w*7.1));vG=mix(vG,vG*vec3(1.35,1.15,.8),step(.82,fract(spot.w*2.3))*.7);';
-  const standard = () => new T.MeshStandardMaterial({side: T.DoubleSide, roughness: 0.8, envMapIntensity: 0.5}), blades = PHONE ? bladeSheet({scene, uniforms: shared, lit: standard(), head: `uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uSunCol;${GROUND}`, body: `${PLACE}float gi=inTown(gx);${KEEP}vec3 vG;${HUE}hue=vG;held=keep;at=vec3(gx,spot.z*keep*.5,spot.y);glow=vec3(1.,1.05,.5)*uSunCol*.07;`}) : null; // blades.js: phones light each blade once
+  const lawnLight = `${PLACE}float gi=inTown(gx);${KEEP}vec3 vG;${HUE}hue=vG;held=keep;at=vec3(gx,spot.z*keep*.5,spot.y);glow=vec3(1.,1.05,.5)*uSunCol*.07;`;
+  const standard = () => new T.MeshStandardMaterial({side: T.DoubleSide, roughness: 0.8, envMapIntensity: 0.5}), blades = PHONE ? bladeSheet({scene, uniforms: shared, lit: standard(), head: `uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uSunCol;${GROUND}`, body: meadow ? meadow.meadowLight(lawnLight) : lawnLight}) : null; // blades.js: phones light each blade once
   const grassOf = (m, tag, blades) => inject(m, tag, s => {
     if(FINE){
       s.vertexShader='uniform float uFine;\n'+s.vertexShader;
@@ -155,7 +157,7 @@ export function makeWorld(scene, sky) {
         }\n`+s.fragmentShader;
     }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 spot;varying vec3 vG;varying float vT;uniform float uTime,uWind,uCam,uTownL,uTownR;uniform vec3 uPlayer;${GROUND}${FINE ? gardenLight : ""}${blades?.vertex || ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
-      ${PLACE}${blades ? 'vec4 blade=bladeOf();float keep=blade.a;' : `float gi=inTown(gx);${KEEP}`}keep*=1.-smoothstep(29.,37.,abs(gx-uCam));
+      ${PLACE}${blades && meadow ? meadow.skipLawn : ''}${blades ? 'vec4 blade=bladeOf();float keep=blade.a;' : `float gi=inTown(gx);${KEEP}`}keep*=1.-smoothstep(29.,37.,abs(gx-uCam));
       float c=cos(spot.w*.5-1.5),n2=sin(spot.w*.5-1.5);if(keep<.34)keep=0.;${FINE ? "keep*=1.-.19*uFine;" : ""}float hh=spot.z*keep,lean=(fract(spot.w*3.7)-.5)*1.1;transformed=vec3(position.x*c,position.y*hh,position.x*n2);
       float bend=position.y*position.y;float gust=vn(vec2(gx*.16-uTime*.8,spot.y*.2))-.4;
       vec2 away=vec2(gx,spot.y)-uPlayer.xz;float push=(1.-smoothstep(.2,.8,length(away)))*step(uPlayer.y,.4);
@@ -173,7 +175,9 @@ export function makeWorld(scene, sky) {
   }), full = grassOf(standard(), 'grass'), grassMat = blades ? grassOf(new T.MeshBasicMaterial({side: T.DoubleSide, userData: {blades: true}}), 'grass-lit', blades) : full; W.grass = new T.Group(); scene.add(W.grass); Object.defineProperty(W.grass, 'material', {get: () => full, set: m => { for (const o of W.grass.children) o.material = m === full ? grassMat : m; }}); // the title screen gives it another one
   sorted.forEach((spots, i) => { const g = PHONE ? bunch(blade, spots) : instances(blade, spots); const m = new T.Mesh(g, grassMat); blades?.part(m, spots); m.userData = {all: spots.length / 4, x: (i % CELLS + 0.5) * WIDE, far: i >= CELLS, span3: PHONE && [ROWS[i / CELLS | 0] ?? -99, ROWS[(i / CELLS | 0) - 1] ?? 99]}; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.layers.set(1); W.grass.add(m); });
   W.thick = k => { for (const m of W.grass.children) m.geometry.instanceCount = Math.round(m.userData.all * k); }; // k: how much of the grass, 0 to 1
-  W.graze = (x, near = 99, far = 99) => { for (const m of W.grass.children) { const d = ((m.userData.x - x + PATCH / 2) % PATCH + PATCH) % PATCH - PATCH / 2; m.visible = Math.abs(d) < (m.userData.far ? far : near) + WIDE / 2 + 0.6; } }; // how far to each side the picture reaches at the near and the far grass
+  W.graze = (x, near = 99, far = 99) => { for (const m of W.grass.children) { const d = ((m.userData.x - x + PATCH / 2) % PATCH + PATCH) % PATCH - PATCH / 2; m.visible = Math.abs(d) < (m.userData.far ? far : near) + WIDE / 2 + 0.6;
+    if (PHONE && meadow && m.visible && Math.abs(d) < (PATCH - WIDE) / 2 && meadow.meadowCell(x + d, WIDE / 2)) m.visible = false;
+  } }; // how far to each side the picture reaches at the near and the far grass
   W.lay = (x, r = 1e4) => { const at = v => { let n = 0; while (n < xs.length - 1 && xs[n] < v) n++; return n; }, one = (zs.length - 1) * 6, a = Math.max(0, at(x - r) - 1), b = Math.min(xs.length - 1, at(x + r) + 1); gg.setDrawRange(a * one, (b - a) * one); }; // the stretch of ground in the picture
 
   /* ---------- river ---------- */
@@ -370,7 +374,7 @@ export function makeWorld(scene, sky) {
   const thin = list => { for (const o of talls) o.list.forEach((e, i) => { const off = gone(e, list); if (off === o.off[i]) return; o.off[i] = off; D.position.set(e.x, e.y, e.z); D.rotation.set(0, e.turn, 0); D.scale.set(e.s, e.s * e.tall, e.s); D.updateMatrix(); if (off) shown.makeScale(0, 0, 0); else shown.copy(D.matrix); for (const m of o.g.children) { m.setMatrixAt(i, shown); m.instanceMatrix.needsUpdate = true; } }); };
   const treeZ = (x, r) => (x > ARENA ? -6.2 : -3.3) - r * 2.6; // further back where the boss walks: they stood in its hands
   W.trees = (list, hidden) => { thin(list); const n = {}; list.forEach((o, i) => { const k = o.cut ? 'stump' : KIND[o.kind.slice(5)], inside = hidden(o.x), r = rnd(i, 60); if (o.cut && inside) return; D.position.set(X(o.x), 0, inside ? -12.6 - r * 3 : treeZ(o.x, r)); D.position.y = groundAt(D.position.x, D.position.z); D.rotation.set(0, r * 6.28, 0); D.scale.setScalar(o.cut ? 1 : 0.86 + rnd(i, 61) * 0.2); D.updateMatrix(); (n[k] ||= []).push([D.position.x, D.matrix.clone()]); }); grown = n; W.stand(); };
-  meadow?.plant(W, scene, groundAt, treeZ);
+  meadow?.plant(W, scene, groundAt, treeZ, blades);
   // Only the trees near enough to be in the picture, or to throw a shadow into it, are drawn.
   let grown = {}, stood = [0, 1e4]; W.stand = (x = stood[0], r = stood[1]) => { stood = [x, r]; for (const k in road) { let n = 0; for (const [at, matrix] of grown[k] || []) if (Math.abs(at - x) < r) { for (const m of road[k].children) m.setMatrixAt(n, matrix); n++; } for (const m of road[k].children) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; } } };
 
