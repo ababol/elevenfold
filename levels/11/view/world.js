@@ -3,7 +3,7 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid, leaves} from './mat.js';
+import {shared, FINE} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod} from './models.js';
 import {loadGlb} from './glb.js';
@@ -47,6 +47,8 @@ vec3 pave(vec2 p,float s,out vec3 g,out float rough){float gap;rough=.9;if(s<.5)
 
 export function makeWorld(scene, sky) {
   const W = {}; scene.add(sky.mesh);
+  // Strength of the evening, blue night and blood moon respectively.
+  shared.uHuntTone = {value: new T.Vector3()};
   const inject = (m, tag, f) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, shared); f(s); }; m.customProgramCacheKey = () => tag; return m; };
   /* ---------- ground ---------- */
   const xs = [], zs = []; for (let x = LAND.from; x <= LAND.to; x += 1.6) xs.push(x); for (let z = -110; z < -30; z += 7) zs.push(z); for (let z = -30; z < -12; z += 1.6) zs.push(z); for (let z = -12; z < 9; z += 0.75) zs.push(z); for (let z = 9; z <= 44; z += 4) zs.push(z); zs.push(CANAL.from, CANAL.from + 0.1, CANAL.from + 0.3, CANAL.to + 0.35, CANAL.to + 0.55, CANAL.to + 0.75, 11.5); zs.sort((a, b) => a - b);
@@ -64,6 +66,9 @@ export function makeWorld(scene, sky) {
       float curb=smoothstep(.10,.07,min(abs(q.y+1.86),abs(q.y-2.3)))*smoothstep(.006,.03,abs(fract(q.x/2.4)-.5)*2.4-.02);gc=mix(gc,${lin('#5d4a3c')}*(1.+.4*g2.z),curb*.92);gR=mix(gR,.7,curb);
       gc*=mix(vec3(.50,.60,.74),vec3(1.22,1.15,.98),dapple(vW)*(1.-.75*uNight)+.45*uNight);
       diffuseColor.rgb=gc;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(-gN.x,0.,gN.y,0.)).xyz*.5);');
+    if (!FINE) s.fragmentShader = 'uniform vec3 uHuntTone;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight*=mix(vec3(1.),mix(vec3(.64,.62,.72),vec3(.66,.84,1.06),uHuntTone.y),uHuntTone.x);
+      #include <opaque_fragment>`);
   })); ground.receiveShadow = true; ground.frustumCulled = false; ground.renderOrder = 2; scene.add(ground); // after what stands on it, before the mist
   W.lay = (x, r = 1e4) => { const n = xs.length - 1, one = (zs.length - 1) * 6; let a = 0, b = n; while (a < n - 1 && xs[a + 1] < x - r) a++; while (b > a + 1 && xs[b - 1] > x + r) b--; gg.setDrawRange(a * one, (b - a) * one); }; W.thick = W.graze = () => {}; // there is no meadow here
   // what the shared view asks for and this land doesn't have
@@ -74,6 +79,21 @@ export function makeWorld(scene, sky) {
   const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length) continue; const g = many(name, list, o.lod || 0, {shadow: o.shadow, solid: o.solid}); if (o.layer) g.traverse(m => m.layers.set(o.layer)); scene.add(g); chunks.push({g, x: cx, r: o.r || 90, wild: !!o.wild, fine: !!o.fine}); } }, put = (o, name, e) => (o[name] ||= []).push(e);
   const GRAIN = 'float hh1(vec2 v){vec3 a=fract(v.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}float hn(vec2 v){vec2 b=floor(v),f=smoothstep(0.,1.,fract(v));return mix(mix(hh1(b),hh1(b+vec2(1,0)),f.x),mix(hh1(b+vec2(0,1)),hh1(b+1.),f.x),f.y);}';
   // Copper beech (after the design picture): dark plum hearts, leaves in clumps, and only the tips glow where a patch of sun lies on them.
+  // Reuse the beech's dapple and copper mask. Catch the last light only
+  // on exposed leaf clusters, keeping the inside of the arch in plum shade.
+  const eveningBeech = FINE ? `
+      if(uFine>0.){
+        float high=smoothstep(.35,5.,vW.y);
+        float copper=smoothstep(.56,1.19,d)*(.22+.78*high);
+        vec3 leaf=outgoingLight*mix(vec3(.82,.59,1.08),vec3(1.21,.85,.98),copper);
+        float lit=copper*step(14.5,vK);
+        leaf+=lit*(vec3(.055,.007,.015)+tip*vec3(.31,.094,.013))*(1.-.53*uNight);
+        // A copper edge against the plum heart of each cluster.
+        leaf.g+=leaf.r*(.03+.048*copper);
+        leaf.b*=.8;
+        leaf+=vec3(.035,.013,.018)*(1.-uNight)*(.38+.62*copper);
+        outgoingLight=mix(outgoingLight,leaf,uFine);
+      }` : '';
   const beech = (tag, gain, glow) => { const mat = new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, roughness: 0.82, envMapIntensity: 0.45}); mat.userData.sun = true; return inject(mat, tag, s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _kj;flat varying float vK;varying vec3 vW;uniform float uTime,uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vK=_kj.x;{vec4 q=vec4(position,1.);
@@ -81,18 +101,65 @@ export function makeWorld(scene, sky) {
       q=instanceMatrix*q;
       #endif
       vW=(modelMatrix*q).xyz;}if(vK>8.5&&vK<15.5)transformed+=normal*.03*uWind*sin(uTime*1.7+vW.x*1.3+vW.y*2.1);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vK;varying vec3 vW;uniform float uNight;${GRAIN}`).replace('#include <opaque_fragment>', `{
-      vec2 p=vW.xz+vW.y*vec2(1.71,-.55);float d=hn(p*.56)+.47*hn(p*1.35)+.14*hn(p*4.3);vec2 l=vW.xz+vW.y*vec2(.34,1.21);float far=smoothstep(26.,70.,length(vViewPosition));
-      vec3 c=outgoingLight*mix(vec3(.44,.62,.75),vec3(1.2,1.15,.97),smoothstep(.59,.87,d));c*=mix(.72+.38*hn(l*19.)+.24*hn(l*67.),1.,far);c*=.48+.38*hn(l*2.)+.54*mix(hn(l*8.),.5,far);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vK;varying vec3 vW;uniform float uNight;uniform vec3 uHuntTone;${FINE ? 'uniform float uFine;' : ''}${GRAIN}`).replace('#include <opaque_fragment>', `{
+      vec2 p=vW.xz+vW.y*vec2(1.71,-.55);float d=hn(p*.56)+.47*hn(p*1.35)+.14*hn(p*4.3);vec2 l=vW.xz+vW.y*vec2(.34,1.21);
+      // Break up the long slant of the sun dapple after sunset. Reuse
+      // the smaller patches on the leaves instead of another noise sample.
+      float cluster=hn(l*2.);
+      // Keep the coarse dapple in the shade, not on the leaf faces.
+      d=mix(d,.59+.38*cluster,.58*uHuntTone.x);
+      float far=smoothstep(26.,70.,length(vViewPosition));
+      vec3 c=outgoingLight*mix(vec3(.44,.62,.75),vec3(1.2,1.15,.97),smoothstep(.59,.87,d));c*=mix(.72+.38*hn(l*19.)+.24*hn(l*67.),1.,far);c*=.48+.38*cluster+.54*mix(hn(l*8.),.5,far);
       c*=.40+.60*smoothstep(0.,2.8,vW.y);c*=mix(vec3(.55,.62,1.12),vec3(1.05,.95,.95),smoothstep(.76,1.24,d));float tip=step(14.5,vK)*step(vK,15.5)*smoothstep(.10,.34,vColor.r-vColor.b);c=mix(c,c*.5+vec3(.74,.225,.027)*smoothstep(${glow},1.25,d)*(1.-.88*uNight),tip);
-      outgoingLight=mix(c*${gain},outgoingLight*.75,.45*uNight);}
+      outgoingLight=mix(c*${gain},outgoingLight*.75,.45*uNight);${eveningBeech}
+      // Use the same clumps on phones. Moonlit leaves keep their gold tips.
+      vec3 tones=uHuntTone;
+      float sunlit=smoothstep(.57,1.24,d);
+      float rim=tip*sunlit;
+      vec3 leaf=outgoingLight;
+      leaf+=tones.x*(vec3(.002,.001,.003)+vec3(.023,.007,.008)*sunlit);
+      vec3 blue=leaf*vec3(.40,.98,.90)+vec3(.001,.003,.008)+rim*vec3(.31,.142,.023);
+      vec3 bronze=vec3(leaf.r*.88,leaf.g*.59+.103*leaf.r,.21*leaf.b+.036*leaf.r);
+      bronze+=vec3(.004,.002,.001)+rim*vec3(.24,.062,.007);
+      outgoingLight=mix(mix(leaf,blue,tones.y),bronze,tones.z);
+      // The hedge mesh has individual folded leaves. Read their painted
+      // veins and the direction of each face instead of blurring the crown.
+      float face=clamp(.44+.58*normal.y-.31*normal.x,.0,1.);
+      float blade=smoothstep(.018,.19,vColor.r)*(.26+.74*face);
+      float exposed=smoothstep(.51,1.08,d)*(.20+.80*smoothstep(.6,5.,vW.y));
+      vec3 glint=mix(vec3(.214,.043,.009),vec3(.13,.058,.022),tones.y);
+      vec3 cutLeaf=outgoingLight*(.54+blade*1.16)+glint*blade*exposed;
+      outgoingLight=mix(outgoingLight,cutLeaf,tones.x*step(14.5,vK));
+      float foot=1.-smoothstep(.5,3.8,vW.y);
+      outgoingLight*=mix(vec3(1.),vec3(.38,.51,.77),tones.x*foot);
+    }
       #include <opaque_fragment>`); }); }, hedgeMat = beech('hedge', '1.8', '.82'), treeMat = beech('beech', '2.7', '.70'); // the trees by the road are lighter than the hedge behind them
+  // Warm transmission on the upper blades, using their existing vertex colour.
+  const eveningGrass = FINE ? `
+    if(uFine>0.){
+      float blade=smoothstep(.04,.27,vUp);
+      vec3 straw=outgoingLight*mix(vec3(.54,.44,.55),vec3(.91,.86,.73),blade);
+      straw+=diffuseColor.rgb*vec3(.39,.34,.075)*blade*(.42+.58*vTone);
+      float grass=smoothstep(.23,.48,diffuseColor.g/max(.001,diffuseColor.r));
+      straw+=diffuseColor.rgb*vec3(.06,.36,.065)*grass*(1.-blade);
+      outgoingLight=mix(outgoingLight,straw,uFine);
+    }` : '';
   const grassMat = new T.MeshStandardMaterial({vertexColors: true, side: T.DoubleSide, roughness: 0.8, envMapIntensity: 0.5}); inject(grassMat, 'drygrass', s => { // bends in the wind, lets light through, and varies in colour from tuft to tuft
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uWind;varying float vTone,vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 w0=instanceMatrix[3].xyz;vTone=fract(sin(dot(w0.xz,vec2(12.98,78.23)))*4375.5);vUp=position.y;float h=clamp(position.y*2.2,0.,1.);transformed.xz+=vec2(.05,.02)*h*uWind*(sin(uTime*1.3+w0.x*.7+position.x*2.)+.4*sin(uTime*2.9+position.z*4.+w0.x));}');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone,vUp;uniform vec3 uSunDir,uSunCol;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.8,1.35,vTone)*mix(.55,1.2,smoothstep(.0,.22,vUp));')
-      .replace('#include <opaque_fragment>', '{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),2.);outgoingLight+=diffuseColor.rgb*uSunCol*(.10+.6*back)*smoothstep(.05,.3,vUp);}\n#include <opaque_fragment>'); }); const plantMat = grassMat;
+    s.fragmentShader = (FINE ? 'uniform float uFine;\n' : '') + s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone,vUp;uniform vec3 uSunDir,uSunCol;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.8,1.35,vTone)*mix(.55,1.2,smoothstep(.0,.22,vUp));')
+      .replace('#include <opaque_fragment>', '{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),2.);outgoingLight+=diffuseColor.rgb*uSunCol*(.10+.6*back)*smoothstep(.05,.3,vUp);}' + eveningGrass + '\n#include <opaque_fragment>'); }); const plantMat = grassMat;
   const HEDGES = ['hedge-a', 'hedge-b'], WIDE = 10; // one module of the hedge: ten metres, with one arch cut through it
-  const row = (z, wide, tall, lod, r, shadow, wild, shift = 0, full = 1) => { const step = WIDE * wide; for (let i = Math.ceil((LAND.from + 90) / step), x; (x = i * step - 90) < LAND.to; i++) { /* counted from -90, where the land began before the music hall: so every hedge keeps its look */ const o = {}, n = HEDGES[Math.floor(rnd(i, z) * 2)], g = weigh('glade', x + step / 2); if (rnd(i, z + 9) > full || wild && Object.values(PLACES).some(([a, b]) => x + step / 2 > a && x + step / 2 < b)) continue; put(o, n, {x: x + step / 2 + shift, z: z - g * 3.4, y: -0.1, s: wide * (1 + 0), tall: tall / wide * (1 + g * 0.75), turn: rnd(i, z + 3) < 0.5 ? 0 : Math.PI}); plant(o, x + step / 2, {lod, r, shadow, wild, solid: hedgeMat}); } };
+  const row = (z, wide, tall, lod, r, shadow, wild, shift = 0, full = 1) => {
+    const step = WIDE * wide;
+    for (let i = Math.ceil((LAND.from + 90) / step); i * step - 90 < LAND.to; i++) {
+      const centre = (i + .5) * step - 90 + shift;
+      if (rnd(i, z + 9) > full || wild && Object.values(PLACES).some(([a,b]) => centre > a && centre < b)) continue;
+      const o = {}, name = HEDGES[Math.floor(rnd(i, z) * 2)], g = weigh('glade', centre);
+      put(o, name, {x: centre, z: z - g * 3.4, y: -.1, s: wide,
+        tall: tall / wide * (1 + g * .75), turn: rnd(i, z + 3) < .5 ? 0 : Math.PI});
+      plant(o, centre, {lod, r, shadow, wild, solid: hedgeMat});
+    }
+  };
   const FRONT = 14.3; // metres of one piece of the front hedge
   row(-10.6, FRONT / WIDE, 1.14, 0, 44, true, true); row(-26, 1.6, 1.35, 1, 66, true, false, 5, 0.42); row(-46, 1.9, 1.7, 2, 96, false, false, 2, 0.5); // the far rows have gaps: through the arches you see the sky
   for (let cx = LAND.from; cx < LAND.to; cx += 24) { // clipped cones and tents between the hedges
@@ -143,10 +210,36 @@ export function makeWorld(scene, sky) {
   /* ---------- the air: a little gold haze between the far hedges, shafts of early sun, dust in them ---------- */
   const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}';
   const mistU = {color: {value: new T.Color(C.mist)}, sun: {value: 1}}, sheets = [[-16, 4, 0.10, 0.035], [-29, 9, 0.22, 0.02]].map(([z, high, a, v]) => { const m = new T.Mesh(new T.PlaneGeometry(130, high), new T.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {uTime: shared.uTime, c: mistU.color, a: {value: a}, v: {value: v}}, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime,a,v;uniform vec3 c;varying vec2 u;varying vec3 w;${NOISE}void main(){vec2 p=vec2(w.x*.12-uTime*v*3.,w.y*.4+w.z);float k=n(p)*.6+n(p*2.3+4.)*.4;gl_FragColor=vec4(c,min(.85,a*smoothstep(.2,.8,k+.2)*pow(max(0.,1.-u.y),1.4)*smoothstep(0.,.2,u.y)*2.));}`})); m.position.set(0, high / 2 - 0.4, z); m.renderOrder = 3; m.layers.set(1); m.frustumCulled = false; scene.add(m); return m; });
-  const SHAFTS = 9, shaftU = {uTime: shared.uTime, c: {value: new T.Color(C.shaft)}, a: {value: 1}}, shaftMat = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: shaftU, vertexShader: 'varying vec2 u;varying float k;void main(){u=uv;k=modelMatrix[3].x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uTime,a;uniform vec3 c;varying vec2 u;varying float k;${NOISE}void main(){float e=smoothstep(0.,.4,u.x)*smoothstep(1.,.6,u.x);float rib=.6+.4*n(vec2(u.x*7.+k,uTime*.12));gl_FragColor=vec4(c,e*rib*smoothstep(0.,.3,u.y)*smoothstep(1.,.75,u.y)*(.8+.2*sin(uTime*.31+k))*a);}`});
+  const SHAFTS = 9, shaftU = {uTime: shared.uTime, c: {value: new T.Color(C.shaft)}, a: {value: 1}}, shaftMat = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: shaftU, vertexShader: 'varying vec2 u;varying float k,fade;void main(){u=uv;k=modelMatrix[3].x;fade=modelMatrix[2].z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uTime,a;uniform vec3 c;varying vec2 u;varying float k,fade;${NOISE}void main(){float e=smoothstep(0.,.4,u.x)*smoothstep(1.,.6,u.x);float rib=.6+.4*n(vec2(u.x*7.+k,uTime*.12));gl_FragColor=vec4(c,e*rib*smoothstep(0.,.3,u.y)*smoothstep(1.,.75,u.y)*(.8+.2*sin(uTime*.31+k))*a*fade);}`});
   const shafts = []; for (let i = 0; i < SHAFTS * 2; i++) { const w = 0.5 + rnd(i, 200) ** 2 * 3.4, m = new T.Mesh(new T.PlaneGeometry(w, 24), shaftMat); m.userData = {at: (i + rnd(i, 201) * 0.8) * (64 / SHAFTS / 2), z: -4.4 - rnd(i, 202) * 14, high: 7.2, lean: (rnd(i, 203) - 0.5) * 0.12}; m.renderOrder = 4; m.layers.set(1); m.frustumCulled = false; scene.add(m); shafts.push(m); }
   // light: direction of the sun, how strong it is by day (0 to 1), colour of the mist
-  W.air = (x, dir, day, fog) => { for (const m of sheets) m.position.x = x; mistU.color.value.set(C.mist).lerp(fog, 0.55); const lean = Math.max(-0.95, Math.min(0.95, Math.atan2(dir.x, dir.y) * 0.8)); shaftU.a.value = 0.02 + 0.13 * day; for (const m of shafts) { const u = m.userData, k = Math.round((x - u.at) / 64); m.position.set(u.at + k * 64, u.high, u.z); m.rotation.z = -lean + u.lean; } };
+  const rose = new T.Color('#ff9d4c'), gold = new T.Color('#ffca62'), plum = new T.Color('#61385e');
+  W.air = (x, dir, day, fog, open, eye) => { for (const m of sheets) m.position.x = x; mistU.color.value.set(C.mist).lerp(fog, 0.55); const lean = Math.max(-0.95, Math.min(0.95, Math.atan2(dir.x, dir.y) * 0.8)); shaftU.a.value = 0.02 + 0.13 * day;
+    if (FINE) {
+      const f = shared.uFine.value;
+      const court = weigh('court', x) * (1 - smooth(.15, .55, shared.uNight.value));
+      shaftU.a.value *= 1 - (.53 - .28 * court) * f * smooth(.5, .9, shared.uNight.value);
+      shaftU.c.value.copy(gold).lerp(rose, f * (1 - court));
+      mistU.color.value.lerp(plum, .62 * f);
+    }
+    const tone = shared.uHuntTone.value;
+    mistU.color.value.lerp(fog, .9*tone.y + .7*tone.z);
+    shaftU.c.value.lerp(fog, .95*tone.y);
+    shaftU.a.value *= 1 - .68*tone.y - .82*tone.z;
+    // Fan the shafts slightly towards the disc, anchored in the garden.
+    const sun = sky.u.daySun.value;
+    shaftU.a.value *= (1 - .66*tone.x) * sky.u.uSkySide.value;
+    for (const m of shafts) {
+      const u = m.userData, at = u.at + 64 * Math.round((x - u.at) / 64);
+      const d = eye.z - u.z, dx = eye.x + sun.x*d - at, dy = eye.y + sun.y*d;
+      // The rays suit a distant source. Keep a little convergence near the disc.
+      const fan = .08 * open;
+      m.position.set(at + fan*.5*dx, lerp(u.high, .5*dy, fan), u.z);
+      m.rotation.z = lerp(-lean + u.lean, -Math.atan2(dx, dy), fan);
+      m.scale.y = lerp(1, Math.sqrt(dx*dx + dy*dy) / 24, fan);
+      m.scale.z = 1 - open * smooth(19, 30, Math.abs(at - x));
+    }
+  };
   { const N = 130, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, 0.3 + rnd(i, 2) * 8, -12 + rnd(i, 3) * 15], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
     W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: {uTime: shared.uTime, uCam: shared.uCam, uNight: shared.uNight, high: {value: 720}, c: shaftU.c}, vertexShader: 'uniform float uTime,uCam,uNight,high;varying float a;void main(){vec3 p=position;float k=p.x*7.3;p.x=mod(p.x+uTime*.16+sin(uTime*.3+k)*.5-uCam+25.,50.)-25.+uCam;p.y=mod(p.y-uTime*.06,8.)+sin(uTime*.4+k)*.25;vec4 m=modelViewMatrix*vec4(p,1.);a=(.35+.65*smoothstep(.0,.9,sin(uTime*.9+k*3.)*.5+.5))*(1.-smoothstep(20.,25.,abs(p.x-uCam)));gl_Position=projectionMatrix*m;gl_PointSize=mix(.05,.08,uNight)*(.6+.8*fract(k))*high/-m.z*1.6;}', fragmentShader: 'uniform vec3 c;uniform float uNight;varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(mix(c,vec3(.7,.8,1.3),uNight)*smoothstep(1.,.0,d)*a*.8,1.);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); scene.add(W.motes); }
 
