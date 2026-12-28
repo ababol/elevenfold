@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 import {smooth, lerp} from './kit.js';
 const {sin, cos, PI} = Math;
 const pulse=(t,start,peak,end)=>smooth(start,peak,t)*smooth(end,peak,t);

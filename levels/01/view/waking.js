@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {smooth} from './kit.js';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 
 // Only the little amber panes and their dark rims fold shut. Keep the line
 // slightly bowed and store the exact open positions for every phone LOD.

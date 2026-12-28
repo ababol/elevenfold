@@ -3,7 +3,7 @@
 // orb.mode: asleep, wake, idle, charge, fire, spent, dark. These are also the names of its moves (view/eye.js). on: what the beam is for, 'boss' | 'rift' | 'foe'. at: where the beam ends.
 let orb;
 function resetOrb() { orb = {x: LINES[0], mode: 'asleep', t: 0, on: null, at: null, look: [LINES[0] + 260, GROUND_Y - 30], beams: 0, power: 0}; }
-// Waking the boss (Arnaud, 2026-12-28: "the beam should clearly wake them up"). The beam stays on one point of the sleeping boss and knocks: at each of EYE.knocks (parts of the time EYE.wake) a pulse of light hits it, the last one wakes it. boss.lit: how far that is, 0 to 1. boss.woke: seconds since it woke. The boss answers in its view (core/view/wake.js), and the picture stays on both until it has got up.
+// Waking the boss (Arnaud, 2026-12-28: "the beam should clearly wake them up"). The beam stays on one point of the sleeping boss and knocks: at each of EYE.knocks (parts of the time EYE.wake) a pulse of light hits it, the last one wakes it. boss.lit: how far that is, 0 to 1. boss.woke: seconds since it woke. The boss answers in its view (core/view/eye.js), and the picture stays on both until it has got up.
 // LEVEL.wakeAt(): the point the beam holds on to, {x, y} on the road and z in metres in front of it: its closed eye, or whatever it wakes with. LEVEL.wakeWide: how far it reaches to the right of boss.x, if GOLEM.half is not enough.
 const wakeAt = () => LEVEL.wakeAt?.() || {x: boss.x - GOLEM.half * 0.4, y: GROUND_Y - (GOLEM.aim ?? 90)};
 const wakeEnd = () => boss.x + (LEVEL.wakeWide ?? GOLEM.half); // the picture reaches this far to the right, so that all of it is seen

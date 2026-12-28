@@ -1,6 +1,6 @@
 import {Vector3, BufferGeometry, Float32BufferAttribute, Mesh} from 'three';
 import {smooth, lerp} from './kit.js';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 
 const spot = new Vector3();
 export function resetDoze(f) {

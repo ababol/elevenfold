@@ -53,7 +53,7 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 Arnaud, 28 December 2026: "the beam should clearly wake them up". The same story on every floor, in `core/rules/orb.js`: the boss is visibly asleep (mode `roam`), the beam stays on one point of it (`LEVEL.wakeAt`) and knocks four times (`EYE.knocks`, parts of the 4.5 s of `EYE.wake`), and the last knock wakes it (`roar`). `boss.lit` goes from 0 to 1 meanwhile, `boss.woke` counts the seconds since. The picture stays on the beam and the boss until its first `roar` is over, so that roar is as long as getting up needs.
 
-How the body answers is the level's: `wakeOf(boss)` in `core/view/wake.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
+How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
 
 ### The red moon
 

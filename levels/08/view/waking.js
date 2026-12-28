@@ -1,4 +1,4 @@
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 import {X} from './kit.js';
 const unit = {x:1,y:1,z:1}, mix = (a,b,t) => a+(b-a)*t;
 const {sin, PI, min, max} = Math;

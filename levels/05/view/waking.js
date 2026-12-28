@@ -1,7 +1,7 @@
 // The pot rocks around the place the lighthouse touches. Its arms stay on the bed.
 import * as T from 'three';
 import {X, Y, lerp, smooth} from './kit.js';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 const {sin, cos, PI} = Math;
 const pivot = new T.Vector3(), seam = new T.Vector3();
 

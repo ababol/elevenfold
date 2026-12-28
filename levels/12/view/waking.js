@@ -2,7 +2,7 @@
 // the neck, so the same coordinate can carry a ripple through the glass.
 import * as T from 'three';
 import {X, Y, lerp, smooth, clamp01} from './kit.js';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 import {FILES} from './art.js';
 
 const {sin, cos, PI} = Math;

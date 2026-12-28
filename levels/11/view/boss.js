@@ -1,7 +1,7 @@
 // The White Archer, boss of level 11: a huntress on the body of a white greyhound, taller than the tents (model and movements by Astra: hunt/archer.glb, hunt-archer.js).
 // The rules say where she stands and what she does (boss.mode, boss.t); her front is +z before she is turned along the ride.
 import * as T from 'three';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 import {turnGuard} from './hunt-back.js';
 import {drawn} from './figure.js';
 import {createMotion} from './hunt-motion.js';

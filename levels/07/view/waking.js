@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {smooth, X} from './kit.js';
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 const beat = (t,a,b,c) => smooth(a,b,t)*(1-smooth(b,c,t));
 const {sin, cos, PI} = Math;
 // Nape to bell. The far bank rolls over into a low fold beside the city.

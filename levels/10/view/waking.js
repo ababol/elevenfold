@@ -1,4 +1,4 @@
-import {wakeOf} from './wake.js';
+import {wakeOf} from './eye.js';
 
 const {sin} = Math;
 const mix = (a, b, k) => a + (b - a) * k;
