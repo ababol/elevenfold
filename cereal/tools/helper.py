@@ -15,7 +15,12 @@ def take():
         if time.time()-use[1]>=REST: use[2]=0
     while True:
         while holder() not in ('',ME): time.sleep(.4)
-        open(MARK,'w').write(ME); time.sleep(.6)  # somebody else may have written at the same moment: the last one has it
+        if holder()=='':  # an old mark (20 minutes) or an empty one is taken away first
+            try:
+                if os.path.exists(MARK) and time.time()-os.path.getmtime(MARK)>5: os.remove(MARK)
+                f=os.open(MARK,os.O_CREAT|os.O_EXCL|os.O_WRONLY); os.write(f,ME.encode()); os.close(f)  # only one can create it: two names can no longer mix
+            except OSError: time.sleep(.4); continue
+        time.sleep(.6)
         if holder()==ME: use[0]=time.time(); return
 def give():
     if holder()==ME: os.remove(MARK)
