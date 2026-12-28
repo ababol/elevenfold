@@ -1,5 +1,5 @@
 // node film.js BUILD OUTDIR SIZE wade [SECONDS] [RATE]      single pictures OUTDIR/wade/0000.jpg ..., 30 (or RATE) a second. Films start before the moment of the still picture, so that one sees her come in; "calm": nobody moves and the camera stands, to look for flicker.
-const {start, SCENES, write, said} = require('./stage.js'), [, , DIR, OUT, size, take, sec = take==='walk'?'18':'6', rate = ['walk','rush','meet','real','reel'].includes(take)?'60':'30'] = process.argv;
+const {start, SCENES, write, said} = require('./stage.js'), [, , DIR, OUT, size, take, sec = take==='walk'?'18':'6', rate = ['walk','rush','meet','real','far','farmeet','far4','reel'].includes(take)?'60':'30'] = process.argv;
 // A six-second contact sheet. Simulate all preceding frames, keeping two
 // seconds each of the real run, walk and encounter for close inspection.
 const reel = [['real',66],['walk',406],['meet',38]];
@@ -13,18 +13,28 @@ const TAKE = {
 (async () => { const {page, bad, close} = await start(DIR, size);
   let frame=0;
   for(const [name,skip] of take==='reel'?reel:[[take,0]]){
-    const sc = {...SCENES[name], ...TAKE[name], take:name, measure:take==='reel'};
+    const run=name==='far'||name==='far4', fight=name==='farmeet';
+    const action=run?TAKE.real:fight?TAKE.meet:TAKE[name];
+    const sc = {...SCENES[name], ...action, ...(run||fight?SCENES[name]:{}), take:name, measure:take==='reel'};
+    if(run||fight){sc.wait=0; sc.keys=action.keys;}
+    if(fight)sc.x=2890; // Leave room inside the field for the approaching herd.
     const n = sc.measure ? Math.round(sec * rate / reel.length) : Math.round(sec * rate);
     if (name === 'calm') sc.x = SCENES.wade.x;
     if (sc.wait) sc.keys = (sc.keys || []).map(([a, k, l]) => [a + sc.wait, k, l]);
     await page.evaluate(sc => play(sc), sc);
+    if(name==='harvest')await page.evaluate(()=>extendTown(1));
+    // Night 6 still has an active first portal. Use the Mown checkpoint
+    // and begin at nightfall so that the third crossing is accessible.
+    if(name==='farnight') await page.evaluate(()=>{
+      clock.part='night'; clock.t=0; clock.light=2; views.snap=true;
+    });
     // A slow tracking take for the long crossing. Only this film limits the pace.
     if(name==='walk') await page.evaluate(()=>{S.pace=[K.run,TUNE.sprintAfter]; units.length=0; mobs.length=0; K.run=.275; TUNE.sprintAfter=20;});
-    if(name==='meet') await page.evaluate(()=>{
+    if(name==='meet'||fight) await page.evaluate(offset=>{
       mobs.length=0;
       for(const [kind,x] of [['yearling',938],['yearling',1012],['redmane',1120]])
-        spawnMob(kind,x,{raid:true,awake:true});
-    });
+        spawnMob(kind,x+offset,{raid:true,awake:true});
+    },fight?sc.x-792:0);
     if(skip) await page.evaluate(([n,r])=>{
       for(let i=0;i<n;i++){
         if(S.sc.take==='walk')mobs.length=0;
@@ -34,7 +44,7 @@ const TAKE = {
     for (let i = 0; i < n; i++) write(`${OUT}/${take}/${String(frame++).padStart(4, '0')}.jpg`, await page.evaluate(r => {
       if (S.sc.take==='walk') mobs.length=0; // keep the return shot clear of raids
       go(r);
-      if (['walk','rush','meet','real'].includes(S.sc.take)) {
+      if (['walk','rush','meet','real','far','farmeet','far4'].includes(S.sc.take)) {
         const {x,y,z}=V.debug.hero.root.position;
         if (S.sc.take==='real' && x>42 && x<48) {
           // Time from the edge of frame to contact at a yearling's full speed.

@@ -43,9 +43,8 @@ export function makeWorld(scene, sky) {
     xs.sort((a,b)=>a-b);
   }
   zs.forEach(z => xs.forEach(x => {
-    const end=today?-100:margin(x);
     let y=groundAt(x,z);
-    if(end>=-1.94&&Math.abs(z)<1.95)y=-.019;
+    if(!today&&cover(x)>=-1.94&&Math.abs(z)<1.95)y=-.019;
     if(!today&&z>1.95&&z<14){
       // A low earth slope dips into the open reach beyond each mouth.
       const lip=cover(x)+.24*Math.sin(z*1.58);
@@ -115,7 +114,7 @@ export function makeWorld(scene, sky) {
     g.scale.x=w/8;
     g.rotation.y=turn;
     // The last few transverse boards sink into the earth at different
-    // angles. Keep a private copy only at the four joins.
+    // angles. Keep a private copy only at the joins.
     const joins=!today&&name==='l2-road-plank'&&Math.max(margin(x-w/2),margin(x+w/2))>-.01;
     g.traverse(m=>{
       m.castShadow=false; m.layers.set(1);
@@ -144,7 +143,7 @@ export function makeWorld(scene, sky) {
       piece('l2-road-mix',r,8,Math.PI);
       from=r+4;
     }
-    fill('l2-road-plank',from,a);
+    if(today||cover((from+a)/2)<0)fill('l2-road-plank',from,a);
     from=b;
   }
   fill('l2-road-plank',-112,-64);
@@ -152,17 +151,33 @@ export function makeWorld(scene, sky) {
 
   /* ---------- things to know a place by ---------- */
   const marks = W.marks = [], sails = [], mark = (name, x, z, o = {}) => { W.clearCrop?.(name,x,z); const g = still(name, 0); g.position.set(x, groundAt(x, z) - (o.sink || 0), z); g.rotation.y = o.turn || 0; g.scale.setScalar(o.s || 1); if (o.flat) g.traverse(m => { m.castShadow = false; }); scene.add(g); marks.push({g, x, r: o.r || 120, wild: o.wild}); return g; };
+  if(!today){
+    // Use the mill yard model in small tied groups along the near bank.
+    const stacks=crossing.map(([a,b])=>{
+      const x=(a+b)*.5;
+      const g=many('l2-sheaf',[-.52,0,.51].map((x,i)=>({x,z:i===1?-.3:0,s:i===1?.6:.49,turn:i*2})));
+      scene.add(g);
+      g.position.set(x,-.16,4.35);
+      return {x,g};
+    });
+    W.bundles=edge=>{
+      for(const {x,g} of stacks){
+        g.visible=edge>x&&Math.abs(shared.uCam.value-x)<30;
+        if(g.visible)g.scale.y=smooth(x,x+3,edge);
+      }
+    };
+  }
   const turning = []; const mill = (name, x, z, s, turn) => { W.clearCrop?.(name,x,z); const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
   for (const [x, z, s, t] of [[38, -74, 0.92, 0.3], [108, -27, 0.62, 0.25], [168, -84, 1, 0.3], [250, -70, 0.9, 0.4], [-74, -84, 0.9, 0.5]]) mill('l2-mill', x, z, s, t); for (const [x, z, t] of [[91, -22, -0.4], [123, -40, 0.3], [205, -46, 0.35], [-34, -46, 0.4]]) mill('l2-mill-small', x, z, 1.1, t);
   W.turn = t => { for (const o of turning) if (o.g.visible) { o.f.J.sails.rotation.z = -(o.at + t * o.v); if (o.f.J.cap) o.f.J.cap.rotation.y = Math.sin(t * 0.07 + o.at) * 0.1; } };
   for (let i = 0; i < 17; i++) mark(i % 2 ? 'l2-bins-a' : 'l2-bins-b', -130 + i * 36 + rnd(i, 1) * 8, -112 - rnd(i, 4) * 34, {s: 0.8 + rnd(i, 3) * 0.45, turn: (rnd(i, 5) < 0.5 ? Math.PI : 0) + (rnd(i, 6) - 0.5) * 0.4, flat: true, r: 220});
   for (const [n, x, z, t] of [['tent', 64, -16, 0.35], ['tent-small', 74, -24, -0.3], ['tent-small', 81, -15, 0.2], ['tent', 146, -24, -0.3], ['tent', -58, -22, 0.4], ['tent-small', 199, -25, -0.35]]) mark('l2-' + n, x, z, {turn: t, r: 80, wild: true});
   // The mill yard: carts that bring the straw. The mown field: rows of sheaves back to the standing wheat. The grove: only trees. The floor of the boss: silos close behind it.
-  for (const [n, x, z, t] of [['cart', 87, -4.6, 0.12], ['cart', 100, -9.5, -0.2], ['cart', 114, -8, 2.9], ['cart', 143.5, -5.2, -0.1], ['cart', 157, -11, 0.3], ['cart', 218, -4.8, 3], ['sheaf', 90.5, -4, 1], ['sheaf', 91.6, -4.6, 2], ['sheaf', 103.6, -9, 0], ['sheaf', 104.6, -9.8, 3], ['sheaf', 117, -7.4, 1], ['sheaf', 222, -4.2, 1]]) mark('l2-' + n, x, z, {turn: t, r: 45, wild: true});
-  for (let i = 0; i < 24; i++) { const row = i % 3, x = 141 + Math.floor(i / 3) * 3.1 + row * 1.2 + rnd(i, 81) * 0.7, z = -6.8 - row * 4.1 - rnd(i, 82) * 0.8; if (Math.abs(x - 157) < 3 && row === 1) continue; mark('l2-sheaf', x, z, {turn: rnd(i, 83) * 6, s: 1.15, r: 45, flat: row > 1}); }
+  for (const [n, x, z, t] of [['cart', 87, -4.6, 0.12], ['cart', 100, -9.5, -0.2], ['cart', 114, -8, 2.9], ['cart', 143.5, today?-5.2:-10.3, -0.1], ['cart', 157, -11, 0.3], ['cart', 218, -4.8, 3], ['sheaf', 90.5, -4, 1], ['sheaf', 91.6, -4.6, 2], ['sheaf', 103.6, -9, 0], ['sheaf', 104.6, -9.8, 3], ['sheaf', 117, -7.4, 1], ['sheaf', 222, -4.2, 1]]) mark('l2-' + n, x, z, {turn: t, r: 45, wild: true});
+  for (let i = 0; i < 24; i++) { const row = i % 3, x = 141 + Math.floor(i / 3) * 3.1 + row * 1.2 + rnd(i, 81) * 0.7, z = -6.8 - row * 4.1 - rnd(i, 82) * 0.8; if (!today && row<2 || Math.abs(x - 157) < 3 && row === 1) continue; mark('l2-sheaf', x, z, {turn: rnd(i, 83) * 6, s: 1.15, r: 45, flat: row > 1}); }
   for (const [x, z, k] of [[216, -40, 0], [229, -46, 1], [243, -41, 0], [257, -47, 1]]) mark(k ? 'l2-bins-a' : 'l2-bins-b', x, z, {s: 0.72, r: 110, turn: (k - 0.5) * 0.3});
-  mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7 || !today&&cover(x)>-2.5) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7 && (today||margin(x+8)<-3)) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
-  { const D2 = [[-46, -12], [22, -26], [52, -11], [84, -27], [126, -22], [133, -12.5], [176, -24], [186, -20], [191, -11.5], [197, -15], [203, -11], [207, -20], [211, -13], /* none behind the boss */ [-96, -14], [-120, -26]]; D2.forEach(([x, z], i) => { const g = many(i % 3 === 1 ? 'l2-tree-b' : 'l2-tree-a', [{x, y: groundAt(x, z) - 0.05, z, s: 0.95 + rnd(i, 3) * 0.35, turn: rnd(i, 4) * 6.28}], 0, {shadow: z > -30}); add(g, x, 75, {wild: z > -20}); }); }
+  mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7 || !today&&cover(x)>-2.5) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7 && (today||cover(x+8)<-6)) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
+  { const D2 = [[-46, -12], [22, -26], [52, -11], [84, -27], [126, -22], [133, -12.5], [176, -24], [186, -20], [191, -11.5], [197, -15], [203, -11], [207, -20], [211, -13], /* none behind the boss */ [-96, -14], [-120, -26]]; D2.forEach(([x, z], i) => { if(!today && (x===191||x===203))return; const g = many(i % 3 === 1 ? 'l2-tree-b' : 'l2-tree-a', [{x, y: groundAt(x, z) - 0.05, z, s: 0.95 + rnd(i, 3) * 0.35, turn: rnd(i, 4) * 6.28}], 0, {shadow: z > -30}); add(g, x, 75, {wild: z > -20}); }); }
 
   /* ---------- trees that can be cut ---------- */
   const D = new T.Object3D(), KIND = {oak: 'l2-tree-b', teal: 'l2-tree-b', gold: 'l2-tree-b', pink: 'l2-tree-c'}, road = {}; for (const k of ['l2-tree-b', 'l2-tree-c', 'stump']) { road[k] = many(k, [], 0, {max: 90, shadow: true, wide: true}); scene.add(road[k]); }
