@@ -1,5 +1,5 @@
 // The Sleeping Hills (picked by Arnaud, 2026-12-27: "implement sleeping hills same as other level with different biome ... as a separate level, i will play it and decide if its good enough"): its places, monsters, nights, loot and words. Read right after the shared rules/data.js. Lengths are pixels, x = 0 is the town hall.
-// It has no number of its own yet. Until Arnaud says which floor it replaces, it stands in for floor 6 (level 7) wherever the shared rules ask for a number: how strong the loot is, who plays in the music hall, which musician waits here.
+// Its number is 13, its place is floor 2, between The Threshing Plain and The Breathing Wood (Arnaud, 2026-12-28; TOWER in core/rules/data.js). Old Ivo waits here with his hand drums.
 const WORLD = {min: -600, max: 5980}; // Zeus is wide: a little longer than level 1
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // as in all levels. A tower needs its wall line first
 const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
@@ -30,7 +30,7 @@ const MOBS = {
 };
 const LETTER = {d: 'lamb', t: 'ram', s: 'finch', b: 'brass', k: 'kid'}, WILD = ['d', 'dddts', 'dtddtsdd', 'dtdbdddtk', 'tdtbdtskd']; // who comes, by the number of walls that have been built
 const NIGHT = {first: 5, more: 2.3, grow: 0.12, most: 46, freed: 0.5, army: {from: 10, each: 0.3}, group: 5, heavy: 0.015, calm: 12}; // explained in level 1
-const BEST = 2, LUCK = [[0.2, 0.01, 0], [0.25, 0.03, 0], [0.25, 0.05, 0]]; // as levels 4 to 8: nothing better than purple
+const BEST = 1, LUCK = [[0.15, 0, 0], [0.2, 0, 0], [0.25, 0, 0]]; // floor 2: nothing better than blue
 const DROP = {lamb: 0.006, ram: 0.012, finch: 0.012, brass: 0.04, kid: 0.025, tough: 0.025, night: 0.35};
 TUNE.riftHp = [2, 2];
 // Two hits a part, and time for both in one opening for who is quick (blink). Every attack begins with a movement of his body: the modes that end in Warn.
@@ -48,11 +48,11 @@ TUNE.boss = {
   rockGravity: 500, fireLife: 2.6, calls: [16, 14, 13], guards: [1, 1, 1], sight: 470, flinch: 0.3, losesYou: 6};
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 7, key: 'sky', called: 'The Sleeping Hills', hall: true, name: 'The Sleeping Hills', boss: 'Zeus',
+const LEVEL = {number: 13, key: 'sky', hall: true, name: 'The Sleeping Hills', boss: 'Zeus',
   elite: {name: 'The Golden Fleece', model: true, like: 'brass', hw: 34, h: 66}, // the red moon's strong one (core/rules/redmoon.js). like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2],
   dry: true, // nobody fishes in dew
-  way: 'Step onto his open hand', wake: 'Wake Zeus with the Eye', done: 'This is the end of the sky floor for now.', leaving: ['Zeus lifts you up in his hand', 'The next floor is waiting'],
+  way: 'Step onto his open hand', wake: 'Wake Zeus with the Eye', leaving: ['Zeus lifts you up in his hand', 'The next floor is waiting'],
   how: () => boss.phase === 2 ? 'Raise a hill in front of his ball of thunder. It rolls back to him' : boss.phase === 3 ? 'Raise a hill after his laugh, stand on it and shoot his sun' : 'Raise a hill under his hand, then shoot the sun behind it',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4552}, // last wall -> where the catapult stands behind it

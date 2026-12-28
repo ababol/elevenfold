@@ -50,7 +50,6 @@ const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House
   elite: {name: 'The Orchid Mantis', model: true, like: 'thornboar', hw: 20, h: 73}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, picked by Arnaud on 2026-12-26 ("Pick the orchid !"). like: the monster that stands in for it if its file doesn't come
   hits: [2, 2, 2], // how many hits the boss takes in each part
   way: () => gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you', how: 'Climb on your arrows and hit its core from above', wake: 'Wake the house in the snow with the Eye',
-  done: 'The first floor of the castle comes next.',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425,

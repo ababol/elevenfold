@@ -51,7 +51,7 @@ const BRANCHES = [1420, 1540, 2790, 3060, 3440, 3640, 4070, 4600]; // trees whos
 const LEVEL = {number: 9, hall: true, id: 'aurora', name: 'Aurora Works', boss: 'The Pruning Hand',
   elite: {name: 'The Magnet Ape', model: true, like: 'anvil', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 2], // 8, a third less than the 12 it had (Arnaud, 2026-12-24, every boss)
-  way: 'Step through the clockwork gate', wake: 'Wake the Pruning Hand with the Eye', done: 'The great wheel turns freely again. The stairs lead up to the ninth floor.', leaving: ['You climbed to the next floor', 'The ninth floor of the castle is waiting'],
+  way: 'Step through the clockwork gate', wake: 'Wake the Pruning Hand with the Eye', done: () => `The great wheel turns freely again. ${comesNext()}`, leaving: ['You climbed to the next floor', 'The next floor is waiting'],
   how: () => boss.jam ? 'Shoot the amber seed in its palm' : 'Shoot over the bright magnet, into the gears of its wrist',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it

@@ -9,7 +9,7 @@ const BACK_FIRST = [...SEATS].sort((a, b) => b.row - a.row), clamp01 = v => Math
 
 /** what is said below the hall. free: the levels whose musicians are free */
 function progress(free) {
-  const next = SEATS.map(s => s.n).sort((a, b) => a - b).find(n => !free.includes(n)), where = next && (next === 1 ? 'the ' : '') + floorName(next).toLowerCase();
+  const next = window.band?.next(), where = next && (next === 1 ? 'the ' : '') + floorName(next).toLowerCase();
   return !next ? 'All of the Twelve are free.' : !free.length ? `The Twelve are locked up. The first one is on ${where}.` : `${free.length} of the Twelve ${free.length > 1 ? 'are' : 'is'} free. The ${free.length === 11 ? 'last' : 'next'} one is on ${where}.`;
 }
 

@@ -43,7 +43,7 @@ TUNE.boss = { // lists: one number for each part of the fight. Part 1 is the Arc
 const LEVEL = {number: 11, hall: true, id: 'hunt', name: 'The Last Hunt', boss: 'The White Archer', dry: true,
   elite: {name: 'The Huntmaster', model: true, like: 'boar', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [3, 4, 3], // ten hits, a third less than the 15 before (Arnaud, 2026-12-24). The stag gives three an opening: with 3 it would be over after one climb
-  way: 'Go through the royal gate', wake: 'Wake the White Archer with the Eye', done: 'The top of the castle comes next.', leaving: ['The royal gate stands open', 'Only the top of the castle is left'],
+  way: 'Go through the royal gate', wake: 'Wake the White Archer with the Eye', leaving: ['The royal gate stands open', 'The next floor is waiting'],
   how: () => boss.form === 'bow' ? 'Strike the red tip of the tree, then hit her mask' : boss.form === 'stag' ? 'Break the glowing antler in the air, then climb to the mask' : 'Shoot her arrow out of the air, then hit her mask',
   ways: {1740: 1486, 2520: 2350, 3500: 3312, 4200: 3930}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3500: 3230, 4200: 4010}, // last wall -> where the catapult stands behind it

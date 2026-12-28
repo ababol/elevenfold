@@ -54,7 +54,7 @@ const LEVEL = {number: 8, hall: true, id: 'trench', name: 'Bubble Trench', boss:
   dry: true, // nobody fishes
   mateAt: () => gate.foot - 136, // the musician sits beside the big shell, not behind it
   way: () => gate.open ? 'Step into the diving bell' : 'The Old Nautilus turns into a diving bell', how: 'Shoot a bubble, then burst it: your arrow flies to the glowing hole', wake: 'Wake the Old Nautilus with the Eye',
-  done: 'The eighth floor of the castle comes next.', leaving: ['The way up is open', 'The next floor is waiting'],
+  leaving: ['The way up is open', 'The next floor is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425,

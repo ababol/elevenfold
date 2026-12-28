@@ -1,7 +1,7 @@
 {
-  "title": "ElevenFold, floor 9: The Library of Silk",
+  "title": "ElevenFold, {floor}: The Library of Silk",
   "page": "https://claude.ai/artifact/AhpKSUqCTnkGWpuLSe8EXp",
-  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. Floor 9 is a great hall of scrolls inside the castle: pages of silk hang across the road, one arrow cuts a hole and the next one flies through. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Binding Griffin.",
+  "search": "ElevenFold in 3D, an archery and town defence game for keyboard, controller and touch, in the spirit of Kingdom and TowerFall. {Floor} is a great hall of scrolls inside the castle: pages of silk hang across the road, one arrow cuts a hole and the next one flies through. Farms pay for walls, towers, a catapult and mounted knights; the Eye on the last wall closes portals and wakes the Binding Griffin.",
   "loading": "Hanging up the silk",
   "without": ["models/hall-*", "models/home-*", "models/builder-hut-*", "models/bowmaker-*", "models/armourer-*", "models/workshop-*", "models/lamp-*", "models/gate-wall-*", "models/town-wall-*", "models/archer-tower-*", "models/ledge-*", "models/farm.glb", "models/crop.glb"],
   "styles": [],

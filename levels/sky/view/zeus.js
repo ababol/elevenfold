@@ -84,7 +84,7 @@ export function createFight(o) {
     },
     leave(camera,t){
       rise=14*smooth(1.2,6.85,t);
-      const k=smooth(1.2,6.35,t), x=X(gate.x)+lerp(2.95,2.2,k), y=rise+lerp(4.5,4.06,k);
+      const k=smooth(1.2,6.35,t), x=X((gate || boss).x)+lerp(2.95,2.2,k), y=rise+lerp(4.5,4.06,k);
       camera.fov=34;
       camera.position.set(x-4*k,y+6.2-k,lerp(25.35,16.9,k));
       camera.lookAt(x,y,0);

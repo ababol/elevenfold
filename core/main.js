@@ -13,14 +13,15 @@ window.panel = (title, body, button) => { byId('panel').hidden = false; byId('ne
 /* ---------- from level to level (rules/march.js): the day, who comes along and the trail of the journey (save.js) stand behind the # of the next level's address, because every level is a page of its own:
    #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far> ---------- */
 const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && !coop.on ? ` Day ${march.day} begins on the next floor.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
+const BELOW = [TOWER[placeOf() - 2], LEVEL.number - 1]; // from where one comes here. The second: before 2026-12-28 the levels stood in the order of their numbers, and somebody may still be on the way
 let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7}))?$/.exec(location.hash), most = (n, k) => Math.min(+n, k);
-  if (m && +m[1] === LEVEL.number - 1 && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: +m[1], day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight)}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
+  if (m && BELOW.includes(+m[1]) && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: placeOf() - 1, day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight)}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
 const save = createSave({arrived, two: () => coop.on, changed: () => menu.refresh()});
 function forget() { if (/^#came-/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
 byId('next').addEventListener('click', () => { const t = save.total(); byId('next').href = `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
 function won() {
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
-  panel(`${floorName(LEVEL.number).replace(/^./, c => c.toUpperCase())} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
+  panel(`${floorName().replace(/^./, c => c.toUpperCase())} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done ? words(LEVEL.done) : comesNext()}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
 }
 window.won = won;
 function play(how) { // how: 'anew' when the player gives the saved game up
@@ -77,7 +78,7 @@ let hall = null; const HALL_SONG = {volume: 0.5, under: 0.04, loop: 128}; // und
 window.hallBeat = () => hall?.source && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - hall.since) % hall.source.loopEnd * 1.5 : null; // where the song is, in beats: the players keep to it (view/band.js)
 function hearHall(near) {
   if (hall) return hall.gain.gain.setTargetAtTime(near * HALL_SONG.volume, audio.currentTime, 0.5); if (!near) return;
-  const n = LEVEL.number - 1, me = hall = {gain: audio.createGain()}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
+  const n = placeOf() - 1, me = hall = {gain: audio.createGain()}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
   Promise.resolve(window.menuSong?.(n) || fetch(`music/band-${String(n).padStart(2, '0')}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b))).then(b => {
     const s = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(); me.since = audio.currentTime; me.source = s;
   }).catch(e => { console.warn('The band can not be heard', e); setTimeout(() => { if (hall === me) hall = null; }, 20000); });
@@ -90,7 +91,7 @@ function mixMusic() {
 }
 
 // The freed musician (rules/band.js) plays: alone, then with everybody who is free. The level's song waits meanwhile.
-let solo = null, soloFile = null; const FREED = `music/freed-${String(LEVEL.number).padStart(2, '0')}.mp3`;
+let solo = null, soloFile = null; const FREED = `music/freed-${String(placeOf()).padStart(2, '0')}.mp3`;
 function hearBand() {
   if (!mate) { if (solo) { solo.gain.gain.setTargetAtTime(0, audio.currentTime, 0.3); solo.source?.stop(audio.currentTime + 1.5); solo = null; } return; }
   if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
