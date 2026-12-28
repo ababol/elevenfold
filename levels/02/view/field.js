@@ -2,7 +2,7 @@
 // loadField() loads the offline paintings. plant() supplies the world's grass hooks.
 // Call W.tracks after positioning actors, W.day after setting the hour.
 import * as T from 'three';
-import {shared, PHONE, painting} from './mat.js';
+import {shared, PHONE} from './mat.js';
 import {bladeSheet,bunch} from './blades.js';
 import {rnd} from './kit.js';
 
@@ -22,7 +22,13 @@ const boundary=insideGL(crossing);
 let ears, litter, woods;
 export async function loadField() {
   if (today) return;
-  [ears, litter, woods] = await Promise.all(['ears','straw','woods'].map(async n => await painting('plain/'+n+'.png') || Promise.reject(Error('plain/'+n+'.png is lost'))));
+  // Through fetch, which asks again for a file that a bad connection lost. An image loader asks only once.
+  const picture = async f => {
+    const r = await fetch(f); if (!r.ok) throw Error(`${f}: ${r.status}`);
+    const t = new T.Texture(await createImageBitmap(await r.blob(), {imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none'}));
+    t.flipY = false; t.needsUpdate = true; return t; // already turned over
+  };
+  [ears, litter, woods] = await Promise.all(['ears','straw','woods'].map(n => picture('plain/'+n+'.png')));
   litter.wrapS = litter.wrapT = T.RepeatWrapping;
 }
 
