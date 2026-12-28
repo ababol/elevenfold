@@ -137,24 +137,20 @@ def fringe(cell):
         palette = colours[3]
         spike(209,29,53,107,21,.85,False,True)
     rng.setstate(state)
-    # Leave space between the roots where the bank slopes away.
+    # Gaps from the root to the tip keep a tiny plant legible on the bank.
     rr = Random(213+cell).uniform
-    for j in range(4):
-        h = 245 if j==2 else rr(142,222)
-        x = 59+67*j+rr(-12,12)
-        for k in range(6):
-            angle = rr(-1,1)
-            dx = angle*rr(29,60)
-            length = h*(1-.38*abs(angle))*rr(.57,1.08)
-            a = x+angle*10+rr(-6,6)
-            b = 322+rr(-3,24)
-            tone = rr(.54,1.06)
-            blade(a,b,dx,-length,rr(4,8),tone)
-            if k%2:
-                side = -1 if angle<0 else 1
-                blade(a+dx*.5,b-length*.49,side*rr(13,40),-length*.33,rr(4,8),tone*.88)
-        for k in range(4):
-            blade(x+rr(-8,8),323,rr(-51,51),-rr(123,193),rr(6,9),rr(.5,.82))
+    shoots = ([(74,184,-24),(155,144,-8),(235,231,31)] if cell==12 else
+              [(66,134,-13),(116,263,-35),(185,158,25),(251,208,19)])
+    for x,h,lean in shoots:
+        foot = rr(296,319)
+        for offset,scale in [(-45,.57),(5,1),(39,.78),(-18,.38)]:
+            length = h*scale*rr(.72,1.12)
+            dx = lean*scale+offset+rr(-14,14)
+            a = x+offset*.11
+            blade(a,foot,dx,-length,rr(4.8,7.1),rr(.54,1.06))
+            if scale==1:
+                side = -1 if lean<0 else 1
+                blade(a+dx*.42,foot-length*.42,dx*.32+side*35,-length*.34,5.1,.69)
 
 def leaves(cell):
     short = cell == 14
@@ -223,9 +219,12 @@ def bits():
             poly([(-33,23),(14,-51),(34,-45),(10,-31)],(220,207,137))
 
 def roots(cell):
+    # These sparse fans already have tapered feet. Cuts would sever the stems.
+    if cell in (12,13):
+        return
     # Small irregular tufts break the straight edge where a clump meets the bank.
     rr = Random(31+cell).uniform
-    if cell<14:
+    if cell<12:
         # Spaces between roots matter where the rising soil cuts across a tussock.
         for x in range(0,320,13):
             x += rr(-4,4)
@@ -236,7 +235,7 @@ def roots(cell):
                    (x+.68*width,241),(x+width,322)], (0,0,0,0))
         for i in range(22 if cell<4 else 12):
             blade(rr(29,291),322,rr(-52,52),-rr(61,131),rr(3,6),rr(.25,.55))
-    fringe = 87 if cell<4 or cell in (12,13) else 40
+    fringe = 87 if cell<4 else 40
     base = []
     for x in range(-80,402,3):
         y = W-fringe*(.39+.22*sin(.077*x)+rr(-.23,.22))

@@ -18,15 +18,15 @@ def palette(hexes):
 laurel = palette('112f29 1f4637 2c5e40 447846 75a053 b7cc78')
 fern = palette('18372c 2f5033 467039 709147 9eb758 ced67c')
 iris = palette('112c2a 1c4137 235845 34735a 689862 b1c175')
-rose = palette('8c4560 a55b73 bd7387 d58fa2 f0bbc1 ffe6d9')
+rose = palette('8c4560 a65f7b be748a d58fa7 f0bbc6 ffe6d9')
 apricot = palette('923e5a c3727b e59d8e f8bca7 ffdbb8 fff2dc')
 blush = palette('98536d ba7887 da919e e8b4b8 f9d3ca fff0d9')
 cream = palette('a05970 c78490 e5ada3 f7d0bc ffebce fff3dd')
 hosta = palette('102929 143735 1e4c49 316968 669584 aac994')
 geranium = palette('242354 393380 504fb3 686edd 909eff dfe9ff')
-campanula = palette('372565 544596 7764bf 9987df c1b0f3 e1e4ff')
+campanula = palette('2c2459 4a3c89 6255ac 867bda b6b1f0 e3dcfe')
 daisy = palette('785344 967554 b6a178 d8c593 f3e2be fff4d8')
-verge = palette('103438 17504d 226959 42836b 739e80 aec79a')
+verge = palette('153d48 195862 2a706e 478c81 72a992 adcda3')
 shaft = palette('405936 527042 749342 9ab35e bed079 e7e599')
 blue = palette('302454 4c468a 5c64aa 7690d5 9cc6ef d2e6f4')
 lilac = palette('302249 50467d 7567a3 9d90cb c5b8ee e9e4ff')
@@ -201,17 +201,18 @@ def harebells(root, tip, scale):
         k = scale*(.84+.13*i)
         end = p+k*(side*(28+9*i)-4j)
         fill(shaft[3],p-3j,p+4j,end+5j,end-4j)
-        f = local(end,k*complex(1,-side*(.58-.08*i)),c,side)
-        f(1.83,(-4,0),(-15,8),(-18,26),(-30,42),(-13,40),(-1,51),(9,42),(29,44),(16,23),(14,8),(3,0))
-        f(3.35,(-4,0),(-13,8),(-18,26),(-25,38),(-8,32),(2,40),(22,38),(11,19),(10,6),(3,0))
-        f(4.58,(-4,1),(-13,8),(-16,25),(-9,21),(-5,10),(0,5),(5,23),(12,35),(9,7))
-        f(.46,(-22,41),(-7,34),(3,40),(12,36),(25,43),(10,45),(-1,49),(-10,41))
-        f(4.84,(-29,42),(-8,30),(3,37),(12,33),(28,43),(10,39),(1,44),(-10,36))
-
-
-def low_flowers(w,h):
-    fan(w*.46,h+17,.52*w,h*.82,10,verge,.95,True)
-    harebells(w*.5+1j*h,154+27j,1.49)
+        f = local(end,k*complex(1,-side*(.51-.11*i)),c,side)
+        f(1.65,(-4,0),(-13,10),(-13,29),(-18,40),(-29,48),(-14,50),
+          (-6,59),(6,52),(16,54),(27,47),(17,39),(14,12),(5,0))
+        f(3.21,(-4,0),(-12,10),(-11,26),(-16,40),(-23,46),(-4,44),
+          (2,47),(12,42),(22,46),(12,31),(10,9))
+        f(4.41,(-4,1),(-12,10),(-10,27),(-6,13),(0,7),(3,28),
+          (9,39),(8,13),(6,5))
+        f(.46,(-25,48),(-11,40),(-2,44),(12,40),(23,47),
+          (9,53),(-5,57),(-11,49))
+        f(4.84,(-29,48),(-9,37),(1,42),(11,37),(26,47),(10,43),
+          (-2,50),(-11,44))
+        f(5,(-5,51),(0,49),(1,59),(-3,61))
 
 
 def foliage(n, w, h):
@@ -229,7 +230,13 @@ def foliage(n, w, h):
     if n in (12,13):
         # Narrow feet on the slope, arching over the ochre bank.
         if n==12:
-            low_flowers(w,h)
+            # Save flowers for wider patches. The narrow cards pinch petals.
+            fan(w*.45,h+18,.52*w,h*.87,8,verge,.95,True)
+            for x,y,bow,width in [(47,128,56,36),(245,32,-55,56),
+                                  (332,113,-48,32),(118,65,57,51)]:
+                blade(183+264j,complex(x,y),complex(bow,-97),width,
+                      shade(verge,r(.86,1.04)),.08)
+            frond(162+261j,302+75j,-54-119j,shade(iris,1.18),.79)
         else:
             fan(w*.49,h+12,.51*w,.83*h,9,verge,.96,True)
             fan(w*.41,h+25,.45*w,h+23,6,laurel,.94)
@@ -357,7 +364,7 @@ def spike(kind, a, b, s, lean, light):
             scale *= 1.34 if side>0 else 1.15
             angle = r(-.19,.25)
             bell(pos, complex(scale*cos(angle),side*scale*sin(angle)),
-                 shade(cream if j in (0,3) else blush if j<2 else rose, light*r(.96,1.08)),side)
+                 shade(cream if j==3 else blush if j<2 else rose, light*r(.96,1.08)),side)
         elif kind==2:
             scale *= 1.48
             pos += scale*side*r(17,23)
@@ -371,7 +378,7 @@ def young(kind, w, h):
     # Low sprays share the leaf patches. Tall spires stay in the back rank.
     fan(w*.5,h+20,w*.49,h*.46,9,laurel,.77,True)
     if kind==0:
-        # Velvety folded leaves arranged around the next pink spire.
+        # Velvety folded leaves support the nodding bells.
         for x,y,turn in [(89,93,35),(265,166,-26),(151,40,44),(40,231,51),
                          (292,274,-31),(203,142,-60),(100,181,4)]:
             blade(167+537j,complex(x,y),complex(turn,-78),r(42,65),
@@ -388,7 +395,7 @@ def young(kind, w, h):
         fan(w*.42,h+12,w*.39,h*.85,8,laurel,.81,True)
     fan(w*.5,h+17,w*.47,h*.51,7,iris,.74,True)
     if kind==0:
-        harebells(184+518j,110+49j,1.9)
+        harebells(184+518j,124+47j,2.13)
     if kind in (1,3):
         heads = ([(77,159,61),(222,79,64),(211,244,51)] if kind==1 else
                  [(99,73,55),(232,151,47)])

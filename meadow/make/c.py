@@ -30,7 +30,7 @@ def ribbon(x,y,dx,h,w,fall,k,mown=False,bank=False):
     if mown:
         pal=('3f5b2c','769643','afbc5b')
     if bank:
-        pal=('325d39','699d4b','acc86b')
+        pal=('2f5c3a','629948','acc86b')
     dx=min(469-x,max(19-x,dx))
     def at(t,u):
         width = u*w*(1-t**1.65)
@@ -182,23 +182,24 @@ def paint(n):
     if n in (12,13):
         # Sparse sedges let the earth and old lawn show through on the waterline.
         for j in range(3):
-            x=[101,226,365][j]+r(-24,24)
+            x=[146,226,322][j]+r(-22,22)
             crown=457 if j==n-11 else r(244,376)
             for i in range(11):
-                dx=(i-5)*17+r(-20,17)
+                dx=(i-5)*19+r(-22,22)+(j-1)*38
                 h=crown-r(0,125)-abs(dx)*.58
-                ribbon(x+r(-44,44),505,dx,h*1.14,r(9,17),r(4,63),r(1,1.14),bank=True)
+                ribbon(x+r(-33,33),505,dx,h*1.14,r(9,17),r(4,63),r(1,1.14),bank=True)
         if n==12:
             plume(177,192,109,162,22,0,1.01)
         # Keep the cut lawn on its own random sequence.
         state=rng.getstate()
         if n==13:
-            plume(288,196,-137,168,21,0,.98)
+            plume(285,221,-122,159,18,0,.98)
         else:
-            plume(328,233,74,129,15,1,.97)
-        for i in range(25):
-            x=52+i*16+r(-22,22)
-            ribbon(x,505,r(-90,90),r(100,236),r(7,13),r(8,47),r(.92,1.16),bank=True)
+            plume(305,242,80,134,13,1,.97)
+        # Fine blades fan out from a tighter foot on the sloping bank.
+        for i in range(31):
+            x=144+i*6.6+r(-26,26)
+            ribbon(x,505,x-245+r(-99,99),r(171,304),r(7,13),r(8,48),r(.89,1.15),bank=True)
         rng.setstate(state)
     elif n<3:
         grass(n)
