@@ -110,8 +110,8 @@ Object.assign(LEVEL, {
   aims: 'At the Fossil Eater she shoots when its eye is open: stand before the low hoop, between the great hoops, or below the eye', warns: ['strikeWarn', 'sweepWarn', 'spitWarn', 'leapWarn', 'rollWarn'],
   aim({fly, angleTo}) {
     const b = boss, e = eyeAt();
-    if (b.act === 3 && /^roll/.test(b.mode)) { // the rim that comes towards her: its scales off
-      const x = rimsAt(b.mode === 'roll' ? rolled(1 - b.t / b.len) : 0).find(x => (p.x - x) * b.side > 0 && Math.abs(p.x - x) < 300 && !bareAt(x)); if (x === undefined) return null; const at = bonesNow().at, d = Math.sign(x - p.x);
+    if (b.act === 3 && /^roll/.test(b.mode)) { // the rim that comes towards her: a gap in its scales
+      const x = rimsAt(b.mode === 'roll' ? rolled(1 - b.t / b.len) : 0).find(x => (p.x - x) * b.side > 0 && Math.abs(p.x - x) < 300 && !bareAt(x, 18)); if (x === undefined) return null; const at = bonesNow().at, d = Math.sign(x - p.x);
       for (const up of [0.05, 0.2, 0.4]) { const a = Math.atan2(-up, d); if (fly(a, (x, y) => at.some(q => Math.hypot(x - b.cx - q[0], y - q[1]) < EATER.bone) ? 'body' : y > GROUND_Y ? 'ground' : null) === 'body') return a; } return null;
     }
     if (!eyeOpen()) return null;

@@ -3,11 +3,11 @@
 //   Its open eye looks away from its own hoop, so shoot AWAY from the head: the arrow comes out behind it and hits twice as hard as a plain shot.
 // PHASE 3, the twin canyon: the canyon hangs upside down over itself and Sella's twin runs there. The serpent is a ring through both. Everything overhead mirrors everything below,
 //   so the two arrows always meet in the middle, where the eye is, and what strikes the twin strikes her.
-//   Its red scales are what hurts when the ring rolls over the road. An arrow breaks all scales on the side of the ring it hits (Arnaud, 2026-12-28); they grow back after a while, never while it rolls.
+//   Its red scales are what hurts when the ring rolls over the road. An arrow breaks the scale it hits and its two neighbours (Arnaud, 2026-12-28: "a bit more localised"). That gap stays at its place on the ring, also while it rolls, and closes after a while, never while it rolls.
 // Lengths in px, 20 to a metre. boss.cx: middle of the arena, boss.side: on which side the head is (1 right, -1 left).
 const ARENA2 = {hoop: 208, r: 94, y: 210, eyeY: 184}, ARENA3 = {end: 365, mid: 122, ring: 80, head: 160, rim: 164}; // mid: the height at which the two canyons mirror each other. rim: where the ring goes into the road, from its middle
 const MIDDLE = [LINES[LAST] + 460, WORLD.max - 440]; // between these the middle of the arena lies: clear of the last wall and of the cliff at the end
-const SCALES = 6; // seconds until broken scales are back
+const SCALES = {back: 6, wide: 50, body: 42}; // back: seconds until a gap closes. wide: how far it reaches from its middle along the ring, one scale to each side (they stand 40 apart). body: so near to the middle of a gap Sella's middle has to be to pass through it
 const HEAD = 22; // half the size of the eye for an arrow
 let stowed = null; // the small hoops of the boss's bend, put away while the great ones stand there
 function unstow() { if (stowed) hoops = stowed; stowed = null; }
@@ -18,7 +18,7 @@ const eyeHint = () => boss.act === 2 ? 'Its eye is open: shoot into the great ho
 function startAct(n) {
   const b = boss; allOff(); shed(); if (!b.act) b.cx = clamp(Math.round(p.x), ...MIDDLE); if (n === 3 && b.act !== 3) b.cx = clamp(b.cx, ...MIDDLE);
   if (b.morph && n === 2) b.cx = clamp(clamp(b.cx, b.x - 100, b.x + 100), ...MIDDLE);
-  b.act = n; b.bare = [0, 0]; b.crack = null; b.x = b.cx; b.side = b.morph?.side ? -b.morph.side : p.x > b.cx ? -1 : 1; b.turn = 0; b.up = 0; b.first = true; waves = []; rocks = []; for (const m of mobs) if (Math.abs(m.x - b.cx) < 700) m.mode = 'flee';
+  b.act = n; b.gaps = []; b.crack = null; b.x = b.cx; b.side = b.morph?.side ? -b.morph.side : p.x > b.cx ? -1 : 1; b.turn = 0; b.up = 0; b.first = true; waves = []; rocks = []; for (const m of mobs) if (Math.abs(m.x - b.cx) < 700) m.mode = 'flee';
   stowed ||= hoops; hoops = stowed.filter(h => ![h.lo, h.hi].some(o => Math.abs(o.x - b.cx) < 520));
   if (n === 3) { const h = {i: 90, boss: true, shut: false, full: 0}; for (const [k, d] of [['lo', -1], ['hi', 1]]) h[k] = {x: b.cx + d * ARENA3.end, y: GROUND_Y - HOOP.height, how: 'ground', wave: 0, at: 0, pair: h}; h.lo.twin = h.hi; h.hi.twin = h.lo; hoops.push(h); }
   bossDoes('enter', b.morph ? TUNE.boss.morph[n - 1] : TUNE.boss.enter[n - 1]); if (!b.morph && !calm) shake = 8;
@@ -44,20 +44,21 @@ function bend(a, dt) { // a little help for the shot from below: it finds the ey
 function bonesNow() {
   const b = boss, l = bonesOf('act' + b.act, b.mode + (b.up ? 'Up' : ''), b.t, b.len), at = []; for (let i = 2; i < l.length; i += 2) at.push([l[i] * b.side, l[i + 1]]); return {head: [l[0] * b.side, l[1]], at};
 }
-// The middle of the ring now, and the scales on its left (0) and right (1) side.
+// The gaps in its scales: b.gaps, {x, y, t}: where from the middle of the ring, how high above the road, seconds left.
 const ringX = () => { const b = boss; return b.cx - b.side * ARENA3.ring * (1 - 2 * (b.mode === 'roll' ? rolled(1 - b.t / b.len) : 0)); };
-const bareAt = x => boss.bare?.[x < ringX() ? 0 : 1] > 0;
-function breakScales(a) { // true if there was something to break
-  const b = boss; if (b.act !== 3 || bareAt(a.x)) return false; const at = a.x < ringX() ? 0 : 1; b.bare ||= [0, 0]; b.bare[at] = SCALES; b.crack = {n: (b.crack?.n || 0) + 1, at, x: a.x, y: a.y};
-  burst(a.x, a.y, ['#ff5a4a', '#b3122a', '#ffb52e', '#fff'], 22, 190); hit(0.05, 3); return true;
+const bareAt = (x, up = GROUND_Y - p.y + 18) => (boss.gaps || []).some(g => Math.hypot(ringX() + g.x - x, g.y - up) < SCALES.body);
+function breakScales(a, x, y) { // x, y: the bone it hit. true if there was something to break
+  const b = boss, at = {x: x - ringX(), y: GROUND_Y - y, t: SCALES.back}; if (b.act !== 3 || (b.gaps ||= []).some(g => Math.hypot(g.x - at.x, g.y - at.y) < 24)) return false;
+  b.gaps.push(at); if (b.gaps.length > 8) b.gaps.shift(); b.crack = {n: (b.crack?.n || 0) + 1, x: a.x};
+  burst(a.x, a.y, ['#ff5a4a', '#b3122a', '#ffb52e', '#fff'], 16, 170); hit(0.05, 3); return true;
 }
 function arrowMeetsAct(a) {
   const b = boss; if (b.mode === 'fallen' || b.mode === 'enter') return false; const e = actEye(), rests = RESTS.includes(b.mode);
   const bounce = () => { if (a.ghost) a.gone = true; a.mode = 'loose'; a.fell = 0; a.vx = -Math.sign(a.vx) * 70; a.vy = -90; };
   if (rests && Math.hypot(a.x - e.x, a.y - e.y) < HEAD) { const open = eyeOpen(), power = b.act === 3 || a.great ? 1 : 0.5; bounce(); if (open) hitCore(power); else { sfx.block(); burst(a.x, a.y, ['#ffd98a', '#fff'], 6, 80); } return true; }
   if (a.great || a.age < 0.03) return false; if (Math.abs(a.x - b.cx) > 420) return false; const s = bonesNow(), x = a.x - b.cx; if (eyeOpen() && Math.hypot(x - s.head[0], a.y - s.head[1]) < 60) return false; // near the open eye nothing is in the way
-  if (!(Math.hypot(x - s.head[0], a.y - s.head[1]) < EATER.skull + 6 || s.at.some(q => Math.hypot(x - q[0], a.y - q[1]) < EATER.bone))) return false;
-  if (!breakScales(a)) { sfx.block(); burst(a.x, a.y, ['#e9ffff', '#7fe6ee', '#e8cfa0'], 6, 70); } bounce(); return true; // water and bone: it glances off and falls at her feet
+  const d = q => Math.hypot(x - q[0], a.y - q[1]), bone = s.at.reduce((n, q) => d(q) < d(n) ? q : n, [1e9, 0]), body = d(bone) < EATER.bone; if (!body && d(s.head) >= EATER.skull + 6) return false;
+  if (!body || !breakScales(a, b.cx + bone[0], bone[1])) { sfx.block(); burst(a.x, a.y, ['#e9ffff', '#7fe6ee', '#e8cfa0'], 6, 70); } bounce(); return true; // water and bone: it glances off and falls at her feet
 }
 
 /* ---------- its attacks ---------- */
@@ -77,7 +78,7 @@ const rimsAt = k => { const b = boss, c = b.cx - b.side * ARENA3.ring * (1 - 2 *
 const rolled = k => clamp(k, 0, 1);
 function stepAct(dt) {
   const T = TUNE.boss, b = boss, i = b.act - 2, k = 1 - b.t / b.len; if (b.wave && (b.wave.t -= dt) <= 0) b.wave = null;
-  if (b.bare) for (const n of [0, 1]) if (b.bare[n] > 0) b.bare[n] = Math.max(/^roll/.test(b.mode) ? 0.2 : 0, b.bare[n] - dt);
+  if (b.gaps?.length) { for (const g of b.gaps) g.t = Math.max(/^roll/.test(b.mode) ? 0.2 : 0, g.t - dt); b.gaps = b.gaps.filter(g => g.t > 0); }
   // She, the waves and the stones go through the hoops
   if (b.mode !== 'enter' || k > 0.75) { const d = Math.sign(p.vx), lim = b.cx + d * half(); if (d && (p.x - lim) * d >= -3 && (p.x - lim) * d < 24) { p.x = b.cx - d * (half() - 5); splash(p.y - 20); p.safe = Math.max(p.safe, 0.25); } }
   for (const w of waves) if (w.laps && leavesBy(w.x, w.d * T.waveSpeed, dt)) { w.laps--; w.x = w.from = b.cx - w.d * ARENA2.hoop; splash(296); }
@@ -89,7 +90,7 @@ function stepAct(dt) {
   else if (b.mode === 'idle') {
     if ((b.flinch = Math.max(0, b.flinch - dt)) > 0 && (b.stall += dt) < 0.4) b.t = Math.max(b.t, 0.2);
     if (b.t <= 0) { b.stall = 0; const n = b.turn++ % 4; b.aim = reach2(p.x); b.struck = 0; // attack, open, changes sides, open
-      if (n % 2) { opens(); if (b.first) { b.first = false; b.t = b.len += 1.2; say(b.cx, b.act === 2 ? 95 : 60, b.act === 2 ? `Shoot into the hoop on the ${b.side > 0 ? 'left' : 'right'}!` : 'Shoot up at the eye, with your twin!', '#ffd766'); { const o = bits.at(-1); if (o) Object.assign(o, {life: 3.2, vy: -5}); } } } else if (n === 2) { if (b.act === 3) { bossDoes('rollWarn', T.rollWarn); if (!b.told) { b.told = true; say(b.cx, 60, 'Shoot the red scales off!', '#ffd766'); const o = bits.at(-1); if (o) Object.assign(o, {life: 3.2, vy: -5}); } } else if (Math.random() < 0.7) bossDoes('leapWarn', T.leapWarn); else { b.side *= -1; bossDoes('swap', T.swap); } } // the picture wants the new side from the start
+      if (n % 2) { opens(); if (b.first) { b.first = false; b.t = b.len += 1.2; say(b.cx, b.act === 2 ? 95 : 60, b.act === 2 ? `Shoot into the hoop on the ${b.side > 0 ? 'left' : 'right'}!` : 'Shoot up at the eye, with your twin!', '#ffd766'); { const o = bits.at(-1); if (o) Object.assign(o, {life: 3.2, vy: -5}); } } } else if (n === 2) { if (b.act === 3) { bossDoes('rollWarn', T.rollWarn); if (!b.told) { b.told = true; say(b.cx, 60, 'Shoot a gap in the red scales!', '#ffd766'); const o = bits.at(-1); if (o) Object.assign(o, {life: 3.2, vy: -5}); } } else if (Math.random() < 0.7) bossDoes('leapWarn', T.leapWarn); else { b.side *= -1; bossDoes('swap', T.swap); } } // the picture wants the new side from the start
       else { const list = ['strike', 'sweep', 'spit'].filter(o => o !== b.last), kind = b.last = pick(list); b.up = b.act === 3 && kind === 'strike' && Math.random() < 0.5 ? 1 : 0; bossDoes(kind + 'Warn', T[kind + 'Warn']); } } }
   else if (b.mode === 'strikeWarn') { if (b.t > 0.28) b.aim = reach2(p.x); if (b.t <= 0) { strikes('strike'); sfx.slash(); } }
   else if (b.mode === 'strike') { if (b.t < T.strike * 0.6) bite(); if (b.t <= 0) { b.slammed = 0.3; if (!calm) shake = 6; burst(b.aim, b.up ? twinY(306) : 306, ['#d99a62', '#fff'], 16, 150); if (b.parried) { b.turn = b.turn | 1; b.turn++; opens(); } else bossDoes('back', T.back[i + 1]); } }
@@ -104,7 +105,7 @@ function stepAct(dt) {
     if (b.t <= 0) { b.side *= -1; next(); } }
   else if (b.mode === 'swap') { if (b.t <= 0) next(); }
   else if (b.mode === 'rollWarn') { if (b.t <= 0) bossDoes('roll', T.roll); }
-  else if (b.mode === 'roll') { // the ring rolls over the road: break the scales of the rim that comes, roll through it, or stand where it doesn't come
+  else if (b.mode === 'roll') { // the ring rolls over the road: shoot a gap in the rim that comes, roll through it, or stand where it doesn't come
     for (const x of rimsAt(rolled(k))) { if (Math.random() < 0.4) burst(x, 308, ['#ffb52e', '#d99a62', '#8a4a5a'], 2, 120); if (k > 0.06 && k < 0.94 && !bareAt(x) && Math.abs(p.x - x) < 15 && p.y > GROUND_Y - 70 && p.dodge <= 0) hurtPlayer(x); }
     if (b.t <= 0) { b.side *= -1; b.slammed = 0.3; next(); } }
 }
