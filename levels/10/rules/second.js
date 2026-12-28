@@ -3,7 +3,8 @@
 //   plane   The Paper Plane: folds itself into a plane, flies a loop and dives at the red spot. Step aside: its nose sticks in the road. Round 2: first a low pass along the road, jump.
 //   page    The Falling Page: it tears a page as high as a house out of the hall and lets it fall on the road. Only its open window is safe. It comes down with the page and lies there. Round 2: two pages, one after the other.
 //   puppet  The Puppet: it hangs on two silk ribbons and swings across the road, low in the middle (red). Shoot both ribbons through (the rule of this floor: arrows cut silk), and it drops. Round 2: faster.
-//   tower   The Book Tower: it sits on a stack of giant books and beats more books down (red spots). Every arrow knocks one book out from under it. With the last one it tumbles down. Round 2: the stack hops at you first.
+//   tower   The Book Tower: it sits on a stack of giant books and beats more books down (red spots). Every arrow knocks one book out from under it. With the last one it tumbles down. Round 2: one book more, and the stack hops at you once first.
+// Every strike is one single hit, and the next one has its own warning: nothing runs along the road after it (Arnaud, 2026-12-28: "wave when grifin impale is super haard to dodge").
 // The view reads: boss.mode ('s-...'), boss.t (seconds left), boss.long (how long this mode lasts), boss.round (0, 1, ...), boss.x, boss.y (its feet), boss.face, and what each fight says below. secondZones(): the red places on the road.
 const SECOND = {kind: globalThis.SECOND_KIND || 'plane', down: 3.4, books: 4, reach: 26};
 const inSecond = (b = boss) => b.phase === 2 && b.mode !== 'turnHall' && b.mode !== 'roam' && b.mode !== 'fallen';
@@ -61,15 +62,15 @@ const PLAYS = {
     zones() { const b = boss; return ['s-hang', 's-swing'].includes(b.mode) ? [{x: b.mid, w: 146, k: b.mode === 's-swing' ? 1 : k2(), dir: -b.side}] : []; },
   },
   tower: { // b.books: how many are still under it, b.gone2: [{x, y, d, t}] the ones knocked out, b.drops: [{x, t, long}] books on their way down
-    begin() { const b = boss; b.books = 0; b.goal = SECOND.books + (b.round ? 1 : 0); b.gone2 = []; b.drops = []; b.jolt = 0; b.hops = b.round ? 3 : 0; b.beats = 0; b.x = floor2(b.x); go2('stack', 1.5); }, 
+    begin() { const b = boss; b.books = 0; b.goal = SECOND.books + (b.round ? 1 : 0); b.gone2 = []; b.drops = []; b.jolt = 0; b.hops = b.round ? 1 : 0; b.beats = 0; b.x = floor2(b.x); go2('stack', 1.5); }, 
     high: 32,
     step(dt) {
       const b = boss, k = k2(), done = b.t <= 0; b.jolt = Math.max(0, b.jolt - dt); for (const g of b.gone2) { g.t += dt; g.x += g.d * 330 * Math.max(0, 1 - g.t * 1.6) * dt; } b.gone2 = b.gone2.filter(g => g.t < 1.6);
       for (const d of b.drops) if ((d.t -= dt) <= 0 && !d.done) { d.done = true; strike2(d.x, 24, 60); burst(d.x, GROUND_Y - 8, ['#fff2dd', '#a02b48'], 12, 130); if (!calm) shake = 3; } b.drops = b.drops.filter(d => d.t > -1);
       const seat = b.books * this.high; if (!['s-hop', 's-topple'].includes(b.mode)) b.y = toward(b.y, GROUND_Y - seat, 260 * dt);
-      if (b.mode === 's-stack') { b.books = Math.min(b.goal, Math.floor(k * (b.goal + 0.99))); if (done) { b.books = b.goal; go2(b.hops ? 'hopWarn' : 'beatWarn', 0.8); } }
-      else if (b.mode === 's-hopWarn') { b.face = Math.sign(p.x - b.x) || b.face; if (done) { b.end = floor2(b.x + clamp(p.x - b.x, -150, 150)); go2('hop', 0.5); } else b.end = floor2(b.x + clamp(p.x - b.x, -150, 150)); }
-      else if (b.mode === 's-hop') { b.x = b.start.x + (b.end - b.start.x) * ease2(k); b.lift = Math.sin(k * Math.PI) * 46; b.y = GROUND_Y - seat - b.lift; if (done) { b.lift = 0; strike2(b.x, 52, 60); thud2(b.x); if (--b.hops > 0) go2('hopWarn', 0.75); else go2('beatWarn', 0.8); } }
+      if (b.mode === 's-stack') { b.books = Math.min(b.goal, Math.floor(k * (b.goal + 0.99))); if (done) { b.books = b.goal; go2(b.hops ? 'hopWarn' : 'beatWarn', b.hops ? 1.2 : 0.8); } }
+      else if (b.mode === 's-hopWarn') { b.face = Math.sign(p.x - b.x) || b.face; if (b.t > 0.45 || b.end == null) b.end = floor2(b.x + clamp(p.x - b.x, -150, 150)); /* the red spot stands still before it comes */ if (done) go2('hop', 0.5); }
+      else if (b.mode === 's-hop') { b.x = b.start.x + (b.end - b.start.x) * ease2(k); b.lift = Math.sin(k * Math.PI) * 46; b.y = GROUND_Y - seat - b.lift; if (done) { b.lift = 0; strike2(b.x, 52, 60); thud2(b.x); b.hops = 0; go2('beatWarn', 1.4); } }
       else if (b.mode === 's-beatWarn') { b.face = Math.sign(p.x - b.x) || b.face; if (done) { b.beats++; const n = b.round ? 4 : 3; for (let i = 0; i < n; i++) b.drops.push({x: clamp(p.x + (i ? (i % 2 ? 1 : -1) * (i > 2 ? 200 : 100) : 0), LEFT + 20, WORLD.max - 20), t: 1.05 + i * 0.16, long: 1.05 + i * 0.16}); go2('sit', 2.3); } }
       else if (b.mode === 's-sit') { if (done) go2('beatWarn', 0.8); }
       else if (b.mode === 's-topple') { const d = b.face; b.x = b.start.x + d * 40 * k; b.y = b.start.y + (GROUND_Y - b.start.y) * k * k; if (done) { b.y = GROUND_Y; falls2(); } }
