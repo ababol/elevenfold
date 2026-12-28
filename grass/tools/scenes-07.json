@@ -1,0 +1,16 @@
+{
+  "run": {"id": "camp", "x": 580, "wait": 2.3, "film": 8, "keys": [[0.2, "KeyD", 3.1], [2.0, "KeyW", 0], [3.9, "KeyA", 1.7], [4.6, "Space", 0], [5.9, "KeyD", 2.1], [7.0, "Space", 0]]},
+  "walk": {"id": "camp", "x": 690, "wait": 5, "film": 8, "pace": 0.275, "empty": 1, "keys": [[0, "KeyD", 12]]},
+  "fight": {"id": "day2", "x": 760, "wait": 2.3, "film": 8, "mobs": [["hopper", 960], ["lizard", 1010], ["crab", 1060], ["hook", 1120], ["coil", 1190]], "keys": [[1.2, "ArrowRight", 0.2], [1.9, "ArrowRight", 0.2], [2.6, "KeyA", 0.7], [3.5, "ArrowRight", 0.2], [4.2, "ArrowRight", 0.2], [4.8, "KeyD", 0.6], [5.0, "Space", 0], [6.0, "ArrowRight", 0.2], [6.8, "ArrowRight", 0.2]]},
+  "night": {"jump": {"day": 5, "town": 3, "rifts": 1}, "x": 3080, "wait": 2.6, "film": 8, "clock": {"part": "night", "t": 30, "light": 2}, "keys": [[0.3, "KeyD", 5]]},
+  "dusk": {"id": "camp", "x": 760, "wait": 1.8, "clock": {"part": "dusk", "t": 8, "light": 0.7}, "keys": [[0, "KeyD", 1.2]]},
+  "town": {"id": "day4", "x": 1600, "wait": 2, "keys": []},
+  "second": {"id": "camp", "x": 1360, "wait": 1.8, "empty": 1, "keys": [[0.2, "KeyD", 1.2]]},
+  "third": {"jump": {"day": 5, "town": 3, "rifts": 1}, "x": 3300, "wait": 2, "empty": 1, "keys": [[0.2, "KeyD", 1.2]]},
+  "nightfield": {"id": "camp", "x": 820, "wait": 1.8, "clock": {"part": "night", "t": 30, "light": 2}, "keys": [[0, "KeyD", 1]]},
+  "camp": {"id": "camp", "wait": 2},
+  "calm": {"id": "camp", "x": 840, "wait": 1.5},
+  "portal": {"id": "rift1", "wait": 1.5},
+  "boss": {"jump": {"day": 8, "town": 5, "rifts": 2}, "x": 4900, "wait": 2},
+  "title": {"id": "title", "wait": 1}
+}
