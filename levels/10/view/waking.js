@@ -15,7 +15,7 @@ export function binding(f, solids) {
   const lid = eyelids(f, solids);
   const skull = J.head.quaternion.clone(), angle = J.head.rotation.clone(), pin = J.head.position.clone();
   const head = skull.clone(), to = skull.clone(), hinge = pin.clone();
-  let active = false, impact, up, rise, cry, snap, brace, fan, time, breath, height, first, second, third, since, jolt, flick, peek, stir, lift;
+  let active = false, impact, up, rise, cry, snap, brace, fan, time, breath, height, first, second, third, since, jolt, flick, peek, stir, lift, dip;
   const pose = {settle, fold};
   function settle(body, chest, legs) {
     const low = 1 - rise;
@@ -34,27 +34,30 @@ export function binding(f, solids) {
     const yaw = J.neck1.rotation.y, turn = J.neck2.rotation.y;
     const jaw = J.jaw.rotation.x;
     head.copy(J.head.quaternion);
-    J.neck1.position.y -= 0.22 * (1 - peek);
-    J.neck1.rotation.set(1.05 - 0.53*peek - 0.4*stir, 0.94*(1-peek), 0, 'YXZ');
+    // Hold the slit above the beam, then drop the chin into the last knock.
+    const watch = peek * (1 - rise);
+    J.neck1.position.y += 0.29*watch - 0.22*(1-peek);
+    J.neck1.position.z += 0.15*watch;
+    J.neck1.rotation.set(1.05 - 0.86*peek - 0.16*stir, 0.94*(1-peek), 0, 'YXZ');
     J.neck2.rotation.set(0.25 - 0.18*peek, 0.66*(1-peek), 0);
     const clack = impact*pulse(third, 0.39, 0.57, 0.65);
-    skull.setFromEuler(angle.set(0.18 + 0.16*peek - 0.31*stir - 0.14*clack,
-      2.36 - 2.18*peek, 0.18 - 0.38*peek, 'YXZ'));
+    skull.setFromEuler(angle.set(0.18 - 0.75*dip + 0.16*peek - 0.31*stir - 0.14*clack - 0.17*snap,
+      2.36 - 2.06*peek, 0.18 - 0.27*peek, 'YXZ'));
     J.head.quaternion.copy(J.neck1.quaternion).multiply(J.neck2.quaternion).invert().multiply(skull);
     J.neck1.rotation.x = mix(J.neck1.rotation.x + 0.18*brace, neck, rise) - 0.28*fan;
     J.neck1.rotation.y = mix(J.neck1.rotation.y, yaw, rise);
     J.neck2.rotation.x = mix(J.neck2.rotation.x, nape, rise) - 0.08*fan;
     J.neck2.rotation.y = mix(J.neck2.rotation.y, turn, rise);
-    J.head.quaternion.slerp(head, ramp(up, 0.24, 0.69));
+    J.head.quaternion.slerp(head, ramp(up, 0.4, 0.72));
     J.head.rotation.x += -0.18*fan - 0.16*cry + 0.032*cry*sin(28*up);
     J.jaw.rotation.x = mix(0.67*clack, jaw, rise) + cry*(0.78 + 0.055*sin(28*up));
     for (const w of wings) {
       const near = w.s > 0;
       const delay = near ? 0 : 0.045, t = up - delay;
-      const spread = ramp(t, 0.19, 0.51) * ramp(t, 1.93, 1.03);
-      const open = ramp(t, 0.19, 0.56);
+      const spread = ramp(t, 0.39, 0.61) * ramp(t, 1.93, 1.03);
+      const open = ramp(t, 0.39, 0.64);
       const settle = ramp(t, 1.11, 2.02);
-      const sweep = 0.16*pulse(t, 0.32, 0.54, 0.89);
+      const sweep = 0.16*pulse(t, 0.45, 0.61, 0.89);
       w.crest.rotation.x += 0.38*cry - 0.45*brace;
       w.crest.rotation.y += w.s*0.24*cry;
       hinge.copy(w.a.position);
@@ -65,9 +68,10 @@ export function binding(f, solids) {
       if (near) {
         // Pin this outer vane to the Eye even while the elbow swats.
         pin.set(0.03452, -0.4005, 0.10092).multiplyScalar(0.88).applyQuaternion(w.a.quaternion);
-        w.a.position.set(2.264, 0.672, 1.496).sub(pin);
+        // The ribs yield under the tap, but the lit crease stays put.
+        w.a.position.set(2.264, 0.672 + dip, 1.496).sub(pin);
       } else {
-        w.a.position.set(-1.12, 0.597, 1.033);
+        w.a.position.set(-1.12, 0.597 + dip, 1.033);
       }
       w.a.position.lerp(hinge, open);
       const arm = near ? 0.42 : -0.53, elbow = near ? 0.32 : -0.78;
@@ -83,8 +87,15 @@ export function binding(f, solids) {
         const q = w.quills[i], lag = i < 7 ? 11 - i : i - 7;
         const t = since - 0.018*lag - (near ? 0 : 0.1);
         const ripple = impact*pulse(t, 0, 0.09, 0.49) * (0.44 + 0.21*sin(24*t));
-        const row = up - delay - 0.021*lag;
-        const show = ramp(row, 0.24, 0.52) * ramp(row, 2.12, 1.17);
+        // Lift the edges across the skyline, from the short vanes beside
+        // the light to the long tips above the tail. Each rebounds once.
+        const beat = first - (near ? 0 : 0.045) - 0.008*lag;
+        const jump = pulse(beat, 0, 0.046, 0.28) + 0.38*pulse(beat, 0.185, 0.25, 0.37);
+        const fanOut = i < 7 ? 0.88 - 0.117*i : 0.78;
+        q.rotation.y -= w.s * impact * jump * (near ? fanOut : 0.45);
+        q.rotation.x -= 0.36*impact*jump;
+        const row = up - delay - 0.016*lag;
+        const show = ramp(row, 0.41, 0.6) * ramp(row, 2.12, 1.17);
         q.rotation.x += (1-open)*(0.075*griffinBreath(time - lag*0.072) + (near ? 1 : 0.4)*ripple);
         q.rotation.x = mix(q.rotation.x, 0.1*sin(10*row), show);
         q.rotation.y = mix(q.rotation.y, w.s*(i < 7 ? -0.07*i : -0.38 + 0.08*(i-7)), show);
@@ -100,6 +111,9 @@ export function binding(f, solids) {
     J.tail3.rotation.y = mix(-0.55, J.tail3.rotation.y, uncurl);
     J.tail4.rotation.x = mix(-0.94 + 0.09*breath + 0.42*impact*pulse(second, 0.18, 0.41, 0.87), J.tail4.rotation.x, uncurl);
     J.tail4.rotation.y = mix(-0.62, J.tail4.rotation.y, uncurl);
+    J.tail1.rotation.x += 0.22*impact*pulse(first, 0.03, 0.105, 0.3) + 0.4*impact*pulse(first, 0.145, 0.22, 0.47);
+    J.tail2.rotation.y += 0.66*impact*pulse(first, 0.17, 0.265, 0.51);
+    J.tail4.rotation.x += 0.92*impact*pulse(first, 0.21, 0.31, 0.56);
   }
   // Let one short secondary go. It rolls onto its edge and slips
   // onto the floor. Return it to the hidden row on the far wing.
@@ -122,10 +136,18 @@ export function binding(f, solids) {
     page.quaternion.slerp(turn.multiply(skull.setFromEuler(angle)), k);
     page.scale.set(1 + 0.54*k, 1, 1 + 0.17*k).multiplyScalar(1 - 0.999*ramp(t, 1.13, 1.44)*ramp(t, 1.53, 1.49));
   }
+  // Borrow the beak's sprite, keeping the violet close to the eye.
+  f.eyeGlow = glow => {
+    glow.visible = true;
+    glow.position.set(0.74, 0.09, 0.61).applyMatrix4(J.head.matrixWorld);
+    glow.position.z += 0.29;
+    glow.material.color.setRGB(0.135, 0.008, 1.03);
+    glow.scale.set(f.eye, f.eye*(0.39 + 0.39*snap), 1);
+  };
   f.releasePose = () => {
     if (!active) return;
     active = false; leaf(0); f.eye = 0;
-    page.position.copy(home); page.scale.setScalar(1); lid(1, 1);
+    page.position.copy(home); page.scale.setScalar(1); lid(0, 1, 0, 0);
   };
   return (b, now) => {
     active = true;
@@ -133,32 +155,35 @@ export function binding(f, solids) {
     up = w.up;
     // Freeze the last breath. Shoulders lead, followed by wrists and tips.
     time = now - Math.max(0, up);
-    brace = pulse(up, 0, 0.085, 0.29);
-    snap = ramp(up, 0.18, 0.245);
-    rise = ramp(up, 0.19, 0.69);
-    fan = pulse(up, 0.26, 0.68, 1.23);
-    cry = ramp(up, 0.27, 0.51) * ramp(up, 1.72, 1.11);
+    brace = ramp(up, 0, 0.075) * ramp(up, 0.29, 0.18);
+    snap = ramp(up, 0.18, 0.225);
+    rise = ramp(up, 0.39, 0.72);
+    fan = pulse(up, 0.4, 0.72, 1.23);
+    cry = ramp(up, 0.4, 0.6) * ramp(up, 1.72, 1.11);
     breath = griffinBreath(time);
     // When the wall falls, lit recedes. Let the body curl up again
     // without knocking backwards or sucking the page back into the air.
     const broken = w.asleep && orb.on !== 'boss';
     const dark = broken && orb.mode === 'dark' ? orb.t : 0;
     impact = broken ? (orb.mode === 'dark' ? ramp(dark, 0.25, 0) : 0) : 1;
-    since = w.since; jolt = w.jolt * impact;
+    since = w.since; jolt = w.jolt * impact * (w.asleep ? 1 : 0.25);
     first = (w.lit - EYE.knocks[0])*EYE.wake;
     second = (w.lit - EYE.knocks[1])*EYE.wake;
     third = (w.lit - EYE.knocks[2])*EYE.wake;
-    lift = 0.25*impact*pulse(first, 0.07, 0.27, 0.59) + 0.057*ramp(first, 0, 0.2) + 0.092*ramp(second, 0, 0.2);
+    dip = 0.16*impact*pulse(first, 0.025, 0.11, 0.43);
+    lift = 0.32*impact*pulse(first, 0.02, 0.115, 0.43) + 0.057*ramp(first, 0, 0.2) + 0.092*ramp(second, 0, 0.2);
     flick = impact*pulse(second, 0.04, 0.22, 0.78);
     peek = ramp(third, 0.045, 0.48);
     stir = impact*pulse(third, 0.07, 0.34, 0.92);
-    height = griffinHeight(time) + griffinStir(w.lit) - 0.17*brace;
+    height = griffinHeight(time) + griffinStir(w.lit) - 0.17*brace - dip;
     page.position.copy(home); page.scale.setScalar(1);
     f.motion.reset(idle, pose);
-    const light = 2.8*pulse(up, 0.18, 0.26, 0.81);
-    lid(mix(0.52*ramp(third, 0.24, 0.43)*(1-brace), 1, snap) + light, snap + light);
+    const slit = ramp(third, 0.24, 0.39)*(1-brace)*(1-snap);
+    const stare = snap*ramp(up, 1.93, 1.43);
+    const flash = pulse(up, 0.18, 0.24, 0.63);
+    lid(slit, snap, stare, flash);
     const release = second + dark * EYE.wake * 0.25 - 0.11;
-    f.eye = 0.32*peek*(1-brace)*(1-snap) + 0.94*cry + 1.9*pulse(up, 0.18, 0.265, 0.72);
+    f.eye = 1.28*slit + 1.41*stare + 1.16*flash;
     if (!broken || release > 0 && dark > 0) shed(release + dark);
     else leaf(0);
   };
@@ -210,21 +235,31 @@ function eyelids(f, solids) {
     const {position: p, color: c, _kj: k} = g.attributes;
     for (let i = 0; i < p.count; i++) {
       if (k.getY(i) !== head || k.getX(i) !== 13 || c.getZ(i) < 0.8) continue;
-      rows.push({p, c, i, y: p.getY(i), mid: f.joints[head].world[1] + 0.06,
-        r: c.getX(i), g: c.getY(i), b: c.getZ(i), side: p.getX(i) > 0});
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), side = Math.sign(x);
+      const pivot = f.joints[head].world;
+      rows.push({p, c, i, x, y, z, side, mid: pivot[1] + 0.07,
+        dx: x - side*0.61, dz: z - pivot[2] - 0.55,
+        r: c.getX(i), g: c.getY(i), b: c.getZ(i)});
     }
   }
   const tint = uploads(rows, 'c'), shape = uploads(rows, 'p');
-  let last = 1, far = 1;
-  return (left, right) => {
-    if (left === last && right === far) return;
+  let lastSlit = 0, lastOpen = 1, lastStare = 0, lastFlash = 0;
+  return (slit, open, stare, flash) => {
+    if (slit === lastSlit && open === lastOpen && stare === lastStare && flash === lastFlash) return;
     for (const v of rows) {
-      const a = v.side ? left : right;
-      if (a === (v.side ? last : far)) continue;
-      v.p.setY(v.i, a === 1 ? v.y : mix(v.mid, v.y, Math.max(0.055, Math.min(1, a))));
-      v.c.setXYZ(v.i, v.r * a, v.g * a, v.b * a);
+      const crack = v.side > 0 ? slit : 0;
+      const wide = crack + stare + 0.32*flash;
+      const h = 0.055 + 0.945*open + 1.14*crack + 1.75*stare + 0.86*flash;
+      const a = open + 1.6*crack + 0.78*stare + 1.1*flash;
+      v.p.setXYZ(v.i, v.x + (0.95*v.dx + v.side*0.165)*wide,
+        h === 1 ? v.y : mix(v.mid, v.y, h), v.z + (1.04*v.dz + 0.078)*wide);
+      // Preserve a dark violet rim around the brilliant centre.
+      const rim = ramp(Math.abs(v.dz), 0.08, 0.195);
+      const ink = Math.min(1, wide);
+      v.c.setXYZ(v.i, v.r*a*(1 - (0.59 + 0.39*rim)*ink),
+        v.g*a*(1 - 0.91*ink), v.b*a*(1 - 0.98*rim*ink));
     }
     shape(); tint();
-    last = left; far = right;
+    lastSlit = slit; lastOpen = open; lastStare = stare; lastFlash = flash;
   };
 }

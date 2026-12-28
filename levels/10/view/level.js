@@ -72,14 +72,7 @@ export function createLevel(o) {
     shown.lod(Math.min(1, quality3.coarse)); shown.root.position.set(X(b.x) + (b.onTop > T0.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), shown.deep); poseGriffin(shown, b, now, dt); shown.rig.position.z -= stage3.behind * 6; if (shown === paper) thin(b, now); behindRoad(shown.behind.value);
     shown.flash.w = 0.16 * clamp01(b.flash / 0.35); shown.hurt.value += (bossHurt() - shown.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
     const glow = shown.glow;
-    if (shown.eye) {
-      glow.visible = true;
-      glow.position.set(0.65, 0.075, 0.56).applyMatrix4(shown.J.head.matrixWorld);
-      glow.position.z += 0.25;
-      glow.material.color.setRGB(0.64, 0.29, 1.6);
-      glow.scale.setScalar(shown.eye);
-      return;
-    }
+    if (shown.eye) return shown.eyeGlow(glow);
     glow.material.color.setHex(0xffb040);
     glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
   }
