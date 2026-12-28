@@ -28,6 +28,35 @@ const CANAL = {deep: ['#2b5a78', '#4a4a66', '#0c1f36'], sky: ['#93bed1', '#c9a59
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, still, shared, crowd, halo, beamMat, LIGHTEN, seen, behindRoad, quality3, sun, sky, sky3, mixed} = o;
+  // Compress just the shoulder of the daylight exposure. Preserve the solar
+  // core, identified by its incoming radiance before bloom and tone mapping.
+  const last = screen.last;
+  last.uniforms.woodDay = W.daylight;
+  last.fragmentShader = 'uniform float woodDay;\n' + last.fragmentShader
+    .replace('c+=texture2D(b1,v)', 'float solar=step(.63,v.y)*smoothstep(2.,3.4,min(c.r,min(c.g,c.b)));c+=texture2D(b1,v)')
+    .replace('vec2 q=v-.5;c*=', `
+      // Let warm window light stand out against the cool open shade.
+      float pane=smoothstep(.35,.8,c.r)*smoothstep(.10,.31,c.r-c.b);
+      // Cool bounce in dark wood preserves black joints. The separate
+      // sunlit range stops below the shoulder on cloth and pale stone.
+      float bounce=1.-smoothstep(.007,.113,l);
+      float direct=smoothstep(.10,.33,l)*(1.-smoothstep(.48,.78,l));
+      c*=1.-woodDay*pane*vec3(0.,.02,.08);
+      c=mix(c,vec3(l),.13*woodDay*(1.-solar));
+      float peak=max(c.r,max(c.g,c.b));
+      float shoulder=max(0.,peak-.76);
+      c*=1.-woodDay*(1.-solar)*shoulder*shoulder/((.15+shoulder)*max(.76,peak));
+      vec2 q=(v-.5)*(1.-woodDay*solar);c*=`);
+  if (W.goldLight) {
+    // The basic phone path has no material marks. Ease only strong yellow
+    // highlights after dark, using the existing colour before the vignette.
+    last.uniforms.goldLight = W.goldLight;
+    last.fragmentShader = 'uniform float goldLight;\n' + last.fragmentShader.replace('float peak=max(c.r,max(c.g,c.b));', `
+      float gold=goldLight*smoothstep(.19,.58,c.g)*smoothstep(.06,.26,c.g-c.b);
+      c*=1.-gold*vec3(.21,.32,.11);
+      float peak=max(c.r,max(c.g,c.b));`);
+  }
+  const hue = new T.Color(), settingSun = new T.Vector3(3.65,1.62,.24);
   let hydra = null, phases = null, vane = null;
   W.mirror = (r, c) => W.canal.mesh.visible && W.canal.mirror(r, scene, c);
   // Portals: an old bellows wheel by Astra, and a curtain of light across the road.
@@ -55,7 +84,10 @@ export function createLevel(o) {
     glow(add) { if (awake()) for (const h of boss.heads) if (boss.breathing && !h.cut) add(h.x, 1, 0.5, '#5fc8ff', 0.7); },
     lit(one) { hydra?.lit(one); for (const f of phases?.slabs3 || []) one(f, 0, 2); for (const f of vents) one(f, 0.1, 1); },
     // The vane of the hall turns in the wind.
-    dressed(slot, level) { if (slot.kind !== 'hall') return; vane = null; const part = M['vane-' + level]; if (!part) return; vane = model('vane-' + level); vane.position.set(...part.pivot); slot.model.add(vane); },
+    dressed(slot, level) {
+      if (slot.kind !== 'hall') return;
+      vane = null; const part = M['vane-' + level]; if (!part) return; vane = model('vane-' + level); vane.position.set(...part.pivot); slot.model.add(vane);
+    },
     rifts(open) { rifts3(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); f.J.swirl.quaternion.setFromAxisAngle(f.axis, still ? 0 : now * 1.6); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
     things(dt, now) {
       const list = l => l.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; wind3.update(drafts, focus.x, dt, clamp01(clock.light - 1)); dangers3(dangers());
@@ -65,10 +97,34 @@ export function createLevel(o) {
     },
     // Up out of the nest: a last look over the wood from above.
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
+    hour(n) {
+      const u = sky3.u;
+      const day = u.daySun.value.z * (1 - smooth(.03, 1, clock.light));
+      if (!day) return;
+      // Use the same continuous sunset weight as the disc. Keep the low
+      // light warm against the cool shadow side of each tree.
+      const west = u.daySunGlow.value.w / .72 * day;
+      n.power *= 1 - .21*west;
+      // Keep direct sunlight on silhouettes, with the shade set by the sky.
+      n.strength *= 1 - .025*west;
+      n.exposure *= 1;
+      n.fog.lerp(hue.set('#7590ab'), .65*west).lerp(hue.set('#de8695'), .82*west);
+      n.sun.lerp(hue.set('#ff994f'), west);
+      n.hemi[0].lerp(hue.set('#ffb38f'), .42*west);
+      u.mid.value.lerp(hue.set('#d3849b'), .87*west);
+      u.low.value.lerp(hue.set('#ffaf7a'), west);
+      u.cloud.value.lerp(hue.set('#ffad8b'), west);
+      // Gold first, then ember as the disc approaches the gallery.
+      u.daySunColor.value.lerp(settingSun, west);
+      u.daySunGlow.value.x *= 1 - .49*west;
+      u.daySunGlow.value.y *= 1 - .34*west;
+    },
     sky(n, L) {
       const fog = i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], thick[k]), OPEN[i]), shut = phases?.shut || 0; scene.fog.near = fog(0); scene.fog.far = fog(1); if (shut) { const {full} = phases; sun.intensity *= 1 - 0.42 * shut * (1 - full * 0.35); sky.intensity *= 1 - 0.3 * shut * (1 - full * 0.3); } // the trunks close over the road
+      scene.environmentIntensity *= 1 - .365*sky3.u.daySunGlow.value.w/.72*sky3.u.daySun.value.z*(1-smooth(.03, 1, clock.light));
       const H = W.hall; H.haze.value.copy(n.fog); H.top.value.copy(sky3.u.mid.value); H.sun.value.copy(n.light); H.sunCol.value.copy(n.sun).multiplyScalar(0.4 + 0.12 * n.strength); H.follow(camera, clamp01((focus.x - LAND.from) / (LAND.to - LAND.from)));
-      W.air(focus.x, n.light, ((n.shaft ?? 1) + 3 * (n.red || 0)) * clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
+      W.air(focus.x, n.light, ((n.shaft ?? 1) + 3 * (n.red || 0)) * clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog, clock.light, n.red || 0,
+        (clock.part === 'day' ? clock.t : clock.part === 'dusk' ? TUNE.day + clock.t : TUNE.day + TUNE.dusk)); for (const k in CANAL) mixed(W.canal.uniforms[k].value, CANAL[k], L);
     },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.wet(dt, focus.x); },

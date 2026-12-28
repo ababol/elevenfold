@@ -1,3 +1,4 @@
+import * as AREAS from '../areas.js';
 export const light = '#fff2be';
 export const clips = {off:{time:4,loop:true},wake:{time:1.2},idle:{time:5,loop:true},
   open:{time:.8},hold:{time:4,loop:true},travel:{time:.6}};
@@ -39,10 +40,12 @@ export function pose(J,c,t,o){
     J[lamps[i]].scale.setScalar(.001+.999*lit);
   }
 }
-export function makeLight(T){
+export function makeLight(T, shared){
+  const canal = shared?.uCanal;
   const group=new T.Group();
   const picture={value:null};
   const uniforms={picture,left:{value:0},right:{value:0},ready:{value:0},wide:{value:0},beat:{value:0},drift:{value:0},phase:{value:0}};
+  if(canal) Object.assign(uniforms,{uCanal:canal,uFine:shared.uFine});
   function surface(geo,fragmentShader,stationary=false){
     const material=new T.ShaderMaterial({
       uniforms,transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false,
@@ -73,13 +76,18 @@ export function makeLight(T){
         }`,
       fragmentShader:`varying vec2 v;
         uniform float ready,wide,beat,drift,phase;
-        uniform sampler2D picture;
+        uniform sampler2D picture;${stationary && canal ? 'uniform bool uCanal;uniform float uFine;' : ''}
         // A null sampler is backed by the renderer's single blank texel.
         bool hasView(){return textureSize(picture,0).x>1;}
         void main(){
           ${fragmentShader}
           #include <colorspace_fragment>
         }`
+    });
+    // Keep normal colour blending. A fully visible vista writes the gate's -1 alpha mark.
+    if (stationary && canal) Object.assign(material, {
+      blending:T.CustomBlending, blendSrc:T.SrcAlphaFactor, blendDst:T.OneMinusSrcAlphaFactor,
+      blendEquationAlpha:T.ReverseSubtractEquation, blendSrcAlpha:T.OneFactor, blendDstAlpha:T.OneMinusSrcAlphaFactor
     });
     material.forceSinglePass=true;
     const mesh=new T.Mesh(geo,material);
@@ -125,7 +133,7 @@ export function makeLight(T){
     // and the paving level with the sill. Crop without stretching.
     vec2 uv=vec2(.456,.507)+p/vec2(3.33*sz.x/sz.y,3.33);
     // Both the live half-float target and decoded sRGB stills sample as linear light.
-    vec3 colour=texture2D(picture,uv,-.55).rgb;
+    ${canal ? 'vec4 pane=texture2D(picture,uv,-.55);vec3 colour=pane.rgb;' : 'vec3 colour=texture2D(picture,uv,-.55).rgb;'}
     float luma=dot(colour,vec3(.2126,.7152,.0722));
     // Lift shadows slightly to balance the level's contrast pass.
     vec3 clear=mix(vec3(luma),colour,1.22)*vec3(1.16,1.25,1.34);
@@ -141,7 +149,17 @@ export function makeLight(T){
     }
     vec3 openColour=mix(vec3(luma),colour,.90)*1.15;
     colour=max(vec3(0.),mix(clear,openColour,wide))+.012;
-    colour=mix(colour,vec3(1.,.98,.86),beat);
+    ${AREAS.GATE_LEAVES ? `// Sunlit leaves through the glass: a deeper, quieter green than the lawn outside.
+    float leaf=smoothstep(.03,.30,colour.g-max(colour.b*1.25,colour.r*.82));
+    float green=dot(colour,vec3(.2126,.7152,.0722));
+    colour=mix(colour,mix(vec3(green),colour,.62)*vec3(.70,.74,.92),leaf);` : ''}
+    ${canal ? `// The portal was drawn before the mirror. Give its lit panes the same
+    // shoulder as lamps drawn directly into the canal, before the glass tint.
+    if(uCanal && pane.a>1.){
+      float peak=max(pane.r,max(pane.g,pane.b));
+      vec3 lamp=1.24*pane.rgb/(1.+.42*(peak-pane.rgb));
+      colour=mix(colour,lamp,uFine*min(1.,pane.a-1.)*smoothstep(.5,2.,peak));
+    }` : ''}colour=mix(colour,vec3(1.,.98,.86),beat);
     gl_FragColor=vec4(colour,ready);
   `,true);
   view.position.set(0,1.535,-.063);
