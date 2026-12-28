@@ -1,0 +1,18 @@
+{
+  "stage1": {"id":"day2","x":-70,"wait":4,"run":[[0,"town.stage=town.from=0;town.hall={hp:26,max:26,hit:0}"]]},
+  "stage2": {"id":"day2","x":-70,"wait":4},
+  "stage3": {"id":"day4","x":-70,"wait":4},
+  "stage4": {"id":"day8","x":-70,"wait":4},
+  "red":    {"id":"red","x":-60,"wait":8,"run":[[0,"town.stage=town.from=1"]]},
+  "red4":   {"id":"red","x":-60,"wait":8,"run":[[0,"town.stage=town.from=3"]]},
+  "night":  {"id":"day2","x":-70,"wait":4,"clock":{"part":"night","t":3,"light":2}},
+  "night4": {"id":"day8","x":-70,"wait":4,"clock":{"part":"night","t":3,"light":2}},
+  "dusk":   {"id":"day4","x":-70,"wait":4,"clock":{"part":"dusk","t":8,"light":0.7}},
+  "pay":    {"id":"day2","x":14,"wait":4,"run":[[0,"run.coins=0"]]},
+  "away":   {"id":"day4","x":330,"wait":4},
+  "left":   {"id":"day4","x":-300,"wait":4},
+  "broken": {"id":"day4","x":-70,"wait":5,"run":[[3,"town.hall.hp=town.hall.max*.25"]]},
+  "grow":   {"id":"day2","x":-70,"wait":3,"film":14,"empty":1,"run":[[0,"town.stage=town.from=0"],[4,"town.from=town.stage;town.stage++;town.build=4"],[8.3,"town.from=town.stage;town.stage++;town.build=4"],[12.6,"town.from=town.stage;town.stage++;town.build=4"]]},
+  "walk":   {"id":"day4","x":-330,"wait":3,"film":8,"pace":0.5,"keys":[[0,"KeyD",12]]},
+  "redwalk":{"id":"red","x":-330,"wait":8,"film":8,"pace":0.5,"run":[[0,"town.stage=town.from=2"]],"keys":[[8,"KeyD",9]]}
+}

@@ -12,6 +12,9 @@ export const BUILT = ['hall','home-a','home-b','builder-hut','bowmaker','armoure
 const FILES = Object.fromEntries(['far-mill','far-sail','far-bough','basket','bough','lamp','mill','parapet','sail','stump'].map(n => [n,{url:'hills/'+n+'.glb', joints:false}]));
 const sizes = {'home-a':.76,'home-b':.85,'builder-hut':.84,bowmaker:.88,armourer:.9,workshop:.94};
 const palace = [1.05,1.22,1.41,1.58];
+// Trial town halls to pick from: ?hall=a, b, c or d in the address. Without it the town hall is the mill of today.
+const TRY = /[?&]hall=([a-d])\b/.exec(location.search)?.[1];
+const own = TRY ? await import(`./hall-${TRY}.js`) : null;
 function piece(n, s=1, x=0, y=0, z=0, tall=s, depth=s, rose=false) {
   const src = M[n].solid[0], g = new T.BufferGeometry();
   for (const k of ['position','normal','color','_kj']) g.setAttribute(k, src.attributes[k].clone());
@@ -28,7 +31,7 @@ function make(name,...pieces) {
   M[name] = {name,solid:[g],leaf:[],glass:[],joints:[]};
 }
 export async function loadBase() {
-  await Promise.all([loadGlb(FILES),loadPainted()]);
+  await Promise.all([loadGlb(FILES),loadPainted(),own?.load()]);
   make('lamp-0',piece('lamp'));
   for (const k in sizes) {
     const s = sizes[k], shop = !k.startsWith('home');
@@ -38,11 +41,11 @@ export async function loadBase() {
   }
   for (let i=0;i<4;i++) {
     const s=palace[i], wings=[piece('mill',s)];
-    if (i) for (const side of [-1,1]) {
+    if (!own && i) for (const side of [-1,1]) {
       wings.push(piece('mill',.51+.12*i,side*s*1.7,0,-.8,.56+.16*i,.78,true));
       if (i===3) wings.push(piece('lamp',1.45,side*2.17,0,.8));
     }
-    make('hall-'+i,...wings);
+    if (!own) make('hall-'+i,...wings);
     const top=(STAGES[i].top||LEVEL.camp?.deck||41)/20, deck=(STAGES[i].deck+7)/20;
     const w=.74+.075*i;
     make('archer-tower-'+i,piece('basket',w,0,0,0,deck/3.2,w,i===1));
@@ -72,8 +75,10 @@ export function wheels(scene) {
     d.position.set(x,y,z);d.rotation.set(0,0,0);d.scale.set(w,h,1);d.updateMatrix();glows.setMatrixAt(glows.count++,d.matrix);
   }
   let time;
+  const hall=own?.create({scene,light});
   function spin(s,slot) {
     if(!slot.m.visible)return;
+    if(hall&&slot.kind==='hall')return hall.turn(slot,time);
     const h=slot.m.scale.y,a=slot.m.position;
     if(slot.kind==='lamp'){
       light(a.x,2.29*h,a.z+.34,2,2.34*h);
@@ -91,6 +96,7 @@ export function wheels(scene) {
       if(slot.kind==='bench')slot.m.position.y=.23;
       const s=slot.kind==='hall'?palace[i]:sizes[slot.kind];
       if (s||slot.kind==='lamp') slots.set(slot,s);
+      if (hall&&slot.kind==='hall') hall.dressed(slot,i);
     },
     turn(t) {
       time=t;mesh.count=glows.count=0;
