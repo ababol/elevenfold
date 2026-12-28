@@ -24,10 +24,10 @@ const TUNE = {
   waitMost: 4, // so many people you can pay for in advance at one place
   family: {births: 1, chance: 0.6, teen: 2, adult: 4, most: 4},
   beat: 1.5, // blows a second of a builder's hammer or axe
-  flee: {sees: 270, clear: 330, idle: 150, guarded: 80, speed: 225, calm: 1}, // people without a weapon run from a monster this close, and come back once none is that close to their way. idle: from one that has not noticed anybody. guarded: with you or a soldier beside them
+  flee: {sees: 270, clear: 330, idle: 150, guarded: 80, holds: 110, back: 150, speed: 225, calm: 1}, // people without a weapon run from a monster this close, and come back once none is that close to their way. idle: from one that has not noticed anybody. guarded: with you or a soldier beside them. holds: a guarded builder hammers on until one is this close, and waits for it `back` pixels behind the place
   carry: {farmer: 6, other: 12, meet: 44}, // how many coins someone can carry until you meet, and how close that is
   tree: 0, wood: 2, regrow: 3, mend: 0.8,
-  riftCoins: 10, riftCalls: 2.4, riftSees: 340, riftCrowd: 6, // riftSees: an open portal sends out more monsters while you are this close, riftCrowd: until so many are there
+  riftCoins: 10, riftCalls: 2.4, riftSees: 260, riftCrowd: 6, // riftSees: an open portal sends out more monsters while you are this close (it was 340 until 2026-12-28, as far as the next wall stands from it: guarding its builders called one monster after the other), riftCrowd: until so many are there
   // how many full beams of the Eye close it (Arnaud, 2026-12-25). It never heals (their nephew's game, 2026-12-25), and while it is hurt it calls a guard every few seconds: the army has to hold them
   extend: [0, 3, 3, 3, 3], tower: 4, farm: 5, inTower: {dmg: 2, wait: 0.75}, palisade: 64, rebuild: 1, rebuildTime: 5, arrowStays: 15, arrowHome: 6, // a broken wall costs this many coins to stand again; seconds after which an arrow that is still out flies back to you, and at most how long it flies
  
