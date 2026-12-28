@@ -2,7 +2,7 @@
 // Every picture on the way is drawn (30 a second), because the field remembers what it has seen. LEVEL=03: which floor, its scenes are in scenes-03.json. GRASS=a (b, c): with ?grass=a; without it: the floor as it is today. PHONE=1: as a phone, 844x390 points, 1266x585 in the picture. CHROME=1: the real graphics card.
 // A scene: id = a jump of the developer menu, or jump = {day, town, rifts, part, t}: one of our own, x = where she stands (pixels, 20 to a metre), clock = another time of day, mobs = [kind, x] that come in, empty = nobody else about, pace = how fast she walks, keys = [second, key, seconds held], wait = the moment of the still picture, film = how long its film is.
 const path = require('path'), fs = require('fs'), {open} = require('../../tests/browser.js'), SCENES = JSON.parse(fs.readFileSync(path.join(__dirname, `scenes-${process.env.LEVEL}.json`), 'utf8'));
-const LOOK = /^[abc]$/.test(process.env.GRASS || '') ? process.env.GRASS : '';
+const LOOK = /^[a-e]$/.test(process.env.GRASS || '') ? process.env.GRASS : '';
 exports.SCENES = SCENES; exports.names = s => s.split(',').filter(x => SCENES[x]);
 exports.start = async (dir, size) => {
   const o = await open(path.resolve(dir), {size, before: (LOOK ? `history.replaceState(null,'','/?grass=${LOOK}');` : '') + (process.env.PHONE ? `Object.defineProperty(window,'devicePixelRatio',{value:3});` : '') /* an iPhone's sharpness */ || null});
