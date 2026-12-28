@@ -53,9 +53,25 @@ export function createLevel(o) {
       if(!today && !stage.on && state==='play' && !guide){
         const rise=smooth(-1,6,margin(eye.px))*(1-smooth(0,.45,eye.close))*(1-eye.far)*(1-eye.globe);
         if(rise>0){
-          at.high+=.46*rise;
-          at.dist*=1-.168*rise;
-          at.cy-=.44*rise;
+          // A charging ox and its long rein need the full side view.
+          let left=0,right=0,wide=0;
+          for(const enemy of mobs)if(enemy.kind==='redmane'||enemy.kind==='drumox'){
+            const dx=X(enemy.x)-eye.px;
+            const weight=1-smooth(15,25,Math.abs(dx));
+            wide=Math.max(wide,weight);
+            if(dx<0)left=Math.max(left,weight*smooth(0,8,-dx));
+            else right=Math.max(right,weight*smooth(0,8,dx));
+          }
+          // Reveal the horns before they cross the frame. Equal threats
+          // to either side cancel. Turning Sella around has no effect.
+          const follow=snap?1:1-Math.exp(-dt*5);
+          eye.herd=(eye.herd??0)+(wide-(eye.herd??0))*follow;
+          eye.reach=(eye.reach??0)+(right-left-(eye.reach??0))*follow;
+          const space=1-eye.herd;
+          at.cx+=1.56*rise*eye.reach;
+          at.high+=.46*rise*space;
+          at.dist*=1-.168*rise*space;
+          at.cy-=.44*rise*space;
         }
       }
       eye.stage = (eye.stage ?? 0) + ((stage.on || stage.after && boss.crumble > 0 ? 1 : 0) - (eye.stage ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 1.7)); const k = smooth(0, 1, eye.stage); if (k <= 0) return at; if (stage.on || stage.after) eye.sx = X(stage.x);

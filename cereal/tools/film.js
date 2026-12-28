@@ -35,5 +35,5 @@ const TAKE = {
         throw Error('Player projection off screen at '+S.t);
     }
     return document.getElementById('c').toDataURL('image/jpeg', .95); }, +rate));
-  if (name==='real' && +rate===30) console.log(OUT,await page.evaluate(()=>S.times));
+  if (name==='real' && +rate===30) console.log(OUT,JSON.stringify(await page.evaluate(()=>S.times)));
   await page.evaluate(() => over()); said(bad); await close(); })().catch(e => { console.error('FAILED', e.message.slice(0, 2500)); process.exit(1); });
