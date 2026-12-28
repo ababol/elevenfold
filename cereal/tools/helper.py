@@ -8,13 +8,17 @@ def holder():
     try: return open(MARK).read().strip() if time.time()-os.path.getmtime(MARK)<1200 else ''
     except OSError: return ''
 HOLD=240; REST=62; GAP=12; use=[0.,0.,0.]  # house rule: the card at most 4 minutes at a time, then free for a minute; use = taken at, given back at, seconds held since the last full rest
+def quiet():  # quiet.txt: '2026-12-28 05:35 05:45' (Mac time): the card stays free then, or until a run has begun in nerys-heart; nothing starts that could still hold it at the first of the two
+    try: d,a,b=open(H+'/quiet.txt').read().split(); a,b=[time.mktime(time.strptime(d+' '+x,'%Y-%m-%d %H:%M')) for x in (a,b)]
+    except (OSError,ValueError): return False
+    return a-HOLD-10<time.time()<b and not any(os.path.getmtime(f)>a for f in glob.glob(os.path.dirname(H)+'/nerys-heart/runs/*log*.jsonl'))
 def take():
     if use[1]:
         if time.time()-use[1]<REST and use[2]>100: time.sleep(max(0,REST-(time.time()-use[1])))  # the next order may not fit any more
         elif time.time()-use[1]<GAP: time.sleep(GAP-(time.time()-use[1]))  # a gap after every order: whoever waits gets the card
         if time.time()-use[1]>=REST: use[2]=0
     while True:
-        while holder() not in ('',ME): time.sleep(.4)
+        while quiet() or holder() not in ('',ME): time.sleep(.4)
         if holder()=='':  # an old mark (20 minutes) or an empty one is taken away first
             try:
                 if os.path.exists(MARK) and time.time()-os.path.getmtime(MARK)>5: os.remove(MARK)

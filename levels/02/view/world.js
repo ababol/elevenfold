@@ -4,7 +4,7 @@ import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, rnd, lerp, clamp01, smooth} from './kit.js';
 import {shared, solid, PHONE} from './mat.js';
-import {plant, distance, chaff, soil, today, crossing, margin, loadField} from './field.js';
+import {plant, distance, chaff, soil, today, crossing, margin, cover, loadField} from './field.js';
 import {bladeSheet, bunch, instances} from './blades.js';
 import {still as plainStill, many as plainMany, figure, M} from './models.js';
 import {loadGlb, split} from './glb.js';
@@ -46,7 +46,11 @@ export function makeWorld(scene, sky) {
     const end=today?-100:margin(x);
     let y=groundAt(x,z);
     if(end>=-1.94&&Math.abs(z)<1.95)y=-.019;
-    if(end>=-.65&&z>1.95&&z<14)y=end<0?-.26:-.10;
+    if(!today&&z>1.95&&z<14){
+      // A low earth slope dips into the open reach beyond each mouth.
+      const lip=cover(x)+.24*Math.sin(z*1.58);
+      y=lerp(y,-.16,smooth(-1.45,.31,lip));
+    }
     gp.push(x,y,z);
   })); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) { const a = j * xs.length + i, b = a + xs.length; gi.push(a, b, a + 1, b, b + 1, a + 1); }
   const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.setIndex(gi); gg.setAttribute('normal', new T.Float32BufferAttribute(gp.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); // all level: the few steps are hidden, and tilted light would run across the wide fields
@@ -157,13 +161,7 @@ export function makeWorld(scene, sky) {
   for (const [n, x, z, t] of [['cart', 87, -4.6, 0.12], ['cart', 100, -9.5, -0.2], ['cart', 114, -8, 2.9], ['cart', 143.5, -5.2, -0.1], ['cart', 157, -11, 0.3], ['cart', 218, -4.8, 3], ['sheaf', 90.5, -4, 1], ['sheaf', 91.6, -4.6, 2], ['sheaf', 103.6, -9, 0], ['sheaf', 104.6, -9.8, 3], ['sheaf', 117, -7.4, 1], ['sheaf', 222, -4.2, 1]]) mark('l2-' + n, x, z, {turn: t, r: 45, wild: true});
   for (let i = 0; i < 24; i++) { const row = i % 3, x = 141 + Math.floor(i / 3) * 3.1 + row * 1.2 + rnd(i, 81) * 0.7, z = -6.8 - row * 4.1 - rnd(i, 82) * 0.8; if (Math.abs(x - 157) < 3 && row === 1) continue; mark('l2-sheaf', x, z, {turn: rnd(i, 83) * 6, s: 1.15, r: 45, flat: row > 1}); }
   for (const [x, z, k] of [[216, -40, 0], [229, -46, 1], [243, -41, 0], [257, -47, 1]]) mark(k ? 'l2-bins-a' : 'l2-bins-b', x, z, {s: 0.72, r: 110, turn: (k - 0.5) * 0.3});
-  mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7 || !today&&margin(x)>-2.5) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7 && (today||margin(x+8)<-3)) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
-  // Narrow trestles cap the two ends of each covered channel.
-  if(!today)for(const [a,b] of crossing)for(const x of [a-.83,b+.83]){
-    const cap=mark('l2-channel-bridge',x,MID,{r:44,flat:true});
-    cap.position.y=LAND.water+.37;
-    cap.scale.set(.62,1,WIDER);
-  }
+  mark('l2-gate', X(WORLD.max) + 4, 0); { let run = 0; for (let x = -110; x < 420; x += 4) { const n = Math.floor((x + 110) / 4) % 13; if (n > 7 || !today&&cover(x)>-2.5) continue; mark('l2-fence', x, 3.7, {r: 40, flat: true}); if (n === 0 || n === 7) mark('l2-fence-end', x + (n ? 2 : -2), 3.7, {r: 40, flat: true}); if (n === 7 && (today||margin(x+8)<-3)) { const g = mark('l2-channel-bridge', x + 8, MID, {r: 44, flat: true}); g.position.y = LAND.water + 0.175; g.scale.z = WIDER; } } }
   { const D2 = [[-46, -12], [22, -26], [52, -11], [84, -27], [126, -22], [133, -12.5], [176, -24], [186, -20], [191, -11.5], [197, -15], [203, -11], [207, -20], [211, -13], /* none behind the boss */ [-96, -14], [-120, -26]]; D2.forEach(([x, z], i) => { const g = many(i % 3 === 1 ? 'l2-tree-b' : 'l2-tree-a', [{x, y: groundAt(x, z) - 0.05, z, s: 0.95 + rnd(i, 3) * 0.35, turn: rnd(i, 4) * 6.28}], 0, {shadow: z > -30}); add(g, x, 75, {wild: z > -20}); }); }
 
   /* ---------- trees that can be cut ---------- */

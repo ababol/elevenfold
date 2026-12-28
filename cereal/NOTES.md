@@ -1,34 +1,33 @@
-# The Threshing Plain · round 10
-Level 02 starts in the new field. `?field=today` restores the old road, canal, plants, background and camera.
-The crossings remain at 36–54 and 62–85 m. Planks sink into stubble and the bank overlaps the bridge at each canal mouth. The grove keeps its road.
-As town grows past a crossing, buildings replace the back rows. The crop over the buried canal and road becomes an inner garden around the lamps.
-This pass keeps the camera, rules, controls, figure lighting and pace. Only the walk film slows Sella and clears escorts and raids for the pause and return.
+# The Threshing Plain · round 11
+Level 02 starts in the field. `?field=today` restores the old road, canal, crop, background and camera.
+The crossings remain at 36–54 and 62–85 m. The camp keeps its road. The camera, controls, speed, actor lighting and rules are unchanged.
+Once a town wall beyond a crossing is built, buildings replace the back rows. The crop above the canal becomes a garden inside the wall.
 
-## Motion and tuning
-- In `levels/02/view/field.js`, `reachAt` brings contact in over 0.74 m at the crop and around the camp, merchant and chest. Jump height releases the stems.
-- The shaded arc sits 1.01 m behind the road and 0.175 m towards the hands. Facing eases at 8/s, covering 93% of a turn in a third of a second.
-- Rooted tufts keep their tile. The front folds out, the back fans open and longer ears bend in over the rim. Shade deepens from the crown to the foot of the stems.
-- The near row holds up around knees until the party passes. `knees` sets its height and `brush` limits the final tip position in front of the bow.
-- `tracks` follows whole world cells. Desktop covers 64 × 12 m at four cells/m, phone 40 × 12 m at three. Phone bakes fewer rows into indexed batches with `bunch`.
-- R retains crush, losing 34/255 per second for a 4–6 s crease. G carries signed spring deflection. B stores escort pressure within 2 m of the road and lateral fall outside. A clears space for feet, beasts, loot and signals.
-- Overlapping escort hollows take the largest pressure. Their shade follows the feet. Sunlit wheat beyond the rim stays in the field as the figures move.
-- A light 0.65 × 4.24 m brush (radii) excites both shoulders. Cells keep angle, angular velocity and previous load. They load at 44/s and swing free as pressure falls.
-- The period is 2π/11.7 s with ±15% variation across 23 modes fixed in world space. Damping is 1.20/s. `sweep` scales travel and `glint` lights the turning ears.
-- `cereal/make/ears.py` paints five stems per near tuft, six pairs of faceted grains per head and fine awns. `nearHeads` deepens the gaps and brightens exposed kernels.
-- Every 3.55 m the feet scatter 3 or 6 pieces of chaff. Dodge and landing throw 22. The 4.7 m fan or 2.6 m ring fades by 0.85 s.
+## Planting and motion
+- In `levels/02/view/world.js`, the earth slopes into the open water at 36 and 85 m. In `field.js`, `cover` spans both crossings and the camp, while `margin` keeps the two walks separate.
+- The near bank grows over both mouths. Short grain crosses the camp foreground. The merchant clearing uses a broken edge, loose stalks and 90 clumps of stubble.
+- Rear rows from 2.14 to about 7 m use tiles 12–15 from the same atlas as the near ears. They taper into lower overlapping rows. The atlas and figure lights are unchanged.
+- `rear` controls the depth of the gaps. `shoulderSun` and `facets_` bring out kernels under glancing light. `vergeSun` lets low light under the heads where the road emerges, keeping the charging bull legible. A highlight limit keeps the brightest grains from blooming across neighbouring strokes.
+- `amber` gives sheltered stalks red-brown reflected light. `rootShade` deepens the foot. The fast part of the hollow reaches farther back. Its shade falls away before the tips.
+- Near roots vary in lean by about ±12° and length by ±20%. Some turn edge-on and one in eight leans across its neighbours. `crest` and `wave` carry the larger shifts of light.
+- Contact comes in over 0.74 m and releases on jumps. Facing eases at 8/s. `knees` and `brush` hold grain near the belt. Escorts share the strongest pressure at each root.
+- The world grid covers 64 × 12 m at four cells/m on desktop and 40 × 12 at three on phone. Red stores a 4–6 s crease, green the spring, blue escort pressure or lateral fall, alpha clearance.
+- The springs retain their 2π/11.7 s period with ±15% variation and damping of 1.20/s. Every 3.55 m the feet scatter 3 or 6 pieces of chaff. Dodges and landings throw 22.
+- Phone uses fewer rows. Its fixed plants form a separate indexed batch that can leave the light pass and picture together offscreen. The other batch compiles without the crossing response. Lower settings thin distant fill rows. The spring solver sleeps when all stems settle.
 
-## Evidence and limits
-- 13 desktop passes in `out/r10`, each comparing real, walk and meet against the clip at 0.1 s intervals. Final sheets are in `13` and `p13` for the simulated phone.
-- `./look.sh strip reel 0 6` runs the lead-ins at 60 fps, then records two seconds per take and exports the camera projections and walk spring samples. Add `phone` before `reel` for the small view.
-- `fixed.jpg` follows the ground at 75.4 m for 16 frames spaced 0.1 s apart. `13/fixed-run.jpg` follows 43.77 m for 12 frames at game speed. `13/turn.jpg` samples the return every 1/30 s.
-- `tips.png` and `tips.csv` give the projected horizontal spring component at five rooted ears (two back, three front). Wind, bow wave and camera translation are excluded.
-- At 1600 px wide the first excursion was 29.8–34.1 px and the reverse 15.9–19.2 px. Phone first excursion was 26.8–32.8 px at equivalent width.
-- Real foreground, middle half of the bottom fifth at frames 96, 108, 120 and 132, had luminance SD 26.2 after subtracting a 12 px Gaussian blur. Mean fifth percentile was 95.5.
-- 494/512 files. All 400 rule comparisons and four full games matched. Switch pixels differing by more than 8 in tents, herd and boss1 were 0%, 0.03% and 0%.
-- Desktop ms/frame at 2332 × 1458, better of two runs, walk 11.8 → 9.3, real 11.2 → 8.5, rush 11.9 → 9.3, meet 12.1 → 9.4. Draw calls fell by 23–33.
-- The phone timing harness covers only city and portal. Earlier WebKit ms at finest/fine/simple were city 5.5/5/6 → 5/4.5/5.5 and portal 4.5/4/5 → 6/5/4. Crossing cost on a physical iPhone remains unmeasured.
-- Desktop `read` light/colour, walk 90.8/83.8 → 94.7/85.6, real 71.8/78.5 → 75.6/79.0, rush 94.1/87.2 → 98.7/89.5, meet 44.9/52.7 → 54.7/59.9.
-- Simulated phone light/colour, walk 57.3/52.4 → 63.0/57.2, real 67.0/72.3 → 71.8/73.6, rush 73.2/67.2 → 87.0/79.2, meet 58.4/59.4 → 69.4/68.3.
-- `read` pools figure pixels. It flags area loss in real (1.61 → 1.04% desktop, 1.82 → 1.13% phone) and phone rush (3.33 → 2.98%). Wheat covers legs and the knight can overlap Sella.
-- `calm` field mean and worst hundredth, desktop 4.27/16.3 → 3.88/18.4, phone 3.40/15.9 → 3.96/20.2. The archer still runs across this test. See `motion.jpg` and `motion-phone.jpg`.
-- No whole tuft popped in the inspected turn. Fine shimmer remains possible along the archer’s route, especially on phone. Heads within a tuft move together, and the rear wheat can look smoother than the reference.
+## Checks
+- More than 20 desktop comparisons in `out/r11`, starting each with the full-speed run. Final side-by-side sheets and whole frames are in `28` and `p28`. Only the walk take slows Sella.
+- `./look.sh strip reel 0 6` gives two seconds each of real, walk and meet at 60 fps. `strokes.jpg` follows the ground at 48.9 m for 20 consecutive sprint frames.
+- In real frames 30–60 every six frames, x 1100–1309 and y 435–501 at 1600 wide, rear luminance averaged 167 and saturation 57.4%. Tuft SD was 28.1 and stroke SD 15.6.
+- Tufts use a 2 px Gaussian blur and strokes the residual. Foreground tuft SD was 22.8 in the middle half of the bottom fifth. These are patch samples. Sunlit ranks near the camp can still reach about 198.
+- Across 16 walk crops the patch ahead of the bow averaged RGB 132, 89, 46 and luminance 95. At the upper rim it averaged 161, 115, 60.
+- Desktop `read` light/colour, real 71.0/77.5 → 71.6/78.0, walk 91.8/84.6 → 99.6/91.1, meet 44.6/52.7 → 56.0/60.1, rush 93.6/86.9 → 97.0/88.7. Rush alone scored 98.5/89.9 against 92.7/86.2.
+- Simulated phone, real 67.7/72.9 → 69.9/75.2, walk 85.8/78.7 → 98.6/90.2, meet 63.4/64.8 → 74.8/73.6, rush 70.2/64.7 → 78.7/72.7.
+- Real still flags visible area, 1.65 → 1.06% on desktop and 1.82 → 1.18% on phone. Wheat covers legs and Sella can overlap the knight.
+- `calm` field mean / worst 1%, desktop 4.27/16.3 → 4.26/21.3, simulated phone 3.40/16.0 → 4.31/23.6. The test includes a moving archer.
+- No whole tufts switched in the sprint frames I checked. Fine shimmer is still possible, especially on the phone.
+- 495/512 files. All 400 rule comparisons and four complete games matched. In tents, herd and boss1, `?field=today` differed by >8 on 0.50%, 1.54% and 1.58% of pixels, then 0.00% in all three on repeat.
+- Desktop ms/frame at 2332 × 1458, better of two runs, real 10.5 → 8.3, walk 11.1 → 8.7, meet 11.4 → 9.1 and rush 11.1 → 8.7.
+- WebKit phone ms/frame, finest/fine/simple at full speed, portal 5/5.5/4.5 → 4/4.5/5.5 and city 4/4.5/6.5 → 4.5/6/5.
+- Slowed simulation, portal 15.5/15/15 → 15.5/15.5/14.5 and city 19.5/20/18 → 13.5/18/18.5.
+- Phone draw calls and triangles fell in every comparison. Timing varied across runs and some settings missed parity by up to 1.5 ms in the final run. The harness covers city and portal only. Physical phone crossing cost is unmeasured.
