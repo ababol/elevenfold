@@ -37,7 +37,7 @@ const BEST = 3, LUCK = [[0.4, 0.1, 0.01], [0.45, 0.14, 0.02], [0.45, 0.2, 0.04]]
 const DROP = {louse: 0.002, knight: 0.008, owl: 0.008, moth: 0.004, press: 0.025, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16});
 TUNE.boss = {
-  gap: [1.9, 1.1, 1.5], leaf: [14, 12.5, 11], perLeaf: 2, second: 0.4, turnTime: 1.15, sweepWarn: 0.75, quillWarn: 1, pounceWarn: 1, pounce: 0.95, waveSpeed: 265, waveReach: 420, rockGravity: 500, fireLife: 2.6, flinch: 0.3, arrowHold: [10, 7, 5.5], // gap: pause between attacks, per part: then its head is down. aimEnds: claw and beak stop following her so long before the blow. leaf: seconds until it turns its pages, perLeaf: or so many hits
+  gap: [1.9, 1.1, 1.5], leaf: [14, 12.5, 11], perLeaf: 2, second: 0.4, turnTime: 1.15, sweepWarn: 0.75, quillWarn: 1, gustWarn: 1.2, pounceWarn: 1, pounce: 0.95, waveSpeed: 265, waveReach: 420, rockGravity: 500, fireLife: 2.6, flinch: 0.3, arrowHold: [10, 7, 5.5], // gap: pause between attacks, per part: then its head is down. aimEnds: claw and beak stop following her so long before the blow. leaf: seconds until it turns its pages, perLeaf: or so many hits
   turnHall: 4.4, lampsOut: 4.5, binding: 4.65, stampWarn: 1.05, foldWarn: 1, blade: 0.95, unfold: 0.5, flockWarn: 1, clawWarn: 1.1, stabWarn: 1.2, aimEnds: 0.6, stabStays: 1.7, towers: 10, calls: [15, 15, 16], guards: [1, 2, 2], every: [4, 3, 3], topTime: 3,
   losesYou: 6}; // seconds you can be far away before it gives up and heals
 

@@ -66,7 +66,11 @@ bossFalls = function () {
   const x = clamp(boss.x, ARENA + 200, WORLD.max - 130), foot = x - 60; // the great book opens. foot: where the army stops
   gate = {x, y: GROUND_Y, foot, small: true, open: false}; buildLand(); chestLoot({x: x - 200, y: 120, q: BEST}); dropCoins(x - 180, 130, 12);
 };
-function slam() { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; for (const d of [-1, 1]) waves.push({x: boss.x + d * 46, from: boss.x, d, own: true}); burst(boss.x, 300, ['#fff2dd', '#a02b48', '#d9b25a'], 18, 170); }
+function slam(wave = true) { boss.slammed = 0.3; window.feel?.('slam'); if (!calm) shake = 7; if (wave) for (const d of [-1, 1]) waves.push({x: boss.x + d * 46, from: boss.x, d, own: true}); burst(boss.x, 300, ['#fff2dd', '#a02b48', '#d9b25a'], 18, 170); }
+// Its wings throw one roll of wind along the road, to the side where you are: jump over it, or dodge through. An attack of its own; its leap sends nothing along the road any more
+// (Arnaud, 2026-12-28: "wave when grifin impale is super haard to dodge, he can throw wave or wind beam but aas a different attack as impaling").
+const GUST = {start: 60, reach: 560, tall: 20}; // px: where it starts in front of its breast, how far it runs, how high it is
+function gust() { const b = boss; b.blown = 0.3; waves.push({x: b.x + b.face * GUST.start, from: b.x, d: b.face, own: true, gust: true, tall: GUST.tall, reach: GUST.reach}); for (const g of bossPages()) g.flap = b.face * 1.2; if (!calm) shake = 4; burst(b.x + b.face * GUST.start, 298, ['#fff2dd', '#d9e6ea', '#d9b25a'], 14, 160); }
 // Its wing goes over like the hand of a reader: both pages are whole again, on the side where you are.
 function turnPages() {
   const b = boss; if (b.phase === 3) for (const h of tears) h.shut = true; if (b.phase === 2) { const [g, other] = bossPages(); g.off = FOLDED; g.fold = GROUND_Y - (HEAD.down[1] + HEAD.up[1]) / 2; other.want = 1; } b.leaf = TUNE.boss.leaf[b.phase - 1]; b.taken = 0; b.bows = false; if (b.mode !== 'turnHall' && b.mode !== 'lampsOut') b.face = Math.sign(p.x - b.x) || b.face; for (const g of bossPages()) { freshPage(g); g.flap = b.face * 1.2; } sfx.page();
@@ -125,7 +129,7 @@ const settle = t => { if (boss.phase < 3) boss.shut = Math.max(boss.shut, t); };
 stepBoss = function (dt) {
   const T = TUNE.boss, b = boss, was = b.x; if (b.mode === 'fallen') climbOut(); if (state !== 'play' || b.mode === 'roam') return;
   if (!dt) { if (b.mode === 'blade') cutBy(); return; } // the other one of two players: only what touches them
-  b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); if (b.second > 0 && (b.second -= dt) <= 0) { b.second = 0; b.shut = 0.8 - T.second; } b.slammed = Math.max(0, b.slammed - dt); b.swept = Math.max(0, b.swept - dt); b.quilled = Math.max(0, b.quilled - dt); b.t -= dt;
+  b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); if (b.second > 0 && (b.second -= dt) <= 0) { b.second = 0; b.shut = 0.8 - T.second; } b.slammed = Math.max(0, b.slammed - dt); b.swept = Math.max(0, b.swept - dt); b.quilled = Math.max(0, b.quilled - dt); b.blown = Math.max(0, (b.blown || 0) - dt); b.t -= dt;
   if (b.mode === 'fallen') {
     b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; return;
   }
@@ -139,21 +143,22 @@ stepBoss = function (dt) {
       if (b.leaf <= 0) { b.mode = 'turnWarn'; b.t = T.turnTime; }
       else if (near2 && Math.abs(gap) < GRIFFIN.reach + 34) { b.mode = 'sweepWarn'; b.t = T.sweepWarn; }
       else if (b.phase === 2) { const k = b.turn++ % 3; b.mode = ['stampWarn', 'flockWarn', 'foldWarn'][k]; if (Math.abs(gap) > 420) b.mode = 'foldWarn'; b.t = T[b.mode]; if (b.mode === 'foldWarn') for (const g of bossPages()) g.want = 1; }
-      else if (b.phase === 3) { b.mode = ['clawWarn', 'stabWarn', 'clawWarn', 'quillWarn'][b.turn++ % 4]; b.t = T[b.mode]; b.aim = p.x; }
-      else { b.turn++; if (b.turn % T.every[b.phase - 1] === 2 || Math.abs(gap) > 420) { b.mode = 'pounceWarn'; b.t = T.pounceWarn; for (const g of bossPages()) g.want = 1; } else { b.mode = 'quillWarn'; b.t = T.quillWarn; } } } }
+      else if (b.phase === 3) { b.mode = ['clawWarn', 'stabWarn', 'gustWarn', 'clawWarn', 'quillWarn'][b.turn++ % 5]; b.t = T[b.mode]; b.aim = p.x; if (b.mode === 'gustWarn') b.face = Math.sign(gap) || b.face; }
+      else { b.turn++; if (b.turn % T.every[b.phase - 1] === 2 || Math.abs(gap) > 420) { b.mode = 'pounceWarn'; b.t = T.pounceWarn; for (const g of bossPages()) g.want = 1; } else { b.mode = b.turn % T.every[0] === 3 ? 'gustWarn' : 'quillWarn'; b.t = T[b.mode]; } } } }
   else if (b.mode === 'turnWarn') { if (b.t <= 0) { turnPages(); b.mode = 'idle'; b.t = 0.8; } }
   else if (b.mode === 'sweepWarn') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[b.phase - 1] * 0.7; settle(0.5); sweep(); } }
   else if (b.mode === 'quillWarn') { if (b.t <= 0) { quills2(); b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.9; } }
+  else if (b.mode === 'gustWarn') { if (b.t <= 0) { gust(); b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 1; } }
   else if (b.mode === 'stampWarn') { if (b.t <= 0) { stamp(); b.mode = 'idle'; b.t = T.gap[1] + 1.4; settle(0.75); } }
   else if (b.mode === 'flockWarn') { if (b.t <= 0) { flock(); b.mode = 'idle'; b.t = T.gap[1] + 1.2; } }
   else if (b.mode === 'foldWarn') { if (b.t <= 0) { b.mode = 'blade'; b.t = T.blade; b.from = b.x; each(() => { boss.cut = false; }); b.cuts = new Set(); const side = Math.sign(p.x - b.x) || b.face; b.to = clamp(p.x + side * 200, ARENA + 200, WORLD.max - 200); each(() => { if (p.on?.boss) throwOff(); }); shed(); } }
   else if (b.mode === 'blade') { slide(dt); if (b.t <= 0) { b.x = b.to; b.mode = 'unfold'; b.t = T.unfold; turnPages(); const g = bossPages()[0]; g.x = b.x + b.face * g.off; g.want = 0; g.up = 0.9; } }
   else if (b.mode === 'unfold') { if (b.t <= 0) { b.bows = true; b.mode = 'idle'; b.t = T.gap[1] + 1; settle(0.4); } }
-  else if (b.mode === 'clawWarn') { if (b.t > T.aimEnds) b.aim = toward(b.aim, p.x, 260 * dt); if (b.t <= 0) { claw(); b.mode = 'idle'; b.t = T.gap[2] + (b.hits > 1 && b.turn % 4 === 1 ? 0.3 : 0.8); } }
+  else if (b.mode === 'clawWarn') { if (b.t > T.aimEnds) b.aim = toward(b.aim, p.x, 260 * dt); if (b.t <= 0) { claw(); b.mode = 'idle'; b.t = T.gap[2] + (b.hits > 1 && b.turn % 5 === 1 ? 0.3 : 0.8); } }
   else if (b.mode === 'stabWarn') { if (b.t > T.aimEnds) b.aim = toward(b.aim, p.x, 260 * dt); if (b.t <= 0) { stab(); b.mode = 'stab'; b.t = T.stabStays; } }
   else if (b.mode === 'stab') { if (b.t <= 0) { b.mode = 'idle'; b.t = T.gap[2] + 0.8; } }
   else if (b.mode === 'pounceWarn') { if (b.t <= 0) { b.mode = 'pounce'; b.t = T.pounce; b.from = b.x; const side = Math.sign(b.x - p.x) || 1; b.to = clamp(p.x + side * (b.phase > 1 && Math.random() < 0.5 ? -190 : 40), ARENA + 200, WORLD.max - 200); each(() => { if (p.on?.boss) throwOff(); }); shed(); } } // it lands where you stood, or right behind you
-  else if (b.mode === 'pounce') { const k = clamp(1 - b.t / T.pounce, 0, 1); b.x = b.from + (b.to - b.from) * k * k * (3 - 2 * k); b.y = GROUND_Y - Math.sin(k * Math.PI) * 92; if (b.t <= 0) { b.x = b.to; b.y = GROUND_Y; slam(); each(() => { if (Math.abs(p.x - b.x) < 54 && p.y > GROUND_Y - 60 && hurtPlayer(b.x)) { p.vx = (Math.sign(p.x - b.x) || 1) * 300; p.vy = -170; p.thrown = 0.4; } }); turnPages(); for (const g of bossPages()) { g.x = b.x + b.face * g.off; g.want = 0; g.up = 0.9; } b.bows = true; b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.8; } }
+  else if (b.mode === 'pounce') { const k = clamp(1 - b.t / T.pounce, 0, 1); b.x = b.from + (b.to - b.from) * k * k * (3 - 2 * k); b.y = GROUND_Y - Math.sin(k * Math.PI) * 92; if (b.t <= 0) { b.x = b.to; b.y = GROUND_Y; slam(false); each(() => { if (Math.abs(p.x - b.x) < 54 && p.y > GROUND_Y - 60 && hurtPlayer(b.x)) { p.vx = (Math.sign(p.x - b.x) || 1) * 300; p.vy = -170; p.thrown = 0.4; } }); turnPages(); for (const g of bossPages()) { g.x = b.x + b.face * g.off; g.want = 0; g.up = 0.9; } b.bows = true; b.mode = 'idle'; b.t = T.gap[b.phase - 1] + 0.8; } }
   if (shadowed(b) && b.mode === 'idle') { const side = Math.sign(p.x - b.x) || b.face, far = Math.abs(p.x - b.x); if (b.leaf < T.leaf[2] - 1 && side !== b.face && far > 60) b.face = side; const v = far > 250 ? side : far < 130 ? -side : 0; b.x = clamp(b.x + v * 58 * dt, ARENA + 200, WORLD.max - 200); } // the shadow walks along the silk
   if (b.phase === 3) for (const g of bossPages()) g.want = 1;
   if (state !== 'play') return; b.step += Math.abs(b.x - was);
@@ -166,6 +171,8 @@ let dangerZones = () => {
   const b = boss, T = TUNE.boss, near = m => 1 - clamp(b.t / T[m], 0, 1), list = rocks.filter(r => r.own && r.vy > 0).map(r => ({id: 'q' + r.goal, x: r.goal, w: 13, k: clamp((r.y - 60) / 240, 0, 1)}));
   if (b.mode === 'clawWarn' || b.mode === 'stabWarn') list.push({id: b.mode, x: b.aim, w: b.mode === 'clawWarn' ? 32 : 34, k: near(b.mode)});
   if (b.mode === 'sweepWarn') list.push({id: 'sweep', x: b.x + b.face * (GRIFFIN.reach - 40) / 2, w: (GRIFFIN.reach + 40) / 2, k: near('sweepWarn'), dir: b.face});
+  const wind = waves.find(w => w.gust), blows = (x, end, k) => list.push({id: 'gust', x: (x + end) / 2, w: Math.abs(end - x) / 2, k, dir: Math.sign(end - x)}); // the whole way of the wind, then what is left of it
+  if (b.mode === 'gustWarn') blows(b.x + b.face * GUST.start, b.x + b.face * GUST.reach, near('gustWarn')); else if (wind) blows(wind.x, wind.from + wind.d * GUST.reach, 1);
   if (b.mode === 'pounce') list.push({id: 'pounce', x: b.to, w: 54, k: near('pounce')});
   return list;
 };
@@ -176,7 +183,7 @@ devBoss = function (phase) {
 Object.assign(LEVEL, {fly: (a, dt) => craneFalls(a) || silkArrow(a, dt), shot: (s, dt) => !s.crane && silkShot(s, dt)});
 // On a phone Sella shoots by herself (controls/controls.js): at the beak, through the silk between them. First whatever is still whole on that line, then only while the beak can be hurt.
 Object.assign(LEVEL, {
-  aims: 'At the griffin she cuts the silk in front of it, then shoots its beak when it bows its head. Keep some distance', warns: ['sweepWarn', 'quillWarn', 'pounceWarn', 'stampWarn', 'foldWarn', 'flockWarn', 'clawWarn', 'stabWarn'],
+  aims: 'At the griffin she cuts the silk in front of it, then shoots its beak when it bows its head. Keep some distance', warns: ['sweepWarn', 'quillWarn', 'gustWarn', 'pounceWarn', 'stampWarn', 'foldWarn', 'flockWarn', 'clawWarn', 'stabWarn'],
   aim({fly, angleTo}) {
     const b = boss, x = beakX(b), y = b.mode === 'stab' ? beakY(b) : b.y - HEAD.down[b.phase - 1] /* where the beak will be: the holes can be ready before */; if (p.arrows < 1 || b.guard || b.leaf < 0.8 || ['roar', 'turnHall', 'lampsOut', 'turnWarn', 'pounceWarn', 'pounce', 'foldWarn', 'blade', 'unfold'].includes(b.mode) || Math.abs(x - p.x) > 330 || b.mode !== 'stab' && (p.x - x) * b.face < 20) return null;
     const a = angleTo({x, y}, 0), way = [], open = beakOpen(); if (fly(a, (ax, ay) => { way.push([ax, ay]); return Math.abs(ax - x) < 12 && Math.abs(ay - y) < 12 ? 'beak' : ay > GROUND_Y || Math.abs(ax - p.x) > 340 ? 'past' : null; }) !== 'beak') return null;
