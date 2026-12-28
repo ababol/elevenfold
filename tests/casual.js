@@ -11,6 +11,8 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
   const reins = (middle, far) => () => { const open = [-1, 1].filter((w, i) => !boss.reins[i]), side = Math.sign(p.x - middle()) || -1, there = /dizzy|bowed/.test(boss.mode) && open.length && !open.includes(side) ? -side : side; return middle() + there * far; }, near = (d, jumps = 0) => [() => boss.x + (Math.sign(p.x - boss.x) || -1) * d, jumps];
   // bubble: under the nearest bubble that is low enough to land on.
   const bubble = () => { const side = Math.sign(p.x - boss.x) || -1, far = q => Math.abs(q.x - p.x); return bubbles.filter(q => GROUND_Y - q.y < 130 && (q.x - boss.x) * side > 100).sort((a, b) => far(a) - far(b))[0]?.x ?? boss.x + side * 260; };
+  // crane: the nearest crane of level 9's boss. aside: the side of it she stands on.
+  const crane = () => magnets.filter(q => q.boss).sort((q, r) => Math.abs(q.x - p.x) - Math.abs(r.x - p.x))[0].x, aside = () => Math.sign(p.x - crane()) || 1;
   const DO = {
     1: [near(150, 2), near(150, 2), near(150, 2)],
     2: [near(150), [reins(() => boss.x, 90), 0], [reins(() => stage.x, 128), 0]],
@@ -20,7 +22,7 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
     6: [near(130), near(130), near(130)],
     7: [near(180), near(130), near(60)],
     8: [[bubble, 2], [bubble, 2], [bubble, 2]],
-    9: [near(200), near(200), near(110)],
+    9: [[() => /raise|slam|walk|idle|free|roar/.test(boss.mode) ? crane() + 20 : crane() + aside() * 110, 0], [() => crane() + 20, 0], [() => /chord|stuck/.test(boss.mode) ? keyX(boss.hole) : boss.mode === 'held' ? crane() + aside() * 110 : crane() + 20, 0]],
     10: [near(220), near(220), near(180)],
     11: [near(320), near(320), near(320)],
     12: [near(130), near(130), near(180)],

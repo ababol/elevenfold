@@ -1,4 +1,4 @@
-// What only level 9 has in its picture: Astra's Aurora Works (land, town, monsters), the magnets, the Pruning Hand with its Black Tide and Iron Bloom, the red marks on the road, the sky, and the way out into the morning.
+// What only level 9 has in its picture: Astra's Aurora Works (land, town, monsters), the magnets, the Ivory Hand, the red marks on the road, the sky, and the way out into the morning.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
@@ -10,11 +10,12 @@ import {loadLand} from './world.js';
 import {loadGlb} from './glb.js';
 import {FILES, pair} from './art.js';
 import {split} from './parts.js';
-import {hand, poseHand} from './hand.js';
+import {impact} from './ivory-impact.js';
+import {hand, poseHand} from './ivory.js';
 import {makeMagnets} from './magnets.js';
-import {makeStorm} from './storm.js';
+
 import {makeExit} from './change.js';
-import {makeWild} from './tide.js';
+
 import {makeDangers} from './danger.js';
 import './aurora-doors.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
@@ -37,12 +38,12 @@ async function loadTown() {
   }
 }
 export async function first() {
-  await Promise.all([loadLand(), loadTown(), loadGlb(FILES.things)]);
+  await Promise.all([loadLand(), loadTown(), loadGlb(FILES.things), loadGlb({ivory: {url: 'aurora/ivory.glb', exact: true, kinds: {joint: 'iron', gilt: 'alloy', fire: 'ember'}}})]);
   for (const l of RUINS) { const m = M['ledge-' + l.art]; if (!m.raised) { m.raised = true; for (const g of m.solid) { g.translate(0, Y(l.y), 0); g.computeBoundingBox(); g.computeBoundingSphere(); } } } // each kind has one height in the rules
 }
 export async function later() {
-  await Promise.all(Object.entries(FILES.foes).map(([n, o]) => loadGlb({[n]: o}).catch(e => console.info('no model yet', n, e)))); pair(M);
-  return Object.keys(M).filter(n => /^(foe-|hand$|arm$|tide-coat$|iron-bloom$)/.test(n)); // these get the drawn look
+  await Promise.all(Object.entries(FILES.foes).filter(([n]) => n.startsWith('foe-')).map(([n, o]) => loadGlb({[n]: o}).catch(e => console.info('no model yet', n, e)))); pair(M);
+  return Object.keys(M).filter(n => /^foe-/.test(n)); // these get the drawn look
 }
 // Things kept from the garden floor (rocks, wells, benches) take the colours of this place; the garden's ivy stays behind.
 const TONE = {rock: [0.42, 0.50, 0.52], wood: [0.62, 0.46, 0.30]};
@@ -64,52 +65,38 @@ const beam = (color, {a = 1, bands = 14, sheet = false} = {}) => new T.ShaderMat
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, crowd, halo, seen, sky3, mixed} = o;
   camera.far = 700; for (const n of ['rock-a', 'rock-b', 'rubble']) tone(n, 'rock', 0.12); for (const n of ['well', 'bench', 'fence', 'planter-a', 'planter-b', 'signpost']) tone(n, 'wood');
-  const storm3 = makeStorm(scene, W, sky3), magnets3 = makeMagnets(scene, shared), wild3 = makeWild(scene, crowd, storm3, W.marks), danger3 = makeDangers(scene, crowd, shared), HIDE = new T.Vector2(1, 0);
+  const magnets3 = makeMagnets(scene, shared), danger3 = makeDangers(scene, crowd, shared);
   W.mirror = (renderer, c) => W.canal.mesh.visible && W.canal.mirror(renderer, scene, c);
   const behindRoad = out => { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BACK), k = (at(ROAD) - back) / (at(FRONT) - back); out.set(k, back * (1 - k)); };
   // A wall with no walk on top gets a stage for its archers.
   const stages3 = crowd(() => model('scaffold'), 6);
-  // The blow that runs along the road, the rolling gears of the hand, and its shears that strike from above
-  const rolling = () => { // dark iron with crimson teeth, or they are lost on the brass road
-    const iron = new T.Color('#1c2230'), red = new T.Color('#e02038'), shine = KINDS.findIndex(k => k[0] === 'enamel');
-    return {...M.cog, name: 'hand-cog', solid: M.cog.solid.map(g => { const q = g.clone(), c = q.attributes.color, k = q.attributes._kj, at = q.attributes.position; for (let i = 0; i < c.count; i++) { const far = Math.hypot(at.getX(i), at.getY(i)) > 0.8, t = far ? red : iron; c.setXYZ(i, t.r, t.g, t.b); if (far) k.setX(i, shine); } return q; })};
-  };
-  const blow3 = crowd(() => { const m = new T.Mesh(new T.PlaneGeometry(1.5, 1.1), new T.ShaderMaterial({transparent: true, depthWrite: false, ...LIGHTEN, side: T.DoubleSide, uniforms: {uTime: shared.uTime}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime;varying vec2 u;void main(){float h=.92*pow(u.x,1.6)*(1.-smoothstep(.86,1.,u.x)),d=u.y-h;float a=smoothstep(.0,-.05,d)*(.35+.65*exp(d*7.))*smoothstep(0.,.5,u.x);gl_FragColor=vec4(mix(vec3(1.9,.35,.35),vec3(2.2,1.5,.7),exp(d*16.))*a,1.);}'})); m.position.y = 0.55; const g = new T.Group(); g.add(m); return g; }, 10);
-  const cogs3 = crowd(() => { M['hand-cog'] ||= rolling(); return model('hand-cog'); }, 8);
-  const shear3 = crowd(() => { const g = new T.Group(), one = (pts, c) => { const s = new T.Shape(); pts.forEach((q, i) => i ? s.lineTo(...q) : s.moveTo(...q)); const m = new T.Mesh(new T.ExtrudeGeometry(s, {depth: 0.16, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1}), new T.MeshStandardMaterial({color: c, roughness: 0.4, metalness: 0.2, emissive: c, emissiveIntensity: 0.25})); m.castShadow = true; g.add(m); return m; }; const a = [[0, 0], [0.42, 1.1], [0.36, 2.3], [0.08, 2.6], [0.1, 1.3]]; one(a, '#e2182c'); one(a.map(([x, y]) => [-x, y]), '#e2182c'); one(a.map(([x, y]) => [x * 1.25 + 0.05, y + 0.12]), '#20343c').position.z = -0.12; one(a.map(([x, y]) => [-x * 1.25 - 0.05, y + 0.12]), '#20343c').position.z = -0.12; return g; }, 8);
-  function blows() {
-    blow3(waves.filter(w => !w.cog && !w.crest && seen(w.x)), (m, w) => { m.position.set(X(w.x) - w.d * 0.45, 0, 0); m.scale.x = w.d; }); cogs3(waves.filter(w => w.cog && seen(w.x)), (m, w) => { m.scale.setScalar(0.6); m.position.set(X(w.x), 0.62, 0.1); m.rotation.z = -(w.x - w.from) * S / 0.6; });
-    shear3(snips.filter(s => !s.light && seen(s.x)), (m, s) => { const k = clamp01(1 - s.t / 0.16); m.position.set(X(s.x), 9 * (1 - k * k) + (s.t > 0.16 ? 4 * clamp01((s.t - 0.16) / 0.4) : 0), 0); });
-  }
   // The monster portals, by Astra
   const portals3 = crowd(() => {
     const g = new T.Group(), f = figure('portal'), wall = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 15, 14, 1, true), beam('#ff4f9a', {a: 0.34})), sheet = new T.Mesh(new T.PlaneGeometry(14, 9), beam('#ff4a8a', {a: 0.26, bands: 22, sheet: true})), h = halo(RIFT_LIGHT, 6);
     f.root.position.z = -1.7; wall.position.set(0, 7.5, 0); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5); h.position.set(-0.3, 1.9, -1); g.add(f.root, wall, sheet, h); g.userData = {f, h}; return g;
   }, 2);
-  let golem = null, vane = null, charged = null;
-  const wayOut = makeExit(scene, beam, halo), field = [0, 0, 0];
+  const golem = hand(halo, W.canal, camera), strike = impact(scene); scene.add(golem.root);
+  let vane = null;
+  const wayOut = makeExit(scene, beam, halo);
   return {
     boss(dt) {
-      const b = boss, near = Math.abs(X(b.x) - focus.x) < 70; if (near && !golem && have('hand') && have('arm')) { golem = hand(); scene.add(golem.root); } if (golem) golem.root.visible = near && !gate?.open;
-      if (near && golem && b.mode !== 'fallen') { golem.flash.w = b.flash > 0 ? 0.55 : 0; golem.hurt.value += (bossHurt() * 0.85 - golem.hurt.value) * (1 - Math.exp(-dt * 5)); behindRoad(golem.behind.value); poseHand(golem, b, now, dt); }
-      behindRoad(HIDE); storm.eye = camera.position.x; wild3.update(near ? dt : 0, now, golem, HIDE);
-      field[0] = X(b.x); field[1] = Math.max(4.6, (b.hover + b.lift) * S);
-      storm3.update(dt, now, field);
-      wayOut(b, now, golem);
+      const b = boss, near = Math.abs(X(b.x) - focus.x) < 70; golem.root.visible = near && !gate?.open;
+      if (near) { behindRoad(golem.behind.value); poseHand(golem, b); }
+      strike(b, near ? b.struck : -1);
+      storm.eye = camera.position.x;
+      storm.tide = smooth(0, 1, b.tide);
+      storm.bloom = smooth(0, 1, b.storm);
+      wayOut(b, now);
     },
     dressed(slot, level) { if (slot.kind !== 'hall') return; vane = null; const name = `vane-${level}`; if (!have(name)) return; vane = model(name); vane.position.set(...M[name].pivot); slot.model.add(vane); },
     things(dt, now) {
-      if (vane) vane.rotation.z = -now * 0.7; magnets3.update(magnets, focus.x, dt, now); blows(); danger3.update(awake() ? dangers().filter(d => seen((d.a + d.b) / 2, 40)) : []);
+      if (vane) vane.rotation.z = -now * 0.7; magnets3.update(magnets, focus.x, dt, now); danger3.update(awake() ? dangers().filter(d => seen((d.a + d.b) / 2, 40)) : []);
       stages3(town.walls.filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1 && seen(w.x)), (m, w) => m.position.set(X(w.x - 24), 0, -2.2));
     },
     rifts(open) { portals3(open, (m, r) => { const {f, h} = m.userData; m.position.set(X(r.x) + (r.hit > 0 ? Math.sin(now * 80) * 0.08 : 0), 0, 0); FILES.portal(f, o.still ? 0 : now); f.flash.w = r.hit > 0.15 ? 0.5 : 0; h.scale.setScalar(5 + Math.sin(now * 3) * 0.5); }); return true; },
-    // An arrow that circles in a magnet's field is charged: a blue trail, and a line round it.
-    arrow(m, a, put) {
-      const {t, rim} = m.userData, hot = a.mode === 'orbit' && !a.jam; m.userData.plain ||= t.material; if (!charged) { charged = t.material.clone(); charged.uniforms.c.value.set('#38dcff'); } t.material = hot ? charged : m.userData.plain;
-      if (hot) { put(m, a, 0, 2.2); rim.visible = true; m.scale.setScalar(1.35); } return hot;
-    },
-    glow(add) { for (const g of magnets) { add(g.x, 2, 0.7, '#38c8ff', (1 - g.away) * (0.42 + 0.3 * (g.call > 0)), 8); if (g.jam) add(gearsOf(g), 1.6, 0.8, '#8ff0ff', 0.4, 6); } },
-    lit(one) { one(golem, 0); one(wild3.bloom, 0, 8); one(wild3.coat, 4, 8); },
+    // Only the wall archer's dedicated crane shot is enlarged.
+    arrow(m, a, put) { if (a.mode !== 'orbit') return false; put(m, a, 0, 2.2); m.userData.rim.visible = true; m.scale.setScalar(1.45); return true; },
+    lit(one) { one(golem, 0, 10); },
     // On a wide screen the picture sits half a metre lower: less empty road below, more northern lights above.
     // At the way out it stays as close as on the road, where the shared view steps back for level 1's port: from there the end of the canal would show.
     view(at, eye) { const side = 1 - smooth(0, 1, eye.close), port = (eye.port || 0) * side; return {...at, dist: lerp(at.dist, Math.min(at.dist, 24), port), cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * side - port * 3.6}; },
@@ -119,6 +106,6 @@ export function createLevel(o) {
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.snap(o.fresh); W.wet(dt, focus.x); W.sway(shared.uTime.value); },
     sharp(level) { W.canal.setQuality(PHONE ? ['medium', 'low', 'low'][level] : ['high', 'medium', 'medium', 'low'][level]); },
-    get golem() { return golem; }, get wild() { return wild3; },
+    get golem() { return golem; }, 
   };
 }

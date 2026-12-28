@@ -24,10 +24,10 @@ function perch(m) { // the nearest free branch, for a bat that lives out here
   if (m.perch !== undefined) return m.perch; const x = BRANCHES.filter(x => x > edge(1) + 60 && !mobs.some(o => o !== m && o.perch === x)).sort((a, b) => Math.abs(a - m.x) - Math.abs(b - m.x))[0]; return m.perch = x !== undefined && Math.abs(x - m.x) < 460 ? x : null;
 }
 LEVEL.mob = (m, dt) => {
-  const T = MOBS[m.kind]; m.was = m.x; if (m.kind === 'rat') return rimRat(m, dt);
+  const T = MOBS[m.kind]; m.was = m.x; if (m.hoist) return liftedMob(m,dt); if (m.kind === 'rat') return rimRat(m, dt);
   if (m.kind !== 'bat') return false;
   if (m.home && !m.awake && !m.wave && !m.raid && !m.hunts && !awake() && perch(m)) { // hanging: it drops when you stand below it, or when you come for an arrow nearby
-    m.hang = true; m.x = m.spawnX = m.perch; m.y = GROUND_Y - BRANCH + 14; m.vx = m.vy = 0; const close = Math.abs(p.x - m.x), greedy = close < 190 && arrows.some(a => (a.mode === 'stuck' || a.jam && !a.ally) && Math.abs(a.x - p.x) < 60);
+    m.hang = true; m.x = m.spawnX = m.perch; m.y = GROUND_Y - BRANCH + 14; m.vx = m.vy = 0; const close = Math.abs(p.x - m.x), greedy = close < 190 && arrows.some(a => a.mode === 'stuck' && Math.abs(a.x - p.x) < 60);
     if (close < 46 || greedy) { m.awake = true; m.hang = false; m.mode = 'warn'; m.t = 0.45; m.prey = p; if (near(m.x)) sfx.flap(); } return true;
   }
   m.hang = false; if (m.mode !== 'act') return false; // it folds its wings, drops on its prey, and climbs back

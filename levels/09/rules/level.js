@@ -37,29 +37,32 @@ Object.assign(TUNE, {riftHp: [2, 2]});
 EYE.mast = true; // the Eye on poles, so the archers on the wall don't hide it
 TUNE.boss = { // wind-ups long enough to read the body (Arnaud, 2026-12-24)
   waveSpeed: 235, waveReach: 430, rockGravity: 500, fireLife: 2.6, flinch: 0.3, losesYou: 6,
-  perJam: 2, gap: [0.65, 0.5, 0.38], slide: [150, 185, 215], open: [5, 4.5, 4.4], jam: [4, 3.5, 3.1], // per part
-  swatWarn: [1, 0.9, 0.8], swat: 0.16, swatReach: 152, liftWarn: 0.85, wind: 0.8, cogLoop: 0.62, hang: [0.95, 0.8, 0.68], snipWarn: 0.62, snips: [3, 4, 5], cogs: [2, 3, 3],
-  calls: [14, 11, 9], guards: [1, 2, 3], cuffOpen: 1.15, cuffShut: 0.75};
+  // per part: gap = the pause between two attacks, stuck = how long its fingers are within a crane's reach, reach = how far to each side of a crane, jam = how long the crane holds them
+  perJam: 2, gap: [0.5, 0.45, 0.4], stuck: [2.9, 2.5, 2.9], reach: [120, 150, 135], jam: [4.4, 4.1, 4], home: 0.75,
+  walk: 125, close: 150, raise: 1.15, raise2: 0.8, chase: 330, lock: 0.34, slam: 0.17, // 1: fist
+  float: 260, apart: 214, aim: 0.95, every: 0.48, flight: 0.62, // 2: flying fingers
+  beat: 0.42, keyWarn: 0.75, keyUp: 0.4, chord: 1.25, // 3: piano
+  calls: [14, 13, 12], guards: [1, 1, 2]};
 
-/* ---------- what is only here: magnets and blades, brass branches ---------- */
-// A machine (a magnet, then gears and a falling blade) stands in front of every wall, and some alone on the road; machines inside the city are folded into the road. PALMS: bare magnets in the land of the boss.
-const MACHINES = [600, 940, 1780, 2140, 2560, 3220, 3840, 4780], PALMS = [5040, 5310, 5580];
+/* ---------- what is only here: cranes, brass branches ---------- */
+// Each wall has a crane 140 px ahead of it. Cranes inside the city retract. PALMS mark the three taller cranes.
+const MACHINES = [700, 970, 1880, 2190, 2660, 3290, 3940, 4880], PALMS = [5040, 5310, 5580];
 const FIGHT = {from: LINES[LAST] + 110, to: WORLD.max - 90}; // the hand never comes closer to the city than this
 const BRANCHES = [1420, 1540, 2790, 3060, 3440, 3640, 4070, 4600]; // trees whose branch hangs over the road: the bats' places. None within 140 px of a wall, or it can't be rebuilt
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 9, hall: true, id: 'aurora', name: 'Aurora Works', boss: 'The Pruning Hand',
+const LEVEL = {number: 9, hall: true, id: 'aurora', name: 'Aurora Works', boss: 'The Ivory Hand',
   elite: {name: 'The Magnet Ape', model: true, like: 'anvil', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [3, 3, 2], // 8, a third less than the 12 it had (Arnaud, 2026-12-24, every boss)
-  way: 'Step through the clockwork gate', wake: 'Wake the Pruning Hand with the Eye', done: () => `The great wheel turns freely again. ${comesNext()}`, leaving: ['You climbed to the next floor', 'The next floor is waiting'],
-  how: () => boss.jam ? 'Shoot the amber seed in its palm' : 'Shoot over the bright magnet, into the gears of its wrist',
+  hits: [2, 3, 3], // 8, a third less than the 12 it had (Arnaud, 2026-12-24, every boss)
+  way: 'Step through the clockwork gate', wake: 'Wake the Ivory Hand with the Eye', done: () => `The great wheel turns freely again. ${comesNext()}`, leaving: ['You climbed to the next floor', 'The next floor is waiting'],
+  how: () => boss.jam ? 'Shoot the amber heart' : ['Lure the fist under a crane, dodge, and shoot the crane\'s round eye', 'Let the fingers fly at you beside a crane, then shoot its round eye', 'Stand on the free key and shoot up, at the finger that doesn\'t play'][boss.phase - 1],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425, camp: {deck: 41, back: 24},
-  magnets: [...MACHINES.map(x => ({x})), ...PALMS.map(x => ({x, bare: true, boss: true}))], charger: 'saw', // charger: the archers hold a blade down for it (rules/magnets.js)
+  magnets: [...MACHINES.map(x => ({x})), ...PALMS.map(x => ({x, bare: true, boss: true}))], charger: 'saw',
   dry: true, // nobody fishes here
   // No tree to cut stands in front of a machine, and none in the land of the boss (Arnaud, 2026-12-25, for level 1).
-  vistas: [...MACHINES.map(x => [x - 30, x + 186]), [4860, 6100]],
+  vistas: [...MACHINES.map(x => [x - 100, x + 186]), [4860, 6100]],
   quiet: [[CAMP - 230, CAMP + 230]],
   strays: [['cog', 'rat'], ['cog', 'rat', 'rat', 'bat']], heavy: ['saw', 'anvil'], hunters: n => n < 3 ? [n % 2 ? 'bat' : 'cog'] : ['bat', n % 4 ? 'cog' : 'saw'],
   // The developer menu (rules/dev.js)

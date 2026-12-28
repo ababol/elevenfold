@@ -78,13 +78,13 @@ export const FOES = {
       if (s.warn) { const u = soft(s.t / 0.3), sc = sin(s.t * 21); pitch = 0.2 * u; head = 0.42 * u; jaw = 0.3 * u; y = -0.1 * u; z = -0.3 * u; blades = 0.05 * sin(s.time * 60); tail = 0.4 * u; g.legFR = [u * (0.35 + 0.45 * sc), 0, 0]; g.fast = 22; }
       else if (s.act) { pitch = 0.1 + 0.09 * sin(w * 2); head = 0.4; jaw = 0.35; y = 0.12 * abs(sin(w)); size = 0.85; tail = 0.3 * sin(w * 2); blades = 0.06 * sin(s.time * 70); g.fast = 45; }
       else if (s.stun) { const d = shake(s.t, 11, 2.4); pitch = -0.12 + d * 0.15; head = -0.25 + 0.14 * sin(s.time * 2.4); jaw = 0.4; roll = 0.12 + d * 0.16; y = -0.12; size = 0; }
-      g['@trunk'] = [0, y + s.bob * 0.04, z]; g.trunk = [pitch + s.sway * 0.07, 0, roll]; g.head = [head, s.stun ? 0.3 * sin(s.time * 1.9) : 0, 0]; g.jaw = [jaw, 0, 0]; g.tail = [-tail, 0.2 * sin(s.time * 2.2), 0]; for (let i = 1; i < 5; i++) g['@saw' + i] = [blades * 0.3, 0, 0]; f.spin = (f.spin || 0) + s.dt * (s.stun ? 0 : s.act ? 16 : s.warn ? 9 : 2.2); // its four saw blades turn
+      g['@trunk'] = [0, y + s.bob * 0.04, z]; g.trunk = [pitch + s.sway * 0.07, 0, roll]; g.head = [head, s.stun ? 0.3 * sin(s.time * 1.9) : 0, 0]; g.jaw = [jaw, 0, 0]; g.tail = [-tail, 0.2 * sin(s.time * 2.2), 0]; for (let i = 1; i < 5; i++) g['@saw' + i] = [blades * 0.3, 0, 0]; f.spin = (f.spin || 0) + s.dt * (m.hoist ? 22 : s.stun ? 0 : s.act ? 16 : s.warn ? 9 : 2.2); // its four saw blades turn
       if (!s.warn) [['FL', 0], ['HR', 0.5], ['FR', PI], ['HL', PI + 0.5]].forEach(([n, at]) => { g['leg' + n] = [-size * cos(w + at) - pitch, 0, 0]; g['@leg' + n] = [0, lift * size * 0.5 * max(0, -sin(w + at)) - y, 0]; });
     },
   },
   anvil: { // the wall breaker: three legs down, three up, gears turning on its back; it lowers its plate and tosses
     pose(g, m, s, f) {
-      const w = s.run / STRIDE.anvil * TAU, k = s.go, br = sin(s.time * 1.3); let head = 0.05 + 0.05 * k * sin(w * 2) + 0.03 * br, open = 0, body = 0.02 * k * sin(w * 2), z = 0; f.orbit = (f.orbit || 0) + s.dt * (s.warn ? 7 : s.stun ? 0.6 : 1.5);
+      const w = s.run / STRIDE.anvil * TAU, k = s.go, br = sin(s.time * 1.3); let head = 0.05 + 0.05 * k * sin(w * 2) + 0.03 * br, open = 0, body = 0.02 * k * sin(w * 2), z = 0; f.orbit = (f.orbit || 0) + s.dt * (m.hoist ? 12 : s.warn ? 7 : s.stun ? 0.6 : 1.5);
       if (s.warn) { const u = soft(s.t / 0.3); head = 0.4 * u; body = 0.05 * u; z = -0.22 * u; open = 0.35 * u; g.fast = 16; }
       else if (s.act) { const u = soft(s.t / 0.09); z = mix(-0.22, 0.34, u); head = mix(0.4, -0.49, soft((s.t - 0.05) / 0.09)); body = -0.1 * u; open = 0.35 * (1 - u); g.fast = 42; }
       else if (s.stun) { const d = shake(s.t, 10, 2.6); head = -0.3 + d * 0.15; open = 0.9; body = -0.13 + d * 0.06; }
@@ -105,7 +105,29 @@ export function poseFoe(f, m, s, dt) {
   const S = {...s, dt: d, t: o.t, go: o.go, sway: clamp(-spring(o.sway, fx, d, 90, 9) * 1.1, -1, 1), bob: clamp(spring(o.bob, fy, d, 120, 11), -1, 1), air: m.ground === false && !MOBS[f.kind].flies && name === 'walk'};
   S.run = s.run / (f.root.scale.x || 1); const dir = m.face > 0 ? 1 : -1; WAY.x = clamp(cos(f.yaw) * dir, -0.6, 0.6); WAY.z = Math.sqrt(1 - WAY.x * WAY.x);
   const g = {}; FOES[f.kind]?.pose(g, m, S, f);
+  const load = m.hoist, pin = load?.k || 0;
+  if (load) {
+    const w = load.phase + s.time*29;
+    g.fast = 64;
+    const back = g.body || g.trunk;
+    back[0] = mix(back[0], f.kind==='saw' ? .43 : f.kind==='anvil' ? .69 : .56, pin);
+    back[2] *= 1-pin;
+    if (g['@trunk']) g['@trunk'][1] *= 1-pin;
+    if (g.head) g.head[0] = (f.kind==='anvil' ? .08 : -.12) + .085*cos(w*.46);
+    if (g.jaw) g.jaw[0] = .66 + .14*cos(w);
+    if (g.lens) g.lens[0] = -1.32;
+    if (f.kind==='anvil') {
+      for (const [n,e] of SIDES) for(let j=1;j<=3;j++) {
+        strut(g,'leg'+n+j+'a','leg'+n+j+'b',e,w+(e+j*2)*1.57,1,.49,.5);
+        g['leg'+n+j+'a'][2] -= e*.38;
+      }
+    } else {
+      let j = 0;
+      for (const key in g) if (key.startsWith('leg')) g[key][0] = -.3 + .82*sin(w+j++*1.9);
+    }
+  }
   // feet that walk must follow closely; coming out of a blow it gathers itself slowly
   const want = g.fast || (walks ? mix(14, 60, soft((o.since - 0.1) / 0.35)) : o.since < 0.5 ? 9 : 14); ease(f, g, dt, want); if (f.spin) for (let i = 1; i < 5; i++) f.J['saw' + i].rotation.x = f.spin * (i % 2 ? 1 : -1);
-  const yaw = dir * (PI / 2 - (MOBS[f.kind].flies ? 0.42 : name === 'act' ? 0.24 : mix(0.42, 0.28, o.go))); f.yaw += (yaw - f.yaw) * (1 - exp(-dt * 12)); f.root.rotation.y = f.yaw; f.hot.value = s.warn ? 1 : 0;
+  const yaw = dir * (PI / 2 - (MOBS[f.kind].flies ? 0.42 : name === 'act' ? 0.24 : mix(0.42, 0.28, o.go))); const angle = f.kind==='saw' ? .72 : f.kind==='anvil' ? .78 : 1.27;
+  f.yaw += (mix(yaw,dir*angle,pin) - f.yaw) * (1 - exp(-dt * 12)); f.root.rotation.y = f.yaw; f.hot.value = s.warn ? 1 : 0;
 }
