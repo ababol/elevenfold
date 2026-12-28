@@ -11,11 +11,15 @@ const OPEN = [ // where they hold still while they breathe in, seen from her: [p
 ];
 
 function calmBoss(x = HYDRA.mid) {
-  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, v: 0, bites: [], beam: null, sweeper: 0, sweepDir: 1, swept: 0, swing: [], long: 3, open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0, vx: 0, vy: 0}))};
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', lastLit: 0, dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, slammed: 0, crumble: 0, away: 0, breathing: false, from: x, to: x, taken: 0, v: 0, bites: [], beam: null, sweeper: 0, sweepDir: 1, swept: 0, swing: [], long: 3, open: {x, y: GROUND_Y, side: 1}, heads: HOMES.map(([dx, up], i) => ({i, x: x - dx * 0.6, y: GROUND_Y - 24 - i * 9, cut: 0, long: 1, stun: 0, vx: 0, vy: 0}))};
   waves = []; rocks = []; flames = []; gate = null; for (const g of drafts) if (g.boss) { g.held = true; g.mode = 'still'; }
 }
 function wakeBoss() {
-  if (boss.mode !== 'roam' || nextRift()) return; say(boss.x, boss.y - 170, 'It has seen you!', '#ffb0a0'); boss.mode = 'roar'; boss.t = 1.6; if (!calm) shake = 6;
+  if (boss.mode !== 'roam' || nextRift()) return;
+  boss.mode = 'roar';
+  boss.t = 2.4;
+  boss.call += boss.t - 1.6; // keep the first guards at the same time after getting up
+  if (!calm) shake = 6;
 }
 function footholds() { return slabs.filter(s => s.up > 0.3); }
 
@@ -116,7 +120,12 @@ function dangers() {
 function breatheIn() { const b = boss, T = TUNE.boss; b.mode = 'stoop'; b.t = T.stoop; b.long = T.breath[b.phase - 1] + (b.phase === 1 && !b.hits ? 1 : 0); b.open.side = Math.sign(b.x - p.x) || -b.face; } // longer until the first hit, so there is time to understand it
 function stepBoss(dt) {
   if (!dt) return; const T = TUNE.boss, b = boss, was = b.x; b.flash = Math.max(0, b.flash - dt); b.slammed = Math.max(0, b.slammed - dt); b.stabbed = Math.max(0, (b.stabbed || 0) - dt); b.t -= dt;
-  if (b.mode === 'roam') { if (Math.abs(p.x - b.x) < T.sight) wakeBoss(); return; }
+  if (b.mode === 'roam') {
+    // Remember where the beam broke so a fading lit never plays the knocks backwards.
+    if ((orb.on === 'boss' && orb.mode === 'fire') || !b.lit) b.lastLit = b.lit;
+    if (Math.abs(p.x - b.x) < T.sight) wakeBoss();
+    return;
+  }
   if (b.mode === 'fallen') { b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; climbOut(); return; }
   stepHeads(dt); b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { say(p.x, p.y - 60, 'The Root Hydra lost sight of you'); return calmBoss(b.x); }
   if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['chick'], ['chick', 'kite'], ['chick', 'kite', 'needle']][b.phase - 1]), clamp(b.x + (Math.sign(b.x - p.x) || 1) * (190 + i * 90), LINES[LAST] + 60, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#d9e6ea'], 14, 110); } }
@@ -147,9 +156,49 @@ function stepBoss(dt) {
 }
 function devBoss(phase) { calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; for (const h of boss.heads) { const g = headGoal(h); h.x = g.x; h.y = g.y; h.vx = h.vy = 0; } } // the developer menu starts a part of the fight
 
+// The front chin rests just clear of the middle snout. The Eye samples before
+// stepOrb writes lit, so use the current fire clock at that end of the beam.
+const brow = {x:0, y:0, z:0, pitch:0, twitch:0, first:0, second:0, third:0, fade:0};
+const contact = {x:0, y:0, z:0};
+function hydraBrow(lit) {
+  const peak = Math.max(lit, boss.lastLit || 0);
+  const fade = Math.max(0, 1 - (peak - lit) * 5);
+  const t = peak * EYE.wake, breath = Math.sin(now * 1.54 - .53);
+  let twitch = 0;
+  for (let i = 0; i < 3; i++) {
+    const u = t - EYE.knocks[i] * EYE.wake;
+    if (u < 0 || u >= .75) continue;
+    // The first flinch lingers past the bright centre of the Eye's flash.
+    const recoil = i ? u : u * .74;
+    twitch += (i ? .52 : 1) * Math.sin(recoil * 8.7) * Math.exp(-recoil * 4.7) * 2.28 * Math.min(1, (.75-u)*8);
+  }
+  twitch *= fade;
+  const rouse = fade * clamp((peak - EYE.knocks[0]) * 12, 0, 1);
+  brow.x = boss.x - 93 + 1.7 * breath + 10 * twitch - 4 * rouse;
+  brow.y = boss.y - 18 - 1.35 * breath - 14 * twitch - 3 * rouse;
+  brow.z = .85;
+  brow.pitch = .045 + .056 * breath + .33 * twitch + .06 * rouse;
+  brow.twitch = twitch;
+  brow.first = t - EYE.knocks[0] * EYE.wake;
+  brow.second = t - EYE.knocks[1] * EYE.wake;
+  brow.third = t - EYE.knocks[2] * EYE.wake;
+  brow.fade = fade;
+  return brow;
+}
+function hydraContact() {
+  const h = hydraBrow(orb.mode === 'fire' ? orb.t / EYE.wake : boss.lit || 0);
+  // Near maxilla ridge (-.162, .65, -.679), after jaw rotation and yaw.
+  // 20 px/m times .96 times .83 at rest.
+  const c = Math.cos(h.pitch), s = Math.sin(h.pitch);
+  contact.x = h.x + 15.936 * (-.015 * c + .652 * s);
+  contact.y = h.y - 15.936 * (.015 * s + .652 * c);
+  contact.z = h.z + .49;
+  return contact;
+}
+
 /* ---------- simple phone controls: Sella shoots by herself ---------- */
 Object.assign(LEVEL, {
-  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'beamWarn', 'sweepWarn'], wakeAt: () => ({x: boss.x - 58, y: GROUND_Y - 52}), pace: 0.2, // three arrows within a second
+  aims: 'At the Root Hydra she shoots its three heads one after the other while they breathe in', warns: ['beatWarn', 'biteWarn', 'rainWarn', 'beamWarn', 'sweepWarn'], hydraBrow, wakeAt: hydraContact, pace: 0.2, // three arrows within a second
   aim({angleTo}) { // only when she can take all that are left
     const b = boss, left = b.heads.filter(h => !h.cut); if (!b.breathing || !left.length || b.t < 0.25 && left.length === 3 || p.arrows < left.length) return null;
     const flies = arrows.filter(a => a.mode === 'fly').length, h = left.sort((q, r) => Math.hypot(q.x - p.x, q.y - p.y) - Math.hypot(r.x - p.x, r.y - p.y))[flies % left.length]; return angleTo({x: h.x, y: h.y}, 0); // an arrow that is still on its way has its head already
