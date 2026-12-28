@@ -1,14 +1,15 @@
-# Foam
-- Added levels/sky/view/foam.js and joined createFoam in levels/sky/view/level.js. No assets, core, rule or land changes.
-- Both players use the posed thighs and shins. The contact is interpolated between pictures and stays on the hill or cloud ledge.
-- Low curls grow with speed. Take-off and landing each spread one flat ring. Fall height strengthens the landing. All fade in 0.46 s.
-- Paving follows the road shader’s stage and bounds. Walls, towers, steps and the open hand get no foam. Dents stay with the land.
-- All quality settings share one pool of 16, 8 triangles each, at most 128 triangles and one draw when active. No texture, light, random calls or per-frame allocations.
-- Tested Sella at 15–144 fps, both rigs together at 60 fps, zero and 0.1 s steps, stops, turns, jumps and surface rejection.
-- Real level captures cover running, sprinting, stopping, jumping onto the swelling road, springing off and running on, plus a slow ledge crossing.
-- In out/, code-feet-trees-1_21_2_48.jpg and code-feet-night2-0_59_1_81_2_7-near.jpg include the original glowing tracks.
-- The night phone pair and daytime turn close-ups isolate the foam by hiding the older tracks for those previews. The blue 0_57 sheet is a diagnostic mask.
-- The bright orange footprints in this copy come from printLight in land-cloud.js. They can obscure the foam. Check again with the new land.
-- Whole-scene fight medians 9.1–10.8 ms, worst 15.2 ms, 252–325 median draws and 486k–567k triangles. Physical iPhone speed unverified.
-- An unnamed ShaderMaterial compiled at roar 2.39 s, also reported before foam. No rendering errors.
-- Rules passed all three parts and both co-op worlds matched.
+# Foam on Blue Distance
+- Updated levels/sky/view/foam.js. Existing level.js hook unchanged. No edits to land, core or rules.
+- Sella and the aviator use their own thigh and shin angles and sole positions. Animation travel counts missed steps across sparse frames.
+- Small shaded curls spread and settle in 0.6 s. Three or four are live at sprint speed. Drops arc higher on landing.
+- Take-off and landing open a flat ring. Two smaller rolls follow each flank during the rise and again on landing.
+- The new town road is cloud throughout. Walls, towers, stairs and the open hand get no foam. Soldiers and creatures emit none.
+- Blue contact shadows, moonlit or rose caps, normal transparency, no glow. The shader passes the particle kind and opacity flat.
+- One fixed pool of 64, one draw while active, 8 triangles per instance, 512 maximum. No textures, lights, random calls or per-frame allocations.
+- Pose checks covered 15–144 fps, sparse samples, stopping, turning, two rigs, ledges, both jumps and zero dt.
+- out/foam-before-after.png compares the supplied frames on the left with the new frames on the right at 1.21 s and 3.77 s.
+- out/film-run.jpg covers the full sequence. out/code-foamjump-day2-0_31_0_64_0_96_1_09-near.jpg shows the rings and flanks.
+- For full moonlight see out/code-foamjump-night2-1_41-near.jpg and out/code-feet-red-5_7-near.jpg. The early night and red frames are dusk.
+- All boss phases passed. Both co-op worlds matched. No render errors or new shader compilation reported.
+- Whole-scene medians 4.8–8.2 ms, worst 11.1 ms, 245–280 median draws and 490k–529k triangles. Physical iPhone speed unverified.
+- The smallest drops disappear first at phone size. A following soldier can briefly overlap the player's trail.
