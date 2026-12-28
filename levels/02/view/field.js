@@ -22,8 +22,13 @@ const boundary=insideGL(crossing);
 let ears, litter, woods;
 export async function loadField() {
   if (today) return;
-  const loader = new T.TextureLoader();
-  [ears, litter, woods] = await Promise.all(['ears','straw','woods'].map(n => loader.loadAsync('plain/'+n+'.png')));
+  // Through fetch, which asks again for a file that a bad connection lost. An image loader asks only once.
+  const picture = async f => {
+    const r = await fetch(f); if (!r.ok) throw Error(`${f}: ${r.status}`);
+    const t = new T.Texture(await createImageBitmap(await r.blob(), {imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none'}));
+    t.flipY = false; t.needsUpdate = true; return t; // already turned over
+  };
+  [ears, litter, woods] = await Promise.all(['ears','straw','woods'].map(n => picture('plain/'+n+'.png')));
   litter.wrapS = litter.wrapT = T.RepeatWrapping;
 }
 
