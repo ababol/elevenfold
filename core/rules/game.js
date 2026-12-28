@@ -932,14 +932,17 @@ function stepCamera(dt) {
   const own = LEVEL.frame?.(); if (own !== undefined) goal = own; else if (awake() && Math.abs(boss.x - p.x) < 420) goal = (p.x + boss.x) / 2 - 20;
   cam += (clamp(goal - VIEW.w / 2, LEFT - VIEW.w / 2, WORLD.max - VIEW.w / 2) - cam) * Math.min(1, dt * 3.4);
 }
+function stepBits(dt) {
+  for (const b of bits) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; if (!b.text) b.vy += (b.glass ? -30 : 300) * dt; }
+  bits = bits.filter(b => b.life > 0);
+}
 function step(dt) {
-  if (state === 'ending') { stepBand(dt); const comes = mateComes(dt); if (LEVEL.ending && !comes) LEVEL.ending(dt); else { now += dt; if (!comes) ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
+  if (state === 'ending') { stepBand(dt); const comes = mateComes(dt); if (!LEVEL.guest) stepBits(dt); if (LEVEL.ending && !comes) LEVEL.ending(dt); else { now += dt; if (!comes) ending += dt; for (const u of [...units]) if (gate && u.march !== undefined) stepMarcher(u, dt); if (ending > 7) { state = 'won'; won(); } } return; } // who comes along still walks in behind you
   if (state === 'play' && trip) { now += dt; stepTrip(dt); return; }
   if (state === 'play' && guide) { now += dt; stepGuide(dt); return; }
   if (state === 'play' && freeze > 0) { freeze -= dt; return; }
   now += dt; shake = Math.max(0, shake - 22 * dt);
-  for (const b of bits) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; if (!b.text) b.vy += (b.glass ? -30 : 300) * dt; }
-  bits = bits.filter(b => b.life > 0);
+  stepBits(dt);
   if (state !== 'play') return;
   if (hold) stepHold(dt);
   stats.time += dt; stepClock(dt); LEVEL.step?.(dt); stepPlayer(dt); stepArmy(); stepDuty(dt); stepBeasts(dt);

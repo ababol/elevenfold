@@ -1,12 +1,18 @@
 // The Twelve (story approved by Arnaud, 2026-12-27: "i actually love the story yes implem it"). Twelve musicians carried a small flame, the gift to make things, to give it to everyone. The Keepers of the castle were afraid of that and locked them up, one on each level.
 // Once a level's boss has fallen, its musician sits on the way to the gate in a cage of light. Sella comes near, the cage opens, their lamp is lit and they play: alone first, then with everybody who is free already (music/freed-NN.mp3). From then on the menu plays its song with them (music/band-NN.mp3, menu.js).
 // The song and all its parts: the same notes as music/menu.mp3, 128 s, 90 beats a minute. How it was made: README.md, "The band".
-// mate: the musician of this level while they are in the world: {x, age: seconds since the boss fell, free: seconds since they are free, null while they are locked up, said: seconds the last one has been speaking; and once they walk along: walk: 0 playing to 1 running, way: metres run, y: how high they are on stairs, z: metres behind the road, waits: seconds the way out has waited for them}. The view shows them (view/band.js).
-// The way out stays shut until they are free (Arnaud, 2026-12-28: "prevent to take portal until i deliver musician"), and whoever takes it is joined by them ("join me at the portal once i took it (each level)"): as soon as she holds E in the gate they come running, and only then the light takes both. Level 1 has its own way for that, onto the zeppelin (LEVEL.guest).
-// LEVEL.mateAt(): where they wait, for a level whose way to the gate is no ordinary road. LEVEL.traitor: what the last one says, who let the Keepers in. There is no cage round them, and coming near is not enough: only who stops and gives them a flame (E) takes them along. Whoever walks past goes up without them.
+// mate: the musician of this level while they are in the world: {x, age: seconds since the boss fell, free: seconds since they are free, null while they are locked up; and once they walk along: walk: 0 playing to 1 running, way: metres run, y: how high they are on stairs, z: metres behind the road, light: how much of the gate's light is on them, 0 to 1, through: they are gone through it, waits: seconds the way out has waited for them}. The view shows them (view/band.js).
+// The way out stays shut until they are free (Arnaud, 2026-12-28: "prevent to take portal until i deliver musician"), and whoever takes it is joined by them ("join me at the portal once i took it (each level)"): as soon as she holds E in the gate they come running, and run past her into the light; then it takes her too. Level 1 has its own way for that, onto the zeppelin (LEVEL.guest).
+// LEVEL.mateAt(): where they wait, for a level whose way to the gate is no ordinary road. LEVEL.traitor: true on the last level: this one let the Keepers in. There is no cage round them, and coming near is not enough: only who stops and gives them a flame (E) takes them along. LEVEL.tells(): they are still telling their story, and the way out waits for that. LEVEL.gives: the words beside E. LEVEL.rises: seconds they need to get up before they can walk (all three: levels/12/rules/nerys.js).
 const BAND = ['guitar', 'accordion', 'flute', 'hand drums', 'handpan', 'koto', 'trumpet', 'double bass', 'celesta', 'cello', 'French horn', 'voice'].map((plays, i) => ({n: i + 1, plays}));
+// What each of them says once they are free (approved by Arnaud with the pictures, 2026-12-28; "okok for hints it should be natural, dont reuse the ghost please"): who listens can guess that one of them opened the door, and who. Never that she is the last boss.
+const TELLS = {
+  1: 'We were twelve. The Keepers put out our flames and locked us up.', 2: 'We only wanted to give the music away. That scared them.', 3: 'Nerys always sang us to sleep. Have you found her?', 4: 'They came at night. Everyone was asleep.',
+  5: 'I heard no one break in. Isn’t that strange?', 6: 'The song sounds empty without Nerys.', 7: 'I locked that door myself. I’m sure of it.', 8: 'The lock wasn’t broken. Someone opened it.',
+  9: 'Almost everybody is here now. But not Nerys.', // approved: "Everybody is here now. Everybody but Nerys.", for the day Aurora Works stands right below the last floor
+  10: 'Don’t ask me who. I’d rather not know.', 11: 'My dog didn’t bark that night. It was someone he knew.'};
 const MATE = {near: 58, waits: 2.2, before: 84, solo: 21.3, clear: 3.6, back: -1.35}; // near: how close she has to come. waits: seconds after the boss fell before the cage can open. before: how far before the gate they sit. solo: how long music/freed-NN.mp3 is. clear: seconds the army leaves them the road before it walks on. back: metres behind the middle of the road (view/band.js)
-const JOIN = {pace: 90, most: 150, takes: 2.4, beside: 25, back: -0.55, late: 5}; // px a second, more on a long way so that it takes no more than about `takes` seconds; px left of her where they stop; metres behind the road there; after `late` seconds she goes without waiting any longer
+const JOIN = {pace: 90, most: 150, takes: 2.4, beside: 25, back: -0.55, late: 5}; // px a second, more on a long way so that it takes no more than about `takes` seconds; px left of her where they wait while she makes up her mind; metres behind the road there; after `late` seconds she goes without waiting any longer
 let mate = null;
 window.band = {
   key: `elevenfold-band-${String(LEVEL.number).padStart(2, '0')}`, here: false, // here: freed while this page is open, for a browser that keeps nothing
@@ -16,6 +22,8 @@ window.band = {
   joined() { return BAND.slice(0, LEVEL.number - (this.own ? 0 : 1)).map(b => b.n); },
   /** the same, and whoever was freed further up in an earlier game */
   everybody() { return BAND.map(b => b.n).filter(n => this.joined().includes(n) || (() => { try { return localStorage.getItem(`elevenfold-band-${String(n).padStart(2, '0')}`) === '1'; } catch { return false; } })()); },
+  /** what the musician of this level says after their first notes */
+  tells: TELLS[LEVEL.number] || '',
   /** "The guitar plays", "The hand drums play" */
   says: (does, n = LEVEL.number) => `The ${BAND[n - 1].plays} ${does}${/drums$/.test(BAND[n - 1].plays) ? '' : 's'}`,
 };
@@ -26,7 +34,6 @@ function freeMate() {
 function stepBand(dt) {
   if (!gate) { mate = null; return; }
   mate ||= {x: LEVEL.mateAt?.() ?? gate.foot - MATE.before, age: 0, free: null}; mate.age += dt; if (mate.free !== null) { mate.free += dt; (LEVEL.guest || mateJoins)(dt); return; }
-  if (LEVEL.traitor && mate.age > MATE.waits && heroes().some(q => Math.abs(q.x - mate.x) < 130)) mate.said = (mate.said || 0) + dt;
   if (!LEVEL.traitor && mate.age > MATE.waits && heroes().some(q => !q.down && Math.abs(q.x - mate.x) < MATE.near)) freeMate();
 }
 // How high they are on the way to the gate: up high steps in small leaps, as the soldiers do.
@@ -35,14 +42,17 @@ function mateHigh(goes) {
 }
 const mateRuns = (dt, on) => { mate.way ??= 0; mate.walk = clamp((mate.walk || 0) + (on ? dt : -dt) / 0.4, 0, 1); };
 function mateJoins(dt) {
-  const her = heroes().find(q => state === 'ending' ? q.leave >= TUNE.leave : q.leave > 0), far = her ? her.x - JOIN.beside - mate.x : 0, goes = Math.abs(far) > 2; mateRuns(dt, goes); if (!goes) { if (mate.from) mate.y = mateHigh(false); return; }
-  mate.from ??= {x: mate.x, z: MATE.back}; const pace = clamp((her.x - mate.from.x) / JOIN.takes, JOIN.pace, JOIN.most), v = Math.min(Math.abs(far), pace * dt); mate.x += Math.sign(far) * v; mate.way += v * 0.05;
+  if (mate.free < (LEVEL.rises || 0)) return;
+  const her = heroes().find(q => state === 'ending' ? q.leave >= TUNE.leave : q.leave > 0), leaves = state === 'ending', far = !her || mate.through ? 0 : (leaves ? gate.x : her.x - JOIN.beside) - mate.x, goes = Math.abs(far) > 2; mateRuns(dt, goes); if (!goes) { if (mate.from) mate.y = mateHigh(false); return; }
+  mate.from ??= {x: mate.x, z: mate.z ?? MATE.back}; const pace = clamp((her.x - mate.from.x) / JOIN.takes, JOIN.pace, JOIN.most), v = Math.min(Math.abs(far), pace * dt); mate.x += Math.sign(far) * v; mate.way += v * 0.05;
+  if (leaves) mate.light = clamp(1 - Math.abs(far) / MARCH.light, 0, 1);
+  if (leaves && Math.abs(far) <= v + 2) { mate.through = true; burst(gate.x, mateHigh(false) - 24, ['#fff', '#ffe9b0', '#ffb65c'], 12, 90); tone(660, 990, 0.2, 'triangle', 0.04); }
   mate.z = mate.from.z + (JOIN.back - mate.from.z) * clamp((mate.x - mate.from.x) / 60, 0, 1); mate.y = mateHigh(true);
 }
 // She has taken the way out: does the light still wait for them? (step() in game.js)
 function mateComes(dt) {
-  if (ending > 0 || LEVEL.guest || !mate || mate.free === null || (mate.waits || 0) > JOIN.late) return false; mate.waits = (mate.waits || 0) + dt; return heroes().some(q => q.leave >= TUNE.leave && Math.abs(q.x - JOIN.beside - mate.x) > 2) || mate.walk > 0;
+  if (ending > 0 || LEVEL.guest || !mate || mate.free === null || (mate.waits || 0) > JOIN.late + (LEVEL.rises || 0)) return false; mate.waits = (mate.waits || 0) + dt; return !mate.through;
 }
-const shut = () => !!gate && !LEVEL.traitor && (!mate || mate.free === null || !!LEVEL.guestComes?.()); // the way out takes nobody yet. LEVEL.guestComes(): the level still waits for them (level 1: Linnea on her way aboard)
-const locked = () => !!mate && mate.free === null, bandHeard = () => !!LEVEL.traitor || !mate || mate.free > MATE.clear;
-function bandSpots(add) { if (LEVEL.traitor && locked() && mate.age > MATE.waits) add(mate.x, 'Give them your flame', 0, freeMate, {reach: 40, first: 30, tell: 'Give them your flame'}); }
+const shut = () => !!gate && (LEVEL.traitor ? !mate || !!LEVEL.tells?.() : !mate || mate.free === null || !!LEVEL.guestComes?.()); // the way out takes nobody yet. LEVEL.guestComes(): the level still waits for them (level 1: Linnea on her way aboard)
+const locked = () => !!mate && mate.free === null, bandHeard = () => !mate || LEVEL.traitor && mate.asked || mate.free > MATE.clear;
+function bandSpots(add) { if (LEVEL.traitor && locked() && mate.age > MATE.waits && !LEVEL.tells?.()) add(mate.x, LEVEL.gives, 0, freeMate, {reach: 44, first: 30, tell: LEVEL.gives}); }

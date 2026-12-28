@@ -10,7 +10,9 @@ export function hearFirst({now, o, a, at, loop}) {
   if (a.ring) at('ring-catch', p.x, 0.75); if (a.shine) at('ring-shine', p.x, 0.75); if (a.call) at('ring-call', p.x + Math.max(-200, Math.min(200, boss.x - p.x)), 0.9);
   const star = now.foeShots > o.foeShots && shots.filter(s => !s.ally).at(-1); if (star?.star) { at(star.sun ? boss.phase === 3 ? 'comet-black-star' : 'comet-sun-spit' : 'comet-spit', star.x, 0.6); o.foeShots = now.foeShots; }
 }
+let heart = 99; // seconds since the fall, in the last picture
 export function hearBoss({now, o, a, at, loop}) {
+  const age = mate && mate.free === null ? mate.age : 99; for (const [t, name, gain] of [[1.8, 'comet-tear', 0.5], [3.5, 'boss-slam', 0.45], [4.55, 'globe-shatter', 0.8]]) if (heart < t && age >= t && age < t + 0.5) at(name, mate.x, gain); heart = age; // its heart sinks and opens
   const b = now.boss, c = o.boss, bx = boss.x, big = (n, g = 1) => at(n, p.x + Math.max(-260, Math.min(260, bx - p.x)), Math.abs(bx - p.x) < 900 ? g : 0);
   if (b.awake && !c.awake && boss.mode !== 'fallen') big('comet-wake');
   if (b.mode !== c.mode) { const F = b.phase; if (b.mode === 'roar') big(F === 1 ? 'comet-roar' : 'comet-ignite'); if (/Warn$/.test(b.mode) || b.mode === 'stare' || b.mode === 'inhale') big(CRY[F][b.mode] || 'comet-windup', 0.9); if (b.mode === 'cross' || b.mode === 'low') big(F === 3 ? 'comet-charge' : 'comet-pass', 0.9); if (c.mode === 'fallWarn') big(F === 2 ? 'comet-fire-rain' : 'comet-stars', 0.8); if (b.mode === 'change' && F === 3) big('comet-roar'); if (b.mode === 'fallen') big('comet-fall'); }
