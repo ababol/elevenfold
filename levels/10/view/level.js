@@ -11,6 +11,7 @@ import {griffin, poseGriffin, beakOf} from './boss.js';
 import {changes, closeIn, frameBook, passBook} from './change.js';
 import {makeStage} from './stage.js';
 import {makePages} from './pages.js';
+import {makeZones} from './zones.js';
 import {KEYS, MIST, OPEN, weigh} from './areas.js';
 import {DYES} from './people.js';
 import {DYE} from './recruit-banners.js';
@@ -35,7 +36,7 @@ const ADD = {transparent: true, depthWrite: false, side: T.DoubleSide, blending:
 
 export function createLevel(o) {
   const {scene, camera, renderer, screen, W, focus, land, still, shared, crowd, halo, beamMat, trail, seen, behindRoad, lampOff, quality3, sun, sky, mixed} = o;
-  toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); W.uncovered = () => { screen.fresh = true; }; /* the far land is drawn anew at once */ const pages3 = makePages(scene);
+  toneShared(); stage3 = makeStage({scene, renderer, camera, W, land}); W.uncovered = () => { screen.fresh = true; }; /* the far land is drawn anew at once */ const pages3 = makePages(scene), zones3 = makeZones(scene);
   W.mirror = (r, c) => { c.updateMatrixWorld(); return W.canal.mesh.visible && W.canal.mirror(r, scene, c); };
 
   /* ---------- quills, paper cranes, gusts, portals ---------- */
@@ -67,7 +68,7 @@ export function createLevel(o) {
     for (const g of [living, paper]) if (g) g.root.visible = g.glow.visible = near && g === shown && !stage3.shadowed() && !(ready && b.mode === 'fallen'); if (ready) stage3.blade.root.visible = false; if (!near || !shown?.root.visible) return;
     shown.lod(Math.min(1, quality3.coarse)); shown.root.position.set(X(b.x) + (b.onTop > T0.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), shown.deep); poseGriffin(shown, b, now, dt); shown.rig.position.z -= stage3.behind * 6; if (shown === paper) thin(b, now); behindRoad(shown.behind.value);
     shown.flash.w = 0.16 * clamp01(b.flash / 0.35); shown.hurt.value += (bossHurt() - shown.hurt.value) * (o.fresh ? 1 : 1 - Math.exp(-dt * 5));
-    const glow = shown.glow; glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(3.4 + Math.sin(now * 7) * 0.35); // it shines only while it can be hurt
+    const glow = shown.glow; glow.position.copy(beakOf(shown)); glow.position.z = 1.2; glow.visible = beakOpen(); glow.scale.setScalar(4.6 + Math.sin(now * 7) * 0.6); // it shines only while it can be hurt
   }
   // Phase 2: it folds itself flat and slides along the road as a blade of paper.
   function thin(b, now) {
@@ -83,6 +84,7 @@ export function createLevel(o) {
     depth: (o, z) => o !== p ? z : gate ? passBook(z, gate) : z > 0.9 ? z : z + (pages.some(g => g.up < 0.7 && Math.abs(g.x - p.x) < 34) ? 0.8 : p.on?.pop ? -0.35 : pops.some(q => q.up > 0.3 && Math.abs(q.x - p.x) < 36) ? 0.55 : 0),
     dressed(slot, level) { if (slot.kind === 'hall') vane = vaneOf(slot, level); },
     things(dt, now) {
+      zones3(dt);
       const here = list => list.filter(q => seen(q.x)); if (vane) vane.rotation.z = -now * 0.7; W.turn(dt, still ? 0 : now);
       pages3.update(boss.phase > 1 ? pages.filter(g => !g.boss || g.up < 0.97) : pages, focus.x, dt);
       scaffolds(here(town.walls).filter(w => w.hp > 0 && !STAGES[w.stage].top && w.age > 1), (m, w) => m.position.set(X(w.x - 24), 0, -2.2)); // steps up to a wall without a walk

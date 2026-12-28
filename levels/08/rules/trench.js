@@ -14,7 +14,7 @@ function meetsFin(a, dt) {
 LEVEL.shielded = (m, vx, vy) => false;
 LEVEL.fly = (a, dt) => {
   if (!a.fell) { const m = meetsFin(a, dt); if (m) { if (a.freed > 0) m.fold = 1.6; if (a.ghost) a.gone = true; else { a.mode = 'loose'; a.vx *= -0.12; a.vy = -120; a.freed = 0; } return true; } }
-  if (a.freed > 0) helpAim(a, dt);
+  if (awake()) { if (a.freed > 0) helpAim(a, dt); else if (!a.fell) lifted(a); }
   return bubbleArrow(a, dt);
 };
 LEVEL.shot = (s, dt) => {
@@ -34,7 +34,7 @@ LEVEL.mob = (m, dt) => {
   return false;
 };
 // The bang of a bubble wakes the fleas that sleep near it: they jump.
-LEVEL.popped = b => { if (Math.abs(b.x - p.x) < 420) for (const m of mobs) if (m.kind === 'flea' && !m.inside && m.home && !m.awake && Math.abs(m.x - b.x) < 170 && m.ground) { m.awake = true; m.vy = -330; m.mode = 'walk'; m.leap = Math.sign(p.x - m.x) * 60; } };
+LEVEL.popped = (b, how) => { if (awake() && b.arrow) b.arrow.lift = b.lift || how === 'jump' || heroes().some(highUp); if (how === 'jump' || b.lift) for (const q of bubbles) if (q.fuse > 0) q.lift = true; if (Math.abs(b.x - p.x) < 420) for (const m of mobs) if (m.kind === 'flea' && !m.inside && m.home && !m.awake && Math.abs(m.x - b.x) < 170 && m.ground) { m.awake = true; m.vy = -330; m.mode = 'walk'; m.leap = Math.sign(p.x - m.x) * 60; } };
 
 /* ---------- hooks ---------- */
 Object.assign(LEVEL, {
@@ -43,7 +43,7 @@ Object.assign(LEVEL, {
     const wall = edge(1), fight = awake(); for (const g of springs) { if (!g.boss) g.shut = g.x < wall; else g.held = fight || heroes().every(q => Math.abs(q.x - g.x) > 520); } stepBubbles(dt);
     if (LEVEL.volley()) for (const a of arrows) if (!a.ghost && a.mode === 'stuck' && a.age > QUICK.lies) comeBack(a);
   },
-  player(dt) { bubblePlayer(); quickQuiver(dt); },
+  player(dt) { if (p.ground) p.lofty = false; bubblePlayer(); quickQuiver(dt); },
   arrow: a => a.mode === 'bubble', keeps: a => a.mode === 'bubble', // a bubble moves its arrow and keeps it
   volley: () => awake() && boss.mode !== 'fallen',
 });
