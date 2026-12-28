@@ -120,6 +120,7 @@ function carry(by) {
   const o = other, b = boss, was = p.x, takes = q => Math.abs(q.x - was) < 900 && !(q.lift > 9); o.far += by; o.moved += by; each(() => { p.x += by; cam += by; }); b.x += by; for (const t of [...b.track, ...b.way || []]) t.x += by; if (b.home) b.home += by;
   for (const l of [mobs, units, folk, arrows, shots, rocks, waves, coins, bags, flames, embers, bits]) for (const q of l) if (by > 0 ? takes(q) && l !== units && l !== folk : q.x > 1e4) { q.x += by; if (q.goal !== undefined && isFinite(q.goal)) q.goal += by; if (q.from !== undefined && isFinite(q.from)) q.from += by; }
   if (gate) { gate.x += by; gate.foot += by; for (const s of gate.steps) s.x += by; }
+  if (mate) mate.x += by; // Nerys waits beside the way out: without this they stayed behind on the planet, and nobody could save them
 }
 function comeHome() { // back to the same place of the round road, at that turn of it where the way out has room
   if (!other.far) return; const G = OTHER.girth, at = (gate?.x ?? p.x) - OTHER.far, turns = Math.ceil((5100 - at) / G); carry(-OTHER.far + turns * G); other.far = 0; buildLand();
