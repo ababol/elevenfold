@@ -3,7 +3,7 @@
 import {createLiquid} from '../water/canal-water.js';
 import * as T from 'three';
 import {X, S, rnd, lerp, clamp01, smooth} from './kit.js';
-import {shared, solid} from './mat.js';
+import {FINE, shared, solid} from './mat.js';
 import {split} from './parts.js';
 import {M, still, many, relod, mats, MAT} from './models.js';
 import {loadGlb} from './glb.js';
@@ -19,6 +19,14 @@ const HIGH = RISE * S, BACK = -11.6, STEP = 270, FIRST = BOWLS[0]; // how high t
 const TREES = ['tree-a', 'tree-b'];
 export async function loadLand(onPart) {
   await loadGlb(FILES.land, '', onPart); for (const n of Object.keys(FILES.land)) if (/\.1$/.test(n)) M[n.slice(0, -2)].solid[1] = M[n].solid[0];
+  if (FINE) {
+    // Only the flat span has a brass strip set into the paving (z = ±.047).
+    // Tag it in model space so the tag follows the deck as it rises.
+    const {position, normal, _kj} = M['bridge-flat'].solid[0].attributes;
+    for (let i = 0; i < position.count; i++) {
+      if (_kj.getX(i) === 1 && normal.getY(i) > .99 && Math.abs(position.getZ(i)) < .05) _kj.setX(i, 1.125);
+    }
+  }
   for (const k of TREES) split(k, FILES.crown, k + '-top', k + '-stump');
 }
 export function makeWorld(scene, sky) {
@@ -51,7 +59,35 @@ export function makeWorld(scene, sky) {
   let seenAs = '', asked = null; W.deck = () => { let how = ''; for (const q of PIECES) { q.flat = deckAt(q); const k = smooth(0, 1, q.flat); if (q.slab) { q.shown = k > 0.001; q.slab.position.y = -0.45 - (1 - k) * 3.2; q.slab.scale.y = Math.max(0.01, k); for (const g of [q.under, q.right, q.left]) if (g) g.position.y = -(1 - k) * 3.2; } if (q.wave) { q.wave.position.y = -k * 1.4; q.waves = k < 0.999; } how += (q.shown ? 1 : 0) + (q.waves ? 2 : 0) + (q.flat > 0.98 ? 4 : 0); } if (how !== seenAs) { seenAs = how; if (asked) W.update(...asked); } }; // a piece that comes or goes is there at once
 
   /* ---------- the canal of liquid starlight ---------- */
-  const canal = W.canal = createLiquid(T, {preset: 'stars', x: (LAND.from + LAND.to) / 2, length: LAND.to - LAND.from, farZ: CANAL.from, nearZ: CANAL.to, y: CANAL.water, own: false, most: [960, 640]}); canal.mesh.renderOrder = 5; canal.mesh.layers.set(1); scene.add(canal.mesh); W.mirror = (renderer, c) => (canal.mesh.visible || W.round) && canal.mirror(renderer, scene, c);
+  const canal = W.canal = createLiquid(T, {preset: 'stars', x: (LAND.from + LAND.to) / 2, length: LAND.to - LAND.from, farZ: CANAL.from, nearZ: CANAL.to, y: CANAL.water, own: false, most: [960, 640]}); canal.mesh.renderOrder = 5; canal.mesh.layers.set(1); scene.add(canal.mesh); W.mirror = (renderer, c) => (canal.mesh.visible || W.round) && sky.blueMirror(() => canal.mirror(renderer, scene, c));
+  // Keep the stars, soften the luminous web underneath the mirror.
+  // dressLand provides the same uFine as the shared reflection offset.
+  if (FINE) {
+    const water = canal.mesh.material;
+    water.fragmentShader = water.fragmentShader.replace('tint*web*.95', 'tint*web*mix(.95,.49,uFine)');
+  }
+  // Reuse the canal's ripples for a broken path directly below the disc.
+  const surface = canal.mesh.material;
+  surface.uniforms.uSolar = sky.u.uSolar;
+  surface.uniforms.uDisc = sky.u.sunD;
+  surface.uniforms.daySunColor = sky.u.daySunColor;
+  surface.uniforms.uHours = sky.u.uHours;
+  surface.fragmentShader = 'uniform float uSolar; uniform vec3 uDisc,daySunColor; uniform vec4 uHours;\n' + surface.fragmentShader
+    .replace('glint*.8;', `glint*.8;
+    // Keep lit reflections warm, with a cooler, richer bed between them.
+    if(uHours.y>0.){
+      vec3 depth=mix(vec3(.59,.91,1.06),vec3(.22,1.17,1.32),uHours.z);
+      depth=mix(depth,vec3(.71,1.,1.27),uHours.w);
+      colour*=mix(vec3(1.),depth,uHours.y*(1.-smoothstep(.025,.19,colour.r)));
+    }
+    if(uSolar>0.){
+      vec3 sun=mat3(viewMatrix)*uDisc, view=mat3(viewMatrix)*eye;
+      float dx=view.x/view.z-sun.x/min(-.1,sun.z);
+      float acrossSun=abs(dx+.013*wave+.021*slope.x);
+      float beam=1.-smoothstep(.0,.037,acrossSun);
+      float ripple=smoothstep(.04,.44,wave+.1*grain);
+      colour+=daySunColor*vec3(.3125,.17114,.045455)*uSolar*beam*(.05+.46*ripple+.71*ripple*ripple);
+    }`);
   for (let cx = LAND.from; cx < LAND.to; cx += 48) chunks.push({g: row('channel', [0, 1, 2, 3].map(i => ({x: cx + 6 + i * 12, y: CANAL.water + 0.07, z: (CANAL.from + CANAL.to) / 2, size: [1, 1, 1]})), {layer: 1, shadow: false}), x: cx + 24, r: 52});
   let drop = 1; W.wet = (dt, x) => { canal.update(dt); W.deck(); if ((drop -= dt) < 0) { drop = 1 + Math.random() * 2; canal.ripple(x + (Math.random() - 0.5) * 24, 3.6 + Math.random() * 5, 0.2 + Math.random() * 0.25); } };
 
@@ -78,7 +114,7 @@ export function makeWorld(scene, sky) {
 
   /* ---------- the air: slow specks of starlight ---------- */
   { const N = 110, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) p.set([rnd(i, 1) * 50, -1.5 + rnd(i, 2) * 11, -13 + rnd(i, 3) * 14], i * 3); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
-    W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: {uTime: shared.uTime, uCam: shared.uCam, high: {value: 720}}, vertexShader: 'uniform float uTime,uCam,high;varying float a,h;void main(){vec3 p=position;float k=p.x*7.3;h=fract(k*.37);p.x=mod(p.x-uTime*.10+sin(uTime*.23+k)*.6-uCam+25.,50.)-25.+uCam;p.y=mod(p.y+1.5+uTime*.10,11.)-1.5;vec4 m=modelViewMatrix*vec4(p,1.);a=(.2+.8*pow(sin(uTime*.7+k*3.)*.5+.5,3.))*(1.-smoothstep(20.,25.,abs(p.x-uCam)));gl_Position=projectionMatrix*m;gl_PointSize=.055*(.5+fract(k))*high/-m.z*1.9;}', fragmentShader: 'varying float a,h;void main(){vec2 p=abs(gl_PointCoord-.5)*2.;float d=length(p),s=max(0.,1.-d);float star=s*s+.6*max(0.,1.-p.x*7.)*(1.-p.y)+.6*max(0.,1.-p.y*7.)*(1.-p.x);gl_FragColor=vec4(mix(vec3(.55,.9,1.3),vec3(1.3,.85,.6),step(.8,h))*star,a*.75);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); W.motes.renderOrder = 20; scene.add(W.motes); }
+    W.motes = new T.Points(g, new T.ShaderMaterial({transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: {uSolar: sky.u.uSolar, uTime: shared.uTime, uCam: shared.uCam, high: {value: 720}}, vertexShader: 'uniform float uSolar,uTime,uCam,high;varying float a,h;void main(){vec3 p=position;float k=p.x*7.3;h=fract(k*.37);p.x=mod(p.x-uTime*.10+sin(uTime*.23+k)*.6-uCam+25.,50.)-25.+uCam;p.y=mod(p.y+1.5+uTime*.10,11.)-1.5;vec4 m=modelViewMatrix*vec4(p,1.);a=(1.-uSolar)*(.2+.8*pow(sin(uTime*.7+k*3.)*.5+.5,3.))*(1.-smoothstep(20.,25.,abs(p.x-uCam)));gl_Position=projectionMatrix*m;gl_PointSize=.055*(.5+fract(k))*high/-m.z*1.9;}', fragmentShader: 'varying float a,h;void main(){vec2 p=abs(gl_PointCoord-.5)*2.;float d=length(p),s=max(0.,1.-d);float star=s*s+.6*max(0.,1.-p.x*7.)*(1.-p.y)+.6*max(0.,1.-p.y*7.)*(1.-p.x);gl_FragColor=vec4(mix(vec3(.55,.9,1.3),vec3(1.3,.85,.6),step(.8,h))*star,a*.75);}'})); W.motes.frustumCulled = false; W.motes.layers.set(1); W.motes.renderOrder = 20; scene.add(W.motes); }
 
   // The planet's own road, trees and towers, the same every STEP pixels, so nobody sees where the ring begins. Made when it is first asked for.
   let globe = null; W.globe = on => {

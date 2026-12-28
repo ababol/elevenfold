@@ -22,7 +22,15 @@ const merge = list => mergeGeometries(list.map(g => { const q = new T.BufferGeom
 export async function loadBuildings() {
   await loadGlb(FILES); const done = new Set();
   for (const n in FILES) if (n !== 'portal') for (const g of M[n].solid) { // a little lighter than Astra's studio picture: the wood is dim. Lit windows (13) stay as they are
-    const up = /^wall-3/.test(n) ? 1 : /^(farm|crop|quill)/.test(n) ? 1.35 : 1.4, c = g.attributes.color, k = g.attributes._kj; if (done.has(c)) continue; done.add(c); for (let i = 0; i < c.count; i++) if (k.getX(i) !== 13) c.setXYZ(i, c.getX(i) * up, c.getY(i) * up, c.getZ(i) * up);
+    // A fractional material ID marks the open shop interiors in the
+    // existing solid batch. The shared shader rounds to the same finish.
+    const shop = FILES[n].url === SHOP.url || FILES[n].url === HOUSE.url;
+    const up = /^wall-3/.test(n) ? 1 : /^(farm|crop|quill)/.test(n) ? 1.35 : 1.4, c = g.attributes.color, k = g.attributes._kj; if (done.has(c)) continue; done.add(c);
+    if (shop) for (let i = 0; i < k.count; i++) {
+      const kind = k.getX(i);
+      if (kind < 10) k.setX(i, kind + .25);
+    }
+    for (let i = 0; i < c.count; i++) if (k.getX(i) !== 13) c.setXYZ(i, c.getX(i) * up, c.getY(i) * up, c.getZ(i) * up);
   }
   for (const i of LEVELS) {
     split(`hall-${i}`, 'vane', `vane-${i}`, `hall-${i}`); const w = WALL_SIZE[i], near = M[`wall-${i}`].solid[0], far = M[`wall-${i}.1`].solid[0], put = (g, x, y, z, at) => g.clone().scale(x, y, z).translate(0, 0, at);

@@ -7,7 +7,8 @@ import {X} from './kit.js';
 import {makeMagnets} from './magnets.js';
 import {leave} from '../title/title.js';
 const AT = X(4830), V = new T.Vector3(), ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-export async function openTitle({scene, camera, renderer, screen, lamps, W, land, still, quality, light}) {
+export async function openTitle({scene, camera, renderer, screen, lamps, W, land, still, quality, light, sky}) {
+  sky.title = true;
   const hidden = scene.children.filter(o => o.visible && !land.has(o) && !lamps.includes(o)); for (const o of hidden) o.visible = false;
   const group = new T.Group(), sella = newPerson('sella'), machine = makeMagnets(group, shared), g = {x: 4900, away: 0, flash: 0, call: 0, cool: 0, cover: false, clanks: 0, kick: 0, part: 'ready', t: 0};
   scene.add(group, sella.root); W.trees([], () => false); W.snap(true); W.deck(1); for (const l of lamps) l.intensity = 0;
@@ -23,6 +24,6 @@ export async function openTitle({scene, camera, renderer, screen, lamps, W, land
       const x = AT - 2.6; sella.root.position.set(x, 0, 0.35); sella.z = 0; sella.update(dt, {time: t, face: 1, mode: 'stand', yaw: 0.85, wind: 0.8 + 0.4 * Math.sin(t * 0.6)});
       const now = light(AT); sella.lit(camera, renderer, V.set(x, 0.9, 0), now); screen.last.uniforms.white.value = gone < 0 ? 0 : ease(gone / leave); screen.apart(camera, 0, now); screen.render(scene, camera);
     },
-    end() { if (!open) return; open = false; W.snap(false); group.removeFromParent(); sella.root.removeFromParent(); for (const o of hidden) o.visible = true; },
+    end() { if (!open) return; open = false; sky.title = false; W.snap(false); group.removeFromParent(); sella.root.removeFromParent(); for (const o of hidden) o.visible = true; },
   };
 }

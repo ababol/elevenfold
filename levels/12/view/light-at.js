@@ -4,6 +4,8 @@ import {shared} from './mat.js';
 import {KEYS, MIST, weigh} from './areas.js';
 const clamp01 = v => Math.max(0, Math.min(1, v)), lerp = (a, b, k) => a + (b - a) * k;
 export const makeLight = ({scene, camera, screen, sun, hemi, sky}) => (x, {dusk = 0, sun: at, wide}, fresh) => {
+  // This path bypasses the game clock, including its material weights.
+  shared.uFine.value = shared.uBlood.value = 0;
   const mood = Object.fromEntries(KEYS.map(k => [k, weigh(k, x)])), n = sky.hour({dusk, night: 0, mood, path: {sun: at, moon: 0, still: true, wide: wide ?? Math.atan(Math.tan(17 * Math.PI / 180) * Math.min(2.4, camera.aspect)) * 0.86}});
   sky.u.t.value = shared.uTime.value; sky.mirror(scene, undefined, fresh); scene.environmentIntensity = 0.8;
   shared.uSunDir.value.copy(n.light); shared.uSunCol.value.copy(n.sun).multiplyScalar(n.strength * 0.3); shared.uNight.value = 0; for (const [i, k] of ['near', 'far'].entries()) scene.fog[k] = KEYS.reduce((v, m) => lerp(v, MIST[m][i], clamp01(mood[m])), MIST.base[i]);
