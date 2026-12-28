@@ -166,6 +166,38 @@ const fragmentShader=`
   varying vec3 n,eye,edge,local;
   varying vec4 branch;
   #include <fog_pars_fragment>
+  // Only the open shell. The horizon is reflected at different angles
+  // across each curved face. Break it into banks of soft sky and clearings.
+  vec3 smokedGlass(vec3 ray,vec3 N,float facing,float sky){
+    float azimuth=ray.x*4.7+ray.z*2.3+local.x*1.67;
+    float bank=smoothstep(-.8,.82,sin(8.*ray.z-11.*ray.x+local.x*3.));
+    float clear=smoothstep(-.36,1.12,sin(azimuth)+.52*sin(2.7*azimuth));
+    float height=ray.y+.22*ray.x-.46+.034*sin(azimuth);
+    float spread=mix(.31,.063,clear*(.67+.33*bank));
+    float cloud=1.-smoothstep(0.,spread,abs(height));
+    vec3 surface=vec3(.0014,.001,.003)+vec3(.007,.007,.015)*sky;
+    surface+=vec3(.24,.35,.52)*cloud*(.024+(.14+.82*bank)*clear*clear);
+    surface+=vec3(.044,.045,.086)*smoothstep(.76,.98,ray.y)*(1.-clear);
+    surface+=vec3(.023,.026,.057)*(1.-smoothstep(.0,.24,abs(ray.y+.55)))*clear;
+    if(edge.x<0.){
+      // The surviving heat is buried near the roots. Looking through
+      // sloping glass shifts the bright pockets behind the surface.
+      vec3 p=local+.13*N;
+      float reach=length(p.xz)+.58*max(0.,p.y+1.08);
+      float folds=sin(10.*p.x+7.*p.z+3.*p.y)+.65*sin(17.*p.z-23.*p.y+4.*p.x);
+      float stria=sin(39.*p.y+15.*p.z-6.*p.x+folds*1.6);
+      float back=smoothstep(.1,1.,-local.z);
+      float seam=step(1.1,-edge.x);
+      float coal=(1.-smoothstep(.84,1.63+.68*back,reach+.07*folds))
+        *smoothstep(.15,.72,facing)*smoothstep(.01,.14,edge.y+.14*seam);
+      float core=smoothstep(.17,.95,coal+.25*folds+.22*stria);
+      float vein=seam*(1.-smoothstep(.0,.022,edge.y));
+      surface+=(vec3(.24,.023,.001)+vec3(.54,.196,.018)*(core*core+.67*vein))*coal
+        *(.31+.78*back)
+        *(1.+1.4*(1.-smoothstep(5.5,9.,t)));
+    }
+    return surface;
+  }
   void main(){
     vec3 N=normalize(n), V=normalize(eye);
     float facing=abs(dot(N,V)), rim=1.-facing;
@@ -198,18 +230,25 @@ const fragmentShader=`
     }
     float cutFace=abs(edge.x);
     float split=1.-smoothstep(1.05,1.22,cutFace);
-    float line=ray.y+.23*ray.x;
-    float horizon=smoothstep(.35,.8,ray.x)*.69+.31;
-    float band=smoothstep(.53,.55,line)*(1.-smoothstep(.55,.59,line))*horizon;
-    float flash=smoothstep(.83,.84,line)*(1.-smoothstep(.84,.9,line))*smoothstep(.1,.45,-ray.x);
-    vec3 obsidian=vec3(.002,.0008,.008)+vec3(.013,.006,.041)*sky
-      +vec3(.023,.026,.057)*smoothstep(.55,.79,line)+vec3(.23,.32,.48)*band+vec3(.22,.24,.38)*flash;
-    obsidian+=vec3(.034,.009,.093)*rim*rim;
-    float glint=dot(ray,normalize(vec3(-.41,.63,.66)));
-    obsidian+=vec3(2.4,2.,1.4)*smoothstep(.9988,.99996,glint);
+    float cooling=smoothstep(5.,5.5,t);
+    vec3 obsidian=vec3(0.);
+    if(t<5.5){
+      float line=ray.y+.23*ray.x;
+      float horizon=smoothstep(.35,.8,ray.x)*.69+.31;
+      float band=smoothstep(.53,.55,line)*(1.-smoothstep(.55,.59,line))*horizon;
+      float flash=smoothstep(.83,.84,line)*(1.-smoothstep(.84,.9,line))*smoothstep(.1,.45,-ray.x);
+      obsidian=vec3(.002,.0008,.008)+vec3(.013,.006,.041)*sky
+        +vec3(.023,.026,.057)*smoothstep(.55,.79,line)+vec3(.23,.32,.48)*band+vec3(.22,.24,.38)*flash;
+      obsidian+=vec3(.034,.009,.093)*rim*rim;
+      float glint=dot(ray,normalize(vec3(-.41,.63,.66)));
+      obsidian+=vec3(2.4,2.,1.4)*smoothstep(.9988,.99996,glint)*(1.-smoothstep(5.,5.14,t));
+      if(edge.x<0.){
+        float inside=1.-smoothstep(.39,1.87,length(local.xz));
+        obsidian+=vec3(.13,.027,.005)*inside*inside;
+      }
+    }
+    if(t>5.)obsidian=mix(obsidian,smokedGlass(ray,N,facing,sky),cooling);
     if(edge.x<0.){
-      float inside=1.-smoothstep(.39,1.87,length(local.xz));
-      obsidian+=vec3(.13,.027,.005)*inside*inside;
       // Light caught in the concave back wall. Keep its silhouette
       // and the forward edges dark against the halo.
       vec2 distanceToFlame=local.xy+vec2(0.,.16);
@@ -219,8 +258,8 @@ const fragmentShader=`
     c=mix(c,obsidian,edge.x<0.?1.:opened);
     float molten=heat*mix(1.,.025,smoothstep(4.63,5.04,t));
     c+=fire*(vec3(3.7,1.66,.25)*vein+vec3(.97,.14,.012)*leak)*molten;
-    c+=opened*split*vec3(.84,.24,.048)*(1.-smoothstep(.002,.012+aa,d));
-    if(cutFace>1.5)c=vec3(.042,.027,.083)+vec3(.12,.12,.19)*branch.w
+    c+=opened*split*vec3(.84,.24,.048)*(1.-smoothstep(.002,.012+aa,d))*(1.-.96*cooling);
+    if(cutFace>1.5)c=(vec3(.042,.027,.083)+vec3(.12,.12,.19)*branch.w)*(1.-.82*cooling)
       +vec3(1.8,.61,.082)*molten*fire;
     gl_FragColor=vec4(c,1.);
     #include <fog_fragment>
