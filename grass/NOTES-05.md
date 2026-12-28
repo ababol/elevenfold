@@ -13,4 +13,5 @@ All five red, fight and night renders checked. The rule tests matched in 400 com
 Readability is close in fight and night. In run, contrast falls on a, b, c and e. Figure area stays similar.
 Calm field motion measured 3.35 / 3.34 / 3.01 / 3.07 / 2.35 for a–e against 2.16 on bare sand.
 Unselected comparison ran without errors. Shared-browser variation prevents a pixel verdict. The lead handles the isolated check.
-Frame times pending. The helper raised UnboundLocalError on time a, b and d before measuring. Retrying.
+Algae garden added 0.3 ms in fight and walk, 0.1 ms at night. Earlier timing requests failed in the helper.
+All five looks filmed. The lead took over final timings and verification before selection.

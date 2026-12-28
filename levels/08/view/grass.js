@@ -400,8 +400,8 @@ function leaves(scene,u,sea){
       if(uBlood>0.){
         float red=smoothstep(0.,.62,uBlood);
         float lit=dot(colour-glow,vec3(.28,.55,.17));
-        vec3 dry=lit*mix(vec3(1.49,.28,.31),vec3(1.81,.61,.26),stem*stem)*.91;
-        colour=mix(colour,dry+glow*.34,red*.95);
+        vec3 dry=lit*mix(vec3(1.35,.32,.34),vec3(1.62,.60,.24),stem*stem)*.86;
+        colour=mix(colour,dry+glow*.4,red*.95);
       }
       diffuseColor.rgb=colour;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
@@ -534,8 +534,7 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
   };
   const trace=tracks(u,scatter(scene,u));
   W.tracks=(dt,actors)=>{
-    // Jumping directly to the red night can skip the five-second sky turn.
-    u.uBlood.value=clock.bloody && clock.turn==null ? .62 : Math.max(shared.uBlood.value,.62*shared.uTrenchMood.value.y);
+    u.uBlood.value=Math.max(shared.uBlood.value,.62*shared.uTrenchMood.value.y);
     const edge=shared.uTownR.value;
     const wall=town.walls.find(w=>w.x===edge*20);
     const start=wall?.line?LINES[wall.line-1]/20:edge;

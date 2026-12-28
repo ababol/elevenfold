@@ -1,0 +1,14 @@
+# Bubble Trench · floor 08
+- Desktop trials use `?grass=a`, `?grass=b` or `?grass=c`. Phones and ordinary visits skip the import and atlas.
+- A · Seagrass meadow. Tall teal ribbons bend in a slow S. Some overlap the lower trunks and wrecks.
+- B · Young kelp. Broad bronze and olive blades with small floats and amber edges. Densest beside the wrecks.
+- C · Feather garden. Rose and lilac sea pens on teal turf. Distant fronds blend together.
+- Crossings span 31–54, 64–85 and 160–188 m. The third begins early to include the ship graveyard run.
+- Roots follow the sand triangles. The spring lids have clearings, and open springs push ribbons up and out.
+- The damped track grid follows actors and shots. Contact releases small bubbles. Walls clear the growth from town outward.
+- The canal reflects the field. The red moon uses the trench’s 0.62 light scale and retains some glow at the tips.
+- Keep `levels/08/view/grass.js`, the two view hooks and the chosen atlas. Repaint with `grass/make/08-{a,b,c}.py` using Pillow and NumPy. B and C reuse the atlas helpers in A.
+- Rules matched in 464 comparisons and three whole games. The lead took over the no-query picture comparison after unchanged builds also differed in concurrent runs.
+- All three were filmed. The fight views retained the original enemies. All three view modules passed syntax checks.
+- Figure contrast fell at dusk and on the third stretch for A and C, and on the second for C. B passed before its last repaint.
+- Calm checks showed more motion than bare sand, strongest on A. The lead is running final timings. The 1.5 ms budget remains unverified.

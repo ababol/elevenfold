@@ -343,7 +343,9 @@ function leaves(scene,u){
         float red=smoothstep(0.,.8,uBlood);
         vec3 glow=diffuseColor.rgb-colour;
         float value=dot(colour,vec3(.28,.55,.17));
-        vec3 copper=value*mix(vec3(1.24,.39,.53),vec3(1.68,.74,.43),stem*stem)*.86;
+        // Warm the transition too, where the silver and copper would cancel to grey.
+        vec3 copper=value*mix(vec3(1.48,.33,.41),vec3(1.83,.68,.34),stem*stem)*.86;
+        copper.r+=value*.46*(1.-red);
         diffuseColor.rgb=mix(diffuseColor.rgb,copper+.45*glow,.95*red);
       }
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
