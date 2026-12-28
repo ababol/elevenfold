@@ -66,6 +66,7 @@ leaves: `
 // enamel reflection at night. The travellers keep their own lighting.
 export const townLight = {value: new T.Vector2()};
 const unlit = {value: new T.Vector2()};
+export const gateLight = {value: new T.Vector2()}; // evening and night, red moon: the gate stands a step below the lamps (Arnaud, 28 December 2026)
 export const SURFACES = {
   // Start with cream glass in both renderers, before the evening bloom.
   still: {shine: `
@@ -74,14 +75,22 @@ export const SURFACES = {
       outgoingLight*=mix(vec3(1.),vec3(1.05,.82,.52),pane);
     }`},
   drawn: {
-    uniforms: f => ({uGateLight: f.model === 'gate-a' ? townLight : unlit}),
-    glsl: 'uniform vec2 uGateLight;',
+    uniforms: f => ({uGateLight: f.model === 'gate-a' ? townLight : unlit, uGateHush: f.model === 'gate-a' ? gateLight : unlit}),
+    glsl: 'uniform vec2 uGateLight,uGateHush;',
     shine: `
       if(uGateLight.y>0.){
         vec3 enamel=gl_FragColor.rgb;
         float fan=smoothstep(2.94,3.10,vP.y);
         vec3 quiet=mix(vec3(dot(enamel,vec3(.213,.715,.072))),enamel,.81);
         gl_FragColor.rgb=mix(enamel,quiet*mix(.79,.66,fan),uGateLight.y);
+      }
+      if(uGateHush.x>0.){
+        vec3 enamel=gl_FragColor.rgb;
+        float value=dot(enamel,vec3(.213,.715,.072)),fan=smoothstep(2.94,3.10,vP.y),paint=smoothstep(.12,.55,value);
+        // The leaves of the fan stay clearly lit, their yellow and mint no longer burn.
+        vec3 calm=mix(vec3(value),enamel,mix(.84,.74,fan));
+        calm*=mix(1.,mix(.55,.50,fan),paint)*mix(vec3(1.),vec3(.92,.74,.68),uGateHush.y);
+        gl_FragColor.rgb=mix(enamel,calm,uGateHush.x*(1.-.6*uGateLight.y));
       }`
   }
 };
