@@ -105,6 +105,78 @@ function coil(s) {
   q.tuck = -.46*lift;
 }
 
+// Drop across the forelegs. The outside horn skims the road as he rows back.
+function plough(s) {
+  const {q,t,side} = s;
+  const brace = ease(t/.32), sink = ease((t-.085)/.345);
+  const cut = ease((t-.12)/.31), rake = ease((t-.45)/.55);
+  q.y = -.36*brace-.99*sink-.15*rake;
+  q.z = 1.55*sink-2.95*rake;
+  q.pitch = .51*sink+.05*rake;
+  q.roll = side*(.035*sink+.015*rake);
+  q.neck = -.33*sink-.18*rake;
+  q.bend = side*(.18*sink+.31*rake);
+  q.head = .04*cut+.18*rake;
+  q.yaw = side*(.57*cut-.41*rake);
+  q.twist = side*(.95*cut+.04*rake);
+  q.mane = .42*arc(t,.36,.68)-.28*rake;
+  q.tail = .86*brace+.32*rake;
+  q.swing = .4*cut-.58*rake;
+  for (let i=0; i<2; i++) {
+    const near = (i===0)===(side>0), step = clamp((t-(near ? 0 : .11))/.21);
+    q.feet[2*i] = mix(q.feet[2*i],near ? -.95 : 2.45,ease(step));
+    q.feet[2*i+1] += .86*sin(PI*step);
+    q.feet[8+i] = mix(q.feet[8+i],(i ? -1 : 1)*1.12,ease(step));
+  }
+}
+
+// At release the horn has just broken the surface. The shoulder pulls first,
+// then the head unrolls and the weight of the rings catches up.
+function cast(s,t) {
+  const {q,side} = s;
+  const heave = 1-(1-clamp(t/.145))**2, whip = ease(t/.155);
+  q.y = -1.05+1.26*heave;
+  q.z = -.66+1.83*heave;
+  q.pitch = .34-.49*heave;
+  q.roll = -.06*side*heave;
+  q.neck = -.214-.13*heave;
+  q.bend = side*(.47-.52*whip);
+  q.head = .29-.43*whip;
+  q.yaw = side*(.12-.33*whip);
+  q.twist = side*(1-1.22*whip);
+  q.jaw = .25*whip;
+  q.tail = 1.18-.92*whip;
+  q.mane = -.28-.55*arc(t,.09,.2);
+  q.swing = -.18-.46*heave+.99*ease((t-.085)/.15);
+  // The forefeet catch him. Short, crosswise shake on the snort.
+  const catchWeight = ease((t-.155)/.127);
+  const nod = arc(t-.165,.142,.407);
+  const shake = arc(t-.189,.117,.198)-.76*arc(t-.387,.065,.167);
+  q.y -= .78*catchWeight;
+  q.z -= .62*catchWeight;
+  q.pitch += .29*catchWeight;
+  q.neck += .46*nod;
+  q.head += .31*nod;
+  q.jaw += .14*nod;
+  q.mane += .53*nod;
+  q.swing -= .75*arc(t-.24,.104,.225);
+  // Blend the torso first, leaving time for a second, smaller flick of the horns.
+  const settle = ease((t-.24)/.35);
+  for (const key of keys) q[key] = mix(q[key],s.base[key],settle);
+  q.twist += side*.59*shake;
+  q.yaw += side*.29*shake;
+  q.bend += side*.13*shake;
+  for (let i=0; i<2; i++) {
+    const near = (i===0)===(side>0), step = ease((t-(near ? .32 : .41))/.18);
+    const lift = heave*(1-ease((t-.134)/(near ? .118 : .094)));
+    const land = ease((t-.04)/.172);
+    const planted = near ? -.95+1.23*land : 2.45-1.28*land;
+    q.feet[2*i] = mix(planted,s.base.feet[2*i],step);
+    q.feet[2*i+1] = (near ? .74 : .53)*lift+.36*sin(PI*step)+step*s.base.feet[2*i+1];
+    q.feet[8+i] = (i ? -1 : 1)*(1.12-.73*land)*(1-step);
+  }
+}
+
 function launch(s,b) {
   const {q,t,start,rider} = s, drive = ease(t/.172);
   blend(q,start,1);
@@ -254,9 +326,15 @@ function ride(s, b) {
   for (let k=5; k<8; k+=2) q.feet[k] += 2.08*buck;
 }
 
+// The toss timer hands off to the idle timer after the first .3 seconds.
+export function castTime(b) {
+  return b.tossed>0 ? .3-b.tossed : TUNE.boss.gap[0]+.4-b.t;
+}
+
 export function tellBarley(f,b,dt) {
   const s = f.tell ||= setup(f), {q,base,start} = s, mode = b.mode;
-  const warn = mode==='chargeWarn' || mode==='slamWarn' || mode==='rockWarn';
+  const dig = mode==='ploughWarn';
+  const warn = dig || mode==='chargeWarn' || mode==='slamWarn' || mode==='rockWarn';
   const changed = mode!==s.mode || b!==s.boss;
   ordinary(f,base);
   if (changed) {
@@ -265,14 +343,16 @@ export function tellBarley(f,b,dt) {
     }
     blend(start,q,1);
     s.prev = s.boss===b ? s.mode : '';
+    s.fromPlough = mode==='idle' && (s.prev==='ploughWarn' || b.tossed>0);
     s.mode = mode; s.boss = b; s.age = 0;
-    s.duration = max(.001,b.t);
-    if (!s.prev && warn) {
+    s.duration = dig ? TUNE.boss.ploughWarn : max(.001,b.t);
+    if (!s.prev && warn && !dig) {
       const tune = TUNE.boss;
       const full = mode==='slamWarn' ? tune.slamWarn*.75 : mode==='rockWarn' ? tune.rockWarn : tune.lower?.[b.phase-1];
       if (full>b.t) s.duration = full;
     }
-    s.x = b.x; s.yaw = f.rig.rotation.y; s.side = -b.face;
+    s.x = b.x; s.yaw = dig && s.prev ? s.lastYaw : f.rig.rotation.y; s.side = -b.face;
+    if (dig) s.ploughStep = b.step;
     s.exit = s.active;
     s.walk = 1;
     if (mode==='idle' && s.prev==='rockWarn') s.walk = 0;
@@ -299,9 +379,12 @@ export function tellBarley(f,b,dt) {
   const stamp = mode==='idle' && (s.prev==='slamWarn' || b.slammed>0) && s.age<.88;
   const push = mode==='charge' && s.prev==='chargeWarn' && s.age<.373;
   const last = mode==='idle' && s.prev==='rockWarn' && s.age<.42;
-  const cut = s.exit && !warn && !stamp && !push && !last && s.age<.27;
+  const since = castTime(b);
+  const casting = mode==='idle' && s.fromPlough && since<.6;
+  s.cast = casting ? since : -1;
+  const cut = !casting && s.exit && !warn && !stamp && !push && !last && s.age<.27;
   const step = s.walk<.42 && (s.walk>0 || last);
-  s.active = warn || stamp || push || last || cut || shake || step;
+  s.active = warn || casting || stamp || push || last || cut || shake || step;
   const riding = s.rider>.001 && push;
   blend(q,base,1);
   if (!s.active) {
@@ -313,16 +396,24 @@ export function tellBarley(f,b,dt) {
     }
     return;
   }
+  if (dig) {
+    // Finish turning before the blade touches, even if the player just crossed him.
+    f.rig.rotation.y = mix(s.yaw,b.face*(PI/2-.36),ease(s.t/.31));
+    f.shown.turn = f.rig.rotation.y/(PI/2-.36);
+  }
   if (warn) {
     q.jaw = 0;
     plant(f,s,b);
-    if (mode==='chargeWarn') coil(s);
+    if (dig) plough(s);
+    else if (mode==='chargeWarn') coil(s);
     else if (mode==='slamWarn') rear(s,b.t);
     else toss(s,b.t,b.thrown);
     if (!b.thrown || mode!=='rockWarn') {
       const k = ease(1-s.t/.16);
       for (const key of keys) q[key] += start[key]*k;
     }
+  } else if (casting) {
+    cast(s,since);
   } else if (stamp) {
     impact(s,b.slammed>0 ? .3-b.slammed : s.age);
     const k = ease((s.age-.58)/.21);
@@ -344,7 +435,15 @@ export function tellBarley(f,b,dt) {
     }
   }
   if (step) stepOut(f,s,b);
-  if (warn || stamp || last || shake) ride(s,b);
+  if (warn || casting || stamp || last || shake) ride(s,b);
   if (riding) q.y = mix(q.y,max(-.32,q.y),s.rider*ease((.373-s.t)/.12));
+  if (dig || casting) {
+    const k = dig ? ease(s.t/.4) : ease(1-since/.6);
+    const J = f.J;
+    J.tailA.rotation.y *= 1-k;
+    J.mane0.rotation.x *= 1-k;
+    J.mane1.rotation.x *= 1-k;
+    J.mane2.rotation.x *= 1-k;
+  }
   apply(f,s);
 }

@@ -2,7 +2,7 @@
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
-import {X, Y, clamp01, lerp, smooth} from './kit.js';
+import {X, Y, clamp01, lerp, smooth, rnd} from './kit.js';
 import {shared, PHONE} from './mat.js';
 import {M, have, still as model, figure} from './models.js';
 import {prepare} from './flat.js';
@@ -42,7 +42,11 @@ export const first = async () => {
 let prepareHunt;
 export const later = async () => {
   const look = {kinds: {'glow | mask': 'window', 'glow*': 'ember', '*': 'enamel'}, tint: {'glow | mask': '#f2b024'}}, get = (name, file) => loadGlb({[name]: {url: `hunt/${file}.glb`, ...look}}).then(() => prepare(M[name]));
-  for (const k in MOBS) await get(foeFile(k), k); for (const i of [1, 2, 3]) await loadStage(i); await get('boss', 'archer'); await loadForms(); prepareHunt?.();
+  for (const k in MOBS) await get(foeFile(k), k); for (const i of [1, 2, 3]) await loadStage(i);
+  await loadGlb({boss: {url: 'hunt/archer.glb', ...look}});
+  bindLitter(M.boss);
+  prepare(M.boss);
+  await loadForms(); prepareHunt?.();
 };
 
 /* ---------- arrows and light: hers are cyan, theirs are red ---------- */
@@ -60,6 +64,193 @@ const den = (halo, beamMat) => {
   f.root.position.z = -1.2; wall.position.set(0, 7.5, 0); sheet.rotation.y = Math.PI / 2; sheet.position.set(0, 4.5, -2.5); h.position.set(-0.3, 1.9, -1); g.add(f.root, wall, sheet, h);
   g.userData = {f, h, parts: [wall, sheet, h]}; return g;
 };
+
+// One beech leaf, including its little stem, from the first 12 triangles
+// of the scatter on the road. Turn the fold towards the eye.
+function beechLeaf() {
+  const g = M.litter.solid[0], leaf = new T.BufferGeometry();
+  leaf.setAttribute('position', new T.BufferAttribute(g.attributes.position.array.slice(0, 32 * 3), 3));
+  leaf.setAttribute('normal', new T.BufferAttribute(g.attributes.normal.array.slice(0, 32 * 3), 3));
+  leaf.setIndex(new T.BufferAttribute(g.index.array.slice(0, 36), 1));
+  return leaf.translate(.286, -.006, .06).rotateX(Math.PI / 2).rotateZ(-1.24);
+}
+
+// Carry three small handfuls in the archer's existing skin. They close
+// on the lower tines in succession, without a separate warning draw.
+function bindLitter(model) {
+  if (model.joints.some(j => j.name === 'rake0')) return;
+  const first = model.joints.length, leaf = beechLeaf(), pile = [];
+  for (let k = 0; k < 3; k++) {
+    model.joints.push({name: 'rake' + k, parent: 'base', at: [0,0,0], world: [0,0,0]});
+    for (let i = 0; i < 13; i++) {
+      const n = k*13+i, a = rnd(n, 1), b = rnd(n, 2), c = rnd(n, 3);
+      const g = leaf.clone().scale(1.95, 1.95, 1.95).rotateZ(2.6*b-1.3).rotateY(-Math.PI/2);
+      g.translate(c-.5, .08+.47*b*(1-Math.abs(2*a-1)), (a-.5)*1.95);
+      const colour = new T.Color(i%4 === 0 ? 0xffac20 : i%2 ? 0xd3280c : 0x91051a);
+      const count = g.attributes.position.count;
+      for (const [name, values, Type] of [['color', colour.toArray(), Float32Array], ['_kj', [13,first+k], Float32Array], ['skinIndex', [first+k,0,0,0], Uint8Array], ['skinWeight', [255,0,0,0], Uint8Array]]) {
+        const data = new Type(count*values.length);
+        for (let j = 0; j < count; j++) data.set(values, j*values.length);
+        g.setAttribute(name, new T.BufferAttribute(data, values.length, name === 'skinWeight'));
+      }
+      pile.push(g);
+    }
+  }
+  const leaves = mergeGeometries(pile);
+  for (const g of model.solid) {
+    // Preserve the names and relative displacements of the antler morphs.
+    const extra = leaves.attributes.position.count, start = g.attributes.position.count;
+    const extend = (a, data) => {
+      const out = new a.array.constructor(a.array.length + extra*a.itemSize);
+      out.set(a.array);
+      if (data) out.set(data, a.array.length);
+      a.array = out;
+      a.count += extra;
+    };
+    for (const name in g.attributes) extend(g.attributes[name], leaves.attributes[name].array);
+    for (const list of Object.values(g.morphAttributes)) for (const a of list) extend(a);
+    const index = new Uint32Array(g.index.count + leaves.index.count);
+    index.set(g.index.array);
+    for (let i = 0; i < leaves.index.count; i++) index[g.index.count+i] = start + leaves.index.getX(i);
+    g.setIndex(new T.BufferAttribute(index, 1));
+  }
+}
+
+// The solid, the scales on the back and the pale leading edge share a
+// profile. Local +X runs with the wave. The hit spans -.55 to +.55 m.
+function leafWave(scene) {
+  const {sin, cos, PI, atan2, min} = Math;
+  const back = 3.03, length = back + 1, tipX = .37;
+  let x, y, angle;
+  function profile(s) {
+    if (s <= back) {
+      const t = s/back;
+      x = s - 3.28;
+      y = .035 + t*(.61 + .442*t);
+      angle = atan2(.61 + .884*t, back);
+    } else {
+      // Cubic overhang, tangent to the back. Its tip points down.
+      const t = s-back;
+      x = -.25 + t*(.915 + t*(.18 - .475*t));
+      y = 1.087 + t*(.45 - t*(.63 + .317*t));
+      angle = atan2(.45 - t*(1.26 + .951*t), .915 + t*(.36 - 1.425*t));
+    }
+  }
+
+  const section = new T.Shape();
+  section.moveTo(-3.28, 0);
+  for (let i=0; i<=48; i++) {
+    profile(length*i/48);
+    section.lineTo(x, y);
+  }
+  section.bezierCurveTo(.24, .69, -.08, .68, -.12, .43);
+  section.bezierCurveTo(-.16, .15, .12, .095, .34, 0);
+  section.closePath();
+  const solid = new T.ExtrudeGeometry(section, {depth: .18, bevelEnabled: false}).translate(0, 0, -.09);
+  // The forward cut is in shadow. Behind it the plum underside shows
+  // between the courses of leaves, all in the same opaque draw.
+  const points = solid.attributes.position;
+  const shade = new T.BufferAttribute(new Float32Array(points.count*3), 3);
+  const plum = new T.Color(0x50182a), hollow = new T.Color(0x12091a);
+  for (let i=0; i<points.count; i++) {
+    const t = smooth(-1.6, -.42, points.getX(i));
+    shade.setXYZ(i, lerp(plum.r,hollow.r,t), lerp(plum.g,hollow.g,t), lerp(plum.b,hollow.b,t));
+  }
+  solid.setAttribute('color', shade);
+  const body = new T.Mesh(solid, new T.MeshBasicMaterial({vertexColors: true, fog: false}));
+  const leaf = beechLeaf(), q = new T.Object3D(), colour = new T.Color();
+  // One side of the folded blade catches more light. Keep the stem dark.
+  const tones = new T.BufferAttribute(new Float32Array(32*3), 3);
+  for (let i=0; i<32; i++) {
+    const k = i>=28 ? .34 : leaf.attributes.normal.getY(i)>0 ? .64 : 1;
+    tones.setXYZ(i, k, k, k);
+  }
+  leaf.setAttribute('color', tones);
+  const ridge = 30, row = 19, air = ridge + 2*row, road = air+6, count = road+6;
+  const mesh = new T.InstancedMesh(leaf, new T.MeshBasicMaterial({side: T.DoubleSide, vertexColors: true, fog: false}), count);
+  mesh.setColorAt(0, colour);
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.visible = body.visible = false;
+  mesh.frustumCulled = body.frustumCulled = false; // seen() culls the roll
+  scene.add(body, mesh); // both collected by the title warm-up
+
+  const seeds = new Float32Array(count*2);
+  for (let i=0; i<seeds.length; i++) seeds[i] = rnd(i, 17);
+  const wine = new T.Color(0x781735), copper = new T.Color(0xe59a5b), gold = new T.Color(0xffefb5);
+  function put(i, px, py, z, tilt, pitch, size) {
+    // Limit the whole blade, including the stalk, at the leading edge.
+    const tip = .55 - size*(.136*Math.abs(cos(tilt)) + .055*Math.abs(sin(tilt)));
+    q.position.set(min(tip, px), py, z);
+    q.rotation.set(pitch, 0, tilt, 'ZXY');
+    q.scale.setScalar(size);
+    q.updateMatrix();
+    mesh.setMatrixAt(i, q.matrix);
+    mesh.setColorAt(i, colour);
+  }
+
+  return w => {
+    body.visible = mesh.visible = !!w;
+    if (!w) return;
+    const dist = (w.x - w.from)*w.d*.05, travel = dist-4.8;
+    const grow = smooth(0, 1, travel), fall = clamp01(1-(w.reach*.05-dist)/2);
+    const wide = (.52+.48*grow)*(1-.68*smooth(0, 1, fall));
+    const high = .86+.14*grow-.15*smooth(.28, 1, fall);
+    const breakUp = smooth(.61, 1, fall);
+    mesh.position.x = X(w.x);
+    body.position.x = mesh.position.x + w.d*tipX*(1-wide);
+    mesh.scale.x = w.d;
+    body.scale.set(w.d*wide, high*(1-smooth(.60, .94, fall)), 1);
+    body.visible = body.scale.y > .001;
+
+    // Stream from tail to tip, in staggered courses. The recessed part of
+    // the face stays bare, so the black opening survives at phone scale.
+    for (let i=0; i<air; i++) {
+      const a = seeds[2*i], b = seeds[2*i+1], top = i<ridge;
+      const band = top ? 0 : i<ridge+row ? 1 : 2;
+      const u = ((top ? i/ridge : (i-ridge+.5*band)/row) + travel*.09) % 1;
+      const s = u*(top ? length : band===1 ? 2.84 : 2.38);
+      profile(s);
+      const depth = band*(.114+.176*u);
+      const shed = smooth(.45*u+.16*a, .79+.21*b, fall);
+      // Keep a few separate blades at jump height as the lip comes apart.
+      const hold = top ? smooth(.49,.74,u) : 0;
+      const loose = i%3===0 ? .07 : i%3===1 ? .46 : .84;
+      const scatter = breakUp*hold;
+      const drop = shed*(1-hold) + scatter*loose;
+      const taper = smooth(0, .18, u)*(1-smooth(.957, 1, u));
+      const size = (top ? 2.27 : 2.55)*taper*(.87+.13*grow)*(1-drop);
+      const px = tipX+(x-tipX)*wide - drop*(.34+2.41*b*(1-hold)) - scatter*(.21*a*loose + 1.23*smooth(.90,.64,u));
+      const py = (y-depth)*high*(1-drop) + .31*a*sin(PI*drop) - .56*scatter*smooth(.9,.65,u);
+      colour.copy(wine).lerp(copper, (.29+.71*u)*(top ? 1 : .94-.84*a));
+      if (top) colour.lerp(gold, smooth(.38,.73,u)*(1-scatter*loose));
+      colour.multiplyScalar(top ? 1.12 : .71+.52*b);
+      put(i, px, py, .123+.042*(2-band)+.022*b, angle+(top ? .05 : .22)*sin(i+travel*2)+drop-1.14*breakUp*a, .23*sin(12*a+travel), size);
+    }
+    // Six separate throws. A leaf lifts off just behind the lip and loses
+    // speed in the air as the wave passes beneath it.
+    for (let i=air; i<road; i++) {
+      const a = seeds[2*i], b = seeds[2*i+1];
+      const u = ((i-air)/6 + travel*.19) % 1, lift = sin(PI*u);
+      const size = (2.35+.75*a)*smooth(0,.15,u)*(1-smooth(.78,1,u))*grow*(1-fall);
+      colour.copy(copper).lerp(gold, .2+.8*b*b);
+      put(i, .19-(2.56+.9*a)*u*u, (1.04+(.69+.08*b)*lift-.47*u)*(1-smooth(.31, .97, fall)), .32+.13*b,
+        .99-1.75*u+.68*sin(7*u+9*a), .77*sin(8*u+5*b), size);
+    }
+    // Fixed landing sites. Subtracting travel leaves these still in world
+    // space for a little over half a second before they sink.
+    for (let i=road; i<count; i++) {
+      const a = seeds[2*i], b = seeds[2*i+1];
+      const age = (travel + (i-road+a*.51)*1.21) % 7.26; // metres since landing, 7.26 m at 13.25 m/s
+      const rest = smooth(0,.56,age), sink = smooth(4.3,7.26,age);
+      const size = (2.59+a)*rest*(1-sink)*smooth(0,1,travel-age)*(1-fall);
+      colour.copy(wine).lerp(copper, .19+.81*b);
+      if (i%3===0) colour.lerp(gold,.52);
+      put(i, -2.83-age, .113+.15*(1-rest)-.22*sink, 1.48*a-.54, .58*(1-rest)+.11*sin(15*a), -.93-.42*b, size);
+    }
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  };
+}
 
 /* ---------- the light of each place ---------- */
 let moods = {}; export function mood(m, x) { m.deep *= smooth(X(edge(1)) - 2, X(edge(1)) + 9, x); m.flood = 0.64; moods = m; } // no thick hedges inside the town. flood: only how strongly what is far steps back (0.55, see draw3)
@@ -115,7 +306,8 @@ export function createLevel(o) {
   const bigShots = crowd(() => { const g = new T.Group(), q = redArrow(), h = halo('#ff3048', 3); q.scale.setScalar(2.5); g.add(q, trail(5.5, 0.8), trail(3, 0.34), h); g.userData = {h}; return g; }, 6), lying = crowd(redArrow, 24);
   const thorns = crowd(() => { const g = new T.Group(), q = redArrow(); q.scale.setScalar(1.5); g.add(q, trail(3.2, 0.34), halo('#ff2a40', 1.6)); return g; }, 10); // the thorns her bow shakes off
   const stars = crowd(() => { const g = new T.Group(), s = new T.Mesh(new T.PlaneGeometry(1, 1), starMat), r = new T.Mesh(new T.RingGeometry(0.9, 1, 40), ringMat.clone()), h = halo('#ffd98a', 5); g.add(s, r, h); g.userData = {s, r, h}; return g; }, 6);
-  const dust = crowd(() => { const g = new T.Group(), air = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 3.2, 24, 1, true, 0, Math.PI * 1.35), dustMat); air.rotation.x = Math.PI / 2; air.position.y = 0.6; g.add(air); g.userData.f = [0, 1, 2, 3, 4].map(() => { const m = model('litter'); m.scale.setScalar(1.6); g.add(m); return m; }); return g; }, 10); // her stamp runs along the ride: a low roll of golden dust with leaves in it
+  const sweep = leafWave(scene); // hidden meshes in the scene are included in the title warm-up
+  const dust = crowd(() => { const g = new T.Group(), air = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 3.2, 24, 1, true, 0, Math.PI * 1.35), dustMat); air.rotation.x = Math.PI / 2; air.position.y = 0.6; g.add(air); g.userData.f = [0, 1, 2, 3, 4].map(() => { const m = model('litter'); m.scale.setScalar(1.6); g.add(m); return m; }); return g; }, 10); // the stag’s landing runs along the ride: a low roll of golden dust with leaves in it
   return {
     boss(dt) {
       showHer(dt);
@@ -135,7 +327,11 @@ export function createLevel(o) {
       lying(spent.filter(a => seen(a.x)), (m, a) => { m.position.set(X(a.x), Y(a.y), a.mode === 'stuck' ? 0.1 : 0); m.rotation.set(0, 0, -a.a); m.scale.setScalar(a.big ? 2 : 1); });
       thorns(rocks.filter(r => r.thorn && seen(r.x)), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.rotation.z = -Math.atan2(r.vy, r.vx); });
       stars(sparks.filter(c => seen(c.x)), (m, c) => { const k = c.age / CLASH.shines, z = c.big ? (back ? 1.53 : 2.1) : 1.15, u = m.userData; m.position.set(X(c.x), Y(c.y), 0.35); u.s.rotation.z = c.a + 0.4; u.s.scale.setScalar(z * 3.6 * (0.55 + 0.6 * Math.sqrt(k)) * (1 - k * k)); u.r.scale.setScalar(z * (0.25 + 1.5 * Math.sqrt(k))); u.r.material.opacity = 1 - k; u.h.scale.setScalar(z * 4.5 * (1 - k)); });
-      dust(rolls.filter(w => !w.wine && seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
+      // The next attack starts after the one train of leaves has gone.
+      let leaves = null;
+      for (let i = 0; i < rolls.length; i++) if (rolls[i].leaves && seen(rolls[i].x)) leaves = rolls[i];
+      sweep(leaves);
+      dust(rolls.filter(w => !w.wine && !w.leaves && seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
     },
     eye: () => ({tall: !awake() || Math.abs(boss.x - p.x) > 460 || boss.form === 'archer' ? 0 : ['leapWarn', 'leap', 'shakeWarn', 'shake'].includes(boss.mode) ? 1.9 : boss.form === 'stag' ? 0.9 : 1.13}), // the eye steps back for the stag and the bow, more when they rear up
     view(at, eye) { if (state === 'ending') screen.last.uniforms.white.value = Math.min(1, ending / 1.2); const low = camera.aspect < 1.6 ? 0 : 0.5 * (1 - eye.far) * (1 - eye.close); return {...at, cy: at.cy - low - 2.4 * eye.port, dist: at.dist * (1 - 0.2 * eye.port)}; }, // a little lower than in the garden: more of the wine. port: the royal gate is not as high as level 1's port, so the eye needn't step back so far
