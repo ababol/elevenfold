@@ -53,7 +53,7 @@ const BRANCHES = [1420, 1540, 2790, 3060, 3440, 3640, 4070, 4600]; // trees whos
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 9, hall: true, id: 'aurora', name: 'Aurora Works', boss: 'The Ivory Hand',
   elite: {name: 'The Magnet Ape', model: true, like: 'anvil', hw: 28, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [2, 3, 3], // 8, a third less than the 12 it had (Arnaud, 2026-12-24, every boss)
+  hits: [3, 4, 4], // one more in each part than before (Arnaud, 2026-12-28, every boss)
   way: 'Step through the clockwork gate', wake: 'Wake the Ivory Hand with the Eye', done: () => `The great wheel turns freely again. ${comesNext()}`, leaving: ['You climbed to the next floor', 'The next floor is waiting'],
   how: () => boss.jam ? 'Shoot the amber heart' : ['Lure the fist under a crane, dodge, and shoot the crane\'s round eye', 'Let the fingers fly at you beside a crane, then shoot its round eye', 'Stand on the free key and shoot up, at the finger that doesn\'t play'][boss.phase - 1],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it

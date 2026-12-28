@@ -48,7 +48,7 @@ const DROP = {dewcap: 0, tuskling: 0.004, stinger: 0.004, thornboar: 0.015, pebb
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House',
   elite: {name: 'The Orchid Mantis', model: true, like: 'thornboar', hw: 20, h: 73}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, picked by Arnaud on 2026-12-26 ("Pick the orchid !"). like: the monster that stands in for it if its file doesn't come
-  hits: [2, 2, 2], // how many hits the boss takes in each part
+  hits: [3, 3, 3], // how many hits the boss takes in each part, the same as TUNE.boss.hitsPerPhase. One more in each part than before (Arnaud, 2026-12-28, every boss)
   way: () => gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you', how: 'Climb on your arrows and hit its core from above', wake: 'Wake the house in the snow with the Eye',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
@@ -83,7 +83,7 @@ const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House
 };
 Object.assign(TUNE, {riftHp: [2, 2]}); // how many beams each portal takes
 TUNE.boss = {
-  hitsPerPhase: 2, slamWarn: 1.1, wallWarn: 1.25, callWarn: 0.95, waveSpeed: 235, waveReach: 430, rockWarn: 1, fireWarn: 1.15, fires: 5, fireGap: 0.16, fireLife: 2.6, rockGravity: 500, shellShut: 3.5, twice: 0.6, twiceGap: 0.06, topTime: 3.5,
+  hitsPerPhase: 3, slamWarn: 1.1, wallWarn: 1.25, callWarn: 0.95, waveSpeed: 235, waveReach: 430, rockWarn: 1, fireWarn: 1.15, fires: 5, fireGap: 0.16, fireLife: 2.6, rockGravity: 500, shellShut: 3.5, twice: 0.6, twiceGap: 0.06, topTime: 3.5,
   gap: [2.4, 1.8, 2],        // pause between attacks, per phase
   arrowHold: [14, 6.5, 5.5], // seconds an arrow stays planted in the stone, per phase
   walk: 46, roam: 30, chase: [24, 32], sight: 430, flinch: 0.3, calls: [13, 10, 9], guards: [3, 5, 6], wallShare: 0.25, // each blow takes a quarter of a wall or of the hall

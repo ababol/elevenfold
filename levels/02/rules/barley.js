@@ -1,5 +1,5 @@
 // Old Barley, the boss of level 2: the oldest bull of the herd, as big as a barn, half iron. Two red reins trail from the rings at his head.
-// Nothing hurts him while he stands. Nail both reins to the planks and he drops to his knees: then a level shot reaches the blue eye. Six hits.
+// Nothing hurts him while he stands. Nail both reins to the planks and he drops to his knees: then a level shot reaches the blue eye. Nine hits.
 // boss: x, face (where he looks), mode, t, reins [{x: where it is nailed, a: the arrow, t}, ...] or null. He charges across the threshing floor, stamps when you are under him, and in the last part goes for your walls.
 const BARLEY = {eye: {x: 88, up: 42}, stand: {x: 90, up: 106}, ring: [66, 78], back: 124, reach: [44, 112]}; // measured from his feet: eye when he kneels and when he stands, rings, height of his back, the horns
 const GOLEM = {top: 150, half: 84, coreX: 0};

@@ -47,7 +47,7 @@ TUNE.boss = {
 /* ---------- what the shared rules ask a level ---------- */
 const LEVEL = {number: 3, hall: true, name: 'The Breathing Wood', boss: 'The Root Hydra',
   elite: {name: 'The Bellows Bear', model: true, like: 'hen', hw: 32, h: 68}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [2, 2, 2], // how often all three heads have to come off at the same time
+  hits: [3, 3, 3], // how often all three heads have to come off at the same time. One more in each part than before (Arnaud, 2026-12-28, every boss)
   way: 'Step through the woven gate', wake: 'Wake the Root Hydra with the Eye', how: 'Shoot off all three heads before the first one has grown back', leaving: ['You climbed to the next floor', 'The next floor is waiting'],
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it

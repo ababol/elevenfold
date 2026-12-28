@@ -1,7 +1,7 @@
 // The White Archer.
 // A huntress as high as the hedge on the body of a white greyhound. Her antler bow covers her mask and every arrow glances off or stays in her harness (you can climb on those).
 // She draws, a red arrow glows; strike it down in the air and the bow sinks for one breath: now the mask can be hit. Three parts of the fight, ending at the royal gate.
-// Ten hits in all (LEVEL.hits). In part 1 she is the Archer; parts 2 and 3 are in forms.js, which this file asks for: boss.form is 'archer', 'stag' or 'bow'.
+// Thirteen hits in all (LEVEL.hits). In part 1 she is the Archer; parts 2 and 3 are in forms.js, which this file asks for: boss.form is 'archer', 'stag' or 'bow'.
 const GOLEM = {coreX: 0, get top() { return stagOn() ? 262 : 172; }, get half() { return stagOn() ? STAG.half : 62; }}; // its measures change with its shape
 const HUNTRESS = {mask: [50, 146], sunk: [70, 130], kneel: [76, 98], bow: [90, 134], wide: 26, back: 104}; // forward of her middle, above the ground; px
 const HOME = [ARENA + 110, WORLD.max - 120]; // how far she goes to each side

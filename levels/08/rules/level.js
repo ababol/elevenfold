@@ -50,7 +50,7 @@ TUNE.boss = {
 const LEVEL = {number: 8, hall: true, id: 'trench', name: 'Bubble Trench', boss: 'The Old Nautilus',
   red: {size: 1.2, strong: 0}, // the red moon's wave: this level's nights are the biggest already. With 1.4 the computer player (tests/games.js) lost 7 of 8 games in it
   elite: {name: 'The Crescent Hammerhead', model: true, like: 'crab', hw: 38, h: 67}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
-  hits: [6, 6, 6], // a plain arrow takes 1, one out of a bubble 2 (it was 9: a third less life, Arnaud, 2026-12-24)
+  hits: [7, 7, 7], // a plain arrow takes 1, one out of a bubble 2. One more in each part than before (Arnaud, 2026-12-28, every boss)
   dry: true, // nobody fishes
   mateAt: () => gate.foot - 136, // the musician sits beside the big shell, not behind it
   way: () => gate.open ? 'Step into the diving bell' : 'The Old Nautilus turns into a diving bell', how: 'Jump on a bubble. High up, shoot into the glowing hole', wake: 'Wake the Old Nautilus with the Eye',
