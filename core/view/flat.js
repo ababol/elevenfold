@@ -32,15 +32,21 @@ export function flat(f, geometries = []) {
   U.uQuiet = f.quiet = {value: new T.Vector3(0, 99, 99)}; /* these joints (from y to z) step back into dull brass: x = how much */ U.uSeason = f.season = {value: new T.Vector3()}; U.uSleep = f.sleep = {value: new T.Vector2()}; // the sleeping house: x = how much of the snow is left on it, y = how many of its windows are lit
   Object.assign(U, SURFACES.drawn.uniforms?.(f));
   const fan = f.model === 'gate-a'; if (fan) U.uFanLate = shared.uHush, U.uFanRed = shared.uBlood;
+  // A program that may throw points away keeps a phone's chip from skipping what lies behind something else, so everything inside a boss was coloured too. So only what is just fading has such a program (warm.js prepares both).
+  const looks = [], fades = on => { for (const m of looks) { if (on) m.defines.FADES = ''; else delete m.defines.FADES; m.needsUpdate = true; } }; let gone = f.fade.value;
+  Object.defineProperty(f.fade, 'value', {get: () => gone, set(v) { if (v > 0 !== gone > 0) fades(v > 0); gone = v; }});
   for (const o of f.meshes) { lineNormals(o.geometry);
-    const m = o.material = new T.MeshStandardMaterial({vertexColors: true, roughness: .86, metalness: 0, envMapIntensity: .8, side: T.DoubleSide, shadowSide: T.BackSide}); m.name = 'foe';
+    const m = o.material = new T.MeshStandardMaterial({vertexColors: true, roughness: .86, metalness: 0, envMapIntensity: .8, side: T.DoubleSide, shadowSide: T.BackSide}); m.name = 'foe'; looks.push(m); m.userData.fades = true; if (gone > 0) m.defines.FADES = '';
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _kj; flat varying float vK, vQ; uniform vec3 uQuiet; varying vec3 vP; uniform vec2 uBehind;').replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * uBehind.x + uBehind.y * gl_Position.w;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = _kj.x; vQ = _kj.y > uQuiet.y && _kj.y < uQuiet.z ? uQuiet.x : 0.; vP = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform vec3 uSeason; uniform vec2 uSleep;
         flat varying float vK, vQ; varying vec3 vP; uniform float uHot, uFade, uTough, uHurt, uTime2; uniform vec4 uFlash; float ch(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
         float cn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(ch(i), ch(i + vec3(1, 0, 0)), f.x), mix(ch(i + vec3(0, 1, 0)), ch(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(ch(i + vec3(0, 0, 1)), ch(i + vec3(1, 0, 1)), f.x), mix(ch(i + vec3(0, 1, 1)), ch(i + vec3(1, 1, 1)), f.x), f.y), f.z); }${SURFACES.glsl}${SURFACES.drawn.glsl || ''}${fan ? 'uniform float uFanLate, uFanRed;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        int ki = int(vK + .5); if (uFade > 0.) { float n = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); if (n < uFade) discard; }
+        int ki = int(vK + .5);
+        #ifdef FADES
+          if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < uFade) discard;
+        #endif
         if (uTough > .5) { if (ki == 13) diffuseColor.rgb = vec3(.42, .10, 1.); else if (ki == 14) diffuseColor.rgb = vec3(.16, .03, .42); else diffuseColor.rgb *= vec3(.62, .52, .86); }
         float crack = 0.; if (uHurt > 0.) { // thin glowing cracks with burnt edges, spreading as it takes hits
           float zone = smoothstep(.62 - uHurt * .5, .70 - uHurt * .5, cn(vP * .42 + 7.)), jag = cn(vP * 3.1) * .16, line = abs(cn(vP * vec3(1.15, .85, 1.15) + jag) - .5);
