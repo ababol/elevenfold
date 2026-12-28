@@ -98,9 +98,9 @@ function rigAt(scene,site,curtain,foot) {
   const arm=sideOf(site)*S, height=site.boss ? 7.55 : 5.8;
   const J=f.J;
   // The hand is reprojected into [-5.5,-.3]. Flatten the bell in depth
-  // behind that interval. Both drums stand just off the back of the road.
+  // behind that interval. Keep the arena posts behind the walking fingers too.
   const depth=site.boss ? 6.65 : 2.35;
-  const footZ=depth-2.28;
+  const footZ=site.boss ? 0 : depth-2.28;
   J.rail.position.z=J.port.position.z=J.foot.position.z=footZ;
   J.rail.scale.x=arm/5;
   J.port.position.x=-arm;
@@ -180,8 +180,7 @@ function pose(r,g,now) {
   const hold=g.cover && on;
   const nod=on ? smooth(0,.27,t)-smooth(.31,hold ? .54 : .6,t) : 0;
   const jerk=on ? smooth(.33,.56,t)-smooth(.6,.91,t) : 0;
-  // The hand's tips end at craneY+22, unlike iron backs which follow craneHeight.
-  // Stop the winch there. Let the jib take the weight, paying in the spare cable.
+  // The bell and fingertips share the winch height, including the kick.
   const load=hold ? smooth(.36,.67,t) : 0;
   const recoil=off && g.cover ? Math.exp(-5*t)*Math.cos(15*t) : 0;
   const shake=load*(.017*Math.sin(t*35)+.009*Math.sin(t*67));
@@ -195,16 +194,18 @@ function pose(r,g,now) {
   J.stay.scale.x=J.stay.scale.y=Math.hypot(dx,dy-2.1)/Math.hypot(5,2.95);
   const sx=arm+dx*arm/5*Math.cos(a)-dy*Math.sin(a);
   const sy=height+dx*arm/5*Math.sin(a)+dy*Math.cos(a);
-  const h=g.cover ? MAG.high*S-1.08*nod+shake*1.6+g.kick*.6
-    + (off ? .83*Math.sin(t*10)*Math.exp(-4*t) : 0) : craneHeight(g);
+  const h=craneHeight(g);
   const cx=.7*sx*(1-smooth(.3,.48,t));
   f.root.position.set(X(g.x),-14*g.away,-r.depth);
   J.boom.rotation.z=a;
-  J.ropes.position.set(sx,sy,0);
+  // Only the loaded plate comes forward to cap the five fingertips.
+  // Leave the feet and the mast in the rear plane throughout.
+  const plate=g.boss && g.cover ? 2.8*(on ? smooth(.16,.5,t) : 1-smooth(0,.52,t)) : 0;
+  J.ropes.position.set(sx,sy,plate);
   J.ropes.rotation.z=Math.atan2(cx-sx,sy-h-1);
   J.ropes.scale.y=Math.hypot(sy-h-1,cx-sx)/2.5;
-  J.bell.position.set(cx,h,0);
-  J.bell.rotation.z=.065*nod*(1-smooth(.3,.46,t))+shake*.7;
+  J.bell.position.set(cx,h,plate);
+  J.bell.rotation.z=.065*nod*(1-smooth(.3,.46,t));
   J.ropes.scale.x=1+.09*(load+recoil);
   const lit=canLift(g);
   const blink=on ? smooth(0,.075,t)-smooth(.10,.23,t) : 0;
@@ -213,9 +214,10 @@ function pose(r,g,now) {
   for(let i=0;i<3;i++) {
     const {glass,glow}=eyes[i];
     glass.scale.y=lid;
-    glow.visible=lit || (on && t<.4);
-    glow.position.set(i ? (i===1?-arm:arm) : cx,i ? MAG.low*S : h,i ? r.footZ+1.02 : 2.58*J.bell.scale.z);
-    glow.material.opacity=lid*(lit ? .87+.10*Math.sin(now*6) : .49*(1-smooth(.22,.40,t)));
+    const contact=i===0 && g.boss && hold;
+    glow.visible=lit || contact || (on && t<.4);
+    glow.position.set(i ? (i===1?-arm:arm) : cx,i ? MAG.low*S : h,i ? r.footZ+1.02 : plate+2.58*J.bell.scale.z);
+    glow.material.opacity=lid*(contact ? .66 : lit ? .87+.10*Math.sin(now*6) : .49*(1-smooth(.22,.40,t)));
   }
   // All five tips have one rule clock. Ripple the reaction across the shoes
   // without moving the fingers off their paths or adding another hand.
@@ -224,7 +226,7 @@ function pose(r,g,now) {
     const age=t-.51-.038*i;
     glint.visible=hold && finger.mode==='caught' && finger.k>.9 && age>=0 && age<.21;
     if(glint.visible) {
-      glint.position.set(X(finger.x-g.x),Y(finger.y)+.08,1.08);
+      glint.position.set(X(finger.x-g.x),h-1.04,plate+1.7);
       glint.material.opacity=1.5*(1-smooth(0,.21,age));
       glint.scale.set(1.7,.64+age*3,1);
     }
@@ -247,7 +249,7 @@ function field(r,g,h) {
   shaft.rotation.x=-Math.atan2(forward,h-1);
   shaft.scale.set(g.cover ? .64 : 1,Math.hypot(h-1,forward),1);
   shaft.material.opacity=power*reach*((g.cover ? .39 : .76)+pulse*.62+.08*Math.sin(t*7));
-  coil.position.set(cx,h-1,g.cover ? 1 : -.36);
+  coil.position.set(cx,h-1,g.cover ? f.J.bell.position.z+1.16 : -.36);
   coil.scale.set(7,2.8+pulse*2,1);
   coil.material.opacity=power*((g.cover ? .33 : .67)+pulse*.75);
   ground.position.z=-f.root.position.z;

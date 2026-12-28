@@ -2,19 +2,17 @@
 // the four fingers rise along Y and d4 is the opposing thumb.
 import * as T from 'three';
 import {figure} from './models.js';
+import {wakeOf} from './eye.js';
 import {flat} from './flat.js';
-import {X, smooth, lerp, clamp01} from './kit.js';
-import {pose as fist} from './ivory-1.js'; // part 1 'Fist', and roam, roar, fallen
-import {pose as darts} from './ivory-2.js'; // part 2 'Flying fingers', and drink
-import {pose as piano} from './ivory-3.js'; // part 3 'Piano', and rise
+import {S, X, Y, smooth, lerp, clamp01} from './kit.js';
 const {sin,cos,PI,max,min} = Math;
 const front = new T.Vector2(1,0);
+const stepOffset = [2.3,5.25,.25,3.54];
 const spread = [-.525,-.19,.095,.395,1.08];
-const heldTilt=[.33,-.28,.018];
 const reach = [1.52,1.71,1.84,1.66,1.98];
 
 // Painted reflection bands follow the convex plates. The existing Works
-// alloy surface adds the moving highlights. Only upload on the two changes.
+// alloy surface adds the moving highlights. Skip uploads while the finish is steady.
 function quicksilver(f) {
   const {color,position,normal,_kj:k} = f.mesh.geometry.attributes;
   const clay = color.array.slice(), silver = clay.slice(), rest = position.array.slice(), blade = rest.slice();
@@ -25,10 +23,10 @@ function quicksilver(f) {
     const j = f.joints[k.getY(i)], id = j.name, x = position.getX(i), y = position.getY(i);
     const z=position.getZ(i), digit=id[0]==='d', petal=id.startsWith('petal');
     const material=kind[i]=k.getX(i);
-    if (/^d[0-3]2$/.test(id)) {
+    if (/^d[0-4]2$/.test(id)) {
       const u = clamp01((y-j.world[1])/reach[+id[1]]);
-      blade[3*i] = j.world[0]+(x-j.world[0])*(1-u*u*.94) - .32*u*u;
-      blade[3*i+1] += 1.94*u;
+      blade[3*i] = j.world[0]+(x-j.world[0])*(1-u*u*.94);
+      blade[3*i+1] += 1.22*u;
       blade[3*i+2] *= 1-.86*u;
     }
     band[i]=.64*clamp01((y+3)/12);
@@ -68,65 +66,6 @@ function quicksilver(f) {
   };
 }
 
-// Three connected swags. Each pin is the end of a moving finger, in
-// palm space. Dropping a pin extinguishes its fold from the outside in.
-function drape(root,digits,camera) {
-  const N=24, H=12, W=3*N;
-  const geo=new T.PlaneGeometry(1,1,W,H), pos=geo.attributes.position;
-  const rgba=new T.BufferAttribute(new Float32Array(pos.count*4),4);
-  geo.setAttribute('color',rgba);
-  const m=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,
-      depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));
-  m.material.forceSinglePass=true;
-  m.frustumCulled=false; root.add(m);
-  const pins=Array.from({length:4},()=>new T.Vector3());
-  const inverse=new T.Matrix4(), eye=new T.Vector3(), point=new T.Vector3(), drop=[0,0,0,0];
-  return (t,k) => {
-    m.visible=k>.001;
-    if (!m.visible) return;
-    m.material.opacity=k;
-    root.updateWorldMatrix(true,false);
-    inverse.copy(root.matrixWorld).invert();
-    eye.copy(camera.position).applyMatrix4(inverse);
-    for(let i=0;i<4;i++) {
-      const index=3-i, tip=digits[index][2];
-      tip.updateWorldMatrix(true,false);
-      pins[i].set(0,.82*reach[index],0).applyMatrix4(tip.matrixWorld).applyMatrix4(inverse);
-      drop[i]=smooth(.14,.66,tip.rotation.x);
-    }
-    for(let i=0;i<pos.count;i++) {
-      const x=i%(W+1), u=x/W, j=min(2,Math.floor(x/N)), a=x/N-j, v=Math.floor(i/(W+1))/H;
-      const A=pins[j], B=pins[j+1], sag=sin(PI*a);
-      const pleat=.53+.25*cos(u*34+v*1.1-t*1.6)+.14*sin(u*89-t*2+v);
-      const fold=1-smooth(.06,.68,lerp(drop[j],drop[j+1],a));
-      const hem=Math.exp(-90*(v-.83)**2);
-      const light=(.14+.55*pleat+.46*hem)*fold*smooth(0,.1,v)*(1-smooth(.81,1,v));
-      const violet=smooth(.12,.89,u+.11*sin(t*1.28+v*2));
-      rgba.setXYZW(i,.035+.71*violet+.24*hem,1.35-1.10*violet,.68+1.02*violet,light);
-      point.set(lerp(A.x,B.x,a)+.32*sin(t*1.85+v*3+9*u)*v,
-        lerp(A.y,B.y,a)+.25-(1.45+.23*sin(t*1.7+j))*sag-v*(4.67+.55*sin(u*9+t))+.17*pleat,
-        lerp(A.z,B.z,a)-.6+.35*pleat-.5*v);
-      // The game compresses boss depth behind the road. Move the fabric
-      // along the sightline to keep it behind the fingers in that pass.
-      point.lerp(eye,-.19);
-      pos.setXYZ(i,point.x,point.y,point.z);
-    }
-    pos.needsUpdate=rgba.needsUpdate=true;
-  };
-}
-
-export function hand(halo, canal, camera) {
-  const f=flat(figure('ivory'));
-  f.canal=canal;
-  f.glow=halo('#ffa21c',6.1);
-  f.glow.position.z=2.8;
-  f.root.add(f.glow);
-  f.coat=quicksilver(f);
-  f.digits=Array.from({length:5},(_,i)=>[0,1,2].map(n=>f.J['d'+i+n]));
-  f.veil=drape(f.root,f.digits,camera);
-  return f;
-}
-
 function shutter(f,k,pulse,t) {
   for(let i=0;i<6;i++) {
     const a=i*PI/3, p=f.J['petal'+i], q=smooth(0,1.0,k+(i%2?.052:0)*sin(PI*k));
@@ -139,50 +78,371 @@ function shutter(f,k,pulse,t) {
   f.glow.material.opacity=k*(.056+.012*sin(5*t)+pulse*.32);
 }
 
-// Curl around X, splay around Z. Roll the thumb's saddle to lay it over the fist.
-function curl(f,i,splay,base,mid,tip,roll=0) {
-  const [a,b,c]=f.digits[i];
-  a.rotation.set(base,roll,splay,'ZXY');
-  b.rotation.x=mid;
-  c.rotation.x=tip;
+const up=new T.Vector3(0,1,0), v=new T.Vector3(), w=new T.Vector3();
+const euler=new T.Euler(), turn=new T.Quaternion();
+const point=()=>new T.Vector3();
+const remembered=j=>({j,q:new T.Quaternion(),s:point()});
+function save(a) { a.q.copy(a.j.quaternion); a.s.copy(a.j.scale); }
+function blend(a,k) {
+  if(k>=1) return;
+  a.j.quaternion.slerp(a.q,1-k);
+  a.j.scale.lerp(a.s,1-k);
 }
 
-// The knuckles run little, ring, middle, index. Couple all three hinges
-// after blending so recoil, release and the last part of a step obey the
-// same rule. Only the inverted walk and the flat slap need independent contact.
-function coupleFingers(digits,weight) {
-  const [,ring,middle,index]=digits;
-  for(let j=0;j<3;j++) {
-    const bend=middle[j].rotation;
-    const floor=max(ring[j].rotation.x,index[j].rotation.x);
-    if(bend.x<floor) bend.x=lerp(bend.x,floor,weight);
-  }
+// Keep the bind matrices. Independent segment transforms let a digit stretch
+// between two pins without passing a nonuniform scale down to the next hinge.
+export function hand(halo, canal) {
+  const f=flat(figure('ivory'));
+  f.canal=canal;
+  f.glow=halo('#ffa21c',6.1);
+  f.J.palm.add(f.glow);
+  f.glow.position.z=2.8;
+  f.coat=quicksilver(f);
+  f.palm=remembered(f.J.palm);
+  f.origin=point(); f.pivot=point();
+  f.digits=reach.map((r,i)=>{
+    const parts=[0,1,2].map(n=>remembered(f.J['d'+i+n]));
+    const length=[parts[1].j.position.y,parts[2].j.position.y,r];
+    for(const a of parts) f.rig.add(a.j);
+    return {i,parts,length,seat:f.J['seat'+i],pins:[point(),point(),point(),point()],
+      tip:point(),start:point(),axis:point(),mode:'',socket:0,depart:0};
+  });
+  return f;
 }
 
-// One file for each part of the fight. Each poses the hand from nothing: before pose(f, b, now, dt) is called every joint is back in its rest pose and P below has its rest values.
-export {curl, coupleFingers, spread, reach};
-const TURN = new T.Quaternion();
-const PARTS = [fist, darts, piano];
-// What a part sets besides the joints. ease: seconds in which the shown pose flows from the one before into this one after a change of mode (0 = at once).
-const REST = {silver: 0, vein: 0, open: 0, veil: 0, recoil: 0, ease: .18};
-export function poseHand(f,b,now,dt) {
-  const {root}=f, all=f.all ||= [root,...Object.values(f.J)], P=f.P ||= {};
-  f.rest ||= all.map(j=>[j.position.clone(),j.quaternion.clone(),j.scale.clone()]);
-  f.shown ||= all.map(j=>[j.position.clone(),j.quaternion.clone(),j.scale.clone()]);
-  f.from ||= all.map(j=>[j.position.clone(),j.quaternion.clone(),j.scale.clone()]);
-  if (f.mode!==b.mode || b.t<f.t || f.of!==b) { // the pose on screen is where the next movement begins
-    if (f.of!==b) f.first=true; else { f.first=false; for(let i=0;i<all.length;i++) for(let k=0;k<3;k++) f.from[i][k].copy(f.shown[i][k]); }
-    f.mode=b.mode; f.of=b; f.since=0;
-  } else f.since+=dt;
-  f.t=b.t;
-  for(let i=0;i<all.length;i++) { all[i].position.copy(f.rest[i][0]); all[i].quaternion.copy(f.rest[i][1]); all[i].scale.copy(f.rest[i][2]); }
-  Object.assign(P,REST); P.free ||= new Set(); P.free.clear(); // free: joints that must be exactly where the part puts them, without flowing (a finger in the air)
-  PARTS[b.phase-1](f,b,now,dt);
-  const k=f.first || !P.ease ? 1 : smooth(0,P.ease,f.since);
-  for(let i=0;i<all.length;i++) {
-    const j=all[i], [p,q,s]=f.from[i], shown=f.shown[i];
-    if (k<1 && !P.free.has(j)) { j.position.lerpVectors(p,j.position,k); j.quaternion.slerpQuaternions(q,TURN.copy(j.quaternion),k); j.scale.lerpVectors(s,j.scale,k); }
-    shown[0].copy(j.position); shown[1].copy(j.quaternion); shown[2].copy(j.scale);
+// In the hand's moving frame. From either end, set the three joints
+// consecutively so the pieces stay connected even halfway through a turn.
+function link(d,reverse) {
+  const {parts,length,pins}=d;
+  for(let n=0;n<3;n++) {
+    const i=reverse?2-n:n, j=parts[i].j;
+    v.copy(up).applyQuaternion(j.quaternion).multiplyScalar(j.scale.y*length[i]);
+    if(reverse) pins[i].subVectors(pins[i+1],v);
+    else pins[i+1].addVectors(pins[i],v);
+    j.position.copy(pins[i]);
   }
-  f.coat(P.silver,P.vein,P.open); f.veil(now,P.veil); shutter(f,P.open,P.recoil,now);
+}
+function curl(d,palm,splay,base,mid,end,roll=0) {
+  const [a,b,c]=d.parts;
+  a.j.quaternion.copy(palm.quaternion).multiply(turn.setFromEuler(euler.set(base,roll,splay,'ZXY')));
+  b.j.quaternion.copy(a.j.quaternion).multiply(turn.setFromEuler(euler.set(mid,0,0)));
+  c.j.quaternion.copy(b.j.quaternion).multiply(turn.setFromEuler(euler.set(end,0,0)));
+}
+function span(d,back) {
+  for(let i=0;i<3;i++) {
+    const j=d.parts[i].j;
+    v.subVectors(d.pins[i+1],d.pins[i]);
+    j.scale.y=max(.02,v.length()/d.length[i]);
+    j.rotation.set(Math.atan2(v.z,Math.hypot(v.x,v.y)),back?PI:0,Math.atan2(-v.x,v.y),'ZXY');
+  }
+}
+function fan(d,palm,k,fold) {
+  const thumb=d.i===4;
+  curl(d,palm,lerp(spread[d.i],thumb?.14:0,fold),
+    lerp(k,thumb?1.1:1.39,fold),lerp(k,thumb?1.38:1.61,fold),
+    lerp(.22,thumb?.51:1.12,fold),thumb?1.62*fold:0);
+}
+// Looking at the back of the hand, the thumb is on the leftmost key.
+// Build each arch from the socket and the tip so wrist motion never lifts a pressed key.
+function plant(d,b,y,piano) {
+  const {i,pins:[a,m,h,z]}=d, n=4-i, t=b.t;
+  if(!piano) {
+    const phase=b.step*.097+now*2.15+stepOffset[i], lift=max(0,sin(phase));
+    z.set(3.48-i*2.4-b.side*.68*cos(phase),.05-y+1.65*lift*lift,2.3+(i%2)*.43);
+    m.copy(a).lerp(z,.4); m.z+=1.04; m.y+=.6+.4*lift;
+    h.copy(z); h.y+=1.57; h.z+=.49;
+  } else {
+    const chord=b.mode==='chord'||b.mode==='stuck', rest=chord && n===b.hole;
+    let height=3.09+.37*sin(b.step*.023+1.3*i+t*3), lift=0;
+    for(const k of keys) if(k.n===n) {
+      const raised=smooth(0,k.all*.56,k.all-k.t);
+      const down=smooth(0,1,1-k.t/(k.last?.235:.185));
+      const release=k.last?0:smooth(.085,TUNE.boss.keyUp,k.struck);
+      lift=raised*(1-down);
+      height=lerp(height+lift*(k.last?1.35:3.85),0,down*(1-release));
+    }
+    if(b.mode==='stuck' && !rest) height=0;
+
+    z.set((n-2)*HAND.key*S,height-y,3.15);
+    m.copy(a).lerp(z,.47); m.x+=(n-2)*.35; m.y+=1.47; m.z+=1.92;
+    h.copy(z); h.y+=2.72-1.62*lift; h.z+=.57+1.28*lift; h.x+=(n-2)*.18;
+    // Flex into depth under the palm. Even the spared finger has a
+    // descending silhouette, with the last phalanx hooked away from us.
+    const tuck=rest ? (b.mode==='stuck'?1:smooth(0,.34,t)) : chord ? .23*lift : lift;
+    if(tuck>0) {
+      const row=-2.95, lane=(n-2)*HAND.key*S;
+      m.lerp(v.set(lerp(a.x,lane,.8),row,5.55),tuck);
+      h.lerp(v.set(lane,row-1.2,3.76),tuck);
+      z.lerp(v.set(lane*.94,row-1.65,1.42),tuck);
+    }
+  }
+  span(d,true);
+}
+function hang(d,b,y,z) {
+  const {i,pins:[a,m,h,end]}=d;
+  const sway=sin(43*b.t+i)*.075;
+  end.set((2-i)*.94,craneHeight(b.jam)-1.04-y,-4.25-z);
+  m.copy(a).lerp(end,.41); h.copy(a).lerp(end,.72);
+  m.x+=(1.5-i)*.76+sway; h.x+=(1.5-i)*.41-sway;
+  m.z+=.57; h.z+=.45;
+  if(i===4) { m.x-=1.28; h.x-=1.07; m.z-=1.8; m.y+=1.15; }
+  span(d,false);
+}
+// A short tangent out of the socket, then a cubic down to the road.
+// The final control point is directly over the mark. The tail follows
+// the same turn slightly later than the point, like a flexing spring.
+const nose=point(), bow=point(), above=point(), mark=point();
+function along(d,k,tip) {
+  const u=clamp01((k-.13)/.87), r=1-u;
+  if(tip) {
+    if(k<.13) tip.copy(d.start).addScaledVector(d.axis,1.35*k/.13);
+    else tip.copy(nose).multiplyScalar(r*r*r).addScaledVector(bow,3*r*r*u)
+      .addScaledVector(above,3*r*u*u).addScaledVector(mark,u*u*u);
+  }
+  return v.subVectors(bow,nose).multiplyScalar(r*r)
+    .addScaledVector(w.subVectors(above,bow),2*r*u)
+    .addScaledVector(w.subVectors(mark,above),u*u).normalize();
+}
+function dart(d,f,b,origin) {
+  const {i,parts,pins}=d, t=f.t, tip=pins[3];
+  if(f.mode==='fly') {
+    nose.copy(d.start).addScaledVector(d.axis,1.35);
+    bow.copy(nose).addScaledVector(d.axis,3);
+    mark.set(X(f.to),0,-.25);
+    above.copy(mark); above.y=min(3.35,max(1.3,nose.y*.45));
+    for(let n=0;n<3;n++) {
+      const j=parts[n].j;
+      along(d,f.k-.07*(2-n)*sin(PI*f.k),n===2?tip:null);
+      j.rotation.set(Math.asin(v.z),0,Math.atan2(-v.x,v.y),'ZXY');
+      j.scale.y=1-.13*smooth(.06,.32,f.k);
+    }
+    tip.sub(origin);
+    return;
+  }
+  const caught=f.mode==='caught';
+  let lean=0;
+  if(caught) {
+    tip.copy(d.start).lerp(mark.set(X(b.jam.x)+(i-2)*.85,craneHeight(b.jam)-1.04,-4.25),f.k);
+  } else {
+    tip.set(X(f.to),0,-.25);
+    for(const other of b.fingers) if(other!==f && other.mode==='stuck') {
+      const gap=f.to-other.to;
+      lean-=Math.sign(gap || i-other.n)*.16*(1-smooth(0,37,Math.abs(gap)))
+        *smooth(0,.22,min(t,other.t));
+    }
+  }
+  tip.sub(origin);
+  const shake=.21*sin(t*39)*Math.exp(-5*t)+.035*sin(t*14+i)*smooth(0,.18,t);
+  const swing=.135*sin(t*9+i*1.4)+.19*(i-2);
+  for(let n=0;n<3;n++) {
+    const j=parts[n].j;
+    const a=caught?swing+.17*sin(12*t+i-n):PI+lean+shake*(1+.42*n);
+    j.rotation.set(.05*sin(t*10+i+n)*smooth(0,.1,t),0,a,'ZXY');
+    j.scale.y=.87;
+  }
+}
+export function poseHand(f,b) {
+  const {mode,phase,t,big}=b, Tm=TUNE.boss, palm=f.J.palm;
+  // A catch can interrupt any part of a throw. Remember the actual last
+  // transforms once per transition. Repeated frames do not advance a blend.
+  const fresh=f.boss!==b;
+  if(fresh || f.mode!==mode) {
+    f.boss=b; f.mode=mode; f.first=fresh;
+    save(f.palm); f.origin.copy(f.root.position); f.pivot.copy(palm.position);
+    f.side=b.side;
+    f.dx=fresh?0:f.origin.x-X(b.was);
+    f.dy=fresh?0:f.origin.y-b.from*S;
+    for(const d of f.digits) {
+      for(const a of d.parts) save(a);
+      d.start.copy(d.tip); d.turned=false;
+    }
+  }
+  const piano=phase===3, held=mode==='held', stuck=mode==='stuck', bye=mode==='fallen';
+  const hit=sin(PI*b.flash/.48)*Math.exp((b.flash-.48)*3);
+  const stomp=b.slammed?sin(b.slammed*35)*b.slammed:0;
+  let y=b.hover*S,z=-2.25,x=X(b.x),pitch=-.13,yaw=-.14,roll=.1;
+  let time=.28,fold=0,size=1+.69*big,open=b.bloom;
+  if(bye) {
+    time=.52;
+    const rest=smooth(1.34,2.52,t), wave=smooth(.08,.47,t)*(1-smooth(1.04,1.72,t));
+    // Keep the closed hand solid. It folds into a small bud that floats
+    // through the gate, with no screen-door fade or orphaned outline.
+    const bud=smooth(3.03,4.18,t), enter=smooth(3.39,4.56,t);
+    size=lerp(1.4,.78,smooth(.05,.81,t))*(1-.82*bud)*(1-.999*smooth(4.14,4.56,t));
+    x+=5.76*smooth(.28,2.32,t); y+=1.55*sin(PI*smooth(0,2.48,t))-.94*rest;
+    x=lerp(x,X(gate.x),enter);
+    y=lerp(y,2.52,bud)+.53*sin(PI*enter);
+    z-=4.6*enter;
+    roll=.48*sin(8*t)*wave+1.57*rest; pitch=-.16-1.11*rest;
+    fold=.68*smooth(1.9,3.15,t)+.26*bud; open=1-smooth(2.07,3.49,t);
+  } else if(held) {
+    time=.47;
+    size=1+.4*big; z=-2.18*size;
+    yaw=.09*sin(t*7)*Math.exp(-t); pitch=-.06;
+    roll=.11*sin(t*6)*Math.exp(-t*.6)-.28*hit;
+    open=smooth(.39,HAND.bare,t);
+  } else if(mode==='roam'||mode==='roar') {
+    const wake=wakeOf(b);
+    fold=.92-.22*wake.jolt;
+    if(mode==='roar') fold*=1-smooth(.06,.68,t);
+    pitch=-.24-.24*wake.jolt; roll=.15+.17*wake.jolt;
+  } else if(mode==='drink') {
+    // The rule switches glide origins underwater at 1.5. Carry the
+    // submerged height across that switch and meet it again on surfacing.
+    if(t>=1.5) y-=(b.from+(HAND.driftY-b.from)*.5+20)*S*(1-smooth(1.5,2.24,t));
+    const dip=smooth(0,1.16,t)-smooth(1.87,3.18,t);
+    z+=6.98*dip; roll=.33+1.27*dip; pitch+=.39*dip;
+    f.behind.value.lerp(front,smooth(.12,.72,t)*(1-smooth(2.46,3.12,t)));
+    if(t>1 && t<2.35 && (!f.ripple || t<f.ripple || t-f.ripple>.1)) {
+      f.canal.ripple(x+3*cos(t*16),5.5,.84); f.ripple=t;
+    }
+  } else if(mode==='rise') {
+    time=.74; roll=-.46+.46*smooth(0,1.8,t);
+    pitch=lerp(-.18,2.25,smooth(.93,2.46,t));
+    z-=.9*smooth(.85,2.38,t);
+  } else if(phase===1) {
+    if(mode==='raise'||mode==='slam'||stuck) {
+      time=mode==='raise'?(b.quick?.16:Tm.raise*.6):.09;
+      fold=1; pitch=-.28; yaw=-.49; roll=PI;
+      if(mode==='raise' && b.quick) {
+        const wind=sin(PI*smooth(0,Tm.raise2,t));
+        roll-=.29*wind; pitch-=.18*wind;
+      }
+      if(stuck) {
+        const tug=max(0,sin(5*t-1))**4;
+        pitch-=.19*tug; roll+=.18*tug+.12*stomp; yaw+=.23*tug;
+      }
+    } else {
+      time=mode==='free'?.68:.31;
+      pitch=2.1+.043*sin(now*5); yaw=-.21; roll=.068*sin(b.step*.16+now*3);
+    }
+  } else if(phase===2) {
+    const bare=mode==='bare', aim=mode==='aim'||mode==='throw';
+    time=bare?.49:mode==='throw'?.095:aim?Tm.aim*.67:.53;
+    const snap=mode==='throw'?Math.exp(-10*max(0,t-(b.thrown-1)*Tm.every)):0;
+    const cock=mode==='aim'?sin(PI*smooth(.05,Tm.aim,t)):0;
+    roll=bare?.43:aim?-f.side*(1.53-.48*cock-.12*snap):-f.side*.53;
+    if(bare) {
+      const shy=smooth(0,.49,t);
+      y+=3.8*shy; x-=f.side*1.52*shy;
+      z-=1.1*shy;
+    }
+    yaw=bare?2.63:-.19;
+    pitch=aim?.06+.34*cock:-.15;
+  } else {
+    time=mode==='free'?.71:.3;
+    pitch=2.25; yaw=.025; roll=.03*sin(t*4); z=-3.15;
+    // Roll the wrist towards the next melody note. The endpoints stay pinned.
+    if(mode==='play') {
+      let weight=0;
+      for(const key of keys) weight+=(2-key.n)*sin(PI*key.t/key.all);
+      roll+=.082*weight;
+      pitch-=.063*cos(PI*2*t/Tm.beat);
+    }
+    if(mode==='chord') pitch-=.34*sin(PI*smooth(0,Tm.chord,t));
+  }
+  const k=f.first?1:smooth(0,time,t);
+  if(!f.first) z=lerp(f.origin.z,z,k);
+  if(held || mode==='free') { x+=f.dx*(1-k); y+=f.dy*(1-k); }
+  f.root.position.set(x,y,z);
+  palm.rotation.set(pitch-.28*hit,yaw+.14*hit,roll,'YXZ');
+  palm.scale.setScalar(size);
+  blend(f.palm,k);
+  size=palm.scale.x;
+  f.J.cuff.rotation.z=.29*stomp+.07*sin(t*6)*big;
+  f.J.cuff.position.y=-2.86+.25*stomp;
+  // Pivot recoil about the face of the gem.
+  palm.position.set(0,0,0);
+  if(held) {
+    const lock=smooth(.34,.58,t);
+    palm.position.set(0,0,-2.16*size).applyQuaternion(palm.quaternion);
+    palm.position.z-=z;
+    palm.position.multiplyScalar(lock);
+  }
+  if(!f.first) palm.position.lerp(f.pivot,1-k);
+  f.root.visible=!bye || t<HAND.fall-.08;
+  f.flash.w=.34*hit;
+
+  f.coat(b.tide,b.storm,open);
+  shutter(f,open,hit,t);
+  // Assemble attached chains out from the palm. Loose chains run backwards
+  // from the rule's moving tip. Stagger the last part of the trip home.
+  for(const d of f.digits) {
+    const {parts,i,seat,pins}=d, finger=b.fingers[i];
+    const flying=(phase===2 && mode!=='drink'||mode==='rise') && finger.mode!=='on';
+    const home=flying && finger.mode==='home';
+    if(finger.mode==='fly' && d.mode!=='fly') {
+      d.axis.copy(up).applyQuaternion(parts[2].j.quaternion);
+    }
+    if(finger.mode!==d.mode) {
+      if(flying) {
+        for(const a of parts) save(a);
+        d.start.copy(d.tip);
+      }
+      d.depart=d.socket; d.mode=finger.mode;
+    }
+    const away=d.socket=flying?(home?1-finger.k:lerp(d.depart,1,smooth(0,.2,finger.t))):0;
+    seat.rotation.set(away*1.28,0,i===4?1.38:0,'ZXY');
+    seat.position.z=(i===4?.47:0)+away*.71;
+    pins[0].copy(seat.position).multiplyScalar(size).applyQuaternion(palm.quaternion).add(palm.position);
+    for(const a of parts) a.j.scale.setScalar(size);
+    d.length[2]=reach[i]+1.22*smooth(.42,1,b.tide);
+    let mix=k;
+    if(flying && !home) {
+      dart(d,finger,b,f.root.position);
+      mix=finger.mode==='stuck'?1:finger.mode==='caught'?smooth(.08,.57,finger.t):smooth(0,.075,finger.t);
+    } else if(held) {
+      hang(d,b,y,z);
+      const order=piano ? (i===2?3.5:0) : i===2?2.85:i;
+      mix=f.first?1:smooth(.022*order,.46+.045*order,t);
+    } else if(phase===2 && (mode==='aim'||mode==='throw')) {
+      const until=mode==='aim'?Tm.aim-t:Tm.every*b.thrown-t;
+      const twitch=ORDER[b.thrown]===i?sin(PI*smooth(0,.235,until)):0;
+      // As the ring finger leaves, keep the last pair pointing together.
+      const pair=i===0 && mode==='throw' ? .19*smooth(Tm.every*.75,Tm.every*1.25,t) : 0;
+      const splay=spread[i]*.88-f.side*.045+pair;
+      const brace=ORDER[b.thrown]===i?smooth(.33,.07,until):0;
+      if(i===4) curl(d,palm,splay,.45,.75,.49+.34*twitch,-.38);
+      else curl(d,palm,splay+f.side*.14*twitch,.12-twitch*.21,.045,.02);
+      // The thumb must swing out too. Cock the next dart on a straight
+      // axis before release so it cannot start by cutting across the flower.
+      if(brace) {
+        const a=-f.side*(1.53+.085*(2-i));
+        turn.setFromEuler(euler.set(.055,0,a,'ZXY'));
+        for(const part of parts) {
+          part.j.quaternion.slerp(turn,brace);
+          part.j.scale.y=1-.12*twitch;
+        }
+      }
+    } else if(piano && !bye && (mode!=='rise'||t>=.94)) {
+      if(mode==='rise') {
+        if(!d.turned) { for(const a of parts) save(a); d.turned=true; }
+        mix=smooth(.94,2.38,t);
+      }
+      plant(d,b,y,true);
+      if(stuck) mix=1;
+    } else if(phase===1 && (mode==='walk'||mode==='idle'||mode==='free')) {
+      if(i===4) curl(d,palm,1.12+.09*sin(now*4),-.1,.42,.42,-.45);
+      else plant(d,b,y,false);
+    } else {
+      if(mode==='raise' && !b.quick) {
+        const delay=(i===2?1:i)*.069;
+        mix=smooth(delay,delay+Tm.raise*.43,t);
+      }
+      fan(d,palm,.165+.059*sin(t*4+i),fold);
+    }
+    for(const a of parts) blend(a,mix);
+    if(flying && !home) {
+      link(d,true);
+    } else {
+      link(d,false);
+      if(home) {
+        const delay=i===2?.18:.047*i;
+        const snap=smooth(delay,.71+delay,finger.t/Tm.home);
+        pins[3].lerp(w.copy(d.start).sub(f.root.position),1-snap);
+        link(d,true);
+      }
+    }
+    d.tip.addVectors(pins[3],f.root.position);
+  }
 }

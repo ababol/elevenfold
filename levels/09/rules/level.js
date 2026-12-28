@@ -40,7 +40,7 @@ TUNE.boss = { // wind-ups long enough to read the body (Arnaud, 2026-12-24)
   // per part: gap = the pause between two attacks, stuck = how long its fingers are within a crane's reach, reach = how far to each side of a crane, jam = how long the crane holds them
   perJam: 2, gap: [0.5, 0.45, 0.4], stuck: [2.9, 2.5, 2.9], reach: [120, 150, 135], jam: [4.4, 4.1, 4], home: 0.75,
   walk: 125, close: 150, raise: 1.15, raise2: 0.8, chase: 330, lock: 0.34, slam: 0.17, // 1: fist
-  float: 260, apart: 175, aim: 0.95, every: 0.48, flight: 0.62, // 2: flying fingers
+  float: 260, apart: 214, aim: 0.95, every: 0.48, flight: 0.62, // 2: flying fingers
   beat: 0.42, keyWarn: 0.75, keyUp: 0.4, chord: 1.25, // 3: piano
   calls: [14, 13, 12], guards: [1, 1, 2]};
 

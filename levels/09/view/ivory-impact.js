@@ -32,14 +32,14 @@ export function impact(scene) {
     const silver=b.phase===2, colors=silver?cold:gold;
     mesh.position.set(X(b.landed),.09,1.1);
     for(const {n,side,seed,travel,i,sides,puff} of pieces) {
-      const u=Math.min(1,max(0,(age-.065*travel)/(.46+.36*seed)));
+      const u=Math.min(1,max(0,(age-.065*travel)/((.46+.36*seed)*(silver?.48:1))));
       const d=(1-(1-u)**3), h=4*u*(1-u), r=puff?.75+seed*.89:.052+.085*seed;
-      const x=side*((silver?1.66:1.55)+d*(1.82+travel*(silver?6.6:5.1)));
+      const x=side*((silver?.32:1.55)+d*((silver?.56:1.82)+travel*(silver?2.45:5.1)));
       const y=puff?.03+h*(.12+travel*.65):h*(.35+seed*(silver?1.66:1.55));
       const alpha=smooth(0,.085,u)*(1-smooth(.25,1,u));
       for(let j=0;j<=2*sides;j++) {
         const a=2*PI*(j-1)/sides, edge=j>sides;
-        const rad=j===0?0:r*(edge?1:puff?.52:.81);
+        const rad=j===0?0:r*(edge?1:puff?.52:.81)*(silver?.62:1);
         const dx=cos(a)*rad, dy=sin(a)*rad;
         const c=colors[+(edge || (puff && i%3!==0))];
         pos.setXYZ(n+j,x+dx*(puff?1.82:1)+(!puff?side*dy*(1-2*u):0),
