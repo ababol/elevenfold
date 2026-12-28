@@ -54,7 +54,10 @@ export function createLevel(o) {
       showExit(gate3, golem?.wild, b, gate, LOW, near, seen);
     },
     lit(one) { if (golem) for (const f of [...golem.parts, ...golem.wild?.parts || []]) if (f.root.visible && f.root.parent.visible) one({root: {visible: true, position: MIDDLE.set(X(boss.x), 2, 0)}, lit: f.lit}, 0, 9); }, // an arm is laid along its bones, its own place says nothing
-    glow(add) { if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) {
+    glow(add) {
+      const w = golem?.wake;
+      if (boss.mode === 'roam' && w?.glint) add(w.at.x - w.sweep * 153, Y(SEA) + .55, 1, '#32ff91', 4 * w.glint);
+      if (boss.mode !== 'fallen' && awake() && boss.shut <= 0) {
       const lens = boss.molt && golem?.wild?.change.eye;
       add(lens ? lens.x * 20 : eyeOf().x, lens ? lens.y : Y(eyeOf().y), 1.2, '#4dffa0', 1.3);
     } if (quay.end > 0) for (let i = 1; i < 6; i++) add(quay.end - i * 160 + 80, -0.8, 2.6, '#ffc27a', 0.55); }, // lanterns under the edge of the quay

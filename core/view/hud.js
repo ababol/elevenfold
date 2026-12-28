@@ -72,10 +72,11 @@ function guided() {
 function travel() { const v = tripVeil(); if (v > 0) { g.fillStyle = `rgba(255,246,218,${v})`; g.fillRect(0, 0, W, HIGH); } }
 // A heart above the priest while you are hurt; close to them the price takes its place.
 function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (q) badge(...q, 'heart', false, 1.2); }
-// The musician (rules/band.js): one line above them once they are free. The last one says what they did while she stands near.
+// The musician (rules/band.js): once they are free, one line above them, and then what they have to say while somebody is near.
 function musician() {
-  if (!mate || !/^(play|ending)$/.test(state)) return; const free = mate.free, [words, a] = free !== null ? [`${window.band.says(LEVEL.traitor ? 'sing' : 'play')} again`, clamp(Math.min((free - 0.3) * 3, (4.4 - free) * 1.5), 0, 1)] : LEVEL.traitor && Math.abs(p.x - mate.x) < 130 ? [LEVEL.traitor, clamp((mate.said || 0) * 2, 0, 1)] : ['', 0];
-  const q = a > 0 && at(mate.x, standAt(mate.x) - 86, -1.35); if (!q) return; g.globalAlpha = a; g.font = `800 12px ${FONT}`; const w = g.measureText(words).width / 2; text(words, clamp(q[0], w + 10, W - w - 10), clamp(q[1], 60, HIGH - 40), 12, 'center', free === null ? '#dfe6ff' : '#ffe9b0'); g.globalAlpha = 1;
+  if (!mate || mate.free === null || !/^(play|ending)$/.test(state)) return; const free = mate.free, tells = window.band.tells, fade = (from, to) => clamp(Math.min((free - from) * 3, (to - free) * 1.5), 0, 1), first = free < 4.6 && !(LEVEL.guest && tells); // level 1: she soon runs to the ship, so she speaks at once
+  const words = first ? [`${window.band.says(LEVEL.traitor ? 'sing' : 'play')} again`] : tells.match(/[^.?!]+[.?!]/g) || [], a = first ? fade(0.3, 4.4) : Math.abs(p.x - mate.x) < 420 ? LEVEL.guest ? fade(0.4, 7) : fade(4.7, 11.5) : 0, q = a > 0 && words.length && at(mate.x, (mate.y ?? standAt(mate.x)) - 86, mate.z ?? -1.35); if (!q) return;
+  const size = first ? 12 : 13.5; g.globalAlpha = a; g.font = `800 ${size}px ${FONT}`; const w = Math.max(...words.map(s => g.measureText(s.trim()).width)) / 2, x = clamp(q[0], w + 10, W - w - 10), y = clamp(q[1], 60, HIGH - 40); words.forEach((s, i) => text(s.trim(), x, y - (words.length - 1 - i) * 17, size, 'center', first ? '#ffe9b0' : '#fff6dc')); g.globalAlpha = 1;
 }
 // Above an open portal: the Eye breaks it (Arnaud, 2026-12-25). The cross goes once the Eye is near enough, on a wall that stands. Below the icon, the life of the portal once it is hurt: one part for each beam.
 function portals() {

@@ -81,6 +81,10 @@ export function createTells() {
 
   function update(b, dt, aim) {
     const mode = b.mode, w = TELL[mode];
+    if (mode === 'roam' || mode === 'roar') {
+      kind = ''; duration = strideTime = tell.lock = 0;
+      shot = previousShot = 9;
+    }
     tell.start = !!w && (mode !== kind || duration > 0);
     if (tell.start) {
       kind = mode; facing = aim || b.face || 1; thrown = elapsed = release = duration = 0; shot = previousShot = 9; lead = stroke = 0;
@@ -242,7 +246,8 @@ export function createSpine(T, N) {
     }
   }
 
-  function solve(tell, base, eye, gap, dt) {
+  function solve(tell, base, eye, gap, dt, sleeping) {
+    if (sleeping) active = casting = false;
     const {hold, age, trail, head:h} = tell;
     delta.subVectors(base,oldBase);
     if (tell.start) {
@@ -370,5 +375,5 @@ export function createSpine(T, N) {
     }
     return rot;
   }
-  return {line, solve};
+  return {line, solve, relax};
 }

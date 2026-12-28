@@ -19,6 +19,7 @@ import {makeThings} from './things.js';
 import {makeGuide} from './guide.js';
 import {makeLight} from './light-at.js';
 import {makeParty} from './party.js';
+import {createNerys} from './nerys.js';
 import {loadParadise} from './paradise.js';
 import {morning} from './areas.js';
 import {views} from './view.js';
@@ -34,26 +35,27 @@ export async function later() {
   await Promise.all(Object.entries({...FILES.foes, ...EXTRA[2].files, ...EXTRA[3].files}).map(([n, o]) => loadGlb({[n]: o}).catch(e => console.info('no model yet', n, e)))); prepareBody(); for (const k in EXTRA) EXTRA[k].prepare(); duel3?.prepare(); await noon3?.load().catch(e => console.info('no noon yet', e)); loadParadise();
   return Object.keys(M).filter(n => /^(foe|dragon|wyrm|eclipse)-/.test(n));
 }
-let duel3, noon3 = null, party3 = null; export const hud = (pen, tools) => party3?.hud(pen, tools); // what the party writes over the picture
+let duel3, noon3 = null, party3 = null, nerys3 = null; export const hud = (pen, tools) => nerys3?.hud(pen, tools) || party3?.hud(pen, tools); // what the last musician says, and what the party writes over the picture
 const WATER = {deep: ['#0d5c92', '#3a3a8c', '#0a2a66'], sky: ['#4a86d8', '#a27ad0', '#34509c'], tint: ['#7fe4ff', '#e0b0ff', '#6fc8ff']}, GOLD = {deep: new T.Color('#d0641a'), sky: new T.Color('#ffd68a'), tint: new T.Color('#ffd98c')}, DARK = {deep: new T.Color('#071028'), sky: new T.Color('#16264a'), tint: new T.Color('#27406f')}; // the canal by day, dusk and night; at noon it is molten gold; on the little planet dark, so that it doesn't draw the eye
 
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, seen, sun, sky, sky3, mixed, still} = o; furnish(); camera.far = 700;
   for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { g.position.y = Y(RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01).y); ledges.push(g); } // brass platforms that float beside the bridge
   const apart = screen.apart.bind(screen); screen.apart = (c, from, light) => apart(c, from, light, 0.55); // the night behind the bridge is calm already
-  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W), things = makeThings(o, noon), guide = makeGuide(o), planet = makePlanet(o), duel = duel3 = makeDuel(o,rings3), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt);
+  const rings3 = makeRings(scene, shared), noon = noon3 = createNoon(scene, W), things = makeThings(o, noon), guide = makeGuide(o), planet = makePlanet(o), duel = duel3 = makeDuel(o,rings3), lightAt = makeLight({scene, camera, screen, sun, hemi: sky, sky: sky3}); party3 = makeParty(o, lightAt); nerys3 = createNerys(o);
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
     set(dt) { morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
     rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
     // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
-    eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {}; },
-    view(at, e) { eye = e; const k = (1 - e.far) * (1 - smooth(0, 1, e.close)); if (state === 'ending') screen.last.uniforms.white.value = ending / 1.2; if(camera.aspect>=1.6) at.cy-=.5*k; return frameChange(at); },
+    eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {aside: nerys3.film}; },
+    view(at, e, dt, snap) { eye = e; const k = (1 - e.far) * (1 - smooth(0, 1, e.close)); if (state === 'ending') screen.last.uniforms.white.value = ending / 1.2; if(camera.aspect>=1.6) at.cy-=.5*k; return nerys3.view(frameChange(at), dt, snap); },
     // Through the gate: a last look over the clouds in the morning.
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 9, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
     dressed(slot, level) { if (slot.gate && !gates.includes(slot)) gates.push(slot); if (slot.kind !== 'hall') return; vane = null; const v = M[`vane-${level}`]; if (v) { vane = model(`vane-${level}`); vane.position.set(...v.pivot); slot.model.add(vane); } },
     things(dt, now) {
+      nerys3.draw();
       if (vane) vane.rotation.z = -now * 0.7; for (const s of gates) plates(s, dt); things(dt, now); if (W.round) for (const g of ledges) g.visible = false;
       rings3.update(other.globe ? [] : gate ? rings.filter(g => Math.abs(g.x - gate.x + 40) > 130) : rings, focus.x, dt); noon.update(!!other.noon && !W.round, focus.x, now, dt, other.hold); guide(dt, now); // no ring where the last stair stands, and none on the planet: they do nothing there
     },

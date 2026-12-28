@@ -23,7 +23,7 @@ export async function createSounds(ctx, { gain = 0.5, output = ctx.destination, 
 
   function play(name, { gain = 1, pan = 0, rate = 1, fade = 0 } = {}) {
     const s = list[name], none = { stop() {}, rate() {}, gain() {} };
-    if (!s) { console.warn('unknown sound:', name); return none; }
+    if (!s) { if (name !== 'silence') console.warn('unknown sound:', name); return none; } // silence: a level that wants none
     const now = ctx.currentTime, l = last[name] || (last[name] = { t: -9, i: -1 });
     if (s.gap && (now - l.t) * 1000 < s.gap) return none;
     let set = s.files.map((_, i) => i).filter(i => buffers[name][i]);

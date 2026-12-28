@@ -50,12 +50,18 @@ Optional, each explained where the core asks for it:
 - who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page, `close` how far above or below her a monster still counts as next to her (80), less when the lowest ledge is lower than that. Without `aim` she shoots at the lit heart as in level 1. `pace` is the time in seconds between two of these arrows, if the usual one is too slow (level 3 has three heads to hit).
-- `eyeUp`: how many units the Eye's beam climbs on the sleeping boss while it wakes it; 110 if not set, below 0 for a boss that lies on the ground.
+- `wakeAt()`: the point the Eye's beam holds on to while it wakes the sleeping boss, `{x, y, z}`: its closed eye, for example. x and y as everything in the rules, z in metres in front of the road (1.2 if not said). See "How the Eye wakes a boss". `wakeWide`: how far the sleeping body reaches to the right of `boss.x`, so that the picture shows all of it.
 - also from `view/level.js`: `openTitle` gets `light(x, hour, {sun, moon})`, a morning if only x is given; `MOONLIT` fights the boss by moonlight at every hour; a third number in `PERCH` is how much further back each next archer on a wall stands. `LAND` in `view/world.js` may hold `bank` (where people stand at the water) and `soil` (the height of a field's bed)
 - `fast` and `tall` on a wave give it its own speed and height; a burning stone with `own: true` is the level's to draw too; `tops: {gap, back}` says how archers stand on the level's real walls
 - the picture: `barTop`, `leaving` (two lines when a floor is left). An enemy's shot, a wave or a falling stone with `own: true` is drawn by the level itself; `ARROWS` in `view/level.js` gives arrows and their trails other colours and lengths (see level 11); `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
 Optional functions, called by the core at these moments: `reset`, `step`, `player`, `mob`, `role`, `act`, `shot`, `fly`, `steady`, `shielded`, `hidden`, `hazards`, `rockLands`, `frame` (camera), `jumped` (the developer menu has set up a scene), `ending`, `skip`, `noBar`, `barUp`. Search the core for `LEVEL.` to see each one with what it hands over.
+
+### How the Eye wakes a boss
+
+Arnaud, 28 December 2026: "the beam should clearly wake them up". The same story on every floor, in `core/rules/orb.js`: the boss is visibly asleep (mode `roam`), the beam stays on one point of it (`LEVEL.wakeAt`) and knocks four times (`EYE.knocks`, parts of the 4.5 s of `EYE.wake`), and the last knock wakes it (`roar`). `boss.lit` goes from 0 to 1 meanwhile, `boss.woke` counts the seconds since. The picture stays on the beam and the boss until its first `roar` is over, so that roar is as long as getting up needs.
+
+How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
 
 ### The red moon
 
@@ -87,7 +93,7 @@ Arnaud, 27 December 2026: "we should hold E to leave", so that nobody leaves a l
 
 - `atExit()` (`core/rules/boss.js`): she stands in it. `leavesNow()`: and has held E long enough. A boss calls `climbOut()` as before; a level with an ending of its own asks `leavesNow()` (`levels/01/rules/port.js`). `p.leave` counts the seconds for each player.
 - Arnaud, 28 December 2026: "prevent to take portal until i deliver musician". `shut()` (`core/rules/band.js`): the musician of the level is still locked up, so the way out takes nobody; bars stand in it and the sign says why. Not on the last level: the musician with `LEVEL.traitor` may be left behind.
-- "make the musician play his / her song and join me at the portal once i took it (each level)": as soon as she holds E there, the musician comes running (`mateJoins`), and the light waits for them, `JOIN.late` seconds at most (`mateComes`). `walk(J, b, H)` and `STEP` in a level's `view/mate.js` are how they run; a musician without it becomes their flame on the way. In level 1 they board the zeppelin instead (`LEVEL.guest`, `LEVEL.guestComes`). Their song: `hearBand` in `core/main.js`, first `freed-NN.mp3`, then the menu's song with everybody who is free, for as long as you are near.
+- "make the musician play his / her song and join me at the portal once i took it (each level)": as soon as she holds E there, the musician comes running (`mateJoins`), runs past her into the light (`mate.through`), and only then it takes her; it waits `JOIN.late` seconds at most (`mateComes`). `walk(J, b, H)` and `STEP` in a level's `view/mate.js` are how they run; a musician without it becomes their flame on the way. In level 1 they board the zeppelin instead (`LEVEL.guest`, `LEVEL.guestComes`). Their song: `hearBand` in `core/main.js`, first `freed-NN.mp3`, then the menu's song with everybody who is free, for as long as you are near.
 - The sign over it is `wayOut` in `core/view/hud.js`. Test: `node tests/leave.js build/NN`; `FLAME=1` takes the last musician along.
 
 ## From level to level
@@ -106,7 +112,9 @@ The story, approved by Arnaud on 27 December 2026: twelve musicians carried a sm
 - `core/rules/band.js`: who plays what (`BAND`), and `mate`, the musician of this level. `window.band.joined()` lists the levels whose musicians are free, for the menu and the title. `core/view/band.js` draws the cage, the flame and the notes.
 - The army leaves the musician the road for `MATE.clear` seconds before it walks on through the gate (`core/rules/march.js`).
 - `LEVEL.mateAt()`: where they wait, for a level whose way to the gate is no ordinary road. Without it: `MATE.before` in front of the gate.
-- `LEVEL.traitor` (level 12 only): what the last one says, who let the Keepers in. No cage, and coming near is not enough. Whoever stops and gives them a flame (E) takes them along; whoever walks past goes up without them. There is no menu and no hint for this choice, and nothing outside the game may give it away.
+- `LEVEL.traitor` (level 12 only): the last one, Nerys, the voice, let the Keepers in, and she is the last boss. No cage, and coming near is not enough. When the dragon falls, its heart sinks to the bridge and opens, and she kneels inside. She tells what she did (voice, words, camera: `levels/12/view/nerys.js`; the rules: `levels/12/rules/nerys.js`), holding E ends it, and only then does the way out open. Then E gives her a flame, or the player goes up without her and is asked once: "Leave Nerys behind?". In the fight the voice that is missing from the song hums along with the boss music (`with` in `levels/12/own.js`). Nothing before the fall and nothing outside the game may give it away.
+- `TELLS` in `core/rules/band.js`: what the others say once they are free. Together the lines let you guess that one of them opened the door. They never say that she is the last boss.
+- `kneel(J, b, H, {lift, mouth})` and `rise(J, u, H)` in `levels/12/view/mate.js`: only the last one has them.
 - The musicians are by Astra, picked by Arnaud on a page. A level's own is `levels/NN/people/mate.glb` with its motion in `levels/NN/view/mate.js` (`play(J, b, H)`: b counts beats; `locked(J, b, H)`: how they sit in the cage, and without it they hold still), and `export * as MATE from './mate.js'` in `view/level.js`. A level without one shows a wanderer. A private page holds 512 files, and level 1 is full.
 - All twelve stand on the stage in paradise (`TWELVE` in `levels/12/view/paradise.js`: who, where), and the eleven without the voice. Level 12 has them in one file (`"band": true` in its `level.json`, `loadBand()` in `core/view/people.js`). They play to the party's song; once Sella joins them on the stage it is their own (`TOGETHER` in `party.js`) and the camera comes nearer. Developer menu, Fights: "The whole band on stage".
 - The title screen of level 1 is the band's evening (`core/title/`). `alive.js` is Sella's round, exactly one menu song long (128 s, `song.js` has her strokes), `guests.js` seats every free musician at their place (`places.js`: wide and tall windows), `night.js` has the lamps that light up for them, `notes.js` the notes that rise when somebody plays, `levels/01/title/light.js` the moonlight. Level 1 has all twelve in one file (`"band": true`) and only loads it once more than its own musician is free. `window.JOINED = [1, 2, 3]` before the page starts shows them without beating a boss.
@@ -201,6 +209,7 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `tests/same.sh OLD NEW seeds=3 seconds=40 games=1` | two builds play exactly the same: every scene and whole games with the same random numbers |
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
+| `node tests/forgive.js build/12` | the end of level 12 for two: both hear the story, one answers the question, both worlds stay the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
 | `node tests/leave.js build/*` | nobody leaves a level by mistake: walking into the way out, standing there, quick presses and picking up gear are not enough, holding E is |
 | `node tests/save.js build/NN` | every scene of a level, saved and opened again, goes on exactly where it was, and a save of an older version opens |
@@ -212,6 +221,8 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/casual.js build/NN` | a beginner on a phone who only does what the elf's phone hint says (`touch` in core/elf/boss-hints.js: where to stand, when to jump) wins every part of the boss fight; Sella shoots by herself |
 | `node tests/change.js build/NN out only=2` | how the boss changes into its next part: a strip of pictures, and every moment when the picture jumps |
+| `node tests/back.js build/11 out part=1` | how the White Archer's own arrow comes back and stuns her: a strip of pictures |
+| `node tests/wind.js build/10 out` | the griffin's wind attack: a strip of pictures |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |

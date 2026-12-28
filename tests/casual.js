@@ -9,6 +9,8 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
   // What the words mean, for each part: [how far from him, jumps in a row (0: none, 2: twice)], or [where to be, jumps].
   // reins: on the stone of level 2 one rein lies to each side of him. Wait beside him, then nail the near one and walk past him to the other.
   const reins = (middle, far) => () => { const open = [-1, 1].filter((w, i) => !boss.reins[i]), side = Math.sign(p.x - middle()) || -1, there = /dizzy|bowed/.test(boss.mode) && open.length && !open.includes(side) ? -side : side; return middle() + there * far; }, near = (d, jumps = 0) => [() => boss.x + (Math.sign(p.x - boss.x) || -1) * d, jumps];
+  // bubble: under the nearest bubble that is low enough to land on.
+  const bubble = () => { const side = Math.sign(p.x - boss.x) || -1, far = q => Math.abs(q.x - p.x); return bubbles.filter(q => GROUND_Y - q.y < 130 && (q.x - boss.x) * side > 100).sort((a, b) => far(a) - far(b))[0]?.x ?? boss.x + side * 260; };
   const DO = {
     1: [near(150, 2), near(150, 2), near(150, 2)],
     2: [near(150), [reins(() => boss.x, 90), 0], [reins(() => stage.x, 128), 0]],
@@ -17,7 +19,7 @@ vm.runInContext(`${rules}\n${assist}\nreset(); state = 'play'; {
     5: [near(60, 2), near(90), near(60, 2)],
     6: [near(130), near(130), near(130)],
     7: [near(180), near(130), near(60)],
-    8: [near(180), near(180), near(180)],
+    8: [[bubble, 2], [bubble, 2], [bubble, 2]],
     9: [near(200), near(200), near(110)],
     10: [near(220), near(220), near(180)],
     11: [near(320), near(320), near(320)],

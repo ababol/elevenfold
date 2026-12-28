@@ -55,7 +55,7 @@ export function makeIsle(D) {
     for (const q in bare.J) { const j = bare.J[q], arm = /^wallarm\d$/.test(q), r = REST[q]; if (!r && !arm) continue; const p = pose[q] ||= {turn: [0, 0, 0], move: [0, 0, 0], size: arm ? [0.001, 0.001, 0.001] : [1, 1, 1]};
       for (const w of ['turn', 'move', 'size']) { const to = m[w + ' ' + q] || (w === 'size' ? arm ? [0.001, 0.001, 0.001] : [1, 1, 1] : [0, 0, 0]); for (let i = 0; i < 3; i++) p[w][i] += (to[i] - p[w][i]) * k; }
       j.rotation.set(...p.turn); if (r) j.position.set(r[0] + p.move[0], r[1] + p.move[1], r[2] + p.move[2]); j.scale.set(...p.size.map(v => max(v, 0.001))); }
-    const want = (b.face || -1) * (/slamWarn|stuck|free|fallen/.test(o.name) ? 0.95 : 0.5); o.yaw += (want - o.yaw) * (1 - exp(-d * 6)); const s = o.yaw > 0 ? -1 : 1; bare.root.rotation.y = o.yaw; bare.root.scale.set(s, 1, 1); // mirrored, so that the arm that falls is always the one on our side
+    const want = (b.face || -1) * (/slamWarn|stuck|free|fallen/.test(o.name) ? 0.95 : 0.5); o.yaw += (want - o.yaw) * (1 - exp(-d * 6)); const s = o.yaw > 0 ? -1 : 1; bare.root.rotation.y = o.yaw; bare.root.scale.set(s * TALL, TALL, TALL); // mirrored, so that the arm that falls is always the one on our side
   }
   // Called just before the picture is taken. land: what belongs to the trench.
   function stage(dt, land, actors, b, now) {

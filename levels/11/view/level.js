@@ -14,6 +14,7 @@ import {loadLand, SURFACES} from './world.js';
 import {MIST, OPEN, KEYS} from './areas.js';
 import {file as foeFile, teeth, fallen} from './foes.js';
 import {makeChange, royalGate} from './change.js';
+import {struckGlow} from './hunt-back.js';
 import {archer, poseArcher} from './boss.js';
 import {makeForms, loadForms} from './forms3.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
@@ -71,7 +72,7 @@ export function createLevel(o) {
   W.mirror = (renderer, c) => W.canal.mesh.visible && W.canal.mirror(renderer, scene, c);
   // Whatever is on the ride stays visible in front of her: for "who covers whom" her depth is pressed into the space behind the ride, as behindRoad in view.js does it. The stag and the bow are deeper.
   const behind = (out, BACK = -5.5, FRONT = 2.5) => { const n = camera.near, f = camera.far, at = z => (f + n) / (f - n) - 2 * n * f / (f - n) / Math.max(1, camera.position.z - z), back = at(BACK), k = (at(-0.3) - back) / (at(FRONT) - back); out.set(k, back * (1 - k)); };
-  const forms = makeForms({scene, halo, trail}), morph = makeChange(forms), ctx = {behind, morph, change: false, fall: false}; let golem = null, vane = null;
+  const forms = makeForms({scene, halo, trail, redArrow}), morph = makeChange(forms), ctx = {behind, morph, change: false, fall: false}; let golem = null, vane = null;
   const palace = royalGate(M['way-out'], figure, halo, scene);
   prepareHunt = () => {
     if (golem) return;
@@ -86,6 +87,7 @@ export function createLevel(o) {
     palace.show(ctx.fall ? gate : null, b, ctx.fall && seen(gate.x, 60));
     if (!ctx.change && !ctx.fall) morph.clear(b);
     forms.show(b, now, dt, ctx);
+    if (golem) golem.brow.value = 0;
     if (golem) golem.root.visible = near && !forms.hides(b);
     if (ctx.fall && golem) {
       behind(golem.behind.value); morph.finish(b, palace, near);
@@ -93,8 +95,18 @@ export function createLevel(o) {
       golem.root.position.set(X(b.x), Y(b.y), 0);
       behind(golem.behind.value); morph.pose(b);
     } else if (near && golem) {
-      golem.lod(Math.min(1, quality3.coarse)); golem.root.position.set(X(b.x) + (b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), 0); poseArcher(golem, b, now, dt, forms); behind(golem.behind.value); golem.flash.w = b.flash > 0 ? 0.5 : 0;
+      golem.lod(Math.min(1, quality3.coarse)); golem.root.position.set(X(b.x) + (b.onTop > TUNE.boss.topTime - 0.9 ? Math.sin(now * 60) * 0.1 : 0), Y(b.y), 0); poseArcher(golem, b, now, dt, forms); behind(golem.behind.value); golem.flash.w = b.flash > 0 ? (b.mode === 'open' && !b.taken ? .36 : .5) : 0;
       const bare = b.mode === 'open' && b.shut <= 0, ease = r => o.fresh ? 1 : 1 - Math.exp(-dt * r); golem.shine = (golem.shine || 0) + ((bare ? 1 : 0) - (golem.shine || 0)) * ease(12); golem.glow.visible = golem.shine > 0.02; golem.shines.value = golem.shine; golem.glow.scale.setScalar((5 + Math.sin(now * 11) * 0.6) * golem.shine); // the mask shines only while it can be hurt. What she does next is told by her body alone (Arnaud, 2026-12-24)
+      struckGlow(golem, b);
+      if (golem.s.sleep && (b.mode === 'roam' || firstHunt(b))) {
+        golem.shine = golem.shines.value = 0;
+        const {sleep, up} = golem.s;
+        const open = huntEase(up, .18, .24);
+        const flare = .61 * sleep.light + open * (1 - huntEase(up, .41, 1.04));
+        golem.brow.value = open - 1 + 2.4 * flare + .54 * open * (1 - huntEase(up, 1.73, 2.27));
+        golem.glow.visible = flare > .01;
+        golem.glow.scale.setScalar(3.5 * flare);
+      }
       golem.hurt.value += ((b.mode === 'fallen' ? 0.25 : bossHurt() * 0.55) - golem.hurt.value) * ease(5);
     }
     forms.bow(golem, b, now, dt, ctx);
@@ -122,13 +134,13 @@ export function createLevel(o) {
       bigShots(shots.filter(s => s.big && !s.tine && !s.cypress && seen(s.x)), (m, s) => { m.position.set(X(s.x), Y(s.y), 0); m.rotation.z = -s.a; m.userData.h.scale.setScalar(3 + Math.sin(now * 25) * 0.4); });
       lying(spent.filter(a => seen(a.x)), (m, a) => { m.position.set(X(a.x), Y(a.y), a.mode === 'stuck' ? 0.1 : 0); m.rotation.set(0, 0, -a.a); m.scale.setScalar(a.big ? 2 : 1); });
       thorns(rocks.filter(r => r.thorn && seen(r.x)), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.rotation.z = -Math.atan2(r.vy, r.vx); });
-      stars(sparks.filter(c => seen(c.x)), (m, c) => { const k = c.age / CLASH.shines, z = c.big ? 2.1 : 1.15, u = m.userData; m.position.set(X(c.x), Y(c.y), 0.35); u.s.rotation.z = c.a + 0.4; u.s.scale.setScalar(z * 3.6 * (0.55 + 0.6 * Math.sqrt(k)) * (1 - k * k)); u.r.scale.setScalar(z * (0.25 + 1.5 * Math.sqrt(k))); u.r.material.opacity = 1 - k; u.h.scale.setScalar(z * 4.5 * (1 - k)); });
+      stars(sparks.filter(c => seen(c.x)), (m, c) => { const k = c.age / CLASH.shines, z = c.big ? (back ? 1.53 : 2.1) : 1.15, u = m.userData; m.position.set(X(c.x), Y(c.y), 0.35); u.s.rotation.z = c.a + 0.4; u.s.scale.setScalar(z * 3.6 * (0.55 + 0.6 * Math.sqrt(k)) * (1 - k * k)); u.r.scale.setScalar(z * (0.25 + 1.5 * Math.sqrt(k))); u.r.material.opacity = 1 - k; u.h.scale.setScalar(z * 4.5 * (1 - k)); });
       dust(rolls.filter(w => !w.wine && seen(w.x)), (m, w) => { m.position.set(X(w.x), 0, 0); m.scale.set(w.d, 0.9 + Math.sin(now * 30) * 0.12, 1); m.userData.f.forEach((q, i) => { const a = -now * 13 + i * 1.26; q.position.set(Math.cos(a) * 0.6, 0.62 + Math.sin(a) * 0.5, -1.2 + i * 0.6); q.rotation.set(0.3 * i, a, a * 1.3); }); });
     },
     eye: () => ({tall: !awake() || Math.abs(boss.x - p.x) > 460 || boss.form === 'archer' ? 0 : ['leapWarn', 'leap', 'shakeWarn', 'shake'].includes(boss.mode) ? 1.9 : boss.form === 'stag' ? 0.9 : 1.13}), // the eye steps back for the stag and the bow, more when they rear up
     view(at, eye) { if (state === 'ending') screen.last.uniforms.white.value = Math.min(1, ending / 1.2); const low = camera.aspect < 1.6 ? 0 : 0.5 * (1 - eye.far) * (1 - eye.close); return {...at, cy: at.cy - low - 2.4 * eye.port, dist: at.dist * (1 - 0.2 * eye.port)}; }, // a little lower than in the garden: more of the wine. port: the royal gate is not as high as level 1's port, so the eye needn't step back so far
     // Through the gate and up its stairs: a last look over the hedges from above.
-    leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
+    leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 3.6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 12, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },
     sky(n, L) { [scene.fog.near, scene.fog.far] = [0, 1].map(i => KEYS.reduce((v, k) => lerp(v, MIST[k][i], moods[k] || 0), OPEN[i])); W.air(focus.x, n.light, clamp01(n.strength / 4.5) * (1 - clamp01(L - 1) * 0.6), n.fog); for (const k in WINE) mixed(W.canal.uniforms[k].value, WINE[k], L); },
     lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
     water(dt) { W.wet(dt, focus.x); },

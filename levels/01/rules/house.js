@@ -4,25 +4,44 @@ const GOLEM = {top: 220, half: 132, coreX: 62, stone: [[-132, 132, 220, 160], [-
 
 /* ---------- the Gatekeeper ---------- */
 // Its stone can't be hurt, but arrows stick in it and hold the player's weight. The core on its back only opens from above.
-// It roams the land on the right until it sees you. While the rift stands it stays beyond it; once the rift is closed it comes much closer to your town.
-function calmBoss(x = BOSS_HOME) { // asleep like an old building in the snow, until the Eye wakes it. lit: how many of its windows shine, 0 to 1
-  boss = {x, lit: 0, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fists: {L: {x: 0, up: 0}, R: {x: 0, up: 0}}, dip: 0, kind: '', full: 1, since: 99, thrown: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, fly: 0, flown: 0, low: 0}; boss.dip = SLEEP; boss.y = GROUND_Y + SLEEP;
+// Buried until the Eye finds it. A developer jump goes straight to the old starting stance.
+function calmBoss(x = BOSS_HOME, buried = BURIED) {
+  boss = {x, lit: 0, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, step: 0, t: 0, turn: 0, call: TUNE.boss.calls[0], shut: 0, onTop: 0, flash: 0, fists: {L: {x: 0, up: -buried}, R: {x: 0, up: -buried}}, dip: SLEEP + buried, kind: '', full: 1, since: 99, thrown: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, fly: 0, flown: 0, low: 0};
+  boss.y = GROUND_Y + boss.dip;
   waves = []; rocks = []; flames = []; gate = null; clearGlobe();
 }
-const SLEEP = 34; // how low it lies
+const SLEEP = 34, BURIED = 35; // crouch plus the old 1.75 m below the snow, including the footholds
+// Front hub of the round window. The sleeping house rocks about this point.
+LEVEL.wakeAt = () => ({x: boss.x - FIST_X, y: boss.y - 7.86 * 20, z: .9});
+LEVEL.wakeWide = 216;
+const houseRising = b => b.phase === 1 && b.mode === 'roar';
 function wakeBoss() {
-  if (boss.mode !== 'roam' || nextRift()) return; boss.lit = 1;
-  window.feel?.('wake'); bossWarn('roar', 1.2); tone(120, 60, 0.9, 'sawtooth', 0.12); if (!calm) shake = 6;
+  if (boss.mode !== 'roam' || nextRift()) return; boss.lit = 1; boss.woke = 0;
+  window.feel?.('wake'); bossWarn('roar', 2.3); tone(120, 60, 0.9, 'sawtooth', 0.12); if (!calm) shake = 6;
 }
 // It shows what is coming with its whole body (Arnaud, 2026-12-24: "more by a boss movement/motion", no colour or sign). kind: see rules/bossmoves.js
 function bossWarn(kind, time) { boss.mode = kind === 'roar' ? kind : kind + 'Warn'; boss.kind = kind; boss.t = boss.full = time; boss.since = 99; boss.thrown = 0; }
+const HOUSE_HANDS = ['L', 'R'];
 const bossMove = {out: {L: {x: 0, up: 0}, R: {x: 0, up: 0}, dip: 0}};
+// The terrace and planted arrows travel with the house. Sample the full
+// path directly, including when a step skips over the peak of the lift.
+function riseHouse(t, o) {
+  const up = bossEase(t, .26, .93), settle = bossEase(t, .93, 1.27);
+  o.dip = (SLEEP + BURIED) * (1 - up) - 11 * (up - settle);
+  for (const hand of HOUSE_HANDS) {
+    const left = hand === 'L', a = t - (left ? 0 : .14);
+    const lift = bossEase(a, .34, .86), plant = bossEase(a, .88, 1.16), rest = bossEase(a, 1.34, 1.96);
+    o[hand].x = (left ? -1 : 1) * (69 * lift - 42 * plant - 27 * rest);
+    o[hand].up = -BURIED + 99 * lift - 92 * plant + 28 * rest;
+  }
+  return o;
+}
 function moveBoss(dt) { // the fists and the deck, and what is on them
   const b = boss, m = bossMove, T = TUNE.boss, live = b.mode !== 'idle' && b.mode !== 'roam'; b.since += dt;
   m.kind = live || b.since < 1.2 ? b.kind : ''; m.k = live ? b.since < 90 ? 1 : clamp(1 - b.t / b.full, 0, 1) : 1; m.since = b.since > 90 ? 99 : b.since; m.n = b.thrown; m.arm = b.arm; m.to = Math.sign(p.x - b.x) || -1; m.shrug = clamp((b.onTop - T.topTime + 0.9) / 0.9, 0, 1);
-  const o = bossShape(m, m.out), most = (b.since < 0.25 ? 2600 : 900) * dt;
-  for (const s of ['L', 'R']) { const f = b.fists[s], x = f.x, up = f.up; f.x = toward(x, o[s].x, most); f.up = toward(up, o[s].up, most); const dx = f.x - x, dy = up - f.up; if (dx || dy) for (const a of arrows) if (a.mode === 'planted' && a.fist === s) { a.x += dx; a.y += dy; if (p.on?.arrow === a) { p.x += dx; if (dy < 0) p.y = a.y - 2; } } }
-  const was = b.dip; b.dip = toward(was, o.dip, 260 * dt); if (globe?.stage === 'fight') stepFly(b, dt); const rise = b.flown - b.fly, d = b.dip - was + rise; b.flown = b.fly; b.y = GROUND_Y + b.dip - b.fly;
+  const rising = houseRising(b), o = rising ? riseHouse(b.woke, m.out) : bossShape(m, m.out), most = rising ? Infinity : (b.since < 0.25 ? 2600 : 900) * dt;
+  for (const s of HOUSE_HANDS) { const f = b.fists[s], x = f.x, up = f.up; f.x = toward(x, o[s].x, most); f.up = toward(up, o[s].up, most); const dx = f.x - x, dy = up - f.up; if (dx || dy) for (const a of arrows) if (a.mode === 'planted' && a.fist === s) { a.x += dx; a.y += dy; if (p.on?.arrow === a) { p.x += dx; if (dy < 0) p.y = a.y - 2; } } }
+  const was = b.dip; b.dip = rising ? o.dip : toward(was, o.dip, 260 * dt); if (globe?.stage === 'fight') stepFly(b, dt); const rise = b.flown - b.fly, d = b.dip - was + rise; b.flown = b.fly; b.y = GROUND_Y + b.dip - b.fly;
   if (rise) { for (const a of arrows) if (a.mode === 'planted' && a.fist) a.y += rise; if (p.on?.arrow?.fist) p.y += rise; }
   if (d) { for (const a of arrows) if (a.mode === 'planted' && !a.fist) a.y += d; if (p.on?.boss && (!p.on.arrow || !p.on.arrow.fist)) p.y += d; }
 }
@@ -39,7 +58,7 @@ function arrowMeetsBoss(a) {
   if (Math.abs(x - GOLEM.coreX) < 20 && up < GOLEM.top + 24 && up > GOLEM.top - 8) {
     const above = a.vy > Math.abs(a.vx) * 0.4;
     if (a.ghost) a.gone = true; a.mode = 'loose'; a.vx = above ? -40 : -a.vx * 0.2; a.vy = -120;
-    if (above && boss.shut <= 0 && awake()) hitCore(); else { sfx.block(); say(a.x, a.y - 14, boss.shut > 0 || !awake() ? 'Closed' : 'Hit it from above'); }
+    if (above && boss.shut <= 0 && awake() && !houseRising(boss)) hitCore(); else { sfx.block(); say(a.x, a.y - 14, boss.shut > 0 || !awake() || houseRising(boss) ? 'Closed' : 'Hit it from above'); }
     return true;
   }
   // The arms are the last two shapes. Under a raised fist there is only air.
@@ -101,7 +120,9 @@ function throwRock(i) {
 function stepBoss(dt) {
   const T = TUNE.boss, b = boss; b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt);
   if (b.mode === 'roam') {
-    if (!(orb.on === 'boss')) b.lit = Math.max(0, b.lit - dt * 0.25);
+    // Remember the cut so a falling slab finishes its flight even as the lamps go out.
+    if (orb.on === 'boss') b.lastBeam = b.lit;
+    else b.lit = Math.max(0, b.lit - dt * 0.25);
     return;
   }
   if (b.mode === 'fallen') {
@@ -114,9 +135,11 @@ function stepBoss(dt) {
   // Get away early on and it goes back to roaming, fully rested. Once it marches there is no way back.
   b.away = !globe && Math.abs(p.x - b.x) > 760 ? b.away + dt : 0;
   if (b.away > T.losesYou) { for (const a of arrows) if (a.mode === 'planted') comeBack(a); say(p.x, p.y - 60, 'The Wintering House lost sight of you'); return calmBoss(); }
-  b.t -= dt;
+  if (houseRising(b)) b.t = b.full - b.woke;
+  else b.t -= dt;
   // It keeps calling guards, so someone has to hold them off while you climb.
-  b.call -= dt; const calls = b.mode === 'callWarn' && b.t <= 0;
+  if (!houseRising(b) || b.t <= 1.2) b.call -= dt; // keep the original delay from idle to the guards
+  const calls = b.mode === 'callWarn' && b.t <= 0;
   if (calls && season() === 3) { b.mode = 'idle'; b.t = 1.9; b.since = 0; dropShards(); }
   else if (calls) {
     b.mode = 'idle'; b.t = 0.8; b.since = 0; b.call = T.calls[b.phase - 1];
@@ -151,6 +174,7 @@ function stepBoss(dt) {
   // Everything standing on it or stuck in it moves along.
   const moved = b.x - from; if (moved) { for (const a of arrows) if (a.mode === 'planted') a.x += moved; if (p.on?.boss) p.x += moved; }
   for (const r of rifts) if (r.open && b.phase === 3 && Math.abs(r.x - b.x) < 60) { r.open = false; burst(r.x, 270, ['#cf9bff', '#fff'], 40, 200); say(r.x, 230, 'It crushed the rift'); }
+  if (houseRising(b)) return;
   b.onTop = p.on?.boss && p.y < b.y - GOLEM.top + 4 ? b.onTop + dt : 0;
   if (b.onTop > T.topTime && !(b.open > 0)) { throwOff(); b.onTop = 0; if (!calm) shake = 5; tone(110, 60, 0.3, 'sawtooth', 0.1); }
   if (p.vy > 60 && p.dodge <= 0 && Math.abs(p.x - b.x - GOLEM.coreX) < 17 && p.y > b.y - GOLEM.top - 14 && p.y < b.y - GOLEM.top + 6 && b.shut <= 0 && !(b.open > 0)) { hitCore(); if (b.open > 0) { p.vy = -300; p.bounce = true; p.on = null; } } // a landing hits once and bounces her up; the second hit must be an arrow
@@ -166,6 +190,7 @@ Object.assign(LEVEL, {
   noBar: () => turning(), barUp: () => season() > 1 ? 142 : 92, // the boss's life bar: not while it changes, and higher above the bodies of spring and autumn
 });
 function devBoss(phase) {
-  calmBoss(BOSS_HOME - 60); boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; boss.dir = -1;
+  calmBoss(BOSS_HOME - 60, 0);
+  boss.phase = phase; boss.mode = 'idle'; boss.t = 2.5; boss.dir = -1;
   if (phase > 1) { boss.x = BOSS_HOME - 160; globe = {x: BOSS_HOME - 300, season: phase, stage: 'fight', t: 99, from: phase, to: phase, morph: 1, storm: 0}; if (phase === 3) { boss.fly = boss.flown = GLOBE.hover; placeShards(); } }
 }

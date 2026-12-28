@@ -4,12 +4,13 @@ import * as T from 'three';
 import {figure, M} from './models.js';
 import {flat} from './flat.js';
 import {ease} from './foes.js';
+import {sleeping} from './waking.js';
 import {MOVES} from './boss-moves.js';
 const {PI, sin, cos, min, max, abs, exp} = Math, clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 export const HOOD = -1.34, SHIFT = 1.74; // how far the hood swings up to cover the hole; metres the model stands ahead of boss.x, so that the hole is where the rules have it
 const MID = new T.Vector3(0, 4.15, -0.9), ARMS = ['A', 'B', 'C', 'D', 'E', 'F'], V = new T.Vector3(); // the middle of the shell: it rolls about this
 export function nautilus() {
-  const f = flat(figure('boss'), M.boss.solid); f.life = {name: '', t: 0, yaw: null, tuck: 0, spin: 0, look: [0, 0], swing: 0, lean: 0}; f.has = n => !!f.J[n]; f.shift = f.has('hole') ? SHIFT : 0; return f;
+  const f = flat(figure('boss'), M.boss.solid); f.life = {name: '', t: 0, yaw: null, tuck: 0, spin: 0, look: [0, 0], swing: 0, lean: 0}; f.has = n => !!f.J[n]; f.shift = f.has('hole') ? SHIFT * TALL : 0; return f;
 }
 // Each attack is one move by Astra from the first sign to the end of the blow (Arnaud, 2026-12-24: seen by its movement, not by a colour or a sign). The rules' wind-up runs along the start of the move; the rest plays on by itself.
 const frame = (list, at) => { const i = min(Math.floor(at), list.length / 3 - 1), j = min(i + 1, list.length / 3 - 1), k = at - i; return [0, 1, 2].map(m => mix(list[i * 3 + m], list[j * 3 + m], k) / 1000); };
@@ -18,6 +19,7 @@ function movePlays(o, b, d) {
   return o.move;
 }
 export function poseNautilus(f, b, now, dt) {
+  if (b.mode === 'roam' || b.mode === 'roar' && b.phase === 1) return sleeping(f, b, now, HOOD);
   const o = f.life, d = min(dt, 0.1), T0 = TUNE.boss, name = b.mode; if (name !== o.name) { o.was = o.name; o.name = name; o.t = 0; } else o.t += d;
   const g = {}, t = o.t, br = sin(now * 1.1), k = clamp(abs(b.x - (o.x ?? b.x)) / max(dt, 0.001) / 60); o.x = b.x; o.go = mix(o.go ?? 0, k, 1 - exp(-d * 5)); const step = b.step * 0.05 * 1.9, warn = T0[b.mode] ? clamp(1 - b.t / T0[b.mode]) : 0;
   // what each part does at rest: the arms never stop searching the sand
@@ -41,7 +43,7 @@ export function poseNautilus(f, b, now, dt) {
   const done = b.mode === 'fallen' ? 3 : b.phase - 1 + b.hits / LEVEL.hits[b.phase - 1]; for (let i = 1; i < 4; i++) { const c = f.J['crack' + i], s = f.J['shard' + i]; let open = soft((done - (i - 1) * 0.9) * 1.4); if (s) { const off = soft(done - i + 1 > 0.98 ? ((o['off' + i] = (o['off' + i] || 0) + d) / 0.5) : (o['off' + i] = 0)); s.scale.setScalar(max(0.0001, 1 - off)); open *= 1 - off; } c?.scale.setScalar(max(0.0001, open)); }
   const open = (b.shut <= 0 || b.again > 0) && b.hood < 0.35 && b.mode !== 'roam' && b.mode !== 'fallen' && !q; o.shine = mix(o.shine ?? 0.4, open ? 1.12 + 0.12 * sin(now * 5) : b.mode === 'fallen' ? 0.0001 : 0.62, 1 - exp(-d * 10)); f.J.hole?.scale.setScalar(max(0.0001, min(1.2, o.shine))); f.open = open;
   // turning: it swings round through us, never with its back to us
-  const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - (b.mode === 'roll' ? 0.05 : 0.27)); if (o.yaw === null) o.yaw = yaw; o.yaw += (yaw - o.yaw) * (1 - exp(-d * 6)); const s = sin(o.yaw) > 0 ? -1 : 1; f.root.rotation.y = o.yaw; f.root.scale.set(s, 1, 1);
+  const yaw = (b.face > 0 ? 1 : -1) * (PI / 2 - (b.mode === 'roll' ? 0.05 : 0.27)); if (o.yaw === null) o.yaw = yaw; o.yaw += (yaw - o.yaw) * (1 - exp(-d * 6)); const s = sin(o.yaw) > 0 ? -1 : 1; f.root.rotation.y = o.yaw; f.root.scale.set(s * TALL, TALL, TALL);
   // rolling: the whole of it about the middle of the shell
   const roll = b.mode === 'roll'; if (roll) o.spin = b.spin * (b.face || 1); else o.spin += (Math.round(o.spin / (2 * PI)) * 2 * PI - o.spin) * (1 - exp(-d * 9)); f.rig.rotation.x = o.spin; V.copy(MID).applyEuler(f.rig.rotation); f.rig.position.copy(MID).sub(V); f.rig.position.y -= roll ? 0.05 : 0; f.ahead = f.shift * sin(o.yaw) * (1 - q);
 }
