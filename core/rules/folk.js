@@ -65,7 +65,8 @@ const jobAt = key => jobs.find(j => j.key === key);
 const calm4work = x => (clock.part === 'day' || Math.abs(x) < front(Math.sign(x) || 1)) && !mobs.some(m => Math.abs(m.x - x) < 200 && (m.awake || m.wave || m.raid || Math.abs(m.x - x) < 120));
 
 // A broken wall is rebuilt at night too, as soon as no enemy is near.
-const calmAt = j => calm4work(j.x) || /^rebuild/.test(j.key) && !mobs.some(m => !idler(m) && Math.abs(m.x - j.x) < 260);
+// By day builders go on with a guard beside them, until a monster is right in front of them (Arnaud, 2026-12-28: "mob are constantly attacking so my builder flee and dont build").
+const calmAt = j => calm4work(j.x) || clock.part === 'day' && guarded(j.x) && !mobs.some(m => Math.abs(m.x - j.x) < TUNE.flee.holds) || /^rebuild/.test(j.key) && !mobs.some(m => !idler(m) && Math.abs(m.x - j.x) < 260);
 
 function walkTo(f, x, speed, dt, slack = 4) {
   const gap = x - f.x; if (Math.abs(gap) <= (f.mode === 'go' ? slack : slack + 10)) { if (f.mode === 'go') f.mode = 'stand'; return true; }
@@ -197,7 +198,7 @@ function stepFolk(dt) {
       if (t.group.left > 0) continue;
       if (!t.group.over) { t.group.over = true; t.done(f); f.task = null; f.arrived = false; } else folk = folk.filter(o => o !== f);
     } else if (f.job === 'builder') {
-      const near2me = (a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x), todo = jobs.filter(j => calmAt(j) && !town.walls.some(w => w.hp <= 0 && j.key === 'raise' + w.x)).sort(near2me), open = todo.find(j => clearWay(f, j.x));
+      const near2me = (a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x), todo = jobs.filter(j => calmAt(j) && !town.walls.some(w => w.hp <= 0 && j.key === 'raise' + w.x)).sort(near2me), open = todo.find(j => clearWay(f, j.x)); let near;
       const hurtWalls = town.walls.filter(w => w.hp > 0 && w.hp < w.max && !(w.calm < 5) && calm4work(w.x - w.side * 40) && clearWay(f, w.x - w.side * 44)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0]; // a broken one waits for your coin
       if (open && beyond(open.x)) f.out = open.x; else if (!open && todo.length && clock.part === 'day' && beyond(todo[0].x)) f.out = todo[0].x; // guards come along
       if (open) {
@@ -209,6 +210,7 @@ function stepFolk(dt) {
         const w = hurtWalls, more = dt * Math.max(TUNE.mend, w.max / 25), side = w.side; f.mode = 'build'; f.face = side; knock(f, dt);
         w.hp = Math.min(w.max, w.hp + more);
       } else if (clock.part === 'day' && todo.length && (f.waits = waitBefore(f, todo[0].x)) !== null && clearWay(f, f.waits)) walkTo(f, f.waits, 150, dt, 8);
+      else if (near = clock.part === 'day' && jobs.find(j => beyond(j.x) && guarded(j.x) && Math.abs(f.x - j.x) < 420 && clearWay(f, j.x - TUNE.flee.back))) { f.out = near.x; walkTo(f, near.x - TUNE.flee.back - f.seed * 40, 170, dt, 8); } // chased off a guarded place: they wait a few steps behind it, not back in town
       else if (clock.part === 'day' && !scared && (f.far = jobs.find(j => beyond(j.x) && j.x > front(1))) && clearWay(f, front(1) - 80)) walkTo(f, front(1) - 80 - f.seed * 46, 170, dt, 8); // work waits out on the road: they wait for a quiet moment behind the last wall, not back at the hall
       else if (baseOf(f) > HUT.x && !scared && clearWay(f, baseOf(f))) walkTo(f, baseOf(f) + (f.seed - 0.5) * 90, Math.abs(f.x - baseOf(f)) > 200 ? 170 : 60, dt, 8);
       else if (clock.part === 'day' && !scared && goFishing(f, dt)) {}
