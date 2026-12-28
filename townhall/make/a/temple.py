@@ -102,7 +102,7 @@ def banner(x,y,t):
 def chamber(y,z,t):
     w=3.64 if not stage else 3.13
     block(0,y+.95,z,w,.36,t-z,dark,.05)
-    # Recessed arch. The centre is amber glass, the flame is still the hottest white.
+    # Recessed arch. The centre is amber plaster, the flame is still the hottest white.
     for r,front,m in [(.835,.748,haze),(.732,.677,bronze),(.635,.598,niche)]:
         arch=[(-r,0),(r,0)]+[(r*cos(a),t-z-1.13+r*sin(a)) for a in [j*math.pi/12 for j in range(13)]]
         mould('alcove',arch,.133,0,y+front,z,m,.026)
@@ -211,7 +211,10 @@ def wing(z):
     for i in range(count):
         x=end+.47+i*(w-.94)/(count-1)
         column(x,.49,z,height,.287,simple=True,pale=True)
-    block(mid,2.44,z,w-.79,2.83,height-z,dark,.04)
+    # A return at the far corner keeps the roof supported in the walking view.
+    for depth in (1.84,3.456):
+        column(end+.427,depth,z,height,.249,simple=True,pale=True)
+    block(mid+.091,2.44,z,w-.983,2.83,height-z,dark,.04)
     block(mid,1.97,height,w-.14,3.83,.24,ivory,.024)
     block(mid,1.95,height+.22,w,3.98,.116,honey,.025)
     # The long roof returns into the main building.
@@ -220,6 +223,11 @@ def wing(z):
     for side in (-1,1):
         a=side*w/2
         mould('verge',[(a,0),(0,rise),(0,rise-.156),(a*(1-.156/rise),0)],4.033,mid,1.93,3.981,honey,.014)
+        # Broad copper seams divide the long pitch seen from the left.
+        if side<0:
+            for depth in (.187,1.48,2.78,3.795):
+                mould('seam',[(a,0),(0,rise),(0,rise-.096),(a*(1-.096/rise),0)],
+                      .103,mid,depth,4.013,gold,.013)
     block(mid,2.12,0,w-.134,3.72,z,rose,.023)
     for i in range(3): block(mid,2.076,.28*i,w-.091,3.80,.18,smooth,.026)
     block(mid,2.056,z-.15,w-.076,3.84,.152,honey,.025)
@@ -250,6 +258,8 @@ def create():
         posts=[-2.311,-.903,.903,2.311]
         if stage==2:
             temple(2.07,4.89,6.769,5.63,8.187,1.85,posts,.315,upper=True)
+            for x in (-2.32,2.32):
+                column(x,3.47,4.89,6.769,.283,simple=True,pale=True)
         else:
             temple(1.40,4.755,6.434,5.63,7.542,1.05,posts,.315,upper=True)
         for side in (-1,1):
