@@ -12,6 +12,7 @@
   "calm":   {"id":"camp","x":840,"wait":1.5},
   "portal": {"id":"rift1","wait":1.5},
   "red":    {"id":"red","wait":8},
+  "redgarden": {"id":"red","x":3390,"wait":8},
   "flood":  {"id":"flood","wait":1.5},
   "winter": {"id":"winter","wait":1.5},
   "boss1":  {"id":"boss1","wait":2},

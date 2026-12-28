@@ -354,7 +354,7 @@ function leaves(scene,u){
       }
     `);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      ${vary} uniform sampler2D garden;`).replace('#include <color_fragment>',`
+      ${vary} uniform sampler2D garden; uniform float uBlood;`).replace('#include <color_fragment>',`
       // Blend the edges over more coverage samples when a painted blade
       // is less than a pixel across. Leave close flowers sharp.
       float footprint=max(length(dFdx(tex)),length(dFdy(tex)))*2048.;
@@ -377,7 +377,7 @@ function leaves(scene,u){
       vec3 leaf=vec3(.68,1.24,.275)*min(grey,.325);
       pigment=mix(pigment,leaf,shelter*.9);
       vec3 bounce=rimLight*(1.-ink.a)*vec3(.42,.31,.16);
-      vec3 colour=pigment*light_+bounce;
+      vec3 colour=pigment*light_+bounce, glow=vec3(0.);
       if(moon>.001){
         // Only seeds and petals catch the travelling light.
         float bloom=max(ink.r,ink.b);
@@ -391,8 +391,15 @@ function leaves(scene,u){
         // The small leaves by the water catch cool reflected light.
         lit+=crown.y*vec3(.005,.086,.122)*(.08+grey*1.6)*(.36+.64*stem);
         colour=mix(colour,lit,moon*mix(.84-.22*tip,.97,shelter));
-        colour+=emission*tip;
+        glow=emission*tip;
+        colour+=glow;
       }else colour+=emission*(.63+1.9*grey);
+      // Under the red moon the field dries to blood and copper with the lawn and the trees. A few flowers keep a faint glow.
+      if(uBlood>0.){
+        float lit=dot(colour-glow,vec3(.28,.55,.17));
+        vec3 dry=lit*mix(vec3(1.35,.35,.30),vec3(1.62,.60,.24),stem*stem)*.86;
+        colour=mix(colour,dry+glow*.4,uBlood*.95);
+      }
       diffuseColor.rgb=colour;
     `).replace('#include <dithering_fragment>','gl_FragColor.a=smoothstep(.055,.81,ink.a);');
   };
@@ -767,11 +774,12 @@ function scatter(scene,u){
       varying vec2 tex;
       uniform sampler2D garden;
       uniform vec3 uSunCol;
-      uniform float uNight;
+      uniform float uNight,uBlood;
       void main(){
         vec4 ink=texture2D(garden,tex);
         if(ink.a<.2)discard;
         gl_FragColor=vec4(ink.rgb*(vec3(.39,.55,.69)+uSunCol*1.52)+mix(vec3(.11,.07,.026),vec3(.025,.1,.18),uNight),ink.a);
+        if(uBlood>0.)gl_FragColor.rgb=mix(gl_FragColor.rgb,dot(gl_FragColor.rgb,vec3(.28,.55,.17))*vec3(1.35,.42,.30),uBlood*.84);
       }`
   });
   const mesh=new T.Mesh(g,m);
