@@ -1,4 +1,4 @@
-// A relief of overlapping, torn lobes. The two sides store separate horizons for the moving sun.
+// Soft billows for the water and sky islands, and a finer relief for blossom crowns and gates.
 import * as T from 'three';
 import {shared} from './mat.js';
 import {rnd} from './kit.js';
@@ -10,6 +10,48 @@ function texture(pixels,w,h) {
   t.needsUpdate=true;
   return t;
 }
+// Fuse the round lobes once. Red and green hold the slopes, blue the thickness.
+function billow(){
+  const w=256,h=128,d=new Float32Array(w*h),pixels=new Uint8Array(w*h*4);
+  function sphere(x,y,z,r){
+    for(let j=Math.max(0,Math.floor(y-r));j<=y+r&&j<h;j++)for(let i=Math.max(0,Math.floor(x-r));i<=x+r&&i<w;i++){
+      const a=r*r-(x-i)**2-(y-j)**2;
+      if(a<=0)continue;
+      const k=i+j*w,v=z+Math.sqrt(a),s=Math.max(0,1-Math.abs(d[k]-v)/12);
+      d[k]=Math.max(d[k],v)+3*s*s;
+    }
+  }
+  for(let i=-3;i<=3;i++){
+    const x=127+i*31,y=62+6*Math.cos(i*2.35),r=48-9*Math.abs(i);
+    sphere(x,y,-4,r);
+    for(let j=0;j<12;j++){
+      const a=j*2.4+i,b=.35+.51*rnd(i,j);
+      sphere(x+r*b*Math.cos(a),y+r*b*Math.sin(a),r*(Math.sqrt(1-b*b)-.39),r*(.3+.16*rnd(j,i+17)));
+    }
+  }
+  for(let j=2;j<h-2;j++)for(let i=2;i<w-2;i++){
+    const k=j*w+i,v=d[k],x=d[k-2]-d[k+2],y=d[k-2*w]-d[k+2*w],s=124/Math.hypot(x,y,5);
+    pixels[4*k]=128+s*x;pixels[4*k+1]=128+s*y;
+    pixels[4*k+2]=Math.min(255,5*v);pixels[4*k+3]=Math.min(255,14*v);
+  }
+  return texture(pixels,w,h);
+}
+
+export const CLOUD_LIGHT=`
+  uniform float night,red,dusk;
+  uniform vec3 disc;
+  vec3 cloudColour(float light){
+    light=clamp(light,0.,1.);
+    vec3 day=mix(vec3(.289,.35,.517),vec3(.755,.715,.782),smoothstep(.0,.73,light));
+    day=mix(day,vec3(1.096,.955,.847),smoothstep(.44,.94,light));
+    day*=mix(vec3(1.),vec3(.95,.83,.94),dusk);
+    vec3 moon=mix(vec3(.066,.099,.196),vec3(.574,.614,.827),light*(.6+.4*light));
+    vec3 rose=mix(vec3(.079,.045,.099),vec3(.508,.315,.33),light*(.52+.48*light));
+    return mix(day,mix(moon,rose,red),night);
+  }
+  float billowLight(vec4 m,float y){
+    return .53+.48*(m.g-.5)+.19*disc.x*(m.r-.5)+.15*(m.b-.5)+.8*(y-.5);
+  }`;
 function relief() {
   const w=512,h=256,d=new Float32Array(w*h),pixels=new Uint8Array(w*h*4);
   let seed=13;
@@ -63,7 +105,7 @@ function wind() {
 }
 export function clouds(sky) {
   const uniforms={t:shared.uTime,disc:sky.u.sunD,night:sky.u.night,red:sky.u.red,air:sky.u.low,
-    field:{value:relief()},noiseMap:{value:wind()},dusk:{value:0}};
+    roll:{value:billow()},field:{value:relief()},noiseMap:{value:wind()},dusk:{value:0}};
   const material=new T.ShaderMaterial({name:'Cloud banks',uniforms,side:T.DoubleSide,
     vertexShader:`
     uniform float t;
@@ -77,12 +119,21 @@ export function clouds(sky) {
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     }`,
     fragmentShader:`
-    uniform sampler2D field,noiseMap,fleece;
-    uniform vec3 disc,air;
-    uniform float t,night,red,dusk;
+    ${CLOUD_LIGHT}
+    uniform sampler2D field,noiseMap,fleece,roll;
+    uniform vec3 air;
+    uniform float t;
     varying vec3 world,params;
     varying vec2 p;
     void main(){
+      if(params.x==0.){
+        vec4 m=texture2D(roll,p);
+        if(m.a<.32)discard;
+        float shade=billowLight(m,p.y)+.11*(texture2D(fleece,p+params.z).a-.63);
+        float haze=.31*smoothstep(27.,55.,length(world-cameraPosition));
+        gl_FragColor=vec4(mix(cloudColour(shade),air,haze),1.);
+        return;
+      }
       vec2 q=p*vec2(.165,.084)+params.z-vec2(.00058,.00017)*t;
       vec3 n=texture2D(noiseMap,q).rgb*.54+texture2D(noiseMap,q*2.65).rgb*.29+texture2D(noiseMap,q*6.4).rgb*.17;
       vec2 uv=p+.021*vec2(.5,1.)*(n.xy-.5)+.004*(n.z-.5);

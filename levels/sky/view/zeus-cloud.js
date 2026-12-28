@@ -108,8 +108,8 @@ function mantle(root,wool) {
       vec4 d=texture2D(wool,p*vec2(.73,.38)-vec2(0.,time*.085));
       if(abs(p.x)>.86+.13*d.a)discard;
       float l=smoothstep(.08,1.14,fold+.29*d.z+.28*(d.g-d.r)-.23*p.y);
-      vec3 c=mix(vec3(.124,.102,.23),vec3(.65,.53,.63),l);
-      gl_FragColor=vec4(c+vec3(.26,.17,.1)*pow(l,4.),1.);
+      vec3 c=mix(vec3(.215,.292,.492),vec3(.744,.772,.864),l);
+      gl_FragColor=vec4(c+vec3(.246,.139,.032)*pow(l,4.),1.);
     }`
   }),2);
   cape.frustumCulled=false;
@@ -144,10 +144,10 @@ export function banks(root) {
       vec2 edge=min(p,1.-p);
       if(m.a<.45 || min(edge.x,edge.y)<.018+.086*(1.-f.a)) discard;
       float l=m.r+.2*(f.g-f.r), light=m.g;
-      vec3 c=mix(vec3(.108,.083,.194),vec3(.39,.32,.5),.24*l+.62*p.y+.18*m.b);
-      c+=vec3(.17,.089,.073)*light;
-      c=mix(c,vec3(.966,.764,.61),pow(light,1.3)*smoothstep(.39,.92,l));
-      c+=vec3(1.54,1.08,.56)*light*exp(-4.3*m.b)*(.45+l);
+      vec3 c=mix(vec3(.251,.332,.531),vec3(.588,.625,.752),.24*l+.62*p.y+.18*m.b);
+      c+=vec3(.116,.091,.07)*light;
+      c=mix(c,vec3(1.075,.94,.845),pow(light,1.3)*smoothstep(.39,.92,l));
+      c+=vec3(.78,.665,.498)*light*exp(-4.3*m.b)*(.45+l);
       gl_FragColor=vec4(c*dye,1.);
     }`
   }),160);
@@ -200,10 +200,10 @@ export function banks(root) {
       for(let j=0;j<6;j++){
         const f=j<3 ? .05*j:.68+(j-3)*.13;
         const x=-1.24+i*(6.7+f*1.48+.38*sin(t+f*5));
-        put(x,crest*(1-f),-9+f,6.47+1.16*sin(j*3),j<3?4.7:6.44,i*.34*cos(j*4),.84,.85,1.1);
+        put(x,crest*(1-f),-9+f,6.47+1.16*sin(j*3),j<3?4.7:6.44,i*.34*cos(j*4),.877,.928,1.04);
         if(stand>.01){
           const v=(j/6+t*.21)%1;
-          put(x+i*(.8+.91*sin(j)),crest*(1-v),-9.22,3.8,7.89*stand*sin(v*3.14),i*.25,.73,.77,1.02);
+          put(x+i*(.8+.91*sin(j)),crest*(1-v),-9.22,3.8,7.89*stand*sin(v*3.14),i*.25,.806,.886,1.01);
         }
       }
     }

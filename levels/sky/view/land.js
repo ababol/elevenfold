@@ -55,6 +55,8 @@ export function createLand(options) {
       if(!sky3.title)L=landLight(L);
       W.cloud.uniforms.dusk.value=Math.min(1,L)*(1-n.night);
       scene.fog.near=fog(0);scene.fog.far=fog(1);
+      // Tighter ripples keep the bright window reflections together at night.
+      W.canal.uniforms.style.value.z=.5-.19*n.night;
       for(const k in CANAL)mixed(W.canal.uniforms[k].value,CANAL[k],L);
     },
     lamps(all) {

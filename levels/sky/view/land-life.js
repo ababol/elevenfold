@@ -21,7 +21,8 @@ export function meadow(scene,night) {
   }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(indices);
-  const player=new T.Vector2();
+  const player=new T.Vector2(),swap=new T.Matrix4();
+  let total=0,dayCount=0;
   const mat=new T.ShaderMaterial({name:'Star flowers',vertexColors:true,side:T.DoubleSide,uniforms:{t:shared.uTime,night,uHills,player:{value:player}},
     vertexShader:`
     ${HILLS}
@@ -31,26 +32,38 @@ export function meadow(scene,night) {
     void main(){
       vec3 at=instanceMatrix[3].xyz;
       float h=at.y>2.?0.:hillY(at.x),d=at.x-player.x;
-      vec3 v=position*smoothstep(.02,.62,night);
+      float open=smoothstep(.02,.62,night);
+      // Test by location since the phone can reorder the visible instances.
+      bool day=at.z<0. && at.x<237. && mod(floor(at.x)+1.,6.)==0.;
+      float bloom=mix(day?.82:0.,1.,open);
+      vec3 v=position;
       if(v.y>.56)v.xz=(v.xz-vec2(.09,0.))*(.94+.49*smoothstep(0.,2.,h))+vec2(.09,0.);
       if(v.y<.35)v.xz*=.84+.37*sin(at.x*14.);
       v.x+=v.y*v.y*(.18*sin(t*1.7+at.x*4.)+.64*player.y*exp(-2.*d*d));
-      vec3 q=(instanceMatrix*vec4(v,1.)).xyz;
+      vec3 q=(instanceMatrix*vec4(v*bloom,1.)).xyz;
       q.y+=h*(1.-smoothstep(.22,2.38,abs(at.z)));
       c=color*mix(vec3(1.),vec3(.39,.48,.85),night*step(color.r,1.))*(1.+h*.23);
+      c*=mix(vec3(.64,.69,.78),vec3(1.),open);
       gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
     }`,
     fragmentShader:'centroid varying vec3 c;void main(){gl_FragColor=vec4(clamp(c,0.,5.),1.);}'});
   const m=new T.InstancedMesh(g,mat,768),d=new T.Object3D();
   // The blooms stay on the bank, out of the reflection pass.
   m.layers.set(1);scene.add(m);m.frustumCulled=false;
-  function lily(x,y,z,s,turn){
+  function lily(x,y,z,s,turn,day=false){
     d.position.set(x,y,z);d.rotation.y=turn;d.scale.setScalar(s);
-    d.updateMatrix();m.setMatrixAt(m.count++,d.matrix);
+    d.updateMatrix();
+    // A few daytime lilies lead the batch. At night draw the full meadow.
+    if(day&&dayCount<m.count){
+      m.getMatrixAt(dayCount,swap);
+      m.setMatrixAt(m.count,swap);
+    }
+    m.setMatrixAt(day?dayCount++:m.count,d.matrix);
+    m.count++;
   }
   return {
     plant(x,r){
-      m.count=0;
+      m.count=dayCount=0;
       for(const l of RUINS){
         const mid=X(l.x+l.w/2);
         if(Math.abs(x-mid)>r)continue;
@@ -67,13 +80,16 @@ export function meadow(scene,night) {
           const pick=rnd(j,i+7),shore=bank?i!==2:i===1;
           const along=j+.34*i+.19*rnd(j,i);
           if(!shore&&Math.abs(along-X(LEVEL.merchant))<3)continue;
+          const day=!shore&&j<237&&(j+1)%6===0;
           lily(along,shore?-.09:.045,shore?2.29:-1.05-rnd(j,4)*.64,
-            (shore?.81:1.09)*(.59+pick*.82),rnd(i,j)*6.28);
+            (shore?.81:1.09)*(.59+pick*.82),rnd(i,j)*6.28,day);
         }
       }
+      total=m.count;
+      m.count=night.value>.02?total:dayCount;
       m.instanceMatrix.needsUpdate=true;
     },
-    pass(){m.visible=night.value>.02;player.set(X(p.x),Math.max(-1,Math.min(1,p.vx/120)));}
+    pass(){m.count=night.value>.02?total:dayCount;player.set(X(p.x),Math.max(-1,Math.min(1,p.vx/120)));}
   };
 }
 

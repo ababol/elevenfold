@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {X,Y,rnd} from './kit.js';
 import {HILLS,uHills} from './hills.js';
+import {CLOUD_LIGHT} from './land-cloud.js';
 
 // Fuse shallow spheres into a seamless relief. Store height and slope for the light.
 function fleece(){
@@ -82,13 +83,12 @@ export function banks(scene,W,land){
     varying vec3 v;
     varying float rise;
     uniform sampler2D fleece,noiseMap;
-    uniform float night,red,dusk;
-    uniform vec3 disc;
+    ${CLOUD_LIGHT}
     void main(){
       #ifdef ISLAND
         vec2 p=vec2(v.x,v.z*1.65);
       #else
-        vec2 p=vec2(v.x,min(.0,v.y)-.195*v.z+.72*rise);
+        vec2 p=vec2(v.x,v.y-.181*v.z+.16*rise);
       #endif
       vec3 n=texture2D(noiseMap,p*.052).rgb-.5;
       vec2 uv=(p+.034*n.xy)*vec2(.082,.23);
@@ -96,26 +96,23 @@ export function banks(scene,W,land){
       vec3 m=relief.rgb;
       vec3 b=texture2D(fleece,uv*2.7+.3).rgb;
       m=m*.84+b*.16;
-      float shade=.56*(relief.a-.64)+.27*(m.b-.65)+.2*(m.g-.5)+.15*disc.x*(m.r-.5)+.033*n.z;
+      float shade=.47*(relief.a-.684)+.22*(m.b-.65)+.17*(m.g-.5)+.15*disc.x*(m.r-.5)+.033*n.z;
       #ifdef ISLAND
         vec2 q=vec2(abs(v.y-.5)*6.,v.z-.507);
         float edge=length(vec2(max(0.,q.x-2.52),q.y*1.44));
         if(edge>.399+.37*(m.b-.62)+.104*(relief.a-.64)+.019*n.x-.086*pow(abs(v.y-.5)*2.,4.))discard;
         float light=.42+.41*smoothstep(-.09,.22,q.y)-.1*smoothstep(.06,.27,-q.y)+shade*.73;
       #else
-        float lip=smoothstep(1.63,2.38,v.z);
-        float light=.684+.036*smoothstep(-.1,.2,v.y)+shade;
-        light-=.299*lip+.104*smoothstep(2.27,2.38,v.z);
-        light-=.1*smoothstep(.3,1.8,rise)*smoothstep(.4,1.5,v.z);
+        float shoulder=smoothstep(.08,.84,rise);
+        float lip=smoothstep(1.52,2.69,v.z-.89*v.y-.21*(relief.a-.6));
+        float light=.708+shade*(1.-.81*shoulder);
+        light-=.075*smoothstep(.4,1.38,abs(v.z))*(1.-smoothstep(1.42,2.08,abs(v.z)));
+        light-=.43*lip+.19*shoulder*smoothstep(.16,1.35,v.z);
       #endif
-      light=clamp(light,0.,1.);
-      vec3 day=mix(vec3(.289,.35,.517),vec3(.755,.715,.782),smoothstep(.0,.73,light));
-      day=mix(day,vec3(1.096,.955,.847),smoothstep(.44,.94,light));
-      day*=mix(vec3(1.),vec3(.95,.83,.94),dusk);
-      vec3 moon=mix(vec3(.066,.099,.196),vec3(.574,.614,.827),light*(.6+.4*light));
-      vec3 rose=mix(vec3(.079,.045,.099),vec3(.508,.315,.33),light*(.52+.48*light));
-      gl_FragColor=vec4(mix(day,mix(moon,rose,red),night),1.);
+      gl_FragColor=vec4(cloudColour(light),1.);
     }`;
+  shore(scene,land,uniforms);
+  folds(scene,uniforms);
   const mat=new T.ShaderMaterial({name:'Cloud road',uniforms,vertexShader,fragmentShader});
   const islands=new T.InstancedMesh(new T.PlaneGeometry(1,1),
     new T.ShaderMaterial({name:'Cloud ledges',uniforms,vertexShader,fragmentShader,defines:{ISLAND:1}}),RUINS.length);
@@ -123,7 +120,7 @@ export function banks(scene,W,land){
   RUINS.forEach((l,i)=>islands.setMatrixAt(i,matrix.makeScale(X(l.w),1.65,1).setPosition(X(l.x+l.w/2),Y(l.y)-.52,.23)));
   scene.add(islands);
   // A low rolling back edge, a level lane, then the turn down into the water.
-  const profile=[[-11.3,-.37],[-8,-.165],[-5,.102],[-3.4,.09],[-2,.09],[-1,.025],[0,0],[.65,.01],[1.24,.04],[1.67,.09],[2,.085],[2.25,-.046],[2.38,-.31],[2.38,-.67]];
+  const profile=[[-11.3,-.37],[-5,.102],[-3.4,.09],[-2,.09],[-1,.025],[0,0],[.65,.01],[1.24,.04],[1.67,.09],[2,.085],[2.25,-.046],[2.38,-.31],[2.38,-.67]];
   const pos=[],idx=[],n=profile.length,step=5;
   for(let i=0;i<=(land.to-land.from)*step;i++){
     const x=land.from+i/step;
@@ -132,7 +129,7 @@ export function banks(scene,W,land){
       const roll=.055*Math.sin(6*x+j)+.026*Math.sin(9*x+2*j)+.068*Math.sin(x*2.5+j);
       const outside=Math.max(0,Math.min(1,(Math.abs(x)-86)/3));
       const slope=Math.max(0,-z-4.5)*.21*outside;
-      pos.push(x,y-slope+roll*(j<4?1:j>11?0:Math.min(.33,Math.abs(z)*.32)),z);
+      pos.push(x,y-slope+roll*(j<3?1:j>10?0:Math.min(.33,Math.abs(z)*.32)),z);
       if(i&&j)idx.push(a-n-1,a-n,a,a-n-1,a,a-1);
     }
   }
@@ -140,10 +137,104 @@ export function banks(scene,W,land){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);
   W.ground=new T.Mesh(g,mat);W.ground.layers.set(1);W.ground.frustumCulled=false;scene.add(W.ground);
   W.lay=(x,r)=>{
-    r=Math.min(r,66);
+    r=Math.min(r,58);
     const start=Math.max(0,Math.floor((x-land.from-r)*step));
     g.setDrawRange(start*(n-1)*6,Math.ceil(r*step*2+2)*(n-1)*6);
   };
+}
+
+// Four overlapping lobes open with each jump. The walking surface stays at hillY.
+function folds(scene,uniforms){
+  const mat=new T.ShaderMaterial({name:'Rising billows',uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      ${HILLS}
+      uniform float t;
+      varying vec2 p;
+      varying float fade,y;
+      void main(){
+        vec4 h=uHills[int(instanceColor.r)];
+        vec3 q=(instanceMatrix*vec4(position,1.)).xyz;
+        p=uv;
+        float up=h.y/3.1;
+        fade=smoothstep(0.,.26,up);
+        q.x*=1.+.11*(1.-up);
+        q.x+=h.x;
+        q.y*=up*(1.+.015*sin(t*2.+q.x));
+        y=q.y;
+        gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
+      }`,
+    fragmentShader:`
+      ${CLOUD_LIGHT}
+      uniform sampler2D roll,fleece;
+      varying vec2 p;
+      varying float fade,y;
+      void main(){
+        vec4 m=texture2D(roll,p);
+        float detail=texture2D(fleece,p*vec2(.51,.68)).a-.62;
+        float light=.36+.55*(p.y-.41)+.31*(m.g-.5)+.13*(m.b-.5)+.14*detail;
+        float a=smoothstep(.07,.82,m.a)*smoothstep(.09,.46,p.y)*smoothstep(.02,.85,y);
+        a*=smoothstep(.08,.27,min(p.x,1.-p.x));
+        gl_FragColor=vec4(cloudColour(light),fade*a);
+      }`});
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,4*uHills.value.length);
+  const matrix=new T.Matrix4();
+  // The slot travels with the instance, even in a phone backdrop strip.
+  const slot=new T.Color();
+  for(let i=0;i<mesh.count;i+=4){
+    slot.setRGB(i/4,0,0);
+    for(let j=0;j<4;j++)mesh.setColorAt(i+j,slot);
+    mesh.setMatrixAt(i,matrix.makeScale(5.29,3.76,1).setPosition(-.06,1.84,1.76));
+    mesh.setMatrixAt(i+1,matrix.makeScale(4.72,3.04,1).setPosition(-1.32,1.03,1.81));
+    mesh.setMatrixAt(i+2,matrix.makeScale(5.36,3.04,1).setPosition(1.46,.75,1.85));
+    mesh.setMatrixAt(i+3,matrix.makeScale(7.75,2.46,1).setPosition(-.16,.31,2.02));
+  }
+  mesh.layers.set(1);mesh.renderOrder=1;mesh.frustumCulled=false;scene.add(mesh);
+}
+
+// A few rolling crests break the waterline. The thinner veil drifts past their feet.
+function shore(scene,land,uniforms){
+  const mat=new T.ShaderMaterial({name:'Waterline mist',uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float t;
+      varying vec2 p;
+      varying float mist,height;
+      void main(){
+        p=uv;
+        vec3 q=(instanceMatrix*vec4(position,1.)).xyz;
+        float seed=instanceMatrix[3].x;
+        mist=step(2.6,q.z);
+        q.y+=.024*sin(.53*t+seed*3.);
+        // Fade the upper crests out before the road mesh intersects them.
+        height=q.z<2.35?q.y:1.;
+        q.x+=mist*(3.*sin(seed+.076*t));
+        if(sin(seed*8.)<0.)p.x=1.-p.x;
+        gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
+      }`,
+    fragmentShader:`
+      ${CLOUD_LIGHT}
+      uniform sampler2D roll,fleece;
+      uniform float t;
+      varying vec2 p;
+      varying float mist,height;
+      void main(){
+        vec4 m=texture2D(roll,p);
+        float fold=texture2D(fleece,p*vec2(.48,.35)-vec2(.009*t,0.)).a-.63;
+        float light=.25+.49*smoothstep(.44,.8,p.y)+.32*(m.g-.5)+.15*(m.b-.5)+.19*fold;
+        float veil=smoothstep(.04,.87,m.b+.27*fold);
+        float opacity=mix(smoothstep(.05,.81,m.a),.4*veil,mist)*smoothstep(.16,.33,p.y);
+        gl_FragColor=vec4(cloudColour(mix(light,.71+fold,.94*mist)),opacity*smoothstep(.13,.31,height));
+      }`});
+  const stride=1.94,count=Math.ceil((land.to-land.from)/stride);
+  const bank=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,3*count+Math.ceil(count/4));
+  const matrix=new T.Matrix4();
+  for(let i=0;i<count;i++){
+    const x=land.from+stride*i+.54*rnd(i,45),s=.86+.31*rnd(i,43);
+    bank.setMatrixAt(i,matrix.makeScale(3.58*s,1.29*s,1).setPosition(x-.43,-.135,-2.14));
+    bank.setMatrixAt(count+i,matrix.makeScale(2.96*s,1.12*s,1).setPosition(x-1,.096,1.92));
+    bank.setMatrixAt(2*count+i,matrix.makeScale(3.29*s,1.36*s,1).setPosition(x,-.119+.14*rnd(i,22),2.47));
+    if(i%4===0)bank.setMatrixAt(3*count+i/4,matrix.makeScale(7.4*s,.56*s,1).setPosition(x,-.231,2.79));
+  }
+  bank.layers.set(1);bank.renderOrder=2;scene.add(bank);
 }
 
 // A repeating skyline of softly scalloped banks and two branching tree silhouettes.

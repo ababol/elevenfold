@@ -80,7 +80,7 @@ export function rig(root, models, wool) {
       if(abs(kind-${id('snow')})<.1){
         vec4 a=texture2D(wool,rest.xy*.24+rest.z*.09);
         float d=.4*l+.32*a.a+.26*a.z+.21*(a.g-a.r);
-        c=mix(vec3(.16,.125,.25),vec3(.99,.835,.76),smoothstep(-.17,1.,d))*(.45+.7*vC.b);
+        c=mix(vec3(.246,.325,.543),vec3(1.095,.985,.93),smoothstep(-.17,1.,d))*(.45+.7*vC.b);
       }else if(abs(kind-${id('lamp')})<.1){
         c=vC*(.16+sun.w*4.)+vec3(2.,1.4,.7)*sun.w*exp(-s*10.);
       }else if(abs(kind-${id('ember')})<.1 || abs(kind-${id('cool')})<.1){

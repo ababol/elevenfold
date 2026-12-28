@@ -1,12 +1,11 @@
-# The Sleeping Hills · Blue Distance
-- Land edits in levels/sky/view/{land,areas,world,base,hills,hill-title,land-bank,land-cloud,land-life}.js. No changes to rules, core, foam, characters or building layouts.
-- 22 land files including level.json, 450,542 bytes. Estimated 440 files for the level before script joining. Ten loaded meshopt models total 11,982 triangles before instancing.
-- One opaque bank follows the jump profile without an arrow or foot light. Up to 17,212 triangles in the draw range. The bank and ledges share 512 × 256 relief. Two triangles per ledge replace the old stone mesh.
-- Three layers of blue silhouettes. The pink trees and smaller blue trees can still fall. Phone caching starts behind the moving mills in the islands.
-- The 28-triangle lilies open at night on the road and ledges. They stay out of the dew reflection. Red sky and waterfalls retained.
-- Rules passed all three phases in 41.1 s with full hearts. Both worlds matched.
-- Compared day2, foes, night4, isles and boss3 with the paintings on desktop and phone layouts. The phone showed one mill at 1.55 and 9 s and no red ring after red → isles.
-- See out/shots-day2_foes_boss3-1_55.jpg, out/shots-night4_red_isles-9-phone.jpg and out/red-before-after.jpg.
-- Still weaker than the paintings are the broader clumps of blossom, the shallower relief at the road edges and the busier islands.
-- Full frame medians before, during and after the changes were 7.3 / 5.1 / 5.3 ms into part 2 and 5.8 / 4.8 / 7.5 ms into part 3. Worst frame 10.2 ms. No errors.
-- Joined scene medians of 492k–531k triangles and 242–277 draws. Physical iPhone performance unverified.
+# The Sleeping Hills · Blue Distance, final land pass
+- Edited levels/sky/view/{land,land-bank,land-cloud,land-life}.js. Colour values only in zeus-cloud.js and zeus-rig.js before the workshop reassigned those files. No changes to rules, core, foam, models or level layout.
+- 22 land files including level.json, 457,269 bytes. No new files for the build. Ten loaded models total 11,982 triangles before instancing.
+- A 256 × 128 relief shared by the island clouds, bank and jump folds is generated at load time. Thin wisps drift along the waterline. The foot lane still follows hillY.
+- Up to 13,968 road triangles, 1,606 for the edges and wisps, 48 for jump folds. The ledges remain two triangles each. Two extra instanced draws for bank and folds.
+- A few of the 28-triangle lilies remain open by day. Full night and red moon blooms stay out of the reflection pass. Gentler night ripples keep reflected lights together.
+- Rules passed in 41.2 s with zero hearts lost. Both worlds matched.
+- See out/shots-hill-1_35-big.jpg for the final edge and jump, out/shots-night4_red_isles_boss3-9-phone.jpg for the earlier colour check.
+- The front still repeats more evenly than the painting. The jumps retain a smooth upper arc and Zeus has finer, busier curls.
+- Full frame medians before, during and after were 7.5 / 7.3 / 4.9 ms into phase 2 and 7.2 / 5.3 / 5.1 ms into phase 3. Worst 10.3 ms against 10.2 ms last pass. No errors.
+- Joined scene medians of 490k–529k triangles and 245–280 draws. Three more draws than last pass. Physical iPhone performance unverified.
