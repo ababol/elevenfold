@@ -87,7 +87,7 @@ async function watch(name, over, most, tend = () => {}) {
 // The jump leads to the last hit of the last fight, so the port, the ship, the troops that go aboard and the flight run as they do in the game. Sella is put on the deck, with E held and the musician free.
 async function film(quick, say) {
   const rows = [], add = async (name, ...o) => { say(name); rows.push(await watch(name, ...o)); }; menu.open('title'); await add('title', () => false, 15 * quick);
-  menu.close(); for (const turn of ['opening', 'opening again']) { reset(); state = 'play'; views.snap = true; window.showOpening(); if (!intro.on) break; await add(turn, () => !intro.on, 20 * quick); }
+  menu.close(); for (const turn of ['opening', 'opening again']) { reset(); state = 'play'; views.snap = true; window.showOpening(); if (!intro.on) break; await add(turn, () => !intro.on, 120 * quick); }
   if (!JUMPS.some(j => j.id === 'ending')) return rows;
   devJump('ending'); views.snap = true; const hold = () => { p.hp = K.maxHp; }; await add('ship comes', () => gate?.open, 60 * quick, hold);
   held.add('KeyE'); if (mate) mate.free ??= 99; await add('goes aboard', () => state !== 'play', 15 * quick, () => { hold(); if (state === 'play') { p.x = gate.x; if (Math.abs(p.y - gate.y) > 5) Object.assign(p, {y: gate.y - 1, vy: 0}); } }); held.clear();
