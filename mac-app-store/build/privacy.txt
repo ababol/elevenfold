@@ -1,0 +1,7 @@
+ElevenFold collects no data about you. It has no account, no advertising, no tracking and no analytics.
+
+Your progress and your settings are saved only on this Mac, inside the game's own folder. The developer cannot see them. Deleting the game and its folder deletes them.
+
+The game uses the internet only if you choose "Play as two" with a friend on another computer. Then a public service, PeerJS, introduces the two computers to each other, and small helper servers of PeerJS and Google find the way between them. For this they and your friend's computer see your internet address (IP address). Nothing else about you is sent, and no name. After that the game goes straight from one computer to the other, encrypted. Where a network allows no direct way, the two computers cannot connect.
+
+Questions: contact@elevenfoldgame.com
