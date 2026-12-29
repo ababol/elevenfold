@@ -15,7 +15,7 @@ const Q = [-.8, .6, -.27, .88], EYE = new T.Vector3(0, 6.5, 40); // the picture 
 const CUT = 12.45; // second of the film at which the land is below the clouds
 const STEPS = {x: -11.5, wide: 2, high: 1.2, deck: 6}, up = x => x < STEPS.x ? 0 : Math.min(STEPS.deck, STEPS.high * clamp((x - STEPS.x) / STEPS.wide + .55, 0, 5)); // the stairs of the port, in metres from its middle
 // the hour at the port: which picture (first/port*.webp, tools/plate.py), and the light on the ship and the people in front of it. air: the flight's sky (0 day, 1 dusk, 2 night)
-const HOUR = 'dusk', L = {
+const HOUR = 'dawn', L = {
   day: {pic: 'port-day', sun: '#fff0d4', sky: '#d6e8ff', ground: '#b89a74', power: [2.5, 1.15], night: 0, fog: '#bcd8e6', env: ['.62,.5,.36', '.95,1.05,1.15', '.28,.55,.95'], air: 0},
   dawn: {pic: 'port-dawn', sun: '#ffd2a2', sky: '#d9c6f2', ground: '#b0918a', power: [2.1, .98], night: .12, fog: '#ecc2b6', env: ['.55,.38,.36', '1.15,.72,.6', '.42,.38,.75'], air: .55},
   dusk: {pic: 'port', sun: '#ffb27c', sky: '#8f86c8', ground: '#a45a58', power: [1.35, .75], night: .45, fog: '#b0607c', env: ['.42,.2,.3', '1.1,.5,.25', '.25,.2,.55'], air: 1},
@@ -44,6 +44,7 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
   const rise = {value: 0}, [, lower, , mist] = air.group.children, towers = lower.children[0], tm = towers.material; tm.uniforms = {...tm.uniforms, rise};
   tm.vertexShader = tm.vertexShader.replace('attribute vec4 at;', 'attribute vec4 at;uniform float rise;varying float up9;').replace('look=normalize(foot-cameraPosition);', 'look;up9=smoothstep(0.,1.,rise*1.7-.7*fract(at.x*.137+at.z*.071));foot.y-=(1.-up9)*(26.+at.w*.62);foot.x+=(1.-up9)*(at.x<-40.?-34.:34.);look=normalize(foot-cameraPosition);');
   tm.fragmentShader = tm.fragmentShader.replace('uniform sampler2D clouds;', 'uniform sampler2D clouds;varying float up9;').replace('*there(dist);', '*there(dist)*smoothstep(0.,.55,up9);');
+  if (HOUR === 'day') tm.fragmentShader = tm.fragmentShader.replace('-.12*foot),hours.x)', '-.12*foot),0.)').replace('vec3(.93,.60,.42),hours.x)', 'vec3(.93,.60,.42),0.)'); // white towers by day, golden ones at dawn
   // While the castle's floor is still loading the ship flies on and on: the clouds come from the far end again and again, and appear there softly
   const heaps = air.group.children[0].children.find(m => m.geometry?.attributes.at), BACK = -795, LONG = 765; let clear = 0, banks = null, order = null, gone = 0, sway = 0; const appear = new T.InstancedBufferAttribute(new Float32Array(heaps.geometry.instanceCount).fill(1), 1); appear.setUsage(T.DynamicDrawUsage); heaps.geometry.setAttribute('seen9', appear);
   heaps.material.vertexShader = heaps.material.vertexShader.replace('attribute vec4 at;', 'attribute vec4 at;attribute float seen9;varying float up9;').replace('void main(){', 'void main(){up9=seen9;'); heaps.material.fragmentShader = heaps.material.fragmentShader.replace('uniform sampler2D clouds;', 'uniform sampler2D clouds;varying float up9;').replace('*there(dist);', '*there(dist)*up9;');

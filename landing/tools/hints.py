@@ -19,7 +19,8 @@ thin=[f for n in ('people','models') for f in every if re.fullmatch(r'view/thin-
 later=[f for f in dict.fromkeys(later) if f not in now and f not in thin]
 link=lambda rel,f,more='':f'<link rel="{rel}" href="{f}"{more}>'
 C=' crossorigin'
-head='\n'.join([link('modulepreload',f) for f in now+['pack/0.js']]+[link('preload','first/port.webp',' as="image"'+C),link('preload','first/port-depth.webp',' as="image"'+C),link('preload','tex/detail.webp',' as="fetch"'+C),link('preload','tex/leaf.webp',' as="fetch"'+C)])
+PORT,=[f for f in os.listdir(O+'first') if f.startswith('port') and 'depth' not in f] # the picture of the chosen hour (HOUR in opening.js): exactly one
+head='\n'.join([link('modulepreload',f) for f in now+['pack/0.js']]+[link('preload','first/'+PORT,' as="image"'+C),link('preload','first/port-depth.webp',' as="image"'+C),link('preload','tex/detail.webp',' as="fetch"'+C),link('preload','tex/leaf.webp',' as="fetch"'+C)])
 pictures=[f for f in ('plain/ears.webp','plain/straw.webp','plain/woods.webp') if os.path.exists(O+f)]
 scripts=re.findall(r'[\w/-]+\.js',re.search(r'\[((?:"[^"]+\.js",?)+)\]\.map\(',''.join(R(f) for f in now))[1])
 second='''<script>
