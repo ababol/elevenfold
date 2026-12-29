@@ -43,7 +43,10 @@ export function createLevel(o) {
   }
   function townHour(n) {
     if (end3?.aloft) return aloft(n, end3.aloft);
-    if (shared.airborne) { shared.uFine.value *= 1 - shared.airborne; n.exposure += (1 - n.exposure) * shared.airborne; } // the opening, over the sea of clouds (ending/clouds.js)
+    if (shared.airborne) { // the opening, over the sea of clouds (ending/clouds.js): the castle stands in the last warm light
+      const k = shared.airborne; shared.uFine.value *= 1 - k; n.exposure += (1 - n.exposure) * k; n.strength += (2.1 - n.strength) * k; n.power += (1.7 - n.power) * k;
+      n.sun.lerp(colour.set('#ffc09a'), k); n.hemi[0].lerp(colour.set('#9aa4ea'), k); n.hemi[1].lerp(colour.set('#8d78ac'), k);
+    }
     const town = 1 - smooth(20, 52, Math.abs(focus.x));
     const open = 1 - smooth(90, 146, focus.x);
     const sun = u.daySun.value;
@@ -144,7 +147,7 @@ export function createLevel(o) {
     hour: townHour,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
-      const h = end3?.aloft; W.castle.userData.cosy.value = h ? h.y + h.z : 0; if (h) { shared.uNight.value = .3 * h.y + .5 * h.z; scene.environmentIntensity = .7 * h.x + .5 * h.y + 1.1 * h.z; return; } // windows glow warm, not white
+      const h = end3?.aloft; W.castle.userData.cosy.value = h ? h.y + h.z : .8 * (shared.airborne || 0); if (shared.airborne) shared.uNight.value *= 1 - .45 * shared.airborne; if (h) { shared.uNight.value = .3 * h.y + .5 * h.z; scene.environmentIntensity = .7 * h.x + .5 * h.y + 1.1 * h.z; return; } // windows glow warm, not white
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
       scene.environmentIntensity *= 1 - .20 * light.x;
