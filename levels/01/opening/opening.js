@@ -1,12 +1,12 @@
-// The opening of the game (Arnaud, 28 December 2026: the story of the trailer, "coherent with the game", "smooth travelling camera", "use the philarmoney back to ground floor so band vanish from it"; of the first version, where the cages closed quietly: "not enough happen"). One shot without a cut, 24 seconds, in the real level:
-// at night the band plays in The Shell, first of all Linnea with her guitar. Cold lights come down from the castle and slam cages of light over them, on the beats of their song. They jump up and run, Sella comes and shoots one cage open, but the next one takes that friend too, and Linnea is pulled up just before Sella's hand.
-// She stands alone in front of the dark hall. The camera follows the last light up to the castle, and while the day breaks it pulls straight back down to Sella, who looks up there, and then to where she begins. It ends exactly where the game's own camera is, on any screen.
+// The opening of the game (Arnaud, 28 December 2026: the story of the trailer, "coherent with the game", "smooth travelling camera", "use the philarmoney back to ground floor so band vanish from it"; of the first version, where the cages closed quietly: "not enough happen"; then the five lines, "one of them is actually going to the ground floor too, so maybe make it obvious", "mix the new intro with the old one", at most 30 seconds). One shot without a cut in the real level:
+// in the evening the band plays in The Shell, first of all Linnea with her guitar. Cold lights come down from the castle and slam cages of light over them, on the beats of their song. They jump up and run. Sella comes and shoots Linnea's cage open, a second one takes her again and is pulled up just before Sella's hand, and her last arrow cracks it.
+// The camera follows that last light up to the castle, which has ten lamps now. The cracked cage falls back, down to the sleeping guardian at the far end of the ground floor, where the player finds Linnea: the day breaks, and the way leads back along the road to Sella. It ends exactly where the game's own camera is, on any screen.
 // Each time the player starts a new game from the title screen (Arnaud, 26 December 2026: "i would like to play the intro again when you manually start a new game"), not on Continue and not on another try after dying; any key, click or button skips it. Nerys is not in it: her place is empty, and nothing says why or who sends the cages.
 // The Shell stands left of the road, behind the rocks where nobody can walk or look, and only while the opening runs. The level goes on meanwhile, but the day doesn't: the night is only in the picture.
 // How the musicians play, run with their instrument and sit in the cage is Astra's (levels/*/view/mate.js), how Sella runs, shoots and jumps is the game's (people.js).
 //   const intro = createOpening({camera, W, focus, still, scene, renderer, her, loaded});   bring() fetches the hall and the band ahead; move(dt, white) after the game's camera has been set, look(dt, light) right before the picture is drawn, draw(pen) on the flat canvas
 import * as T from 'three';
-import {clamp01, smooth, lerp} from '../view/kit.js';
+import {X, clamp01, smooth, lerp} from '../view/kit.js';
 import {PHONE} from '../view/mat.js';
 import {newPerson, loadBand, lightReady} from '../view/people.js';
 import {createHall, loadHall} from '../view/hall.js';
@@ -14,25 +14,26 @@ import {arrow} from '../view/arrow.js';
 import {ownLamp} from '../view/own-lamps.js';
 import {H} from '../view/band.js';
 const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
-const TIME = 23.7, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
-// Who is taken when and where. at: seconds, on the beats of the song, when the cage hits the ground; in voice.mp3 their instrument stops there (tools: the project's files, band-intro/). up: they stop playing and look up; go: they run, along way: [side, height, depth] in metres from the middle of the hall. again: the cage that takes somebody a second time.
+const TIME = 29.5, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
+// Who is taken when and where. at: seconds, on the beats of the song, when the cage hits the ground; in voice.mp3 their instrument stops there (tools: the project's files, band-intro/). up: they stop playing and look up; go: they run, along way: [side, height, depth] in metres from the middle of the hall. first: the cage that Sella opens; on: she runs on, to then, where the second one gets her.
 // The song loses them in the order in which it gets them back: the last floor's musician first, Linnea last.
 const SCRIPT = {
   9: {at: 6}, 10: {at: 8, up: 4.25}, 11: {at: 9, up: 4.15, go: 4.75, way: [[-0.5, 1.6, -4.7], [-0.5, 0.43, -2.9]]},
-  8: {at: 10, up: 4.2, go: 4.85, way: [[-3.6, 1.6, -4.4], [-3.5, 0.43, -2.7], [-3.0, 0, 0.1]]}, 6: {at: 11, up: 4.3, go: 4.9, way: [[4.6, 0, -0.8], [6.9, 0, 0.5]]},
-  7: {at: 11.75, up: 4.25, go: 5.1, way: [[3.3, 0.43, -2.9], [3.6, 0, -0.6], [4.7, 0, 1.9]]}, 5: {at: 12.5, up: 4.4, go: 5.5, way: [[-2.6, 0, -0.5], [0.3, 0, 2.5]]},
-  3: {at: 16, up: 4.35, go: 5.3, way: [[-2.2, 0.43, -2.7], [-0.6, 0, -0.2], [3.1, 0, 2.3]], first: 13, on: 9.75, then: [5.3, 0, 1.2]},
-  4: {at: 14, up: 4.3, go: 7.5, way: [[1.9, 0, -0.7], [1.5, 0, 1.1]]}, 2: {at: 15, up: 4.4, go: 7.6, way: [[2.4, 0.43, -2.9], [2.7, 0, -0.3]]},
-  1: {at: 18.5, up: 4.5, go: 9.2, way: [[-0.9, 0, -0.6], [2.6, 0, 2.6], [5.5, 0, 2.7]]},
+  8: {at: 9.75, up: 4.2, go: 4.75, way: [[-3.6, 1.6, -4.4], [-3.5, 0.43, -2.7], [-3.0, 0, 0.1]]}, 6: {at: 10.5, up: 4.3, go: 4.9, way: [[4.6, 0, -0.8], [6.9, 0, 0.5]]},
+  7: {at: 11.25, up: 4.25, go: 5, way: [[3.3, 0.43, -2.9], [3.6, 0, -0.6], [4.7, 0, 1.9]]}, 5: {at: 12, up: 4.4, go: 5.4, way: [[-2.6, 0, -0.5], [-0.8, 0, 2.4]]},
+  3: {at: 12.5, up: 4.35, go: 5.3, way: [[-2.2, 0.43, -2.7], [-0.6, 0, -0.2], [1.5, 0, 1.4]]}, 4: {at: 13, up: 4.3, go: 6.4, way: [[2.3, 0, -0.6], [3.5, 0, 0.5]]}, 2: {at: 13.5, up: 4.4, go: 6.5, way: [[0.9, 0.43, -3.0], [-0.3, 0, -0.1]]},
+  1: {at: 17, up: 4.5, go: 6.9, way: [[-0.9, 0, -0.6], [3.1, 0, 2.4]], first: 14.25, on: 10.2, then: [5.7, 0, 2.7]},
 };
 for (const m of Object.values(SCRIPT)) { m.at /= BEAT; if (m.first) m.first /= BEAT; }
-const ORDER = [9, 10, 11, 8, 6, 7, 5, 4, 2, 3, 1], TAKEN = ORDER.map(n => SCRIPT[n].at), LAST = TAKEN.at(-1), FREED = 9.35; // FREED: Sella's arrow opens the first cage of number 3
-const DOWN = 1.15, CLOSE = 0.3, HOLD = ORDER.map(n => n === 1 ? 0.55 : n === 3 ? 0.4 : 0.34), FLY = 2.1; // seconds: a light comes down from the castle, its cage falls, stands, and is on its way up
-const UP = LAST + 2.6, THERE = UP + 2.2, BACK = THERE + 0.2, LAND = 20.6, STAY = 21.3, HOME = 23.3; // the camera leaves Sella and the hall, is at the castle, pulls back, is close to her, leaves her, and stands still over the road
+const ORDER = [9, 10, 11, 8, 6, 7, 5, 3, 4, 2, 1], TAKEN = ORDER.map(n => SCRIPT[n].at), LAST = TAKEN.at(-1), FREED = 10.05; // FREED: Sella's arrow opens Linnea's first cage
+const DOWN = 1.15, CLOSE = 0.3, HOLD = ORDER.map(n => n === 1 ? 0.5 : 0.34), FLY = 2.1; // seconds: a light comes down from the castle, its cage falls, stands, and is on its way up
+const LIFT = LAST + HOLD.at(-1), CRACK = LIFT + 1.35, RISE = 4.3; // Linnea's cage: pulled up, hit by the last arrow, and at the castle RISE seconds after LIFT
+const UP = 13.9, THERE = 15.9, BACK = 16.2; // the camera leaves Sella and the hall, is at the castle, pulls back and down
+const FALLS = LIFT + RISE + 0.25, LANDS = 19, GROUND = 19.3, ROAD = 21.4, HOME3 = 26.4, STAY = 27, HOME = 29; // the cracked cage falls back, lands beside the guardian; the camera has come down there, leaves along the road, is close to Sella, leaves her, and stands still over the road
 const FAR_UP = 0.9; // how much of its height the far land rises with the camera: the mountains stay on the horizon, or nothing would be there up at the castle
 // Where the lamp of each floor stands on the castle: to the side of its middle, and in front of it (measured on castle.glb), from the ground floor up.
 const SPOTS = [[-4, 18.6], [1.7, 59.7], [-11.9, 37], [1.9, 42.9], [-5.2, 24.4], [-7.4, 17.3], [1.6, 18.7], [-8.6, 11.8], [-2.4, 12.4], [-2.4, 14.1], [-7.3, 9.9]];
-const LINES = [{from: 13.75, to: 17.2, said: 1.7, say: 'They locked up the music'}, {from: 20, to: 23.2, said: 1.1, say: 'Free the band'}];
+const LINES = [{from: 0.75, to: 3.9, said: 2.3, say: 'They shared their music with the world'}, {from: 6, to: 9.5, said: 2.6, say: 'The castle was afraid, and locked it up'}, {from: 19.4, to: 21.8, said: 1.8, say: 'Its guardian sleeps in the snow'}, {from: 22.1, to: 25.1, said: 2.1, say: 'Build your way there, wall by wall'}, {from: 25.5, to: 26.9, said: 0.9, say: 'Free the band'}, {from: 26.95, to: 29.4, said: 1.9, say: 'Music should be for everyone'}];
 
 const L1 = new T.Vector3(), L2 = new T.Vector3(); let ending = null;
 const ease = t => { t = clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }, V = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Z = new T.Vector3(), C = new T.Color();
@@ -41,6 +42,8 @@ const LIGHTEN = {transparent: true, depthWrite: false, fog: false, blending: T.C
 
 /* ---------- the cages, the lights they become, and the eleven lamps on the castle ---------- */
 const BARS = 9, WIDE = 0.86, HIGH = 2.5, TAIL = 36, DUST = 14;
+// On white snow light alone does not show: there the fallen cage gets bars that cover what is behind them.
+function solidCage() { const g = new T.Group(), m = new T.MeshBasicMaterial({color: '#5574e6'}); for (let b = 0; b < BARS; b++) { const a = b / BARS * 6.2832, o = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, HIGH, 6), m); o.position.set(Math.sin(a) * WIDE, HIGH / 2, Math.cos(a) * WIDE); if (b === 1) { o.rotation.z = 0.5; o.position.x += 0.3; } /* the cracked one */ g.add(o); } for (const y of [0.03, HIGH]) { const o = new T.Mesh(new T.TorusGeometry(WIDE, 0.045, 6, 40).rotateX(Math.PI / 2), m); o.position.y = y; g.add(o); } g.visible = false; return g; }
 function createCages(count) {
   const root = new T.Group(), DUSTY = count * (TAIL + 1), cold = new T.MeshBasicMaterial({color: '#9db8ff', ...LIGHTEN}), many = (g, n) => { const m = new T.InstancedMesh(g, cold, n); m.frustumCulled = false; m.renderOrder = 6; m.setColorAt(0, C.set(0)); root.add(m); return m; };
   const bars = many(new T.CylinderGeometry(0.03, 0.03, 1, 5).translate(0, 0.5, 0), BARS * count), rings = many(new T.TorusGeometry(WIDE, 0.026, 6, 40).rotateX(Math.PI / 2), 3 * count), Y = new T.Vector3(0, 1, 0), A = new T.Vector3();
@@ -91,11 +94,11 @@ function along(w, gone, out = spot) {
 
 /* ---------- the camera ---------- */
 // end: the game's own camera {from, at, fov}; c: where the castle stands. Gives where the eye is, which way it looks (a unit vector) and its lens.
-const HITS = [...TAKEN, SCRIPT[3].first]; const way = {at: new T.Vector3(), to: new T.Vector3(), fov: 40, base: 0};
+const HITS = [...TAKEN, SCRIPT[1].first]; const way = {at: new T.Vector3(), to: new T.Vector3(), fov: 40, base: 0, own: 0};
 // The camera in front of the hall: seconds, where it is, what it looks at (metres from the middle of the hall), lens. A smooth curve goes through all of them.
 const KEYS = [
   [0, -0.5, 2.05, 1.0, -1.6, 1.55, -4, 38], [3.4, 0.2, 2.5, 7.6, 0, 2.6, -4, 38], [5.2, 0.9, 2.7, 9.6, 0.6, 2.9, -4, 40], [7.4, 2.9, 2.5, 11.4, 2.3, 2.3, -2, 41],
-  [9.4, 4.6, 2.2, 11.2, 3.9, 1.9, 0, 41], [11.2, 5.1, 2, 10.6, 4.9, 1.7, 0.6, 40], [12.4, 5.9, 2, 10.4, 5.9, 1.75, 1, 40], [13.3, 6, 2, 10.8, 5.8, 2.8, 0, 41], [14.3, 5.7, 1.8, 11.4, 5.3, 2.05, -1, 42], [UP + 0.6, 5.2, 2.4, 12.4, 5, 3.7, -4, 42],
+  [9.4, 5, 2.2, 11.2, 4.6, 1.9, 0, 41], [10.6, 5.6, 2, 10.4, 5.5, 1.7, 0.8, 40], [11.4, 6.1, 2, 10.4, 6.1, 1.8, 1, 40], [12.4, 6.2, 2, 11, 6.1, 3.1, 0, 42], [13.3, 6, 1.9, 11.4, 5.9, 3, -1, 42], [UP + 0.6, 5.4, 2.4, 12.4, 5.3, 4, -4, 42],
 ]; const LANE = Array(7).fill(0);
 function lane(t) {
   let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++; const a = KEYS[i], b = KEYS[i + 1], d = b[0] - a[0], u = clamp01((t - a[0]) / d), o = KEYS[i - 1], n = KEYS[i + 2];
@@ -103,20 +106,26 @@ function lane(t) {
   return LANE;
 }
 const D1 = new T.Vector3(), D2 = new T.Vector3(), E1 = new T.Vector3(), E2 = new T.Vector3(), E3 = new T.Vector3(), E4 = new T.Vector3();
-function camera3(t, end, c) {
+function camera3(t, end, c, boss) { // the ways to the guardian and along the road are Astra's, from the opening shot before this one
   const near = E1.set(c.x - 29, c.y + 12, c.z + 322);
   if (t < BACK) {
     const [x, y, z, ax, ay, az, fov] = lane(t), u = clamp01((t - UP) / (THERE - UP)), go = ease(u); // along with what happens, then up and after the last light
     let shake = 0; for (const h of HITS) if (t > h) shake += Math.exp(-(t - h) * 7); shake = Math.min(shake, 1.3) * 0.035 * (1 - go); // every blow is felt in the ground
     way.at.set(HALL_AT + x, y + shake * Math.sin(t * 71), z); D1.set(HALL_AT + ax, ay + shake * Math.sin(t * 57 + 1), az).sub(way.at).normalize();
     if (go > 0) { const rise = 1 - (1 - go) ** 2.2; D2.set(c.x - near.x, c.y + 19 - near.y, c.z - near.z).normalize(); way.at.set(lerp(way.at.x, near.x, go), lerp(way.at.y, near.y, rise) + 10 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - go), lerp(way.at.z, near.z, go)); D1.lerp(D2, ease(u * 1.2)).normalize(); }
-    way.to.copy(D1); way.fov = lerp(fov, 26, go); way.base = lerp(way.at.x, end.from.x, ease((u - 0.5) * 2)); if (t > UP) way.base = Math.min(way.base, end.from.x); return way;
+    way.to.copy(D1); way.fov = lerp(fov, 26, go); way.base = lerp(way.at.x, boss, ease((u - 0.5) * 2)); way.own = 0; return way;
   }
-  const rest = pull(clamp01((t - BACK) / (LAND - BACK))), near2 = 1 - ease((t - STAY) / (HOME - STAY)); D1.copy(end.at).sub(end.from); const far = D1.length(); D1.divideScalar(far);
+  // the guardian: E1 the eye, D1 where it looks
+  const since = Math.max(0, t - GROUND), drift = since * ease(since / 1.2); D2.set(c.x - near.x, c.y + 19 - near.y, c.z - near.z).normalize(); const gx = boss - 6.6 - drift * 0.8, gy = 3.6 - drift * 0.1, gz = 28 - drift * 1.7; D1.set(1.2, 1.4 - drift * 0.3, -28).normalize(); way.fov = 33;
+  if (t < ROAD) { const rest = pull(clamp01((t - BACK) / (GROUND - BACK))); way.at.set(lerp(gx, near.x, rest), lerp(gy, near.y, rest ** 0.62), lerp(gz, near.z, rest)); way.to.copy(D1).lerp(D2, smooth(0, 0.55, rest ** 0.5)).normalize(); way.fov = lerp(33, 26, rest ** 0.7); way.base = boss; way.own = 0; return way; }
+  const r = along3(clamp01((t - ROAD) / (HOME3 - ROAD))), far = 1 - r, wide = 4 * r * far, k = smooth(ROAD, ROAD + 1.5, t), a = end.at, f = end.from;
+  E2.set(lerp(boss - 5.5, f.x, r), lerp(6.6, f.y, r) + 2.4 * wide, lerp(26, f.z, r) + 7 * wide); E3.set(lerp(boss - 6.5, a.x, r), lerp(5.6, a.y, r) + 1.2 * wide, lerp(0, a.z, r)).sub(E2).normalize(); way.at.set(gx, gy, gz).lerp(E2, k); way.to.copy(D1).lerp(E3, k).normalize(); way.fov = lerp(33, lerp(34, end.fov, r) + 6 * wide, k); way.own = r; way.base = lerp(boss, f.x, r);
   // close to Sella: the game's own view, only nearer and a little further up, so that the castle stays in the same corner
-  E2.copy(D1); E2.y += 0.07; E2.normalize(); E3.set(end.her.x + 1.7, 2.35, end.her.z).addScaledVector(E2, -far * 0.46); const eye = E4.lerpVectors(end.from, E3, near2); D1.lerp(E2, near2).normalize(); D2.set(c.x - near.x, c.y + 19 - near.y, c.z - near.z).normalize();
-  way.at.set(lerp(eye.x, near.x, rest), lerp(eye.y, near.y, rest ** 0.62), lerp(eye.z, near.z, rest)); way.to.copy(D1).lerp(D2, smooth(0, 0.55, rest ** 0.5)).normalize(); way.fov = lerp(end.fov, 26, rest ** 0.7); way.base = end.from.x; return way;
+  const close = ease((t - HOME3 + 2) / 2) * (1 - ease((t - STAY) / (HOME - STAY))); if (close > 0) { D1.copy(a).sub(f); const long = D1.length(); D1.divideScalar(long); D1.y += 0.035; D1.normalize(); E4.set(end.her.x + 1.7, 2.35, end.her.z).addScaledVector(D1, -long * 0.46); way.at.lerp(E4, close); way.to.lerp(D1, close).normalize(); }
+  return way;
 }
+// along the road, 0 to 1: gathers speed softly, cruises, and slows down again
+const along3 = u => { const e = 0.24, n = Math.min(u, 1 - u), v = n / e, d = (n < e ? e * v * v * v * (1 - 0.5 * v) : n - e / 2) / (1 - e); return u <= 0.5 ? d : 1 - d; };
 // 1 to 0: starts softly, is fast, and settles for a long time
 const pull = u => { const v = u < 0.16 ? u * u / 0.32 : u - 0.08, k = v / 0.92; return (1 - k) ** 3.2; };
 
@@ -131,9 +140,9 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   }
   async function fetchAll() {
     await loaded.catch(() => {}); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
-    const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createCages(ELEVEN.length); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root); scene.add(root);
+    const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createCages(ELEVEN.length + 1); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root); scene.add(root);
     const band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; if (PHONE) thin(a.root); scene.add(a.root); band.push(plan({n, a, how: all[n], seat: hall.seat(n)})); await new Promise(ok => setTimeout(ok, 0)); }
-    const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; root.add(shot, cold); set = {root, hall, cages, band, shot, cold}; ready = true;
+    const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; const solid = solidCage(); root.add(shot, cold, solid); set = {root, hall, cages, band, shot, cold, solid}; ready = true;
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
   let back = false; const behind = on => { if (on === back) return; back = on; sky.renderOrder = on ? -30 : 10; for (const m of W.farMats) m.depthWrite = !on; W.far.traverse(o => { if (o.isMesh) o.renderOrder = on ? -20 : 0; }); };
@@ -146,11 +155,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     const s = {x: m.caught[0], y: m.caught[1], z: m.caught[2]}, e = castle.at, k = m.n - 1, a = 1 - q, x3 = e.x + SPOTS[k][0], y3 = e.y - 34 + k * 9.4, z3 = e.z + SPOTS[k][1] + 1.5;
     return out.set(a * a * a * s.x + 3 * a * a * q * (s.x * 1.02 + 1.5) + 3 * a * q * q * (s.x + 40) + q * q * q * x3, a * a * a * (s.y + 1.2) + 3 * a * a * q * 17 + 3 * a * q * q * (e.y * 0.9) + q * q * q * y3, a * a * a * s.z + 3 * a * a * q * 6 + 3 * a * q * q * -260 + q * q * q * z3);
   };
-  // Linnea's light, the last one, flies ahead of the camera and shows it the way. at: a time of the shot
-  const ahead = (m, i, at, end, out) => {
-    const q = clamp01((at - TAKEN[i] - HOLD[i]) / FLY); path(m, i, q ** 1.7, out); const k = smooth(UP - 0.15, UP + 0.45, at); if (!k) return out;
-    const s = clamp01((at - UP + 0.15) / (LAST + HOLD.at(-1) + FLY - UP + 0.15)), v = camera3(Math.min(at, BACK - 0.01), end, castle.at), spot = path(m, i, 1, L1).sub(v.at), far = spot.length(), w = s * s * (3 - 2 * s);
-    L2.copy(v.to); L2.y -= 0.1 + 0.1 * Math.sin(at * 3.1); L2.x += 0.1 * Math.sin(at * 4.3 + 1); L2.normalize().lerp(spot.divideScalar(far), w).normalize().multiplyScalar(11 * (far / 11) ** w).add(v.at); return out.lerp(L2, k);
+  // Linnea's cage, the last one: it rises over Sella, flies ahead of the camera and shows it the way, cannot get into the castle, and falls down to the guardian. at: a time of the shot
+  const G3 = new T.Vector3(), bossX = () => X(boss.x), landing = () => G3.set(bossX() - 9.7, 0, 2.6); // in the game she waits left of the guardian, about nine metres
+  const below = out => out.set(castle.at.x - 17, castle.at.y - 27, castle.at.z + 40); // as far as it gets: just under the castle's gate
+  const flight = (m, i, at, end, out) => {
+    const q = clamp01((at - LIFT) / RISE); path(m, i, q ** 1.75, out); if (at > FALLS) { const u = clamp01((at - FALLS) / (LANDS - CLOSE - FALLS)) ** 1.35, a = 1 - u, g = landing(); below(L1); return out.set(a * a * L1.x + 2 * a * u * (g.x - 14) + u * u * g.x, a * a * L1.y + 2 * a * u * (L1.y * 0.8) + u * u * 15, a * a * L1.z + 2 * a * u * -150 + u * u * g.z); }
+    const k = smooth(UP - 0.15, UP + 0.45, at); if (!k) return out;
+    const s = clamp01((at - UP + 0.15) / (LIFT + RISE - UP + 0.15)), v = camera3(Math.min(at, BACK - 0.01), end, castle.at, bossX()), goal = below(L1).sub(v.at), far = goal.length(), w = s * s * (3 - 2 * s);
+    L2.copy(v.to); L2.y -= 0.1 + 0.1 * Math.sin(at * 3.1); L2.x += 0.1 * Math.sin(at * 4.3 + 1); L2.normalize().lerp(goal.divideScalar(far), w).normalize().multiplyScalar(11 * (far / 11) ** w).add(v.at); return out.lerp(L2, k);
   };
   // One of the band at this moment: where, which way they look, how much they run, how far the cage has them. first: the cage that Sella opens again
   const at3 = {x: 0, y: 0, z: 0, yaw: 0, up: 0, runs: 0, way: 0, shut: 0, beat: 0};
@@ -162,37 +174,42 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     if (d.first) { o.shut = Math.max(o.shut, ease((t - d.first + 0.03) / 0.3) * (1 - ease((t - FREED - 0.05) / 0.35))); if (t > d.on - 0.1) { run(m.then, long(m.then), d.on, at); o.yaw = lerp(m.last ?? o.yaw, o.yaw, smooth(d.on - 0.1, d.on + 0.15, t)); } else m.last = o.yaw; }
     return o;
   }
-  const drops = i => ELEVEN[i] === 3 && t < FREED + 0.7 ? SCRIPT[3].first : TAKEN[i], CP = new T.Vector3(), CC = new T.Vector3();
+  const drops = i => ELEVEN[i] === 1 && t < FREED + 0.7 ? SCRIPT[1].first : TAKEN[i], CP = new T.Vector3(), CC = new T.Vector3();
   function stage(dt, light) {
     const {hall, cages, band, cold} = set, b = (SONG + t) * BEAT, here = Array(12).fill(0), night = smooth(0.35, 1, clockLight), shown = t < THERE, near = Math.min(1, 340 / camera.position.distanceTo(castle.at)) /* their lamps grow with the castle */; cages.high(renderer.domElement.height); let blow = 0; cold.intensity = 0;
     for (const [i, m] of band.entries()) {
-      const at = TAKEN[i], o = where(m, i), q = clamp01((t - at - HOLD[i]) / FLY), w = q ** (m.n === 1 ? 1.75 : 2.1), small = smooth(0.04, 0.36, q), a = m.a; here[m.n - 1] = 1 - Math.max(o.up, o.shut);
-      if (q > 0) { path(m, i, w, V); o.x = V.x; o.y = V.y - 1.2; o.z = V.z; } const {x, y, z} = o, size = 1 - small; a.root.visible = shown && size > 0.02;
-      const hit = drops(i), since = t - hit, flash = since > 0 ? Math.exp(-since * 6) : 0;
-      if (a.root.visible) { a.root.position.set(x, y + small * 1.2, z); a.root.scale.setScalar(size); a.update(dt, {time: now, wind: 1 + o.runs + small * 3, pose: pose(m.how, {b: o.beat, up: o.up * (1 - o.runs), runs: o.runs, way: o.way, shut: o.shut, now})}); a.root.rotation.y = o.yaw + small * 2.4; a.flash.w = 0.8 * flash + small * 1.2; a.lit(camera, renderer, P.set(x, y + 0.9, z), light); }
+      const hers = m.n === 1, down = hers && t > LANDS - CLOSE, at = TAKEN[i], o = where(m, i), q = clamp01((t - at - HOLD[i]) / (hers ? RISE : FLY)), small = down ? 0 : hers ? smooth(0.42, 0.62, q) : smooth(0.04, 0.36, q), a = m.a; here[m.n - 1] = 1 - Math.max(o.up, o.shut);
+      if (down) { const g = landing(), f = clamp01((t - LANDS + CLOSE) / CLOSE); o.x = g.x; o.y = 15 * (1 - f * f); o.z = g.z; o.yaw = 0.35; } else if (q > 0) { if (hers) flight(m, i, t, ending, V); else path(m, i, q ** 2.1, V); o.x = V.x; o.y = V.y - 1.2; o.z = V.z; } const {x, y, z} = o, size = 1 - small, seen = (shown || down) && size > 0.02;
+      const hit = down ? LANDS : drops(i), since = t - hit, flash = since > 0 ? Math.exp(-since * 6) : 0; a.root.visible = seen;
+      if (seen) { a.root.position.set(x, y + small * 1.2, z); a.root.scale.setScalar(size); a.update(dt, {time: now, wind: 1 + o.runs + small * 3, pose: pose(m.how, {b: o.beat, up: o.up * (1 - o.runs), runs: o.runs, way: o.way, shut: o.shut, now})}); a.root.rotation.y = o.yaw + small * 2.4; a.flash.w = 0.8 * flash + small * 1.2; a.lit(camera, renderer, P.set(x, y + 0.9, z), light); }
       // the cage: it falls out of the sky with its whole weight, stands, and is pulled up
-      const c = hit === at ? m.caught : m.once, fall = clamp01((since + CLOSE) / CLOSE), burst = hit === at ? 0 : clamp01((t - FREED) / 0.6), over = 15 * (1 - fall * fall), cx = q > 0 ? x : c[0], cz = q > 0 ? z : c[2], cy = q > 0 ? y + small * 1.2 : c[1] + over;
-      cages.cage(i, cx, cy, cz, 1, shown && fall > 0 && size > 0.02 && burst < 1 ? 0.6 + 1.7 * flash + small * 0.5 + (burst ? 1.2 : 0) : 0, Math.max(0.02, size), now * (0.2 + small * 3) + i, burst); cages.blow(i, c[0], c[1], c[2], shown ? since : -1);
-      const lit = fall > 0 ? Math.max(flash * 1.6, 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
+      const c = down ? [x, 0, z] : hit === at ? m.caught : m.once, fall = down ? 1 : clamp01((since + CLOSE) / CLOSE), burst = hit === at || down ? 0 : clamp01((t - FREED) / 0.6), over = 15 * (1 - fall * fall), up = q > 0 || down, cx = up ? x : c[0], cz = up ? z : c[2], cy = up ? y + small * 1.2 : c[1] + over;
+      if (hers) { set.solid.visible = down; if (down) { set.solid.position.set(x, y, z); set.solid.rotation.y = 0.3; } } const ill = hers && t > CRACK ? 0.72 + 0.28 * Math.sin(t * 47) * Math.sin(t * 13) : 1; // cracked: its light trembles
+      cages.cage(i, cx, cy, cz, 1, seen && fall > 0 && burst < 1 ? ill * (0.6 + 1.7 * flash + small * 0.5 + (burst ? 1.2 : 0)) : 0, Math.max(0.02, size), now * (0.2 + small * 3) * (down ? 0 : 1) + i, burst); cages.blow(i, c[0], c[1], c[2], shown || down ? since : -1);
+      const lit = seen && fall > 0 ? Math.max(flash * 1.6, 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
       if (burst && burst < 1 && 1.6 * (1 - burst) > blow) { blow = 1.6 * (1 - burst); cold.position.set(c[0], 1.5, c[2] + 0.9); cold.color.set('#ffb070'); }
       const bright = smooth(0.03, 0.3, q), there = smooth(0.94, 1, q), arrive = q >= 1 ? Math.exp(-(t - at - HOLD[i] - FLY) * 3) : 0;
-      if (since < 0) { // before it falls: a cold light comes down from where the castle is
+      if (since < 0 && !down) { // before it falls: a cold light comes down from where the castle is
         const e = castle.at, dive = tt => { const k = clamp01((tt - hit + CLOSE + DOWN) / DOWN), f = 1 - (1 - k) ** 1.6; return CP.set(lerp(c[0] + (e.x - c[0]) * 0.12 + 9, c[0], f), lerp(46, c[1] + 15, f), lerp(-46, c[2], f)); }, f0 = smooth(hit - CLOSE - DOWN, hit - CLOSE - DOWN + 0.3, t);
-        for (let j = 0; j < TAIL; j++) { const u = t - j * 0.012, down = u > hit - CLOSE, p = down ? CP.set(c[0], c[1] + 1.2 + 15 * (1 - clamp01((u - hit + CLOSE) / CLOSE) ** 2), c[2]) : dive(u), f = (1 - j / TAIL) ** 1.6 * f0; cages.light(i, j, p, 0.5 * f, 0.68 * f, 1.25 * f, shown && f > 0.004 ? 0.085 * (1 - 0.6 * j / TAIL) : 0); }
-      } else for (let j = 0; j < TAIL; j++) { const last = i === band.length - 1, back = clamp01((t - j * 0.014 - at - HOLD[i]) / FLY), p = last ? ahead(m, i, t - j * 0.0028, ending, V) : path(m, i, back ** 2.1, V), f = (1 - j / TAIL) ** 1.6 * bright * (1 - there); cages.light(i, j, p, 1.15 * f, 0.82 * f, 0.42 * f, f > 0.004 ? (0.075 - (last ? 0.015 : 0.045) * q) * (last ? 1.3 - 0.5 * j / TAIL : 1 - 0.55 * j / TAIL) : 0); }
-      const glow = there * (0.55 + 0.45 * night) * (1 - smooth(BACK + 1.6, BACK + 3.2, t)) + arrive * 1.5; path(m, i, 1, V); cages.light(i, TAIL, V, 1.2 * glow, 0.85 * glow, 0.45 * glow, glow > 0.01 ? (0.05 + 0.08 * arrive) * near : 0); // the lamp that stays on their floor
+        for (let j = 0; j < TAIL; j++) { const u = t - j * 0.012, p = u > hit - CLOSE ? CP.set(c[0], c[1] + 1.2 + 15 * (1 - clamp01((u - hit + CLOSE) / CLOSE) ** 2), c[2]) : dive(u), f = (1 - j / TAIL) ** 1.6 * f0; cages.light(i, j, p, 0.5 * f, 0.68 * f, 1.25 * f, shown && f > 0.004 ? 0.085 * (1 - 0.6 * j / TAIL) : 0); }
+      } else if (hers) { // her light trembles, and pales once it has fallen
+        const on = smooth(0.3, 0.5, q) * (1 - smooth(LANDS, LANDS + 0.4, t)), step = t > FALLS ? 0.011 : 0.0017;
+        for (let j = 0; j < TAIL; j++) { const u = t - j * step, p = u > LANDS - CLOSE ? V.copy(landing()).setY(1.2 + 15 * (1 - clamp01((u - LANDS + CLOSE) / CLOSE) ** 2)) : flight(m, i, u, ending, V), f = (1 - j / TAIL) ** 1.6 * on * ill; cages.light(i, j, p, 1.15 * f, 0.86 * f, 0.55 * f, f > 0.004 ? 0.06 * (1.3 - 0.6 * j / TAIL) : 0); }
+      } else for (let j = 0; j < TAIL; j++) { const p = path(m, i, clamp01((t - j * 0.014 - at - HOLD[i]) / FLY) ** 2.1, V), f = (1 - j / TAIL) ** 1.6 * bright * (1 - there); cages.light(i, j, p, 1.15 * f, 0.82 * f, 0.42 * f, f > 0.004 ? (0.075 - 0.045 * q) * (1 - 0.55 * j / TAIL) : 0); }
+      const glow = hers ? 0 : there * (0.55 + 0.45 * night) * (1 - smooth(BACK + 1.6, BACK + 3.2, t)) + arrive * 1.5; path(m, i, 1, V); cages.light(i, TAIL, V, 1.2 * glow, 0.85 * glow, 0.45 * glow, glow > 0.01 ? (0.05 + 0.08 * arrive) * near : 0); // the lamp that stays on their floor
     }
-    if (shown) cold.intensity = 46 * blow; const shot = set.shot, one = t < 10, k = (t - (one ? SHOT : LATE)) / 0.16; shot.visible = k >= 0 && k <= (one ? 1 : 3); // the first arrow hits, the second comes too late
-    if (shot.visible) { const o = one ? SCRIPT[3].way.at(-1) : SCRIPT[3].then, high = one ? 1.2 : 0.8; shot.position.set(HALL_AT + lerp(SHE.x - 0.9, o[0], k), lerp(1.45, high, k), lerp(SHE.z, o[2], k)); shot.lookAt(V.set(HALL_AT + lerp(SHE.x, o[0], 9), lerp(1.45, high, 9), lerp(SHE.z, o[2], 9))); }
-    cages.done(); hall.update(dt, now, {show: shown, dark: smooth(0.4, 1.2, clockLight) * (1 - 0.72 * smooth(TAKEN[1], LAST, t)), lod: 0, beat: b, open: 1 - 0.6 * smooth(TAKEN[4], LAST + 1, t), here});
+    // Sella's arrows: the first opens the cage, the last cracks it when it is already up there
+    const last = band.length - 1, one = t < 11, to = one ? L1.fromArray(band[last].once).setY(1.2) : flight(band[last], last, CRACK, ending, L1), shot = set.shot, k = (t - (one ? SHOT : LATE)) / 0.16; shot.visible = k >= 0 && k <= 1; if (shot.visible) { V.set(HALL_AT + (one ? SHE.x - 0.9 : 5.95), one ? 1.45 : 1.9, one ? SHE.z : 2.65); shot.position.copy(V).lerp(to, k); shot.lookAt(P.copy(to).sub(V).multiplyScalar(9).add(V)); }
+    const bang = clamp01((t - CRACK) / 0.7); cages.cage(last + 1, to.x, to.y - 1.2, to.z, 0.7, bang > 0 && bang < 1 && !one ? 1.8 : 0, 1, 1, bang); cages.blow(last + 1, 0, 0, 0, -1); if (bang > 0 && bang < 0.4) { blow = Math.max(blow, 1.5 * (1 - bang * 2.5)); cold.position.copy(to); cold.color.set('#ffb070'); }
+    cold.intensity = 46 * blow; cages.done(); hall.update(dt, now, {show: shown, dark: smooth(0.4, 1.2, clockLight) * (1 - 0.72 * smooth(TAKEN[1], LAST, t)), lod: 0, beat: b, open: 1 - 0.6 * smooth(TAKEN[4], LAST + 1, t), here});
   }
-  // Sella: she comes running, shoots a cage open, runs for Linnea and jumps after her. [seconds, side, depth] from the middle of the hall
-  const SHE = {x: 8.3, z: 2.9}, SHOT = FREED - 0.16, LATE = TAKEN[9] + 0.66, RUN = [[6.9, 13.5, 3.3], [8.35, SHE.x, SHE.z], [11.6, SHE.x, SHE.z], [LAST + 0.06, 6.75, 2.7], [LAST + HOLD.at(-1) + 0.02, 6.7, 2.7], [LAST + HOLD.at(-1) + 0.66, 5.7, 2.65]], JUMP = RUN[4][0], JUMPS = 0.64;
+  // Sella: she comes running, shoots Linnea's cage open, runs to her, jumps after the second one and shoots once more. [seconds, side, depth] from the middle of the hall
+  const SHE = {x: 8.9, z: 2.9}, SHOT = FREED - 0.16, LATE = CRACK - 0.16, RUN = [[7.5, 14, 3.3], [9, SHE.x, SHE.z], [10.3, SHE.x, SHE.z], [LAST + 0.06, 6.95, 2.75], [LIFT + 0.02, 6.9, 2.7], [LIFT + 0.62, 6, 2.65]], JUMP = RUN[4][0], JUMPS = 0.6;
   function acts(a, dt) {
     let i = 0; while (i < RUN.length - 2 && t > RUN[i + 1][0]) i++; const p = RUN[i], q = RUN[i + 1], k = clamp01((t - p[0]) / (q[0] - p[0])), x = lerp(p[1], q[1], k), z = lerp(p[2], q[2], k), speed = k > 0 && k < 1 ? Math.hypot(q[1] - p[1], q[2] - p[2]) / (q[0] - p[0]) : 0;
-    const j = (t - JUMP) / JUMPS, air = j > 0 && j < 1, one = t < 10, shot = one ? SHOT : LATE, aim = t > shot - 0.8 && t < shot + (one ? 0.38 : 0.3), drawn = clamp01((t - shot + 0.7) / 0.55); const stood = t - JUMP - JUMPS; let ran = 0; for (let n = 1; n <= i + 1; n++) ran += Math.hypot(RUN[n][1] - RUN[n - 1][1], RUN[n][2] - RUN[n - 1][2]) * (n > i ? k : 1) * 48;
+    const j = (t - JUMP) / JUMPS, air = j > 0 && j < 1, one = t < 11, shot = one ? SHOT : LATE, aim = t > shot - 0.72 && t < shot + 0.34, drawn = clamp01((t - shot + 0.64) / 0.5), stood = t - JUMP - JUMPS; let ran = 0; for (let n = 1; n <= i + 1; n++) ran += Math.hypot(RUN[n][1] - RUN[n - 1][1], RUN[n][2] - RUN[n - 1][2]) * (n > i ? k : 1) * 48;
     a.root.position.set(HALL_AT + x, air ? 4 * 1.25 * j * (1 - j) : 0, z);
-    a.update(dt, {mode: air ? 'air' : t > LAST + 0.06 && t < JUMP ? 'catch' : speed > 0.9 ? 'run' : 'stand', run: ran, speed: Math.max(speed * 48, 1), vy: air ? (1 - 2 * j) * 380 : 0, flip: 0, aim: aim ? [-1, one ? 0.02 : -0.06] : null, drawn: aim ? t < shot ? drawn : 0.05 : 0, face: -1, time: now, yaw: stood > 0 ? -2.35 : undefined});
+    a.update(dt, {mode: air ? 'air' : t > LAST + 0.06 && t < JUMP ? 'catch' : speed > 0.9 ? 'run' : 'stand', run: ran, speed: Math.max(speed * 48, 1), vy: air ? (1 - 2 * j) * 380 : 0, flip: 0, aim: aim ? one ? [-1, 0.02] : [0.25, -1] : null, drawn: aim ? t < shot ? drawn : 0.05 : 0, face: one || t < JUMP + 0.3 ? -1 : 1, time: now, yaw: t > shot + 0.34 && !one ? 2.75 : undefined});
   }
   let clockLight = 0;
   const it = {
@@ -200,7 +217,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     voice: null, // {play(from), stop()}, given by main.js: the band's song, how it loses them, and the storyteller
     get on() { return on; }, get time() { return t; }, set time(v) { t = v; } /* for the tests */, TIME,
     /** how loud the level's own song may be meanwhile: it comes with the day */
-    get song() { return on ? smooth(LAND - 1.5, HOME, t) : 1; },
+    get song() { return on ? smooth(HOME3 - 2, HOME, t) : 1; },
     wanted: () => !still && !off(),
     /** the hall and the band, fetched while the title screen is open. Gives a promise */
     bring() { return coming ||= fetchAll().catch(e => { coming = null; throw e; }); },
@@ -216,17 +233,17 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said) { said = true; it.voice?.play(t); } }
       if (t >= TIME) return it.stop(); if (!ready) return;
       const c = W.castle, first = !castle, end = ending = {from: camera.position.clone(), at: focus.clone(), fov: camera.fov, her: focus.clone()}; castle ||= {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value};
-      const own = {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value}, v = camera3(t, end, castle.at), lens = Math.min(Math.max(1, 1.6 / camera.aspect), 1.7), wide = f => 2 * Math.atan(Math.tan(f * Math.PI / 360) * lens) * 180 / Math.PI, k = smooth(BACK + 0.4, LAND, t);
-      view = {at: v.at.clone(), to: v.to.clone(), fov: t < BACK ? wide(v.fov) : v.fov + (wide(26) - 26) * clamp01((v.fov - end.fov) / (26 - end.fov)), haze: lerp(lerp(castle.haze, 0.05, smooth(UP, THERE, t)), own.haze, k), castle: castle.at.clone().lerp(own.at, k), turn: lerp(castle.turn, own.turn, k)};
+      const own = {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value}, v = camera3(t, end, castle.at, X(boss.x)), lens = Math.min(Math.max(1, 1.6 / camera.aspect), 1.7), wide = f => 2 * Math.atan(Math.tan(f * Math.PI / 360) * lens) * 180 / Math.PI, k = smooth(ROAD, HOME3, t);
+      view = {at: v.at.clone(), to: v.to.clone(), fov: lerp(wide(v.fov), v.fov, v.own), haze: lerp(lerp(castle.haze, 0.05, smooth(UP, THERE, t)), own.haze, k), castle: castle.at.clone().lerp(own.at, k), turn: lerp(castle.turn, own.turn, k)};
       camera.position.x += v.base - focus.x; focus.x = v.base; camera.updateMatrixWorld();
       // The night is only in the picture: look() gives the clock back before the level takes its next step.
-      clockLight = (2 - 0.75 * (1 - smooth(2.6, 4.4, t))) * (1 - smooth(THERE - 0.6, LAND - 0.4, t)); clock.light = clockLight; if (clockLight > 0.9) { clock.part = 'night'; clock.t = 34; } if (first && window.views) window.views.fresh = true;
+      clockLight = t < THERE ? 2 - 0.75 * (1 - smooth(2.6, 4.4, t)) : 2 - 1.15 * smooth(THERE + 0.3, GROUND - 1, t) - 0.85 * smooth(LANDS + 0.9, ROAD + 0.4, t) /* the cage of light still shines on the snow */; clock.light = clockLight; if (clockLight > 0.9) { clock.part = 'night'; clock.t = 34; } if (first && window.views) window.views.fresh = true;
     },
     /** she moves as the shot wants it, not as the game does. Gives false once the game has her again */
     leads(a, dt) { if (!on || !view || t >= THERE) return false; acts(a, dt); return true; },
     look(dt, light) {
       if (!on || !view) return; clock.part = day.part; clock.t = day.t; clock.light = day.light; const c = W.castle; camera.fov = view.fov; camera.position.copy(view.at); camera.lookAt(V.copy(view.at).add(view.to)); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
-      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE ? 1 : 0); W.far.visible = !(PHONE && t < UP - 0.1) /* behind the trees */; W.graze(focus.x, 99, 99); behind(t > UP && t < BACK + 0.79 * (LAND - BACK)); W.far.position.set(camera.position.x * 0.9, Math.max(0, view.at.y - 9) * FAR_UP, camera.position.z * 0.9 - 8); if (!set) return;
+      c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE ? 1 : 0); W.far.visible = !(PHONE && t < UP - 0.1) /* behind the trees */; W.graze(focus.x, 99, 99); behind(t > UP && t < BACK + 0.72 * (GROUND - BACK)); W.far.position.set(camera.position.x * 0.9, Math.max(0, view.at.y - 9) * FAR_UP, camera.position.z * 0.9 - 8); if (!set) return;
       const there = t < THERE; for (const m of rocks()) if (there) m.g.visible = false; set.root.visible = true; stage(dt, light);
       if (!there) { const a = her(); if (a) a.root.rotation.y = lerp(a.root.rotation.y, Math.PI - 0.55, 1 - ease((t - STAY + 0.4) / 1.3)); } // she looks up at the castle, and then turns round to begin
     },
