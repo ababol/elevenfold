@@ -1,19 +1,21 @@
 // The opening of the game (Arnaud, 28 December 2026: the story of the trailer, "coherent with the game", "smooth travelling camera", "use the philarmoney back to ground floor so band vanish from it"; of the first version, where the cages closed quietly: "not enough happen"; then the five lines, "one of them is actually going to the ground floor too, so maybe make it obvious", "mix the new intro with the old one", at most 30 seconds; and at last "why the guitarist going to castle and then come back", "sella should only shoot 1 arrow", "reduce script duration a bit"). One shot without a cut in the real level:
-// in the evening the band plays in The Shell, first of all Linnea with her guitar. Cold lights come down from the castle and slam cages of light over them, on the beats of their song. They jump up and run. Ten are pulled up to the castle. Linnea is the last one: Sella's only arrow cracks her cage while it rises.
+// in the evening the band plays in The Shell, first of all Linnea with her guitar. Cold lights come down and slam cages of light over them, on the beats of their song. They jump up and run. Ten are pulled up to the castle. Linnea is the last one: Sella's only arrow cracks her cage while it rises.
+// Who sends the cages: the last boss, the glass dragon of level 12, as a dark shape (Arnaud, 29 December, 12:38 UTC: "mayvbe instead of teh castle locked them up we could show the last boss wdyt?", and their pick, "A dragon wanted it for itself"). It sweeps past the band, the cages come from it, and it flies home to the castle with the ten.
 // So it never gets to the castle. The camera stays with it, in one curve without coming closer or going away (Arnaud, 29 December, 01:39 UTC: "zoom/dezoom" there was "not really natural"): up over the clouds, while the ten lights fly to the castle far behind, and down with it to the sleeping guardian at the far end of the ground floor, where the player finds Linnea. The night turns into morning on the way.
 // Then the way leads back along the road to Sella. It ends exactly where the game's own camera is, on any screen.
-// Each time the player starts a new game from the title screen (Arnaud, 26 December 2026: "i would like to play the intro again when you manually start a new game"), not on Continue and not on another try after dying; any key, click or button skips it. Nerys is not in it: her place is empty, and nothing says why or who sends the cages.
+// Each time the player starts a new game from the title screen (Arnaud, 26 December 2026: "i would like to play the intro again when you manually start a new game"), not on Continue and not on another try after dying; any key, click or button skips it. Nerys is not in it: her place is empty, and nothing says why.
 // The Shell stands left of the road, behind the rocks where nobody can walk or look, and only while the opening runs. The level goes on meanwhile, but the day doesn't: the night is only in the picture.
 // How the musicians play, run with their instrument and sit in the cage is Astra's (levels/*/view/mate.js), how Sella runs, shoots and jumps is the game's (people.js).
 //   const intro = createOpening({camera, W, focus, still, scene, renderer, her, loaded});   bring() fetches the hall and the band ahead; move(dt, white) after the game's camera has been set, look(dt, light) right before the picture is drawn, draw(pen) on the flat canvas
 import * as T from 'three';
-import {X, clamp01, smooth, lerp} from '../view/kit.js';
+import {S, X, clamp01, smooth, lerp} from '../view/kit.js';
 import {PHONE} from '../view/mat.js';
 import {newPerson, loadBand, lightReady} from '../view/people.js';
 import {createHall, loadHall} from '../view/hall.js';
 import {arrow} from '../view/arrow.js';
 import {ownLamp} from '../view/own-lamps.js';
 import {H, createCages} from '../view/band.js';
+import {DRAGON} from '../view/mates.js'; // the last boss: tools/build.js puts it there from levels/12/view
 import {createCloudSea} from '../view/ending/clouds.js';
 const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 const TIME = 25.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
@@ -28,7 +30,7 @@ const SCRIPT = {
 };
 for (const m of Object.values(SCRIPT)) m.at /= BEAT;
 const ORDER = [9, 10, 11, 8, 6, 7, 5, 3, 4, 2, 1], TAKEN = ORDER.map(n => SCRIPT[n].at), LAST = TAKEN.at(-1);
-const DOWN = 1.15, CLOSE = 0.3, HOLD = ORDER.map(n => n === 1 ? 0.5 : 0.34), FLY = 3.4; // seconds: a light comes down from the castle, its cage falls, stands, and is on its way up
+const DOWN = 1.15, CLOSE = 0.3, HOLD = ORDER.map(n => n === 1 ? 0.5 : 0.34), FLY = 3.4; // seconds: a light comes down from the dragon, its cage falls, stands, and is on its way up
 const LIFT = LAST + HOLD.at(-1), CRACK = LIFT + 1.1, RISE = 5.4; // Linnea's cage: pulled up as if it took RISE seconds to the castle, but Sella's arrow hits it at CRACK
 const UP = CRACK + 0.1, AWAY = 13; // the camera leaves the ground, and has the hall out of the picture
 const LANDS = 16.9, GROUND = 16.8, ROAD = 19, HOME3 = 23.6, STAY = 23.9, HOME = 25.2; // the cracked cage lands beside the guardian; the camera has come down there, leaves along the road, is close to Sella, leaves her, and stands still over the road
@@ -36,7 +38,7 @@ const HIGHEST = 60; // metres: the top of the curve
 const FAR_UP = 0.9; // how much of its height the far land rises with the camera: the mountains stay on the horizon, or nothing would be there up at the castle
 // Where the lamp of each floor stands on the castle: to the side of its middle, and in front of it (measured on castle.glb), from the ground floor up.
 const SPOTS = [[-4, 18.6], [1.7, 59.7], [-11.9, 37], [1.9, 42.9], [-5.2, 24.4], [-7.4, 17.3], [1.6, 18.7], [-8.6, 11.8], [-2.4, 12.4], [-2.4, 14.1], [-7.3, 9.9]];
-const LINES = [{from: 0.75, to: 3.9, said: 2.3, say: 'They shared their music with the world'}, {from: 6, to: 9.5, said: 2.6, say: 'The castle was afraid, and locked it up'}, {from: 17, to: 19.3, said: 1.8, say: 'Its guardian sleeps in the snow'}, {from: 19.6, to: 22.6, said: 2.1, say: 'Build your way there, wall by wall'}, {from: 22.9, to: 25.2, said: 0.9, say: 'Free the band'}];
+const LINES = [{from: 0.75, to: 3.9, said: 2.5, say: 'They shared their music with the world'}, {from: 5.9, to: 9.7, said: 3.1, say: 'A dragon wanted it for itself, and locked it up'}, {from: 16.95, to: 19.6, said: 2.1, say: 'Its guardian sleeps in the snow'}, {from: 19.75, to: 22.85, said: 2.6, say: 'Build your way there, wall by wall'}, {from: 23, to: 25.2, said: 1.1, say: 'Free the band'}];
 
 const L1 = new T.Vector3(), L2 = new T.Vector3(); let ending = null;
 const ease = t => { t = clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }, V = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Z = new T.Vector3(), C = new T.Color();
@@ -122,6 +124,26 @@ function camera3(t, end, c, boss) { // the ways to the guardian and along the ro
 // along the road, 0 to 1: gathers speed softly, cruises, and slows down again
 const along3 = u => { const e = 0.24, n = Math.min(u, 1 - u), v = n / e, d = (n < e ? e * v * v * v * (1 - 0.5 * v) : n - e / 2) / (1 - e); return u <= 0.5 ? d : 1 - d; };
 
+/* ---------- the last boss: the line it flies on. How its body, legs and tail move while it flies is Astra's (levels/12/view/dragon.js) ---------- */
+const DRAGON_FILES = Object.fromEntries(['head', 'body', 'legs', 'tail'].map((n, nth) => ['dragon-' + n, {url: 'opening/dragon.glb', nth, joints: n !== 'body'}])); // tools/pack-dragon.js
+// seconds, and where its head is then: metres from the middle of the hall. Out of the castle, down in front of the band, round behind the hall, before the moon, and home
+const FLIGHT = [[1.2, 62, 62, -190], [2.3, 30, 27, -72], [2.9, 13.5, 11.5, -29], [3.25, 9, 9, -18], [3.65, 13, 7.8, -8], [4.12, 11, 5.4, 0.4], [4.7, 2, 4.5, 1], [5.3, -7.5, 5.4, 0.8], [6, -15, 9.5, -8], [6.7, -7, 11.2, -17], [7.3, 2.5, 9.6, -18], [8.1, 11, 6.8, -17], [8.8, 15.5, 8.8, -21], [9.5, 10, 11.4, -26], [10.3, 14.5, 12, -38], [11.6, 34, 34, -110], [13.2, 62, 62, -190]];
+function createFlight() {
+  const D = DRAGON.dragon(), P = FLIGHT.map(([t, x, y, z]) => [t, HALL_AT + x, y, z]), START = P[0][0], END = P.at(-1)[0], N = 3000, line = [], TRACK = 135, GAP = 0.17, out = [0, 0, 0], was = new T.Vector3(), dir = new T.Vector3(), want = new T.Vector3(), up = new T.Vector3(0, 1, 0); let s = 0;
+  for (let i = 0; i <= N; i++) { const t = START + (END - START) * i / N, p = new T.Vector3().fromArray(lane(t, P, out)); if (i) { s += p.distanceTo(was); dir.subVectors(p, was).normalize(); up.addScaledVector(dir, -up.dot(dir)); up.addScaledVector(want.set(0, 1, 0).addScaledVector(dir, -dir.y), 0.03).normalize(); } line.push({t, s, p, up: up.clone()}); was.copy(p); }
+  const find = (key, v) => { let a = 0, b = N; while (b - a > 1) { const m = (a + b) >> 1; if (line[m][key] <= v) a = m; else b = m; } return [line[a], line[b], clamp01((v - line[a][key]) / Math.max(1e-6, line[b][key] - line[a][key]))]; };
+  const b = {phase: 1, mode: 'cross', face: -1, dirX: -1, jaw: 0, flash: 0, shut: 0, arm: true, v: 500, vx: 0, vy: 0, crumble: 0, change: 0, sweep: 0, x: 0, y: 0, track: Array.from({length: TRACK}, () => ({x: 0, y: 0, z: 0, up: new T.Vector3()}))}; // what the rules of level 12 tell its picture
+  const it = {root: D.root,
+    /** where its head is at a time of the shot */
+    at(t, to) { const [a, c, k] = find('t', t); return to.lerpVectors(a.p, c.p, k); },
+    move(t, dt, light) {
+      const on = D.root.visible = t > START + 0.4 && t < END - 0.05; if (!on) return; const [a, c, k] = find('t', t), head = lerp(a.s, c.s, k);
+      for (let i = 0; i < TRACK; i++) { const [q, r, u] = find('s', Math.max(0, head - i * GAP)), o = b.track[i]; o.x = lerp(q.p.x, r.p.x, u) / S; o.y = 312 - lerp(q.p.y, r.p.y, u) / S; o.z = lerp(q.p.z, r.p.z, u); o.up.lerpVectors(q.up, r.up, u).normalize(); }
+      b.x = b.track[0].x; b.y = b.track[0].y; b.jaw = t > 3.9 && t < 5 ? 1 : 0; D.time = t; DRAGON.dusk.value = 1; DRAGON.poseDragon(D, b, t, dt); D.light.intensity = 0; D.root.updateMatrixWorld(true); D.lit(light.camera, light.renderer, null, light.light);
+    }};
+  D.root.visible = false; return it;
+}
+
 export function createOpening({camera, W, sky, focus, still, scene, renderer, her, loaded}) {
   let on = false, t = 0, wait = 0, ready = false, veil = 0, leaving = false, castle = null, day = null, view = null, said = false, coming = null, set = null, now = 0;
   const off = () => { try { return !!localStorage.getItem(OFF); } catch { return false; } }, ELEVEN = ORDER;
@@ -134,11 +156,11 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     const all = await loadBand(), band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; if (PHONE) thin(a.root); scene.add(a.root); band.push(plan({n, a, how: all[n], seat: hall.seat(n)})); await new Promise(ok => setTimeout(ok, 0)); } return band;
   }
   async function fetchAll() {
-    await loaded.catch(() => {}); sea ||= createCloudSea(T, scene); await sea.prepare(renderer, camera); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
+    await loaded.catch(() => {}); sea ||= createCloudSea(T, scene); await sea.prepare(renderer, camera); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand(), DRAGON.loadGlb(DRAGON_FILES)]); if (!all) throw Error('no band in this build');
     if (set) { set.band = await people(set.hall); ready = true; return; } // a phone let them go after the last time
     const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createLights(ELEVEN.length), jails = createCages(ELEVEN.length, {LIGHTEN}); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root, jails.root); scene.add(root);
     const band = await people(hall);
-    const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; root.add(shot, cold); set = {root, hall, cages, jails, band, shot, cold}; ready = true;
+    const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; root.add(shot, cold); const foe = createFlight(); root.add(foe.root); if (PHONE) thin(foe.root); set = {foe, root, hall, cages, jails, band, shot, cold}; ready = true;
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
   let back = false; const behind = on => { if (on === back) return; back = on; sky.renderOrder = on ? -30 : 10; for (const m of W.farMats) m.depthWrite = !on; W.far.traverse(o => { if (o.isMesh) o.renderOrder = on ? -20 : 0; }); };
@@ -147,7 +169,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   const thin = root => { const lines = []; root.traverse(o => { if (o.isMesh && o.material.type === 'MeshBasicMaterial') lines.push(o); }); for (const o of lines) o.removeFromParent(); };
   // phones: the graphics chip forgets the band and the hall again, and the page lets go of its eleven people: Safari closes a page that grows too big. Whoever starts another new game waits a moment for them
   const free = () => {
-    if (!set.band.length) return; for (const r of [set.hall.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) { o.material.map?.dispose(); o.skeleton.dispose(); } });
+    if (!set.band.length) return; for (const r of [set.hall.root, set.foe.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) { o.material.map?.dispose(); o.skeleton.dispose(); } });
     for (const m of set.band) { m.a.root.removeFromParent(); delete m.a; } set.band = []; ready = false; coming = null;
   };
   const path = (m, i, q, out) => { // the way of one light, q: 0 to 1, from the seat out of the hall and over the trees to its floor of the castle
@@ -174,7 +196,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   // Linnea's cracked cage and she in it: it staggers, tips over at the top of the curve, and rights itself in the snow. Round its own middle
   const lean = () => smooth(CRACK, CRACK + 0.4, t) * (1 - smooth(LANDS - 0.25, LANDS + 0.15, t)) * (0.16 * Math.sin((t - CRACK) * 5) * Math.exp(-(t - CRACK) * 0.5) - 0.5 * smooth(13.2, 15, t)) + 0.1 * smooth(LANDS - 0.1, LANDS, t) * Math.exp(-Math.max(0, t - LANDS) * 5) * Math.cos((t - LANDS) * 16);
   const tip = (o, x, y, z) => { const a = lean(); o.rotation.z = a; o.rotation.order = 'ZYX'; o.position.set(x + 1.25 * Math.sin(a), y + 1.25 * (1 - Math.cos(a)), z); };
-  const CP = new T.Vector3(), CC = new T.Vector3();
+  const FROM = new T.Vector3(), CP = new T.Vector3(), CC = new T.Vector3();
   function stage(dt, light) {
     const {hall, cages, jails, band, cold} = set, b = (SONG + t) * BEAT, here = Array(12).fill(0), night = smooth(0.35, 1, clockLight), shown = t < AWAY, near = Math.min(1, 340 / camera.position.distanceTo(castle.at)) /* their lamps grow with the castle */; cages.high(renderer.domElement.height); let blow = 0; cold.intensity = 0;
     for (const [i, m] of band.entries()) {
@@ -189,8 +211,8 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       cages.blow(i, c[0], c[1], c[2], shown || down ? since : -1);
       const lit = seen && fall > 0 ? Math.max(flash * (down ? 0.6 : 1.6), 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
       const bright = smooth(0.03, 0.3, q), there = smooth(0.94, 1, q), arrive = q >= 1 ? Math.exp(-(t - at - HOLD[i] - FLY) * 3) : 0;
-      if (since < 0 && !down) { // before it falls: a cold light comes down from where the castle is
-        const e = castle.at, dive = tt => { const k = clamp01((tt - hit + CLOSE + DOWN) / DOWN), f = 1 - (1 - k) ** 1.6; return CP.set(lerp(c[0] + (e.x - c[0]) * 0.12 + 9, c[0], f), lerp(46, c[1] + 15, f), lerp(-46, c[2], f)); }, f0 = smooth(hit - CLOSE - DOWN, hit - CLOSE - DOWN + 0.3, t);
+      if (since < 0 && !down) { // before it falls: a cold light comes from the dragon
+        const from = set.foe.at(hit - CLOSE - DOWN + 0.25, FROM), dive = tt => { const k = clamp01((tt - hit + CLOSE + DOWN) / DOWN), f = 1 - (1 - k) ** 1.6; return CP.set(lerp(from.x, c[0], f), lerp(from.y, c[1] + 15, f), lerp(from.z, c[2], f)); }, f0 = smooth(hit - CLOSE - DOWN, hit - CLOSE - DOWN + 0.3, t);
         for (let j = 0; j < TAIL; j++) { const u = t - j * 0.012, p = u > hit - CLOSE ? CP.set(c[0], c[1] + 1.2 + 15 * (1 - clamp01((u - hit + CLOSE) / CLOSE) ** 2), c[2]) : dive(u), f = (1 - j / TAIL) ** 1.6 * f0; cages.light(i, j, p, 0.5 * f, 0.68 * f, 1.25 * f, shown && f > 0.004 ? 0.085 * (1 - 0.6 * j / TAIL) : 0); }
       } else if (hers) { // her light trembles, and pales once it has fallen
         const on = 0.45 * smooth(CRACK + 0.2, CRACK + 0.7, t) * (1 - smooth(LANDS - 0.2, LANDS + 0.2, t)), step = 0.02;
@@ -198,6 +220,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       } else for (let j = 0; j < TAIL; j++) { const p = path(m, i, clamp01((t - j * 0.014 - at - HOLD[i]) / FLY) ** 2.1, V), f = (1 - j / TAIL) ** 1.6 * bright * (1 - there); cages.light(i, j, p, 1.15 * f, 0.82 * f, 0.42 * f, f > 0.004 ? (0.075 - 0.045 * q) * (1 - 0.55 * j / TAIL) : 0); }
       const glow = hers ? 0 : there * (0.55 + 0.45 * night) * (1 - smooth(LANDS - 1.2, LANDS, t)) + arrive * 1.5; path(m, i, 1, V); cages.light(i, TAIL, V, 1.2 * glow, 0.85 * glow, 0.45 * glow, glow > 0.01 ? (0.05 + 0.08 * arrive) * near : 0); // the lamp that stays on their floor
     }
+    set.foe.move(t, dt, {camera, renderer, light});
     // Sella's arrow cracks the last cage when it is already up there
     const last = band.length - 1, to = AIM.copy(flight(band[last], last, CRACK, ending, L1)), shot = set.shot, k = (t - SHOT) / 0.16; shot.visible = k >= 0 && k <= 1; if (shot.visible) { V.set(HALL_AT + SHE.x - 0.5, 2, SHE.z); shot.position.copy(V).lerp(to, k); shot.lookAt(P.copy(to).sub(V).multiplyScalar(9).add(V)); }
     const bang = clamp01((t - CRACK) / 0.7); if (bang > 0 && bang < 0.4) { blow = Math.max(blow, 1.5 * (1 - bang * 2.5)); cold.position.copy(to); cold.color.set('#ffb070'); }
@@ -260,7 +283,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
 const soft = v => { v = clamp01(v); return v * v * (3 - 2 * v); };
 function words(g, w, h, t) {
   const s = LINES.find(o => t >= o.from && t < o.to); if (!s) return;
-  const small = Math.min(1, w / h / 1.45), z = h * 0.056 * small, y = h * 0.865, at = t - s.from, out = soft((s.to - t) / 0.45);
+  const small = Math.min(1, w / h / 1.45, 39 / s.say.length) /* a long line stays inside the picture */, z = h * 0.056 * small, y = h * 0.865, at = t - s.from, out = soft((s.to - t) / 0.45);
   // a little shade below, so that ivory letters stand out by day too
   const shade = soft(at / 0.6) * out, l = g.createLinearGradient(0, h * 0.62, 0, h); l.addColorStop(0, 'rgba(12,24,34,0)'); l.addColorStop(1, `rgba(12,24,34,${0.62 * shade})`); g.fillStyle = l; g.fillRect(0, h * 0.62, w, h * 0.38);
   g.save(); g.font = `600 ${z}px Cinzel, Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; if ('letterSpacing' in g) g.letterSpacing = `${(z * 0.035).toFixed(2)}px`;
