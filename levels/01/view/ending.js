@@ -11,6 +11,8 @@ import {onTheWay, left, lift, BAND as BAND3, GUEST as GUEST3} from './ending/cre
 import {newPerson, loadBand} from './people.js';
 import {ownPose, bringBand} from './band.js';
 import {X as metres, S} from './kit.js';
+import {PHONE} from './mat.js';
+import {drawOnce} from './warm.js';
 export const FILES = ['port', 'zeppelin', 'quay'], NEEDED = ['port', 'zeppelin'];
 const V = new T.Vector3(), clamp01 = v => Math.max(0, Math.min(1, v));
 
@@ -36,9 +38,14 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   const hide = (above, hero) => { if (above) { hid ||= new Set(); for (const m of [...land, ...scene.children, port.root]) if (m.visible && !m.isPointLight && m !== root && m !== hero?.root && !m.userData.friend && m !== W.castle && !m.getObjectById(W.castle.id)) { hid.add(m); m.visible = false; } } else if (hid) { for (const m of hid) m.visible = true; hid = null; } };
   // The graphics card needs time to prepare every material, and again when the lights change above the clouds. Done ahead, bit by bit, so that the flight never stops for a moment.
   let warm = 0;
-  const prepare = (list, above, hero) => { const to = renderer.getRenderTarget(), seen = hold.visible, there = root.visible; renderer.setRenderTarget(screen.main); hold.visible = root.visible = true; sky?.update(now, 0, FILM.going(above ? 20 : 11, o()), camera); if (above) { hide(true, hero); shoreAt(FILM.going(30, o())); } if (shipAir) shipAir.update(now, {x: 0, y: 0, z: 0}, camera); for (const q of list) q?.traverse(m => { if (m.isMesh) renderer.compile(m, camera, scene); }); if (above) hide(false); sky?.update(now, 0, null, camera); hold.visible = seen; root.visible = there; renderer.setRenderTarget(to); };
+  const inTheAir = (above, hero, work) => { const to = renderer.getRenderTarget(), seen = hold.visible, there = root.visible; renderer.setRenderTarget(screen.main); hold.visible = root.visible = true; sky?.update(now, 0, FILM.going(above ? 20 : 11, o()), camera); sky?.group.traverse(l => { if (l.isLight) l.visible = true; }); /* view.js (atBoss) has switched off every lamp that is not the game's: without these two the programs were other ones, and the flight stood still for 4.7 s on an iPhone while it got the right ones */ if (above) { hide(true, hero); shoreAt(FILM.going(30, o())); } if (shipAir) shipAir.update(now, {x: 0, y: 0, z: 0}, camera); work(); if (above) hide(false); sky?.update(now, 0, null, camera); hold.visible = seen; root.visible = there; renderer.setRenderTarget(to); };
+  // First the programs are ordered, later each is drawn once (warm.js: drawOnce), when it is finished. Otherwise the first picture above the clouds still stood for 0.8 s.
+  const ordered = [], drawn = new Set(), prepare = (list, above, hero) => inTheAir(above, hero, () => { for (const q of list) q?.traverse(m => {
+    if (!m.isMesh) return; renderer.compile(m, camera, scene); const p = renderer.properties.get(m.material).currentProgram, key = [p?.id, m.material.blending, m.type, !!m.instanceColor, ...Object.entries(m.geometry.attributes).map(([n, a]) => n + a.itemSize + a.array.constructor.name).sort()].join(); if (p && !drawn.has(key)) { drawn.add(key); ordered.push({m, p, above}); }
+  }); }), drawNext = hero => { const {m, above} = ordered.shift(); inTheAir(above, hero, () => drawOnce(renderer, scene, [m])); };
   return {
-    get film() { return flying(); }, get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
+    get film() { return flying(); }, get small() { return flying() && !f?.above; }, // small: people far from the camera may be stickers (core/view/stickers.js), as in a fight. Above the clouds the light is another one
+    get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
     ship: hold, port: port.root, root, get now() { return f; }, fly() { shipAt({x: hold.position.x, y: hold.position.y, z: hold.position.z, yaw: hold.rotation.y, power: 1, speed: 1}); }, // for close-ups
     // The musician on the gangway and aboard (rules/port.js: LEVEL.guest): where they are, in the world, or null while they are on the road.
     guest(m) {
@@ -70,16 +77,17 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
       const c = film().camera; if (!c) return false; const x = metres(boss.x), m = W.castle.userData, castle = f.castle;
       camera.fov = 2 * Math.atan(Math.tan((c.fov || 34) * Math.PI / 360) * Math.max(1, 1.6 / camera.aspect)) * 180 / Math.PI; camera.position.set(x + c.x, c.y, c.z); camera.up.set(0, 1, 0); camera.lookAt(x + c.lx, c.ly, c.lz); if (c.roll) camera.rotateZ(c.roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       // What is drawn of the ground stands still from the first cut until the camera turns ahead: a stretch that holds both the port and the last place of the ship. So nothing drops out behind it.
-      wide = f.t >= 3.4 && f.t < 10.35; focus.set(x + (wide ? 16 : f.ship.x), 0, 0); if (castle) { W.castle.visible = true; m.relod(0); W.castle.position.set(x + castle.x, castle.y, castle.z); W.castle.rotation.y = castle.yaw || 0; W.castle.scale.setScalar(castle.scale || 1); m.hazeAmount.value = castle.haze ?? 0.1; m.first.value = castle.first || 0; }
+      wide = f.t >= 3.4 && f.t < 10.35; focus.set(x + (wide ? 16 : f.ship.x), 0, 0); if (castle) { W.castle.visible = true; m.relod(PHONE && !f.above ? 1 : 0); /* phones: the finest one only for the way up to its door */ W.castle.position.set(x + castle.x, castle.y, castle.z); W.castle.rotation.y = castle.yaw || 0; W.castle.scale.setScalar(castle.scale || 1); m.hazeAmount.value = castle.haze ?? 0.1; m.first.value = castle.first || 0; }
       screen.last.uniforms.white.value = f.white || 0; return true;
     },
     // Everything that show() prepares below, piece by piece, while nobody plays yet (view.js, atBoss).
-    ahead(hero) { if (warm) return []; warm = 3; const each = (list, above) => list.flatMap(q => { const all = []; q?.traverse(m => { if (m.isMesh) all.push(m); }); return all.map(m => () => prepare([{traverse: f => f(m)}], above, hero)); }); return [...each([port.root, hold, sky?.group]), ...each([hold, hero?.root, W.castle, sky?.group, shore], true)]; },
+    ahead(hero) { if (warm) return []; warm = 3; const each = (list, above) => list.flatMap(q => { const all = []; q?.traverse(m => { if (m.isMesh) all.push(m); }); return all.map(m => () => prepare([{traverse: f => f(m)}], above, hero)); }); const jobs = [...each([port.root, hold, sky?.group]), ...each([hold, hero?.root, W.castle, sky?.group, shore], true), () => { for (const _ of ordered) jobs.push(() => drawNext(hero)); }]; return jobs; },
     show(dt, now, {golem, hero}) {
       if (!warm) { warm = 1; prepare([port.root, hold, sky?.group]); } else if (gate && warm === 1 && portGrown() > 0.1) { warm = 2; prepare([hold, hero?.root], true, hero); } else if (warm === 2 && portGrown() > 0.15) { warm = 3; prepare([W.castle, sky?.group, shore], true, hero); }
       if (!flying()) { won3 = 0; f = null; at = -1; hide(false); } else if (state === 'won') { won3 += dt; at = PORT.going + PORT.rest + won3; f = FILM.going(at, o()); }
       if (!gate) { if (busy) { busy = false; change(null, null, 0, now); root.visible = false; } return; } busy = true; root.visible = true; root.position.set(metres(boss.x), 0, 0);
       const k = clamp01(portGrown()), rise = portRise(); portRest.reset(); PORT3.pose(port.J, {k, rise, t: now, docked: air ? clamp01((air.t - PORT.coming) / 1.2) * (flying() ? clamp01(1 - ending / 5) : 1) : 0, rest: portRest.rest, still}); port.root.visible = k > 0; portLight?.update(now, k, {rise}); change(golem, port, k, now);
+      if (hold.visible && !f?.above) { const next = scene.children.find(o => o.visible && o.userData.friend && !o.userData.above); if (next) { next.userData.above = true; prepare([next], true, hero); } else if (ordered[0]?.p.isReady()) drawNext(hero); } // who has come aboard needs the light above the clouds too: one of them in a picture
       if (flying()) { shipAt(f.ship); shoreAt(f); } else if (air) shipAt(comes()); else hold.visible = false;
       hum.on = hold.visible; if (hold.visible) { const s = flying() ? f.ship : FILM.coming(air.t, o()); hum.power = clamp01(s.power || 0); hum.speed = clamp01(s.speed || 0); hum.far = flying() ? Math.max(0, camera.position.distanceTo(V.setFromMatrixPosition(hold.matrixWorld)) - 22) : Math.hypot(s.x - SHIP.DOCK.x, s.y - SHIP.DOCK.y, s.z - SHIP.DOCK.z); hum.high = flying() ? clamp01((s.y - 5) / 40) : 0; }
       hide(flying() && f.above, hero); if (hold.visible) shipAir?.update(now, flying() ? f.ship : FILM.coming(air.t, o()), camera); sky?.update(now, dt, flying() ? f : null, camera);
