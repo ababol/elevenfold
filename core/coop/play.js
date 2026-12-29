@@ -30,7 +30,7 @@ export function createCoop({menu, begun, over, alone, resume, keep, up, paradise
   function open() { // from the menu's own entry, on the title screen or in a paused game, or by an invited friend's link
     window.fetchSecond?.(); if (mode === 'waiting') return invite(); if (invited() && !alone_()) return card('invited', 'Your friend invited you', 'You play in their garden, each on your own screen.', [['Join the game', () => connect(invited())], ['Play alone', () => { history.replaceState(null, '', location.pathname + location.search); menu.show('main'); }]], '', () => menu.show('main'));
     const list = [['Invite a friend', () => connect('')], ...FLOORS ? [['Join a friend', () => enter()]] : [], ...fingers() ? [] : [['Same keyboard', () => oneKeyboard()]], BACK];
-    card('start', 'Play as two', `If one of you falls, the other stands beside them and holds ${key('KeyE')}. You lose when both are down, or when the town falls.${alone_() ? ' Your friend steps into the game as it is now.' : save.info ? ' This begins a new game, and your saved one stays. To play the saved one together, continue it and choose this in the pause menu.' : ''}`, list, '', cancel);
+    card('start', 'Play as two', `If one of you falls, the other stands beside them and holds ${key('KeyE')}. You lose when both are down, or when the town falls.${alone_() ? ' Your friend steps into the game as it is now.' : save.info ? ' This begins a new game, which isn\'t saved on this floor, because your saved one stays. To play the saved one together, continue it and choose this in the pause menu.' : ''}`, list, '', cancel);
   }
   function oneKeyboard() {
     const row = (l, does) => `<dt>${keys(l)}</dt><dd>${does}</dd>`;
