@@ -48,7 +48,7 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still}) {
   const maps = [quaver, two].map(drawn), notes = Array.from({length: NOTES}, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({map: maps[i % 2], color: ['#ffe9b0', '#ffc37a', '#fff6e0'][i % 3], transparent: true, depthWrite: false, fog: false})); s.renderOrder = 5; light.add(s); return s; });
   const hand = new T.Vector3();
   return {
-    first: () => root,
+    first: () => root, light, // light: their flame and notes, without the cage
     /** where a lamp should shine: [metres to the side, up, behind the road, colour, strength], or null */
     lamp: m => !m ? null : m.free === null ? LEVEL.traitor ? [0.6, 1.3, (m.z ?? BACK) + 1, '#ffe2b0', 0.8 * ease((m.age - 4.5) / 0.8)] : [0, 1.2, BACK + 0.5, '#8fa8ff', 0.7] : [0.5, 1.4, BACK + 1.1, '#ffb65c', 0.8 * ease(m.free)],
     back: BACK,
