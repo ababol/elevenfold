@@ -23,14 +23,14 @@ const TIME = 25.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: second
 const SCRIPT = {
   9: {at: 6}, 10: {at: 8, up: 4.25}, 11: {at: 9, up: 4.15, go: 4.75, way: [[-0.5, 1.6, -4.7], [-0.5, 0.43, -2.9]]},
   8: {at: 9.75, up: 4.2, go: 4.75, way: [[-3.6, 1.6, -4.4], [-3.5, 0.43, -2.7], [-3.0, 0, 0.1]]}, 6: {at: 10.5, up: 4.3, go: 4.9, way: [[4.6, 0, -0.8], [6.9, 0, 0.5]]},
-  7: {at: 11.25, up: 4.25, go: 5, way: [[3.3, 0.43, -2.9], [3.6, 0, -0.6], [4.7, 0, 1.9]]}, 5: {at: 12, up: 4.4, go: 5.4, way: [[-2.6, 0, -0.5], [-0.8, 0, 2.4]]},
-  3: {at: 12.5, up: 4.35, go: 5.3, way: [[-2.2, 0.43, -2.7], [-0.6, 0, -0.2], [1.5, 0, 1.4]]}, 4: {at: 13, up: 4.3, go: 6.4, way: [[2.3, 0, -0.6], [3.5, 0, 0.5]]}, 2: {at: 13.5, up: 4.4, go: 6.5, way: [[0.9, 0.43, -3.0], [-0.3, 0, -0.1]]},
-  1: {at: 14.25, up: 4.5, go: 6.9, way: [[-0.9, 0, -0.6], [3.1, 0, 2.4]]},
+  7: {at: 11.25, up: 4.25, go: 5, way: [[3.3, 0.43, -2.9], [3.6, 0, -0.9], [3.6, 0, 0.5]]}, 5: {at: 12, up: 4.4, go: 5.4, way: [[-2.6, 0, -0.5], [-1.9, 0, 0.7]]},
+  3: {at: 12.5, up: 4.35, go: 5.3, way: [[-2.2, 0.43, -2.7], [-0.6, 0, -0.4], [1.9, 0, 0.6]]}, 4: {at: 13, up: 4.3, go: 6.4, way: [[2.3, 0, -0.6], [5, 0, 0.5]]}, 2: {at: 13.5, up: 4.4, go: 6.5, way: [[0.9, 0.43, -3.0], [-0.3, 0, -0.1]]},
+  1: {at: 14.25, up: 4.5, go: 7.2, way: [[-1.4, 0, -1.6], [1.4, 0, -1.4], [3.1, 0, 0.8]]},
 };
 for (const m of Object.values(SCRIPT)) m.at /= BEAT;
 const ORDER = [9, 10, 11, 8, 6, 7, 5, 3, 4, 2, 1], TAKEN = ORDER.map(n => SCRIPT[n].at), LAST = TAKEN.at(-1);
 const DOWN = 1.15, CLOSE = 0.3, HOLD = ORDER.map(n => n === 1 ? 0.5 : 0.34), FLY = 3.4; // seconds: a light comes down from the castle, its cage falls, stands, and is on its way up
-const LIFT = LAST + HOLD.at(-1), CRACK = LIFT + 1.1, RISE = 4.3; // Linnea's cage: pulled up as if it took RISE seconds to the castle, but Sella's arrow hits it at CRACK
+const LIFT = LAST + HOLD.at(-1), CRACK = LIFT + 1.1, RISE = 5.4; // Linnea's cage: pulled up as if it took RISE seconds to the castle, but Sella's arrow hits it at CRACK
 const UP = CRACK + 0.1, AWAY = 13; // the camera leaves the ground, and has the hall out of the picture
 const LANDS = 16.9, GROUND = 16.8, ROAD = 19, HOME3 = 23.6, STAY = 23.9, HOME = 25.2; // the cracked cage lands beside the guardian; the camera has come down there, leaves along the road, is close to Sella, leaves her, and stands still over the road
 const HIGHEST = 60; // metres: the top of the curve
@@ -93,7 +93,7 @@ const way = {at: new T.Vector3(), to: new T.Vector3(), fov: 40, base: 0, own: 0}
 // The camera in front of the hall: seconds, where it is, what it looks at (metres from the middle of the hall), lens. A smooth curve goes through all of them.
 const KEYS = [
   [0, -0.5, 2.05, 1.0, -1.6, 1.55, -4, 38], [3.4, 0.2, 2.5, 7.6, 0, 2.6, -4, 38], [5.2, 0.9, 2.7, 9.6, 0.6, 2.9, -4, 40], [7.4, 2.9, 2.5, 11.4, 2.3, 2.3, -2, 41],
-  [9.4, 5, 2.2, 11.2, 4.7, 1.9, 0, 41], [10.3, 5.3, 2, 11, 5.2, 2.3, 0, 41], [11.1, 5.4, 1.9, 11.3, 5.3, 3.1, -0.6, 42], [UP + 1.2, 5.5, 2.2, 12, 5.5, 4.2, -4, 42],
+  [9.4, 5, 2.2, 11.4, 4.7, 2.1, 0, 41], [10.3, 5.2, 2.1, 11.7, 5.1, 2.8, 0, 41], [11.1, 5.3, 2.2, 12.3, 5.2, 3.7, -0.6, 42], [UP + 1.2, 5.4, 2.6, 13, 5.4, 4.6, -4, 42],
 ]; const LANE = Array(7).fill(0);
 function lane(t, keys = KEYS, out = LANE) {
   let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], d = b[0] - a[0], u = clamp01((t - a[0]) / d), o = keys[i - 1], n = keys[i + 2];
@@ -101,7 +101,7 @@ function lane(t, keys = KEYS, out = LANE) {
   return out;
 }
 // Where Linnea's cracked cage is in the picture while the camera flies with it: seconds, to the right, up (1: half the picture's height).
-const SINKS = [[UP, -0.1, 0.62], [UP + 1, -0.3, 0.36], [13.8, -0.42, 0.14], [15, -0.55, 0.06], [16, -0.64, 0.12], [LANDS, -0.6, -0.45]], SINK = [0, 0];
+const SINKS = [[UP, -0.12, 0.16], [UP + 1, -0.3, 0.2], [13.8, -0.42, 0.14], [15, -0.55, 0.06], [16, -0.64, 0.12], [LANDS, -0.6, -0.45]], SINK = [0, 0];
 const D1 = new T.Vector3(), D2 = new T.Vector3(), E1 = new T.Vector3(), E2 = new T.Vector3(), E3 = new T.Vector3(), E4 = new T.Vector3();
 function camera3(t, end, c, boss) { // the ways to the guardian and along the road are Astra's, from the opening shot before this one
   // the guardian: where the curve comes down. D1: the way it looks there
@@ -156,7 +156,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     return out.set(a * a * a * s.x + 3 * a * a * q * (s.x * 1.02 + 1.5) + 3 * a * q * q * (s.x + 40) + q * q * q * x3, a * a * a * (s.y + 1.2) + 3 * a * a * q * 17 + 3 * a * q * q * (e.y * 0.9) + q * q * q * y3, a * a * a * s.z + 3 * a * a * q * 6 + 3 * a * q * q * -260 + q * q * q * z3);
   };
   // Linnea's cage, the last one: it rises over Sella, is hit, and flies off down the road. The camera flies with it, so it keeps its place in the picture (SINKS), and at the end it falls down beside the guardian. at: a time of the shot, cam: the time whose camera counts
-  const G3 = new T.Vector3(), bossX = () => X(boss.x), landing = () => G3.set(bossX() - 9.7, 0, 2.6); // in the game she waits left of the guardian, about nine metres
+  const G3 = new T.Vector3(), bossX = () => X(boss.x), landing = () => G3.set(bossX() - 9.7, 0, 1.6); // in the game she waits left of the guardian, about nine metres
   const flight = (m, i, at, end, out, cam = at) => {
     path(m, i, clamp01((Math.min(at, CRACK) - LIFT) / RISE) ** 1.75, out); if (at > CRACK) { const s = at - CRACK; out.x += 7 * s; out.y += 4.5 * s - 1.5 * s * s; out.z -= 3 * s; }
     const k = smooth(CRACK, CRACK + 0.9, at); if (!k) return out;
@@ -186,7 +186,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       // the cage: it falls out of the sky with its whole weight, stands, and is pulled up
       const c = down ? landing().toArray() : m.caught, fall = down ? 1 : clamp01((since + CLOSE) / CLOSE), over = 15 * (1 - fall * fall), up = q > 0 || down, cx = up ? x : c[0], cz = up ? z : c[2], cy = up ? y + small * 1.2 : c[1] + over;
       const ill = hers && t > CRACK ? 0.72 + 0.28 * Math.sin(t * 47) * Math.sin(t * 13) : 1; // cracked: its light trembles
-      if (seen && fall > 0) jails.set(i, {x: cx, y: cy, z: cz, size: Math.max(0.02, size) * (m.caught[1] > 1.2 ? 0.75 : 1) /* under the hall's low roof */, turn: lerp(now * small * 3, 0.3, hers ? smooth(CRACK - 0.8, CRACK, t) : 0), tilt: down ? [0, lean()] : null, power: ill * (0.7 + 1.7 * flash + small * 0.5), crack: hers ? t - CRACK : -1, now}); else jails.hide(i);
+      if (seen && fall > 0) jails.set(i, {x: cx, y: cy, z: cz, size: Math.max(0.02, size) * (m.caught[1] > 1.2 ? 0.75 : 1) /* under the hall's low roof */, turn: lerp(now * small * 3, 0.3, hers ? smooth(CRACK - 0.8, CRACK, t) : 0), tilt: down ? [0, lean()] : null, power: ill * (0.7 + (down ? 0.5 : 1.7) * flash + small * 0.5), crack: hers ? t - CRACK : -1, now}); else jails.hide(i);
       cages.blow(i, c[0], c[1], c[2], shown || down ? since : -1);
       const lit = seen && fall > 0 ? Math.max(flash * 1.6, 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
       const bright = smooth(0.03, 0.3, q), there = smooth(0.94, 1, q), arrive = q >= 1 ? Math.exp(-(t - at - HOLD[i] - FLY) * 3) : 0;
