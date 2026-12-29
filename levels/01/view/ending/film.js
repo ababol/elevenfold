@@ -1,3 +1,4 @@
+import {NOISE} from './clouds.js';
 // Passage to the first storey. All distances in the port frame unless marked local.
 const PI = Math.PI, mix = (a,b,u) => a+(b-a)*u;
 const unit = x => Math.max(0, Math.min(1,x));
@@ -359,23 +360,7 @@ export function going(t,o) {
 // Where the garden drops away. A painted underlay at infinity, solid banks
 // for parallax, then just one soft layer across the lens in the crossing.
 const paint = `
-float hash(vec2 p){
-  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-  q+=dot(q,q.yzx+33.33);
-  return fract((q.x+q.y)*q.z);
-}
-float noise2d(vec2 p){
-  vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
-             mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
-}
-float field(vec2 p){
-  mat2 r=mat2(1.61,1.21,-1.21,1.61);
-  return .55*noise2d(p)+.28*noise2d(r*p)+.17*noise2d(r*r*p);
-}
-const vec3 apricot=vec3(1.14,.49,.136), milk=vec3(1.54,1.04,.55),
-  mauve=vec3(.31,.185,.266), rose=vec3(.83,.362,.246);
-const vec3 sun=vec3(-.368,.116,-.922);
+${NOISE}const vec3 sun=vec3(-.368,.116,-.922);
 // Soft projected envelope, nacelles and tail. The banks and underlay use
 // the same projection so the silhouette can run across a gap in the clouds.
 float shadowAt(vec2 here,vec3 boat){
@@ -387,111 +372,73 @@ float shadowAt(vec2 here,vec3 boat){
   return 1.-.49*(1.-smoothstep(1.-blur,1.+blur,min(hull,min(pods,fins))));
 }
 `;
-const horizon = `
+// The sky of the hour (clouds.js) with its sun or moon where Astra put it, thin high clouds, stars, and the painted sea of clouds far below.
+// The light on ship and castle by day, in the evening and at night: clean daylight, a low rose sun with violet shade, moonlight.
+export const LIGHT = [
+  {sun:'#fff0d2',strength:2.7,sky:'#a9d2ff',ground:'#a9bfa0',power:.62,fog:'#a9dafd'},
+  {sun:'#ffb27c',strength:2.3,sky:'#7f86c8',ground:'#8a5a86',power:1.05,fog:'#b0607c'},
+  {sun:'#b4ccff',strength:2.0,sky:'#4f7cdc',ground:'#23407f',power:1.6,fog:'#0f3a80'},
+];
+const horizon = CLOUDS => `
 varying vec3 ray;
 uniform vec3 eye, boat;
+${CLOUDS.HOURS}${CLOUDS.SEA}
 void main(){
   vec3 d=normalize(ray);
   float h=max(.0,d.y),s=max(0.,dot(d,sun));
-  float gold=pow(max(0.,s),11.);
-  vec3 c=mix(apricot,vec3(.41,.084,.085),smoothstep(.0,.32,h));
-  c=mix(c,vec3(.092,.13,.32),smoothstep(.24,.83,h));
-  vec2 p=d.xz/(h+.16);
-  float vapour=field(p*vec2(1.1,2.1)+field(p*3.)*.52);
-  c=mix(c,mix(rose,milk,smoothstep(.57,.84,vapour)),
-        smoothstep(.49,.74,vapour)*smoothstep(.02,.24,h)*.79);
-  if(d.y<0.){
-    float dist=max(1.,eye.y-74.)/max(.001,-d.y);
-    vec2 hit=eye.xz+d.xz*dist;
-    vec2 a=hit*vec2(.031,.056);
-    float v=field(a+field(a*2.7)*.78);
-    vec3 sea=mix(vec3(.64,.305,.278),rose,smoothstep(.28,.52,v));
-    sea=mix(sea,milk,smoothstep(.49,.71,v));
-    sea*=shadowAt(hit,boat);
-    c=mix(c,sea,smoothstep(.015,.23,-d.y));
+  vec3 c=sky(h);
+  vec2 p=d.xz/(h+.13);
+  // Thin high clouds, drawn out by the wind
+  vec2 q=mat2(.92,-.39,.39,.92)*p;
+  float w=field(q*vec2(.55,2.6)+field(q*1.7)*.8),fine=field(q*vec2(2.2,11.)+w*2.);
+  float wisp=smoothstep(.50,.80,w+.22*(fine-.5))*smoothstep(.02,.12,h)*(.55+.45*fine);
+  c=mix(c,hours.x*vec3(.93,.97,1.)+hours.y*mix(vec3(.45,.20,.43),vec3(.98,.35,.42),smoothstep(.35,.75,fine))+hours.z*vec3(.10,.20,.44),wisp*dot(hours,vec3(.72,.85,.42)));
+  if(hours.z>0.){
+    vec2 a=vec2(atan(d.x,-d.z),asin(clamp(d.y,-1.,1.)))*vec2(58.,64.),i=floor(a);
+    float r=hash(i+7.),big=hash(i+31.);
+    vec2 o=fract(a)-.1-.8*vec2(hash(i+3.),hash(i+13.));
+    c+=hours.z*vec3(1.1,1.2,1.35)*step(.38,r)*smoothstep(.040+.055*big*big,.0,length(o))*(.35+.65*big)*smoothstep(.0,.10,h)*(1.-wisp);
   }
-  c+=vec3(1.,.72,.32)*(.43*gold+1.1*pow(max(0.,s),160.)+8.*smoothstep(.99918,.9995,s));
-  gl_FragColor=vec4(c,1.);
+  if(d.y<0.){
+    float dist=max(1.,eye.y-70.)/max(.001,-d.y);
+    vec2 hit=eye.xz+d.xz*dist;
+    c=mix(haze(),seaAt(hit,dist,-d.y)*shadowAt(hit,boat),smoothstep(.0,.05,-d.y));
+  }else c=mix(haze(),c,smoothstep(.0,.02,h));
+  c+=(hours.x*vec3(.55,.60,.62)*.34+hours.y*vec3(.62,.30,.10)*.55+hours.z*vec3(.08,.20,.52)*.7)*(pow(s,60.)*.22+pow(s,420.)*.78)*step(0.,d.y+.02);
+  float disc=smoothstep(.0,.00010,s-(1.-hours.z)*.99922-hours.z*.99888);
+  vec3 face=hours.x*vec3(1.,.99,.94)+hours.y*vec3(1.,.84,.56)+hours.z*(vec3(.87,.92,1.)-.17*smoothstep(.42,.72,field(d.xy*110.)));
+  c=mix(c,face,disc);
+  gl_FragColor=vec4(shown(c),1.);
 }`;
 
-function banks(T,group,uniforms,low=false) {
-  const clouds = [];
+// Where the clouds stand: the wide lane that the ship flies along, higher heaps to both sides of it, and long low ones out to the horizon.
+function banks(low=false) {
+  const list = [];
   let seed=298;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
-  function bank(x,y,z,r,h) {
-    clouds.push([x,y,z,r,h*.66,r*.87]);
-    for(let i=0;i<12;i++) {
-      const a=i*2.4, u=.57+.38*rand(), b=.29+.21*rand();
-      clouds.push([x+r*u*Math.cos(a),y+h*(rand()*.47+.06),z+r*u*.8*Math.sin(a),r*b,Math.min(r*b*.85,h*b),r*b]);
-    }
-  }
+  const put=(x,y,z,w,kind)=>list.push([x,y,z,w,kind*3+Math.floor(rand()*2.999),rand()<.5?1:-1]);
   if(low) {
-    for(let i=0;i<12;i++)bank(-195+i*37,7,-143+rand()*11,32,20+rand()*16);
-    bank(-36,18,-122,30,31);
-    bank(93,32,-130,36,42);
-    bank(35,27,-139,32,28);
-  } else {
-    for(let i=0;i<42;i++){
-      const x=34+(i%2?1:-1)*(104+rand()*181), z=-85-rand()*675;
-      bank(x,72,z,24+rand()*35,19+rand()*58);
-    }
-    for(let i=0;i<24;i++) bank(34+rand()*94-47,70-7*(1-ease(0,3,i)),-128-i*21,16+rand()*18,8+rand()*11);
-    bank(47,70,-149,21,10);
-    bank(-44,71,-134,34,29); bank(91,74,-192,32,52);
-    bank(-28,74,-278,31,28); bank(107,74,-363,32,72);
-    bank(-47,73,-482,45,63); bank(138,76,-548,47,51);
+    for(let i=0;i<12;i++)put(-195+i*37,-6,-143+rand()*11,86+rand()*34,i%3?1:0);
+    put(-36,2,-118,92,0);
+    put(93,8,-126,104,0);
+    put(35,4,-136,96,0);
+    return list;
   }
-  
-  const material=new T.ShaderMaterial({uniforms,vertexShader:`
-    varying vec3 normalC, pos;
-    void main(){
-      vec4 p=instanceMatrix*vec4(position,1.);
-      p.y+=max(0.,-normal.y-.35)*instanceMatrix[1].y*.55;
-      p.xyz+=normal*(.38*sin(p.z*.73+p.x*.15)*sin(p.y*.77)+.71*sin(p.x*.43+p.y*.23)*cos(p.z*.32));
-      pos=p.xyz;
-      normalC=normal;
-      gl_Position=projectionMatrix*modelViewMatrix*p;
-    }`,fragmentShader:paint+`
-    varying vec3 normalC,pos;
-    uniform vec3 eye,boat;
-    void main(){
-      vec3 n=normalize(normalC), v=normalize(pos-eye);
-      float distanceFog=smoothstep(24.,265.,length(pos-eye));
-      float textureC=field((pos.xy+pos.z*vec2(.45,.7))*.145);
-      float l=dot(n,vec3(-.5,.65,-.42))+.52*(textureC-.5);
-      l+=.32*(noise2d((pos.xz+pos.y*.42)*.54)-.5);
-      float edge=1.-abs(dot(n,v));
-      float high=smoothstep(74.,124.,pos.y);
-      vec3 c=mix(mauve,rose,smoothstep(-.51,.27,l+high*.36));
-      c=mix(c,milk,smoothstep(.21,.76,l));
-      c+=vec3(1.4,.84,.31)*smoothstep(.46,.93,edge)*smoothstep(-.55,.42,l);
-
-      c*=.82+.18*smoothstep(58.,87.,pos.y);
-      // A low luminous mist joins the lobes along the cloud floor.
-      float base=1.-smoothstep(68.,84.,pos.y);
-      c=mix(c,vec3(.87,.435,.301),base*.39);
-      c+=vec3(.55,.28,.093)*smoothstep(.87,.99,dot(v,sun))*edge;
-      c=mix(c,apricot,.68*distanceFog);
-      c*=shadowAt(pos.xz,boat);
-      gl_FragColor=vec4(c,1.);
-    }`});
-  // Smaller lobes and distant banks need fewer rings. Partition along
-  // the route so Three can cull whole reaches once they are astern.
-  const batches=new Map(), mat=new T.Matrix4();
-  for(const cloud of clouds){
-    const [x,,z,r]=cloud, detail=r>16 && Math.abs(x-34)<100;
-    const key=Math.floor(-z/135)*2+Number(detail);
-    if(!batches.has(key)) batches.set(key,[]);
-    batches.get(key).push(cloud);
+  // kind 0: a tower, 1: a bank, 2: a carpet
+  for(let i=0;i<34;i++){
+    const x=34+(i%2?1:-1)*(118+rand()*190), z=-60-i*21-rand()*18, h=rand();
+    put(x,h>.72 ? 38 : 34,z,h>.72 ? 72+h*34 : 112+rand()*60,h>.72 ? 0 : 1);
   }
-  const geo=[new T.SphereGeometry(1,8,6),new T.SphereGeometry(1,14,10)];
-  for(const [key,list] of batches){
-    const m=new T.InstancedMesh(geo[key%2],material,list.length);
-    list.forEach(([x,y,z,a,b,c],i)=>m.setMatrixAt(i,mat.makeScale(a,b,c).setPosition(x,y,z)));
-    m.computeBoundingSphere();
-    m.boundingSphere.radius+=2;
-    group.add(m);
+  for(let i=0;i<13;i++) put(34+rand()*150-75,58-7*(1-ease(0,3,i)),-104-i*44,84+rand()*52,i%4===1 ? 1 : 2);
+  put(52,56,-149,84,1);
+  put(-50,50,-134,112,1); put(106,46,-192,96,0);
+  put(-40,48,-278,122,1); put(122,42,-363,108,0);
+  put(-64,40,-482,118,0); put(150,40,-548,124,0);
+  for(let i=0;i<26;i++){ // out to the horizon, on every side
+    const a=i*.2417*Math.PI*2, r=430+rand()*420;
+    put(40+Math.cos(a)*r,30,-330+Math.sin(a)*r,170+rand()*120,i%5===0 ? 0 : 1);
   }
+  return list;
 }
 
 // Short silk strokes and broad shreds of vapour share one instanced
@@ -523,11 +470,11 @@ function wind(T,group,uniforms) {
         uvWind=position.xy;
         strength=gust*smoothstep(.0,.24,life)*(1.-smoothstep(.76,1.,life))*smoothstep(1.,6.,-v.z);
         gl_Position=projectionMatrix*v;
-      }`,fragmentShader:`varying vec2 uvWind;
+      }`,fragmentShader:`uniform vec3 hours;varying vec2 uvWind;
       varying float strength,soft;
       void main(){
         float fade=1.-smoothstep(.0,1.,dot(uvWind,uvWind));
-        gl_FragColor=vec4(2.7,2.32,1.66,fade*strength*mix(.36,.085,soft));
+        gl_FragColor=vec4(hours.x*vec3(1.5)+hours.y*vec3(2.2,1.45,1.05)+hours.z*vec3(.32,.5,.9),fade*strength*mix(.36,.085*hours.x+.03,soft));
       }`}));
   m.frustumCulled=false;
   m.renderOrder=90;
@@ -535,14 +482,14 @@ function wind(T,group,uniforms) {
   return m;
 }
 
-export function makeSky(T) {
+export function makeSky(T, {clouds: CLOUDS}) {
   const group=new T.Group(), upper=new T.Group(), plane=new T.PlaneGeometry(2,2);
   group.add(upper);
   const sun=new T.DirectionalLight('#ffdf9e',2.8), fill=new T.HemisphereLight('#fff4f1','#ffc590',1.25);
   sun.position.set(-.7,.58,.54);
   sun.layers.enable(1);fill.layers.enable(1);
   upper.add(sun,sun.target,fill);
-  const uniforms={eye:{value:new T.Vector3()},boat:{value:new T.Vector3()},clock:{value:0},gust:{value:0},mist:{value:0},openGate:{value:0}};
+  const uniforms={...CLOUDS.uniformsFor(T),eye:{value:new T.Vector3()},boat:{value:new T.Vector3()},clock:{value:0},gust:{value:0},mist:{value:0},openGate:{value:0}};
   const screen=`varying vec3 ray; varying vec2 st;
     void main(){
       st=position.xy;
@@ -553,22 +500,24 @@ export function makeSky(T) {
     const m=new T.Mesh(plane,new T.ShaderMaterial({uniforms,...material}));
     m.renderOrder=order;m.frustumCulled=false;parent.add(m);return m;
   }
-  quad(upper,{depthWrite:false,vertexShader:screen,fragmentShader:paint+horizon},10);
-  banks(T,upper,uniforms);
+  quad(upper,{depthWrite:false,vertexShader:screen,fragmentShader:paint+horizon(CLOUDS)},10);
+  const heaps=CLOUDS.createLayers(T,banks(),uniforms,{far:[150,900],thick:.72});
+  upper.add(heaps);
   const lower=new T.Group();
-  banks(T,lower,uniforms,true);
+  const ceiling=CLOUDS.createLayers(T,banks(true),uniforms,{far:[400,900],thick:.4});
+  lower.add(ceiling);
   group.add(lower);
   const trails=wind(T,group,uniforms);
   const veil=quad(group,{transparent:true,depthWrite:false,depthTest:false,
-    vertexShader:screen,fragmentShader:paint+`
+    vertexShader:screen,fragmentShader:paint+CLOUDS.HOURS+`
     varying vec2 st;
     uniform float clock,mist;
     void main(){
       vec2 p=st*vec2(1.25,2.55)/(1.+.12*sin(clock*2.));
       float f=field(p+vec2(clock*.85,clock*1.6));
       float a=smoothstep(.03,.93,mist*1.97-1.29+f*1.12+(1.-st.y)*.14);
-      a=max(a,smoothstep(.86,1.,mist));vec3 c=mix(vec3(.84,.41,.27),milk,smoothstep(.15,.83,f-.13*st.x));
-      gl_FragColor=vec4(c,a);
+      a=max(a,smoothstep(.86,1.,mist));vec3 c=cloud(mix(vec3(.62,.76,.94),vec3(1.),smoothstep(.12,.80,f-.13*st.x)),1.);
+      gl_FragColor=vec4(shown(c),a);
     }`},1000);
   uniforms.light={value:0};
   uniforms.aspect={value:1};
@@ -673,12 +622,18 @@ export function makeSky(T) {
         gl_FragColor=vec4(vec3(1.,.64,.23)*(light*light*.49+door*1.38),openGate);
       }`},100);
   glow.position.set(45,122.62,-547.3);glow.scale.set(3.6,3.8,1);
-  return {group,update(now,dt,f,camera){
+    const HUE=['sun','sky','ground'].map(k=>LIGHT.map(l=>new T.Color(l[k]))), mixed=(to,[a,b,c],h)=>to.setRGB(a.r*h.x+b.r*h.y+c.r*h.z,a.g*h.x+b.g*h.y+c.g*h.z,a.b*h.x+b.b*h.y+c.b*h.z);
+  return {group,uniforms,update(now,dt,f,camera,light=0,red=0){
     group.visible=!!f;
     if(!f)return;
+    CLOUDS.setHour(uniforms,light,red);
+    const h=uniforms.hours.value, sum=k=>LIGHT[0][k]*h.x+LIGHT[1][k]*h.y+LIGHT[2][k]*h.z;
+    mixed(sun.color,HUE[0],h);mixed(fill.color,HUE[1],h);mixed(fill.groundColor,HUE[2],h);
+    sun.intensity=sum('strength');fill.intensity=sum('power');
     const {t,camera:c,ship:s}=f;
     upper.visible=f.above;
     lower.visible=t>=10.35&&!f.above;
+    if(f.above)heaps.sort(camera);else if(lower.visible)ceiling.sort(camera);
     uniforms.eye.value.set(c.x,c.y,c.z);
     uniforms.boat.value.set(s.x,s.y,s.z);
     uniforms.clock.value=f.still?0:t-turns(43,45,t);

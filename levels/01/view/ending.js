@@ -1,13 +1,14 @@
 // The end of level 1: the fallen boss turns into a port, a zeppelin comes down from the castle and flies Sella up to its first floor (rules/port.js; Arnaud, 2026-12-25).
-// Models and movement are Astra's: models/port.glb, models/zeppelin.glb, view/ending/port.js, portchange.js, zeppelin.js, film.js. This file only connects them with the level.
+// Models and movement are Astra's: models/port.glb, models/zeppelin.glb, view/ending/port.js, zeppelin.js, film.js. The painted sky and clouds: view/ending/clouds.js. This file only connects them with the level.
 // One frame of reference for all of it: metres, y up, +z towards the player, the origin on the ground in the middle of the fallen boss.
 import * as T from 'three';
 import * as PORT3 from './ending/port.js';
-import {change} from './ending/portchange.js';
+import {change} from './ending/port.js';
 import * as SHIP from './ending/zeppelin.js';
 import * as FILM from './ending/film.js';
+import * as CLOUDS from './ending/clouds.js';
 import {hum} from './ending/voice.js';
-import {onTheWay, left, lift, BAND as BAND3, GUEST as GUEST3} from './ending/crew.js';
+import {onTheWay, left, lift, BAND as BAND3, GUEST as GUEST3} from './ending/zeppelin.js';
 import {newPerson, loadBand} from './people.js';
 import {ownPose, bringBand} from './band.js';
 import {X as metres, S} from './kit.js';
@@ -20,13 +21,13 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
   if (!NEEDED.every(have)) return null; // still on its way, or missing: view.js tries again with the next picture
   const root = new T.Group(), port = figure('port'), ship = figure('zeppelin'), quay = have('quay') ? figure('quay') : null, hold = new T.Group(); root.visible = false; scene.add(root); root.add(port.root, hold); hold.rotation.order = 'YXZ'; hold.add(ship.root); const shore = new T.Group(); if (quay) { shore.add(quay.root); root.add(shore); shore.visible = false; } for (const m of [...port.meshes, ...ship.meshes, ...(quay?.meshes || [])]) if (m.material.uniforms2?.uArea) m.material.uniforms2.uArea.value = 0; // its flowers keep their own colours in every season
   const rests = f => { const rest = Object.fromEntries(f.joints.map(j => [j.name, {at: [...j.at]}])); return {rest, reset() { for (const n in rest) { const j = f.J[n]; j.position.set(...rest[n].at); j.rotation.set(0, 0, 0); j.scale.setScalar(1); } }}; }, portRest = rests(port), shipRest = rests(ship), quayRest = quay && rests(quay);
-  const portLight = PORT3.makeLight?.(T, {shared}), shipAir = SHIP.makeAir?.(T, {shared}), sky = FILM.makeSky?.(T, {shared}); if (portLight) port.root.add(portLight.group); if (shipAir) hold.add(shipAir.group); if (sky) root.add(sky.group);
+  const portLight = PORT3.makeLight?.(T, {shared}), shipAir = SHIP.makeAir?.(T, {shared}), sky = FILM.makeSky?.(T, {shared, clouds: CLOUDS}); CLOUDS.loadClouds(T).then(t => { sky.uniforms.clouds.value = t; }); if (portLight) port.root.add(portLight.group); if (shipAir) hold.add(shipAir.group); if (sky) root.add(sky.group);
   let f = null, at = -1, hid = null, busy = false, turned = null;
   const flying = () => state === 'ending' || state === 'won', o = () => ({T, still, aspect: camera.aspect, from: (air?.from ?? 0) * S - root.position.x, dock: SHIP.DOCK, door: SHIP.DOOR, rail: SHIP.RAIL, time: now});
   const film = () => { const t = state === 'won' ? PORT.going + PORT.rest + won3 : ending; if (t !== at || !f) { at = t; f = FILM.going(t, o()); } return f; }; let won3 = 0, wide = false;
   const shipAt = s => { hold.position.set(s.x, s.y, s.z); hold.rotation.set(s.pitch || 0, s.yaw || 0, s.roll || 0); hold.visible = true; shipRest.reset(); SHIP.pose(ship.J, {t: now, power: 0, speed: 0, rudder: 0, climb: 0, door: 0, ropes: 0, ...s, rest: shipRest.rest, still}); ship.lod(0); hold.updateMatrixWorld(true); };
   const comes = () => ({door: clamp01((air.t - PORT.coming) / PORT.door), ...FILM.coming(air.t, o())}); // the ship on its way down and at the port
-  // Who is free on the other levels plays on the ship already when it comes (view/ending/crew.js: BAND). Their models are fetched once somebody is, and their pictures go to the graphics card one by one, so that the ship can come without a stop.
+  // Who is free on the other levels plays on the ship already when it comes (view/ending/zeppelin.js: BAND). Their models are fetched once somebody is, and their pictures go to the graphics card one by one, so that the ship can come without a stop.
   let mates = null, asked = false, who = [], looked = -9, beat3 = null; // beat3: seconds from the clock to the song of the one who was freed here
   async function fetchMates() {
     if (asked || !NAMES.band || !who.length) return; asked = true;
@@ -44,6 +45,8 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
     if (!m.isMesh) return; renderer.compile(m, camera, scene); const p = renderer.properties.get(m.material).currentProgram, key = [p?.id, m.material.blending, m.type, !!m.instanceColor, ...Object.entries(m.geometry.attributes).map(([n, a]) => n + a.itemSize + a.array.constructor.name).sort()].join(); if (p && !drawn.has(key)) { drawn.add(key); ordered.push({m, p, above}); }
   }); }), drawNext = hero => { const {m, above} = ordered.shift(); inTheAir(above, hero, () => drawOnce(renderer, scene, [m])); };
   return {
+    // Above the clouds the sky of ending/clouds.js gives the light (level.js: hour). null: still at the port
+    get aloft() { return flying() && f?.above ? sky.uniforms.hours.value : null; },
     get film() { return flying(); }, get small() { return flying() && !f?.above; }, // small: people far from the camera may be stickers (core/view/stickers.js), as in a fight. Above the clouds the light is another one
     get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
     ship: hold, port: port.root, root, get now() { return f; }, fly() { shipAt({x: hold.position.x, y: hold.position.y, z: hold.position.z, yaw: hold.rotation.y, power: 1, speed: 1}); }, // for close-ups
@@ -77,7 +80,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
       const c = film().camera; if (!c) return false; const x = metres(boss.x), m = W.castle.userData, castle = f.castle;
       camera.fov = 2 * Math.atan(Math.tan((c.fov || 34) * Math.PI / 360) * Math.max(1, 1.6 / camera.aspect)) * 180 / Math.PI; camera.position.set(x + c.x, c.y, c.z); camera.up.set(0, 1, 0); camera.lookAt(x + c.lx, c.ly, c.lz); if (c.roll) camera.rotateZ(c.roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       // What is drawn of the ground stands still from the first cut until the camera turns ahead: a stretch that holds both the port and the last place of the ship. So nothing drops out behind it.
-      wide = f.t >= 3.4 && f.t < 10.35; focus.set(x + (wide ? 16 : f.ship.x), 0, 0); if (castle) { W.castle.visible = true; m.relod(PHONE && !f.above ? 1 : 0); /* phones: the finest one only for the way up to its door */ W.castle.position.set(x + castle.x, castle.y, castle.z); W.castle.rotation.y = castle.yaw || 0; W.castle.scale.setScalar(castle.scale || 1); m.hazeAmount.value = castle.haze ?? 0.1; m.first.value = castle.first || 0; }
+      wide = f.t >= 3.4 && f.t < 10.35; focus.set(x + (wide ? 16 : f.ship.x), 0, 0); if (castle) { W.castle.visible = true; m.relod(PHONE && !f.above ? 1 : 0); /* phones: the finest one only for the way up to its door */ W.castle.position.set(x + castle.x, castle.y, castle.z); W.castle.rotation.y = castle.yaw || 0; W.castle.scale.setScalar(castle.scale || 1); m.hazeAmount.value = castle.haze ?? 0.1; m.first.value = .7 * (castle.first || 0); }
       screen.last.uniforms.white.value = f.white || 0; return true;
     },
     // Everything that show() prepares below, piece by piece, while nobody plays yet (view.js, atBoss).
@@ -90,7 +93,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
       if (hold.visible && !f?.above) { const next = scene.children.find(o => o.visible && o.userData.friend && !o.userData.above); if (next) { next.userData.above = true; prepare([next], true, hero); } else if (ordered[0]?.p.isReady()) drawNext(hero); } // who has come aboard needs the light above the clouds too: one of them in a picture
       if (flying()) { shipAt(f.ship); shoreAt(f); } else if (air) shipAt(comes()); else hold.visible = false;
       hum.on = hold.visible; if (hold.visible) { const s = flying() ? f.ship : FILM.coming(air.t, o()); hum.power = clamp01(s.power || 0); hum.speed = clamp01(s.speed || 0); hum.far = flying() ? Math.max(0, camera.position.distanceTo(V.setFromMatrixPosition(hold.matrixWorld)) - 22) : Math.hypot(s.x - SHIP.DOCK.x, s.y - SHIP.DOCK.y, s.z - SHIP.DOCK.z); hum.high = flying() ? clamp01((s.y - 5) / 40) : 0; }
-      hide(flying() && f.above, hero); if (hold.visible) shipAir?.update(now, flying() ? f.ship : FILM.coming(air.t, o()), camera); sky?.update(now, dt, flying() ? f : null, camera);
+      hide(flying() && f.above, hero); if (hold.visible) shipAir?.update(now, flying() ? f.ship : FILM.coming(air.t, o()), camera); sky?.update(now, dt, flying() ? f : null, camera, clock.light, clock.bloody ? 1 : 0);
     },
   };
 }

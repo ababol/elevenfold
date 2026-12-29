@@ -9,6 +9,7 @@ import {M, have, still as model, figure} from './models.js';
 import {gatekeeper, poseGate, brokenArm, dropArm} from './boss.js';
 import {makeGlobe, seasonAt, weather, MODELS as GLOBE_MODELS} from './globe.js';
 import {change as changeBoss} from './bosschange.js';
+import {LIGHT} from './ending/film.js';
 import {createEnding, FILES as ENDING_FILES} from './ending.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {createOpening} from '../opening/opening.js';
@@ -33,7 +34,16 @@ export function createLevel(o) {
       float setting=smoothstep(.08,.6,daySunGlow.a);
       halo=mix(halo,.70/(1.+r2*70.)*(1.-smoothstep(.0,.55,r2)),setting);`)
     .replace('daySunColor,face);', `daySunColor*mix(vec3(1.),mix(vec3(.74,.40,.6),vec3(.80,.92,1.6),smoothstep(-.032,.032,delta.y)),setting),face);`);
+  // Above the clouds: the plain film curve, on phones too, and the castle's haze in the colour of the painted sky.
+  const AIR = LIGHT.map(l => ({fog: new T.Color(l.fog), sun: new T.Color(l.sun)}));
+  const blend = (to, h, k) => { const [a, b, c] = AIR; return to.setRGB(a[k].r * h.x + b[k].r * h.y + c[k].r * h.z, a[k].g * h.x + b[k].g * h.y + c[k].g * h.z, a[k].b * h.x + b[k].b * h.y + c[k].b * h.z); };
+  function aloft(n, h) { // the lights of film.js shine there; the level's own sun only gives leaves and edges their colour
+    light.set(0, 0); shared.uFine.value = 0; n.exposure = 1; n.power = 0; n.strength = .9 * h.x + .8 * h.y + .5 * h.z;
+    blend(n.sun, h, 'sun'); blend(n.fog, h, 'fog'); u.mid.value.copy(n.fog);
+  }
   function townHour(n) {
+    if (end3?.aloft) return aloft(n, end3.aloft);
+    if (shared.airborne) { shared.uFine.value *= 1 - shared.airborne; n.exposure += (1 - n.exposure) * shared.airborne; } // the opening, over the sea of clouds (ending/clouds.js)
     const town = 1 - smooth(20, 52, Math.abs(focus.x));
     const open = 1 - smooth(90, 146, focus.x);
     const sun = u.daySun.value;
@@ -134,6 +144,7 @@ export function createLevel(o) {
     hour: townHour,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
+      const h = end3?.aloft; W.castle.userData.cosy.value = h ? h.y + h.z : 0; if (h) { shared.uNight.value = .3 * h.y + .5 * h.z; scene.environmentIntensity = .7 * h.x + .5 * h.y + 1.1 * h.z; return; } // windows glow warm, not white
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
       scene.environmentIntensity *= 1 - .20 * light.x;
