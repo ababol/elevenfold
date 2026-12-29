@@ -125,20 +125,22 @@ function makeLight(T, SEATS) {
 
 const S = 0.05, BEAT = 1.5; // metres in a pixel of the rules; beats a second, as in the band's song (90 a minute)
 export const loadHall = () => load(['music-hall']);
-export function createHall({scene, still}) {
-  const root = new T.Group(), here = Array.from({length: 12}, (_, i) => +hallPlayers().includes(i + 1)), state = {t: 0, b: 0, n: hallPlayers().length, here, near: 0, night: 0, still}, rest = {}, light = makeLight(T, SEATS), lamp = ownLamp('#ffc07a', 17); let shell = null;
-  root.position.x = HALL.at * S; lamp.layers.enable(1); lamp.position.set(...LAMP); root.add(light.group, lamp); root.visible = false; scene.add(root);
+// at, players: for a hall that is no part of the road (the opening of the ground floor, levels/01/opening/opening.js): its middle in metres and who stands in it
+export function createHall({scene, still, at = HALL.at * S, players = hallPlayers()}) {
+  const root = new T.Group(), here = Array.from({length: 12}, (_, i) => +players.includes(i + 1)), state = {t: 0, b: 0, n: players.length, here, near: 0, night: 0, still}, rest = {}, light = makeLight(T, SEATS), lamp = ownLamp('#ffc07a', 17); let shell = null;
+  root.position.x = at; lamp.layers.enable(1); lamp.position.set(...LAMP); root.add(light.group, lamp); root.visible = false; scene.add(root);
   return {
-    root, at: HALL.at * S,
+    root, at,
     /** everything of it, for what is prepared before it is first seen */
     first() { if (!shell && have('music-hall')) { shell = figure('music-hall'); for (const j of shell.joints) rest[j.name] = {at: j.at}; root.add(shell.root); } return root; },
     /** where the feet of musician n are, in metres, and how far they turn */
     seat(n) { const s = SEATS[n - 1]; return {x: root.position.x + s.x, y: s.y, z: s.z, turn: s.turn}; },
     /** how far the petals are open, 0 to 1: follows hallNear() in about two seconds */
     get near() { return state.near; },
-    /** show: near enough to be in the picture. dark: how strongly lamps light the road now, 0 to 1. lod: 0 fine, 1 coarser. beat: the beat the band is at, if somebody knows it */
-    update(dt, now, {show, dark, lod, snap, beat = now * BEAT}) {
-      const goal = hallNear(); state.near = snap ? goal : state.near + (goal - state.near) * (1 - Math.exp(-dt * 1.7)); if (show) this.first(); root.visible = show && !!shell; if (!root.visible) { lamp.intensity = 0; return; }
+    /** show: near enough to be in the picture. dark: how strongly lamps light the road now, 0 to 1. lod: 0 fine, 1 coarser. beat: the beat the band is at, if somebody knows it. open: how far the petals are open, if somebody else says so; here: how bright each flame is */
+    update(dt, now, {show, dark, lod, snap, beat = now * BEAT, open: wide, here: lit}) {
+      if (lit) { state.here = lit; state.n = lit.reduce((a, b) => a + b, 0); }
+      const goal = wide ?? hallNear(); state.near = snap || wide !== undefined ? goal : state.near + (goal - state.near) * (1 - Math.exp(-dt * 1.7)); if (show) this.first(); root.visible = show && !!shell; if (!root.visible) { lamp.intensity = 0; return; }
       state.t = now; state.b = beat; state.night = dark; const open = state.near;
       for (const j of shell.joints) { const J = shell.J[j.name]; J.position.fromArray(j.at); J.rotation.set(0, 0, 0); J.scale.setScalar(1); }
       pose(shell.J, state, rest); shell.lod(lod); light.update(state); lamp.intensity = dark * open * LAMP_POWER;

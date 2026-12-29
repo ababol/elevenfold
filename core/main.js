@@ -1,5 +1,5 @@
 // Starts everything: panels, keyboard, music, the menu, and the clock that ties the rules (rules/) to the 3D picture (view/).
-import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareTitle, rest, elf, intro, PHONE} from './view/view.js';
+import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareTitle, rest, elf, intro, bringOpening, PHONE} from './view/view.js';
 import {createMenu} from './menu.js';
 import {createGoal} from './goal.js'; // how far you are, on the pause screen
 import {logo, mark, leave as flight} from './title/title.js'; // the picture behind the menu
@@ -90,7 +90,7 @@ function mixMusic() {
   if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state) && !(solo && !solo.stays), playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore', near = on ? hallNear() : 0;
   hearHall(near); const beside = solo?.source ? bandNear() : 0, under = (hall?.source ? 1 - near * (1 - HALL_SONG.under) : 1) * (1 - beside * (1 - HALL_SONG.under)) * (LEVEL.tells?.() ? 0.35 : 1); // the level's song makes room only once the band can really be heard
   if (on && playing !== played) { if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
-  for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume * under : 0, audio.currentTime, on ? 0.9 : 0.4);
+  for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume * under * intro.song : 0, audio.currentTime, on ? 0.9 : 0.4);
   for (const {with: part} of Object.values(LEVEL_MUSIC)) part?.gain?.gain.setTargetAtTime(on ? part.volume() : 0, audio.currentTime, on ? 0.7 : 0.4);
 }
 
@@ -110,7 +110,7 @@ function stays(from, song) {
   song.then(b => { if (solo !== me) return; const s = me.source = audio.createBufferSource(), t = audio.currentTime; s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(t, (STAY.bar * 8 / 3 + Math.max(0, t - from)) % s.loopEnd); }).catch(e => { console.warn('The band can not be heard', e); });
 }
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
-const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
+const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,

@@ -226,7 +226,7 @@ export function createFight(o) {
       camera.lookAt(x,y,0);
       camera.updateProjectionMatrix();
       o.focus.set(x,y,0);
-      o.screen.last.uniforms.white.value=smooth(5.3,7,t);
+      o.screen.last.uniforms.white.value=0; // no light at the end of it: the words and buttons of the finished floor stand on this picture
     },
     get golem(){return zeus;}
   };

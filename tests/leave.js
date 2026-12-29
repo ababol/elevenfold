@@ -8,10 +8,14 @@ var goes = () => { const foot = gate.foot - 20; for (let i = 0; i < 200 && Math.
 // The last level: FLAME=1 with its musician taken along, FORGIVE=1 forgiven at the question, WHOLE=1 with the whole story
 for (const dir of process.argv.slice(2)) try {
   const g = load(dir, 'A', {now: 1000}); g.do(`state = 'play'; devJump('ending'); state = 'play'`); g.do(LIB); const t = n => ok(dir, ...n);
+  // Loot can be taken at once, while the way out is still getting ready, and nothing else can be used (Arnaud, 2026-12-29).
+  g.do(`for (let i = 0; i < 400 && !(gate && p.ground); i++) S(0.05)`); if (g.do('!!gate && !gate.open')) {
+    g.do('S(0.3); bags = [{x: p.x, y: p.y, vx: 0, vy: 0, slot: SLOTS[1], i: 1, ground: true, wait: 0, age: 0, on: p.on || land.find(l => p.x > l.x && p.x < l.x + l.w)}]; run.gear[SLOTS[1]] = undefined; S(STEP); bags[0].ground = true; bags[0].y = p.y'); t(['before the way out is ready E offers the gear and nothing else', g.do('!gate.open && !!spot()?.bag && spots().every(s => s.bag)'), g.do('[gate.open, spots().length].join()')]); g.do('S(0.1, "KeyE")'); t(['and takes it', g.do('run.gear[SLOTS[1]]') === 1]);
+  } else console.log('       ', dir, 'the way out was open at once');
   g.do(`for (let i = 0; i < 80 && !gate?.open; i++) S(0.5)`); t(['the way out opens', g.do('!!gate?.open')]);
   if (!g.do('!!LEVEL.traitor')) {
     g.do('S(0.1); mate.free = null; mate.age = -99; goes(); S(4, "KeyE"); S(0.1)'); t(['it takes nobody while the musician is locked up', g.do('state === "play" && atExit() && shut() && !p.leave'), g.do('[state, atExit(), p.leave].join()')]); g.do('S(3); S(0.2, "KeyE"); S(0.1)'); t(['a quick press shows nothing', !g.do('guide')]); g.do('S(TUNE.hold + 0.9, "KeyE")'); t(['holding E there shows her the musician', g.do('guide?.what === "mate" && Math.abs(guide.x - mate.x) <= Math.abs(p.x - mate.x) && state === "play"')]); g.do('S(3, "KeyE")'); t(['for as long as she holds it', g.do('!!guide')]); g.do('S(3)'); t(['and then the eye comes back', g.do('!guide && state === "play"')]);
-    t(['the goal sends her to the musician', /musician/.test(g.do('goalText()'))]);
+    t(['no line of words sends her there (Arnaud, 2026-12-29: "hint we dont really need no?")', g.do('goalText()') === '']);
     g.do('mate.age = 9; for (let i = 0; i < 400 && mate.free === null; i++) S(0.05, p.x > mate.x ? "KeyA" : "KeyD"); S(0.5)'); t(['she gets to the musician and frees them', g.do('mate.free !== null'), g.do('[Math.round(p.x), Math.round(mate.x)].join()')]);
   } else { // the last one first tells what they did (levels/12/rules/nerys.js)
     g.do('S(0.1)'); t(['the way out waits until the last one has spoken', g.do('shut() && LEVEL.tells() && !mate.told')]); g.do('S(1, "KeyD"); S(3, "KeyD", "KeyW")'); t(['meanwhile she is led to their side', g.do('mate.tale > 0 && p.face === -1 && Math.abs(p.x - mate.x - 39) < 9'), g.do('[Math.round(p.x - mate.x), mate.tale].join()')]);

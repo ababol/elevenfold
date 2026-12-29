@@ -135,8 +135,8 @@ function dropCoins(x, y, n) { for (let i = 0; i < n; i++) coins.push({x, y: y - 
 const nextLine = () => town.build <= 0 && LINES[town.walls.length] < (nextRift()?.x ?? 1e9) ? LINES[town.walls.length] : null;
 function spots() {
   const list = [], day = clock.part === 'day', next = STAGES[town.stage + 1], add = (x, label, cost, act, more = {}) => list.push({x, label, cost, act, ...more});
-  if (gate) { if (!gate.open) return []; }
   for (const b of bags) if (b.ground && b.wait <= 0 && forMe(b)) add(b.x, '', 0, () => equip(b), {bag: b, y: b.y, first: 8});
+  if (gate && !gate.open) return list; // the boss has fallen and the way out is not ready yet: only loot (Arnaud, 2026-12-29: "whhy cant i E / take the helmet here?")
   // Something a builder has to make: not offered twice, and not without a builder.
   const work = (key, x, label, cost, seconds, done, more = {}) => asks ? asks.set(key, done) : jobAt(key) ? add(x, 'Waiting for your builders', 0, null, {...more, act: null})
     : builders().length ? add(x, label, cost, () => { order(key, x, seconds, done); Object.assign(jobAt(key), {tree: more.tree, wide: more.wide}); }, more) : add(x, `${label}. Hire a builder first`, 0, null, {...more, lock: 'builder'}); // lock: what is missing, shown with a small cross above the building
@@ -668,10 +668,10 @@ function stepMob(m, dt) {
       const keep = prey === p || u ? goal + Math.sin(m.sway * 0.7) * 80 : goal;
       m.vx = toward(m.vx, clamp(keep - m.x, -1, 1) * speed, 200 * dt); m.vy = toward(m.vy, clamp((high + Math.sin(m.sway * 2) * 8 - m.y) * 2, -90, 90), 300 * dt);
     } else {
-      if (m.ground) { m.leap = 0; const stay = T.does === 'lob' && prey && dist < T.reach - 20; m.vx = stay ? 0 : Math.abs(to - m.x) > 6 + stop * 0.9 ? Math.sign(to - m.x) * speed * (prey ? 1 : 0.4) : 0; }
+      if (m.ground) { m.leap = 0; const stay = T.does === 'lob' && prey && dist < T.reach - 20, off = Math.abs(to - m.x); m.stands = !prey && off <= (m.stands ? 26 : 6); /* on its round it stands until its goal is well ahead: at one and the same distance it stopped, went on and turned round in every picture (Arnaud, 2026-12-29) */ m.vx = stay || m.stands ? 0 : off > 6 + stop * 0.9 ? Math.sign(to - m.x) * speed * (prey ? 1 : 0.4) : 0; }
       if (m.leap) m.vx = m.leap;
     }
-    m.face = Math.sign(prey === p ? dx : gx) || m.face; if (!prey && !m.vx) m.face = side * -1;
+    m.face = Math.sign(prey === p ? dx : prey ? gx : T.flies ? (Math.abs(gx) > 12 ? gx : 0) : m.vx) || m.face;
     const level = prey !== p || Math.abs(dy) < (T.does === 'lob' || T.flies ? 220 : 34);
     if (prey && level && (m.ground || T.flies) && m.t <= 0) {
       if (dist < (prey === 'wall' || prey === 'hall' ? (T.does === 'lob' || T.does === 'sting' ? T.reach : T.does === 'charge' ? T.runup || 120 : 14) : T.reach)) { m.mode = 'warn'; m.t = T.warn; m.prey = prey; if (near(m.x)) tone(520, 620, 0.05, 'square', 0.02); }
@@ -963,7 +963,7 @@ function step(dt) {
 }
 const words = w => typeof w === 'function' ? w() : w; // LEVEL.way: how to leave once the boss has fallen, LEVEL.how: how to hurt it, LEVEL.wake: the last thing to do before the fight
 function goalText() {
-  if (gate && locked() && !LEVEL.traitor) return 'Free the musician the Keepers locked up here';
+  if (gate && locked() && !LEVEL.traitor) return ''; // the musician in the cage says it all (Arnaud, 29 December 2026: "hint we dont really need no?")
   if (gate) return words(LEVEL.way) || 'Climb the stairs to the next floor';
   if (awake()) return words(LEVEL.how) || 'Climb on your arrows and hit its core from above';
   if (eliteNow()) return `Beat ${ELITE.name.replace(/^The /, 'the ')}: it carries ${RARITY[BEST].name.toLowerCase()} gear`;

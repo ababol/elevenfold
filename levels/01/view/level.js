@@ -9,6 +9,7 @@ import {M, have, still as model, figure} from './models.js';
 import {gatekeeper, poseGate, brokenArm, dropArm} from './boss.js';
 import {makeGlobe, seasonAt, weather, MODELS as GLOBE_MODELS} from './globe.js';
 import {change as changeBoss} from './bosschange.js';
+import {LIGHT} from './ending/film.js';
 import {createEnding, FILES as ENDING_FILES} from './ending.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {createOpening} from '../opening/opening.js';
@@ -33,7 +34,20 @@ export function createLevel(o) {
       float setting=smoothstep(.08,.6,daySunGlow.a);
       halo=mix(halo,.70/(1.+r2*70.)*(1.-smoothstep(.0,.55,r2)),setting);`)
     .replace('daySunColor,face);', `daySunColor*mix(vec3(1.),mix(vec3(.74,.40,.6),vec3(.80,.92,1.6),smoothstep(-.032,.032,delta.y)),setting),face);`);
+  // Above the clouds: the plain film curve, on phones too, and the castle's haze in the colour of the painted sky.
+  const AIR = LIGHT.map(l => ({fog: new T.Color(l.fog), sun: new T.Color(l.sun)}));
+  const blend = (to, h, k) => { const [a, b, c] = AIR; return to.setRGB(a[k].r * h.x + b[k].r * h.y + c[k].r * h.z, a[k].g * h.x + b[k].g * h.y + c[k].g * h.z, a[k].b * h.x + b[k].b * h.y + c[k].b * h.z); };
+  function aloft(n, h) { // the lights of film.js shine there; the level's own sun only gives leaves and edges their colour
+    light.set(0, 0); shared.uFine.value = 0; n.exposure = 1; n.power = 0; n.strength = .9 * h.x + .8 * h.y + .5 * h.z;
+    blend(n.sun, h, 'sun'); blend(n.fog, h, 'fog'); u.mid.value.copy(n.fog);
+  }
+  const EAST = new T.Vector3(.82, .34, .5);
   function townHour(n) {
+    if (end3?.aloft) return aloft(n, end3.aloft);
+    if (shared.airborne) { // the opening, over the sea of clouds (ending/clouds.js): the castle stands in the last warm light
+      const on = shared.airborne, k = on * shared.sunrise; shared.uFine.value *= 1 - on; n.light.lerp(EAST, on).normalize(); /* from where the sun will stand: the change from moon to sun doesn't show on the castle */ n.exposure += (1 - n.exposure) * k; n.strength += (2.1 - n.strength) * k; n.power += (1.7 - n.power) * k;
+      n.sun.lerp(colour.set('#ffc09a'), k); n.hemi[0].lerp(colour.set('#9aa4ea'), k); n.hemi[1].lerp(colour.set('#8d78ac'), k);
+    }
     const town = 1 - smooth(20, 52, Math.abs(focus.x));
     const open = 1 - smooth(90, 146, focus.x);
     const sun = u.daySun.value;
@@ -134,6 +148,7 @@ export function createLevel(o) {
     hour: townHour,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
+      const h = end3?.aloft; W.castle.userData.cosy.value = h ? h.y + h.z : .8 * (shared.airborne || 0); if (shared.airborne) shared.uNight.value *= 1 - .45 * shared.airborne; if (h) { shared.uNight.value = .3 * h.y + .5 * h.z; scene.environmentIntensity = .7 * h.x + .5 * h.y + 1.1 * h.z; return; } // windows glow warm, not white
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
       scene.environmentIntensity *= 1 - .20 * light.x;
@@ -171,12 +186,12 @@ export function createLevel(o) {
     lit(one) { one(golem, 5, 9); for (const k in golems) if (golems[k] !== golem && golems[k].root.visible) one(golems[k], 5, 9); one(arm3, 2, 9); if (globe) for (const f of globe3?.figures || []) one(f, 0.8, 2); },
     eye: () => ({about: !turning() ? 0 : globe.to === 2 && !(globe.morph > 0) ? 1 : 0.42, tall: awake() ? [0, 0, 0.35, 1][season()] : 0}), // the whole dome while it grows
     // the port and the zeppelin (ending.js), made when the last part of the fight begins
-    ahead(hero) { // before the game begins: the bodies of the other seasons, the port and the zeppelin
+    ahead(hero, crew) { // before the game begins: the bodies of the other seasons, the port and the zeppelin
       for (const n of SEASONS) if (n && have(n) && !golems[n]) { const g = golems[n] = gatekeeper(n); g.root.visible = false; scene.add(g.root); }
-      if (have('globe')) dome().ready(); end3 ||= createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}); return end3?.ahead(hero);
+      if (have('globe')) dome().ready(); end3 ||= createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}); return end3?.ahead(hero, crew);
     },
     end(dt, now, hero) { end3 ||= gate || season() === 3 ? createEnding({scene, W, screen, camera, renderer, shared, focus, land, still, figure, M, have}) : null; end3?.show(dt, now, {golem, hero}); },
-    film: () => end3?.film, more: () => end3?.more || 0, sella: (...a) => end3.sella(...a), look: c => end3.look(c), crew: (...a) => end3?.crew(...a), guest: m => end3?.guest(m),
+    film: () => end3?.film, small: () => end3?.small, more: () => end3?.more || 0, sella: (...a) => end3.sella(...a), look: c => end3.look(c), crew: (...a) => end3?.crew(...a), guest: m => end3?.guest(m),
     get ending() { return end3; }, get golems() { return golems; }, get golem() { return golem; },
   };
 }
