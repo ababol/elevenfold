@@ -7,14 +7,12 @@ const {sin, cos, PI, min, max} = Math, TAU = 2 * PI;
 const clamp = x => min(1, max(0, x));
 function ease(x) { x = clamp(x); return x*x*(3-2*x); }
 
-// The last number is how much blue light reaches the surface. The little
-// windows are recessed arches painted in the local coordinates of each bay.
-const stone = [0x586783,3,.12], slate = [0x364260,3,.07], chalk = [0xddd2b5,3,.21],
-  teal = [0x238987,0,.12], deep = [0x12515e,0,.08], gold = [0xf4b854,17,.24],
-  brass = [0xbe8038,1,.13], frost = [0x86abff,0,1.3], iron = [0x202c47,2,.03],
-  cliff = [0x434964,8,.08], copper = [0xb36548,0,.08],
-  banner = [0xc76845,9,.05], silk = [0xffe6a3,0,.12];
-const BODY=0, FOOT=1, GATE=2, LANTERN=3, CHIP=4, SPARK=5, BEACON=6, RAIL=7;
+// Colour, material kind, and light caught by a polished edge.
+const stone = [0x9d937f,3,0], slate = [0x36394a,3,0], chalk = [0xc3b38f,3,0],
+  teal = [0x197e78,0,0], deep = [0x0d5252,0,0], gold = [0xe8a948,17,.025],
+  brass = [0x966635,1,0], frost = [0x85a4dc,0,.51], iron = [0x171723,2,0],
+  cliff = [0x41404a,8,0], copper = [0xb34b36,0,0], silk = [0xffdb79,0,0];
+const BODY=0, FOOT=1, GATE=2, LANTERN=3, CHIP=4, SPARK=5, BEACON=6;
 function model() {
   const block = () => ({position:[], color:[], _kj:[], damage:[], detail:[]});
   const keep = block(), light = block();
@@ -49,45 +47,53 @@ function model() {
     face(m,[x-w,y-h,z],[x+w,y-h,z],[x+w,y+h,z],[x-w,y+h,z],true);
     target=keep;
   }
-  // The geode under the courtyard. Offset the seams between successive strata.
+  // A sealed, overhanging plinth. The rock pulls back immediately under
+  // the lip so a bank can cut across it without exposing a skirt of rock.
   part=FOOT;
-  turn(0,0,16,1.3,-.092,[[1.34,-.03,slate],[1.34,.024,chalk],[0,.024,stone]]);
-  const edge=(i,k) => {
-    const a=TAU*(i%14)/14, r=[1.29,.95,.62][k]+.115*k*sin(5*a+2*k);
-    return [r*sin(a+k*.2),[-.065,-.39,-.69][k]+.068*k*cos(4*a+k),r*cos(a+k*.2)];
+  const deck=keep.position.length;
+  turn(0,0,16,0,-.091,[[1.27,-.091,slate],[1.33,-.055,deep],[1.33,.012,stone],[1.31,.026,brass],[0,.026,slate]]);
+  for(let i=deck/3;i<keep.position.length/3;i++){
+    keep.position[i*3]=keep.damage[i*4]=keep.position[i*3]*1.19;
+    keep.position[i*3+2]=keep.damage[i*4+2]=keep.position[i*3+2]*.90;
+  }
+  const ridge=(j,k)=>{
+    const a=TAU*(j%8)/8+.21*k;
+    const r=k?.555+.104*sin(a*3):.865;
+    return [r*sin(a),k?-.44+.113*cos(3*a):-.09,r*.57*cos(a)];
   };
-  for(let j=0;j<14;j++){
-    for(let k=0;k<2;k++) face((j+3*k)%4 ? cliff : slate,edge(j,k+1),edge(j+1,k+1),edge(j+1,k),edge(j,k));
-    face(cliff,[.03,-1.09,.04],edge(j+1,2),edge(j,2));
-    if(j%3===1) turn(1.05*sin(j*TAU/14),1.05*cos(j*TAU/14),5,0,-.56-.17*sin(j),[[.28,-.06,slate]]);
+  for(let j=0;j<8;j++){
+    const a=ridge(j,0),b=ridge(j+1,0),c=ridge(j+1,1),d=ridge(j,1);
+    face(slate,[0,-.09,0],b,a);
+    // The local u across a facet picks out just the two side arrises.
+    const facet=(p,u,v=-1)=>vertex(p,j%2?cliff:slate,u,v);
+    facet(d,-1); facet(c,1); facet(b,1);
+    facet(d,-1); facet(b,1); facet(a,-1);
+    facet([-.04,-1.099,.02],0,-2); facet(c,1); facet(d,-1);
   }
-  // Pendants under the outlying towers, tied into the rock.
-  for(const s of [-1,1]){
-    turn(s*1.155,.65,8,0,-.418,[[.27,-.052,slate],[.29,0,brass]]);
-    for(let i=0;i<4;i++){
-      const x=s*(.76+.078*i);
-      turn(x,.99-.048*i,4,0,-.29-.18*sin(1+2*i),[[.064,-.032,i===1?teal:[0x8679c2,0,.11]]]);
-    }
-  }
-  turn(-1.39,.16,8,0,-.31,[[.18,0,slate]]);
   part=BODY;
-  // A different fracture plane on every storey, running through the cornices.
-  let r=1.20, y=2.325;
-  turn(0,0,16,0,y,[[r,y,stone]]);
-  for(const [n,R,Y,limit] of [[16,1.06,2.60,.62],[14,.89,2.88,.17],[12,.68,3.14,.045],[10,.48,3.37,.23]]){
-    cut=(x,h,z)=>{
-      const ledge=limit+(h===y ? .16 : 0);
-      const d=x-.09*z-ledge+.072*sin(h*61+z*13);
-      return d>0 ? [x-d,max(2.325,h-.08*d),z,.73+.27*cos(h*48+z*4)] : [x,h,z];
-    };
-    turn(0,0,n,r,y,[[r,y+.055,teal],[R,y+.076,deep],[R,Y,slate,true],[R+.055,Y,stone]]);
-    y=Y; r=R+.055;
+  // The hall has its own broad teal eave. Set the keep well back on it.
+  turn(0,0,16,0,2.322,[[1.086,2.322,slate],[1.086,2.222,slate],[1.19,2.222,brass],
+    [1.19,2.27,deep],[1.01,2.407,teal],[.736,2.424,deep]]);
+  // All ledges share the same twelve seams. Each height gets its own
+  // chipped edge, so the courses stay joined even on the cut side.
+  cut=(x,h,z)=>{
+    const step=h<2.48?.51:h<2.69?.305:h<2.77?.205:h<2.976?.024:h<3.08?.145:h<3.28?.095:.219;
+    const plane=step-.10*Math.abs(z)+.089*sin(h*52+z*13)+.043*cos(z*24-h*27);
+    const d=x-plane;
+    if(d<=0)return [x,h,z];
+    const tooth=sin(x*21+z*32+h*18);
+    return [plane,h+.057*tooth*min(1,d*6),z,1+.32*tooth];
+  };
+  let r=.736, y=2.424;
+  for(const [R,Y,m] of [[.644,2.714,chalk],[.503,2.993,chalk],[.36,3.271,slate]]){
+    turn(0,0,12,r,y,[[r,y+.048,teal],[R,y+.065,deep],[R,Y,m,true],[R+.043,Y,slate]]);
+    y=Y; r=R+.043;
   }
-  turn(0,0,10,r,y,[[.28,3.49,copper],[0,3.49,slate]]);
+  turn(0,0,12,r,y,[[r,3.309,slate],[.17,3.486,copper],[0,3.486,slate]]);
   cut=null;
   for(const i of [-1,0,1]){
-    const h=i?3.62:3.6999, a=i?.064:.098;
-    turn(i*.158,0,6,a,3.44,[[a,h-.036,iron],[a+.009,h,gold],[0,h,iron]]);
+    const h=i?3.656:3.797, a=i?.051:.078;
+    turn(i*.123,0,6,a,3.428,[[a,h-.031,slate],[a+.009,h,gold],[0,h,iron]]);
   }
   // Left lamp and its break at the neck.
   turn(-1.39,.16,8,0,0,[[.18,0,slate]]);
@@ -96,36 +102,39 @@ function model() {
   turn(-1.39,.16,8,.12,2.05,[[.12,2.93,stone],[.2,3.02,slate],[.21,3.28,brass,true],[0,3.41,deep]]);
   part=BODY;
   for(const s of [-1,1]){
-    const x=s*1.155,z=.65;
-    turn(x,z,8,0,0,[[.29,0,deep]]);
-    turn(x,z,8,.29,0,[[.29,.17,chalk],[.23,.23,brass],[.23,1.15,stone],[.286,1.21,teal],
-      [.286,1.28,deep],[.224,1.32,chalk],[.224,1.72,chalk,true],[.281,1.77,gold],
-      [.281,1.9,deep],[.229,2.04,teal],[.07,2.146,teal],[0,2.255,gold]]);
-    const p=(a,h,d=.894)=>[x+a,h,d];
-    face(banner,p(-.145,.58),p(.145,.58),p(.145,1.2),p(-.145,1.2));
-    face(banner,p(-.145,.58),p(0,.45),p(.145,.58));
-    face(silk,p(-.09,.86,.9),p(0,.7,.9),p(.09,.86,.9),p(0,1.02,.9));
+    const x=s*1.258,z=.367;
+    turn(x,z,8,0,.01,[[.237,.01,deep],[.237,.14,stone],[.196,.195,brass],[.196,.56,chalk],
+      [.2,.60,gold],[.2,.92,teal],[.193,.955,brass],[.193,1.31,chalk,true],
+      [.245,1.348,brass],[.245,1.486,deep],[.224,1.602,teal],[.063,1.72,teal],[0,1.826,gold]]);
     // Ribs leave the far wall open.
-    for(const a of [1.09,1.46,1.92,2.38,2.88]) {
-      const t=a===1.09?.13:a===2.38?.085:.034;
-      turn(s*1.17*sin(a),1.17*cos(a),5,t,.02,[[t,2.34,t>.05?stone:iron]]);
+    for(const a of [1.42,1.92,2.38,2.88]) {
+      const t=a===2.38?.072:.031;
+      turn(s*1.126*sin(a),1.126*cos(a),4,t,.02,[[t,2.245,t>.05?stone:iron]]);
     }
   }
   // A barrel vault, separate gold reveal and springers.
   const arch=(i,r,z)=>{
     const a=PI*(min(12,max(0,i))/12-.5);
-    return [r*sin(a),i<0||i>12?0:1.415+.89*r*cos(a),z-.36*sin(a)**2];
+    return [r*sin(a),i<0||i>12?0:1.335+.833*r*cos(a),z-.45*sin(a)**2];
   };
   for(let i=-1;i<13;i++){
     const strip=(r,z,R,Z,m)=>face(m,arch(i,r,z),arch(i+1,r,z),arch(i+1,R,Z),arch(i,R,Z));
-    strip(.9,1.036,.9,1.11,brass);
-    strip(.9,1.11,.958,1.15,gold);
-    strip(.958,1.15,1.09,1.12,chalk);
-    strip(1.09,1.12,1.114,1.036,stone);
-    strip(1.114,1.036,.9,1.036,stone);
+    strip(.975,1.041,.975,1.11,slate);
+    strip(.975,1.11,1.023,1.15,gold);
+    strip(1.023,1.15,1.149,1.12,stone);
+    strip(1.149,1.12,1.154,1.041,slate);
+    strip(1.154,1.041,.975,1.041,slate);
+  }
+  // Sweep the shoulders of the arch back to the eave.
+  const eave=i=>{
+    const a=PI*(i/12-.5);
+    return [1.124*sin(a),2.24+.07*cos(a),1.128*cos(a)];
+  };
+  for(let i=0;i<12;i++){
+    face(slate,arch(i,1.149,1.12),arch(i+1,1.149,1.12),eave(i+1),eave(i));
   }
   // Rosette, in relief.
-  const sun=(a,r,z)=>[r*sin(a),2.49+r*cos(a),z];
+  const sun=(a,r,z)=>[r*sin(a),2.359+r*cos(a),z];
   for(let i=0;i<20;i++){
     const a=i*PI/10,b=a+PI/10,h=i%2?.102:.23,k=i%2?.23:.102;
     face(brass,sun(a,.294,1.045),sun(b,.294,1.045),sun(b,.283,1.245),sun(a,.283,1.245));
@@ -134,32 +143,48 @@ function model() {
     face(i%2?gold:silk,sun(b,k,1.273),sun(a,h,1.273),sun(0,0,1.31));
   }
   part=GATE;
-  for(const x of [-.718,-.439,.439,.718]){
-    pivot=1.425+.89*Math.sqrt(.81-x*x);
-    const broken=x===.439;
-    for(const [lo,hi] of [[.024,.68],[.68,1.07],[1.07,1.48],[1.48,pivot]]){
+  // Three short irons above and below the window. Four full-height
+  // shafts flank it, all following the arch in plan.
+  const gateZ=x=>1.083-.45*(x/.975)**2;
+  const crown=x=>1.35+.833*Math.sqrt(max(0,.975**2-x*x));
+  for(const x of [-.908,-.782,-.369,0,.369,.782,.908]){
+    pivot=crown(x);
+    const broken=x===.782, bent=x===.908, front=gateZ(x);
+    const ends=Math.abs(x)<.4 ? [[.054,.553],[1.838,pivot]] :
+      broken||bent ? [[.054,.58],[.58,1.02],[1.02,1.48],[1.48,pivot]] : [[.054,pivot]];
+    for(const [lo,hi] of ends){
       cut=(a,b,c)=>{
-        if(x<0) return [a,b,c];
-        const bend=clamp(1-Math.abs(1.07-b)/1.04);
-        if(!broken) return [a+.16*bend,b,c+.46*bend];
-        return hi<=1.07 ? [a+.046*b,b*.54,c+.08*b] : [a+.168*bend,pivot-(pivot-b)*.66,c+.15*bend];
+        const bend=clamp(1-Math.abs(1.02-b)/.89);
+        if(bent) return [a-.052*bend,b,c+.58*bend*bend];
+        if(broken) return hi<=1.02 ? [a-.087*b,b*.63,c+.12*b] : [a-.146*bend,pivot-(pivot-b)*.51,c+.397*bend];
+        return [a,b,c];
       };
-      const front=1.068-.36*x*x/.81;
-      turn(x,front,5,.027,lo,[[.027,hi,iron]]);
-      const p=(u,v)=>[x+u,v,front+.026];
-      face(frost,p(-.008,lo),p(.008,lo),p(.008,hi),p(-.008,hi));
-      glow(x,(hi+lo)/2,front+.044,.068,(hi-lo)/2,[0x81a8ff,0,.36]);
+      turn(x,front,4,.037,lo,[[.037,hi,iron]]);
+      const p=(u,v)=>[x+u,v,front+.029], edge=x<0?.018:-.018;
+      face(frost,p(edge-.006,lo),p(edge+.006,lo),p(edge+.006,hi),p(edge-.006,hi));
+      glow(x+edge,(hi+lo)/2,front+.034,.034,(hi-lo)/2,[0x81a8ff,0,.14]);
     }
   }
   cut=null;
-  part=RAIL;
-  for(let i=0;i<6;i++) {
-    const p=(j,h,z=0)=>{
-      const x=(j-3)*.296;
-      return [x,h,1.105-.36*x*x/.81+z];
+  for(const h of [.07,.55,1.86]){
+    const span=h===.07?.949:.782;
+    const p=(j,y,z=0)=>{
+      const x=span*(j-2)/2;
+      const rise=Math.abs(j-2)===2?(h===.07?0:h<1?.135:-.227):0;
+      return [x,h+rise+y,gateZ(x)+z];
     };
-    face(iron,p(i,.045),p(i+1,.045),p(i+1,.104),p(i,.104));
-    face(frost,p(i,.104),p(i+1,.104),p(i+1,.114,-.065),p(i,.114,-.065));
+    for(let i=0;i<4;i++){
+      const segment=(y,z,Y,Z,m)=>{
+        const a=p(i,y,z), b=p(i+1,y,z), c=p(i+1,Y,Z), d=p(i,Y,Z);
+        pivot=crown(a[0]); vertex(a,m,0,0);
+        pivot=crown(b[0]); vertex(b,m,0,0); vertex(c,m,0,0);
+        vertex(c,m,0,0); pivot=crown(a[0]); vertex(d,m,0,0); vertex(a,m,0,0);
+      };
+      segment(-.024,.029,.024,.029,iron);
+      segment(.024,.029,.024,-.017,h===.07?brass:iron);
+      segment(.024,-.017,-.024,-.017,iron);
+      segment(-.024,-.017,-.024,.029,iron);
+    }
   }
   part=CHIP;
   for(let i=0;i<8;i++){
@@ -167,7 +192,7 @@ function model() {
     turn(0,0,4,0,-.09,[[.081,0,i%2?stone:teal],[0,.11,i%3?slate:gold]]);
   }
   part=SPARK;
-  glow(.53,2.79,1.08,.64,.65,[0xffb65c,0,1]);
+  glow(.153,2.876,.63,.31,.405,[0xffb65c,0,1]);
   part=BEACON;
   glow(0,1.25,1.31,1,1,[0xffb65c,0,1]);
   function finish(data){
@@ -192,7 +217,6 @@ vec3 movePart(vec3 p){
     v.xz=mix(v.xz,p.xz,motion.y);
     v.y=mix(v.y,_kj.z,motion.y);
   }
-  if(id==7.)v.y=mix(p.y,2.24-.66*p.x*p.x,motion.y);
   if(id==5. && energy.y==0.)return vec3(0.);
   if(id==6.)v.xy=vec2(0.,1.25)+(v.xy-vec2(0.,1.25))*energy.w;
   if(id==3.){
@@ -205,7 +229,7 @@ vec3 movePart(vec3 p){
   if(id==4.){
     float t=energy.z, a=_kj.z;
     vec3 d=vec3(sin(12.*a),cos(19.2*a),sin(7.*a));
-    v=p*(step(.001,t)*(1.-t*t))+vec3(.69,2.77,.6)+t*(vec3(.9,1.8,.34)+d*1.6)-vec3(0.,3.2*t*t,0.);
+    v=p*(step(.001,t)*(1.-t*t))+vec3(.42,2.77,.42)+t*(vec3(.9,1.8,.34)+d*1.6)-vec3(0.,3.2*t*t,0.);
   }
   v.y+=motion.z;
   return v;
@@ -222,17 +246,28 @@ function surface(shader){
       void main()`)
     .replace('vec3 transformed=movePart(position);',`
       vec3 transformed=movePart(position);
-      vCell=vec4(detail,(_kj.x==17.?-1.-.08*energy.x:energy.x*_kj.w+.09*max(0.,-normal.y)+.07*step(.01,_kj.w)),damage.w*motion.x);
+      vCell=vec4(detail,energy.x*(_kj.w+.016*max(0.,-normal.y)+.086*step(.5,-detail.y)),damage.w*motion.x);
     `);
   shader.fragmentShader='varying vec4 vCell;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    outgoingLight+=vCell.z<0.?vec3(.66,.32,.055)+vec3(.2,.35,.62)*(-vCell.z-1.):vec3(.24,.43,1.)*vCell.z;
+    // A little reflected light in the pigment's own hue keeps the materials
+    // distinct at night. The cold light is confined to the cut edges.
+    outgoingLight=outgoingLight*.55+vColor.rgb*(.33+.13*max(0.,vUp));
+    if(ki==17)outgoingLight+=vec3(.36,.178,.028);
+    if(vCell.y>=0.)outgoingLight+=vec3(.26,.46,1.)*vCell.z;
+    if(vCell.y<0.){
+      float edge=abs(vCell.x)-vCell.y-1.;
+      outgoingLight+=vec3(.018,.014,.009)+vec3(.48,.74,1.26)*vCell.z*smoothstep(.87,1.,edge);
+    }
     if(vCell.y>0.){
       vec2 uv=vec2(vCell.x,max(0.,vCell.y-.57)*2.1);
       float arch=max(length(uv),(.18-vCell.y)*3.+.43);
-      outgoingLight*=.52+.48*smoothstep(.57,.74,arch);
-      outgoingLight+=vec3(1.,.57,.19)*(1.-smoothstep(.42,.52,arch))*1.48;
+      outgoingLight*=.14+.86*smoothstep(.60,.71,arch);
+      outgoingLight+=vec3(1.,.57,.19)*(1.-smoothstep(.365,.43,arch))*1.06;
     }
-    outgoingLight=mix(outgoingLight,vec3(.32,.107,.041)+vec3(2.,.72,.1)*smoothstep(.61,.85,vCell.w),smoothstep(.31,.52,vCell.w));
+    if(vCell.w>.30){
+      float seam=step(.58,vCell.w)*(1.-step(.80,vCell.w));
+      outgoingLight=vec3(.033,.029,.037)+.07*max(0.,vUp)+seam*vec3(2.75,.91,.168);
+    }
     #include <opaque_fragment>`);
 }
 
@@ -241,7 +276,7 @@ export function createCages(count, {LIGHTEN, still = false} = {}) {
   const root=new T.Group(), [frame,shine]=model();
   const moves=new T.InstancedBufferAttribute(new Float32Array(count*4),4);
   const energy=new T.InstancedBufferAttribute(new Float32Array(count*4),4);
-  const metal=solid({tag:'castleCage',patch:surface});
+  const metal=solid({tag:'castleCage',detail:.31,patch:surface});
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
   depth.onBeforeCompile=s=>{
     deform(s);
@@ -279,15 +314,16 @@ export function createCages(count, {LIGHTEN, still = false} = {}) {
     /** cage i. x, y, z: the middle of its floor, in metres. size: 1 = as in the game. turn: round the upright axis. tilt: [round x, round z], tipped round its own middle, 1.25 m up. power: its cold light, 1 = calm, up to 2.5 at a blow.
      *  shown: 0 to 1, how far it is there when it appears by itself. crack: seconds since a blow has cracked it, -1 = whole. open: seconds since they are free, -1 = locked; gone after 1.6 s. now: seconds, for what lives in it */
     set(i, {x = 0, y = 0, z = 0, size = 1, turn = 0, tilt = null, power = 1, shown = 1, crack = -1, open = -1, now = 0}) {
-      if(size<=0 || shown<=0 || open>=1.22) return hide(i);
+      if(size<=0 || shown<=0 || open>=1.45) return hide(i);
       const broken=ease(crack/.14), t=clamp(crack/.8);
       // The gate catches once, then strikes the vault and takes the walls up with it.
-      const tug=.067*ease(open/.044)-.04*ease((open-.044)/.043);
-      const gate=max(1-ease((shown-.655)/.3),tug+.973*ease((open-.106)/.206));
-      const lift=1-(1-clamp((open-.307)/.529))**3;
+      const tug=.074*ease((open-.028)/.029)-.044*ease((open-.057)/.023);
+      const gate=max(1-ease((shown-.655)/.3),tug+.97*ease((open-.08)/.235));
+      const lift=1-(1-clamp((open-.307)/1.143))**1.67;
       const drop=1-ease((shown/.646)**1.35)+.016*ease((shown-.646)/.069)*(1-ease((shown-.715)/.085));
       const recoil=.068*ease((open-.257)/.051)-.068*ease((open-.308)/.085);
-      const s=size*ease(shown/.34)*ease((1.22-open)/.55);
+      // Only scale while the lowest masonry is clear of the tallest instrument.
+      const s=size*ease(shown/.275)*ease((1.45-open)/.79);
       if(s<=0) return hide(i);
       active[i]=1;
       rot.setFromEuler(angles.set(tilt?tilt[0]:0,turn,tilt?tilt[1]:0,'YXZ'));
@@ -296,11 +332,11 @@ export function createCages(count, {LIGHTEN, still = false} = {}) {
       matrix.compose(pos,rot,scale.setScalar(s)).toArray(transforms,i*16);
       const j=i*8, breath=still?1:1+.105*sin(now*1.55);
       params[j]=broken; params[j+1]=gate;
-      params[j+2]=(lift*2.39+drop*3.6+recoil)*size/s;
+      params[j+2]=(lift*7.61+drop*3.6+recoil)*size/s;
       params[j+3]=ease((shown-.265)/.345)*(1-ease((open-.25)/.21));
       params[j+4]=power*breath*(1+.69*gate*(1-lift))*(1-.52*broken+broken*(1-t)*(still?1:1+.78*sin(47*crack)));
-      params[j+5]=broken*(.45+2.35*(1-t)**3);
-      params[j+6]=t; params[j+7]=ease((open-.76)/.32)*.37/max(.15,s/size);
+      params[j+5]=broken*(.14+1.48*(1-t)**3);
+      params[j+6]=t; params[j+7]=ease((open-.98)/.33)*.58/max(.15,s/size);
     },
     /** after the last set() of a picture */
     done() {
