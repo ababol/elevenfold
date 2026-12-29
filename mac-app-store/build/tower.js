@@ -1,6 +1,7 @@
 // Only in test versions: one journey through the whole tower in the packed program, from the title on the ground floor to the party after the last boss.
 //   LOOK=1 TOWER=1 WINDOWED=1 ElevenFold        on every floor: title or arrival, SECS seconds of play, the boss beaten (the rules' own scene "ending"), the musician freed, the way out taken, "Next floor" pressed. Pictures and tower.json in the app's data folder.
 //   HIDDEN=1 no window, no sound, and the game sees no controller, so it can't take key presses or shake one
+//   PRINT=1 also prints each picture (PICTURE name base64), as macOS lets no other program look into a sandboxed app's folder; a data folder named look-run is deleted at the end
 //   OPENING=1 lets the opening play to its end   SECS=8   FROM=03 begins on that floor
 const {app} = require('electron'), fs = require('fs'), path = require('path'), LEVELS = require('./levels.json');
 const LIB = `var S = (sec, ...keys) => { for (const k of [...held]) if (!keys.includes(k)) held.delete(k); for (const k of keys) if (!held.has(k)) { press(k); held.add(k); } for (let i = 0; i < sec / STEP && state === 'play'; i++) { p.hp = K.maxHp; mobs = []; step(STEP); } };
@@ -13,7 +14,7 @@ module.exports = async win => {
   c.session.webRequest.onCompleted({urls: ['game://*/*']}, d => { if (d.statusCode >= 400) errs.push(d.statusCode + ' ' + d.url); });
   if (process.env.HIDDEN) { c.setAudioMuted(true); c.debugger.attach(); await c.debugger.sendCommand('Page.enable'); await c.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {source: 'navigator.getGamepads = () => [];'}); await c.loadURL(c.getURL() || `game://elevenfold/${LEVELS[0].id}/index.html`).catch(() => {}); }
   const until = async (what, secs, name) => { for (let t = 0; t < secs * 2; t++) { if (await run(`!!(${what})`).catch(() => 0)) return t / 2; await wait(0.5); } throw Error(`${name || what}: not after ${secs} s; ${await run('JSON.stringify({state, menu: window.menu?.mode, url: location.href})').catch(String)}`); };
-  const shot = async n => fs.writeFileSync(path.join(out, n + '.jpg'), (await c.capturePage()).toJPEG(85)), key = k => { c.sendInputEvent({type: 'keyDown', keyCode: k}); c.sendInputEvent({type: 'keyUp', keyCode: k}); };
+  const shot = async n => { const j = (await c.capturePage()).toJPEG(85); fs.writeFileSync(path.join(out, n + '.jpg'), j); if (process.env.PRINT) console.log('PICTURE', n, j.toString('base64')); }, key = k => { c.sendInputEvent({type: 'keyDown', keyCode: k}); c.sendInputEvent({type: 'keyUp', keyCode: k}); };
   let i = Math.max(0, LEVELS.findIndex(l => l.id === process.env.FROM)); if (process.env.FROM) await c.loadURL(`game://elevenfold/${LEVELS[i].id}/index.html`).catch(() => {});
   try { for (; i < LEVELS.length; i++) {
     const l = LEVELS[i], r = res.floors[l.id] = {floor: l.floor, name: l.name}, t0 = Date.now(); errs = [];
@@ -33,5 +34,5 @@ module.exports = async win => {
     else { await wait(4); await shot('t-end-paradise'); r.reached = await run('desktop.levels.map(l => l.floor + " " + l.name)'); }
     r.errors = [...new Set(errs)].slice(0, 8); r.took = (Date.now() - t0) / 1000; console.log('FLOOR', JSON.stringify(r));
   } res.whole = true; } catch (e) { res.stopped = String(e.message || e); res.errors = [...new Set(errs)].slice(0, 10); console.log('STOPPED', res.stopped, JSON.stringify(res.errors)); await shot('t-stopped').catch(() => {}); }
-  fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(res, null, 1)); console.log(res.whole ? 'WHOLE TOWER' : 'NOT WHOLE'); app.quit();
+  fs.writeFileSync(path.join(out, 'tower.json'), JSON.stringify(res, null, 1)); console.log(res.whole ? 'WHOLE TOWER' : 'NOT WHOLE'); const own = app.getPath('userData'); if (path.basename(own) === 'look-run') app.on('quit', () => { try { fs.rmSync(own, {recursive: true, force: true}); console.log('CLEANED'); } catch (e) { console.log('NOT CLEANED', e.message); } }); app.quit();
 };
