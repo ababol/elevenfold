@@ -131,7 +131,7 @@ ${ramp('left', [[0, '#fda786'], [.02, '#feaf84'], [.062, '#feb090'], [.122, '#fd
 ${ramp('middle', [[0, '#f9b4a8'], [.02, '#f4b0ae'], [.062, '#d0a8c8'], [.122, '#a08ec9'], [.18, '#8c80c3'], [.233, '#7a72b8'], [.6, '#4d4c98']])}
 ${ramp('right', [[0, '#cfa0b8'], [.02, '#c29dbb'], [.062, '#9f91ca'], [.122, '#7677c2'], [.18, '#6567b7'], [.233, '#5e60b2'], [.6, '#3f4290']])}
 `;
-/** createCloudSea(T, scene): .update(camera, seconds) in every picture of the opening while the camera is up there; .off() afterwards. .amount: how much of it shows, 0 to 1 */
+/** createCloudSea(T, scene): await .prepare(renderer, camera) while the game loads; .update(camera, seconds) in every picture of the opening while the camera is up there; .off() afterwards. .amount: how much of it shows, 0 to 1 */
 export function createCloudSea(T, scene) {
   const u = {...uniformsFor(T), shows: {value: 0}, eye: {value: new T.Vector3()}, inverse: {value: new T.Matrix4()}, clock: {value: 0}}, root = new T.Group(); root.visible = false; setHour(u, 1);
   // The sky, drawn before everything that stands in it
@@ -179,11 +179,17 @@ put(306, FLOOR - 9, -452, 330, 10, 1); put(214, FLOOR - 7, -620, 420, 9, 1); put
   heap(318, -372, 130, 6, 11); heap(246, -402, 120, 7, 12); heap(372, -470, 150, 8, 17); heap(262, -520, 170, 4, 19); heap(330, -560, 180, 6, 18); heap(210, -470, 140, 3, 17);
   for (let i = 0; i < 16; i++) heap(-560 + i * 100 + rand() * 40, -1400 - rand() * 330, 300 + rand() * 90, 3 + i % 3, 44 + rand() * 20); // the last rows, up to the horizon
   const heaps = createLayers(T, list, u, {near: [14, 46], far: [420, 1300], thick: .7, tones: EVENING});
-  root.add(sky, floor, heaps); scene.add(root); loadClouds(T).then(t => { u.clouds.value = t; it.ready = !!t; });
+  root.add(sky, floor, heaps); scene.add(root); const coming = loadClouds(T).then(t => { u.clouds.value = t; it.ready = !!t; });
   const it = {root, ready: false, amount: 0,
     update(camera, seconds) {
       const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR - 3) / 13)); it.amount = shared.airborne = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; root.visible = it.amount > 0; if (!root.visible) return;
       camera.updateMatrixWorld(); u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.inverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.clock.value = seconds; heaps.sort(camera);
+    },
+    /** behind the loading bar: the picture goes to the graphics card and every program is drawn once, or the film stands still when the camera comes up */
+    async prepare(renderer, camera) {
+      await coming; if (!it.ready) return; renderer.initTexture(u.clouds.value);
+      const small = new T.WebGLRenderTarget(4, 4, {type: T.HalfFloatType}), draw = work => { const to = renderer.getRenderTarget(), seen = root.visible; renderer.setRenderTarget(small); root.visible = true; try { return work(); } finally { root.visible = seen; renderer.setRenderTarget(to); } };
+      await draw(() => renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(root, camera) : renderer.compile(root, camera)); draw(() => renderer.render(root, camera)); small.dispose();
     },
     off() { root.visible = false; it.amount = shared.airborne = 0; },
   };
