@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>ElevenFold</title>
+<meta charset="utf-8">
+<script>
+// The models travel packed: X.glb is a module X.glb.js that holds its bytes.
+{const real=fetch.bind(window);window.fetch=async(a,b)=>{const u=new URL(typeof a==='string'?a:a.url||String(a),document.baseURI);if(!/\.glb$/.test(u.pathname))return real(a,b);const m=await import(u.href+'.js'),t=atob(m.default),n=new Uint8Array(t.length);for(let i=0;i<t.length;i++)n[i]=t.charCodeAt(i);const c=await new Response(new Blob([n]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return new Response(c,{status:200,headers:{'content-type':'model/gltf-binary','content-length':String(c.byteLength)}})}}
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Scroll through a real game of ElevenFold: board the airship, build a town, hold it through the night and wake the giant. Take over at any moment.">
+<link rel="icon" type="image/png" sizes="32x32" href="home/icon-32.png">
+<link rel="apple-touch-icon" href="home/icon-180.png">
+<link rel="canonical" href="https://elevenfoldgame.com/">
+<meta name="theme-color" content="#1b1a4a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ElevenFold">
+<meta property="og:title" content="ElevenFold: they locked up the music">
+<meta property="og:description" content="Scroll through a real game: board the airship, build a town, hold it through the night and wake the giant. Take over at any moment.">
+<meta property="og:url" content="https://elevenfoldgame.com/">
+<meta property="og:image" content="https://elevenfoldgame.com/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ElevenFold: Sella leaps with her bow over a town at night, an airship and the castle before the moon">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="page.css">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="kit/brand/figtree-latin-700-normal.woff2">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage" aria-hidden="true">
+  <picture id="still"><source media="(max-aspect-ratio:3/4)" srcset="first/tall.webp"><img src="first/wide.webp" alt=""></picture>
+  <div id="game"><canvas id="c"></canvas><canvas id="hud"></canvas></div>
+  <canvas id="veil"></canvas>
+</div>
+<main id="way">
+  <section id="top">
+    <h1><img src="kit/brand/elevenfold-stacked.svg" alt="ElevenFold" width="520" height="300"></h1>
+    <p class="line">They locked up the music.</p>
+    <div class="get" data-place="top"></div>
+  </section>
+  <div id="words"></div>
+  <section id="end">
+    <img class="name" src="kit/brand/elevenfold-stacked.svg" alt="ElevenFold" width="520" height="300">
+    <h2>Get the band back together.</h2>
+    <div class="get" data-place="end"></div>
+    <p class="free">Free from start to end. No advertising and nothing to buy.</p>
+  </section>
+  <section id="after">
+    <img class="name" src="kit/brand/elevenfold-stacked.svg" alt="ElevenFold" width="520" height="300">
+    <h2>Anselm is free.</h2>
+    <p class="line">Get the band back together.</p>
+    <div class="get" data-place="after"></div>
+    <p class="free">The others are still locked up, one on each floor above. The way on is in the game.</p>
+  </section>
+</main>
+<script>
+// The first seconds: the page has its length and the still picture of the port moves with the scroll, before anything else is here. The live picture starts from the same window (opening.js, S.draw). 32.72: all screens of the page (page.js)
+{const r=document.documentElement,img=document.querySelector('#still img'),way=document.querySelector('#way'),soft=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};way.style.height=innerHeight*32.72+'px';
+// no 3D here, or the page's script did not come: two screens, the still picture and the words and buttons of the end
+addEventListener('error',e=>{if(r.classList.contains('live')||!(/WebGL/.test(e.message)||e.target.type==='module'))return;r.classList.add('failed');way.style.height=innerHeight*2+'px'},true);
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches){let at=0,last=0;img.style.transformOrigin='0 100%';const move=now=>{if(r.classList.contains('live')&&(last-=1e3)<-6e4)return;const dt=Math.min(.1,(now-last)/1e3||0),s=scrollY/innerHeight,a=innerWidth/innerHeight,mix=(p,q,k)=>p+(q-p)*k;if(!r.classList.contains('live')){last=now;at+=(s-at)*(1-Math.exp(-dt*10))}
+const g=soft(.05,.52,Math.min(at,.35)/2.2),tall=a<1,h0=tall?.8:Math.min(.62,1.36/a),h=mix(h0,tall?.66:.56,g),c0=tall?.03:Math.max(-.8+h0*a/2,Math.min(0,.36-h0*a/2)),c=mix(c0,tall?.16:.06,g),l0=tall?-.27:-.255,l=mix(l0,tall?-.02:.06,g),on=1-Math.exp(-at/3.2),z=h0/h*(1+.045*at/(1+at*.1)+.3*on),w=h*a,x=Math.max(1-z,Math.min(0,((c0-h0*a/2)-(c-w/2))/w*(1+on)-.12*on)),y=Math.max(1-z,Math.min(0,(l0-l)/h-.2*on));
+img.style.transform='translate('+(x*100).toFixed(3)+'%,'+(-y*100).toFixed(3)+'%) scale('+z.toFixed(4)+')';requestAnimationFrame(move)};requestAnimationFrame(move)}}
+</script>
+<button id="player" type="button" hidden><span></span></button>
+<button id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9z"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/></svg><span>Sound</span></button>
+<div id="take" hidden><button type="button" id="takeit"><b>Take over</b><small>It is the real game</small></button><div class="keys" aria-hidden="true"></div></div>
+<div id="hands" hidden>
+  <button type="button" id="give">Back to the page</button>
+</div>
+<p id="tell" role="status"></p>
+<script type="module" src="page.js"></script>
+</body>
+</html>

@@ -1,6 +1,0 @@
-# Z5 (Astra): "A town on the clouds"
-"Clouds that rise under your feet": arrows make clouds solid. The ship flies up; at three places it anchors beside the castle and Sella jumps down on a cloud bank, close, side view, exactly the game's own picture: run left/right by pointer, shoot, drop coins. Walls, towers, houses grow on the cloud, people move in, a lantern street between ship and castle. Scroll goes on being the camera and time of day over that place: day (build), evening (bell, gate shuts), night (hold the cloud town between two rifts in the mist), morning (ship takes the town in tow: the cloud with all its houses comes with you, up to the next, higher).
-- So the visitor drags an ever bigger cloud town behind the ship to the top. That picture (a zeppelin towing a lit town on a cloud past the moon) is the poster of the page.
-- Sound: a cloud next to the pier snores (Sleeping Hills); a pair of feet/an accordion sticks out: Old Ivo asleep in the cloud with his drums. Click the cloud: poof, he falls out onto the drums, that's the first beat.
-- Words: clouds themselves form the letters, slowly, soft, then lightning lights them from inside when sung.
-- Ending: the town unloads at the top pier; the three buttons are shop signs of its street.

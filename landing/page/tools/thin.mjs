@@ -1,0 +1,7 @@
+// node thin.mjs OUTFOLDER PHONE.json.thin.json [...] : the thinned triangles that tools/play.js heard on the phone page, for view/thin.js. Needs the npm part meshoptimizer (as tools/all.mjs), or MESHOPT=its index.js
+import fs from 'fs'; import zlib from 'zlib';
+const {MeshoptEncoder: E} = await import(process.env.MESHOPT || 'meshoptimizer'); await E.ready; const [,, out, ...files] = process.argv, all = new Map;
+for (const f of files) for (const [k, size, list] of JSON.parse(fs.readFileSync(f))) all.set(k, size ? [size, list] : null);
+fs.mkdirSync(out, {recursive: true}); for (const [name, mine] of [['people', k => /\/p[^/]*$/.test(k)], ['models', k => !/\/p[^/]*$/.test(k)]]) { const table = [], data = []; let triangles = 0;
+  for (const [k, q] of all) if (mine(k)) { if (!q) { table.push([k, 0]); continue; } const a = q[0] === 4 ? Uint32Array.from(q[1]) : Uint16Array.from(q[1]), b = Buffer.from(E.encodeIndexSequence(new Uint8Array(a.buffer), a.length, q[0])); table.push([k, a.length, q[0], b.length]); data.push(b); triangles += a.length / 3; }
+  const body = '// Written by tools/thin.mjs. Do not change by hand\nexport const table=' + JSON.stringify(table) + ',data="' + zlib.gzipSync(Buffer.concat(data), {level: 9}).toString('base64') + '";\n'; fs.writeFileSync(out + '/thin-' + name + '.js', body); console.log(name, table.length, 'lists,', Math.round(triangles), 'triangles,', Math.round(body.length / 1000), 'KB, packed', Math.round(zlib.gzipSync(body).length / 1000), 'KB'); }
