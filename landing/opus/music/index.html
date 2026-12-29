@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>ElevenFold: they locked up the music</title>
+<meta name="claude:search" content="The landing page of ElevenFold, a free archery and town defence game, as a silent black and white engraving. Shoot the orange locks to free eleven musicians: colour runs over the page and each instrument joins the song, up to a concert with the download buttons.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ElevenFold is a free archery and town defence game for Windows and Mac. A castle in the sky has locked up its band. Climb eleven floors and get them back together.">
+<meta name="theme-color" content="#dfdfdb">
+<link rel="preload" href="img/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/castle.webp" as="image">
+<link rel="stylesheet" href="css/page.css">
+<script type="importmap">{"imports":{"three":"./kit/live/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <main id="floors">
+    <section class="storey hero" data-j="0" aria-label="ElevenFold">
+      <img class="still" src="img/castle.webp" alt="" width="1341" height="1540">
+      <h1 aria-label="They locked up the music.">
+        <span class="w1" aria-hidden="true"><svg viewBox="0 -2 296 104"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0H66V6Q66 16 56 16H42.500V100H23.500V16H10Q0 16 0 6Z"/></g><g transform="translate(77 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 19 0V42H51V20Q51 0 70 0V100H51V58H19V100Z"/></g><g transform="translate(158 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g><g transform="translate(226 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0H9Q18 0 22 9L35 40L48 9Q52 0 61 0H70L44.500 60V100H25.500V60Z"/></g></svg></span><span class="w2" aria-hidden="true"><svg viewBox="0 -2 496 104"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 19 0V84H55V90Q55 100 45 100Z"/></g><g transform="translate(66 0)" id=lock><path fill="#e07f3a" d="M16.5 50a35 35 0 1 0 70 0a35 35 0 1 0 -70 0Z"/><path fill="#f7ad4e" d="M26 53.4a25.5 25.5 0 1 0 51 0a25.5 25.5 0 1 0 -51 0Z"/><path fill="#ffdf98" d="M35.5 56.8a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z"/><path fill="currentColor" fill-rule="evenodd" d="M0 50a51.5 51.5 0 1 0 103 0a51.5 51.5 0 1 0 -103 0ZM17.1 50a34.4 34.4 0 1 0 68.8 0a34.4 34.4 0 1 0 -68.8 0Z"/><path fill="#14171b" d="M46.1 52a5.4 5.4 0 1 1 8.6 4.3L56.6 67H46.400L48.300 56.300A5.400 5.400 0 0 1 46.100 52Z"/></g><g transform="translate(180 0)"><path fill="none" stroke="currentColor" stroke-width="18" stroke-linejoin="round" d="M77 17A42 42 0 1 0 77 83"/></g><g transform="translate(271 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 19 0V41L42 8Q48 0 58 0H68L37 44L70 100H48L25 59L19 67V100Z"/></g><g transform="translate(352 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g><g transform="translate(420 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 20 0H28A48 50 0 0 1 28 100ZM19 84H28A29 34 0 0 0 28 16H19Z"/></g></svg></span><span class="w3" aria-hidden="true"><svg viewBox="0 -2 416 104"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0Q19 0 19 20V66A16 17 0 0 0 51 66V20Q51 0 70 0V66A35 35 0 0 1 0 66Z"/></g><g transform="translate(81 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 20 0H34A31 31 0 0 1 34 62H19V100ZM19 16V46H33A15 15 0 0 0 33 16Z"/></g><g transform="translate(156 0)"></g><g transform="translate(201 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0H66V6Q66 16 56 16H42.500V100H23.500V16H10Q0 16 0 6Z"/></g><g transform="translate(278 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 19 0V42H51V20Q51 0 70 0V100H51V58H19V100Z"/></g><g transform="translate(359 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V32C0 11 11 0 32 0H56V6Q56 16 46 16H33Q19 16 19 32V42H50V48Q50 58 40 58H19V84H57V90Q57 100 47 100Z"/></g></svg></span><span class="w4" aria-hidden="true"><svg viewBox="0 -2 361 104"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V21Q0 0 18 0L44 52L70 0Q88 0 88 21V100H69V42L51 78H37L19 42V100Z"/></g><g transform="translate(99 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 0Q19 0 19 20V66A16 17 0 0 0 51 66V20Q51 0 70 0V66A35 35 0 0 1 0 66Z"/></g><g transform="translate(180 0)"><path fill="currentColor" fill-rule="evenodd" d="M56 0V6Q56 16 46 16H31A13 13 0 0 0 31 42H33A29 29 0 0 1 33 100H3V94Q3 84 13 84H32A13 13 0 0 0 32 58H30A29 29 0 0 1 30 0Z"/></g><g transform="translate(251 0)"><path fill="currentColor" fill-rule="evenodd" d="M0 100V20Q0 0 19 0V100Z"/></g><g transform="translate(281 0)"><path fill="none" stroke="currentColor" stroke-width="18" stroke-linejoin="round" d="M77 17A42 42 0 1 0 77 83"/></g></svg></span>
+      </h1>
+      <p class="hint" id="hint"><span><b class="tap">Click</b> the orange&nbsp;O.<br>It turns the sound&nbsp;on.</span></p>
+      <div class="first">
+        <p class="what">ElevenFold is a free game for Windows and Mac about a castle in the sky, a stolen band and a handful of arrows. Scroll to climb.</p>
+        <div class="buys small" data-buys></div>
+      </div>
+    </section>
+  </main>
+  <header>
+    <a class="logo" href="#top" aria-label="ElevenFold, back to the start"><img src="kit/brand/elevenfold-one-line.svg" alt="ElevenFold" width="188" height="28"></a>
+    <p class="nudge" id="nudge" aria-live="polite"></p>
+    <a class="down" href="#download">Download</a>
+    <button id="sound" type="button" aria-pressed="false"><canvas width="84" height="48" aria-hidden="true"></canvas><span>Sound off</span></button>
+  </header>
+  <nav id="sheet" aria-label="The band: free musicians can be muted, locked ones take you to their floor"><p id="count" aria-live="polite"></p><div id="minis"></div><p id="tip"></p></nav>
+</div>
+<div id="track"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
