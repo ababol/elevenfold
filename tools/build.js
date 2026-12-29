@@ -45,6 +45,12 @@ function band(to, wanted) {
   }
   fs.writeFileSync(path.join(to, 'people/band.glb'), Buffer.concat(models)); fs.writeFileSync(path.join(to, 'view/mates.js'), `// Made by tools/build.js from levels/*/view/mate.js. AT: where each model lies in people/band.glb, [from, how long]\nexport const AT = ${JSON.stringify(at)};\nexport const MATES = {\n${code.join(',\n')}\n};\n`);
 }
+// "guest": "12" in level.json: the dragon of that level flies through this one's opening shot. How it is loaded, bent and moved goes along in view/mates.js, because a page is short of files. Its model: levels/01/opening/dragon.glb (tools/pack-dragon.js)
+function guest(to, from) {
+  const text = f => fs.readFileSync(path.join(root, 'levels', from, 'view', f), 'utf8').replace(/^import .*\n/gm, '').replace(/^export (?=async function|function|const|let)/gm, ''), at = path.join(to, 'view/mates.js');
+  const bare = fs.readFileSync(at, 'utf8'); for (const f of ['glb.js', 'art.js', 'dragon-tells.js', 'dragon.js']) if (/^(import|export)\b/m.test(text(f))) throw Error(`levels/${from}/view/${f}: the opening of level 1 can't take it along`);
+  fs.writeFileSync(at, `import * as T from 'three';\nimport {GLTFLoader} from '../vendor/GLTFLoader.js';\nimport {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';\nimport {M, lighten, figure} from './models.js';\nimport {KINDS} from './mat.js';\nimport {ownLamp} from './own-lamps.js';\nimport {flat} from './flat.js';\nimport {X, Y, S} from './kit.js';\n${bare}// The dragon of level ${from}, made from its view/glb.js, art.js, dragon-tells.js and dragon.js\nexport const DRAGON = (() => {\nconst loadGlb = (() => {\n${text('glb.js')}\nreturn loadGlb;\n})();\nconst makeWake = () => ({spine() {}, fold() {}, leg() {}, details() {}}); // it doesn't sleep here\nconst FILES = (() => {\n${text('art.js')}\nreturn FILES;\n})();\nconst {createTells, createSpine} = (() => {\n${text('dragon-tells.js')}\nreturn {createTells, createSpine};\n})();\n${text('dragon.js')}\nreturn {loadGlb, dragon, poseDragon, dusk};\n})();\n`);
+}
 // The scripts of the rules share their names. A level that declares a function of the core once more replaces it everywhere, without a word: on 28 December 2026 the new boss of level 9 had its own strike(), and no monster there could hurt anybody any more. Only the boss (rules/boss.js) is meant to be replaced; whoever means to wrap one writes `const was = name; name = ...`.
 const SHARED = new Map(coreFiles.filter(f => /^rules\/[\w-]+\.js$/.test(f) && f !== 'rules/boss.js').flatMap(f => [...fs.readFileSync(path.join(core, f), 'utf8').matchAll(/^(?:async )?function\*? (\w+)/gm)].map(m => [m[1], path.basename(f)])));
 function build(n) {
@@ -64,7 +70,7 @@ function build(n) {
   fs.writeFileSync(path.join(to, 'index.html'), page);
   const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
   fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE, band: ALL || place > 1, ...last ? {version: VERSION, made: MADE} : {}})};\n`);
-  if (ALL || place > 1) band(to, m => ALL || met.has(m));
+  if (ALL || place > 1) band(to, m => ALL || met.has(m)); if (info.guest) guest(to, info.guest);
   if (ONLINE) { const service = path.join(root, 'online'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
   let all = files(to).length; if (all > MOST) all -= join(to, page, text); if (all > MOST) all -= licences(to); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }

@@ -2,13 +2,13 @@
 //   const nerys = createNerys({halo, flame, scene, still});   nerys.view(at): the place of the camera   nerys.draw(): once a picture   nerys.hud(pen, tools): true while nothing else may stand on the screen
 import {X, Y, lerp} from './kit.js';
 import {look} from './mate.js';
-const FILE = 'voice/nerys.mp3', LOUD = 0.8; // her voice: ElevenLabs v4, picked by Arnaud on 28 December 2026
+const FILE = 'voice/nerys.mp3', LOUD = 0.8; // her voice: ElevenLabs v4, picked by Arnaud on 28 December 2026; words of 29 December, one take
 // from, to: seconds of the voice. said: how long the words take, their letters come with them.
-const LINES = [[0, 1.95, 1.5, 'There were twelve of us.'], [2, 3.9, 0.95, 'I was the voice.'], [4, 7.6, 3, 'When the Keepers came, I was afraid.'], [7.65, 9.7, 0.95, 'I opened the door.'], [10, 12.35, 1.8, 'They locked up all the others.'], [12.4, 14.9, 2.4, 'Me, they put inside the dragon,'], [14.92, 16.8, 0.85, 'to guard the top.'], [17.05, 19.5, 1.6, 'That song you heard in the fight…'], [19.52, 21.3, 0.85, 'That was me.'], [21.65, 23.4, 1.2, 'The stairs are open.'], [23.42, 26.2, 1.6, 'You don’t have to forgive me.']];
+const LINES = [[0, 2.24, 1.37, 'There were twelve of us.'], [2.27, 3.99, 1.0, 'I was the voice.'], [4.02, 6.73, 1.9, 'I wanted people to hear only me.'], [6.76, 8.44, 1.46, 'The dragon promised me that,'], [8.47, 10.24, 0.9, 'if I woke it up.'], [10.27, 12.23, 0.8, 'So I did.'], [12.26, 14.09, 1.46, 'It locked up all the others,'], [14.12, 15.37, 1.0, 'and kept me inside,'], [15.4, 17.5, 1.12, 'to sing for it alone.'], [17.53, 19.93, 1.44, 'That song you heard in the fight…'], [19.96, 21.67, 0.66, 'That was me.'], [21.7, 23.41, 1.02, 'The stairs are open.'], [23.44, 25.88, 1.18, 'You don’t have to forgive me.']];
 // How far her mouth is open, 24 times a second, 0 to 9: the loudness of the file. So she speaks with the sound turned off as well.
-const MOUTH = '00114654651076459652232134323554321011110111111100147743455132112333113333211010000000000000000000002658761045491473598346499999411110000000000112232267223221553211330001111111110000000113599996226997270059864211000000000000000000000000000000038888961235760329955742546874145324442110101000001000029999997110000000000048204994465556751281247775045331000000003230586610310523321002100000000000000000000000000000004664179994321122222344484114332234421113211111111111111111333212269711121111111000000000000000000000000000034699919999695999994125753111100000011001101222018987312458421731225045511145310000';
+const MOUTH = '00134211102411124421112111211122221000000010000000000024542223302200122211122211000000000000000001662596347101444015403431226451035456566544444321000000000000000001832699829980233199895421554225431121110001311344145202222321001100000000000000000013441335420344320211000000000000000000000000000004917999611599100099779549699814642243210000000561336104297208885442423211010364555979411544222644554322100000000000000000000000274166799999899359973886511155542022100000000000000000000134111542544442100000000000000000000000000014574299976675774102432100000000000000000137305975342541042114024311233210000';
 // The camera while she speaks. from: second of the voice; right, up: metres from her knees; far: metres away, and by how many it comes closer.
-const SHOTS = [[0, 1, 1.23, 6.2, 0.5], [3.8, 0.05, 0.88, 3.1, 0.35], [9.7, 0.8, 1.58, 7.2, 0.4], [12.4, 0.1, 0.93, 2.6, 0.25], [16.8, 0.05, 0.9, 3.2, 0.5], [21.4, 3.2, 2.48, 11.5, 0.8], [27, 0, 0, 0, 0]];
+const SHOTS = [[0, 1, 1.23, 6.2, 0.5], [4, 0.05, 0.88, 3.4, 0.8], [12.24, 0.8, 1.58, 7.2, 0.4], [14.1, 0.1, 0.93, 2.6, 0.25], [17.5, 0.05, 0.9, 3.2, 0.5], [21.7, 3.2, 2.48, 11.5, 0.8], [26.7, 0, 0, 0, 0]];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = v => { v = clamp(v); return v * v * (3 - 2 * v); };
 
 export function createNerys({halo, flame, scene, still}) {
@@ -20,7 +20,7 @@ export function createNerys({halo, flame, scene, still}) {
   function shot() {
     const x = X(mate.x), y = Y(standAt(mate.x)), t = mate.age;
     if (mate.tale === undefined) return {k: soft((t - 1.6) / 2.4), cx: x - 0.3 * (1 - soft((t - 5) / 1)) + 0.7 * soft((t - 5) / 1), cy: y + 1.75 - 0.4 * soft((t - 5) / 1), high: 0.5, dist: lerp(15, 9, soft((t - 3) / 3))};
-    const i = SHOTS.findIndex(s => s[0] > mate.tale) - 1, [from, right, up, far, near] = SHOTS[i < 0 ? SHOTS.length - 2 : i], q = clamp((mate.tale - from) / ((SHOTS[i + 1]?.[0] ?? 27) - from)); return {k: 1, cx: x + right, cy: y + up, high: 0.12, dist: far - near * (still ? 0.5 : q)};
+    const i = SHOTS.findIndex(s => s[0] > mate.tale) - 1, [from, right, up, far, near] = SHOTS[i < 0 ? SHOTS.length - 2 : i], q = clamp((mate.tale - from) / ((SHOTS[i + 1]?.[0] ?? 26.7) - from)); return {k: 1, cx: x + right, cy: y + up, high: 0.12, dist: far - near * (still ? 0.5 : q)};
   }
   function view(at, dt, snap) {
     const asked = here() && (mate.ask || mate.gift); if (here() && !mate.told) { last = shot(); film = last.k; return mix(at, last, film); }
@@ -50,7 +50,7 @@ export function createNerys({halo, flame, scene, still}) {
   }
 
   function draw() {
-    const t = here() ? mate.told ? NERYS.talks : mate.tale ?? 0 : 0; look.here = !here() || mate.age > 4.75; look.lift = here() ? 0.75 * soft((t - 8) / 3) + 0.25 * soft(t - 21) : 1; look.mouth = speaks() ? lerp(+MOUTH[Math.floor(t * 24)] || 0, +MOUTH[Math.floor(t * 24) + 1] || 0, t * 24 % 1) / 9 : 0;
+    const t = here() ? mate.told ? NERYS.talks : mate.tale ?? 0 : 0; look.here = !here() || mate.age > 4.75; look.lift = here() ? 0.75 * soft((t - 10.2) / 3) + 0.25 * soft(t - 21) : 1; look.mouth = speaks() ? lerp(+MOUTH[Math.floor(t * 24)] || 0, +MOUTH[Math.floor(t * 24) + 1] || 0, t * 24 % 1) / 9 : 0;
     const g = mate?.gift; fire.visible = glow.visible = !!g; if (g) { const k = soft(g.t / NERYS.flies), w = performance.now() / 1000; fire.position.set(lerp(X(g.x), X(mate.x) + 0.15, k), lerp(Y(g.y), Y(standAt(mate.x)) + 0.55, k) + Math.sin(k * Math.PI) * 1.3, lerp(0.4, (mate.z ?? 0) + 0.35, k)); fire.scale.setScalar(0.62); glow.position.copy(fire.position); glow.scale.setScalar(1.9 + 0.2 * Math.sin(w * 31)); glow.material.opacity = 0.8; }
     hear(); ask();
   }
