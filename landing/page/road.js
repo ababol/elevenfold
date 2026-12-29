@@ -33,6 +33,19 @@ export function createRoad({still = false} = {}) {
   };
   return R;
 }
+/** The story's own pace. Whoever scrolls at a normal speed notices nothing: the story stands where the page stands. After a fast swipe it comes along behind at a speed at which it can be watched, slowest where there is a line to read or the portal closes. The scroll itself is never touched. A leap (End key, scroll bar) stays a leap. Backwards there is no limit.
+ *  stops: [from, to, seconds it takes at least], in screens from the top */
+export function createStory({still = false} = {}) {
+  let last = null, leap = 0; const S = {place: 0, stops: [], end: Infinity,
+    set(s) { S.place = s; last = null; },
+    step(s, dt, free, gap = dt) { // gap: the true time since the last picture. free: nothing to hold back (a cloud over the picture, the road is still being laid)
+      const fast = last === null || !gap ? 0 : (s - last) / gap; if (last === null || fast > 30) leap = .35; else leap = Math.max(0, leap - dt); last = s;
+      const far = s - S.place; if (still || free || leap || far <= 0 || S.place >= S.end) { S.place = s; return s; }
+      let v = 3.2 * (1 + clamp((far - 2.5) / 6, 0, .45)); for (const [a, b, sec] of S.stops) v += (Math.min(v, (b - a) / sec) - v) * smooth(a - .4, a, S.place) * (1 - smooth(b - .1, b + .15, S.place));
+      return S.place += Math.min(far, v * dt);
+    }};
+  return S;
+}
 /** The small golden ring: what is still on its way, told only after a second */
 export function createRing() {
   const e = document.createElement('div'), len = 2 * Math.PI * 14; e.id = 'laying'; e.setAttribute('role', 'status'); e.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14"/><circle class="is" cx="18" cy="18" r="14"/></svg><span></span>'; document.body.append(e);

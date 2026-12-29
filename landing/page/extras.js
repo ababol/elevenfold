@@ -2,7 +2,7 @@
 import {createSong} from './song.js';
 const LIST = [['steam', 'Coming soon', 'on Steam', 'soon'], ['windows11', 'Coming soon', 'for Windows', ''], ['apple', 'Coming soon', 'Mac App Store', '']], SAYS = {steam: 'Not yet: the band is still tuning up. The page on Steam opens soon.', windows11: 'Not yet: Sella is still packing the arrows. The download comes here.', apple: 'Not yet: the airship has no landing place there so far. It is on its way.'};
 let timer; const tell = t => { const e = document.querySelector('#tell'); e.textContent = t; e.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => e.classList.remove('on'), 4200); };
-export function buttons() { for (const box of document.querySelectorAll('.get')) box.replaceChildren(...LIST.map(([id, a, b, c]) => { const e = document.createElement('button'); e.type = 'button'; e.className = c; e.innerHTML = `<img src="kit/brand/${id}.svg" alt=""><span><small>${a}</small>${b}</span>`; e.onclick = () => { tell(SAYS[id]); dispatchEvent(new CustomEvent('asked', {detail: id})); }; return e; })); }
+export function buttons() { for (const box of document.querySelectorAll('.get')) box.replaceChildren(...LIST.map(([id, a, b, c]) => { const e = document.createElement('button'); e.type = 'button'; e.className = c; e.innerHTML = `<img src="kit/brand/${id}.svg" alt=""><span><small>${a}</small>${box.dataset.place === 'after' ? b.replace(/^(on|for) /, '') : b}</span>`; e.onclick = () => { tell(SAYS[id]); dispatchEvent(new CustomEvent('asked', {detail: id})); }; return e; })); }
 buttons.tell = tell;
 // What the rules of the game would play, with the sounds of the kit: [file or files, loudness, least seconds between two]
 const pickOf = l => Array.isArray(l) ? l[Math.random() * l.length | 0] : l;

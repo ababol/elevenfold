@@ -1,13 +1,16 @@
 @font-face{font-family:Figtree;font-weight:400 900;font-display:swap;src:url(kit/brand/figtree-latin-700-normal.woff2) format('woff2')}
 :root{--cream:#ffedcc;--orange:#e07f3a;--gold:#f7ad4e;--light:#ffdf98;--night:#041439;--blue:#0a2453;--side:max(5vw,env(safe-area-inset-left),env(safe-area-inset-right))}
 *{box-sizing:border-box;margin:0}
-html{overflow-x:clip;background:#8cc4ea;-webkit-text-size-adjust:100%}
+html{overflow-x:clip;background:#8c3a72;color-scheme:only light;-webkit-text-size-adjust:100%}
 body{font:700 18px/1.35 Figtree,system-ui,sans-serif;color:var(--cream);overflow-x:hidden}
 button,a{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #hands,#take,#sound,#player,.get{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.playing{-webkit-user-select:none;user-select:none}
-#stage{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;overflow:hidden;background:#8cc4ea}
+#stage{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;overflow:hidden;background:#8c3a72}
 #stage>*,#stage canvas,#still img{position:absolute;inset:0;width:100%;height:100%;display:block}
-#still img{object-fit:cover}#still{transition:opacity .4s}
+/* The loading picture lies exactly where the live one begins (opening.js, S.draw at the top of the page), at every shape of the window: height .62 with the bottom at -.255 and the right edge at most at .36 (wide), height .8 around .03 (upright). Under it the same picture, tiny, until it is here (tools/stills.py) */
+#still{transition:opacity .4s;container-type:size;overflow:hidden}#still img{object-fit:cover;object-position:50% 100%;background:50% 100%/cover no-repeat}
+@media (min-aspect-ratio:1/1){#still img{object-position:right min(0px,max(100vw - 219.355vh,min(-32.258vh,50vw - 90.323vh))) bottom 0;object-position:right min(0px,max(100cqw - 219.355cqh,min(-32.258cqh,50cqw - 90.323cqh))) bottom 0;background-position:right min(0px,max(100vw - 219.355vh,min(-32.258vh,50vw - 90.323vh))) bottom 0;background-position:right min(0px,max(100cqw - 219.355cqh,min(-32.258cqh,50cqw - 90.323cqh))) bottom 0;background-image:url(data:image/webp;base64,UklGRuoAAABXRUJQVlA4IN4AAABwBQCdASooABIAPu1oqVAppaOiqqoBMB2JZgCsM3VwtB06FamZK+yRwi5IuqHYyAk0EeUcALp1yzshgN6rWjPv+NdpWx5H9pcIFK4OB6Kp4x9DUYwxGakI5t+N+YsCdVh8/jta8Z9UVrMP1S0M4yLB4poYO4NAeJYJ9uYrq/UUqpXw7oNhb7iHBG34mwyXPGahPwGtVxpaq+dleoQFsxdd6vrWvrWmyWAoWmMI32fn1LjQgcc1NPEQljFg/m3hLU5W1qsZhxPsP1aLDRUYSZt2BAXwTAKxgtE7+C8AAAA=)}}
+@media (max-aspect-ratio:999/1000){#still img{background-image:url(data:image/webp;base64,UklGRsgAAABXRUJQVlA4ILwAAAAwBQCdASoaABoAPu1sq1EppaOiqAqpMB2JagCdMuIfus1xkmj0UAu85acln+zcXjK4AADHnngUOZhHCZt6TY3uS+WFw2ehdZMVn6OVfxKbEMtMMPF2M8d8ZKC2jf1+i0+0SuiN8+fVl7vDfuiYRnZVdzT4TeaaezWLsi8ZW2PKSygM/gxAjm72JKWtGbMdfSa7lFKbOrhSdGOrGiMoMq/1lqCJhH9MexGiP/WWOSwl6UZWGqk+2Qf9hNAAAA==)}}@media (max-aspect-ratio:62/100){#still img{background-image:url(data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAACQBACdASoQABoAPu1iqU2ppaOiMAgBMB2JbACdMoCGeCYZmrW/i8CIKIUB8UAA/U928SO5MDnXcYYEURjzAFfxiNabys7Mo/BY6Ku10IfcOSJyzWCku2OGits9s5Adobpxnml9j5GWJ1EVqzF/Dg/LDLXCWXUMjspQ+uMdV91IunFPVyw/1PWsCaWvadkUrQYgAAAA)}}
 #game{visibility:hidden}.live #game{visibility:visible}.live #still{opacity:0}
 #veil{opacity:0;pointer-events:none}
 #way{position:relative;pointer-events:none}#way a,#way button{pointer-events:auto}
@@ -68,7 +71,7 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 @media (pointer:coarse){#give,#takeit,#sound,.get button{min-height:44px}.keys,.playing #take .keys{display:none}}
 @media (max-width:640px) and (max-aspect-ratio:1/1){
   #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
-  #top{align-items:center;text-align:center;padding-top:max(58px,env(safe-area-inset-top))}h1 img{width:min(70vw,300px)}
+  #top{align-items:center;text-align:center;padding-top:max(74px,calc(env(safe-area-inset-top) + 66px))}h1 img{width:min(68vw,300px)}
   .get{gap:9px;margin-top:14px;justify-content:center}#top .get{position:absolute;bottom:22px;left:12px;right:12px;flex-wrap:nowrap}#top .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#top .get small{font-size:11px}
   #words h2{top:max(64px,calc(env(safe-area-inset-top) + 50px));right:var(--side);width:fit-content}
   #end,#after{align-items:center;text-align:center;justify-content:flex-start;padding:max(22px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}#end:before,#after:before{background:linear-gradient(#04143988,#04143900 34%,#04143900 58%,#041439b0 80%,#041439e6)}.name{width:150px}#end h2,#after h2{font-size:36px;margin-top:10px}#end .name{width:clamp(112px,19vh,150px)}.free{order:3;margin:auto 0 0;font-size:15px;text-wrap:balance}#end .get,#after .get{order:4;margin-top:12px;align-self:stretch;flex-wrap:nowrap;max-width:none}#end .get button,#after .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#end .get small,#after .get small{font-size:11px}
@@ -96,9 +99,15 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 @media (max-width:640px) and (max-aspect-ratio:1/1){#after:before{background:linear-gradient(#04143988,#04143900 34%,#04143900 76%,#041439aa)}}
 #after .line{font-size:clamp(20px,2.1vw,34px);margin-top:.75em}#after .free{max-width:21em}@media (min-aspect-ratio:1/1){#after h2{max-width:none}#after .get{max-width:max(41vw,300px)}}
 .playing #tell{bottom:112px}[data-hands=touch].playing #tell{bottom:auto;top:124px}@media (max-height:520px) and (min-aspect-ratio:1/1){[data-hands=touch].playing #tell{top:66px}}
-@media (max-width:640px) and (max-aspect-ratio:1/1){#after .line{margin-top:.6em;font-size:19px}#after .free{display:none}#after .get{margin-top:auto}#take.big.again{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 100px)}#take.big.again small{display:none}#take.big.again #takeit{padding:10px 22px 12px}}
+@media (max-width:640px) and (max-aspect-ratio:1/1){#after .line{margin-top:.6em;font-size:19px}#after .free{display:none}#after .go{order:3;margin-top:auto}#after .get{margin-top:10px}}
 /* the way ahead is still loading (road.js): a small golden ring fills, after a second */
 #laying{position:fixed;left:50%;bottom:max(30px,env(safe-area-inset-bottom));transform:translate(-50%,8px);display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:16px;padding:7px 16px 7px 8px;border-radius:7px;background:#041439a8;opacity:0;visibility:hidden;transition:opacity .5s,transform .5s,visibility 0s .5s;pointer-events:none;z-index:5}
 #laying.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .5s,transform .5s}
 #laying svg{width:28px;height:28px;flex:none;fill:none;stroke:#ffdf9838;stroke-width:4;transform:rotate(-90deg)}#laying .is{stroke:var(--light);stroke-linecap:round}
 @media (max-width:640px) and (max-aspect-ratio:1/1){#laying{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 62px)}.atend #laying{bottom:27%}}@media (min-aspect-ratio:1/1){.atend #laying{left:74%}}
+
+#top .line:not(.drawn){opacity:0;animation:line9 .3s 2.5s forwards}@keyframes line9{to{opacity:1}} /* the drawn letters come at once, not after a moment in another font */
+/* after a win the page leads on to the whole game; once more is a small thing beside the sound button */
+.go{font-size:clamp(20px,1.7vw,28px);margin-top:26px;text-shadow:0 1px 3px #041439cc}#after .go+.get{margin-top:12px}
+#take.big.again{left:auto;right:max(18px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 56px);bottom:auto;transform:none}#take.big.again #takeit{animation:none;background:#041439b8;color:var(--cream);box-shadow:none;padding:9px 13px;min-height:0}#take.big.again b{font-size:15px}#take.big.again small{display:none}
+@media (max-width:640px) and (max-aspect-ratio:1/1){#take.big.again{right:auto;left:14px;top:max(16px,env(safe-area-inset-top))}#take.big.again #takeit{padding:11px}#take.big.again b{font-size:14px}}

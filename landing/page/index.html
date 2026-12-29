@@ -12,6 +12,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="home/icon-32.png">
 <link rel="apple-touch-icon" href="home/icon-180.png">
 <link rel="canonical" href="https://elevenfoldgame.com/">
+<!-- the page has its own colours, day and night: Safari 27.3 (Adaptive Dark Mode) and tools that turn pages dark leave it alone. page.css says it too -->
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 <meta name="theme-color" content="#1b1a4a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ElevenFold">
@@ -24,12 +27,13 @@
 <meta property="og:image:alt" content="ElevenFold: Sella leaps with her bow over a town at night, an airship and the castle before the moon">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="page.css">
+<link rel="preload" as="image" href="kit/brand/steam.svg"><link rel="preload" as="image" href="kit/brand/windows11.svg"><link rel="preload" as="image" href="kit/brand/apple.svg">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="kit/brand/figtree-latin-700-normal.woff2">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <div id="stage" aria-hidden="true">
-  <picture id="still"><source media="(max-aspect-ratio:3/4)" srcset="first/tall.webp"><img src="first/wide.webp" alt=""></picture>
+  <picture id="still"><source media="(max-aspect-ratio:62/100)" srcset="first/tall.webp?v=2"><source media="(max-aspect-ratio:999/1000)" srcset="first/square.webp?v=2"><img src="first/wide.webp?v=2" alt="" fetchpriority="high"></picture>
   <div id="game"><canvas id="c"></canvas><canvas id="hud"></canvas></div>
   <canvas id="veil"></canvas>
 </div>
@@ -50,6 +54,7 @@
     <img class="name" src="kit/brand/elevenfold-stacked.svg" alt="ElevenFold" width="520" height="300">
     <h2>Anselm is free.</h2>
     <p class="line">Get the band back together.</p>
+    <p class="go">Continue on:</p>
     <div class="get" data-place="after"></div>
     <p class="free">The others are still locked up, one on each floor above. The way on is in the game.</p>
   </section>

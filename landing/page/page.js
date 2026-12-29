@@ -10,7 +10,7 @@ import {letter} from './letters.js';
 import {createAfter} from './after.js';
 import {createPace} from './pace.js';
 import {startPrograms} from './view/programs.js';
-import {createRoad, createRing} from './road.js';
+import {createRoad, createRing, createStory} from './road.js';
 import {CASTLE, FAR, NIGHT, TOWN} from './view/parts.js';
 import {createTouch} from './touch.js';
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -38,7 +38,7 @@ function speak(t) { for (const l of lines) { const a = Math.min(smooth(l.from, l
 const end = $('#end'); let ended = -1, early = 0; const close = t => { const a = Math.max(smooth(0, 1, early), mode === 'tape' && !won ? smooth(roar + 1, roar + 1.7, t) : 0); if (a === ended) return; ended = a; end.style.opacity = a; end.style.transform = still || a === 1 ? '' : `scale(${1.06 - .06 * a})`; end.style.visibility = a > .01 ? 'visible' : 'hidden'; };
 const last2 = $('#after'); let told = -1; const speakAfter = () => { const a = mode === 'after' ? smooth(.72, 1, after.open) : 0; if (a === told) return; told = a; last2.style.opacity = a; last2.style.visibility = a > .01 ? 'visible' : 'hidden'; };
 /* ---------- the road ahead is still loading (road.js) ---------- */
-const WAIT = AIR - .42, JOIN = AIR * .935, LAND9 = AIR + .75, road = createRoad({still}), ring = createRing(), models = /\.glb$/; // WAIT: where the ship flies on until the castle's floor is there
+const WAIT = AIR - .42, JOIN = AIR * .935, LAND9 = AIR + .75, road = createRoad({still}), story = createStory({still}), ring = createRing(), models = /\.glb$/; // WAIT: where the ship flies on until the castle's floor is there
 let got = 0, warmed = 0, laid = 0, ripe = 0, light9 = 0; { const real = window.fetch; window.fetch = async (a, b) => { const r = await real(a, b); if (models.test(String(a?.url || a).split('?')[0])) got++; return r; }; } // what has come so far
 const SHARE = {town: CASTLE.length + TOWN.length, 7: NIGHT.length, 14.2: FAR.length}, laidPart = () => game ? Math.min(.97, (got - laid) / (SHARE[hold] || 1)) : Math.min(.97, .8 * Math.min(1, got / SHARE.town) + .035 * warmed);
 // The end of the page always has its words and buttons, also while the giant is still on his way
@@ -52,7 +52,7 @@ let hiding = false; const jumped = what => { if (!game || hiding || what === 'ba
 let hudIn = 1; // the game's signs come on softly after the arrival
 let flown = 0; // how far the flight is, 0 to 1. way: the same in screens, a little behind the page, through the arrival too
 let thick = 0, lags = false; // a run through the cloud: it opens in its own time, not in two pictures
-const misty = () => way < AIR ? smooth(AIR - .4, AIR - .05, way) : 1 - smooth(AIR + .05, AIR + .5, way), veiled = dt => cloud.draw(dt, thick = Math.max(misty(), road.trip || lags ? thick - dt / .6 : 0), way - AIR + .4, smooth(AIR - .15, AIR + .22, way), still);
+const misty = () => way < AIR ? smooth(AIR - .4, AIR - .05, way) : 1 - smooth(AIR + .05, AIR + .5, way), veiled = dt => cloud.draw(dt, thick = Math.max(misty(), road.trip || lags ? thick - dt / .6 : 0), way - AIR + .4, Math.max(opening?.bright || 0, smooth(AIR - .15, AIR + .22, way)), still);
 const sky = dt => { flown = clamp(way / AIR, 0, 1); flown += Math.max(0, .935 - flown) * (1 - Math.exp(-road.pull / 2.2)); opening?.draw(dt, flown, road); veiled(dt); }, land = dt => { film.w = film.s = 1; film.at(HAND); const w = way - AIR; arrival.draw(dt, w < DROP ? Math.max(0, w) / DROP * ROAD : ROAD + (1 - ROAD) * Math.min(1, (w - DROP) / (FLY - AIR - DROP))); veiled(dt); };
 function turnTo(next) { // the renderer is one, the port and the game take turns. Between them lies the cloud, or the veil after a jump
   if (mode === next) return; if (mode === 'opening') opening?.leave(); if (mode === 'arrive') arrival.leave(); const ours = mode !== 'opening'; mode = next;
@@ -74,7 +74,7 @@ function frame(now) {
   requestAnimationFrame(frame); if (document.hidden) { last = now; return; } let y = scrollY, s = spot(); const raw = y / H; if (y !== wasY || mode === 'play') { wasY = y; moved = now; }
   const calm = now - moved > 25000; if ((calm || tempo?.half) && now - last < 26) return; // nobody has scrolled for a while: 30 pictures a second are enough
   const gap = (now - last) / 1000, dt = clamp(gap || .016, 0, .1); last = now; if (tempo && !calm) { if (mode === 'opening') tempo.rest(); else tempo.follow(gap); }
-  if (mode !== 'play' && mode !== 'after') { if (road.cover < .98) ripe = 0; s = inFlight() ? road.step(raw, WAIT, dt, !!game, () => ripe > 2, raw) : road.step(s, game && !flyOn(s) ? hold : WAIT, dt, !!game, () => ripe > 2, raw); y = s * H; } // from here on: the place that is shown
+  if (mode !== 'play' && mode !== 'after') { if (road.cover < .98) ripe = 0; s = inFlight() ? road.step(raw, WAIT, dt, !!game, () => ripe > 2, raw) : road.step(s, game && !flyOn(s) ? hold : WAIT, dt, !!game, () => ripe > 2, raw); s = story.step(s, dt, !game || road.waits || !!road.trip || road.cover > 0 || road.live > .01 || inFlight() || won, gap); y = s * H; } // from here on: the place that is shown
   ring.show(road.waits && !inFlight() && !road.trip && mode !== 'play' && mode !== 'after', road.stay, laidPart(), dt); closing(dt);
   if (mode === 'play') { if (!dip && Math.abs(y - playAt) > (coarse ? 110 : 24) && !after.leaving?.through) giveBack(); if (y !== lastY) { lastY = y; quietY = 0; } else if ((quietY += dt) > .6) playAt = y; play(dt); } // a thumb that slips is not a wish to leave: only one clear swipe
   else if (mode === 'after') free(dt, s);
@@ -92,7 +92,7 @@ function frame(now) {
 // Waiting in the town: the picture strolls along it with the scroll, there and back, nearer and farther, never still while the finger moves
 let stays = null; const stroll = dt => { const a = road.turn; film.stroll = {w: road.live, x: 7.5 * Math.sin(a * 1.05), y: .045 * Math.sin(a * .77), near: -.13 + .13 * Math.cos(a * .9), round: .1 * Math.sin(a * .66)}; };
 // A long way to catch up goes through a cloud: over whatever is on the canvas
-const passing = dt => { const want = mode === 'opening' ? 0 : mode === 'arrive' ? 1 : 1 - Math.min(1, clock.light); light9 += (want - light9) * (1 - Math.exp(-dt * 3)); if (road.cover > 0) cloud.draw(dt, road.cover, road.go, light9, still); };
+const passing = dt => { const want = mode === 'opening' ? opening?.bright || 0 : mode === 'arrive' ? 1 : 1 - Math.min(1, clock.light); light9 += (want - light9) * (1 - Math.exp(-dt * 3)); if (road.cover > 0) cloud.draw(dt, road.cover, road.go, light9, still); };
 // Between the film's camera and the game's own: it glides, there and back
 const glide = (to, dt) => { film.w = clamp(film.w + Math.sign(to - film.w) * dt / (still ? .2 : 1.3), Math.min(film.w, to), Math.max(film.w, to)); };
 let home = null; // given back: Sella runs from where the visitor left her to her place in the film
@@ -103,7 +103,7 @@ function motes(dt) { const dust = film.pos > 90.4 && film.w > 0 && game && (mode
 // His eye follows the pointer
 addEventListener('pointermove', e => { const bull = mode === 'tape' && film.pos > 95 && game?.V.debug.golem; if (!bull) return; const v = bull.J.eye.getWorldPosition(new T.Vector3()).project(game.V.debug.camera), n = Math.min(innerWidth, innerHeight) * .37; film.gaze = [Math.tanh((e.clientX - (1 + v.x) * innerWidth / 2) / n), Math.tanh((e.clientY - (1 - v.y) * innerHeight / 2) / n)]; }, {passive: true});
 // The offer to take over: small in the corner through the level, away while he wakes, large once he is up
-let big = null; function offer() { const again = mode === 'after' && told > .5, up = ended > .5 || again, on = again || mode === 'play' && !after.leaving || mode === 'tape' && !road.trip && (film.t < film.wakeFrom && !early || up && (!early || !road.behind)); take.hidden = !on; if (up !== big && (mode === 'tape' || again)) { big = up; take.classList.toggle('again', again); take.classList.toggle('big', up); $('#takeit b').textContent = again ? 'Play it again' : up ? 'Defeat the boss' : 'Take over'; $('#takeit small').textContent = again ? 'Fight him once more' : up ? 'Take over and fight him, in the real game' : 'It is the real game'; } }
+let big = null; function offer() { const again = mode === 'after' && told > .5, up = ended > .5 || again, on = again || mode === 'play' && !after.leaving || mode === 'tape' && !road.trip && (film.t < film.wakeFrom && !early || up && (!early || !road.behind)); take.hidden = !on; if (up !== big && (mode === 'tape' || again)) { big = up; take.classList.toggle('again', again); take.classList.toggle('big', up); $('#takeit b').textContent = again ? 'Play again' : up ? 'Defeat the boss' : 'Take over'; $('#takeit small').textContent = again ? 'Fight him once more' : up ? 'Take over and fight him, in the real game' : 'It is the real game'; } }
 // The guitar player at the port: she asks to be asked. A click, and the whole band starts
 const her = $('#player'), says = her.firstElementChild; says.textContent = 'Shall I play?'; her.setAttribute('aria-label', 'Ask the guitar player to play: turns the sound on');
 function player2() { const q = mode === 'opening' && flown < .12 && !early && opening?.player(); her.hidden = !q; if (q) { const [x, y, free] = clear(q); her.classList.toggle('free', free); her.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
@@ -125,7 +125,7 @@ function takeOver() {
 }
 // Back to the film. Near by, Sella runs home and the camera glides. After a fight or a long way the evening closes in for a moment first
 function giveBack() { if (mode !== 'play' || dip || after.leaving?.through) return; { dip = .001; if (veil.width !== canvas.width || veil.height !== canvas.height) { veil.width = canvas.width; veil.height = canvas.height; } g.fillStyle = '#150d2b'; g.fillRect(0, 0, veil.width, veil.height); } }
-function release() { touch.stop(); after.stay(); const q = player.before; home = dip ? null : {x: p.x - q.x, y: p.y - q.y, t: 0, time: clamp(Math.abs(p.x - q.x) / 420, .5, 1.5)}; window.PLAYING = false; mode = 'tape'; root.classList.remove('playing'); hands.hidden = true; road.set(Math.min(spot(), hold)); was = tapeAt(road.place * H); if (!q.after) drift = 0; if (dip) { film.w = film.s = 1; fade = 1; game.V.views.snap = game.V.views.fresh = true; } dip = 0; }
+function release() { touch.stop(); after.stay(); const q = player.before; home = dip ? null : {x: p.x - q.x, y: p.y - q.y, t: 0, time: clamp(Math.abs(p.x - q.x) / 420, .5, 1.5)}; window.PLAYING = false; mode = 'tape'; root.classList.remove('playing'); hands.hidden = true; road.set(Math.min(spot(), hold)); story.set(Math.min(story.place, road.place)); was = tapeAt(story.place * H); if (!q.after) drift = 0; if (dip) { film.w = film.s = 1; fade = 1; game.V.views.snap = game.V.views.fresh = true; } dip = 0; }
 function play(dt) {
   if (dip) { dip = Math.min(1, dip + dt / .35); veil.style.opacity = smooth(0, 1, dip); if (dip === 1) return release(); }
   else if (state === 'dead') { buttons.tell('Sella fell. The page picks her up again.'); giveBack(); }
@@ -162,7 +162,7 @@ function free(dt, s) { // the free morning: the rules run on, Anselm plays, nobo
 }
 let joined = false; const band = () => { const on = sound.on && sound.song.running; if (on !== joined) { joined = on; if (on) sound.song.on(1, .95, 1.5); } }; // his accordion joins, also when the sound is turned on only now
 function toStory() { // back behind the light: the story, or the fight once more from the giant who is awake
-  const more = again; again = false; after.on = false; after.tidy(); game.V.intro.look = () => {}; after.fill = 1; mode = 'tape'; drift = 0; was = tapeAt(spot() * H); big = null; $('#hud').style.visibility = ''; game.V.views.snap = game.V.views.fresh = true; if (!more) return;
+  const more = again; again = false; after.on = false; after.tidy(); game.V.intro.look = () => {}; after.fill = 1; mode = 'tape'; drift = 0; story.set(spot()); was = tapeAt(spot() * H); big = null; $('#hud').style.visibility = ''; game.V.views.snap = game.V.views.fresh = true; if (!more) return;
   toEnd(); film.w = film.s = 1; film.at(player.step / 120); game.V.draw3(0, false); takeOver();
 }
 $('#takeit').onclick = () => { if (mode === 'after') again = true; else takeOver(); }; $('#give').onclick = giveBack; $('#give').onpointerup = e => { if (e.pointerType === 'touch' && document.elementFromPoint(e.clientX, e.clientY)?.closest('#give')) giveBack(); }; // while the other thumb walks a phone sends no click
@@ -186,6 +186,7 @@ const failed = e => { console.warn(e); root.classList.add('failed'); };
     const at = {}; for (const id of tape.order) for (const [s, name] of tape.chapters[id].marks) at[name] = mark[id] + s / 120; roar = at.wakes;
     // the evening and the morning get the most room; the last knock and the opening eye are nearly held still
     const {sunset: S, night: N, dawn: D, closed: C, road: B, wakes: W} = at; film.marks = at; film.wakeFrom = B + 1; WAY = [[0, HAND], [.35, HAND + 1], [.8, HAND + 3.2], [4.7, S - 3], [7.7, N - 12], [10.3, N], [12.5, D - 4], [15.3, C - .3], [16.9, C + 2.2], [17.5, C + 3.5], [19.8, B - .3], [21.2, B + 2.6], [22.3, W - 1.2], [22.8, W - .75], [23.4, W + .02], [24.1, W + .46], [END, W + 2.5]];
+    { const place = t => { if (t < 0) return FLY + t * .325; let i = 1; while (i < WAY.length - 1 && WAY[i][1] < t) i++; const [a, u] = WAY[i - 1], [b, v] = WAY[i]; return FLY + a + (b - a) * clamp((t - u) / (v - u), 0, 1); }; story.end = FLY + END; story.stops = [[-8.4, -5.2, 2], [at.tower - 1, at.tower + 7, 1.8], [N + 1, N + 9, 1.8], [C - 2.5, C + 2.6, 2.6], [B + 1.2, W - 1.2, 2.1], [W - .8, W + 1.6, 1.4]].map(([a, b, sec]) => [place(a), place(b), sec]); }
     words([[-8.4, -5.2, 'The first floor: the Threshing Plain.'], [at.tower - 1, at.tower + 7, 'Build by day.'], [at.night + 1, at.night + 9, 'Hold by night.'], [at.closed - 2.5, at.closed + 2.6, 'Close what they come from.'], [B + 1.2, W - 1.2, 'Defeat the boss.']]);
     await opening?.near; await loadRules(); window.throughPortal = through; sound.wire(); player = createPlayer(tape, {jumped}); player.seek(0); film.start(film.marks); film.at(HAND); await opening?.far; await programs.stage[1]; for (const k of [.3, .5, .6, .8, .97]) { await picture(); window.WARMING = true; opening?.draw(0, k); cloud.draw(0, .01, 0, 0, true); window.WARMING = false; sky(0); } /* the flight once, unseen, so that nothing is new when it is scrolled to */ const it = await loadView(); it.V.views.snap = true; await programs.stage[2]; opening?.leave(); it.V.resize(); it.V.lit(); opening?.enter(); sky(0); /* a new size empties the canvas */ const V = it.V;
     arrival = await createArrival({V, R, player, still, coarse}); await arrival.warm(() => { opening?.leave(); }, () => { warmed++; opening?.enter(); sky(0); }, () => V.early(picture, 'now')); await V.early(() => new Promise(r => setTimeout(r, 4)), 'now'); it.V = {...V, draw3: (dt, title) => arrival.lead(() => V.draw3(dt, title))}; { const r = scrollY / H; if (mode === 'opening' && road.waits && r > LAND9 && r < FLY + END - 1 && !early && !still) { more9 = r - LAND9; measure(); } } game = it; tempo = createPace(V.quality, V.PHONE); delete window.R3; root.dataset.ready = 'yes'; theRest(V).catch(e => { console.warn(e); hold = Infinity; });

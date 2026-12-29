@@ -30,3 +30,7 @@
 25. programs.js holds one program added by hand (map-skin@add, phone, stage 2: the shadow of a skinned thing with a picture; text = MeshDepthMaterial@2.5 plus USE_MAP, MAP_UV uv, USE_SKINNING), heard on the real iPhone. tools/listen.sh writes the list anew: check that it is still there.
 
 26. PUBLIC at https://elevenfoldgame.com (Vercel). public/ holds what only the public page needs: icons, share.jpg, vercel.json; ship-m1.sh copies it last. The three buttons say "Coming soon" until there are real links (extras.js, LIST and SAYS).
+27. Loading pictures (first/wide, square, tall): taken from the live opening at the shapes 2200x1003, 1399x1400, 868x1400, with ship and Linnea, without the crew. page.css places them (#still) so that they lie exactly on the first live picture at every window; the tiny ones in page.css come from tools/stills.py. first/ is cached for a day: raise ?v= in index.html when they change.
+28. The story's own pace (createStory in road.js, stops in page.js): forwards it is never faster than its lines can be read, after a fast swipe it comes along behind; more than 30 screens a second (End key) is a leap; backwards no limit.
+29. color-scheme: only light (page.css and index.html): Safari 27.3 has Adaptive Dark Mode, which turns the lightness of all colours around, also here. Not tried on a real iPhone yet.
+30. HOUR in opening.js: the hour at the port (day, dawn, dusk, night) with its light; each has its own first/port-*.webp. The pictures come from the game (level 1, ending) with the autumn sky colours replaced by day.
