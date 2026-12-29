@@ -38,7 +38,7 @@ const HIGHEST = 60; // metres: the top of the curve
 const FAR_UP = 0.9; // how much of its height the far land rises with the camera: the mountains stay on the horizon, or nothing would be there up at the castle
 // Where the lamp of each floor stands on the castle: to the side of its middle, and in front of it (measured on castle.glb), from the ground floor up.
 const SPOTS = [[-4, 18.6], [1.7, 59.7], [-11.9, 37], [1.9, 42.9], [-5.2, 24.4], [-7.4, 17.3], [1.6, 18.7], [-8.6, 11.8], [-2.4, 12.4], [-2.4, 14.1], [-7.3, 9.9]];
-const LINES = [{from: 0.75, to: 3.9, said: 2.5, say: 'They shared their music with the world'}, {from: 5.9, to: 9.7, said: 3.1, say: 'A dragon wanted it for itself, and locked it up'}, {from: 16.95, to: 19.6, said: 2.1, say: 'Its guardian sleeps in the snow'}, {from: 19.75, to: 22.85, said: 2.6, say: 'Build your way there, wall by wall'}, {from: 23, to: 25.2, said: 1.1, say: 'Free the band'}];
+const LINES = [{from: 0.85, to: 3.9, said: 2.4, say: 'They shared their music with the world'}, {from: 6.05, to: 9.75, said: 3.1, say: 'A dragon wanted it for itself, and locked it up'}, {from: 16.95, to: 19.6, said: 2.1, say: 'Its guardian sleeps in the snow'}, {from: 19.75, to: 22.85, said: 2.6, say: 'Build your way there, wall by wall'}, {from: 23, to: 25.2, said: 1.1, say: 'Free the band'}];
 
 const L1 = new T.Vector3(), L2 = new T.Vector3(); let ending = null;
 const ease = t => { t = clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); }, V = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Z = new T.Vector3(), C = new T.Color();
