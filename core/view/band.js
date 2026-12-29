@@ -1,7 +1,8 @@
 // The musician of a level (rules/band.js): locked up in a cage of light on the way to the gate, then free, with their lamp lit, playing.
 // The cage, the flame and the notes are only light. The figure is a level's own once Arnaud has picked it: people/mate.glb, and view/mate.js with play(J, b, H), and locked(J, b, H) for how they sit in the cage; view/level.js says export * as MATE from './mate.js'. Until then a wanderer in travelling clothes stands in.
 import * as T from 'three';
-const BARS = 9, WIDE = 0.78, HIGH = 2.5, BACK = -1.35, NOTES = 7, BEAT = 1.5; // BARS of the cage, its radius and height in metres; how far behind the middle of the road; notes in the air at once; beats a second (90 a minute)
+import {createCages} from './cage.js';
+const BACK = -1.35, NOTES = 7, BEAT = 1.5; // how far behind the middle of the road; notes in the air at once; beats a second (90 a minute)
 const clamp01 = v => Math.min(1, Math.max(0, v)), ease = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const drawn = paint => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; paint(g); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 const head = (g, x, y) => { g.save(); g.translate(x, y); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, 9.5, 7, 0, 0, 7); g.fill(); g.restore(); };
@@ -40,14 +41,10 @@ export function ownPose({play, locked, walk, kneel, rise, look, STEP = 1.6}, m, 
   }};
 }
 
-export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 1}) { // wide: how much wider than for the stand-in the cage has to be
-  const root = new T.Group(), cage = new T.Group(), light = new T.Group(); root.visible = false; root.add(cage, light); cage.scale.set(wide, 1, wide); scene.add(root);
-  // The cage: thin bars of cold light round one place, and a ring above and below.
-  const cold = new T.MeshBasicMaterial({color: '#9db8ff', transparent: true, depthWrite: false, fog: false, ...LIGHTEN}), bar = new T.CylinderGeometry(0.018, 0.018, HIGH, 5), ring = new T.TorusGeometry(WIDE, 0.022, 6, 40).rotateX(Math.PI / 2), bars = [];
-  for (let i = 0; i < BARS; i++) { const m = new T.Mesh(bar, cold); m.position.set(Math.sin(i / BARS * 6.2832) * WIDE, HIGH / 2, Math.cos(i / BARS * 6.2832) * WIDE); bars.push(m); cage.add(m); }
-  const rings = [0.04, HIGH].map(y => { const m = new T.Mesh(ring, cold); m.position.y = y; cage.add(m); return m; }), veil = new T.Mesh(new T.CylinderGeometry(WIDE, WIDE, HIGH, 20, 1, true).translate(0, HIGH / 2, 0), beamMat('#6f8dff', {a: 0.5})), chill = halo('#7f9cff', 3.4); chill.position.y = 1.1; cage.add(veil, chill);
+export function createBand({scene, halo, flame, beamMat, LIGHTEN, still}) {
+  const root = new T.Group(), cage = createCages(1, {LIGHTEN, still}), light = new T.Group(); root.visible = false; root.add(cage.root, light); scene.add(root);
   // Their flame and the notes that rise from it.
-  const fire = flame(), glow = halo('#ffb65c', 2.6), wave = new T.Mesh(ring, new T.MeshBasicMaterial({color: '#ffd9a0', transparent: true, depthWrite: false, fog: false, ...LIGHTEN})); fire.geometry = new T.PlaneGeometry(0.3, 0.42); fire.position.set(0, 0, 0); wave.position.y = 0.12; light.add(fire, glow, wave);
+  const fire = flame(), glow = halo('#ffb65c', 2.6), wave = new T.Mesh(new T.TorusGeometry(0.78, 0.022, 6, 40).rotateX(Math.PI / 2), new T.MeshBasicMaterial({color: '#ffd9a0', transparent: true, depthWrite: false, fog: false, ...LIGHTEN})); fire.geometry = new T.PlaneGeometry(0.3, 0.42); fire.position.set(0, 0, 0); wave.position.y = 0.12; light.add(fire, glow, wave);
   const maps = [quaver, two].map(drawn), notes = Array.from({length: NOTES}, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({map: maps[i % 2], color: ['#ffe9b0', '#ffc37a', '#fff6e0'][i % 3], transparent: true, depthWrite: false, fog: false})); s.renderOrder = 5; light.add(s); return s; });
   const hand = new T.Vector3();
   return {
@@ -57,8 +54,8 @@ export function createBand({scene, halo, flame, beamMat, LIGHTEN, still, wide = 
     back: BACK,
     /** m: the musician of the rules (mate), at: [x, y] in metres, or [x, y, z] when they are not in their place behind the road, a: the figure, posed already */
     show(m, at, a, dt, now) {
-      root.visible = !!m; if (!m) return; root.position.set(at[0], at[1], at[2] ?? BACK); const free = m.free ?? -1, open = ease(free / 0.9), t = now * 0.6;
-      cage.visible = free < 0.95 && !LEVEL.traitor; if (cage.visible) { cold.opacity = (0.55 + 0.2 * Math.sin(now * 2.1)) * (1 - open) * clamp01(m.age * 1.2); veil.material.uniforms.a.value = 0.42 * (1 - open) * clamp01(m.age); chill.material.opacity = 0.3 * (1 - open) * clamp01(m.age); cage.rotation.y = still ? 0 : t * 0.25; bars.forEach((b, i) => { const k = 1 + open * (0.9 + (i % 3) * 0.4), q = i / BARS * 6.2832; b.position.set(Math.sin(q) * WIDE * k, HIGH / 2 + open * 0.5, Math.cos(q) * WIDE * k); b.rotation.z = -Math.sin(q) * open * 0.8; b.rotation.x = Math.cos(q) * open * 0.8; }); rings.forEach((r, i) => r.scale.setScalar(1 + open * (i ? 0.7 : 1.6))); veil.scale.set(1 + open * 0.6, 1, 1 + open * 0.6); }
+      root.visible = !!m; if (!m) return; root.position.set(at[0], at[1], at[2] ?? BACK); const free = m.free ?? -1;
+      cage.root.visible = free < 1.6 && !LEVEL.traitor; if (cage.root.visible) { cage.set(0, {shown: clamp01(m.age * 1.2), crack: LEVEL.cracked ? 99 : m.crack ?? -1, open: free, now}); cage.done(); }
       light.visible = free >= 0; if (!light.visible) return; const lit = ease(free / 0.6), J = a?.J?.flame;
       if (J) root.worldToLocal(J.getWorldPosition(hand)); else hand.set(0.46, 1.12 + 0.03 * Math.sin(now * 1.7), 0.2); // the stand-in has no lamp: the flame floats beside their hand
       const flies = a?.root.userData.flies || 0; if (flies) hand.lerp({x: 0, y: 1.25 + 0.12 * Math.sin(now * 5), z: 0}, flies);
