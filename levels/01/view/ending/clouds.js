@@ -154,7 +154,7 @@ export function createCloudSea(T, scene) {
         // The snowy mountains on the horizon, a range as wide as the picture
         vec2 m=vec2(fract(x*.86+.46),(d.y+.010)/.040);
         if(m.y>0.&&m.y<1.){vec4 far=textureLod(clouds,vec2((2049.+m.x*1022.)/3072.,(1137.-m.y*61.)/1536.),0.);c=mix(c,mix(far.rgb,airAt(d),.22),far.a*step(0.,d.y+.012));}
-        if(d.y<0.){float far=(eye.y-34.)/-d.y;c=mix(c,mix(tone(seaTile((eye.xz+d.xz*far)/700.),.6,d),airAt(d),.45),smoothstep(0.,.010,-d.y));}
+        if(d.y<0.){float far=max(4.,eye.y-${FLOOR}.)/-d.y;c=mix(c,mix(tone(seaTile((eye.xz+d.xz*far)/700.),.6,d),airAt(d),.45),smoothstep(0.,.010,-d.y));}
         gl_FragColor=vec4(shown(c),shows);
       }`}));
   sky.frustumCulled = false; sky.renderOrder = -15;
@@ -165,7 +165,7 @@ export function createCloudSea(T, scene) {
         vec3 way=at-cameraPosition;float far=length(way);vec2 p=at.xz/260.;
         vec3 a=seaTile(p),b=seaTile(mat2(.8,.6,-.6,.8)*p*.43+.37),c=mix(a,b,.35*smoothstep(150.,600.,far));
         vec3 q=mix(tone(c,.55,way),mix(vec3(.15,.32,.33),vec3(.30,.36,.47),smoothstep(150.,600.,far)),1.-smoothstep(.26,.66,c.r));
-        gl_FragColor=vec4(shown(mix(q,airAt(way),smoothstep(300.,1120.,far))),shows);
+        gl_FragColor=vec4(shown(mix(q,airAt(way),smoothstep(300.,1120.,far))),shows*smoothstep(0.,13.,cameraPosition.y-${FLOOR}.)); // softly, as the eye comes out of it
       }`}));
   floor.frustumCulled = false; floor.renderOrder = 1; floor.position.y = FLOOR;
   const list = []; let seed = 71; const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647, put = (x, y, z, w, kind, side = rand() < .5 ? 1 : -1) => list.push([x, y, z, w, kind, side]);
@@ -183,9 +183,9 @@ put(306, FLOOR - 9, -452, 330, 10, 1); put(214, FLOOR - 7, -620, 420, 9, 1); put
   const heaps = createLayers(T, list, u, {near: [14, 46], far: [420, 1300], thick: .7, tones: EVENING});
   root.add(sky, floor, heaps); scene.add(root); const coming = loadClouds(T).then(t => { u.clouds.value = t; it.ready = !!t; });
   const it = {root, ready: false, amount: 0,
-    /** dawn: 0 moonlight, 1 sunrise */
+    /** dawn: 0 moonlight, 1 sunrise. They are there before the eye is among them: they fill the gap between the land and the far mountains, which only a high eye sees */
     update(camera, seconds, dawn = 1) {
-      const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR - 1) / 14)); it.amount = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; u.dawn.value = shared.sunrise = dawn; shared.airborne = it.amount; root.visible = it.amount > 0; if (!root.visible) return;
+      const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR + 15) / 19)); it.amount = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; u.dawn.value = shared.sunrise = dawn; shared.airborne = it.amount; root.visible = it.amount > 0; if (!root.visible) return;
       camera.updateMatrixWorld(); u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.inverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.clock.value = seconds; heaps.sort(camera);
     },
     /** behind the loading bar: the picture goes to the graphics card and every program is drawn once, or the film stands still when the camera comes up */

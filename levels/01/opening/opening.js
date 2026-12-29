@@ -14,6 +14,7 @@ import {createHall, loadHall} from '../view/hall.js';
 import {arrow} from '../view/arrow.js';
 import {ownLamp} from '../view/own-lamps.js';
 import {H} from '../view/band.js';
+import {createCages} from '../view/cage.js';
 import {createCloudSea} from '../view/ending/clouds.js';
 const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 const TIME = 25.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
@@ -44,33 +45,24 @@ const ease = t => { t = clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); 
 const LIGHTEN = {transparent: true, depthWrite: false, fog: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};
 
 /* ---------- the cages, the lights they become, and the eleven lamps on the castle ---------- */
-const BARS = 9, WIDE = 0.86, HIGH = 2.5, TAIL = 36, DUST = 14;
-// On white snow light alone does not show: there the fallen cage gets bars that cover what is behind them.
-function solidCage() { const g = new T.Group(), m = new T.MeshBasicMaterial({color: '#5574e6'}); for (let b = 0; b < BARS; b++) { const a = b / BARS * 6.2832, o = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, HIGH, 6), m); o.position.set(Math.sin(a) * WIDE, HIGH / 2, Math.cos(a) * WIDE); if (b === 1) { o.rotation.z = 0.5; o.position.x += 0.3; } /* the cracked one */ g.add(o); } for (const y of [0.03, HIGH]) { const o = new T.Mesh(new T.TorusGeometry(WIDE, 0.045, 6, 40).rotateX(Math.PI / 2), m); o.position.y = y; g.add(o); } g.visible = false; return g; }
-function createCages(count) {
+const WIDE = 1.03, TAIL = 36, DUST = 14; // WIDE: the cages' radius (view/cage.js)
+function createLights(count) {
   const root = new T.Group(), DUSTY = count * (TAIL + 1), cold = new T.MeshBasicMaterial({color: '#9db8ff', ...LIGHTEN}), many = (g, n) => { const m = new T.InstancedMesh(g, cold, n); m.frustumCulled = false; m.renderOrder = 6; m.setColorAt(0, C.set(0)); root.add(m); return m; };
-  const bars = many(new T.CylinderGeometry(0.03, 0.03, 1, 5).translate(0, 0.5, 0), BARS * count), rings = many(new T.TorusGeometry(WIDE, 0.026, 6, 40).rotateX(Math.PI / 2), 3 * count), Y = new T.Vector3(0, 1, 0), A = new T.Vector3();
-  const veil = new T.InstancedMesh(new T.CylinderGeometry(WIDE, WIDE, 1, 24, 1, true).translate(0, 0.5, 0), new T.ShaderMaterial({...LIGHTEN, side: T.DoubleSide, vertexShader: 'varying vec2 u;varying float e;varying vec3 k;void main(){u=uv;k=instanceColor;vec4 m=modelViewMatrix*instanceMatrix*vec4(position,1.);e=abs(dot(normalize(normalMatrix*normal),normalize(m.xyz)));gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec2 u;varying float e;varying vec3 k;void main(){gl_FragColor=vec4(vec3(.32,.46,1.)*k*(.25+.75*pow(1.-u.y,1.5))*(1.-.75*e),1.);}'}), count); veil.frustumCulled = false; veil.renderOrder = 5; veil.setColorAt(0, C.set(0)); root.add(veil);
+  const rings = many(new T.TorusGeometry(WIDE, 0.026, 6, 40).rotateX(Math.PI / 2), count);
   // Points of light: for each of them the head and its tail, and the lamp that stays on the castle.
   const n = DUSTY + count * DUST, g = new T.BufferGeometry(), at = new Float32Array(n * 3), how = new Float32Array(n * 4); g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('how', new T.BufferAttribute(how, 4)); g.setAttribute('core', new T.BufferAttribute(new Float32Array(n).map((_, i) => +(i < DUSTY && (i % (TAIL + 1) === 0 || i % (TAIL + 1) === TAIL))), 1)); // how: colour, and size as a part of the picture's height
   const lights = new T.Points(g, new T.ShaderMaterial({...LIGHTEN, uniforms: {high: {value: 540}}, vertexShader: 'attribute vec4 how;attribute float core;varying vec3 k;varying float c;uniform float high;void main(){k=how.rgb;c=core;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=how.a*high;if(how.a<=0.)gl_Position=vec4(2.,2.,2.,1.);}', fragmentShader: 'varying vec3 k;varying float c;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;float a=pow(1.-r,3.);gl_FragColor=vec4(k*(a*.7+c*smoothstep(.2,.08,r)*1.6),1.);}'})); lights.frustumCulled = false; lights.renderOrder = 7; root.add(lights);
   const put = (m, i, x, y, z, sx, sy, sz, power) => { m.setMatrixAt(i, M.compose(P.set(x, y, z), Q.identity(), Z.set(sx, sy, sz))); m.setColorAt(i, C.setScalar(power)); };
   const pose3 = (q, x, y, z, r, g, b, size) => { at[q * 3] = x; at[q * 3 + 1] = y; at[q * 3 + 2] = z; how[q * 4] = r; how[q * 4 + 1] = g; how[q * 4 + 2] = b; how[q * 4 + 3] = size; };
   return {root, high: v => { lights.material.uniforms.high.value = v; },
-    /** cage i at x, y, z: high 0 to 1 how far it has grown, power its light, size. burst: 0 to 1, how far its bars have flown apart */
-    cage(i, x, y, z, high, power, size, turn, burst = 0) {
-      const h = Math.max(0.001, HIGH * high * size), light = power * (1 - burst) ** 2;
-      for (let b = 0; b < BARS; b++) { const a = b / BARS * 6.2832 + turn, far = WIDE * size + burst * (2.2 + b % 3), k = i * BARS + b; if (!burst) put(bars, k, x + Math.sin(a) * far, y, z + Math.cos(a) * far, size, h, size, power); else { A.set(Math.cos(a), 0, -Math.sin(a)); bars.setMatrixAt(k, M.compose(P.set(x + Math.sin(a) * far, y + burst * (1.4 + b % 4 * 0.5) - burst * burst * 2.6, z + Math.cos(a) * far), Q.setFromAxisAngle(A, burst * (2 + b % 3)), Z.set(size, h * 0.8, size))); bars.setColorAt(k, C.setScalar(light)); } }
-      put(rings, i * 3, x, y + 0.03, z, size, size, size, light * 1.2); put(rings, i * 3 + 1, x, y + h, z, size, size, size, light * (high > 0.02 ? 1.2 : 0)); put(veil, i, x, y, z, size, h, size, burst ? 0 : power);
-    },
     /** what the blow does to the ground, at: seconds since then: a ring of light that runs outwards, and dust */
     blow(i, x, y, z, at) {
-      const k = clamp01(at / 0.7), on = at >= 0 && k < 1; put(rings, i * 3 + 2, x, y + 0.06, z, 1 + 3.4 * (1 - (1 - k) ** 3), 1, 1 + 3.4 * (1 - (1 - k) ** 3), on ? 1.5 * (1 - k) ** 2 : 0);
+      const k = clamp01(at / 0.7), on = at >= 0 && k < 1; put(rings, i, x, y + 0.06, z, 1 + 3.4 * (1 - (1 - k) ** 3), 1, 1 + 3.4 * (1 - (1 - k) ** 3), on ? 1.5 * (1 - k) ** 2 : 0);
       for (let d = 0; d < DUST; d++) { const q = DUSTY + i * DUST + d, a = d * 2.4 + i, far = WIDE + (1 - Math.exp(-at * (3 + d % 4))) * (1.1 + d % 5 * 0.35), l = clamp01(1 - at / (0.9 + d % 3 * 0.25)), f = at >= 0 ? l * l * 0.6 : 0; pose3(q, x + Math.sin(a) * far, y + 0.15 + at * (0.5 + d % 4 * 0.3), z + Math.cos(a) * far, 0.75 * f, 0.72 * f, 0.8 * f, f > 0.004 ? 0.07 + 0.1 * clamp01(at * 2) : 0); }
     },
     light(i, j, p, r, g, b, size) { pose3(i * (TAIL + 1) + j, p.x, p.y, p.z, r, g, b, size); },
-    done() { for (const m of [bars, rings, veil]) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; g.attributes.position.needsUpdate = g.attributes.how.needsUpdate = true; },
-    end() { root.removeFromParent(); for (const m of [bars, rings, veil]) { m.geometry.dispose(); m.dispose(); } cold.dispose(); veil.material.dispose(); g.dispose(); lights.material.dispose(); },
+    done() { rings.instanceMatrix.needsUpdate = rings.instanceColor.needsUpdate = true; g.attributes.position.needsUpdate = g.attributes.how.needsUpdate = true; },
+    end() { root.removeFromParent(); rings.geometry.dispose(); rings.dispose(); cold.dispose(); g.dispose(); lights.material.dispose(); },
   };
 }
 // Playing, running and locked up in the cage: one pose melts into the next. up: 0 to 1, they have stopped and look up at what comes down.
@@ -145,9 +137,9 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   async function fetchAll() {
     await loaded.catch(() => {}); sea ||= createCloudSea(T, scene); await sea.prepare(renderer, camera); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
     if (set) { set.band = await people(set.hall); ready = true; return; } // a phone let them go after the last time
-    const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createCages(ELEVEN.length + 1); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root); scene.add(root);
+    const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createLights(ELEVEN.length), jails = createCages(ELEVEN.length, {LIGHTEN}); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root, jails.root); scene.add(root);
     const band = await people(hall);
-    const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; const solid = solidCage(); root.add(shot, cold, solid); set = {root, hall, cages, band, shot, cold, solid}; ready = true;
+    const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; root.add(shot, cold); set = {root, hall, cages, jails, band, shot, cold}; ready = true;
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
   let back = false; const behind = on => { if (on === back) return; back = on; sky.renderOrder = on ? -30 : 10; for (const m of W.farMats) m.depthWrite = !on; W.far.traverse(o => { if (o.isMesh) o.renderOrder = on ? -20 : 0; }); };
@@ -185,7 +177,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   const tip = (o, x, y, z) => { const a = lean(); o.rotation.z = a; o.rotation.order = 'ZYX'; o.position.set(x + 1.25 * Math.sin(a), y + 1.25 * (1 - Math.cos(a)), z); };
   const CP = new T.Vector3(), CC = new T.Vector3();
   function stage(dt, light) {
-    const {hall, cages, band, cold} = set, b = (SONG + t) * BEAT, here = Array(12).fill(0), night = smooth(0.35, 1, clockLight), shown = t < AWAY, near = Math.min(1, 340 / camera.position.distanceTo(castle.at)) /* their lamps grow with the castle */; cages.high(renderer.domElement.height); let blow = 0; cold.intensity = 0;
+    const {hall, cages, jails, band, cold} = set, b = (SONG + t) * BEAT, here = Array(12).fill(0), night = smooth(0.35, 1, clockLight), shown = t < AWAY, near = Math.min(1, 340 / camera.position.distanceTo(castle.at)) /* their lamps grow with the castle */; cages.high(renderer.domElement.height); let blow = 0; cold.intensity = 0;
     for (const [i, m] of band.entries()) {
       const hers = m.n === 1, down = hers && t > CRACK, at = TAKEN[i], o = where(m, i), q = clamp01((t - at - HOLD[i]) / (hers ? RISE : FLY)), small = hers ? 0 : smooth(0.04, 0.36, q), a = m.a; here[m.n - 1] = 1 - Math.max(o.up, o.shut);
       if (down) o.yaw = lerp(o.yaw, 0.35, smooth(CRACK, CRACK + 1.5, t)); if (q > 0) { if (hers) flight(m, i, t, ending, V); else path(m, i, q ** 2.1, V); o.x = V.x; o.y = V.y - 1.2; o.z = V.z; } const {x, y, z} = o, size = 1 - small, seen = (shown || down) && size > 0.02;
@@ -193,8 +185,9 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       if (seen) { a.root.position.set(x, y + small * 1.2, z); a.root.scale.setScalar(size); a.update(dt, {time: now, wind: 1 + o.runs + small * 3, pose: pose(m.how, {b: o.beat, up: o.up * (1 - o.runs), runs: o.runs, way: o.way, shut: o.shut, now})}); a.root.rotation.y = o.yaw + small * 2.4; a.root.rotation.z = 0; if (down) tip(a.root, x, y, z); a.flash.w = 0.8 * flash + small * 1.2; a.lit(camera, renderer, P.set(x, y + 0.9, z), light); }
       // the cage: it falls out of the sky with its whole weight, stands, and is pulled up
       const c = down ? landing().toArray() : m.caught, fall = down ? 1 : clamp01((since + CLOSE) / CLOSE), over = 15 * (1 - fall * fall), up = q > 0 || down, cx = up ? x : c[0], cz = up ? z : c[2], cy = up ? y + small * 1.2 : c[1] + over;
-      if (hers) { set.solid.visible = down; if (down) { set.solid.rotation.y = 0.3; tip(set.solid, x, y, z); } } const ill = hers && t > CRACK ? 0.72 + 0.28 * Math.sin(t * 47) * Math.sin(t * 13) : 1; // cracked: its light trembles
-      cages.cage(i, cx, cy, cz, 1, seen && fall > 0 ? (down ? 1 - smooth(CRACK, CRACK + 0.25, t) : 1) * ill * (0.6 + 1.7 * flash + small * 0.5) : 0, Math.max(0.02, size), now * (0.2 + small * 3) * (down ? 0 : 1) + i); cages.blow(i, c[0], c[1], c[2], shown || down ? since : -1);
+      const ill = hers && t > CRACK ? 0.72 + 0.28 * Math.sin(t * 47) * Math.sin(t * 13) : 1; // cracked: its light trembles
+      if (seen && fall > 0) jails.set(i, {x: cx, y: cy, z: cz, size: Math.max(0.02, size) * (m.caught[1] > 1.2 ? 0.75 : 1) /* under the hall's low roof */, turn: lerp(now * small * 3, 0.3, hers ? smooth(CRACK - 0.8, CRACK, t) : 0), tilt: down ? [0, lean()] : null, power: ill * (0.7 + 1.7 * flash + small * 0.5), crack: hers ? t - CRACK : -1, now}); else jails.hide(i);
+      cages.blow(i, c[0], c[1], c[2], shown || down ? since : -1);
       const lit = seen && fall > 0 ? Math.max(flash * 1.6, 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
       const bright = smooth(0.03, 0.3, q), there = smooth(0.94, 1, q), arrive = q >= 1 ? Math.exp(-(t - at - HOLD[i] - FLY) * 3) : 0;
       if (since < 0 && !down) { // before it falls: a cold light comes down from where the castle is
@@ -208,8 +201,8 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     }
     // Sella's arrow cracks the last cage when it is already up there
     const last = band.length - 1, to = AIM.copy(flight(band[last], last, CRACK, ending, L1)), shot = set.shot, k = (t - SHOT) / 0.16; shot.visible = k >= 0 && k <= 1; if (shot.visible) { V.set(HALL_AT + SHE.x - 0.5, 2, SHE.z); shot.position.copy(V).lerp(to, k); shot.lookAt(P.copy(to).sub(V).multiplyScalar(9).add(V)); }
-    const bang = clamp01((t - CRACK) / 0.7); cages.cage(last + 1, to.x, to.y - 1.2, to.z, 0.7, bang > 0 && bang < 1 ? 1.8 : 0, 1, 1, bang); cages.blow(last + 1, 0, 0, 0, -1); if (bang > 0 && bang < 0.4) { blow = Math.max(blow, 1.5 * (1 - bang * 2.5)); cold.position.copy(to); cold.color.set('#ffb070'); }
-    cold.intensity = 46 * blow; cages.done(); hall.update(dt, now, {show: shown, dark: smooth(0.4, 1.2, clockLight) * (1 - 0.72 * smooth(TAKEN[1], LAST, t)), lod: 0, beat: b, open: 1 - 0.6 * smooth(TAKEN[4], LAST + 1, t), here});
+    const bang = clamp01((t - CRACK) / 0.7); if (bang > 0 && bang < 0.4) { blow = Math.max(blow, 1.5 * (1 - bang * 2.5)); cold.position.copy(to); cold.color.set('#ffb070'); }
+    cold.intensity = 46 * blow; cages.done(); jails.done(); hall.update(dt, now, {show: shown, dark: smooth(0.4, 1.2, clockLight) * (1 - 0.72 * smooth(TAKEN[1], LAST, t)), lod: 0, beat: b, open: 1 - 0.6 * smooth(TAKEN[4], LAST + 1, t), here});
   }
   // Sella: she comes running, too late, and shoots once, up at Linnea's cage. [seconds, side, depth] from the middle of the hall
   const SHE = {x: 7.3, z: 2.8}, SHOT = CRACK - 0.16, RUN = [[7.5, 14, 3.3], [9, 8.9, 2.9], [9.55, 8.9, 2.9], [10.12, SHE.x, SHE.z]], AIM = new T.Vector3();
