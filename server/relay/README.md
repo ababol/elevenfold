@@ -4,10 +4,10 @@ Two homes usually find a direct way to each other. Where they don't, Cloudflare'
 Cost: 1,000 GB a month are free, then $0.05 for each GB (https://developers.cloudflare.com/realtime/turn/faq/). Cloudflare has no spending limit for this, so the worker has its own: `STOP_GB` and `ONE_KEY_GB` in `wrangler.jsonc`.
 
 Set it up, in an account with Cloudflare Realtime activated:
-1. `npx wrangler login`
-2. A TURN key: dashboard, Realtime, TURN Server. A token with the one right "Account Analytics: Read": dashboard, Manage account, API tokens.
-3. In this folder, each asks for its value and keeps it at Cloudflare: `npx wrangler secret put TURN_KEY_ID`, `TURN_KEY_TOKEN`, `ANALYTICS_TOKEN`, `ACCOUNT_ID`.
-4. `npx wrangler deploy`, then put its address with `/ice` into `SERVERS.relay`.
+1. `npm i -g cf`, then `cf auth login`.
+2. Deploy this folder, with the account's number as `ACCOUNT_ID` (a secret of the worker too, although it isn't secret).
+3. `bash server/relay/keys.sh`: makes the key for the backup route and takes one that can only read the usage. Both go straight into the worker's secrets (`TURN_KEY_ID`, `TURN_KEY_TOKEN`, `ANALYTICS_TOKEN`).
+4. Put the worker's address with `/ice` into `SERVERS.relay`, and its host into the list of the Mac and Steam apps.
 
 None of these values belongs in the repository, in the game or in a message.
 
