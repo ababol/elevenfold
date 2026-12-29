@@ -294,7 +294,10 @@ export function makeWorld(scene, sky) {
   }
   water.rotation.x = -Math.PI / 2; water.position.set(300, LAND.water, 25.5); scene.add(water); water.renderOrder = 4;
   // What the water mirrors is drawn before the picture, not in the middle of it: Apple's graphics cards would have to put the half-made picture aside and fetch it back.
-  const reflect = water.onBeforeRender; water.onBeforeRender = () => {}; const swapped = []; W.mirror = (renderer, camera) => { water.updateMatrixWorld();
+  const reflect = water.onBeforeRender; water.onBeforeRender = () => {}; const swapped = [], wide = new T.Frustum(), eye = new T.Matrix4();
+  // Not where nobody sees the water: above the clouds, and wherever a film looks past it. (On a first visit the drawing for a mirror that was not even in the picture stopped the zeppelin for 0.6 s.)
+  const seen = camera => { for (let o = water; o; o = o.parent) if (!o.visible) return false; return wide.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsObject(water); };
+  W.mirror = (renderer, camera) => { water.updateMatrixWorld(); camera.updateMatrixWorld(); if (!seen(camera)) return;
     scene.traverseVisible(o => { if (PHONE && small(o)) { o.castShadow = false; hidden.push(o, o.layers.mask); o.layers.mask = 0; return; } const far = o.isMesh && !o.isSkinnedMesh && o.layers.mask & 1 && o.geometry.userData.coarse; if (far) { swapped.push(o, o.geometry); o.geometry = far; } }); // one version coarser: ripples hide the difference
     reflect.call(water, renderer, scene, camera); for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1]; swapped.length = 0; for (let i = 0; i < hidden.length; i += 2) hidden[i].layers.mask = hidden[i + 1]; hidden.length = 0; };
   // Smaller than 40 cm to each side (bottles, rods, cords): on a phone nobody sees their shadow or their reflection.
