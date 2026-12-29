@@ -13,8 +13,7 @@ import {newPerson, loadBand, lightReady} from '../view/people.js';
 import {createHall, loadHall} from '../view/hall.js';
 import {arrow} from '../view/arrow.js';
 import {ownLamp} from '../view/own-lamps.js';
-import {H} from '../view/band.js';
-import {createCages} from '../view/cage.js';
+import {H, createCages} from '../view/band.js';
 import {createCloudSea} from '../view/ending/clouds.js';
 const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 const TIME = 25.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
@@ -45,7 +44,7 @@ const ease = t => { t = clamp01(t); return t * t * t * (t * (t * 6 - 15) + 10); 
 const LIGHTEN = {transparent: true, depthWrite: false, fog: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor};
 
 /* ---------- the cages, the lights they become, and the eleven lamps on the castle ---------- */
-const WIDE = 1.03, TAIL = 36, DUST = 14; // WIDE: the cages' radius (view/cage.js)
+const WIDE = 1.03, TAIL = 36, DUST = 14; // WIDE: the cages' radius (view/band.js)
 function createLights(count) {
   const root = new T.Group(), DUSTY = count * (TAIL + 1), cold = new T.MeshBasicMaterial({color: '#9db8ff', ...LIGHTEN}), many = (g, n) => { const m = new T.InstancedMesh(g, cold, n); m.frustumCulled = false; m.renderOrder = 6; m.setColorAt(0, C.set(0)); root.add(m); return m; };
   const rings = many(new T.TorusGeometry(WIDE, 0.026, 6, 40).rotateX(Math.PI / 2), count);
@@ -182,13 +181,13 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       const hers = m.n === 1, down = hers && t > CRACK, at = TAKEN[i], o = where(m, i), q = clamp01((t - at - HOLD[i]) / (hers ? RISE : FLY)), small = hers ? 0 : smooth(0.04, 0.36, q), a = m.a; here[m.n - 1] = 1 - Math.max(o.up, o.shut);
       if (down) o.yaw = lerp(o.yaw, 0.35, smooth(CRACK, CRACK + 1.5, t)); if (q > 0) { if (hers) flight(m, i, t, ending, V); else path(m, i, q ** 2.1, V); o.x = V.x; o.y = V.y - 1.2; o.z = V.z; } const {x, y, z} = o, size = 1 - small, seen = (shown || down) && size > 0.02;
       const hit = down && t > LANDS - CLOSE ? LANDS : at, since = t - hit, flash = since > 0 ? Math.exp(-since * 6) : 0; a.root.visible = seen;
-      if (seen) { a.root.position.set(x, y + small * 1.2, z); a.root.scale.setScalar(size); a.update(dt, {time: now, wind: 1 + o.runs + small * 3, pose: pose(m.how, {b: o.beat, up: o.up * (1 - o.runs), runs: o.runs, way: o.way, shut: o.shut, now})}); a.root.rotation.y = o.yaw + small * 2.4; a.root.rotation.z = 0; if (down) tip(a.root, x, y, z); a.flash.w = 0.8 * flash + small * 1.2; a.lit(camera, renderer, P.set(x, y + 0.9, z), light); }
+      if (seen) { a.root.position.set(x, y + small * 1.2, z); a.root.scale.setScalar(size); a.update(dt, {time: now, wind: 1 + o.runs + small * 3, pose: pose(m.how, {b: o.beat, up: o.up * (1 - o.runs), runs: o.runs, way: o.way, shut: o.shut, now})}); a.root.rotation.y = o.yaw + small * 2.4; a.root.rotation.z = 0; if (down) tip(a.root, x, y, z); a.flash.w = (down ? 0.15 : 0.8) * flash + small * 1.2; a.lit(camera, renderer, P.set(x, y + 0.9, z), light); }
       // the cage: it falls out of the sky with its whole weight, stands, and is pulled up
       const c = down ? landing().toArray() : m.caught, fall = down ? 1 : clamp01((since + CLOSE) / CLOSE), over = 15 * (1 - fall * fall), up = q > 0 || down, cx = up ? x : c[0], cz = up ? z : c[2], cy = up ? y + small * 1.2 : c[1] + over;
       const ill = hers && t > CRACK ? 0.72 + 0.28 * Math.sin(t * 47) * Math.sin(t * 13) : 1; // cracked: its light trembles
       if (seen && fall > 0) jails.set(i, {x: cx, y: cy, z: cz, size: Math.max(0.02, size) * (m.caught[1] > 1.2 ? 0.75 : 1) /* under the hall's low roof */, turn: lerp(now * small * 3, 0.3, hers ? smooth(CRACK - 0.8, CRACK, t) : 0), tilt: down ? [0, lean()] : null, power: ill * (0.7 + (down ? 0.5 : 1.7) * flash + small * 0.5), crack: hers ? t - CRACK : -1, now}); else jails.hide(i);
       cages.blow(i, c[0], c[1], c[2], shown || down ? since : -1);
-      const lit = seen && fall > 0 ? Math.max(flash * 1.6, 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
+      const lit = seen && fall > 0 ? Math.max(flash * (down ? 0.6 : 1.6), 0.5 * fall * (since < 0 ? 1 : 0)) : 0; if (lit > blow) { blow = lit; cold.position.set(c[0], c[1] + 1.6, c[2] + 0.9); cold.color.set('#8fb0ff'); }
       const bright = smooth(0.03, 0.3, q), there = smooth(0.94, 1, q), arrive = q >= 1 ? Math.exp(-(t - at - HOLD[i] - FLY) * 3) : 0;
       if (since < 0 && !down) { // before it falls: a cold light comes down from where the castle is
         const e = castle.at, dive = tt => { const k = clamp01((tt - hit + CLOSE + DOWN) / DOWN), f = 1 - (1 - k) ** 1.6; return CP.set(lerp(c[0] + (e.x - c[0]) * 0.12 + 9, c[0], f), lerp(46, c[1] + 15, f), lerp(-46, c[2], f)); }, f0 = smooth(hit - CLOSE - DOWN, hit - CLOSE - DOWN + 0.3, t);
