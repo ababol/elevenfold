@@ -67,7 +67,7 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media (pointer:coarse){#give,#takeit,#sound,.get button{min-height:44px}.keys,.playing #take .keys{display:none}}
 @media (max-width:640px) and (max-aspect-ratio:1/1){
-  #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 142px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
+  #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
   #top{align-items:center;text-align:center;padding-top:max(58px,env(safe-area-inset-top))}h1 img{width:min(70vw,300px)}
   .get{gap:9px;margin-top:14px;justify-content:center}#top .get{position:absolute;bottom:22px;left:12px;right:12px;flex-wrap:nowrap}#top .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#top .get small{font-size:11px}
   #words h2{top:max(64px,calc(env(safe-area-inset-top) + 50px));right:var(--side);width:fit-content}
