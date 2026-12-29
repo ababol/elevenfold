@@ -140,10 +140,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   function plan(m) {
     const s = m.do = SCRIPT[m.n], here = w => [HALL_AT + w[0], w[1], w[2]], seat = [m.seat.x, m.seat.y, m.seat.z]; m.way = s.way ? [seat, ...s.way.map(here)] : null; m.long = m.way ? long(m.way) : 0; m.caught = m.way ? m.way.at(-1) : seat; return m;
   }
+  async function people(hall) {
+    const all = await loadBand(), band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; if (PHONE) thin(a.root); scene.add(a.root); band.push(plan({n, a, how: all[n], seat: hall.seat(n)})); await new Promise(ok => setTimeout(ok, 0)); } return band;
+  }
   async function fetchAll() {
     await loaded.catch(() => {}); sea ||= createCloudSea(T, scene); await sea.prepare(renderer, camera); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
+    if (set) { set.band = await people(set.hall); ready = true; return; } // a phone let them go after the last time
     const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createCages(ELEVEN.length + 1); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root); scene.add(root);
-    const band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; if (PHONE) thin(a.root); scene.add(a.root); band.push(plan({n, a, how: all[n], seat: hall.seat(n)})); await new Promise(ok => setTimeout(ok, 0)); }
+    const band = await people(hall);
     const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; const solid = solidCage(); root.add(shot, cold, solid); set = {root, hall, cages, band, shot, cold, solid}; ready = true;
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
@@ -151,8 +155,11 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   let sea = null; function away() { sea?.off(); behind(false); W.far.visible = true; if (!set) return; set.root.visible = set.hall.root.visible = false; set.hall.update(0, 0, {show: false}); set.cold.intensity = 0; for (const m of set.band) m.a.root.visible = false; for (const m of rocks()) m.g.visible = true; if (PHONE) free(); }
   // phones: eleven people 50 points high need no drawn line round each part, a quarter of all triangles in front of the hall
   const thin = root => { const lines = []; root.traverse(o => { if (o.isMesh && o.material.type === 'MeshBasicMaterial') lines.push(o); }); for (const o of lines) o.removeFromParent(); };
-  // phones: the graphics chip forgets the band and the hall again; whoever starts another new game waits a moment for them
-  const free = () => { for (const r of [set.hall.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) o.material.map?.dispose(); }); };
+  // phones: the graphics chip forgets the band and the hall again, and the page lets go of its eleven people: Safari closes a page that grows too big. Whoever starts another new game waits a moment for them
+  const free = () => {
+    if (!set.band.length) return; for (const r of [set.hall.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) { o.material.map?.dispose(); o.skeleton.dispose(); } });
+    for (const m of set.band) { m.a.root.removeFromParent(); delete m.a; } set.band = []; ready = false; coming = null;
+  };
   const path = (m, i, q, out) => { // the way of one light, q: 0 to 1, from the seat out of the hall and over the trees to its floor of the castle
     const s = {x: m.caught[0], y: m.caught[1], z: m.caught[2]}, e = castle.at, k = m.n - 1, a = 1 - q, x3 = e.x + SPOTS[k][0], y3 = e.y - 34 + k * 9.4, z3 = e.z + SPOTS[k][1] + 1.5;
     return out.set(a * a * a * s.x + 3 * a * a * q * (s.x * 1.02 + 1.5) + 3 * a * q * q * (s.x + 40) + q * q * q * x3, a * a * a * (s.y + 1.2) + 3 * a * a * q * 17 + 3 * a * q * q * (e.y * 0.9) + q * q * q * y3, a * a * a * s.z + 3 * a * a * q * 6 + 3 * a * q * q * -260 + q * q * q * z3);
