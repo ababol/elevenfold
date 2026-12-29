@@ -85,13 +85,13 @@ export const setHour = (u, light, red = 0) => { const dusk = Math.min(1, Math.ma
 // Over the port the day has a golden sky
 export const GOLDEN = `${ramp('golden', [[.60, '#a9685c'], [.70, '#cf8566'], [.80, '#eeab7c'], [.92, '#ffd5a4'], [1, '#fff0d2']])}vec3 tone(vec3 c,float up,vec3 way){float foot=(1.-up)*(1.-up);return mix(cloud(c,up),golden(dot(c,vec3(.3,.59,.11))-.12*foot),hours.x);} vec3 airAt(vec3 way){return mix(haze(),vec3(.93,.60,.42),hours.x);} float there(float far){return 1.;}`;
 const PLAIN = 'vec3 tone(vec3 c,float up,vec3 way){return cloud(c,up);} vec3 airAt(vec3 way){return haze();} float there(float far){return 1.;}';
-// ground: [a, b], the low carpets fade out between these heights, so that no hard line shows where they lie on the land
+// over: clouds farther away than this many metres count as this far, so that they lie over the land and no hill cuts a hard line into them
 // list: [x, y of the foot, z, width, picture 0 to 8, turned round 1 or -1]. All of them are one drawing order, sorted from far to near for each picture.
-export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760], thick = .8, tones = PLAIN, ground = null} = {}) {
+export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760], thick = .8, tones = PLAIN, over = 0} = {}) {
   const n = list.length, g = new T.InstancedBufferGeometry(), at = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), how = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2);
   g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', at); g.setAttribute('how', how); g.instanceCount = n; at.setUsage(T.DynamicDrawUsage); how.setUsage(T.DynamicDrawUsage);
   const mesh = new T.Mesh(g, new T.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
-    vertexShader: `attribute vec4 at;attribute vec2 how;varying vec2 uvC,st;varying float dist;varying vec3 way;flat varying float land;varying float rest;
+    vertexShader: `attribute vec4 at;attribute vec2 how;varying vec2 uvC,st;varying float dist;varying vec3 way;flat varying float land;
       const vec4 SHEET[${N}]=vec4[${N}](${SHEET.map(r => `vec4(${r.map(v => v.toFixed(1)).join()})`).join()});
       void main(){
         vec4 s=SHEET[int(how.x+.5)];
@@ -99,14 +99,15 @@ export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760]
         // Upright for a level eye, tipped back for one that looks down
         vec3 side=normalize(cross(look,vec3(0.,1.,0.))),up=normalize(cross(side,look));
         vec3 p=foot+side*position.x*at.w+up*(position.y-.12)*at.w*s.w/s.z;
-        st=vec2(position.x*2.,position.y);dist=distance(foot,cameraPosition);way=p-cameraPosition;land=step(8.5,how.x);rest=${ground ? `how.x>5.5 ? smoothstep(${ground.map(v => v.toFixed(1)).join()},p.y) : 1.` : '1.'};
+        st=vec2(position.x*2.,position.y);dist=distance(foot,cameraPosition);way=p-cameraPosition;land=step(8.5,how.x);
         uvC=(s.xy+vec2(position.x*how.y+.5,1.-position.y)*s.zw)/vec2(3072.,1536.);
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        vec4 seen=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*seen;${over ? `
+        vec4 near=projectionMatrix*vec4(0.,0.,max(seen.z,-${over.toFixed(1)}),1.);gl_Position.z=near.z/near.w*gl_Position.w;` : ''}
       }`,
-    fragmentShader: `uniform sampler2D clouds;varying vec2 uvC,st;varying float dist;varying vec3 way;flat varying float land;varying float rest;${HOURS}${tones}
+    fragmentShader: `uniform sampler2D clouds;varying vec2 uvC,st;varying float dist;varying vec3 way;flat varying float land;${HOURS}${tones}
       void main(){
         vec4 t=texture2D(clouds,uvC);
-        float a=t.a*mix(smoothstep(.0,.2,st.y),1.,land)*smoothstep(${near.map(v => v.toFixed(1)).join()},dist)*there(dist)*rest;
+        float a=t.a*mix(smoothstep(.0,.2,st.y),1.,land)*smoothstep(${near.map(v => v.toFixed(1)).join()},dist)*there(dist);
         if(a<.004)discard;
         vec3 air=airAt(way),c=mix(land>.5 ? t.rgb*vec3(.74,.80,.86) : tone(t.rgb,smoothstep(.04,.62,st.y),way),air,smoothstep(${far.map(v => v.toFixed(1)).join()},dist)*${thick.toFixed(2)}*(1.-.35*st.y));
         gl_FragColor=vec4(shown(c),a);
