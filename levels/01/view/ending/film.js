@@ -419,6 +419,10 @@ function banks(low=false) {
   const put=(x,y,z,w,kind)=>list.push([x,y,z,w,kind*3+Math.floor(rand()*2.999),rand()<.5?1:-1]);
   if(low) {
     for(let i=0;i<12;i++)put(-195+i*37,-6,-143+rand()*11,86+rand()*34,i%3?1:0);
+    // Mist over the whole land, row behind row
+    for(const [x,y,z,w] of [[-150,14,-128,120],[-98,16,-134,118],[-52,10,-136,112],[-4,2,-134,104],[42,0,-136,96],[86,0,-130,96],
+      [-118,12,-98,104],[-72,12,-104,100],[-30,8,-100,92],[10,0,-102,84],[48,-2,-104,78],
+      [-88,10,-74,84],[-50,8,-78,80],[-14,2,-78,66],[18,-2,-84,60]])put(x,y,z,w,2);
     put(-36,2,-118,92,0);
     put(93,8,-126,104,0);
     put(35,4,-136,96,0);
@@ -504,7 +508,7 @@ export function makeSky(T, {clouds: CLOUDS}) {
   const heaps=CLOUDS.createLayers(T,banks(),uniforms,{far:[150,900],thick:.72});
   upper.add(heaps);
   const lower=new T.Group();
-  const ceiling=CLOUDS.createLayers(T,banks(true),uniforms,{far:[400,900],thick:.4});
+  const ceiling=CLOUDS.createLayers(T,banks(true),uniforms,{far:[400,900],thick:.4,tones:CLOUDS.GOLDEN,over:48});
   lower.add(ceiling);
   group.add(lower);
   const trails=wind(T,group,uniforms);

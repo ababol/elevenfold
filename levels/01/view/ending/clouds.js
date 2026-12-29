@@ -82,9 +82,12 @@ export const uniformsFor = T => ({hours: {value: new T.Vector3(1, 0, 0)}, red: {
 export const setHour = (u, light, red = 0) => { const dusk = Math.min(1, Math.max(0, light)), night = Math.min(1, Math.max(0, light - 1)); u.hours.value.set(1 - dusk, dusk - night, night); u.red.value = red; };
 
 // What a set of clouds says about its colours: a painted cloud seen in a direction, the air far away there, and how much of all of it there is
+// Over the port the day has a golden sky
+export const GOLDEN = `${ramp('golden', [[.60, '#a9685c'], [.70, '#cf8566'], [.80, '#eeab7c'], [.92, '#ffd5a4'], [1, '#fff0d2']])}vec3 tone(vec3 c,float up,vec3 way){float foot=(1.-up)*(1.-up);return mix(cloud(c,up),golden(dot(c,vec3(.3,.59,.11))-.12*foot),hours.x);} vec3 airAt(vec3 way){return mix(haze(),vec3(.93,.60,.42),hours.x);} float there(float far){return 1.;}`;
 const PLAIN = 'vec3 tone(vec3 c,float up,vec3 way){return cloud(c,up);} vec3 airAt(vec3 way){return haze();} float there(float far){return 1.;}';
+// over: clouds farther away than this many metres count as this far, so that they lie over the land and no hill cuts a hard line into them
 // list: [x, y of the foot, z, width, picture 0 to 8, turned round 1 or -1]. All of them are one drawing order, sorted from far to near for each picture.
-export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760], thick = .8, tones = PLAIN} = {}) {
+export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760], thick = .8, tones = PLAIN, over = 0} = {}) {
   const n = list.length, g = new T.InstancedBufferGeometry(), at = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), how = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2);
   g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', at); g.setAttribute('how', how); g.instanceCount = n; at.setUsage(T.DynamicDrawUsage); how.setUsage(T.DynamicDrawUsage);
   const mesh = new T.Mesh(g, new T.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
@@ -98,7 +101,8 @@ export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760]
         vec3 p=foot+side*position.x*at.w+up*(position.y-.12)*at.w*s.w/s.z;
         st=vec2(position.x*2.,position.y);dist=distance(foot,cameraPosition);way=p-cameraPosition;land=step(8.5,how.x);
         uvC=(s.xy+vec2(position.x*how.y+.5,1.-position.y)*s.zw)/vec2(3072.,1536.);
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        vec4 seen=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*seen;${over ? `
+        vec4 near=projectionMatrix*vec4(0.,0.,max(seen.z,-${over.toFixed(1)}),1.);gl_Position.z=near.z/near.w*gl_Position.w;` : ''}
       }`,
     fragmentShader: `uniform sampler2D clouds;varying vec2 uvC,st;varying float dist;varying vec3 way;flat varying float land;${HOURS}${tones}
       void main(){
