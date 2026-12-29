@@ -85,9 +85,9 @@ export const setHour = (u, light, red = 0) => { const dusk = Math.min(1, Math.ma
 // Over the port the day has a golden sky
 export const GOLDEN = `${ramp('golden', [[.60, '#a9685c'], [.70, '#cf8566'], [.80, '#eeab7c'], [.92, '#ffd5a4'], [1, '#fff0d2']])}vec3 tone(vec3 c,float up,vec3 way){float foot=(1.-up)*(1.-up);return mix(cloud(c,up),golden(dot(c,vec3(.3,.59,.11))-.12*foot),hours.x);} vec3 airAt(vec3 way){return mix(haze(),vec3(.93,.60,.42),hours.x);} float there(float far){return 1.;}`;
 const PLAIN = 'vec3 tone(vec3 c,float up,vec3 way){return cloud(c,up);} vec3 airAt(vec3 way){return haze();} float there(float far){return 1.;}';
-// over: clouds farther away than this many metres count as this far, so that they lie over the land and no hill cuts a hard line into them
+// over: clouds farther away than this many metres count as this far, so that they lie over the land and no hill cuts a hard line into them; until: but not those farther away than this
 // list: [x, y of the foot, z, width, picture 0 to 8, turned round 1 or -1]. All of them are one drawing order, sorted from far to near for each picture.
-export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760], thick = .8, tones = PLAIN, over = 0} = {}) {
+export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760], thick = .8, tones = PLAIN, over = 0, until = 1e5} = {}) {
   const n = list.length, g = new T.InstancedBufferGeometry(), at = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), how = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2);
   g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', at); g.setAttribute('how', how); g.instanceCount = n; at.setUsage(T.DynamicDrawUsage); how.setUsage(T.DynamicDrawUsage);
   const mesh = new T.Mesh(g, new T.ShaderMaterial({uniforms, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
@@ -102,7 +102,7 @@ export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760]
         st=vec2(position.x*2.,position.y);dist=distance(foot,cameraPosition);way=p-cameraPosition;land=step(8.5,how.x);
         uvC=(s.xy+vec2(position.x*how.y+.5,1.-position.y)*s.zw)/vec2(3072.,1536.);
         vec4 seen=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*seen;${over ? `
-        vec4 near=projectionMatrix*vec4(0.,0.,max(seen.z,-${over.toFixed(1)}),1.);gl_Position.z=near.z/near.w*gl_Position.w;` : ''}
+        vec4 near=projectionMatrix*vec4(0.,0.,dist<${until.toFixed(1)}?max(seen.z,-${over.toFixed(1)}):seen.z,1.);gl_Position.z=near.z/near.w*gl_Position.w;` : ''}
       }`,
     fragmentShader: `uniform sampler2D clouds;varying vec2 uvC,st;varying float dist;varying vec3 way;flat varying float land;${HOURS}${tones}
       void main(){
@@ -122,9 +122,11 @@ export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760]
 }
 
 /* ---------- the opening: the castle over a sea of clouds, a warm evening on the left, violet on the right, snowy mountains far away and wooded hills in the gaps ---------- */
-const FLOOR = 24; // metres over the ground: higher than everything that is built there
+const FLOOR = 34; // metres over the ground: higher than everything that is built there, and than the hills
 const EVENING = `
-uniform float shows;
+uniform float shows,dawn; // dawn: 0 in the moonlight, 1 when the sun has coloured everything
+vec3 moonlit(vec3 c){float l=dot(c,vec3(.3,.59,.11));return mix(mix(vec3(.0,.09,.27),vec3(.27,.49,.86),smoothstep(.36,1.,l)),c,dawn);}
+#define shown(c) shown(moonlit(c))
 float there(float far){return shows*smoothstep(1295.,1130.,far);}
 float warmAt(vec3 way){return smoothstep(.22,-.34,way.x/max(.001,-way.z));}
 ${ramp('warmCloud', [[.61, '#7d6495'], [.65, '#956a95'], [.70, '#b0759a'], [.77, '#d08495'], [.84, '#ee9087'], [.93, '#fda980'], [1, '#fdd097']])}
@@ -137,7 +139,7 @@ ${ramp('right', [[0, '#cfa0b8'], [.02, '#c29dbb'], [.062, '#9f91ca'], [.122, '#7
 `;
 /** createCloudSea(T, scene): await .prepare(renderer, camera) while the game loads; .update(camera, seconds) in every picture of the opening while the camera is up there; .off() afterwards. .amount: how much of it shows, 0 to 1 */
 export function createCloudSea(T, scene) {
-  const u = {...uniformsFor(T), shows: {value: 0}, eye: {value: new T.Vector3()}, inverse: {value: new T.Matrix4()}, clock: {value: 0}}, root = new T.Group(); root.visible = false; setHour(u, 1);
+  const u = {...uniformsFor(T), shows: {value: 0}, dawn: {value: 1}, eye: {value: new T.Vector3()}, inverse: {value: new T.Matrix4()}, clock: {value: 0}}, root = new T.Group(); root.visible = false; setHour(u, 1);
   // The sky, drawn before everything that stands in it
   const quad = new T.BufferGeometry(); quad.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const sky = new T.Mesh(quad, new T.ShaderMaterial({uniforms: u, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
@@ -156,7 +158,7 @@ export function createCloudSea(T, scene) {
         // The snowy mountains on the horizon, a range as wide as the picture
         vec2 m=vec2(fract(x*.86+.46),(d.y+.010)/.040);
         if(m.y>0.&&m.y<1.){vec4 far=textureLod(clouds,vec2((2049.+m.x*1022.)/3072.,(1137.-m.y*61.)/1536.),0.);c=mix(c,mix(far.rgb,airAt(d),.22),far.a*step(0.,d.y+.012));}
-        if(d.y<0.){float far=(eye.y-24.)/-d.y;c=mix(c,mix(tone(seaTile((eye.xz+d.xz*far)/700.),.6,d),airAt(d),.45),smoothstep(0.,.010,-d.y));}
+        if(d.y<0.){float far=max(4.,eye.y-${FLOOR}.)/-d.y;c=mix(c,mix(tone(seaTile((eye.xz+d.xz*far)/700.),.6,d),airAt(d),.45),smoothstep(0.,.010,-d.y));}
         gl_FragColor=vec4(shown(c),shows);
       }`}));
   sky.frustumCulled = false; sky.renderOrder = -15;
@@ -167,7 +169,7 @@ export function createCloudSea(T, scene) {
         vec3 way=at-cameraPosition;float far=length(way);vec2 p=at.xz/260.;
         vec3 a=seaTile(p),b=seaTile(mat2(.8,.6,-.6,.8)*p*.43+.37),c=mix(a,b,.35*smoothstep(150.,600.,far));
         vec3 q=mix(tone(c,.55,way),mix(vec3(.15,.32,.33),vec3(.30,.36,.47),smoothstep(150.,600.,far)),1.-smoothstep(.26,.66,c.r));
-        gl_FragColor=vec4(shown(mix(q,airAt(way),smoothstep(300.,1120.,far))),shows);
+        gl_FragColor=vec4(shown(mix(q,airAt(way),smoothstep(300.,1120.,far))),shows*smoothstep(0.,13.,cameraPosition.y-${FLOOR}.)); // softly, as the eye comes out of it
       }`}));
   floor.frustumCulled = false; floor.renderOrder = 1; floor.position.y = FLOOR;
   const list = []; let seed = 71; const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647, put = (x, y, z, w, kind, side = rand() < .5 ? 1 : -1) => list.push([x, y, z, w, kind, side]);
@@ -182,11 +184,12 @@ put(306, FLOOR - 9, -452, 330, 10, 1); put(214, FLOOR - 7, -620, 420, 9, 1); put
   heap(150, -262, 120, 3, 17); heap(108, -300, 116, 5, 20); heap(212, -236, 84, 6, 6); heap(372, -318, 118, 4, 15); heap(410, -400, 120, 5, 20); heap(258, -262, 78, 8, 4); heap(336, -256, 96, 7, 6);
   heap(318, -372, 130, 6, 11); heap(246, -402, 120, 7, 12); heap(372, -470, 150, 8, 17); heap(262, -520, 170, 4, 19); heap(330, -560, 180, 6, 18); heap(210, -470, 140, 3, 17);
   for (let i = 0; i < 16; i++) heap(-560 + i * 100 + rand() * 40, -1400 - rand() * 330, 300 + rand() * 90, 3 + i % 3, 44 + rand() * 20); // the last rows, up to the horizon
-  const heaps = createLayers(T, list, u, {near: [14, 46], far: [420, 1300], thick: .7, tones: EVENING});
+  const heaps = createLayers(T, list, u, {near: [14, 46], far: [420, 1300], thick: .7, tones: EVENING, over: 60, until: 560});
   root.add(sky, floor, heaps); scene.add(root); const coming = loadClouds(T).then(t => { u.clouds.value = t; it.ready = !!t; });
   const it = {root, ready: false, amount: 0,
-    update(camera, seconds) {
-      const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR - 3) / 13)); it.amount = shared.airborne = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; root.visible = it.amount > 0; if (!root.visible) return;
+    /** dawn: 0 moonlight, 1 sunrise. They are there before the eye is among them: they fill the gap between the land and the far mountains, which only a high eye sees */
+    update(camera, seconds, dawn = 1) {
+      const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR + 15) / 19)); it.amount = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; u.dawn.value = shared.sunrise = dawn; shared.airborne = it.amount; root.visible = it.amount > 0; if (!root.visible) return;
       camera.updateMatrixWorld(); u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.inverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.clock.value = seconds; heaps.sort(camera);
     },
     /** behind the loading bar: the picture goes to the graphics card and every program is drawn once, or the film stands still when the camera comes up */

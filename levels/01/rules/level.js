@@ -49,6 +49,7 @@ const DROP = {dewcap: 0, tuskling: 0.004, stinger: 0.004, thornboar: 0.015, pebb
 const LEVEL = {number: 1, name: 'Glasshouse gardens', boss: 'The Wintering House',
   elite: {name: 'The Orchid Mantis', model: true, like: 'thornboar', hw: 20, h: 73}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, picked by Arnaud on 2026-12-26 ("Pick the orchid !"). like: the monster that stands in for it if its file doesn't come
   hits: [3, 3, 3], // how many hits the boss takes in each part, the same as TUNE.boss.hitsPerPhase. One more in each part than before (Arnaud, 2026-12-28, every boss)
+  cracked: true, // the musician waits in the castle's cage that Sella's arrow cracked in the opening (core/view/band.js)
   way: () => gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you', how: 'Climb on your arrows and hit its core from above', wake: 'Wake the house in the snow with the Eye',
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it

@@ -668,10 +668,10 @@ function stepMob(m, dt) {
       const keep = prey === p || u ? goal + Math.sin(m.sway * 0.7) * 80 : goal;
       m.vx = toward(m.vx, clamp(keep - m.x, -1, 1) * speed, 200 * dt); m.vy = toward(m.vy, clamp((high + Math.sin(m.sway * 2) * 8 - m.y) * 2, -90, 90), 300 * dt);
     } else {
-      if (m.ground) { m.leap = 0; const stay = T.does === 'lob' && prey && dist < T.reach - 20; m.vx = stay ? 0 : Math.abs(to - m.x) > 6 + stop * 0.9 ? Math.sign(to - m.x) * speed * (prey ? 1 : 0.4) : 0; }
+      if (m.ground) { m.leap = 0; const stay = T.does === 'lob' && prey && dist < T.reach - 20, off = Math.abs(to - m.x); m.stands = !prey && off <= (m.stands ? 26 : 6); /* on its round it stands until its goal is well ahead: at one and the same distance it stopped, went on and turned round in every picture (Arnaud, 2026-12-29) */ m.vx = stay || m.stands ? 0 : off > 6 + stop * 0.9 ? Math.sign(to - m.x) * speed * (prey ? 1 : 0.4) : 0; }
       if (m.leap) m.vx = m.leap;
     }
-    m.face = Math.sign(prey === p ? dx : gx) || m.face; if (!prey && !m.vx) m.face = side * -1;
+    m.face = Math.sign(prey === p ? dx : prey ? gx : T.flies ? (Math.abs(gx) > 12 ? gx : 0) : m.vx) || m.face;
     const level = prey !== p || Math.abs(dy) < (T.does === 'lob' || T.flies ? 220 : 34);
     if (prey && level && (m.ground || T.flies) && m.t <= 0) {
       if (dist < (prey === 'wall' || prey === 'hall' ? (T.does === 'lob' || T.does === 'sting' ? T.reach : T.does === 'charge' ? T.runup || 120 : 14) : T.reach)) { m.mode = 'warn'; m.t = T.warn; m.prey = prey; if (near(m.x)) tone(520, 620, 0.05, 'square', 0.02); }

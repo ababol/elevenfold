@@ -9,7 +9,7 @@
 // ?speed=film: what plays by itself: the title screen, the opening shot, and after the last fight the zeppelin that comes and the flight, all as in the game (Arnaud, 28 December 2026). Each second counts for itself, so the table says when it was slow, and how long the longest stop was.
 // The clock of Safari has steps of 1 ms: a job of less than about 3 ms can't be timed, and its best time is never taken for less than 2 (the first version called a cold phone slow for this reason).
 import * as T from 'three';
-import {debug as Q, draw3, views, quality, intro} from './view/view.js';
+import {debug as Q, draw3, views, quality, intro, bringOpening} from './view/view.js';
 import {drawHud} from './view/hud.js';
 
 const S = Q.screen, CITY = -100, RUINS = 1830; let many = 3;
@@ -86,7 +86,7 @@ async function watch(name, over, most, tend = () => {}) {
 }
 // The jump leads to the last hit of the last fight, so the port, the ship, the troops that go aboard and the flight run as they do in the game. Sella is put on the deck, with E held and the musician free.
 async function film(quick, say) {
-  const rows = [], add = async (name, ...o) => { say(name); rows.push(await watch(name, ...o)); }; menu.open('title'); await add('title', () => false, 15 * quick);
+  const rows = [], add = async (name, ...o) => { say(name); rows.push(await watch(name, ...o)); }; menu.open('title'); await add('title', () => false, 15 * quick); let here = !intro.wanted(); if (!here) { bringOpening().then(() => { here = true; }); await add('band comes', () => here, 60); }
   menu.close(); for (const turn of ['opening', 'opening again']) { reset(); state = 'play'; views.snap = true; window.showOpening(); if (!intro.on) break; await add(turn, () => !intro.on, 120 * quick); }
   if (!JUMPS.some(j => j.id === 'ending')) return rows;
   devJump('ending'); views.snap = true; const hold = () => { p.hp = K.maxHp; }; await add('ship comes', () => gate?.open, 60 * quick, hold);
