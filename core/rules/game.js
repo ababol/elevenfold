@@ -135,8 +135,8 @@ function dropCoins(x, y, n) { for (let i = 0; i < n; i++) coins.push({x, y: y - 
 const nextLine = () => town.build <= 0 && LINES[town.walls.length] < (nextRift()?.x ?? 1e9) ? LINES[town.walls.length] : null;
 function spots() {
   const list = [], day = clock.part === 'day', next = STAGES[town.stage + 1], add = (x, label, cost, act, more = {}) => list.push({x, label, cost, act, ...more});
-  if (gate) { if (!gate.open) return []; }
   for (const b of bags) if (b.ground && b.wait <= 0 && forMe(b)) add(b.x, '', 0, () => equip(b), {bag: b, y: b.y, first: 8});
+  if (gate && !gate.open) return list; // the boss has fallen and the way out is not ready yet: only loot (Arnaud, 2026-12-29: "whhy cant i E / take the helmet here?")
   // Something a builder has to make: not offered twice, and not without a builder.
   const work = (key, x, label, cost, seconds, done, more = {}) => asks ? asks.set(key, done) : jobAt(key) ? add(x, 'Waiting for your builders', 0, null, {...more, act: null})
     : builders().length ? add(x, label, cost, () => { order(key, x, seconds, done); Object.assign(jobAt(key), {tree: more.tree, wide: more.wide}); }, more) : add(x, `${label}. Hire a builder first`, 0, null, {...more, lock: 'builder'}); // lock: what is missing, shown with a small cross above the building
