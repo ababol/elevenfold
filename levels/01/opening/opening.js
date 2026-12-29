@@ -17,7 +17,7 @@ import {ownLamp} from '../view/own-lamps.js';
 import {H, createCages} from '../view/band.js';
 import {DRAGON} from '../view/mates.js'; // the last boss: tools/build.js puts it there from levels/12/view
 import {createCloudSea} from '../view/ending/clouds.js';
-const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
+const OFF = 'elevenfold-no-opening', WAIT = 8, LONGER = 5, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; LONGER: how much longer a phone may take to make its drawing programs, which would else make the first seconds stutter for whoever plays for the first time and taps at once; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 const TIME = 25.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
 // Who is taken when and where. at: seconds, on the beats of the song, when the cage hits the ground; in voice.mp3 their instrument stops there (tools: the project's files, band-intro/). up: they stop playing and look up; go: they run, along way: [side, height, depth] in metres from the middle of the hall.
 // The song loses them in the order in which it gets them back: the last floor's musician first, Linnea last.
@@ -145,7 +145,7 @@ function createFlight() {
 }
 
 export function createOpening({camera, W, sky, focus, still, scene, renderer, her, loaded}) {
-  let on = false, t = 0, wait = 0, ready = false, veil = 0, leaving = false, castle = null, day = null, view = null, said = false, coming = null, set = null, now = 0;
+  let on = false, t = 0, wait = 0, held = 0, ready = false, veil = 0, leaving = false, castle = null, day = null, view = null, said = false, coming = null, set = null, now = 0;
   const off = () => { try { return !!localStorage.getItem(OFF); } catch { return false; } }, ELEVEN = ORDER;
   const rocks = () => W.marks.filter(m => m.x < HALL_AT + 14 && m.x > HALL_AT - 16);
   // From the script: where the musician runs, how fast, and where the cage gets them
@@ -238,13 +238,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   const it = {
     calm: 0, // since when the castle floats: it stands still during the shot, and then starts softly from there
     voice: null, // {play(from), stop()}, given by main.js: the band's song, how it loses them, and the storyteller
+    busy: false, // view.js: phones still make its drawing programs
     get on() { return on; }, get time() { return t; }, set time(v) { t = v; } /* for the tests */, TIME,
     /** how loud the level's own song may be meanwhile: it comes with the day */
     get song() { return on ? smooth(HOME3 - 2, HOME, t) : 1; },
     wanted: () => !still && !off(),
     /** the hall and the band, fetched while the title screen is open. Gives a promise */
     bring() { return coming ||= fetchAll().catch(e => { coming = null; throw e; }); },
-    start() { on = true; t = wait = veil = 0; leaving = said = false; castle = view = null; it.bring().catch(e => { console.warn('No opening', e); wait = WAIT + 1; }); day = {part: clock.part, t: clock.t, time: stats.time, light: clock.light}; it.calm = performance.now(); document.documentElement.dataset.film = '1'; },
+    start() { on = true; t = wait = held = veil = 0; leaving = said = false; castle = view = null; it.bring().catch(e => { console.warn('No opening', e); wait = WAIT + 1; }); day = {part: clock.part, t: clock.t, time: stats.time, light: clock.light}; it.calm = performance.now(); document.documentElement.dataset.film = '1'; },
     stop() { if (!on) return; on = false; it.voice?.stop(); away(); it.calm = performance.now(); if (window.views) window.views.fresh = true; delete document.documentElement.dataset.film; },
     skip() { if (on && !leaving && t + wait > 0.4) { leaving = true; it.voice?.stop(); } },
     // The game's camera has just been set for Sella. For the land, light and lines it now stands beside the place we fly over.
@@ -252,9 +253,9 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       if (!on) { if (!leaving) veil = Math.max(0, veil - dt / IN); return; } if (state !== 'play') return it.stop();
       dt = Math.min(dt, 0.1); clock.part = day.part; clock.t = day.t; stats.time = day.time; it.calm = performance.now(); now = t;
       if (leaving) { veil = Math.min(1, veil + dt / OUT); if (veil === 1) { leaving = false; return it.stop(); } } else if (veil) veil = Math.max(0, veil - dt / IN);
-      if (!ready && !t) { wait += dt; if (wait > WAIT) leaving = true; } // the band isn't here yet; if it doesn't come, the game begins without the shot
+      const holds = !t && (!ready || it.busy && (held += dt) < LONGER); if (holds) { wait += dt; if (!ready && wait > WAIT) leaving = true; } // the band isn't here yet; if it doesn't come, the game begins without the shot
       else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said) { said = true; it.voice?.play(t); } }
-      if (t >= TIME) return it.stop(); if (!ready) return;
+      if (t >= TIME) return it.stop(); if (!ready || holds) return;
       const c = W.castle, first = !castle, end = ending = {from: camera.position.clone(), at: focus.clone(), fov: camera.fov, her: focus.clone()}; castle ||= {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value};
       const own = {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value}, v = camera3(t, end, castle.at, X(boss.x)), lens = Math.min(Math.max(1, 1.6 / camera.aspect), 1.7), wide = f => 2 * Math.atan(Math.tan(f * Math.PI / 360) * lens) * 180 / Math.PI, k = smooth(ROAD, HOME3, t);
       view = {at: v.at.clone(), to: v.to.clone(), fov: lerp(wide(v.fov), v.fov, v.own), haze: lerp(lerp(castle.haze, 0.25, smooth(UP, UP + 2, t)), own.haze, k), castle: castle.at.clone().lerp(own.at, k), turn: lerp(castle.turn, own.turn, k)};

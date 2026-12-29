@@ -100,7 +100,7 @@ export async function prepare3() {
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
 }
 // The opening shot needs things of its own. Computers have fetched them already; phones do it once a new game is likely.
-export const bringOpening = async () => { if (intro.wanted()) await intro.bring().then(() => PHONE && all3?.run(calmly(), undefined, true)).catch(e => console.warn('No opening', e)); };
+export const bringOpening = async () => { if (!intro.wanted()) return; intro.busy = PHONE; try { await intro.bring(); if (PHONE) await all3?.run(calmly(), undefined, true); } catch (e) { console.warn('No opening', e); } finally { intro.busy = false; } };
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
   const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); if (OWN.MATE) await loadPeople(['mate']); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { if (HALL) await (await hallWork).loadHall(); for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
