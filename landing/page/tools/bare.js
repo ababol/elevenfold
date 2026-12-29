@@ -1,0 +1,7 @@
+// Takes the comments out of the copied game files and gives a few names in them others. node tools/bare.js FOLDER
+const fs = require('fs'), path = require('path'), {execSync} = require('child_process'), ts = require(path.join(execSync('npm root -g').toString().trim(), 'typescript')), P = process.argv[2];
+let n = 0; const go = d => { for (const f of fs.readdirSync(d, {withFileTypes: true})) { const p = path.join(d, f.name); if (f.isDirectory()) go(p); else if (/\.js$/.test(p) && !/vendor/.test(p)) { const was = fs.readFileSync(p, 'utf8');
+  let t = ts.transpileModule(was, {compilerOptions: {target: 'ESNext', module: 'ESNext', removeComments: true}, fileName: p}).outputText.replace(/^export \{\};\s*$/m, /^(import|export)\b/m.test(was) ? 'export {};' : '');
+  t = t.replace(/\/\/[^\n'"`]*(Nerys|[Tt]welve|traitor)[^\n]*/g, '').replace(/traitor/g, 'odd').replace(/all of the Twelve|the Twelve/g, 'the band'); fs.writeFileSync(p, t); n += was.length - t.length; } } };
+const only = process.argv[3]; for (const d of only ? [only] : ['view', 'water', 'rules', 'elf', 'coop', 'title']) go(path.join(P, d)); if (!only) for (const f of ['own.js', 'boss-sounds.js']) { const d = path.join(P, f); fs.writeFileSync(d, ts.transpileModule(fs.readFileSync(d, 'utf8'), {compilerOptions: {target: 'ESNext', module: 'ESNext', removeComments: true}}).outputText); }
+console.log('comments taken out:', Math.round(n / 1024), 'KB');

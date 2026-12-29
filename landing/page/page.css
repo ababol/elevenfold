@@ -1,0 +1,113 @@
+@font-face{font-family:Figtree;font-weight:400 900;font-display:swap;src:url(kit/brand/figtree-latin-700-normal.woff2) format('woff2')}
+:root{--cream:#ffedcc;--orange:#e07f3a;--gold:#f7ad4e;--light:#ffdf98;--night:#041439;--blue:#0a2453;--side:max(5vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+*{box-sizing:border-box;margin:0}
+html{overflow-x:clip;background:#d8a3b3;color-scheme:only light;-webkit-text-size-adjust:100%}
+body{font:700 18px/1.35 Figtree,system-ui,sans-serif;color:var(--cream);overflow-x:hidden}
+button,a{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#hands,#take,#sound,#player,.get{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.playing{-webkit-user-select:none;user-select:none}
+#stage{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;overflow:hidden;background:#d8a3b3}
+#stage>*,#stage canvas,#still img{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* The loading picture lies exactly where the live one begins (opening.js, S.draw at the top of the page), at every shape of the window: height .62 with the bottom at -.255 and the right edge at most at .36 (wide), height .8 around .03 (upright). Under it the same picture, tiny, until it is here (tools/stills.py) */
+#still{transition:opacity .4s;container-type:size;overflow:hidden}#still img{object-fit:cover;object-position:50% 100%;background:50% 100%/cover no-repeat}
+@media (min-aspect-ratio:1/1){#still img{object-position:right min(0px,max(100vw - 219.355vh,min(-32.258vh,50vw - 90.323vh))) bottom 0;object-position:right min(0px,max(100cqw - 219.355cqh,min(-32.258cqh,50cqw - 90.323cqh))) bottom 0;background-position:right min(0px,max(100vw - 219.355vh,min(-32.258vh,50vw - 90.323vh))) bottom 0;background-position:right min(0px,max(100cqw - 219.355cqh,min(-32.258cqh,50cqw - 90.323cqh))) bottom 0;background-image:url(data:image/webp;base64,UklGRs4AAABXRUJQVlA4IMIAAAAQBgCdASooABIAPu1yr1GppyQiqrgIATAdiWYAuzLjwRoNrK687IoYncWa/6JKjRjfmzeKnsykawAA/sVvvFAfgb2HmmtlLmG+4Li+IzVsxZb2Spns6CaxiU9JS1YZckUhekAszyzct+xhR3wPnDt3+sTaBWdw0ee4O7IQo0AMna8lFTQYYU/KumA1InNAF3fquZkQp/P85++pyPQcj1R6qS3pQiTtZeW8YZSMuTl6wIhOxkOX8chbOqlUyoHRwAgAAA==)}}
+@media (max-aspect-ratio:999/1000){#still img{background-image:url(data:image/webp;base64,UklGRrYAAABXRUJQVlA4IKoAAABwBQCdASoaABoAPt1WpU2opKOiN/qoARAbiWwAnTLVPOgkq20RrgZUqQE9cZsgExNRp+MAAP60A5HDwB6mnIsSDPruDtPtcMQgOCzkGtefWi+4z2OabQe1rV7s194Vm3aY0kffPqq3LIFuwLeZo9nh27AXASOXAkc8o+wKbEIs+sCsKz5lwMu/6sSZMI0JhxRZ1jFrrVYQxcEtG4Hm4+NeiSKt9XbysCAAAA==)}}@media (max-aspect-ratio:62/100){#still img{background-image:url(data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAAAwBACdASoQABoAPu1Ct1apoqakGAEwHYloAJ05QKkACU3JveDQZEaGswAA/rQPS58kXqlIj/ZwK+j4Z8WCpdIlvsjRZr276fRDpvAeHJ0eqtliMQQijC7d/2IVu2xEhiIGtNJGdeDIw0ylt4kBH4hk5MfLtk0JUCFIQP5Xc2sAAA==)}}
+#game{visibility:hidden}.live #game{visibility:visible}.live #still{opacity:0}
+#veil{opacity:0;pointer-events:none}
+#way{position:relative;pointer-events:none}#way a,#way button{pointer-events:auto}
+#top{position:absolute;top:0;left:0;right:0;height:100vh;height:100svh;padding:clamp(20px,5vh,56px) var(--side);display:flex;flex-direction:column;align-items:flex-start}
+h1 img{display:block;width:clamp(250px,33vw,540px);height:auto;filter:drop-shadow(0 3px 10px #04143955)}
+.line{font-size:clamp(21px,2vw,30px);margin-top:.5em;text-shadow:0 1px 3px #041439cc,0 0 22px #04143999}
+.get{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.get button{display:flex;align-items:center;gap:11px;border:0;cursor:pointer;text-align:left;line-height:1.1;font-size:17px;padding:11px 18px 12px 14px;border-radius:7px;background:var(--cream);color:var(--night);box-shadow:0 5px 0 #b56426,0 9px 18px #04143944;transition:transform .12s,box-shadow .12s}
+.get button:hover{transform:translateY(-2px);box-shadow:0 7px 0 #b56426,0 12px 20px #04143944}
+.get button:active{transform:translateY(4px);box-shadow:0 1px 0 #b56426}
+.get img{width:24px;height:24px;display:block}
+.get small{display:block;font-size:13px;opacity:.75}
+.get .soon{background:var(--blue);color:var(--cream);box-shadow:inset 0 0 0 2px #ffedcc55,0 5px 0 #020b22}
+#words h2,#end h2,#after h2{font-size:clamp(30px,4.4vw,81px);line-height:1.04;letter-spacing:-.015em;font-weight:800;text-wrap:balance;text-shadow:0 2px 4px #041439aa,0 0 34px #04143988}
+#words h2{position:fixed;left:var(--side);top:clamp(30px,8vh,90px);max-width:12em;opacity:0;visibility:hidden;will-change:opacity}
+#words h2:before{content:'';position:absolute;inset:-1.1em -1.7em;z-index:-1;background:radial-gradient(closest-side,#0a245370,#0a24535c 35%,#0a24532b 65%,#0a245300)}/* a soft shade behind the words, for pale skies */
+#words .low{left:auto;right:var(--side);top:auto;bottom:clamp(26px,7vh,80px);text-align:right}
+#end,#after{position:fixed;inset:0;height:100vh;height:100svh;padding:clamp(24px,6vh,64px) var(--side) clamp(24px,18vh,190px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;opacity:0;visibility:hidden;transform-origin:30% 50%;pointer-events:none;z-index:2}#end:before,#after:before{content:'';position:absolute;inset:-4%;z-index:-1;background:linear-gradient(90deg,#04143999,#04143955 30%,#04143900 56%)}.failed #after{display:none}.failed #end{position:absolute;inset:auto 0 0;opacity:1!important;visibility:visible!important}
+.name{display:block;width:clamp(200px,19vw,330px);height:auto;filter:drop-shadow(0 3px 10px #04143966)}
+#end h2,#after h2{font-size:clamp(40px,5.1vw,88px);max-width:7.6em;margin-top:.35em}#end .get,#after .get{margin-top:28px;max-width:54vw;gap:10px}#end .get button,#after .get button{font-size:18px;padding:13px 19px 14px 15px}#end .get img,#after .get img{width:28px;height:28px}
+.free{margin-top:22px;text-shadow:0 1px 3px #041439cc}
+#sound{position:fixed;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:flex;align-items:center;gap:7px;background:#041439b8;border:0;border-radius:7px;padding:8px 12px 8px 9px;font-size:15px;cursor:pointer;z-index:5}
+svg{fill:currentColor}#sound svg{width:22px;height:22px}#sound path+path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#sound[aria-pressed=false] .on,#sound[aria-pressed=true] .off{display:none}
+#player{position:fixed;left:0;top:0;border:0;background:none;padding:0;cursor:pointer;z-index:3}
+#player:before{content:'';position:absolute;left:-46px;top:-4px;width:92px;height:120px}#player span{position:absolute;left:0;bottom:14px;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;background:var(--cream);color:var(--night);font-size:17px;padding:8px 14px;border-radius:7px;box-shadow:0 4px 0 #b56426}
+#player.free:before,#player.free span:after{display:none}#player span:after{content:'';position:absolute;left:50%;top:99%;border:9px solid transparent;border-top-color:#b56426;margin-left:-9px}
+#take{position:fixed;right:var(--side);bottom:max(26px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:16px;z-index:4;transition:opacity .3s}
+#take[hidden],#hands[hidden]{display:none}
+#takeit,#give{border:0;cursor:pointer;background:var(--cream);color:var(--night);border-radius:7px;padding:10px 18px 11px;box-shadow:0 5px 0 #b56426,0 9px 18px #04143944;text-align:left;line-height:1.15}
+#takeit b{font-size:16px;display:block}#takeit small{font-size:14px;display:none}#takeit{padding:7px 13px 8px}#take .keys{display:none}.playing #take .keys{display:flex}
+#take.big #takeit{padding:13px 24px 15px;background:var(--gold);animation:offer .5s cubic-bezier(.2,1.3,.4,1)}#take.big b{font-size:26px}#take.big small{display:block;font-size:16px}@keyframes offer{from{transform:translateY(26px);opacity:0}}
+.keys{display:flex;gap:14px}.keys div{display:grid;grid-template-columns:repeat(3,26px);gap:4px}.keys i{font-style:normal;font-size:14px;height:26px;display:grid;place-items:center;border-radius:5px;background:#ffedcce8;color:var(--night);box-shadow:0 2px 0 #7c5a33}.keys .wide{grid-column:span 3}.keys em{grid-column:span 3;font-style:normal;font-size:13px;text-align:center;text-shadow:0 1px 3px #041439}
+#hands{position:fixed;inset:auto 0 0 0;z-index:4;pointer-events:none}#hands button{pointer-events:auto}
+#give{position:fixed;left:50%;transform:translateX(-50%);top:max(16px,env(safe-area-inset-top));padding:9px 16px 10px;font-size:16px}
+/* fingers (touch.js): the look of the game's own controls. The lower 45 percent of the window is the game's, nothing there scrolls. Faint until a finger is on it */
+#hands{transition:opacity .25s}#hands.off{opacity:0}#hands.off,#hands.off *{pointer-events:none!important}
+html:not([data-hands=touch]) #touch{display:none}
+#touch{--s:clamp(50px,15vmin,66px);--right:calc(env(safe-area-inset-right,0px) + 22px);--low:calc(env(safe-area-inset-bottom,0px) + 26px);position:fixed;left:0;right:0;bottom:0;height:45%;box-sizing:border-box;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);pointer-events:auto;color:#fff6dc;font:700 13px/1 Figtree,system-ui,sans-serif}
+#touch,#touch *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#touch>*{position:absolute}#touch small{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:5px;font-size:13px;white-space:nowrap;text-shadow:0 1px 3px #0b1622,0 0 6px #0b1622;pointer-events:none}
+#touch .walk{left:0;bottom:0;width:46%;height:100%}#touch .swipe{right:0;bottom:0;width:54%;height:100%}
+#touch .base{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;border:2px solid #fff6dc59;background:#13202c2e;left:calc(env(safe-area-inset-left,0px) + 82px);top:calc(100% - var(--low) - 52px);opacity:.6;font-style:normal}#touch .on .base{opacity:1}
+#touch .base:before,#touch .base:after{content:'';position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;border:solid #fff6dc;border-width:2px 0 0 2px;opacity:.8}#touch .base:before{left:10px;transform:rotate(-45deg)}#touch .base:after{right:10px;transform:rotate(135deg)}
+#touch .base b{position:absolute;inset:29px;border-radius:50%;background:#fff6dc52;border:1.5px solid #fff6dc8c}
+#touch .swipe small{left:auto;top:auto;right:calc(var(--right) + var(--s)*2.1 + 22px);bottom:calc(var(--low) + var(--s)*.6);margin:0;transform:none;opacity:.85}#touch .swipe small:before{content:'‹  ';font-size:18px}#touch .swipe small:after{content:'  ›';font-size:18px}
+#touch .big{right:var(--right);bottom:var(--low);width:calc(var(--s)*2);height:calc(var(--s)*2);display:grid;place-items:center;border-radius:50%;border:2px solid #fff6dc73;background:#13202c4d;color:inherit;opacity:.8;padding:0;outline:0;transition:opacity .15s}#touch .big.on{opacity:1;background:#ffd24a8c}
+#touch .big svg{width:40%;height:40%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#touch .big[data-does=jump] .use,#touch .big:not([data-does=jump]) .jump{display:none}
+#touch .big:not([data-does=jump]){opacity:1;border-color:#ffd24a80;color:#ffd24a;background:none}#touch .big:not([data-does=jump]).on{background:#ffd24a26;border-color:#ffd24a;transform:scale(.95)} /* only the symbol is yellow, so the world behind stays in view */
+#touch .big .use{overflow:visible;stroke:#13202c;stroke-width:3;paint-order:stroke}#touch .big:not([data-does=jump]) small{color:#ffe9a8}
+#touch .big:before{content:'';position:absolute;inset:-12px;border-radius:50%}#touch .big:not([data-does=jump]):before{inset:-34px} /* a finger beside it counts too */
+@media (max-aspect-ratio:1/1){#touch{--low:calc(env(safe-area-inset-bottom,0px) + 44px)}#touch .swipe small{right:calc(var(--right) + var(--s));transform:translateX(50%);bottom:calc(var(--low) + var(--s)*2 + 20px)}}
+@media (min-width:600px) and (min-height:600px){#touch{--low:calc(env(safe-area-inset-bottom,0px) + clamp(26px,9vmin,90px))}} /* a tablet is held further up at its sides */
+html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action:pan-y;-webkit-touch-callout:none}.playing #touch,.playing #touch *{touch-action:none} /* while playing: no zoom by two taps or two fingers */
+#tell{position:fixed;left:50%;bottom:32px;transform:translate(-50%,20px);max-width:min(560px,88vw);background:var(--night);color:var(--cream);padding:14px 20px;border-radius:7px;opacity:0;transition:.25s;pointer-events:none;z-index:9;text-align:center}
+#tell.on{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media (pointer:coarse){#give,#takeit,#sound,.get button{min-height:44px}.keys,.playing #take .keys{display:none}}
+@media (max-width:640px) and (max-aspect-ratio:1/1){
+  #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
+  #top{align-items:center;text-align:center;padding-top:max(74px,calc(env(safe-area-inset-top) + 66px))}h1 img{width:min(68vw,300px)}
+  .get{gap:9px;margin-top:14px;justify-content:center}#top .get{position:absolute;bottom:22px;left:12px;right:12px;flex-wrap:nowrap}#top .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#top .get small{font-size:11px}
+  #words h2{top:max(64px,calc(env(safe-area-inset-top) + 50px));right:var(--side);width:fit-content}
+  #end,#after{align-items:center;text-align:center;justify-content:flex-start;padding:max(22px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}#end:before,#after:before{background:linear-gradient(#04143988,#04143900 34%,#04143900 58%,#041439b0 80%,#041439e6)}.name{width:150px}#end h2,#after h2{font-size:36px;margin-top:10px}#end .name{width:clamp(112px,19vh,150px)}.free{order:3;margin:auto 0 0;font-size:15px;text-wrap:balance}#end .get,#after .get{order:4;margin-top:12px;align-self:stretch;flex-wrap:nowrap;max-width:none}#end .get button,#after .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#end .get small,#after .get small{font-size:11px}
+  #take{right:14px}#take.big{left:50%;right:auto;transform:translateX(-50%)}#takeit{white-space:nowrap;text-align:center}#sound span{display:none}#sound{padding:11px}
+}
+.note{position:fixed;width:34px;height:34px;z-index:4;pointer-events:none;filter:drop-shadow(0 2px 3px #04143988)}
+.playing #takeit{display:none}.playing #sound{top:max(64px,calc(min(100vh / 360,100vw / 380)*30 + 10px))}
+@media (pointer:fine){#give{top:auto;bottom:max(26px,env(safe-area-inset-bottom))}}
+@media (pointer:coarse){.playing #take{display:none}#give{top:64px}}
+@media (min-width:1700px){.get button{font-size:21px;padding:14px 23px 15px 18px}.get small{font-size:15px}.get img{width:30px;height:30px}#takeit b{font-size:19px}#take.big b{font-size:31px}#take.big small{font-size:18px}}
+.get .soon img{filter:invert(1) sepia(.35)}
+
+/* a phone held sideways, a low window */
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+  #top{padding-top:18px}h1 img{width:min(34vw,54vh)}.line{font-size:18px}.get{margin-top:12px;gap:9px}.get button{font-size:14px;padding:8px 12px 9px 10px}.get small{font-size:11px}
+  #end,#after{padding:16px var(--side) 18px}.name{width:min(24vw,38vh)}#end h2,#after h2{font-size:clamp(22px,8vh,34px)}#end .get,#after .get{margin-top:12px;max-width:62vw;gap:8px}#end .get button,#after .get button{font-size:14px;padding:8px 11px 9px 9px}#end .get img,#after .get img{width:22px;height:22px}.free{margin-top:14px;font-size:13px;max-width:52vw}
+  #take.big #takeit{padding:8px 15px 10px}#take.big b{font-size:17px}#take.big small{display:none}#words h2{font-size:26px;top:18px}
+}
+@media (pointer:coarse) and (max-height:520px) and (min-aspect-ratio:1/1){#give{top:10px}}
+/* goes with letters.js; in page.js: import {letter} from './letters.js'; letter(h, words) in place of h.textContent = words, and h.classList.add('low') in place of h.className = 'low' (it wiped the class); then letter(e, e.textContent.trim()) for '#end h2' and '#top .line' */
+#words h2.drawn,#end h2.drawn,#after h2.drawn,.line.drawn{word-spacing:.14em;letter-spacing:0}
+#end h2.drawn,#after h2.drawn{margin-top:.5em}@media (max-width:640px) and (max-aspect-ratio:1/1){#end h2.drawn{font-size:min(34px,8.6vw);max-width:none;margin-top:.36em}} /* two lines on a phone: the horn's tip stays free */
+.drawn svg{display:inline-block;vertical-align:baseline;overflow:visible;margin:.05em 0;filter:drop-shadow(0 .05em .1em #0d1c42b8)}
+/* after a win (after.js) */
+@media (max-width:640px) and (max-aspect-ratio:1/1){#after:before{background:linear-gradient(#04143988,#04143900 34%,#04143900 76%,#041439aa)}}
+#after .line{font-size:clamp(20px,2.1vw,34px);margin-top:.75em}#after .free{max-width:21em}@media (min-aspect-ratio:1/1){#after h2{max-width:none}#after .get{max-width:max(41vw,300px)}}
+.playing #tell{bottom:112px}[data-hands=touch].playing #tell{bottom:auto;top:124px}@media (max-height:520px) and (min-aspect-ratio:1/1){[data-hands=touch].playing #tell{top:66px}}
+@media (max-width:640px) and (max-aspect-ratio:1/1){#after .line{margin-top:.6em;font-size:19px}#after .free{display:none}#after .go{order:3;margin-top:auto}#after .get{margin-top:10px}}
+/* the way ahead is still loading (road.js): a small golden ring fills, after a second */
+#laying{position:fixed;left:50%;bottom:max(30px,env(safe-area-inset-bottom));transform:translate(-50%,8px);display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:16px;padding:7px 16px 7px 8px;border-radius:7px;background:#041439a8;opacity:0;visibility:hidden;transition:opacity .5s,transform .5s,visibility 0s .5s;pointer-events:none;z-index:5}
+#laying.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .5s,transform .5s}
+#laying svg{width:28px;height:28px;flex:none;fill:none;stroke:#ffdf9838;stroke-width:4;transform:rotate(-90deg)}#laying .is{stroke:var(--light);stroke-linecap:round}
+@media (max-width:640px) and (max-aspect-ratio:1/1){#laying{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 62px)}.atend #laying{bottom:27%}}@media (min-aspect-ratio:1/1){.atend #laying{left:74%}}
+
+#top .line:not(.drawn){opacity:0;animation:line9 .3s 2.5s forwards}@keyframes line9{to{opacity:1}} /* the drawn letters come at once, not after a moment in another font */
+/* after a win the page leads on to the whole game; once more is a small thing beside the sound button */
+.go{font-size:clamp(20px,1.7vw,28px);margin-top:26px;text-shadow:0 1px 3px #041439cc}#after .go+.get{margin-top:12px}
+#take.big.again{left:auto;right:max(18px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 56px);bottom:auto;transform:none}#take.big.again #takeit{animation:none;background:#041439b8;color:var(--cream);box-shadow:none;padding:9px 13px;min-height:0}#take.big.again b{font-size:15px}#take.big.again small{display:none}
+@media (max-width:640px) and (max-aspect-ratio:1/1){#take.big.again{right:auto;left:14px;top:max(16px,env(safe-area-inset-top))}#take.big.again #takeit{padding:11px}#take.big.again b{font-size:14px}}

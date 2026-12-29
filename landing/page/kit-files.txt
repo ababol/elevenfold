@@ -1,0 +1,8 @@
+kit/brand/elevenfold-stacked.svg
+kit/brand/figtree-latin-700-normal.woff2
+kit/brand/steam.svg
+kit/brand/windows11.svg
+kit/brand/apple.svg
+kit/audio/bed-menu-song.mp3
+kit/audio/stem-01-accordion.mp3
+kit/audio/sfx/*.mp3

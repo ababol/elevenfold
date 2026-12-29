@@ -1,0 +1,20 @@
+// What of the models is needed when. Measured with a visitor who scrolls from top to bottom: the first place at which each of them is drawn.
+// tools/load.py and pack.py (it cuts the packs by these lists) read it. A file in no list comes only when somebody asks for it (what Sella wears).
+export const NEAR = ["models/zeppelin", "people/sella", "people/linnea"]; // the port
+export const CASTLE = ["people/knight-marta", "people/archer-wren", "people/archer-tobin", "people/builder-noor", "people/farmer-wren", "people/archer-marta", "models/castle", "models/quay"]; // the flight
+// the look over the rail, the town, its evening and its night: 'ready' waits for these
+export const TOWN = ["models/stump", "models/rock-a", "models/rock-b", "models/reeds", "models/fire", "models/chest-common", "models/chest-rare", "models/farm", "models/crop", "models/purse", "models/coin", "models/planter-a", "models/planter-b", "models/crate", "models/barrel", "models/bench", "models/cart", "models/well", "models/rift-ring", "models/ledge-0", "models/ledge-3", "models/ledge-2",
+  "plain/road-mix", "plain/road-stone", "plain/gate", "plain/mill", "plain/mill-small", "plain/tent", "plain/tent-small", "plain/tree-a", "plain/tree-b", "plain/tree-c", "plain/fence", "plain/fence-end", "plain/channel", "plain/channel-bridge", "plain/sheaf", "plain/cart", "plain/bins-a", "plain/bins-b", "plain/road-plank", "plain/base/wall-1", "plain/base/tower-1", "plain/vault",
+  "people/villager-wren", "people/villager-tobin", "models/home-a-1", "models/home-b-1", "models/builder-hut-1", "models/bowmaker-1", "models/armourer-1", "models/lamp-1", "models/castle-gate", "people/builder-wren", "people/builder-marta", "people/farmer-tobin", "people/farmer-noor", "people/farmer-marta", "people/archer-noor", "people/knight-wren", "people/knight-tobin", "people/knight-noor", "people/mender-noor",
+  "plain/base/wall-2", "plain/base/tower-2", "plain/base/hall-2", "plain/base/town-wall-2", "people/ball", "props/rod", "props/float", "props/fish", "props/bucket", "props/stick", "props/marshmallow", "props/pot", "props/ladle", "props/bowl", "models/eye-a", "models/gate-a"];
+// how the town grows towards its night: from screen 7.2 on
+export const NIGHT = ["models/scaffold", "models/site", "models/home-a-2", "models/home-b-2", "models/armourer-2", "models/workshop-2", "models/lamp-2", "plain/base/hall-3", "models/camp"];
+// behind the portal: the beasts on the road, the giant, and what a win over him needs (the stairs, Anselm). The page holds the way before them until they are here
+export const FAR = ["plain/old-barley", "plain/red-mane", "plain/yearling", "plain/rein-ring", "models/hare",
+  "people/mate", "models/step-0", "models/step-1", "models/step-2", "models/step-3", "models/step-4", "models/step-5"];
+// never on the tape: only somebody who took over can meet them
+export const LATE = ["people/villager-noor", "people/villager-marta", "people/builder-tobin", "models/mark", "models/rubble", "models/builder-hut-2", "models/bowmaker-2", "models/post-a", "models/rider-a", "people/rider-a-wren", "people/rider-a-tobin", "people/rider-a-noor", "people/rider-a-marta", "models/cata-b", "models/stone-shot", "models/stone-hit", "models/fire-shot", "models/fire-field", "models/fire-mob",
+  "models/home-a-0", "models/home-b-0", "models/builder-hut-0", "models/bowmaker-0", "models/lamp-0", "models/home-a-3", "models/home-b-3", "models/builder-hut-3", "models/bowmaker-3", "models/armourer-3", "models/workshop-3", "models/lamp-3", "models/chest-epic", "models/chest-legendary", "models/deer", "models/seed-bomb", "models/banner", "models/banner-cloth", "models/fence", "models/signpost", "models/elite",
+  "plain/drum-ox", "plain/drum", "plain/base/wall-3", "plain/base/tower-3", "plain/base/town-wall-3", "plain/base/hall-1", "plain/base/town-wall-1", "plain/base/wall-4", "plain/base/tower-4", "plain/base/hall-4", "plain/base/town-wall-4"];
+const wait = new Set([...NIGHT, ...FAR, ...LATE]);
+export const later = file => wait.has(file);
