@@ -13,6 +13,7 @@ import {createHall, loadHall} from '../view/hall.js';
 import {arrow} from '../view/arrow.js';
 import {ownLamp} from '../view/own-lamps.js';
 import {H} from '../view/band.js';
+import {createCloudSea} from '../view/ending/clouds.js';
 const OFF = 'elevenfold-no-opening', WAIT = 8, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 const TIME = 26.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
 // Who is taken when and where. at: seconds, on the beats of the song, when the cage hits the ground; in voice.mp3 their instrument stops there (tools: the project's files, band-intro/). up: they stop playing and look up; go: they run, along way: [side, height, depth] in metres from the middle of the hall.
@@ -140,14 +141,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     const s = m.do = SCRIPT[m.n], here = w => [HALL_AT + w[0], w[1], w[2]], seat = [m.seat.x, m.seat.y, m.seat.z]; m.way = s.way ? [seat, ...s.way.map(here)] : null; m.long = m.way ? long(m.way) : 0; m.caught = m.way ? m.way.at(-1) : seat; return m;
   }
   async function fetchAll() {
-    await loaded.catch(() => {}); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
+    await loaded.catch(() => {}); sea ||= createCloudSea(T, scene); await sea.prepare(renderer, camera); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand()]); if (!all) throw Error('no band in this build');
     const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createCages(ELEVEN.length + 1); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root); scene.add(root);
     const band = []; for (const n of ELEVEN) { const a = newPerson(`mate-${n}`, false, true); a.root.visible = false; if (PHONE) thin(a.root); scene.add(a.root); band.push(plan({n, a, how: all[n], seat: hall.seat(n)})); await new Promise(ok => setTimeout(ok, 0)); }
     const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; const solid = solidCage(); root.add(shot, cold, solid); set = {root, hall, cages, band, shot, cold, solid}; ready = true;
   }
   // From up there the castle hangs in front of the mountains, although it is further away: the sky and they are drawn first and hide nothing.
   let back = false; const behind = on => { if (on === back) return; back = on; sky.renderOrder = on ? -30 : 10; for (const m of W.farMats) m.depthWrite = !on; W.far.traverse(o => { if (o.isMesh) o.renderOrder = on ? -20 : 0; }); };
-  function away() { behind(false); W.far.visible = true; if (!set) return; set.root.visible = set.hall.root.visible = false; set.hall.update(0, 0, {show: false}); set.cold.intensity = 0; for (const m of set.band) m.a.root.visible = false; for (const m of rocks()) m.g.visible = true; if (PHONE) free(); }
+  let sea = null; function away() { sea?.off(); behind(false); W.far.visible = true; if (!set) return; set.root.visible = set.hall.root.visible = false; set.hall.update(0, 0, {show: false}); set.cold.intensity = 0; for (const m of set.band) m.a.root.visible = false; for (const m of rocks()) m.g.visible = true; if (PHONE) free(); }
   // phones: eleven people 50 points high need no drawn line round each part, a quarter of all triangles in front of the hall
   const thin = root => { const lines = []; root.traverse(o => { if (o.isMesh && o.material.type === 'MeshBasicMaterial') lines.push(o); }); for (const o of lines) o.removeFromParent(); };
   // phones: the graphics chip forgets the band and the hall again; whoever starts another new game waits a moment for them
@@ -240,7 +241,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     /** she moves as the shot wants it, not as the game does. Gives false once the game has her again */
     leads(a, dt) { if (!on || !view || t >= THERE) return false; acts(a, dt); return true; },
     look(dt, light) {
-      if (!on || !view) return; clock.part = day.part; clock.t = day.t; clock.light = day.light; const c = W.castle; camera.fov = view.fov; camera.position.copy(view.at); camera.lookAt(V.copy(view.at).add(view.to)); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+      if (!on || !view) return; clock.part = day.part; clock.t = day.t; clock.light = day.light; const c = W.castle; camera.fov = view.fov; camera.position.copy(view.at); camera.lookAt(V.copy(view.at).add(view.to)); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); sea?.update(camera, t);
       c.visible = true; c.position.copy(view.castle); c.rotation.y = view.turn; c.userData.hazeAmount.value = view.haze; c.userData.relod(PHONE ? 1 : 0); W.far.visible = !(PHONE && t < UP - 0.1) /* behind the trees */; W.graze(focus.x, 99, 99); behind(t > UP && t < BACK + 0.72 * (GROUND - BACK)); W.far.position.set(camera.position.x * 0.9, Math.max(0, view.at.y - 9) * FAR_UP, camera.position.z * 0.9 - 8); if (!set) return;
       const there = t < THERE; for (const m of rocks()) if (there) m.g.visible = false; set.root.visible = true; stage(dt, light);
       if (!there) { const a = her(); if (a) a.root.rotation.y = lerp(a.root.rotation.y, Math.PI - 0.55, 1 - ease((t - STAY + 0.4) / 1.3)); } // she looks up at the castle, and then turns round to begin
