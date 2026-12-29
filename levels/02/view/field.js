@@ -889,6 +889,14 @@ export function plant(W,scene,common){
       for(let z=2.28;z<4.2;z+=.55)row(z,PHONE?.59:.65,.87,2);
       row(3.75,PHONE?.81:.86,1.14,0,1);
       row(2.9,PHONE?.65:.7,1.38,0,1);
+      // From far back, when the boss has fallen, the picture reaches past the
+      // old strip: the wheat goes on there instead of ending on bare earth.
+      // Seeds of its own, so every other ear stays where it was.
+      if(!PHONE){
+        const kept=seed; seed=310000;
+        for(let z=12.5;z<18.4;z+=.6)row(z,.55,1.12,2);
+        seed=kept;
+      }
       // Keep the seed range reserved by the old strip for the rows beyond it.
       seed+=54*(PHONE?5:9);
       let id=70000;
