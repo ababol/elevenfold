@@ -140,7 +140,7 @@ Arnaud, 27 December 2026: "they should play at the beginning of each level, like
 
 ## The saved game
 
-`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two and the scenes of the developer menu are not saved, and never replace a save.
+`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two is saved on the computer of the one who invited, as if they had played it alone; to go on together they continue it and let the friend step in again. Scenes of the developer menu are not saved, and neither ever replaces a save.
 
 - It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
 - Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.
@@ -196,6 +196,10 @@ A drawing order costs a phone more than the points it covers, so everything here
 
 Each player has their own coins (`run.coins`), gear, and goods at the merchant's (`wares`); the city, the army and the day belong to both. Gear that is found comes once for each (`b.of`), a coin that lies there is for whoever is closest. In a game played alone, the pause menu also offers "Play as two": the friend steps into that game whenever they open the link (`two.join`), and finds their own things again if they leave and come back (`two.part`).
 
+Two people can play the whole tower. When a floor is won, either of them presses "Next floor" and both pages leave for the floor above, with the army (`onward` in `play.js`). The window remembers for a quarter of an hour that two are on their way (`sessionStorage`, `elevenfold-two`), so the next page connects them by itself (`arrive`). This needs all floors side by side on one site (`--site`). After the last boss the game for two ends, and each goes to the party on their own screen (`finish`).
+
+A code is one letter for the floor and ten at random, because every floor is a page of its own. On a website it travels inside the link. In the program for Steam and the Mac there is no address to send: when `window.desktop.floors` is there, the cards show the code, and "Join a friend" takes one and opens the right floor.
+
 `p` is always the player whose turn it is. The boss (`stepBoss`), what it throws (`stepHazards`, `LEVEL.hazards`) and `LEVEL.step` run twice in every step: with `dt = 0` for one player, then with the real `dt` for the one closest to the boss. `LEVEL.player` runs for each. What a level's rules have to respect:
 
 1. **`dt = 0` must change nothing by itself.** `if (Math.abs(w.x - p.x) < 11) hurtPlayer(w.x)` is right as it is. A counter that goes up at every call (`n++` outside a condition) is not: use `dt`.
@@ -224,6 +228,8 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
 | `node tests/site.js build/NN` | the third and the fourth wall can be built although an open portal stands close by: a player who shoots slowly guards two builders on 24 mornings while the portal sends the level's strong ones. `tune="TUNE.riftSees=340"` is how it was before 28 December 2026: on Aurora Works not one wall in 16 mornings. `tune="TUNE.aside=0"`: the monsters that live there stay beside the place, as before that evening; on 02 wall 4 then stands on almost no morning. The player never steps back, so with `heavy=1` a strong one from the portal can still kill it (wall 3 of 07); `heavy=0` sends what the portal really sends |
+| `node tests/leave-two.js build/NN` | two players free the musician and leave through the way out, once led by each: the floor ends for both, and the same army goes up |
+| `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, "Next floor" pressed by one, starting without a friend who doesn't come, two on one keyboard |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/play.js` | plays the whole tower on this computer: builds every floor and serves them at http://localhost:8470 with a page to choose a floor from |
 | `node tests/casual.js build/NN` | a beginner on a phone who only does what the elf's phone hint says (`touch` in core/elf/boss-hints.js: where to stand, when to jump) wins every part of the boss fight; Sella shoots by herself |

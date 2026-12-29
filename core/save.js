@@ -3,7 +3,7 @@
 // It holds the whole world of the rules (world.pack in coop/state.js), about 30 KB, in two places:
 // - this browser, every few seconds and whenever play stops. On claude.ai the page stands in a frame, and Safari forgets what a frame keeps as soon as it is closed;
 // - so it also goes online, where only this player can read it, and where their other devices find it (cloud.js).
-// Not saved: a game for two, and scenes of the developer menu. A saved game stays as it was while you try those.
+// A game for two is saved on the computer of the one who invited, as their own game: they can continue it alone, or let the friend step in again. Not saved: scenes of the developer menu. A saved game stays as it was while you try those.
 import {openStore, place, personalLink, mailLink, ANY, OURS} from './cloud.js';
 const N = LEVEL.number, KEY = `elevenfold-save-${LEVEL.key || String(N).padStart(2, '0')}${place}`, LOST = 'elevenfold-lost', EVERY = 5; // seconds between two saves in this browser
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), wait = s => new Promise(ok => setTimeout(ok, s * 1000));
@@ -16,7 +16,7 @@ const lose = id => { if (id && !lost(id)) write(LOST, [...(read(LOST) || '').spl
 /** a journey from its first level on. from: the level it began in, 0 when it doesn't count. days, time: what earlier levels and lost lives took */
 const newTrail = (from = N) => ({id: newId(), from, deaths: 0, days: 0, time: 0});
 
-/** arrived: {pass, trail} from the address of the page. pass: the name of the game that was won in the level before; it opens this level once. two(): a game for two is running. changed(): the menu should look again */
+/** arrived: {pass, trail} from the address of the page. pass: the name of the game that was won in the level before; it opens this level once. two(): a friend's game is running here. changed(): the menu should look again */
 export function createSave({arrived = null, two = () => false, changed = () => {}}) {
   let game = null, pass = arrived?.pass || null, trail = arrived?.trail || newTrail(), stored = parse(read(KEY)), works = true, seen = '', since = 0; // game: the name of the one that is being saved, null: what is played now is not
   let store = null, asking = ANY, next = null, sending = false, sentAt = -1e9; // the copy online: where, whether it may still hold something newer, what goes there next
@@ -61,7 +61,7 @@ export function createSave({arrived = null, two = () => false, changed = () => {
       if (old && anew) { lose(old.game); lose(old.pass); trail = N === 1 ? newTrail() : {...spent(old.trail, old), deaths: old.trail.deaths + 1}; arrived = pass = came = null; } // level 1 is where every journey begins; further up, giving up is losing
       else if (state === 'won') trail = N === 1 ? newTrail() : total(); // the same level once more
       else if (state === 'ready' && !arrived) trail = N > 1 && stored?.over && !stored.done ? stored.trail : newTrail();
-      else if (state === 'play') trail = newTrail(0); // begun for two, played on alone
+      else if (state === 'play' && !arrived) trail = newTrail(0); // begun for two
       game = newId();
     },
     /** lost: the save is gone, the trail counts it */
@@ -74,8 +74,8 @@ export function createSave({arrived = null, two = () => false, changed = () => {
     get link() { return OURS && store && !asking && game ? personalLink() : null; },
     /** sends that link to an address, null where no email can be sent */
     get mail() { return this.link && mailLink(); },
-    /** what is played now is not saved: a scene of the developer menu, a game that began for two */
-    leave() { game = null; seen = ''; },
+    /** what is played now is not saved: a scene of the developer menu, or a friend's game, whose journey we count along */
+    leave(theirs = null) { game = null; seen = ''; if (theirs) trail = theirs; },
     tick(dt) { if ((since += dt) < EVERY || state !== 'play') return; since = 0; keep(); },
     /** puts the saved game back. False: it came from an older version of the game and could not be opened; then this level has begun anew, with who came along */
     load() {
@@ -90,7 +90,7 @@ export function createSave({arrived = null, two = () => false, changed = () => {
   };
 }
 function settle() { // coins that were on their way into something go back into the purse; you stand in the garden, not in a portal or looking at the town
-  if (pay) run.coins += pay.coins.length; pay = guide = hold = trip = null; held.clear(); shake = 0; bits = []; p.safe = Math.max(p.safe || 0, 2); window.dressHero?.(SLOTS.map(s => run.gear[s] ?? -1));
+  if (pay) run.coins += pay.coins.length; pay = guide = hold = trip = null; held.clear(); shake = 0; bits = []; for (const l of [coins, bags, arrows]) for (const o of l) delete o.of; p.inTrip = false; if (p.down) Object.assign(p, {down: false, help: 0, hp: 1}); /* saved while two played */ p.safe = Math.max(p.safe || 0, 2); window.dressHero?.(SLOTS.map(s => run.gear[s] ?? -1));
 }
 function attempt() { // two seconds of the old world with the new rules, unseen: if something breaks, it breaks here
   const before = world.save(), real = {panel: window.panel, won: window.won, feel: window.feel}, sound = soundOn, was = state; let broke = null; soundOn = false; window.panel = window.won = window.feel = () => {}; if (was === 'paused') state = 'play';

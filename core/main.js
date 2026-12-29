@@ -13,21 +13,23 @@ window.keyName = code => letters[code] || code.slice(3);
 window.panel = (title, body, button) => { byId('panel').hidden = false; byId('next').hidden = true; if (state === 'dead') { save.died(); forget(); } byId('ptitle').textContent = title; byId('ptext').textContent = body; byId('go').textContent = button; byId('panel').dataset.state = state; };
 /* ---------- from level to level (rules/march.js): the day, who comes along and the trail of the journey (save.js) stand behind the # of the next level's address, because every level is a page of its own:
    #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far> ---------- */
-const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && !coop.on ? ` Day ${march.day} begins on the next floor.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
+const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && (!coop.on || /^\.\.\//.test(NEXT)) /* two go up together where all floors stand side by side */ ? ` Day ${march.day} begins on the next floor.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
 const BELOW = [TOWER[placeOf() - 2], LEVEL.number - 1]; // from where one comes here. The second: before 2026-12-28 the levels stood in the order of their numbers, and somebody may still be on the way
 let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7}))?$/.exec(location.hash), most = (n, k) => Math.min(+n, k);
   if (m && BELOW.includes(+m[1]) && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: placeOf() - 1, day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight)}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
-const save = createSave({arrived, two: () => coop.on, changed: () => menu.refresh()});
+const save = createSave({arrived, two: () => coop.on && !coop.host, changed: () => menu.refresh()});
 function forget() { if (/^#came-/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
-byId('next').addEventListener('click', () => { const t = save.total(); byId('next').href = `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
+const above = () => { const t = save.total(); return `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; };
+byId('next').addEventListener('click', e => { if (coop.on) { e.preventDefault(); return coop.onward(); } byId('next').href = above(); audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
 function won() {
+  if (coop.on && window.paradise) return void setTimeout(() => coop.finish()); // each on their own screen: the party is for one
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
   panel(`${floorName().replace(/^./, c => c.toUpperCase())} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done ? words(LEVEL.done) : comesNext()}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
 }
 window.won = won;
 function play(how) { // how: 'anew' when the player gives the saved game up
   if (coop.on) return coop.waits ? coop.resume() : coop.again(); startMusic(); if (state !== 'paused') { save.begin(how === 'anew'); if (how === 'anew') forget(); reset(); views.snap = true; } held.clear(); state = 'play'; byId('panel').hidden = true; byId('go').blur(); }
-function pause() { if (coop.on) return coop.pause(); held.clear(); if (state === 'play') { state = 'paused'; save.keep(true); } }
+function pause() { if (coop.on) { coop.pause(); return save.keep(true); } held.clear(); if (state === 'play') { state = 'paused'; save.keep(true); } }
 function goOn() { // the saved game
   startMusic(); let same = save.load(); if (same) try { draw3(0.016, false); } catch (e) { console.error('The saved game can not be drawn', e); same = false; reset(); }
   views.snap = true; held.clear(); if (state === 'won') return won(); state = 'play'; byId('panel').hidden = true; if (!same) say(p.x, p.y - 58, 'The game has changed since your save, so this floor starts again', '#ffd766');
@@ -114,10 +116,13 @@ const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) {
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,
-  begun(again, live) { if (!live) save.leave(); intro.stop(); startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
+  begun(again, live, trail) { if (coop.host) { if (!live) save.begin(); } else save.leave(trail); intro.stop(); startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
   over() { save.leave(); byId('panel').hidden = true; held.clear(); reset(); state = 'ready'; views.snap = true; menu.open('title'); },
   resume() { play(); },
   alone() { last = performance.now(); owed = 0; if (!save.on) save.begin(); },
+  keep() { save.keep(true); }, save,
+  up(host) { audio?.suspend(); location.href = host ? above() : `${NEXT}#two`; }, // who came to help has no army and no journey of their own here: the friend brings both
+  paradise() { window.paradise(); },
 });
 const goal = createGoal(byId('menu')); byId('go').addEventListener('click', play);
 const USED = /^(Key[WASDEC]|Space|Arrow(Left|Right|Up|Down))$/;
@@ -166,13 +171,13 @@ function frame(t) {
   requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (window.cap && t - last < 1000 / window.cap - 6) return; const begun = performance.now(); window.painted++;
   const dt = (t - last) / 1000; last = t; owed = Math.min(owed + dt, 0.1);
   if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
-  if (!coop.on) save.tick(dt); hear(dt); hearBand();
+  if (!coop.on || coop.host) save.tick(dt); hear(dt); hearBand();
   if (!intro.on) follow(dt); // before the drawing: a finer or simpler picture changes the canvas, and a canvas that changes its size is empty until it is drawn
   draw3(dt, menu.mode === 'title'); drawHud(menu.mode !== 'title' && !intro.on); if (menu.mode !== 'title') { drawElf(elf()); intro.draw(pen); } byId('hud').style.opacity = 1 - (views.white || 0);
   if (++ticks % 15 === 0) mixMusic();
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
 reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
-await titleReady(); await prepareTitle(); draw3(0.016, true); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
+await titleReady(); await prepareTitle(); draw3(0.016, true); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (!coop.arrive()) menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });
 if (/[?&]speed\b/.test(location.search)) rest.catch(() => {}).then(() => import('./speedtest.js')).then(m => m.speedtest()); // the speed test for a phone

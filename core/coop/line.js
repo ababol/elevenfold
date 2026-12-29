@@ -5,7 +5,12 @@
 /** Change these to use your own servers. Left empty: PeerJS's free public meeting server and its default helpers. */
 export const SERVERS = {meeting: {}, ice: null, ...window.ELEVENFOLD_SERVERS};
 const NAME = 'elevenfold-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', FAST = 100, PART = 5000; // PART: letters in one message at most, a browser refuses very long ones
-const newCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => LETTERS[v % LETTERS.length]).join('');
+// A code: one letter for the floor, then ten at random. The floor is in it because every floor is a page of its own, and in the program for Steam and the Mac there is no address to send (play.js).
+const secret = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => LETTERS[v % LETTERS.length]).join(''), newCode = () => LETTERS[placeOf() - 1] + secret();
+/** which floor a code belongs to (its place in the tower, from 1), 0 when it is none */
+export const placeIn = code => /^[a-z0-9]{11}$/.test(code) ? LETTERS.indexOf(code[0]) + 1 : 0;
+/** the same two on another floor */
+export const codeAt = (code, place) => LETTERS[place - 1] + code.slice(1);
 /** the code in the address of an invited friend */
 export const invited = () => /^#join=([a-z0-9]{6,20})$/.exec(location.hash)?.[1] || '';
 export const inviteLink = code => location.href.split('#')[0] + '#join=' + code;
@@ -13,8 +18,8 @@ let lib, code = '';
 const library = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = () => ok(window.peerjs.Peer); s.onerror = () => { lib = null; no(new Error('peerjs did not load')); }; document.head.append(s); });
 const REASONS = {'peer-unavailable': 'nobody', 'browser-incompatible': 'browser'};
 
-/** With a code: join that friend. Without: open a game and wait. Gives {failed: why} when that doesn't work. */
-export async function createLine(join, on) {
+/** join: the code of the friend's game. '': open a game of your own and wait. again: with this code, because the friend already knows it. Gives {failed: why} when that doesn't work. */
+export async function createLine(join, on, again = '') {
   const Peer = await library().catch(() => null); if (!Peer) return {failed: 'network'}; const options = {debug: 0, ...SERVERS.meeting}; if (SERVERS.ice) options.config = {iceServers: SERVERS.ice};
   let peer, friend = null, stopped = false, trouble = '', dialled = 0;
   const open = id => new Promise(done => {
@@ -23,7 +28,7 @@ export async function createLine(join, on) {
     q.on('disconnected', () => { if (!stopped && !q.destroyed) setTimeout(() => { if (!stopped && !q.destroyed && q.disconnected) q.reconnect(); }, 1500); }); // only the meeting server is gone, a running game does not need it
     q.on('connection', c => { if (join) c.close(); else if (friend && friend.c.peer !== c.peer && performance.now() - friend.at < 2500) c.on('open', () => { c.send({s: JSON.stringify({full: 1})}); setTimeout(() => c.close(), 800); }); else welcome(c); }); // a friend who came back has a new name; the old one has gone quiet by then
   });
-  if (join) trouble = await open(''); else for (let i = 0; i < 3; i++) { code ||= newCode(); trouble = await open(NAME + code); if (trouble !== 'unavailable-id') break; code = ''; }
+  if (join) trouble = await open(''); else for (let i = 0; i < (again ? 12 : 3); i++) { if (again) { if (i) await new Promise(ok => setTimeout(ok, 1500)); /* the page before had it a moment ago */ code = again; } code ||= newCode(); trouble = await open(NAME + code); if (trouble !== 'unavailable-id') break; code = ''; }
   if (trouble) return {failed: REASONS[trouble] || 'network'};
 
   function welcome(c) {
@@ -37,8 +42,8 @@ export async function createLine(join, on) {
     c.on('data', o => { if (friend !== f || !o || typeof o !== 'object') return; f.at = performance.now(); if (typeof o.s !== 'string') return; f.parts.push(o.s); if (o.more) return; const all = f.parts.join(''); f.parts = []; let m; try { m = JSON.parse(all); } catch { return; } on.tell(m); });
     c.on('close', () => { if (friend === f) { friend = null; on.shut(); } }); c.on('error', () => c.close());
   }
-  const dial = () => { dialled = performance.now(); welcome(peer.connect(NAME + join, {serialization: 'json', reliable: true})); }, quiet = () => friend ? (performance.now() - friend.at) / 1000 : Infinity;
-  const beat = setInterval(() => { if (join && !peer.disconnected && performance.now() - dialled > 6000 && quiet() > 5) dial(); if (friend?.c.open) friend.c.send({beat: 1}); }, 1000); // keep calling while there is no answer
+  const dial = () => { dialled = performance.now(); trouble = ''; welcome(peer.connect(NAME + join, {serialization: 'json', reliable: true})); }, quiet = () => friend ? (performance.now() - friend.at) / 1000 : Infinity;
+  const beat = setInterval(() => { if (join && !peer.disconnected && performance.now() - dialled > (trouble === 'nobody' ? 2500 : 6000) && quiet() > 5) dial(); if (friend?.c.open) friend.c.send({beat: 1}); }, 1000); // keep calling while there is no answer
   if (join) dial();
   return {
     get code() { return code; }, get open() { return !!friend?.c.open; }, get trouble() { return friend ? '' : trouble; }, /** seconds since the last word from the friend */ get silent() { return quiet(); },
