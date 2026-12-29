@@ -211,7 +211,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     a.root.position.set(HALL_AT + x, air ? 4 * 1.25 * j * (1 - j) : 0, z);
     a.update(dt, {mode: air ? 'air' : t > LAST + 0.06 && t < JUMP ? 'catch' : speed > 0.9 ? 'run' : 'stand', run: ran, speed: Math.max(speed * 48, 1), vy: air ? (1 - 2 * j) * 380 : 0, flip: 0, aim: aim ? one ? [-1, 0.02] : [0.25, -1] : null, drawn: aim ? t < shot ? drawn : 0.05 : 0, face: one || t < JUMP + 0.3 ? -1 : 1, time: now, yaw: t > shot + 0.34 && !one ? 2.75 : undefined});
   }
-  let clockLight = 0;
+  let clockLight = 0, wasDark = false;
   const it = {
     calm: 0, // since when the castle floats: it stands still during the shot, and then starts softly from there
     voice: null, // {play(from), stop()}, given by main.js: the band's song, how it loses them, and the storyteller
@@ -237,7 +237,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       view = {at: v.at.clone(), to: v.to.clone(), fov: lerp(wide(v.fov), v.fov, v.own), haze: lerp(lerp(castle.haze, 0.05, smooth(UP, THERE, t)), own.haze, k), castle: castle.at.clone().lerp(own.at, k), turn: lerp(castle.turn, own.turn, k)};
       camera.position.x += v.base - focus.x; focus.x = v.base; camera.updateMatrixWorld();
       // The night is only in the picture: look() gives the clock back before the level takes its next step.
-      clockLight = t < THERE ? 2 - 0.75 * (1 - smooth(2.6, 4.4, t)) : 2 - 1.15 * smooth(THERE + 0.3, GROUND - 1, t) - 0.85 * smooth(LANDS + 0.9, ROAD + 0.4, t) /* the cage of light still shines on the snow */; clock.light = clockLight; if (clockLight > 0.9) { clock.part = 'night'; clock.t = 34; } if (first && window.views) window.views.fresh = true;
+      clockLight = t < THERE ? 2 - 0.75 * (1 - smooth(2.6, 4.4, t)) : 2 - 1.15 * smooth(THERE + 0.3, GROUND - 1, t) - 0.85 * smooth(LANDS + 0.9, ROAD + 0.4, t) /* the cage of light still shines on the snow */; clock.light = clockLight; const dark = clockLight > 0.9; if (dark) { clock.part = 'night'; clock.t = 34; } if ((first || dark !== wasDark) && window.views) window.views.fresh = true; wasDark = dark; // the sun comes up where it rises, and doesn't cross the sky first
     },
     /** she moves as the shot wants it, not as the game does. Gives false once the game has her again */
     leads(a, dt) { if (!on || !view || t >= THERE) return false; acts(a, dt); return true; },
