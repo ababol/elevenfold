@@ -1,12 +1,12 @@
 // ElevenFold, level 12: the voice of the band, Nerys, IS the last boss (Arnaud, 2026-12-28: "when you kill the boss , you realize she is actually the boss"; pictures and voice approved the same day: "nice").
 // The black sun in the dragon is its heart. When the dragon falls, the heart sinks to the bridge and opens (view/heart.js), and she kneels inside. She tells what she did, while whoever plays stands beside her: a few seconds of film, holding E ends it. The way up is hers to open: it takes nobody before she has spoken.
-// Then the choice is the player's: give her their flame, and she sings with the band; or go up without her. Who goes without her is asked once: "Leave Nerys behind?" (Arnaud: "make sure you are remembered when you take the portal").
+// Then the choice is the player's: forgive her (a flame flies down to her), and she sings with the band; or go up without her. Who goes without her is asked once: "Leave Nerys behind?" (Arnaud: "make sure you are remembered when you take the portal").
 // Nothing before the fall may give her away, and nothing outside the game.
 // On mate (core/rules/band.js): tale: seconds she has been speaking, told: she is done, skip: how long E is held, ask: {who, pick: -1 none yet, 0 leave, 1 forgive, t}, asked, gift: {x, y, t} the flame on its way from the top of the stairs down to her.
 // Loaded after turn.js. The film, the words and the panel: view/nerys.js.
-const NERYS = {opens: 5.5, leads: 4.8, begins: 6.3, late: 10, stands: [39, 63], talks: 26.6, skip: 0.7, deaf: 0.45, flies: 1, z: -0.35}; // seconds after the fall: the heart is open, whoever plays is led to her, she speaks as soon as they are there, or in any case. stands: px beside her, for one and for two. deaf: seconds in which the question takes no answer yet, for whoever still presses
+const NERYS = {opens: 5.5, leads: 4.8, begins: 6.3, late: 10, stands: [39, 63], talks: 26.3, skip: 0.7, deaf: 0.45, flies: 1, z: -0.35}; // seconds after the fall: the heart is open, whoever plays is led to her, she speaks as soon as they are there, or in any case. stands: px beside her, for one and for two. deaf: seconds in which the question takes no answer yet, for whoever still presses
 const telling = () => !!mate && mate.free === null && !mate.told, led = () => telling() && mate.age >= NERYS.leads;
-LEVEL.traitor = true; LEVEL.tells = telling; LEVEL.gives = 'Give Nerys your flame'; LEVEL.rises = 1.8; // core/rules/band.js. rises: seconds in which she gets up from her knees (rise() in view/mate.js)
+LEVEL.traitor = true; LEVEL.tells = telling; LEVEL.gives = 'Forgive Nerys'; LEVEL.rises = 1.8; // core/rules/band.js. rises: seconds in which she gets up from her knees (rise() in view/mate.js)
 { const was = {step, press, shoot, stepPlayer, stepBand, climbOut};
   stepPlayer = dt => {
     if (!led()) return was.stepPlayer(dt);

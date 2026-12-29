@@ -963,7 +963,7 @@ function step(dt) {
 }
 const words = w => typeof w === 'function' ? w() : w; // LEVEL.way: how to leave once the boss has fallen, LEVEL.how: how to hurt it, LEVEL.wake: the last thing to do before the fight
 function goalText() {
-  if (gate && locked() && !LEVEL.traitor) return 'Free the musician the Keepers locked up here';
+  if (gate && locked() && !LEVEL.traitor) return ''; // the musician in the cage says it all (Arnaud, 29 December 2026: "hint we dont really need no?")
   if (gate) return words(LEVEL.way) || 'Climb the stairs to the next floor';
   if (awake()) return words(LEVEL.how) || 'Climb on your arrows and hit its core from above';
   if (eliteNow()) return `Beat ${ELITE.name.replace(/^The /, 'the ')}: it carries ${RARITY[BEST].name.toLowerCase()} gear`;

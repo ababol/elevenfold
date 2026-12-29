@@ -1,4 +1,4 @@
-// Nerys, the voice of this level (picked by Arnaud, 27 December 2026; model and motion by Astra). How a musician plays: b counts beats, core/view/band.js calls it for every picture. She opened the door to the Keepers: when the dragon falls she kneels in its heart, looks up, speaks, and gets up once you give her your flame; in paradise she is at the microphone (paradise.js).
+// Nerys, the voice of this level (picked by Arnaud, 27 December 2026; model and motion by Astra). How a musician plays: b counts beats, core/view/band.js calls it for every picture. She woke the dragon: when the dragon falls she kneels in its heart, looks up, speaks, and gets up once you forgive her; in paradise she is at the microphone (paradise.js).
 // How she is to be seen while she tells her story (view/nerys.js): lift: how far she has looked up, mouth: how far it is open, here: whether the heart has opened yet.
 export const look = {lift: 1, mouth: 0, here: true}
 
