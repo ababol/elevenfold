@@ -87,7 +87,7 @@ export function makeStage({scene, renderer, camera, W, land}) {
   }; const still_ = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* ---------- each picture ---------- */
   S.update = dt => {
-    if (!S.ready) return; const b = boss, T0 = TUNE.boss, e = b.mode === 'turnHall' ? T0.turnHall - b.t : b.mode === 'lampsOut' ? T0.lampsOut - b.t : 9, new_ = b !== last; last = b;
+    if (!S.ready || !S.bind) return; const b = boss, T0 = TUNE.boss, e = b.mode === 'turnHall' ? T0.turnHall - b.t : b.mode === 'lampsOut' ? T0.lampsOut - b.t : 9, new_ = b !== last; last = b;
     if (b.mode === 'turnHall' && (new_ || seen !== 'turnHall')) { all.visible = false; W.hush?.(false); takePicture(); S.taken = b; } seen = b.mode; const play = b.phase > 1 && b.mode !== 'roam', ends = b.mode === 'fallen';
     page.visible = b.mode === 'turnHall' && S.taken === b && e < 3.86; if (page.visible) page.material.uniforms.curl.value = lerp(22, -46, smooth(0.46, 3.84, e) ** 1.15);
     if (S.bind(S, b, ends && gate, cloth)) {

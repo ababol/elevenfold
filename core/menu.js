@@ -131,7 +131,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     relabel(e.code, e.key);
     if (!mode) return;
     e.stopImmediatePropagation();
-    if (e.key === 'Tab') return; const typed = view === 'card' && e.target.matches?.('input:not([readonly])') && e.target; if (typed && !/^(Escape|ArrowUp|ArrowDown)$/.test(e.code)) { if (/Enter$/.test(e.code)) { e.preventDefault(); typed.nextElementSibling?.click(); } return; } // writing an address
+    if (e.key === 'Tab') return; const typed = view === 'card' && e.target.matches?.('input:not([readonly])') && e.target; if (typed && !/^(Escape|ArrowUp|ArrowDown)$/.test(e.code)) { if (/Enter$/.test(e.code)) { e.preventDefault(); const n = typed.nextElementSibling; (n?.querySelector('button') || n)?.click(); } return; } // writing an address
     if (/^F\d/.test(e.key)) return;
     e.preventDefault(); if (e.repeat) return; if (mode === 'title') on('key');
     if (view === 'start') { if (!/^(Shift|Control|Alt|Meta|Escape|CapsLock)/.test(e.key)) begin(); return; }
