@@ -118,9 +118,11 @@ export function createLayers(T, list, uniforms, {near = [7, 22], far = [70, 760]
 }
 
 /* ---------- the opening: the castle over a sea of clouds, a warm evening on the left, violet on the right, snowy mountains far away and wooded hills in the gaps ---------- */
-const FLOOR = 24; // metres over the ground: higher than everything that is built there
+const FLOOR = 34; // metres over the ground: higher than everything that is built there, and than the hills
 const EVENING = `
-uniform float shows;
+uniform float shows,dawn; // dawn: 0 in the moonlight, 1 when the sun has coloured everything
+vec3 moonlit(vec3 c){float l=dot(c,vec3(.3,.59,.11));return mix(mix(vec3(.0,.09,.27),vec3(.27,.49,.86),smoothstep(.36,1.,l)),c,dawn);}
+#define shown(c) shown(moonlit(c))
 float there(float far){return shows*smoothstep(1295.,1130.,far);}
 float warmAt(vec3 way){return smoothstep(.22,-.34,way.x/max(.001,-way.z));}
 ${ramp('warmCloud', [[.61, '#7d6495'], [.65, '#956a95'], [.70, '#b0759a'], [.77, '#d08495'], [.84, '#ee9087'], [.93, '#fda980'], [1, '#fdd097']])}
@@ -133,7 +135,7 @@ ${ramp('right', [[0, '#cfa0b8'], [.02, '#c29dbb'], [.062, '#9f91ca'], [.122, '#7
 `;
 /** createCloudSea(T, scene): await .prepare(renderer, camera) while the game loads; .update(camera, seconds) in every picture of the opening while the camera is up there; .off() afterwards. .amount: how much of it shows, 0 to 1 */
 export function createCloudSea(T, scene) {
-  const u = {...uniformsFor(T), shows: {value: 0}, eye: {value: new T.Vector3()}, inverse: {value: new T.Matrix4()}, clock: {value: 0}}, root = new T.Group(); root.visible = false; setHour(u, 1);
+  const u = {...uniformsFor(T), shows: {value: 0}, dawn: {value: 1}, eye: {value: new T.Vector3()}, inverse: {value: new T.Matrix4()}, clock: {value: 0}}, root = new T.Group(); root.visible = false; setHour(u, 1);
   // The sky, drawn before everything that stands in it
   const quad = new T.BufferGeometry(); quad.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const sky = new T.Mesh(quad, new T.ShaderMaterial({uniforms: u, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
@@ -152,7 +154,7 @@ export function createCloudSea(T, scene) {
         // The snowy mountains on the horizon, a range as wide as the picture
         vec2 m=vec2(fract(x*.86+.46),(d.y+.010)/.040);
         if(m.y>0.&&m.y<1.){vec4 far=textureLod(clouds,vec2((2049.+m.x*1022.)/3072.,(1137.-m.y*61.)/1536.),0.);c=mix(c,mix(far.rgb,airAt(d),.22),far.a*step(0.,d.y+.012));}
-        if(d.y<0.){float far=(eye.y-24.)/-d.y;c=mix(c,mix(tone(seaTile((eye.xz+d.xz*far)/700.),.6,d),airAt(d),.45),smoothstep(0.,.010,-d.y));}
+        if(d.y<0.){float far=(eye.y-34.)/-d.y;c=mix(c,mix(tone(seaTile((eye.xz+d.xz*far)/700.),.6,d),airAt(d),.45),smoothstep(0.,.010,-d.y));}
         gl_FragColor=vec4(shown(c),shows);
       }`}));
   sky.frustumCulled = false; sky.renderOrder = -15;
@@ -181,8 +183,9 @@ put(306, FLOOR - 9, -452, 330, 10, 1); put(214, FLOOR - 7, -620, 420, 9, 1); put
   const heaps = createLayers(T, list, u, {near: [14, 46], far: [420, 1300], thick: .7, tones: EVENING});
   root.add(sky, floor, heaps); scene.add(root); const coming = loadClouds(T).then(t => { u.clouds.value = t; it.ready = !!t; });
   const it = {root, ready: false, amount: 0,
-    update(camera, seconds) {
-      const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR - 3) / 13)); it.amount = shared.airborne = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; root.visible = it.amount > 0; if (!root.visible) return;
+    /** dawn: 0 moonlight, 1 sunrise */
+    update(camera, seconds, dawn = 1) {
+      const y = camera.position.y, k = Math.min(1, Math.max(0, (y - FLOOR - 1) / 14)); it.amount = u.shows.value = it.ready ? k * k * (3 - 2 * k) : 0; u.dawn.value = shared.sunrise = dawn; shared.airborne = it.amount; root.visible = it.amount > 0; if (!root.visible) return;
       camera.updateMatrixWorld(); u.eye.value.setFromMatrixPosition(camera.matrixWorld); u.inverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); u.clock.value = seconds; heaps.sort(camera);
     },
     /** behind the loading bar: the picture goes to the graphics card and every program is drawn once, or the film stands still when the camera comes up */

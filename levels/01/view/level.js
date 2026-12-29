@@ -41,10 +41,11 @@ export function createLevel(o) {
     light.set(0, 0); shared.uFine.value = 0; n.exposure = 1; n.power = 0; n.strength = .9 * h.x + .8 * h.y + .5 * h.z;
     blend(n.sun, h, 'sun'); blend(n.fog, h, 'fog'); u.mid.value.copy(n.fog);
   }
+  const EAST = new T.Vector3(.82, .34, .5);
   function townHour(n) {
     if (end3?.aloft) return aloft(n, end3.aloft);
     if (shared.airborne) { // the opening, over the sea of clouds (ending/clouds.js): the castle stands in the last warm light
-      const k = shared.airborne; shared.uFine.value *= 1 - k; n.exposure += (1 - n.exposure) * k; n.strength += (2.1 - n.strength) * k; n.power += (1.7 - n.power) * k;
+      const on = shared.airborne, k = on * shared.sunrise; shared.uFine.value *= 1 - on; n.light.lerp(EAST, on).normalize(); /* from where the sun will stand: the change from moon to sun doesn't show on the castle */ n.exposure += (1 - n.exposure) * k; n.strength += (2.1 - n.strength) * k; n.power += (1.7 - n.power) * k;
       n.sun.lerp(colour.set('#ffc09a'), k); n.hemi[0].lerp(colour.set('#9aa4ea'), k); n.hemi[1].lerp(colour.set('#8d78ac'), k);
     }
     const town = 1 - smooth(20, 52, Math.abs(focus.x));
