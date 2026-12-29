@@ -123,6 +123,7 @@ export function makeForms({scene, halo, trail, redArrow}) {
   /* ---------- everything that flies and runs ---------- */
   function showRest(b, now, dt, ctx) {
     const shotsNow = shots.filter(s => s.cypress && !s.gone), H = halves; pool(flying, shotsNow.length, newTree); shotsNow.forEach((s, i) => { const f = flying[i]; inFlight(f, s.x, s.y, s.a, s.age || 0); f.tip.scale.setScalar(4 + sin(now * 25) * 0.5); lit.push([f, 0, 3]); });
+    if (!returning) return; // the models are here, but not yet put together (prepare)
     returning(back);
     if (back?.kind === 'cypress' && H.length) broken = H[H.length-1];
     pool(split3, H.length, newTree); H.forEach((h, i) => { const f = split3[i]; inFlight(f, h.x, h.y, h.a, h.age || 0); split(h.t, f.J); f.J.tip.visible = h !== broken; f.tip.scale.setScalar(max(0.01, 3 * (1 - h.t * 2))); f.fade.value = c01((h.t - 1.05) / 0.34); lit.push(f.splitLight); });

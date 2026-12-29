@@ -6,7 +6,7 @@ const WHY = {network: 'Can\'t reach the service that connects players. Check you
 if (window.desktop) { WHY.network = 'Can\'t reach the service that connects players. Check your internet connection and try again.'; WHY.browser = 'This computer can\'t connect players.'; WHY.version = 'You two have different versions of the game. Update it on both computers and try again.'; }
 // In the program for Steam and the Mac there is no address to send: the friend types a code instead. desktop.floors: [{id, floor}] of all floors, from the ground up, so that the code can open the right one.
 const FLOORS = window.desktop?.floors, spelled = code => code.toUpperCase().replace(/^(.{4})(.{4})/, '$1-$2-'), typed = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const TWO = 'elevenfold-two', FRESH = 15 * 60000; // both on their way to the next floor, which is a page of its own: {code, me, shared, place, at}, kept in this window only
+const TWO = 'elevenfold-two', TYPED = 'elevenfold-typed', FRESH = 15 * 60000; // both on their way to the next floor, which is a page of its own: {code, me, shared, place, at}, kept in this window only
 const FIRST = {KeyT: 'ArrowUp', KeyF: 'ArrowLeft', KeyG: 'ArrowDown', KeyH: 'ArrowRight'}, SECOND = {KeyJ: 'KeyA', KeyL: 'KeyD', KeyI: 'KeyW', KeyK: 'KeyS', KeyO: 'KeyE'}; // two on one keyboard: the first keeps WASD and E and shoots on TFGH, the second has JLIK, O and the arrows
 const SILENT = 2.5, TALK = 1 / 30, LEASH = 620; // seconds without a word until the game waits; how often both speak; how far apart you may be on one screen
 
@@ -37,11 +37,11 @@ export function createCoop({menu, begun, over, alone, resume, keep, up, paradise
     card('keys', 'Two on one keyboard', '', [['Start', () => { const live = alone_(); me = 0; mode = 'shared'; begin({came, seed: Math.random() * 2 ** 31 | 0, leash: LEASH, fingers: [false, false]}, null, live); }], BACK], `<div class="both"><div><h3 class="one">Coral</h3><dl>${row(['KeyA', 'KeyD'], 'Move, twice to dodge')}${row(['KeyW'], 'Jump')}${row(['KeyS'], 'Catch or parry')}${row(['KeyT', 'KeyF', 'KeyG', 'KeyH'], 'Shoot')}${row(['KeyE'], 'Buy, or lift your friend')}</dl></div><div><h3 class="two">Blue</h3><dl>${row(['KeyJ', 'KeyL'], 'Move, twice to dodge')}${row(['KeyI'], 'Jump')}${row(['KeyK'], 'Catch or parry')}<dt><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></dt><dd>Shoot</dd>${row(['KeyO'], 'Buy, or lift your friend')}</dl></div></div>`, cancel);
   }
   function enter(wrong = '') { // the friend's code
-    const go = () => { const code = typed(box.querySelector('input').value), place = placeIn(code), there = FLOORS[place - 1]; if (!there) return enter('That code isn\'t complete. It has eleven letters and numbers.'); if (place === placeOf()) return connect(code); keep(); location.href = `../${there.id}/index.html#join=${code}`; };
+    const go = () => { const code = typed(box.querySelector('input').value), place = placeIn(code), there = FLOORS[place - 1]; if (!there) return enter('That code isn\'t complete. It has eleven letters and numbers.'); if (place === placeOf()) return connect(code); keep(); try { sessionStorage.setItem(TYPED, code); } catch {} location.href = `../${there.id}/index.html#join=${code}`; };
     const box = card('enter', 'Join a friend', wrong || 'Type the code your friend sees in their game, under "Play as two", "Invite a friend".', [['Join', go], ['Back', () => { shown = ''; open(); }]], '<input class="link code" aria-label="Your friend\'s code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24">', () => { shown = ''; open(); });
     const field = box.querySelector('input'); field.addEventListener('keydown', e => { if (/Enter$/.test(e.code)) { e.preventDefault(); e.stopPropagation(); go(); } }); field.focus();
   }
-  function cancel() { clearInterval(soon); forget(); hangUp(); mode = 'off'; shown = ''; if (menu.mode === 'pause' && !alone_()) { menu.open('title'); } else menu.show('main'); }
+  function cancel() { clearInterval(soon); if (FLOORS && invited()) history.replaceState(null, '', location.pathname + location.search); forget(); hangUp(); mode = 'off'; shown = ''; if (menu.mode === 'pause' && !alone_()) { menu.open('title'); } else menu.show('main'); }
   /** join: the friend's code, or '' to invite one. trip: both come from the floor below and know the code already */
   async function connect(join, trip = '') {
     if (mode !== 'off') return; mode = 'opening'; beat(); me = join ? 1 : 0; joined = join; const back = join || !trip ? [BACK] : [ALONE, BACK]; card('wait', join ? 'Joining your friend' : trip ? 'Waiting for your friend' : 'Invite your friend', 'Connecting.', [BACK], '', cancel);
@@ -69,6 +69,7 @@ export function createCoop({menu, begun, over, alone, resume, keep, up, paradise
   }
   /** at the start of a page: did two come here together? */
   function arrive() {
+    let code = ''; try { code = sessionStorage.getItem(TYPED); sessionStorage.removeItem(TYPED); } catch {} if (code && code === invited()) { window.fetchSecond?.(); menu.open('pause'); connect(code); return true; } // typed on another floor a moment ago
     let t = null; try { t = JSON.parse(sessionStorage.getItem(TWO)); } catch {} if (!t || t.place !== placeOf() || Date.now() - t.at > FRESH) { forget(); return false; }
     window.fetchSecond?.(); menu.open('pause'); if (t.shared) { me = 0; mode = 'shared'; begin({came, seed: Math.random() * 2 ** 31 | 0, leash: LEASH, fingers: [false, false]}); } else connect(t.me ? t.code : '', t.code); return true;
   }
