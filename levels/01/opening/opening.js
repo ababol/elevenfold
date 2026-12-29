@@ -125,7 +125,7 @@ function camera3(t, end, c, boss) { // the ways to the guardian and along the ro
 const along3 = u => { const e = 0.24, n = Math.min(u, 1 - u), v = n / e, d = (n < e ? e * v * v * v * (1 - 0.5 * v) : n - e / 2) / (1 - e); return u <= 0.5 ? d : 1 - d; };
 
 /* ---------- the last boss: the line it flies on. How its body, legs and tail move while it flies is Astra's (levels/12/view/dragon.js) ---------- */
-const DRAGON_FILES = Object.fromEntries(['head', 'body', 'legs', 'tail'].map((n, nth) => ['dragon-' + n, {url: 'opening/dragon.glb', nth, joints: n !== 'body'}])); // tools/pack-dragon.js
+const DRAGON_FILES = Object.fromEntries(['head', 'body', 'legs', 'tail'].map((n, nth) => ['dragon-' + n, {url: 'opening/dragon.glb', nth, joints: n !== 'body', exact: true /* it is coarse already */}])); // tools/pack-dragon.js
 // seconds, and where its head is then: metres from the middle of the hall. Out of the castle, down in front of the band, round behind the hall, before the moon, and home
 const FLIGHT = [[1.2, 62, 62, -190], [2.3, 30, 27, -72], [2.9, 13.5, 11.5, -29], [3.25, 9, 9, -18], [3.65, 13, 7.8, -8], [4.12, 11, 5.4, 0.4], [4.7, 2, 4.5, 1], [5.3, -7.5, 5.4, 0.8], [6, -15, 9.5, -8], [6.7, -7, 11.2, -17], [7.3, 2.5, 9.6, -18], [8.1, 11, 6.8, -17], [8.8, 15.5, 8.8, -21], [9.5, 10, 11.4, -26], [10.3, 14.5, 12, -38], [11.6, 34, 34, -110], [13.2, 62, 62, -190]];
 function createFlight() {
