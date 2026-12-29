@@ -245,7 +245,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       view = {at: v.at.clone(), to: v.to.clone(), fov: lerp(wide(v.fov), v.fov, v.own), haze: lerp(lerp(castle.haze, 0.25, smooth(UP, UP + 2, t)), own.haze, k), castle: castle.at.clone().lerp(own.at, k), turn: lerp(castle.turn, own.turn, k)};
       camera.position.x += v.base - focus.x; focus.x = v.base; camera.updateMatrixWorld();
       // The night is only in the picture: look() gives the clock back before the level takes its next step.
-      clockLight = 2 - 0.75 * (1 - smooth(2.6, 4.4, t)) - 1.15 * smooth(UP + 1, LANDS - 0.4, t) - 0.85 * smooth(LANDS + 0.9, ROAD + 0.4, t); /* the cage of light still shines on the snow */ clock.light = clockLight; const dark = clockLight > 0.9; if (dark) { clock.part = 'night'; clock.t = 34; } if ((first || dark !== wasDark) && window.views) window.views.fresh = true; wasDark = dark; // the sun comes up where it rises, and doesn't cross the sky first
+      clockLight = 2 - 0.75 * (1 - smooth(2.6, 4.4, t)) - 1.15 * smooth(UP + 1, LANDS - 0.4, t) - 0.85 * smooth(LANDS + 0.9, ROAD + 0.4, t); /* the cage of light still shines on the snow */ clock.light = clockLight; const dark = t < 14.2; /* the moon gives way to the sun while the clouds' own sky hides both */ if (dark) { clock.part = 'night'; clock.t = 34; } if ((first || dark !== wasDark) && window.views) window.views.fresh = true; wasDark = dark; // the sun comes up where it rises, and doesn't cross the sky first
     },
     /** she moves as the shot wants it, not as the game does. Gives false once the game has her again */
     leads(a, dt) { if (!on || !view || t >= AWAY) return false; acts(a, dt); return true; },
