@@ -17,7 +17,7 @@ import {ownLamp} from '../view/own-lamps.js';
 import {H, createCages} from '../view/band.js';
 import {DRAGON} from '../view/mates.js'; // the last boss: tools/build.js puts it there from levels/12/view
 import {createCloudSea} from '../view/ending/clouds.js';
-const OFF = 'elevenfold-no-opening', WAIT = 8, HOLD = 5, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; HOLD: how much longer a phone may take to make its drawing programs, which would else make the first seconds stutter for whoever plays for the first time and taps at once; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
+const OFF = 'elevenfold-no-opening', WAIT = 8, LONGER = 5, OUT = 0.25, IN = 0.5; // WAIT: seconds it waits for the band to load; LONGER: how much longer a phone may take to make its drawing programs, which would else make the first seconds stutter for whoever plays for the first time and taps at once; OUT, IN: the short dark moment when it is skipped; OFF: tests set this in localStorage, or the shot takes their first key
 const TIME = 25.6, SONG = 256 / 3, BEAT = 1.5, HALL_AT = -36.75; // SONG: seconds into the band's song (its loudest part is at 32 bars: opening/voice.mp3 begins there); HALL_AT: metres, as on every other floor
 // Who is taken when and where. at: seconds, on the beats of the song, when the cage hits the ground; in voice.mp3 their instrument stops there (tools: the project's files, band-intro/). up: they stop playing and look up; go: they run, along way: [side, height, depth] in metres from the middle of the hall.
 // The song loses them in the order in which it gets them back: the last floor's musician first, Linnea last.
@@ -253,7 +253,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
       if (!on) { if (!leaving) veil = Math.max(0, veil - dt / IN); return; } if (state !== 'play') return it.stop();
       dt = Math.min(dt, 0.1); clock.part = day.part; clock.t = day.t; stats.time = day.time; it.calm = performance.now(); now = t;
       if (leaving) { veil = Math.min(1, veil + dt / OUT); if (veil === 1) { leaving = false; return it.stop(); } } else if (veil) veil = Math.max(0, veil - dt / IN);
-      const holds = !t && (!ready || it.busy && (held += dt) < HOLD); if (holds) { wait += dt; if (!ready && wait > WAIT) leaving = true; } // the band isn't here yet; if it doesn't come, the game begins without the shot
+      const holds = !t && (!ready || it.busy && (held += dt) < LONGER); if (holds) { wait += dt; if (!ready && wait > WAIT) leaving = true; } // the band isn't here yet; if it doesn't come, the game begins without the shot
       else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said) { said = true; it.voice?.play(t); } }
       if (t >= TIME) return it.stop(); if (!ready || holds) return;
       const c = W.castle, first = !castle, end = ending = {from: camera.position.clone(), at: focus.clone(), fov: camera.fov, her: focus.clone()}; castle ||= {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value};
