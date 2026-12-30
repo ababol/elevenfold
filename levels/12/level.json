@@ -12,6 +12,7 @@
     "rules/orbit.js",
     "rules/bridge.js",
     "rules/turn.js",
+    "rules/sunbeam.js",
     "rules/nerys.js"
   ],
   "late": []

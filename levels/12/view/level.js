@@ -17,6 +17,8 @@ import {makeDuel, EXTRA} from './duel.js';
 import {makePlanet} from './planet.js';
 import {makeThings} from './things.js';
 import {makeGuide} from './guide.js';
+import {makeSunbeam} from './sunbeam.js';
+import {makeZones} from './zones.js';
 import {makeLight} from './light-at.js';
 import {makeParty} from './party.js';
 import {createNerys} from './nerys.js';
@@ -57,6 +59,7 @@ export function createLevel(o) {
     try { return mirror(renderer, camera); }
     finally { for (const c of rims) c.copy(warm); }
   };
+  const beam = makeSunbeam(o), zones = makeZones(scene), sunRay = new T.Vector3(), sunAt = (z, out) => { sunRay.copy(sky3.u.sunD.value); return out.copy(camera.position).addScaledVector(sunRay, (z - camera.position.z) / Math.min(-0.05, sunRay.z)); };
   let player = null;
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
@@ -75,7 +78,7 @@ export function createLevel(o) {
       if (vane) vane.rotation.z = -now * 0.7; for (const s of gates) plates(s, dt); things(dt, now); if (W.round) for (const g of ledges) g.visible = false;
       rings3.update(other.globe ? [] : gate ? rings.filter(g => Math.abs(g.x - gate.x + 40) > 130) : rings, focus.x, dt); noon.update(!!other.noon && !W.round, focus.x, now, dt, other.hold); guide(dt, now); // no ring where the last stair stands, and none on the planet: they do nothing there
     },
-    boss: duel.show, lit: duel.lit, end(dt, now, hero) { player = hero; lens(camera,o.actors); hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
+    boss(dt) { duel.show(dt); beam(dt, now, boss.beam ? duel.forms[2] : null, sunAt); zones(dt); }, lit: duel.lit, end(dt, now, hero) { player = hero; lens(camera,o.actors); hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
     water(dt) { W.wet(dt, focus.x); W.sway(shared.uTime.value); },
     arrow: guide.arrow,
     glow(add) { if (W.round) { add(p.x, 1.7, 1.6, '#fff0d8', 1.1); return; } for (const g of rings) add(g.x, 1.6, 0.9, g.call > 0 ? '#ffb040' : '#58d8ff', g.glow * (0.32 + 0.25 * g.lit), 8); },
