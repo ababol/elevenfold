@@ -18,7 +18,7 @@ const known = new WeakMap();
 // The catapult, its fire and the mounted knights (rules/siege.js). The moments fit the moves of the models.
 const nearby = (list, reach = HEAR) => list.reduce((a, o) => Math.max(a, (1 - Math.min(1, Math.abs(o.x - p.x) / reach)) ** 1.4), 0);
 function siege() {
-  if (stand && !stand.gone) {
+  if (stand) {
     const Q = stand, k = known.get(Q) || {}, puts = Q.clip === 'stack' ? piled() : 0, again = Q.clip !== k.clip || Q.t < k.t; known.set(Q, {clip: Q.clip, t: Q.t, puts, lit: Q.lit});
     if (again && Q.clip === 'loose') at('siege-fire', Q.x, 0.8); if (again && Q.clip === 'load') at('siege-load', Q.x, 0.7); if (puts > (k.puts || 0)) at('siege-stack', Q.x, 0.8); if (Q.lit !== null && (k.lit ?? null) === null) { if (Q.from < SIEGE.pile) setTimeout(() => at('siege-light-fast', Q.x, 0.9), 450); else at('siege-light', Q.x, 0.9); }
   }

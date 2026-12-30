@@ -91,6 +91,10 @@ By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight st
 - The pictures the look needs (finish, park, sky, sunset, night) are one file, `tex/night.png` in the level: the night picture, which the title of level 1 shows too, carries the other four in a chunk of its own. Levels without the look don't download it.
 - Phones leave it out when the programs are built, until a real iPhone shows that it has the time. `?look=new` in the address switches it on there; `?speed&look=new` times it.
 
+## The catapult travels
+
+Arnaud, 30 December 2026: "it teleport to next base, well it should walk/be transporeted". So it is built at the siege workshop and goes from there to its place behind the last wall (`LEVEL.siege`), and again whenever that wall changes: its villager folds it (`pack`), pushes it along the road (`roll`) or pulls it back (`haul`), and sets it up (`unpack`). `stepRoad` in `core/rules/siege.js` moves it, `stand.x` is where it really is, `stand.road` is true meanwhile, and `openDoors` opens the walls for it. `lane` in `core/view/siege.js` keeps it in the middle of a door and beside the pillars of the ledges, which it measures on their models. Model and motion by Astra 6.3 (`core/view/siege/cata-b.js`). Test: `node tests/road.js build/NN`.
+
 ## Hold E
 
 Where something is missing, holding E steps the eye back to the place where you get it (`lead`, `wanted`, `stepGuide` in `core/rules/game.js`; `missing`, `guided` in `core/view/hud.js`). Arnaud, 30 December 2026: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map". So once the catapult is bought, the siege workshop shows its sign without a cross, with an arrow to the side where it stands, and holding E there shows it, drawn in gold. Test: `node tests/where.js build/NN`.

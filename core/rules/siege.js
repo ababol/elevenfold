@@ -3,7 +3,7 @@
 // So: six raw stones, free, stacked again by the villager when the pile is empty. Three coins: the pile is full and burns.
 // Mounted knight: "instead of mender", "dont make it too powerful", "can still be killed", "cannot wipe a big wave by itself", "the building for it should be the base itself, it should be limited to 2", "if 1 die could be rebought here, it's expansive! like 12 bucks".
 const SIEGE = {level: 2, cost: 10, flame: 3, pile: 6, // base level it comes with (0 = the first), price, price of setting the pile alight, stones on the pile
-  moves: 1.1, // where it stands behind which last wall is in LEVEL.siege: it is set up again there when the city grows or shrinks
+  speed: 90, pack: 2.6, unpack: 2.4, // where it stands behind which last wall is in LEVEL.siege. When the city grows or shrinks its villager folds it, takes it there along the road and sets it up again (Arnaud, 2026-12-30: "it should walk/be transporeted"). speed: pixels a second
   range: 760, near: 40, hand: [-24, 72], // hand: where a stone leaves the sling, from the middle of the stand (measured on Astra's model)
   loose: 0.95, leaves: 0.141, load: 3, take: 1.72, aim: 0.25, stack: 4.65, puts: [0.864, 1.486, 2.108, 2.79, 3.412, 4.194], light: 0.95, // seconds, from the model's moves (view/siege/cata-b.js): throw, the stone leaves, load, the stone is lifted off the pile, look before the next throw, stack a new pile, when each stone lies, catch fire
   crowd: 2, dmg: 3, blast: [8, 52], // crowd: so many monsters close together, or one big one, are worth a stone. blast: how far a raw and a burning stone strike
@@ -13,11 +13,11 @@ const RIDER = {level: 3, places: [-12, 52], // places: two, on both sides of the
   guard: 200, out: 330, ride: 190, trot: 110, apart: 14, room: 24, step: 70, // guard, out: how far from you, and before the wall, they go for a monster. apart: the second one keeps so much closer to it than the first. room, step: a monster closer than this makes the horse step back, this fast
   blows: {jab: {time: 0.62, hit: 0.22, reach: 48, most: 1}, stomp: {time: 0.95, hit: 0.49, reach: 40, most: 2}}, stomps: 4, // seconds from the model's moves (view/siege/rider-a.js). reach: from the horse's middle to the monster's edge. most: how many it strikes. stomps: every so many blows the horse does it
   again: [16, 24], rear: 0.96, sees: 380, charge: 270, over: 70, hits: 3, dmg: 3, stun: 0.8, back: [0.65, 1]}; // again: seconds between two charges. rear: the horse rears first. hits: how many monsters one charge may strike. back: how often a small and a big monster it rides through strikes it
-// stand: {x, look, clip and t: what the villager does and since when (ready, loose, load, stack, light), stones: on the pile when that began, hot: how many of them burn, bowl: the stone in the sling ('' none, 'raw', 'fire'), from and lit: stones that lay there when you paid for the fire and seconds since, aim, moved: seconds it stands here, gone: seconds since its place moved}
+// stand: {x, look, clip and t: what the villager does and since when (ready, loose, load, stack, light), stones: on the pile when that began, hot: how many of them burn, bowl: the stone in the sling ('' none, 'raw', 'fire'), from and lit: stones that lay there when you paid for the fire and seconds since, aim, moved: seconds since it was built, road: on its way, or being folded or set up, left and to: from where and to where, back: against the way it looks, run: pixels it has gone}. x is where it really is, on the road too
 // stones: in the air. hits: raw stones that broke, {x, age}. fires: burning ground, {x, age}. A monster that burns: m.fire, seconds left. downed: mounted knights that just died, {unit, age}
 let stand = null, stones = [], hits = [], fires = [], downed = [];
 function resetSiege() { stand = null; stones = []; hits = []; fires = []; downed = []; }
-const standGoal = () => LEVEL.siege[front(1)] ?? null, standOpen = () => !!stand && stand.x === standGoal() && stand.moved > 0.8 && !stand.gone;
+const standGoal = () => LEVEL.siege[front(1)] ?? null, standOpen = () => !!stand && stand.x === standGoal() && stand.moved > 0.8 && !stand.road;
 const workshop = () => SHOPS.find(o => o.kind === 'catapult');
 function siegeSpots(add) {
   const o = workshop(); if (!stand && shops().includes(o) && !comingTo(o.x)) hirePlace(add, o.x, `${o.name}: build the catapult`, SIEGE.cost, f => { folk = folk.filter(q => q !== f); placeStand(f.look); }, {reach: 34});
@@ -26,7 +26,8 @@ function siegeSpots(add) {
   if (standOpen() && !stand.hot) add(stand.x, "Set the catapult's stones on fire", SIEGE.flame, lightPile, {reach: 40});
   if (town.stage >= RIDER.level) RIDER.places.forEach((x, n) => { if (!units.some(u => u.place === n) && !comingTo(x)) hirePlace(add, x, 'Hire a mounted knight', TROOPS.rider.cost, f => { folk = folk.filter(q => q !== f); recruit({kind: 'rider', x}, f.look); units.at(-1).place = n; }, {reach: 22}); });
 }
-function placeStand(look) { stand = {x: standGoal() ?? workshop().x, look, clip: 'load', t: 0, stones: SIEGE.pile, hot: 0, bowl: '', from: null, lit: null, aim: null, moved: 0, gone: 0}; sfx.build(); burst(stand.x, 262, ['#ffd766', '#fff', '#c98d45'], 26, 150); }
+// It is built at the workshop, a stone in the sling, and goes to its place from there. there: it stands in its place at once.
+function placeStand(look, there) { const x = there && standGoal() || workshop().x; stand = {x, look, clip: 'ready', t: 0, stones: SIEGE.pile - 1, hot: 0, bowl: 'raw', from: null, lit: null, aim: null, moved: there ? 9 : 0, road: false, left: x, to: x, back: false, run: 0}; sfx.build(); burst(stand.x, 262, ['#ffd766', '#fff', '#c98d45'], 26, 150); }
 const doing = (clip, more) => Object.assign(stand, {clip, t: 0}, more), piled = () => stand.clip === 'stack' ? SIEGE.puts.filter(t => t <= stand.t).length : stand.stones - (stand.clip === 'load' && stand.t >= SIEGE.take ? 1 : 0); // piled: how many lie there right now
 // Three coins: the missing stones drop onto the pile first, then all six burn, and the one in the sling too.
 function lightPile() {
@@ -41,18 +42,28 @@ function siegeAim() {
 function throwStone(x, lit) {
   const x0 = stand.x + SIEGE.hand[0], y0 = GROUND_Y - SIEGE.hand[1], t = 1.2 + Math.abs(x - x0) / 1000, g = 430; stones.push({x: x0, y: y0, vx: (x - x0) / t, vy: (standAt(x) - 6 - y0 - 0.5 * g * t * t) / t, g, lit, age: 0});
 }
+// Folded, along the road, set up again. The city can grow or shrink meanwhile: then it goes on, or turns back, to its new place. No wall stands any more: it goes where it was going.
+function stepRoad(Q, goal, dt) {
+  if (goal && Q.clip !== 'unpack') { Q.to = goal; if (Q.x !== goal) Q.back = goal < Q.x; }
+  if (Q.clip === 'pack') { if (Q.t >= SIEGE.pack) doing(Q.back ? 'haul' : 'roll'); }
+  else if (Q.clip === 'unpack') { if (Q.t >= SIEGE.unpack) doing('ready', {road: false}); }
+  else {
+    const gap = Q.to - Q.x, v = SIEGE.speed * dt, go = Q.back ? 'haul' : 'roll'; if (Q.clip !== go) doing(go); if (Math.floor(Q.run / 26) !== Math.floor((Q.run + v) / 26)) riderDust(Q.x + (Q.back ? -20 : -34), standAt(Q.x), 2);
+    if (Math.abs(gap) <= v) { Q.x = Q.to; doing('unpack'); } else { Q.x += Math.sign(gap) * v; Q.run += v; }
+  }
+}
 function stepStand(dt) {
   for (const q of downed) q.age += dt; downed = downed.filter(q => q.age < 3.4);
   if (stand) {
     const goal = standGoal(), Q = stand; Q.moved += dt; Q.t += dt; if (Q.lit !== null && (Q.lit += dt) > 1.6) Q.lit = Q.from = null;
-    if (Q.x !== goal) { Q.gone += dt; if (Q.gone > SIEGE.moves && goal) { Object.assign(Q, {x: goal, moved: 0, gone: 0, aim: null}); doing(Q.bowl ? 'ready' : piled() ? 'load' : 'stack', {stones: piled()}); } } else Q.gone = 0;
-    const clip = Q.gone ? '' : Q.clip; // while it moves, nobody works at it
-    if (clip === 'loose') {
+    const clip = Q.clip; if (Q.road) stepRoad(Q, goal, dt);
+    else if (clip === 'loose') {
       if (Q.bowl && Q.t >= SIEGE.leaves) { const m = mobs.includes(Q.aim.m) ? Q.aim.m : null, x = m ? m.x + m.vx * 1.2 : Q.aim.x; throwStone(Math.max(x, front(1) + 26), Q.bowl === 'fire'); Q.bowl = ''; Q.aim = null; }
       if (Q.t >= SIEGE.loose) doing(Q.stones ? 'load' : 'stack');
     } else if (clip === 'load') { if (Q.t >= SIEGE.load) doing('ready', {bowl: Q.hot ? 'fire' : 'raw', stones: Q.stones - 1, hot: Math.max(0, Q.hot - 1)}); }
     else if (clip === 'stack') { if (Q.t >= SIEGE.stack) doing('load', {stones: SIEGE.pile, hot: 0}); }
     else if (clip === 'light') { if (Q.t >= SIEGE.light) doing('load'); }
+    else if (clip === 'ready' && goal && Q.x !== goal) { if (Q.moved > 0.8) doing('pack', {road: true, left: Q.x, to: goal, back: goal < Q.x, run: 0, aim: null}); } // it leaves with a stone in the sling
     else if (clip === 'ready' && standOpen() && Q.t >= SIEGE.aim && state === 'play') { const m = siegeAim(); if (m) doing('loose', {aim: {m, x: m.x}}); }
   }
   for (const h of hits) h.age += dt; hits = hits.filter(h => h.age < 0.9);
