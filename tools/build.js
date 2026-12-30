@@ -2,7 +2,7 @@
 // Puts one level together: core/ first, then levels/NN/ on top, into build/NN. That folder is the whole game of that level and can be served as it is.
 //   node tools/build.js 01 [02 ...] | all  [--out DIR] [--copy]     --copy: real copies instead of links, which publishing asks for. --two: the title screen offers "Play as two"; without it player two's files stay out
 //   "Next floor" after a won game leads to the page of the level above ("page" in its level.json). --site: to ../NN/ instead, for all levels side by side on one site. --alone: no such button
-//   --online: for our own site on Vercel, with online/ beside the game: saved games reach other devices by a personal link, and there is one leaderboard for everybody
+//   --online: for our own site on Vercel, with server/saves/ beside the game: saved games reach other devices by a personal link, and there is one leaderboard for everybody
 //   Every level knows the musicians who are free when you come to it (those of the floors below), for the music hall. With --band, or "band": true in level.json, it knows all of the Twelve. people/band.glb and view/mates.js, made from levels/*/people/mate.glb and levels/*/view/mate.js (loadBand() in core/view/people.js)
 //   version.json: the version of the game, a number we choose. The level with the leaderboard also knows it, and which commit it was built from ("+": with changes that were not committed), so that every score says what it was played on
 //   A build with --two, --site or --alone also has the icon for a phone's home screen (core/home/)
@@ -71,7 +71,7 @@ function build(n) {
   const text = f => fs.readFileSync(path.join(to, f), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => text(m[1])), version = createHash('sha256').update([n, ...rules, ...['two', 'state', 'sync', 'play', 'line'].map(f => text(`coop/${f}.js`)), text('controls/controls.js')].join('\n')).digest('hex').slice(0, 12); // two players must have the very same rules
   fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE, band: ALL || place > 1, ...last ? {version: VERSION, made: MADE} : {}})};\n`);
   if (ALL || place > 1) band(to, m => ALL || met.has(m)); if (info.guest) guest(to, info.guest);
-  if (ONLINE) { const service = path.join(root, 'online'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
+  if (ONLINE) { const service = path.join(root, 'server/saves'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
   let all = files(to).length; if (all > MOST) all -= join(to, page, text); if (all > MOST) all -= licences(to); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }
 const list = args[0] === 'all' ? TOWER.map(n => FOLDER[n]) : args;

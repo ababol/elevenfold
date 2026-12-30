@@ -7,7 +7,7 @@
 // - the boss, what it throws, what the level itself does (LEVEL.step) and enemy shots run twice: once with no time passing for the other player, once for real for the one it is after. So each can be hit, step on it and strike it, and no level needs its own code for two.
 // - nothing outside the rules (sparks, sounds, a buzz, a panel) happens directly: it is collected in `told`, because a moment may be played a second time (state.js).
 //
-// What a rule of a level has to keep in mind: README.md, "Two players".
+// What a rule of a level has to keep in mind: docs/how-it-works.md, "Two players".
 const two = (() => {
   const HELP = {time: 2.2, reach: 36, high: 46, hearts: 2}, NIGHT_MORE = 1.35; // seconds to lift a friend, how close you stand, with how many hearts they get up; how many more monsters come at night for two
   const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyE', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
