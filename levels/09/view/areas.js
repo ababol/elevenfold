@@ -70,7 +70,8 @@ export const SURFACES = {
 // The curtains run through all three hours.
 export const NEW_LIGHT = true; // false: the level is drawn as before the new light
 export const FINE = {
-  hush: 0.72, catapult: 0.42, // the Eye, the catapult and the gate after sunset
+  hush: 0.72, catapult: 0.28, // the Eye, the catapult and the gate after sunset
+  catapultDay: 0.2, // how bright its white paint is by day: as it comes it shone like a lamp here
   byHour: [1, 1, 1],
   // The Ivory Hand is nearly white: in parts 2 and 3 it keeps today's light, or its shading burns out.
   boss: {asleep: 1, awake: 1, 2: 0, 3: 0, fallen: 1},

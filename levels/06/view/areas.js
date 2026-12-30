@@ -56,7 +56,8 @@ export const GATE_VIEW = `float cold=smoothstep(.015,.10,colour.b-colour.r)*smoo
 export const LAYERS = {front: [.28, .22, .08, 0], back: [.18, .42, .10, .4], veils: [[.56,.64,.87], [.50,.42,.66], [.20,.25,.52], [.36,.17,.30]]};
 export const NEW_LIGHT = true; // false: the level is drawn as before the new light
 export const FINE = {
-  hush: 0.85, catapult: 0.5, // the Eye, the catapult and the gate after sunset
+  hush: 0.85, catapult: 0.28, // the Eye, the catapult and the gate after sunset
+  catapultDay: 0.17, // how bright its white paint is by day: as it comes it shone like a lamp here
   byHour: [1, 1, 1],
   // Give the moon-eating and woodblock passes the whole basin.
   arena: ({x}) => smooth(220, 241, x),
