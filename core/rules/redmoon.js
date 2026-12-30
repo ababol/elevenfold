@@ -13,7 +13,8 @@ const ELITE = {name: 'The elite', hp: 10, least: 24, soldiers: 4, hide: 0.25, //
 Object.assign(ELITE, LEVEL.elite); Object.assign(RED, LEVEL.red); // a level may change any of these numbers
 Object.defineProperty(MOBS, 'elite', {value: {...ELITE, does: 'elite'}, enumerable: false}); // not in the lists the levels make of their own monsters
 const BIG = ATTACKS[LEVEL.key || String(LEVEL.number).padStart(2, '0')], METRE = 20; // its big attack counts in metres
-const [BIG_HITS, BIG_FAR] = (() => { const s = {at: BIG.lock.map(() => BIG.reach[1])}; let hits = 0, far = 0; for (let t = 0; t < BIG.until; t += STEP) for (const d of BIG.danger(t, s)) { hits ||= t; far = Math.max(far, d.z + d.r); } return [hits, far]; })(); // so long it winds up, so many metres it reaches
+for (const b of [BIG, BIG.also]) if (b) { const s = {at: b.lock.map(() => b.reach[1])}; b.firstHit = b.farthest = 0; for (let t = 0; t < b.until; t += STEP) for (const d of b.danger(t, s)) { b.firstHit ||= t; b.farthest = Math.max(b.farthest, d.z + d.r); } } // firstHit: so long it winds up, farthest: so many metres it reaches
+const bigOf = m => m?.also ? BIG.also : BIG; // the one it does now, or did last
 let downedElites = []; // the ones that fall: {x, y, face, age}
 
 function resetRed() { clock.red = clock.bloody = clock.turn = null; downedElites = []; }
@@ -52,7 +53,8 @@ function stepElite(m, dt) {
     const quick = gap > 700 && Math.abs(dx) > 760 ? TUNE.rush : (prey === 'wall' || prey === 'hall') && gap > 330 ? TUNE.march * 0.8 : T.speed;
     m.face = Math.sign(goal - m.x) || m.face; m.vx = m.mode === 'rest' || there ? 0 : m.face * quick; if (m.vx) m.run += dt * 10 * quick / 66;
     if (m.mode === 'rest') { if (m.t <= 0) m.mode = 'walk'; }
-    else if (m.wait <= 0 && gap < BIG.reach[1] * METRE && (prey === 'wall' || prey === 'hall' ? gap < BIG_FAR * METRE : gap > BIG.reach[0] * METRE * 0.6)) { go('special', BIG.time); m.face = Math.sign(goal - m.x) || m.face; bigBegins(m, aim); }
+    else if (m.wait <= 0 && crowded(m)) { go('special', BIG.also.time); bigBegins(m, aim, true); }
+    else if (m.wait <= 0 && gap < BIG.reach[1] * METRE && (prey === 'wall' || prey === 'hall' ? gap < BIG.farthest * METRE : gap > BIG.reach[0] * METRE * 0.6)) { go('special', BIG.time); m.face = Math.sign(goal - m.x) || m.face; bigBegins(m, aim); }
     else if (there && m.t <= 0) { go('warn', T.warn); if (near(m.x)) tone(260, 330, 0.12, 'square', 0.04); }
   } else if (m.mode === 'warn') {
     m.vx = toward(m.vx, 0, 900 * dt); if (m.t > 0.25 && prey !== 'wall' && prey !== 'hall') m.face = Math.sign(goal - m.x) || m.face;
@@ -71,6 +73,11 @@ function goalOf(m, wall, line, side) {
   const prey = soldier || (sees ? p : wall ? 'wall' : 'hall'), goal = prey === 'wall' ? wall.x : prey === 'hall' ? 0 : prey.x; return {prey, goal, aim: prey === 'wall' ? behindWall(m, line, side)?.x ?? goal : goal};
 }
 const behindWall = (m, line, side) => { const there = o => o.x * side < line && Math.abs(o.x - m.x) < BIG.reach[1] * METRE; return p.hp > 0 && there(p) ? p : targets().filter(there).sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0]; };
+// Is it time for its second big attack, if it has one? Somebody has to stand well inside it. With one or two it takes turns with the first, three or more always get it.
+function crowded(m) {
+  const b = BIG.also; if (!b) return false; let n = 0; const count = o => { if (Math.abs(o.x - m.x) < b.around * METRE * 0.8 && Math.abs(o.y - m.y) < 60) n++; };
+  each(() => { if (p.hp > 0) count(p); }); targets().forEach(count); return n > (m.also ? 2 : 0);
+}
 // Its blow meets everybody in front of it, once each. You can parry it.
 function eliteBlow(m, reach, high) {
   const dx = p.x - m.x;
@@ -83,14 +90,15 @@ const eliteHarm = (m, n, mine) => m.mode === 'stun' ? mine ? n * MOBS.elite.soft
 /* ---------- its big attack: BIG, the rule of this level in rules/elite-attacks.js ----------
    While it lasts, m.at = seconds since it began, m.from = where, m.way = which way (it may turn round before the attack is over), m.spots = {at: [...], body} the places it aims at and, if it goes there itself, how far a wall lets it, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */
 const zOf = (m, x) => (x - m.from) * m.way / METRE, xOf = (m, z) => m.from + z * m.way * METRE;
-function bigBegins(m, aim) { m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, aim); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
+function bigBegins(m, aim, also = false) { if (BIG.also) m.also = also; bigStarts(m, aim, bigOf(m)); }
+function bigStarts(m, aim, BIG) { m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, aim); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
 // How far it can go before its body meets the wall, in metres.
 const roomFor = (m, wall, line, side) => wall && m.way === -side ? Math.max(0, (Math.abs(m.from) - line - 14 - MOBS.elite.hw) / METRE) : Infinity;
-function bigAims(m, aim, room = Infinity) { BIG.lock.forEach((t, i) => { if (m.at <= t) m.spots.at[i] = clamp(zOf(m, aim), ...BIG.reach); }); m.spots.body = Math.min(room, m.spots.at[0]); }
+function bigAims(m, aim, room = Infinity) { const BIG = bigOf(m); BIG.lock.forEach((t, i) => { if (m.at <= t) m.spots.at[i] = clamp(zOf(m, aim), ...BIG.reach); }); m.spots.body = Math.min(room, m.spots.at[0]); }
 const BODY = {wide: 0.2, high: 1.8}; // of a player and a soldier, in metres
 // No wall keeps anybody safe from it (Arnaud, 2026-12-28: "attack of elite mob should traverse the wall too and do damage"): it hurts the wall on its way and everybody behind it. Only the elite's own body stays outside until the wall is down.
 function bigStep(m, dt, aim) {
-  m.at += dt; if (m.mode === 'stun' && m.at < Math.min(BIG_HITS, BIG.time) || m.mode === 'flee' || m.at > BIG.until) { m.at = undefined; return; }
+  const BIG = bigOf(m); m.at += dt; if (m.mode === 'stun' && m.at < Math.min(BIG.firstHit, BIG.time) || m.mode === 'flee' || m.at > BIG.until) { m.at = undefined; return; }
   const T = MOBS.elite, side = Math.sign(m.from) || 1, wall = wallBefore(m.from), line = wall ? LINES[wall.line] : 0; bigAims(m, aim, roomFor(m, wall, line, side));
   for (const d of BIG.danger(m.at, m.spots)) {
     const x = xOf(m, d.z), first = !m.met.has(d.n), meets = o => Math.abs(zOf(m, o.x) - d.z) < d.r + BODY.wide && (standAt(x) - o.y) / METRE < d.y1 && (standAt(x) - o.y) / METRE + BODY.high > d.y0;
@@ -102,17 +110,17 @@ function bigStep(m, dt, aim) {
 }
 // The elite's own way while it attacks.
 function bigMoves(m, dt, wall, line, side) {
-  const go = BIG.move(m.at, m.spots), room = roomFor(m, wall, line, side), x = clamp(xOf(m, Math.min(go.z, room)), LEFT + 6, WORLD.max - 6), far = x - m.x;
+  const BIG = bigOf(m), go = BIG.move(m.at, m.spots), room = roomFor(m, wall, line, side), x = clamp(xOf(m, Math.min(go.z, room)), LEFT + 6, WORLD.max - 6), far = x - m.x;
   m.x = x; m.y = standAt(x) - go.y * METRE; m.vy = 0; m.ground = !go.y; m.under = go.y < -1; m.run += Math.abs(far) * 10 / 66; m.vx = dt && far / dt;
   if (go.z > room && !BIG.dives) { hurtWall(wall, MOBS.elite.crash); m.met.add('wall'); m.at = undefined; m.mode = 'stun'; m.t = MOBS.elite.dazed; m.vx = side * 90; if (near(x)) { hit(0.03, 8); tone(80, 30, 0.35, 'sawtooth', 0.13); window.feel?.('slam'); } burst(x + m.face * 30, m.y, ['#d9c08a', '#fff', '#ff8a6a'], 20, 170); }
 }
 const attacking = () => mobs.find(m => m.elite && m.at !== undefined);
 /** pixels a second that its attack pushes or pulls whoever stands at x */
-const eliteWind = x => { const m = attacking(); return m ? BIG.push(m.at, m.spots, zOf(m, x)) * m.way * METRE : 0; };
+const eliteWind = x => { const m = attacking(); return m ? bigOf(m).push(m.at, m.spots, zOf(m, x)) * m.way * METRE : 0; };
 /** 1, or less where its attack holds time back */
-const eliteTime = x => { const m = attacking(); return m ? BIG.slow(m.at, m.spots, zOf(m, x)) : 1; };
+const eliteTime = x => { const m = attacking(); return m ? bigOf(m).slow(m.at, m.spots, zOf(m, x)) : 1; };
 /** the red marks on the road: here it will hurt soon. [{x, r}] in pixels */
 function redMarks() {
   const m = attacking(); if (!m) return [];
-  return BIG.warn(m.at, m.spots).map(w => ({x: xOf(m, w.z), r: w.r * METRE}));
+  return bigOf(m).warn(m.at, m.spots).map(w => ({x: xOf(m, w.z), r: w.r * METRE}));
 }

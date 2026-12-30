@@ -111,7 +111,7 @@ export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}
     const red = redMarks().filter(w => seen(w.x) || seen(w.x - w.r) || seen(w.x + w.r)), pulse = still ? 0.9 : 0.7 + 0.3 * Math.sin(now * 22), e = attacking(), put = deep => (m, w) => { m.position.set(X(w.x), low(w.x) + 0.06, 0); m.scale.set(w.r / METRE, 1, deep); };
     glow.uniforms.k.value = pulse;
     marks(red.filter(w => w.r <= LONG), put(0.8)); strips(red.filter(w => w.r > LONG), put(0.75));
-    hot(e && !make ? BIG.danger(e.at, e.spots) : [], (m, d) => { const x = xOf(e, d.z); m.position.set(X(x), low(x) + (d.y0 + d.y1) / 2, 0.2); m.scale.set(d.r, (d.y1 - d.y0) / 2, 0.5); });
+    hot(e && !make ? bigOf(e).danger(e.at, e.spots) : [], (m, d) => { const x = xOf(e, d.z); m.position.set(X(x), low(x) + (d.y0 + d.y1) / 2, 0.2); m.scale.set(d.r, (d.y1 - d.y0) / 2, 0.5); });
   }
   // Astra's elite. What it does is worked out from the rules for each picture; `shows` remembers, for each figure, what the rules don't say: since when it does this, and the effect of an attack that goes on when its own movement is over.
   let make = null, first = null; const KEY = 'elite-own', FADES = 1.9; // seconds after its last blow; then it vanishes
@@ -122,13 +122,13 @@ export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}
     const a = actor(m, KEY, figure), e = a.e; if (!a.shows || a.shows.of !== m) { a.shows = {of: m, run: 0, was: m.x, turn: m.face, hurt: 9, clip: '', since: 0, fx: null}; e.rest(); e.f.fade.value = 0; } const s = a.shows;
     m.lane ??= 0; stand(a, m.x, m.y, deep(m, -0.4) + ELITE.z, dt); lod(e, m.x); s.run += Math.min(0.6, Math.abs(m.x - s.was) / METRE); s.was = m.x; s.turn += (m.face - s.turn) * (1 - Math.exp(-dt * 14)); a.root.rotation.y = s.turn * (Math.PI / 2 - 0.18);
     s.hurt = m.flash > 0 && s.hurt > 1.6 ? 0 : s.hurt + dt; const moving = Math.abs(m.vx) > 4, K = ELITE;
-    if (m.mode === 'arrive') play(a, 'arrive', K.arrive - m.t, dt); else if (m.mode === 'special') play(a, 'special', m.at, dt); else if (m.mode === 'stun') play(a, 'dazed', null, dt);
+    if (m.mode === 'arrive') play(a, 'arrive', K.arrive - m.t, dt); else if (m.mode === 'special') play(a, e.clips[bigOf(m).clip] ? bigOf(m).clip : 'special', m.at, dt); else if (m.mode === 'stun') play(a, 'dazed', null, dt);
     else if (m.mode === 'warn' || m.mode === 'act') play(a, 'strike', m.mode === 'warn' ? e.hits.strike - m.t : e.hits.strike + K.act - m.t, dt); else if (s.hurt < e.clips.hurt.time && !moving) play(a, 'hurt', s.hurt, dt); else play(a, moving ? 'walk' : 'idle', null, dt);
     e.warn(m.mode === 'warn' && m.t < 0.25 ? 0.35 : 0); e.flash(m.flash > 0 ? 0.5 : 0); effect(a, m, dt); rest?.(m, a); return true;
   }
   // The effect stays where the attack began, and dies away after it. One that was broken off (it ran into a wall, or it was beaten) is gone at once.
   function effect(a, m, dt) {
-    const s = a.shows, fx = a.e.fx; if (m?.at !== undefined) { s.fx = {at: m.at, spots: m.spots, x: m.from, way: m.way}; } else if (s.fx) { s.fx.at += dt; if (!m || s.fx.at < BIG.until || s.fx.at > BIG.until + 0.5) s.fx = null; }
+    const s = a.shows, fx = a.e.fx; if (m?.at !== undefined) { s.fx = {at: m.at, spots: m.spots, x: m.from, way: m.way, big: bigOf(m)}; fx.also = !!m.also; } else if (s.fx) { s.fx.at += dt; if (!m || s.fx.at < s.fx.big.until || s.fx.at > s.fx.big.until + 0.5) s.fx = null; }
     if (!s.fx) return fx.draw(-1); const {at, spots, x, way} = s.fx, y = low(x); fx.root.position.set(X(x), y, ELITE.z); fx.root.rotation.y = way * Math.PI / 2; fx.draw(at, spots, z => low(x + z * way * METRE) - y);
   }
   function fallen(d, dt) {
@@ -141,7 +141,7 @@ export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}
   function elite(m, dt, tools) {
     if (make) return own(m, dt, tools); const {stand, deep, lod, flash, now, rest} = tools;
     const kind = ELITE.like, K = MOBS[kind]; if (!K || !have(foeFile(kind))) return false;
-    const a = actor(m, 'elite-' + kind, () => foe(kind, true)); if (!a) return true; let q = twins.get(m); if (!q) twins.set(m, q = Object.create(m, {kind: {value: kind}, mode: {value: 'walk', writable: true}, tough: {value: true}})); q.mode = m.mode === 'special' ? m.at < BIG_HITS ? 'warn' : 'act' : AS[m.mode] || m.mode; m.lane ??= 0;
+    const a = actor(m, 'elite-' + kind, () => foe(kind, true)); if (!a) return true; let q = twins.get(m); if (!q) twins.set(m, q = Object.create(m, {kind: {value: kind}, mode: {value: 'walk', writable: true}, tough: {value: true}})); q.mode = m.mode === 'special' ? m.at < bigOf(m).firstHit ? 'warn' : 'act' : AS[m.mode] || m.mode; m.lane ??= 0;
     stand(a, m.x, m.y, deep(m, 0) + ELITE.z, dt); m.walked = (m.walked || 0) + Math.min(0.6, Math.abs(m.x - (m.was ?? m.x)) * 0.05); m.was = m.x; lod(a, m.x); const warn = q.mode === 'warn' && m.mode !== 'arrive', size = Math.max(1.2, ELITE.h / K.h);
     poseFoe(a, q, {run: m.walked, time: now, moving: Math.abs(m.vx) > 4 && q.mode === 'walk', warn: q.mode === 'warn', act: q.mode === 'act', stun: m.mode === 'stun'}, dt); flash(a, m.flash > 0 ? 0.6 : warn && m.t * 12 % 2 < 1 ? 0.28 : 0); a.root.scale.setScalar(size); rest?.(m, a); return true;
   }
