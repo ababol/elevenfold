@@ -10,8 +10,6 @@ amber=mat('honey','#ef9745')
 ink=mat('cocoa','#3b1832')
 milk=mat('starlight','#fff6ae',True)
 mint=mat('peppermint','#91f3d9')
-foam=mat('foam','#dffff1')
-teal=mat('sea glass','#38bdbe')
 blue=mat('twilight','#283661')
 night=mat('night','#131e48')
 rose=mat('candy','#ff8073')
@@ -130,28 +128,72 @@ def star(r):
 shell(star(.51),-.19,.19,.078,amber,'pendant',3)
 shell(star(.374),.157,.217,.024,milk,'pendant',2)
 
-# Banks of sea foam
-for side in [-1,1]:
-    def puff(x,y,z,w,h,d,m):
-        ball(x*side,y,z,w,h,d,m,n=12 if z<0 or w<.3 else 16,k=8 if z<0 or w<.3 else 10)
-    puff(1.80,.48,-.10,.67,.61,.90,teal)
-    puff(1.87,1.12,-.13,.575,.605,.76,mint)
-    puff(1.53,.46,.405,.45,.52,.565,foam if side<0 else mint)
-    puff(1.875,.405,.39,.57,.53,.58,mint)
+# Make each cloud bank a single closed skin. Only these volumes enter
+# the voxel union, so the polished rim and its normals stay untouched.
+def cloud(side):
+    bm=bmesh.new()
+    bmesh.ops.create_uvsphere(bm,u_segments=24,v_segments=16,radius=1)
+    bm.verts.index_update()
+    unit=[v.co.copy() for v in bm.verts]
+    faces=[tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    points=[]
+    polygons=[]
+    def puff(x,y,z,w,h,d):
+        transform=Matrix.Translation(P(side*x,y,z)) @ Matrix.Diagonal((w,d,h,1))
+        start=len(points)
+        points.extend(transform @ v for v in unit)
+        polygons.extend(tuple(start+i for i in f) for f in faces)
+
+    puff(1.80,.48,-.10,.67,.61,.90)
+    puff(1.87,1.12,-.13,.575,.605,.76)
+    puff(1.53,.46,.405,.45,.52,.545 if side<0 else .43)
+    puff(1.875,.405,.39,.57,.53,.58 if side<0 else .45)
     if side==1:
-        puff(1.91,1.92,-.13,.425,.48,.57,teal)
-        puff(1.82,1.31,.28,.61,.635,.55,mint)
+        puff(1.66,.68,.45,.573,.57,.40)
+        puff(1.91,1.92,-.13,.425,.48,.57)
+        puff(1.82,1.31,.28,.61,.635,.55)
     else:
-        puff(1.65,1.13,.36,.56,.60,.57,mint)
-        puff(1.78,1.62,.21,.642,.592,.52,mint)
-    # A piped curl like the end of a breaking wave.
-    x,y=(1.78,1.66) if side<0 else (1.624,.63)
-    puff(x+.08,y-.55,.62 if side<0 else .741,.26,.26,.31,mint)
-    curl=path((x+.08,y-.55),(6,x+.72,y-.38,x+.48,y+.45,x-.05,y+.35),
-              (6,x-.53,y+.26,x-.35,y-.32,x-.04,y-.17),
-              (4,x+.12,y-.10,x+.06,y+.06,x,y+.04))
-    line=[Vector((side*p.x,p.y)) for p in curl]
-    tube(line,.62 if side<0 else .741,
-        [.26,.284,.273,.257,.244,.24,.23,.218,.213,.202,.193,.18,.17,.16,.145,.116,.066],
-        mint,n=12,depth=1.19)
+        puff(1.65,1.13,.36,.56,.60,.53)
+        puff(1.78,1.62,.21,.642,.592,.50)
+
+    # Roll the crest out of the bank and ease its tip back into the puff.
+    x,y=(1.757,1.66) if side<0 else (1.624,.63)
+    curl=path((x+.08,y-.55),(18,x+.72,y-.38,x+.48,y+.45,x-.05,y+.35),
+              (18,x-.53,y+.26,x-.35,y-.32,x-.04,y-.17),
+              (12,x+.12,y-.10,x+.06,y+.06,x,y+.04))
+    radii=[.26,.284,.273,.257,.244,.24,.23,.218,.213,.202,.193,.18,.17,.16,.145,.116,.066]
+    for i,point in enumerate(curl):
+        k=min(i//3,len(radii)-2)
+        r=radii[k]+(radii[k+1]-radii[k])*(i/3-k)
+        z=(.62 if side<0 else .741)+.06*sin(pi*i/48)+.05*(i/48)
+        puff(*point,z,r,r,1.15*r)
+
+    obj=mesh([],[],mint)
+    obj.data.from_pydata(points,[],polygons)
+    obj.data.update()
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active=obj
+    obj.select_set(True)
+    obj.data.remesh_voxel_size=.024
+    bpy.ops.object.voxel_remesh()
+    smooth=obj.modifiers.new('Soften joins','SMOOTH')
+    smooth.factor=.85
+    smooth.iterations=14
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+    obj.data.calc_loop_triangles()
+    reduce=obj.modifiers.new('Cloud budget','DECIMATE')
+    reduce.ratio=2360/len(obj.data.loop_triangles)
+    reduce.use_collapse_triangulate=True
+    bpy.ops.object.modifier_apply(modifier=reduce.name)
+    for f in obj.data.polygons: f.use_smooth=True
+
+    bm=bmesh.new()
+    bm.from_mesh(obj.data)
+    assert all(e.is_contiguous for e in bm.edges)
+    assert len(bm.verts)-len(bm.edges)+len(bm.faces)==2
+    bm.free()
+
+cloud(-1)
+cloud(1)
 save()
