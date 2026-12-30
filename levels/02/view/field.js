@@ -3,7 +3,7 @@
 // Call W.tracks after positioning actors, W.day after setting the hour.
 import * as T from 'three';
 import {shared, PHONE} from './mat.js';
-import {bladeSheet,bunch} from './blades.js';
+import {bladeSheet,bunch, furrows} from './blades.js';
 import {rnd} from './kit.js';
 
 export const today = new URLSearchParams(location.search).get('field') === 'today';
@@ -1264,7 +1264,7 @@ function tracks(uniforms,W){
         const dx=(i-x)/rx, a=4*(i+j*width);
         const t=Math.min(1,(1-dx*dx-dz*dz)*falloff);
         if(t<=0)continue;
-        const v=Math.round(255*force*t*t*(3-2*t));
+        let v=Math.round(255*force*t*t*(3-2*t));
         const cell=a>>2;
         const bend=dir*v/255;
         if(Math.abs(bend)>Math.abs(drive[cell])){
@@ -1272,6 +1272,8 @@ function tracks(uniforms,W){
           swinging=true;
         }
         if(live)data[a+3]=Math.max(data[a+3],v);
+        // An arrow opens the plants and is gone. It leaves no trodden path.
+        if(live==='air')v=Math.min(v,150);
         if(v>0&&v>=data[a]){
           empty=false;
           data[a]=v;
@@ -1416,9 +1418,8 @@ function tracks(uniforms,W){
     }
     for(const c of coins)stamp(c.x/20,.94,1.25,2.6,1,0,true);
     for(const c of chests)if(c.y>=300&&margin(c.x/20)<0)stamp(c.x/20,0,1.76,3.8,1,0,true);
-    for(const a of arrows)if(a.mode==='fly'&&a.y>265&&margin(a.x/20)>0)
-      stamp(a.x/20,0,.92,.46,.51,Math.sign(a.vx));
-    else if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
+    furrows(stamp,margin);
+    for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
     for(const a of fallen){stamp(a.x/20,0,1,3,1);impact(a,0);}
     // A passing foot loads a stem quickly. Free response is analytic, so
     // overshoot and damping stay the same at different frame rates.
