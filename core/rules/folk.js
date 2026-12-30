@@ -61,12 +61,14 @@ function hirePlace(add, x, label, cost, done, more) {
 // Everything that gets built is paid first, then waits for a builder.
 function order(key, x, seconds, done) { jobs.push({key, x, left: seconds, need: seconds, done}); if (near(x)) sfx.hammer(); }
 const jobAt = key => jobs.find(j => j.key === key);
+// Once the last portal is closed and its monsters are beaten, builders work through dusk and night as by day. Farmers sleep as usual (Arnaud, 2026-12-30: "night can happen", "but builder can work during night", "farmer go to sleep as usual").
+const workHours = () => clock.part === 'day' || !nextRift() && !mobs.some(m => m.wave || m.raid);
 // No one works outside at night, or next to an enemy.
-const calm4work = x => (clock.part === 'day' || Math.abs(x) < front(Math.sign(x) || 1)) && !mobs.some(m => Math.abs(m.x - x) < 200 && (m.awake || m.wave || m.raid || Math.abs(m.x - x) < 120));
+const calm4work = x => (workHours() || Math.abs(x) < front(Math.sign(x) || 1)) && !mobs.some(m => Math.abs(m.x - x) < 200 && (m.awake || m.wave || m.raid || Math.abs(m.x - x) < 120));
 
 // A broken wall is rebuilt at night too, as soon as no enemy is near.
 // By day builders go on with a guard beside them, until a monster is right in front of them (Arnaud, 2026-12-28: "mob are constantly attacking so my builder flee and dont build").
-const calmAt = j => calm4work(j.x) || clock.part === 'day' && guarded(j.x) && !mobs.some(m => Math.abs(m.x - j.x) < TUNE.flee.holds) || /^rebuild/.test(j.key) && !mobs.some(m => !idler(m) && Math.abs(m.x - j.x) < 260);
+const calmAt = j => calm4work(j.x) || workHours() && guarded(j.x) && !mobs.some(m => Math.abs(m.x - j.x) < TUNE.flee.holds) || /^rebuild/.test(j.key) && !mobs.some(m => !idler(m) && Math.abs(m.x - j.x) < 260);
 
 function walkTo(f, x, speed, dt, slack = 4) {
   const gap = x - f.x; if (Math.abs(gap) <= (f.mode === 'go' ? slack : slack + 10)) { if (f.mode === 'go') f.mode = 'stand'; return true; }
@@ -200,7 +202,7 @@ function stepFolk(dt) {
     } else if (f.job === 'builder') {
       const near2me = (a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x), todo = jobs.filter(j => calmAt(j) && !town.walls.some(w => w.hp <= 0 && j.key === 'raise' + w.x)).sort(near2me), open = todo.find(j => clearWay(f, j.x)); let near;
       const hurtWalls = town.walls.filter(w => w.hp > 0 && w.hp < w.max && !(w.calm < 5) && calm4work(w.x - w.side * 40) && clearWay(f, w.x - w.side * 44)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0]; // a broken one waits for your coin
-      if (open && beyond(open.x)) f.out = open.x; else if (!open && todo.length && clock.part === 'day' && beyond(todo[0].x)) f.out = todo[0].x; // guards come along
+      if (open && beyond(open.x)) f.out = open.x; else if (!open && todo.length && workHours() && beyond(todo[0].x)) f.out = todo[0].x; // guards come along
       if (open) {
         const side = folk.filter(o => o.job === 'builder').indexOf(f) % 2 ? 1 : -1; if (!walkTo(f, open.x + side * (open.tree ? 28 : 18 + (open.wide || 0)), 170, dt)) continue;
         f.mode = open.tree ? 'chop' : 'build'; f.face = -side; open.left -= dt; knock(f, dt);
@@ -209,9 +211,9 @@ function stepFolk(dt) {
         if (!walkTo(f, hurtWalls.x - hurtWalls.side * (44 + f.seed * 16), 170, dt)) continue;
         const w = hurtWalls, more = dt * Math.max(TUNE.mend, w.max / 25), side = w.side; f.mode = 'build'; f.face = side; knock(f, dt);
         w.hp = Math.min(w.max, w.hp + more);
-      } else if (clock.part === 'day' && todo.length && (f.waits = waitBefore(f, todo[0].x)) !== null && clearWay(f, f.waits)) walkTo(f, f.waits, 150, dt, 8);
-      else if (near = clock.part === 'day' && jobs.find(j => beyond(j.x) && guarded(j.x) && Math.abs(f.x - j.x) < 420 && clearWay(f, j.x - TUNE.flee.back))) { f.out = near.x; walkTo(f, near.x - TUNE.flee.back - f.seed * 40, 170, dt, 8); } // chased off a guarded place: they wait a few steps behind it, not back in town
-      else if (clock.part === 'day' && !scared && (f.far = jobs.find(j => beyond(j.x) && j.x > front(1))) && clearWay(f, front(1) - 80)) walkTo(f, front(1) - 80 - f.seed * 46, 170, dt, 8); // work waits out on the road: they wait for a quiet moment behind the last wall, not back at the hall
+      } else if (workHours() && todo.length && (f.waits = waitBefore(f, todo[0].x)) !== null && clearWay(f, f.waits)) walkTo(f, f.waits, 150, dt, 8);
+      else if (near = workHours() && jobs.find(j => beyond(j.x) && guarded(j.x) && Math.abs(f.x - j.x) < 420 && clearWay(f, j.x - TUNE.flee.back))) { f.out = near.x; walkTo(f, near.x - TUNE.flee.back - f.seed * 40, 170, dt, 8); } // chased off a guarded place: they wait a few steps behind it, not back in town
+      else if (workHours() && !scared && (f.far = jobs.find(j => beyond(j.x) && j.x > front(1))) && clearWay(f, front(1) - 80)) walkTo(f, front(1) - 80 - f.seed * 46, 170, dt, 8); // work waits out on the road: they wait for a quiet moment behind the last wall, not back at the hall
       else if (baseOf(f) > HUT.x && !scared && clearWay(f, baseOf(f))) walkTo(f, baseOf(f) + (f.seed - 0.5) * 90, Math.abs(f.x - baseOf(f)) > 200 ? 170 : 60, dt, 8);
       else if (clock.part === 'day' && !scared && goFishing(f, dt)) {}
       else if (!clearWay(f, HUT.x)) hideAt(f, shelter, dt); else walkTo(f, scared || clock.part !== 'day' ? shelter : HUT.x + (f.seed - 0.5) * 70, Math.abs(f.x - HUT.x) > 200 ? 170 : 60, dt, 8);
@@ -269,7 +271,7 @@ function folkSpots(add, work) {
     const coming = folk.filter(f => f.task?.x === farm.x).length + waitingAt(farm.x);
     if (farmers(farm) + coming < TUNE.farmHands) hirePlace(add, farm.x, `Hire a farmer (${farmers(farm) + coming} of ${TUNE.farmHands})`, TUNE.farmer, f => { f.job = 'farmer'; f.farm = farm; chord([392, 494]); }, {reach: 40});
   }
-  // Every tree up to the next portal can be cut (Arnaud, 2026-12-23: "we should"). Builders walk there by day only.
+  // Every tree up to the next portal can be cut (Arnaud, 2026-12-23: "we should"). Builders walk there by day, and at night once every portal is closed.
   for (const t of trees) if (!t.cut && !farTree(t) && !LEVEL.covers?.(t.x) && t.x > 0 && !inTown(t.x, 60) && t.x < (nextRift()?.x ?? WORLD.max) - 120)
     work('tree' + t.x, t.x, 'Cut this tree', TUNE.tree, 5, f => { t.cut = clock.day; earn(f, TUNE.wood); burst(t.x, floorAt(t.x) - 42, ['#7ccb4a', '#c98d45', '#fff'], 24, 130); }, {reach: 21, last: 30, tree: t});
   for (const c of chests) if (!c.open) add(c.x, 'Open the chest', 0, () => {
