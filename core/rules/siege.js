@@ -10,6 +10,7 @@ const SIEGE = {level: 2, cost: 10, flame: 3, pile: 6, // base level it comes wit
   fire: 3, floor: 37, burn: 2.4, bite: 0.8}; // fire: seconds the ground burns; floor: how far to each side (3.7 m wide in all). A monster in it catches fire: it burns on for `burn` seconds and loses 1 life every `bite`
 const RIDER = {level: 3, places: [-12, 52], // places: two, on both sides of the door of the hall, one for each knight
   // They fight all the time, and charge every now and then (Arnaud, 2026-12-26: "They should charge every like 20/30 s but otherwise they can attack normally")
+  peace: 450, // it heals only while no monster that fights is this near (Arnaud, 2026-12-30: "when a mounted knight face elite, he cannto die?": an elite strikes so seldom that it had healed again before the next blow)
   guard: 200, out: 330, ride: 190, trot: 110, apart: 14, room: 24, step: 70, // guard, out: how far from you, and before the wall, they go for a monster. apart: the second one keeps so much closer to it than the first. room, step: a monster closer than this makes the horse step back, this fast
   blows: {jab: {time: 0.62, hit: 0.22, reach: 48, most: 1}, stomp: {time: 0.95, hit: 0.49, reach: 40, most: 2}}, stomps: 4, // seconds from the model's moves (view/siege/rider-a.js). reach: from the horse's middle to the monster's edge. most: how many it strikes. stomps: every so many blows the horse does it
   again: [16, 24], rear: 0.96, sees: 380, charge: 270, over: 70, hits: 3, dmg: 3, stun: 0.8, back: [0.65, 1]}; // again: seconds between two charges. rear: the horse rears first. hits: how many monsters one charge may strike. back: how often a small and a big monster it rides through strikes it
@@ -82,7 +83,7 @@ const bigFoe = m => MOBS[m.kind].wall > 3, riderDust = (x, y, n) => near(x) && b
 function stepRider(u, dt, T) {
   u.wait -= dt; u.t -= dt; u.again = (u.again ?? 0) - dt; u.hurt = Math.max(0, u.hurt - dt); u.y = standAt(u.x, u); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
   const line = front(1), post = u.follow ? p.x - p.face * (70 + u.place * 52) : Math.max(60, line - 96 - u.place * 60); if (gate && u.follow) { u.ready = false; return waitBelow(u, dt, T); }
-  if (u.hp <= T.tired) u.tired = true; if (u.hp >= T.hp - 3) u.tired = false; if (u.calm > T.rest && u.hp < u.max && !['charge', 'rear'].includes(u.mode)) { u.calm = 0; u.hp++; }
+  if (u.hp <= T.tired) u.tired = true; if (u.hp >= T.hp - 3) u.tired = false; if (u.calm > T.rest && u.hp < u.max && !['charge', 'rear'].includes(u.mode) && !mobs.some(m => !m.dead && m.mode !== 'flee' && (m.awake || m.wave || m.raid) && Math.abs(m.x - u.x) < RIDER.peace)) { u.calm = 0; u.hp++; }
   const stop = nextRift() ? nextRift().x - 60 : Infinity, from = u.follow ? p.x : line;
   if (u.mode === 'charge') {
     const v = RIDER.charge * dt, was = u.x; u.x = Math.min(stop, u.x + u.face * v); u.run += v; if (u.strike > 0) u.strike -= dt; if (Math.floor(u.run / 34) !== Math.floor((u.run - v) / 34)) riderDust(u.x - u.face * 22, u.y, 3);
