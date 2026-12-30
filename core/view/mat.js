@@ -2,7 +2,7 @@
 // comes from its kind (stone, wood, brass ...), so whole buildings are drawn in three goes.
 import * as T from 'three';
 import * as LANDS from './areas.js';
-import {lean} from './lean.js';
+import {lean, once} from './lean.js';
 const {AREA_GLSL} = LANDS;
 // SURFACES in a level's areas.js: materials only it has. kinds: more rows for KINDS below. glsl: functions. still: {colour, shine} for things that stand still, drawn: {glsl, shine, uniforms(figure)} for the drawn look (view/flat.js); ki is the number of the kind. bare: kinds without a line round them
 export const SURFACES = {kinds: [], glsl: '', still: {}, drawn: {}, bare: [], ...LANDS.SURFACES};
@@ -25,7 +25,7 @@ const {lamps = {}, leaves: leaf = {}, red = {}, glsl = {}} = style;
 const reach = lamps.reach ?? 1;
 const snippet = (name,tag) => typeof glsl[name] === 'function' ? glsl[name](tag) : glsl[name] ?? '';
 if (PHONE) { const k = 'shadowmap_pars_fragment', s = T.ShaderChunk[k], a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), b = s.indexOf('( 1.0 / 9.0 );', a); if (a > 0 && b > 0) T.ShaderChunk[k] = s.slice(0, a) + 'shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );' + s.slice(b + 14); }
-if (PHONE) lean();
+if (PHONE) lean(); if (WEBKIT) once();
 export const poolsGLSL=`
 uniform vec4 uPools;
 uniform vec2 uLocal; // lamp weight in the open, night fraction
@@ -238,6 +238,7 @@ ${LANDS.BASE?.solid || ''}`)
       if(!uCanal && (litGlass || uFine>0.)) gl_FragColor.a=litGlass?2.:((ki<=9 || ki==17 || ki==19)?0.:1.);` : ''}`); patch?.(s); };
   m.userData.whole = PHONE; m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
 }
+const LOOK = 'getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0])', LEAF_SHADE = WEBKIT ? `(receiveShadow?sunShade:${LOOK})` : LOOK; // once(), lean.js
 export function leaves(o = {}) {
   const {tag = '', still = false, patch, ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, map: leafMap.value, alphaTest: 0.42, side: T.DoubleSide, roughness: 0.62, metalness: 0, envMapIntensity: 0.55, ...rest}); leafMats.add(m); m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}, uFade: {value: 0}, uArea: {value: /castle|own/.test(tag) ? 0 : 1}};
   m.onBeforeCompile = s => { common(m, s);
@@ -256,7 +257,7 @@ ${LANDS.BASE?.leaves || ''}`)
       // sunlight that comes through the leaf from behind
       .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=.10+.5*back;
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      thin*=.25+.75*${PHONE ? 'sunShade' : 'getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0])'};
+      thin*=.25+.75*${PHONE ? 'sunShade' : LEAF_SHADE};
       #endif
       ${FINE ? `if(uFine>0.){
       vec3 base=outgoingLight;
@@ -284,7 +285,7 @@ ${LANDS.BASE?.leaves || ''}`)
       }else
       ` : ''}outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.30;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
-  m.userData.whole = PHONE; m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
+  if (WEBKIT) m.defines = {...m.defines, SUN_THROUGH: ''}; m.userData.whole = PHONE; m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
 }
 export function glass(o = {}) {
   const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = PHONE; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};
