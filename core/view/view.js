@@ -1,5 +1,6 @@
 // Shows the rules as a 3D scene. It reads the same state as the 2D game (p, mobs, town, boss, ...) and never changes it.
 import * as T from 'three';
+import {openGpu} from '../gpu/gpu.js';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
 import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js';
 import {M, MAT, load, have, still as model, figure, relod} from './models.js';
@@ -37,7 +38,9 @@ import {paintBlades} from './blades.js';
 import {shineOwn} from './own-lamps.js';
 import * as OWN from './level.js'; // what only this level has: its boss, its weather, its ending (levels/NN/view/level.js)
 
-const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
+// The game draws with WebGPU (gpu/gpu.js). ?engine=webgl in the address, or the button on the test page, takes today's WebGL instead, to compare.
+const canvas = document.getElementById('c'), engine = new URLSearchParams(location.search).get('engine') || (() => { try { return localStorage.getItem('elevenfold-engine'); } catch {} })(), gpu = engine === 'webgl' ? null : await openGpu(canvas).catch(e => { console.error(e); return null; }); window.GPU = gpu?.gpu || null;
+const renderer = new T.WebGLRenderer({canvas, context: gpu || OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
 const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
