@@ -28,7 +28,7 @@ function brain() {
   const buy = (re, keep = 0) => { const s = spots().filter(s => s.act && re.test(s.label) && s.cost + keep <= run.coins && (s.x <= wall + 5 || /Extend|Rebuild|Invite|Cut this|chest|travel/.test(s.label)) && !(s.y < 300) && (/^The Eye/.test(s.label) || !mobs.some(m => Math.abs(m.x - s.x) < 110))).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (!s) return false; if (Math.abs(s.x - p.x) < 14 && p.ground) { go(p.x); press('KeyE'); } else go(s.x); return true; };
   const loose = coins.filter(c => c.y > 290 && Math.abs(c.x - p.x) < 260 && c.x < wall + 200 && !f)[0] || arrows.filter(a => a.mode === 'stuck' && a.y > 290 && Math.abs(a.x - p.x) < 200 && !f && p.arrows < 3)[0]; if (loose) return go(loose.x);
   if (!day || mobs.some(m => m.raid || m.wave)) {
-    if (O.eye && orbGoal() === 'foe' && orbReady() && run.coins >= 3 && mobs.filter(m => orbSees(m.x)).length > 3 && buy(/^The Eye/)) return;
+    if (O.eye && orbReady() && run.coins >= 3 && (orbGoal() === 'elite' || orbGoal() === 'foe' && mobs.filter(m => orbSees(m.x)).length > 3) && buy(/^The Eye/)) return;
     if (day && orbReady() && orbGoal() !== 'foe' && nextRift()?.hp < nextRift()?.max && buy(/^The Eye/)) return;
     if (buy(/Rebuild/)) return; return go(wall - 46);
   }

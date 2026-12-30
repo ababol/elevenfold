@@ -37,7 +37,7 @@ const TUNE = {
   raidsAt: [42, 42], crowd: 28, crowdAll: 48,   // raids by daylight: one on days 1 to 3, then two a day. No more than `crowd` attackers walk at once, the others wait their turn
 };
 // The Eye on the last wall (Arnaud, 2026-12-25): coins for a beam, how far it sees, seconds to charge, to burn and to rest, what a monster under the beam loses, and how long it needs to wake the house in the snow.
-const EYE = {cost: 3, reach: 480, charge: 1.2, burn: 3, rest: 7, dmg: 2, power: 6, wake: 4.5, knocks: [0.24, 0.5, 0.76, 1], shows: 2, high: 150, moves: 1.2, stand: -40};
+const EYE = {cost: 3, reach: 480, charge: 1.2, burn: 3, rest: 7, dmg: 2, power: 6, elite: 0.75, ring: 90, wake: 4.5, knocks: [0.24, 0.5, 0.76, 1], shows: 2, high: 150, moves: 1.2, stand: -40};
 const noise = (x, y = 0, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const VIEW = {w: 640, h: 360}, GROUND_Y = 312;
 

@@ -6,8 +6,8 @@ export const MUSIC = {
   boss: {files: [{file: 'music/boss-09.ogg', from: 0, loop: 38.400813}, {file: 'music/boss-09.mp3', from: 0.15, loop: 38.400813}], volume: 0.22, fresh: true},
   fight: {files: [{file: 'music/fight.ogg', from: 0, loop: 64}, {file: 'music/fight.mp3', from: 0.15, loop: 64}], volume: 0.22},
 };
-// The level's own sounds, made with ElevenLabs.
-export const BANK = './sounds/aurora/', AIR = {day: 'aurora-day-loop', night: 'aurora-day-loop'};
+// The level's own sounds, made with ElevenLabs. Nothing hums under the song: the machine hall and the cranes' motor sounded like a lawnmower in it (Arnaud, 2026-12-30).
+export const BANK = './sounds/aurora/', AIR = {day: 'silence', night: 'silence'};
 export const VOICES = {
   cog: {warn: 'rat-warn', act: 'rat-bite', hurt: 'foe-hurt', down: 'rat-down', step: 'foe-step', stride: 0.6},
   rat: {warn: 'rat-warn', act: 'rat-bite', hurt: 'foe-hurt', down: 'rat-down', step: 'foe-step', stride: 0.6},
@@ -15,12 +15,8 @@ export const VOICES = {
   saw: {warn: 'saw-warn', act: 'mantis-slam', hurt: 'foe-hurt', down: 'beetle-down', step: 'foe-step', stride: 0.6},
   anvil: {warn: 'beetle-warn', act: 'beetle-toss', hurt: 'foe-hurt', down: 'beetle-down', step: 'foe-step', stride: 0.6},
 };
-// Switching clack, low motor hum, then the load meeting the drum.
-export function hearFirst({a,at,loop}) {
-  let hum = 0;
-  for (const g of magnets) if (g.part === 'lift' && state === 'play')
-    hum = Math.max(hum, 1-Math.abs(g.x-p.x)/480);
-  loop('comet-breath-loop',hum*.68,{rate:.48,fade:.16});
+// The crane's switching clack, then the load meeting the drum.
+export function hearFirst({a,at}) {
   if (a.magnet) at('magnet-catch', p.x, .85, {rate:.78});
   if (a.jam) at('gear-jam',p.x,.9);
   if (a.jam || a.magnet) a.block = 0;
