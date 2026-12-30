@@ -107,19 +107,22 @@ export function makeSky(renderer, shared) {
   const neb = bake(1024, 512, `float a=(u.x-.5)*6.28318,b=(u.y-.5)*3.14159;vec3 q=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b));float f=fb(q*3.1+3.),l=fb(q*7.+11.);float lane=exp(-abs(dot(q,normalize(vec3(-.55,.62,.30)))-.02+.30*(f-.5))*7.5);gl_FragColor=vec4(smoothstep(.25,.8,f),lane*smoothstep(.25,.72,l*.5+f*.5),smoothstep(.45,.75,l),1.);`);
   const puff = bake(512, 512, `vec2 a=u*6.28318;vec3 q=vec3(cos(a.x),sin(a.x),0.)*1.1+vec3(0.,0.,u.y*3.);float f=fb(q*1.7+fb(q*2.6)*.9),g=fb(q*4.3+20.);gl_FragColor=vec4(smoothstep(.2,.75,f),smoothstep(.2,.8,g),0.,1.);`);
   const u = {neb: {value: neb}, puff: {value: puff}, stars: {value: 1}, glow: {value: 1}, top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, noon: {value: 0}, dark: {value: 0}, t: {value: 0}, flat_: {value: 0}, red: {value: 0}, ground: {value: C('#fff')}};
+  u.wound = {value: new T.Vector4()};
   u.uSolar = shared.uSolar = {value: 0};
   u.daySunColor = {value: new T.Vector3()};
   // Sunset, moonlight, full night, red turn. Shared with the surfaces on phones too.
   u.uHours = shared.uHours = {value: new T.Vector4()};
   if (FINE) Object.assign(u, {uFine: shared.uFine, uBlood: shared.uBlood});
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `${FINE ? 'uniform float uFine,uBlood;' : ''}varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,noon,dark,t,flat_,red,stars,glow;${SKY_GLSL}
+    fragmentShader: `${FINE ? 'uniform float uFine,uBlood;' : ''}varying vec3 d;uniform vec4 wound;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,noon,dark,t,flat_,red,stars,glow;${SKY_GLSL}
     void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);if(dark>.01){vec4 n=textureLod(neb,vec2(atan(q.x,-q.z)/6.28318+.5,asin(clamp(q.y,-1.,1.))/3.14159+.5),0.);float y=abs(q.y);vec3 k=mix(low*.55,mid,smoothstep(0.,.16,y));k=mix(k,top,smoothstep(.1,.6,y))+vec3(.05,.07,.16)*n.r*n.r;vec2 a=vec2(atan(q.x,-q.z),asin(clamp(q.y,-1.,1.)));k+=vec3(1.,.82,.8)*(dots(a*vec2(cos(a.y),1.)*46.,.955,.10)*1.9+dots(a*vec2(cos(a.y),1.)*128.,.90,.17)*.75);c=mix(c,k,dark);}if(flat_<.5){vec3 r=normalize(cross(vec3(0.,1.,0.),sunD)),up=cross(sunD,r);vec2 m=vec2(dot(q,r),dot(q,up))/mix(mix(.040,.085,noon),.60,dark);
     // Project the whole disc on the same plane from east to west.
     if(uSolar>0. && q.z<-.2 && sunD.z<-.2){
       vec2 plane=(q.xy-sunD.xy*(q.z/sunD.z))/(-q.z*.0265);
       m=mix(m,vec2(-plane.x,plane.y),uSolar);
     }
+    float loss=wound.x, rise=wound.y;
+    if(loss>0.)m/=1.-.17*loss;
     float l=length(m)+(dot(q,sunD)<0.?9.:0.);float bite=smoothstep(.86,.90,length(m-mix(vec2(.40,.24),vec2(2.4,1.),max(night,noon))));vec3 face=sunC*(1.-red)*(1.-.16*night*texture(puff,m*.2+.4).g);
     face*=mix(vec3(1.),vec3(.72,1.10,1.71),uHours.y*(1.-smoothstep(.0,.45,night)));
     if(uSolar>0.){
@@ -137,7 +140,35 @@ export function makeSky(renderer, shared) {
       disc*=mix(vec3(1.),mix(vec3(.48,.57,.22),vec3(.45,.32,.5),ember),smoothstep(.0,.68,uHours.x));
       face=mix(face,disc,uSolar);
     }
-    c+=face*(1.-smoothstep(.97,1.01,l))*bite*mix(2.3,1.7,night)*glow*(1.-dark);c*=1.-dark*(1.-smoothstep(.97,1.01,l))+mix(sunC,daySunColor*vec3(.3125,.2282,.10277),uSolar)*exp(-l*1.15)*.30*glow;if(noon>.01){float an=atan(m.y,m.x),ray=(pow(.5+.5*sin(an*12.+.25*sin(t*.4)*3.),5.)+.6*pow(.5+.5*sin(an*7.-t*.12),9.))*(1.-.985*dark);c+=noon*sunC*(ray*exp(-l*.42)*.55*smoothstep(1.,1.5,l)+vec3(.9,.45,.12)*exp(-abs(l-1.32)*22.)*.8*(1.-dark))+dark*smoothstep(.98,1.02,l)*(vec3(2.4,1.5,.8)*exp(-(l-1.)*11.)+vec3(.30,.34,.5)*exp(-(l-1.)*4.6)*(.22+ray));} ${redMoon('smoothstep(.35,.7,texture(puff,m*.2+.4).g)')}}else c=mix(c,ground,smoothstep(.02,-.3,q.y)*.7);gl_FragColor=vec4(c,1.);}`});
+    vec3 air=c;
+    c+=face*(1.-smoothstep(.97,1.01,l))*bite*mix(2.3,1.7,night)*glow*(1.-dark);
+    c*=1.-dark*(1.-smoothstep(.97,1.01,l))+mix(sunC,daySunColor*vec3(.3125,.2282,.10277),uSolar)*exp(-l*1.15)*.30*glow;
+    if(noon>.01){
+      float an=atan(m.y,m.x),ray=(pow(.5+.5*sin(an*12.+.25*sin(t*.4)*3.),5.)+.6*pow(.5+.5*sin(an*7.-t*.12),9.))*(1.-.985*dark);
+      if(loss>0.)ray*=max(0.,1.-loss*(.7+.29*l));
+      c+=noon*(1.-loss)*sunC*(ray*exp(-l*.42)*.55*smoothstep(1.,1.5,l)+vec3(.9,.45,.12)*exp(-abs(l-1.32)*22.)*.8*(1.-dark))+dark*smoothstep(.98,1.02,l)*(vec3(2.4,1.5,.8)*exp(-(l-1.)*11.)+vec3(.30,.34,.5)*exp(-(l-1.)*4.6)*(.22+ray));
+      if(loss>0. && l<1.65){
+        // A ragged front sweeps across the disc towards the gathering wing.
+        vec2 axis=wound.zw;
+        float x=dot(m,axis), y=dot(m,vec2(-axis.y,axis.x));
+        float band=y+.075*sin(5.*x+3.*y)+.03*sin(14.*x-4.*y);
+        float cut=x+.46*y*y+.09*sin(band*17.)+.05*sin(band*33.)+1.23-2.66*loss;
+        float rim=abs(l-1.), angle=an;
+        float spark=0.;
+        if(rise>0.){
+          float arc=fract(.125-angle*.159155-1.72*rise);
+          spark=(1.-smoothstep(.0,.082,abs(arc-.5)))*smoothstep(0.,.075,rise)*(1.-smoothstep(.52,.63,rise));
+          cut=2.56*smoothstep(.21,.85,rise)-length(m+vec2(.707))-.23;
+        }
+        float seam=(1.-smoothstep(.0,.22,abs(sin(band*8.+x))))*smoothstep(.23,1.,l);
+        vec3 coal=mix(vec3(.061,.003,.022),vec3(.6,.036,.027),l*l*.78+.23*x)+vec3(.92,.15,.02)*seam;
+        vec3 edge=vec3(1.,.19,.035)*exp(-rim*24.)*(1.32+.51*sin(5.*angle)+spark*5.);
+        vec3 disc=mix(coal,vec3(1.95,.36,.046),smoothstep(-.19,.02,cut));
+        disc=mix(disc,vec3(2.42,2.1,1.31),smoothstep(-.015,.15,cut));
+        vec3 dying=mix(air,disc,1.-smoothstep(.965,1.03,l))+edge+vec3(1.8,1.6,.6)*spark*exp(-rim*10.);
+        c=mix(c,dying,smoothstep(.0,.16,loss)*(1.-smoothstep(1.08,1.65,l)));
+      }
+    } ${redMoon('smoothstep(.35,.7,texture(puff,m*.2+.4).g)')}}else c=mix(c,ground,smoothstep(.02,-.3,q.y)*.7);gl_FragColor=vec4(c,1.);}`});
   if (FINE) {
     // Reuse the lunar texture and the precise limb of the moving disc.
     mat.fragmentShader = mat.fragmentShader.replace(
@@ -182,7 +213,10 @@ export function makeSky(renderer, shared) {
     daySunColor(across, u.daySunColor.value);
     const setting = T.MathUtils.smoothstep(across, .80, .92);
     u.uHours.value.set(solar * setting, bridge - solar, bridge * night, 0);
-    const part = KEYS.filter(k => MOODS[k]).map(k => [MOODS[k], (mood[k] || 0) * (k === 'dawn' || k === 'heaven' || k === 'noon' || k === 'eclipse' ? 1 : (1 - night * 0.7) * (1 - dusk * 0.6))]).filter(p => p[1] > 0.002), day = Math.max(mood.dawn || 0, mood.heaven || 0); u.noon.value = Math.max(mood.noon || 0, mood.eclipse || 0); u.dark.value = mood.eclipse || 0; u.stars.value = 1 - Math.max(mood.dawn || 0, (mood.noon || 0) * 1.08) * 0.92 - (mood.heaven || 0) * 0.55; u.glow.value = 1 - day * 0.45;
+    if (path?.still && mood.drained) mood = {...mood, drained: 0};
+    const loss = mood.drained ? morning.drain : 0;
+    u.wound.value.set(loss, morning.heal, morning.pullX, morning.pullY);
+    const part = KEYS.filter(k => MOODS[k]).map(k => [MOODS[k], (mood[k] || 0) * (k === 'dawn' || k === 'heaven' || k === 'noon' || k === 'drained' || k === 'eclipse' ? 1 : (1 - night * 0.7) * (1 - dusk * 0.6))]).filter(p => p[1] > 0.002), day = Math.max(mood.dawn || 0, mood.heaven || 0); u.noon.value = Math.max(mood.noon || 0, mood.eclipse || 0); u.dark.value = mood.eclipse || 0; u.stars.value = 1 - Math.max(mood.dawn || 0, (mood.noon || 0) * 1.08) * 0.92 - (mood.heaven || 0) * 0.55; u.glow.value = (1 - day * 0.45) * (1 - (mood.drained || 0));
     const mix = (i, to) => { to.set(HOURS.day[i]).lerp(q.set(HOURS.dusk[i]), dusk).lerp(q.set(HOURS.night[i]), night); for (const [m, w] of part) to.lerp(q.set(m[i]), w); return to; }, num = i => part.reduce((v, [m, w]) => T.MathUtils.lerp(v, m[i], w), T.MathUtils.lerp(T.MathUtils.lerp(HOURS.day[i], HOURS.dusk[i], dusk), HOURS.night[i], night));
     mix(0, u.top.value); mix(1, u.mid.value); mix(2, u.low.value); mix(3, u.cloud.value); mix(4, now.sun); u.sunC.value.copy(now.sun); now.strength = num(5); mix(6, now.hemi[0]); mix(7, now.hemi[1]); now.power = num(8); mix(9, now.fog); now.exposure = num(10); u.night.value = now.night = night; u.ground.value.copy(now.hemi[1]).multiplyScalar(0.4 * now.power);
     if (shared.uFine.value) {
@@ -212,9 +246,20 @@ export function makeSky(renderer, shared) {
       }
     }
     if (!skyPath(u,now.light) && mood.eclipse > 0.5) { u.sunD.value.set(0, -0.21, -1).normalize(); now.light.set(0.45, 0.62, 0.65).normalize(); } // the planet stands right before the sun
+    if (loss && morning.flare) {
+      const k = morning.flare;
+      now.light.lerp(a.set(-morning.flareDir, .12, .48).normalize(), k).normalize();
+      now.sun.lerp(q.set('#ff9a4e'), k);
+      now.strength += 2.8*k;
+      now.hemi[1].lerp(q.set('#ff9b53'), k);
+      now.power += .64*k;
+    }
     return now;
   }
-  let madeAt = 0; function mirror(scene, own, first) { const key = own ?? [now.night.toFixed(1), u.low.value.getHexString().slice(0, 3)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: each new light stops the picture for a moment */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = blueMirror(() => pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256})); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); ready(); } soft?.(env); scene.environment = env.texture; }
+  let madeAt = 0; function mirror(scene, own, first) {
+    // All of the stolen light and its return share the noon reflection.
+    if (u.wound.value.x > 0) return;
+    const key = own ?? [now.night.toFixed(1), u.low.value.getHexString().slice(0, 3)].join(), t = performance.now(); if (key === made || !own && !first && made && t - madeAt < 1500) return; made = key; madeAt = t; /* at most every 1.5 s: each new light stops the picture for a moment */ u.flat_.value = 1; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; const made3 = blueMirror(() => pm.fromScene(es, 0.015, 0.1, 10, {size: PHONE ? 128 : 256})); renderer.toneMapping = tm; u.flat_.value = 0; if (env) { refill(made3.texture); made3.dispose(); } else { env = made3; keepBackdrop(renderer, env); ready(); } soft?.(env); scene.environment = env.texture; }
   // The new light is copied into the picture everything already uses. A new picture made every surface in the game look up its shader again: a stop of about 50 ms, many times in every dawn, dusk and change of land.
   const paste = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({depthTest: false, depthWrite: false, blending: T.NoBlending, toneMapped: false, uniforms: {from: {value: null}}, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D from;void main(){gl_FragColor=texelFetch(from,ivec2(gl_FragCoord.xy),0);}'})), flatEye = new T.Camera(), ps = new T.Scene(); paste.frustumCulled = false; ps.add(paste);
   function ready() { const to = renderer.getRenderTarget(); renderer.setRenderTarget(env); renderer.compile(ps, flatEye); if (window.GPU) { const small = new T.WebGLRenderTarget(4, 4, {type: T.HalfFloatType}); renderer.setRenderTarget(small); renderer.render(ps, flatEye); small.dispose(); } /* WebGPU makes the rest of it at the first drawing: a stop at the first nightfall */ renderer.setRenderTarget(to); } // the copying program is ordered with the first light, not in the middle of play

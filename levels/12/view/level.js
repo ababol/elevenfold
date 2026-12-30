@@ -17,16 +17,19 @@ import {makeDuel, EXTRA} from './duel.js';
 import {makePlanet} from './planet.js';
 import {makeThings} from './things.js';
 import {makeGuide} from './guide.js';
+import {makeSunbeam, sunDrain} from './sunbeam.js';
+import {makeZones} from './zones.js';
 import {makeLight} from './light-at.js';
 import {makeParty} from './party.js';
 import {createNerys} from './nerys.js';
 import {loadParadise} from './paradise.js';
-import {morning} from './areas.js';
+import {morning, copper} from './areas.js';
 import {FINE} from './mat.js';
 import {views} from './view.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {makeSky} from './night-sky.js';
 export {openTitle} from './night-title.js';
+export const skyTurns = () => morning.drain > 0.002; // the same while the dragon drains the sun
 export const SKY_MOVES = true; // phones: sun and moon cross the sky while the boss changes, so the far land is drawn anew every 4 pictures then, not every 8
 export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const SOON = ['boss-rock'], INSIDE = true, BUILT = [...TOWNS, 'ledge'], RIFT_LIGHT = '#ff5aa8', PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
@@ -39,6 +42,8 @@ export async function later() {
 let duel3, noon3 = null, party3 = null, nerys3 = null; export const hud = (pen, tools) => nerys3?.hud(pen, tools) || party3?.hud(pen, tools); // what the last musician says, and what the party writes over the picture
 const WATER = {deep: ['#0d5c92', '#3a3a8c', '#0a2a66'], sky: ['#4a86d8', '#a27ad0', '#34509c'], tint: ['#7fe4ff', '#e0b0ff', '#6fc8ff']}, GOLD = {deep: new T.Color('#d0641a'), sky: new T.Color('#ffd68a'), tint: new T.Color('#ffd98c')}, DARK = {deep: new T.Color('#071028'), sky: new T.Color('#16264a'), tint: new T.Color('#27406f')}; // the canal by day, dusk and night; at noon it is molten gold; on the little planet dark, so that it doesn't draw the eye
 
+const COPPER = {deep: new T.Color('#361329'), sky: new T.Color('#853743'), tint: new T.Color('#aa4340')};
+const FIRE = {deep: new T.Color('#b63512'), sky: new T.Color('#fb7435'), tint: new T.Color('#ffa649')};
 export function createLevel(o) {
   const {scene, camera, screen, W, focus, shared, seen, sun, sky, sky3, mixed, still} = o; furnish(); camera.far = 700;
   for (const g of scene.children) if (/^ledge-\d$/.test(g.userData.model || '')) { g.position.y = Y(RUINS.find(l => Math.abs(X(l.x + l.w / 2) - g.position.x) < 0.01).y); ledges.push(g); } // brass platforms that float beside the bridge
@@ -57,11 +62,12 @@ export function createLevel(o) {
     try { return mirror(renderer, camera); }
     finally { for (const c of rims) c.copy(warm); }
   };
+  const beam = makeSunbeam(o), zones = makeZones(scene), sunRay = new T.Vector3(), sunAt = (z, out) => { sunRay.copy(sky3.u.sunD.value); return out.copy(camera.position).addScaledVector(sunRay, (z - camera.position.z) / Math.min(-0.05, sunRay.z)); };
   let player = null;
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
-    set(dt) { morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
+    set(dt) { morning.drain = sunDrain(o.fresh ? 9 : dt); morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
     rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
     // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
     eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {aside: nerys3.film}; },
@@ -75,11 +81,20 @@ export function createLevel(o) {
       if (vane) vane.rotation.z = -now * 0.7; for (const s of gates) plates(s, dt); things(dt, now); if (W.round) for (const g of ledges) g.visible = false;
       rings3.update(other.globe ? [] : gate ? rings.filter(g => Math.abs(g.x - gate.x + 40) > 130) : rings, focus.x, dt); noon.update(!!other.noon && !W.round, focus.x, now, dt, other.hold); guide(dt, now); // no ring where the last stair stands, and none on the planet: they do nothing there
     },
-    boss: duel.show, lit: duel.lit, end(dt, now, hero) { player = hero; lens(camera,o.actors); hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
+    boss(dt) { duel.show(dt); beam(dt, now, boss.beam ? duel.forms[2] : null, sunAt); zones(dt); }, lit: duel.lit, end(dt, now, hero) { player = hero; lens(camera,o.actors); hero.z = 0; hero.root.position.z = 0; duel.end(dt, hero); }, // she stays on the line of the road: the dragon gives way to her, not she to it
     water(dt) { W.wet(dt, focus.x); W.sway(shared.uTime.value); },
     arrow: guide.arrow,
     glow(add) { if (W.round) { add(p.x, 1.7, 1.6, '#fff0d8', 1.1); return; } for (const g of rings) add(g.x, 1.6, 0.9, g.call > 0 ? '#ffb040' : '#58d8ff', g.glow * (0.32 + 0.25 * g.lit), 8); },
-    lamps(all) { W.canal.glow(all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}))); },
+    lamps(all) {
+      const streaks = all.slice(0, 8).map(l => ({x: l[0], y: l[1], z: l[2], colour: l[3], strength: l[4] * 0.9}));
+      // A broken reflection under the heart, on the same ripples as the lanterns.
+      const q = boss?.beam;
+      if (morning.drain && q?.kind === 'heart') {
+        const heat = smooth(.68, 1.22, q.t) * (1 - smooth(0, .2, q.out || q.t - BEAM.heart.load - BEAM.heart.fire));
+        if (heat) streaks.push({x: X(boss.x + q.dir * BEAM.heart.from), y: BEAM.heart.up * S, z: 0, colour: '#ffac4e', strength: heat * 1.9});
+      }
+      W.canal.glow(streaks);
+    },
     staged(dt, now, actors) {
       // The ink pass has set the cool rim for this frame. Tint only the
       // characters, after lighting the portal, the panes and the scene.
@@ -99,7 +114,10 @@ export function createLevel(o) {
     sky(n, L) {
       const hours = sky3.u.uHours.value;
       hours.w = hours.y * (n.red || 0);
-      for (const k in WATER) { const to = W.canal.uniforms[k].value; mixed(to, WATER[k], L); to.lerp(GOLD[k], .92*morning.noon).lerp(DARK[k], .9*morning.eclipse); } },
+      for (const k in WATER) { const to = W.canal.uniforms[k].value; mixed(to, WATER[k], L); to.lerp(GOLD[k], .92*morning.noon).lerp(DARK[k], .9*morning.eclipse);
+        if (morning.drain) to.lerp(COPPER[k], copper()).lerp(FIRE[k], .68 * morning.flare);
+      }
+    },
     late() {
       scene.environmentIntensity = 0.8;
       if (FINE) screen.last.uniforms.laneDepth.value = camera.position.distanceTo(focus);

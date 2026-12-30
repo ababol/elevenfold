@@ -9,6 +9,8 @@ function fight(from, god, slow = 0) {
     if (shots.some(s => !s.ally && Math.hypot(s.x - p.x, s.y - p.y + 19) < 60) && Math.random() < 0.3) { if (Math.random() < 0.6) press('KeyS'); else dodge(p.face); }
     if (rocks.some(r => Math.abs(r.goal - p.x) < 24 && r.y > 200) && Math.random() < 0.3) dodge(Math.random() < 0.5 ? 1 : -1);
     if (b.mode === 'low' && Math.abs(boss.x - p.x) < 95 && Math.random() < 0.3) { if (p.ground) { press('KeyW'); held.add('KeyW'); } else dodge(Math.sign(boss.x - p.x)); }
+    if (['beamWarn', 'beam'].includes(b.mode) && boss.beam?.t >= 0) { // the sun beam: over it
+      const q = boss.beam; go(p.x); if ((p.x - boss.x) * q.dir > 0 && q.t > BEAM.heart.load - 0.28 && p.vy > -120 && p.y > 200) { press('KeyW'); held.add('KeyW'); } return; }
     if (boss.phase === 2 && b.mode === 'cold') { const d = boss.x - p.x; if (Math.abs(d) > 210) go(boss.x); else { go(p.x); if (Math.abs(d) > 40) shot(d); } return; } // its heart lies open
     if (boss.phase === 3 && b.mode === 'stare') { go(p.x); shot(p.x - boss.x); return; } // the other way, round the world
     if (boss.phase === 3 && b.mode === 'inhale') { key('KeyD', boss.x < p.x); key('KeyA', boss.x > p.x); shot(boss.x - p.x); return; }
