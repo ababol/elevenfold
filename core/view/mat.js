@@ -358,3 +358,25 @@ export function dressLand(W) {
       }
       gl_FragColor=vec4(colour,1.);`);
 }
+
+// Safari's engine on a computer (the Mac app too): macOS's drawing program can stop by itself. macOS starts it again within a moment and the game goes on, but what was made on the chip is gone: trees without leaves, no wheat, everything too dark.
+// So the game is saved and the page loaded again on the same floor. After two times within a minute there is a message instead of a third try. A game for two ends with the page, so there the player is told first and nothing loads by itself.
+const KEY = 'elevenfold-redraw', SPAN = 60000, PATIENCE = 20000, wait = ms => new Promise(ok => setTimeout(ok, ms)); let going = false, broken = false, answer = null;
+const times = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(t => Date.now() - t < SPAN); } catch { return []; } };
+function say(text, then = () => {}) {
+  const box = document.createElement('p'); box.setAttribute('role', 'alert'); box.textContent = text;
+  box.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;padding:12vh 12vw;display:grid;place-items:center;text-align:center;background:#071336;color:#ffeed0;font:600 24px/1.5 Figtree,system-ui,sans-serif'; document.body.append(box); answer = then;
+}
+async function drawAgain() {
+  if (going) return; going = true; const was = times();
+  // A page that is left while its modules still wait blocks the next one in this engine, so the loading ends first, well (main.js gives out `quality` last of all) or badly. What never ends does no harm.
+  for (const end = performance.now() + PATIENCE; !window.quality && !broken && performance.now() < end;) await wait(100); if (broken) await wait(500);
+  const two = window.coop?.on, mine = !two || window.coop.host ? ' Your game is saved.' : ''; try { window.save?.keep(true); } catch (e) { console.error(e); } if (two) window.auto = false;
+  if (was.length > 1) return say(`The picture stopped several times in a row.${mine} Please quit ElevenFold and open it again.`);
+  try { sessionStorage.setItem(KEY, JSON.stringify([...was, Date.now()])); } catch { return say(`The picture stopped.${mine} Please quit ElevenFold and open it again.`); /* without a count it could go on for ever */ }
+  if (two) return say(`The picture stopped, and the game for two ended with it.${mine} Press any key to load the floor again. Then choose Play as two to meet again.`, () => location.reload()); location.reload();
+}
+if (WEBKIT) {
+  for (const e of ['keydown', 'pointerdown']) addEventListener(e, x => { if (!answer) return; x.preventDefault(); x.stopImmediatePropagation(); answer(); }, true); // from the start, so that it comes before the menu's own
+  for (const e of ['error', 'unhandledrejection']) addEventListener(e, () => { broken = !window.quality; }); document.getElementById('c').addEventListener('webglcontextlost', drawAgain); // WebGPU sends the same event
+}
