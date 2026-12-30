@@ -128,6 +128,13 @@ The story, approved by Arnaud on 29 December 2026: twelve musicians shared their
 
 The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of the first NN places of the tower, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`; `source/gamemusic.py` there makes these files again when the order of the musicians changes.
 
+## Nights in the houses
+
+Arnaud, 30 December 2026: "zzzzz" above a house where a farmer or a builder sleeps, and hearts with a baby "if they are making baby"; "only 2 adult can make baby (and need to be one women one man)".
+
+- `beds()` in `core/rules/folk.js` says who sleeps where. `courtship()` decides once a night, as soon as a woman and a man sleep in the same house, whether they have a child (`TUNE.family`). It is born in the morning if both slept through. The faces take turns: an even `look` is a woman, an odd one a man (`FACES` in `core/view/people.js`), so a new face must keep that order.
+- `houseSigns()` in `core/view/hud.js` shows it. `sleepSign` and `babySign` below it are drawn and moved by Astra, both only functions of time.
+
 ## The music hall
 
 Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and "it should not appear on ground floor level since there is no musician". So at the left end of levels 2 to 12 stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the floors below stands in it.
@@ -232,6 +239,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
+| `node tests/families.js build/NN games=4` | whole games of the computer player: a child only comes from a woman and a man who slept in the same house, the hearts are seen the night before, and no sign stands over a house where nobody sleeps |
 | `node tests/site.js build/NN` | the third and the fourth wall can be built although an open portal stands close by: a player who shoots slowly guards two builders on 24 mornings while the portal sends the level's strong ones. `tune="TUNE.riftSees=340"` is how it was before 28 December 2026: on Aurora Works not one wall in 16 mornings. `tune="TUNE.aside=0"`: the monsters that live there stay beside the place, as before that evening; on 02 wall 4 then stands on almost no morning. The player never steps back, so with `heavy=1` a strong one from the portal can still kill it (wall 3 of 07); `heavy=0` sends what the portal really sends |
 | `node tests/leave-two.js build/NN` | two players free the musician and leave through the way out, once led by each: the floor ends for both, and the same army goes up |
 | `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, "Next floor" pressed by one, starting without a friend who doesn't come, two on one keyboard |
