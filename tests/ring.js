@@ -27,6 +27,7 @@ const fs = require('fs'), path = require('path'), {open} = require('./browser.js
     }
     { const {a} = scene12(); blow(a); for (let i = 0; i < 60; i++) step(STEP); blow(a); for (let i = 0; i < 120 * 23; i++) { p.hp = 9; mobs = []; step(STEP); } ok('left lying, it flies back to her', p.arrows === K.quiver, `${p.arrows} of ${K.quiver}`); }
     { const {g, a} = scene12('two'), b = arrows[1]; blow(a); for (let i = 0; i < 60; i++) step(STEP); blow(a); for (let i = 0; i < 60; i++) step(STEP); ok('the second arrow keeps circling', b.mode === 'orbit' && g.on.includes(b) && g.on.length === 1); shoot({x: 1, y: 0}); for (let i = 0; i < 120; i++) step(STEP); ok('and the ring takes a new one', g.on.length === 2, g.on.length); }
+    { const {a} = scene12(); let t = 0; const had = all(); a.age = 0; while (a.mode === 'orbit' && t < 60) { p.hp = 9; mobs = []; step(STEP); t += STEP; } ok('without a hit it drops out after 15 s', Math.abs(t - 15) < 0.1, `${t.toFixed(2)} s, ${a.mode}`); for (let i = 0; i < 240; i++) { mobs = []; step(STEP); } ok('  it lies on the road or is back with her', (a.mode === 'stuck' || a.gone) && all() === had, `${a.gone ? 'back' : a.mode}, ${all()} of ${had}`); }
     return out;
   });
   console.log(facts.join('\n'));
