@@ -9,7 +9,7 @@ const BEAM = {
   lens:  {load: 1.6, fire: 2.6, rest: 0.35, lock: 0.5, follow: 250, crawl: 126, half: 23}, // lock: so long before it burns the spot stands still
   heart: {load: 1.5, fire: 0.45, rest: 0.55, from: 22, long: 760, up: 44, half: 14},  // up: height of the ray's middle over the road
 };
-LEVEL.beam ??= 'sweep';
+LEVEL.beam ??= 'heart';
 const beamOf = b => BEAM[b.beam.kind], firing = b => { const B = beamOf(b), t = b.beam.t; return t >= B.load && t < B.load + B.fire && !b.beam.out; };
 /** Where the ray of `sweep` meets the road now */
 const sweepAt = (b, t = b.beam.t) => { const B = BEAM.sweep, k = clamp((t - B.load) / B.fire, 0, 1); return b.beam.x + b.beam.dir * (B.from + (B.to - B.from) * k); };

@@ -573,7 +573,7 @@ export function draw3(dt, showTitle) {
     const interval = rapid ? .04 : .12;
     // The boss's change of the far land: every 8 pictures. The red moon: every 4, with half the points. Before, both cost a strip in every picture, for 6 s, just when the fight begins.
     const change = changing3(dt), red = clock.turn != null; backdrop.sharp = red ? 0.7 : 1;
-    backdrop.swift = red || (change && OWN.SKY_MOVES) || (handoff && dt*1.5 >= interval);
+    backdrop.swift = red || (change && OWN.SKY_MOVES) || OWN.skyTurns?.() || (handoff && dt*1.5 >= interval);
     backdrop.moonrise = !backdrop.swift && (change || (handoff && dt*2.5 >= interval));
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;

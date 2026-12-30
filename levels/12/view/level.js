@@ -17,7 +17,7 @@ import {makeDuel, EXTRA} from './duel.js';
 import {makePlanet} from './planet.js';
 import {makeThings} from './things.js';
 import {makeGuide} from './guide.js';
-import {makeSunbeam} from './sunbeam.js';
+import {makeSunbeam, sunDrain} from './sunbeam.js';
 import {makeZones} from './zones.js';
 import {makeLight} from './light-at.js';
 import {makeParty} from './party.js';
@@ -29,6 +29,7 @@ import {views} from './view.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {makeSky} from './night-sky.js';
 export {openTitle} from './night-title.js';
+export const skyTurns = () => morning.drain > 0.002; // the same while the dragon drains the sun
 export const SKY_MOVES = true; // phones: sun and moon cross the sky while the boss changes, so the far land is drawn anew every 4 pictures then, not every 8
 export const LAMPS = 1; // the most lamps of its own that shine at once (view/own-lamps.js)
 export const SOON = ['boss-rock'], INSIDE = true, BUILT = [...TOWNS, 'ledge'], RIFT_LIGHT = '#ff5aa8', PERCH = [-0.95, -0.95]; // the archers' flat tops lie almost over the road
@@ -64,7 +65,7 @@ export function createLevel(o) {
   let eye = null, moved = 0, vane = null; const gates = [];
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
-    set(dt) { morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
+    set(dt) { morning.drain = sunDrain(o.fresh ? 9 : dt); morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
     rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
     // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
     eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {aside: nerys3.film}; },

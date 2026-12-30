@@ -70,7 +70,7 @@ export const LOOK = {
   overgrow: '#2c6f86', flower: '#e8f0ff'};
 // far: the last bridge. dawn: the boss is beaten (0 to 1, set by level.js).
 export const KEYS = ['base', 'far', 'dawn', 'noon', 'eclipse', 'heaven'], MOODS = {far: LOOK.far, noon: LOOK.noon, eclipse: LOOK.eclipse, dawn: LOOK.dawn, heaven: LOOK.heaven}, MIST = {base: [30, 160], far: [30, 170], dawn: [40, 220], noon: [36, 210], eclipse: [60, 260], heaven: [34, 150]}; // where the haze begins and closes. base: the whole bridge
-export const morning = {k: 0, heaven: 0, noon: 0, eclipse: 0, duel: 0}; // duel: 1 while the dragon is awake or the last gate stands. noon: 1 on the other side of the world. // heaven: 1 while the party is open, view/paradise.js
+export const morning = {k: 0, heaven: 0, noon: 0, eclipse: 0, drain: 0, duel: 0}; // drain: how much of its light the noon sun has lost to the dragon's beam, 0 to 1 (view/sunbeam.js). // duel: 1 while the dragon is awake or the last gate stands. noon: 1 on the other side of the world. // heaven: 1 while the party is open, view/paradise.js
 export const weigh = (k, x) => k === 'base' ? 1 : k === 'heaven' ? morning.heaven : k === 'eclipse' ? morning.eclipse * (1 - morning.heaven) : k === 'noon' ? morning.noon * (1 - morning.heaven) : k === 'dawn' ? morning.k * (1 - morning.heaven) : smooth(236, 250, x) * (1 - morning.k) * (1 - morning.heaven);
 
 // The planet folds in the ordinary screen pass. Fade back to it along the
