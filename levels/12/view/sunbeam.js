@@ -7,12 +7,12 @@ import {S,X,Y} from './kit.js';
 const {sin,cos,min,max,PI}=Math;
 const clamp=t=>min(1,max(0,t)), ease=t=>(t=clamp(t),t*t*(3-2*t));
 const wine=[.105,.002,.014], coral=[1.16,.06,.021], amber=[1.97,.65,.028],
-      gold=[2.6,1.56,.19], white=[4.4,3.8,1.94];
+      white=[4.4,3.8,1.94];
 
 export function makeSunbeam({scene,camera}){
   const lamp=ownLamp('#ff872d',15);
   scene.add(lamp);
-  const g=new T.BufferGeometry(),clock={value:new T.Vector3()};
+  const g=new T.BufferGeometry(),clock={value:new T.Vector3()},fade={value:1};
   const pos=new T.BufferAttribute(new Float32Array(1600*3),3).setUsage(T.DynamicDrawUsage);
   const ink=new T.BufferAttribute(new Float32Array(1600*4),4).setUsage(T.DynamicDrawUsage);
   const indices=new T.BufferAttribute(new Uint16Array(1400*3),1).setUsage(T.DynamicDrawUsage);
@@ -20,7 +20,7 @@ export function makeSunbeam({scene,camera}){
   g.setDrawRange(0,3);
   const mesh=new T.Mesh(g,new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-    uniforms:{clock},
+    uniforms:{clock,fade},
     vertexShader:`
       attribute vec4 paint; varying vec4 c;
       void main(){
@@ -30,7 +30,7 @@ export function makeSunbeam({scene,camera}){
         if(c.a<0.)gl_Position.z+=.00045*gl_Position.w;
       }`,
     fragmentShader:`
-      uniform vec3 clock; varying vec4 c;
+      uniform vec3 clock; uniform float fade; varying vec4 c;
       void main(){
         if(c.a>1.5){
           // One continuous cut along z=0. The flanks cool first, leaving
@@ -43,10 +43,10 @@ export function makeSunbeam({scene,camera}){
           vec3 wood=mix(vec3(.063,.002,.013),vec3(.99,.035,.008),smoothstep(.18,.36,heat));
           wood=mix(wood,vec3(1.86,.59,.012),smoothstep(.48,.64,heat));
           wood=mix(wood,vec3(3.45,3.14,1.56),smoothstep(.74,.84,heat));
-          gl_FragColor=vec4(wood,smoothstep(0.,.042,heat));
+          gl_FragColor=vec4(wood,fade*smoothstep(0.,.042,heat));
           return;
         }
-        if(c.a>=0.) {gl_FragColor=c;return;}
+        if(c.a>=0.) {gl_FragColor=vec4(c.rgb,c.a*fade);return;}
         float x=c.x, t=clock.x, end=clock.y;
         // On contact, show the whole stroke for 60 ms. Its colour and
         // thickness then run out at the breast first, the far end last.
@@ -163,7 +163,6 @@ export function makeSunbeam({scene,camera}){
   function road(x,d,length,t,shot,rest){
     const warm=ease((t-.63)/.6),cool=1-rest/.55;
     if(!warm||cool<=0)return;
-    const power=shot<0?0:1-ease(rest/.55);
     const span=shot<0?5.2*warm:length;
     begin();
     for(let i=0;i<=144;i++){
@@ -176,19 +175,6 @@ export function makeSunbeam({scene,camera}){
       const board=2+66*s/length;
       ink.setXYZW(n-2,far,-1.94,heat,board);ink.setXYZW(n-1,near,1.94,heat,board);
       if(s>=span)break;
-    }
-    if(!power)return;
-    // Pressure runs low across the boards, kicked away from the shooter.
-    for(let i=0;i<14;i++){
-      const f=clamp((shot-.006*(i%6))/.48),h=sin(f*PI);
-      if(f===0||f===1)continue;
-      const base=2.58*i+f*(2.3+1.3*sin(i*7));
-      begin();
-      for(let j=0;j<=8;j++){
-        const u=j/8,px=x+d*(base+u*2.7*h);
-        const y=Y(LEVEL.floor(px/S))+.15+h*(.21+.4*sin(u*PI)*sin(u*PI)+.14*cos(i));
-        pair(px,y,-.68,0,h*.18*sin(PI*u),j>5?gold:amber,h*.82*power);
-      }
     }
   }
   // Three flaring points lead the eye along the lane before ignition.
@@ -251,8 +237,19 @@ export function makeSunbeam({scene,camera}){
       ink.setXYZW(n-2,s,-h,0,-1);ink.setXYZW(n-1,s,h,0,-1);
     }
   }
+  let spill=0, trails=0;
   return (dt,now,D,sun)=>{
-    mesh.visible=false;lamp.intensity=0;
+    // The rules have already discarded the beam. Keep the last painted
+    // ribbons and road briefly, stopping before the damaging bolt.
+    if(cutTime>=0){
+      lamp.intensity=spill*(1-ease(cutTime/RECOVER));
+      fade.value=1-ease(cutTime/.19);
+      mesh.visible=trails>0 && fade.value>0;
+      if(mesh.visible)g.setDrawRange(0,trails);
+      return;
+    }
+    mesh.visible=false;lamp.intensity=spill=trails=0;
+    fade.value=1;
     const b=boss,q=b.beam;
     if(!D||!D.root.visible||q?.kind!=='heart'||q.t<0||(b.mode!=='beamWarn'&&b.mode!=='beam'))return;
     const B=BEAM.heart,t=q.t,d=q.dir,x=X(b.x+d*B.from),y=B.up*S;
@@ -260,13 +257,14 @@ export function makeSunbeam({scene,camera}){
     // Light spilling down the lane from the chest drops to bolt height.
     const flare=morning.flare;
     lamp.position.set(x+d*7.2,y+1.25-2.1*flare,2.7);
-    lamp.intensity=morning.drain*(31*ease((t-.52)/.67)*(1-ease(rest/.22))+42*flare);
+    lamp.intensity=spill=morning.drain*(31*ease((t-.52)/.67)*(1-ease(rest/.22))+42*flare);
     n=count=0;
     road(x,d,(B.long-B.from)*S,t,shot,rest);
     if(t<B.load-.25)gather(D,sun,t,d);
     scrape(D,d,shot,rest);
     crown(x,y,d,t,shot,rest);
     smoke(x,y,d,rest);
+    trails=count;
     const fading=q.out?q.out<.22:t>=stop&&t<stop+.192;
     if(firing(b)||fading)bolt(x,y,d,B,shot,rest,q.out);
     if(!count)return;
@@ -275,22 +273,40 @@ export function makeSunbeam({scene,camera}){
     mesh.visible=true;
   };
 }
-// Follow rule time through the recoil. Carry only the remaining sunrise
-// across the tick that clears b.beam, including an interrupted charge.
-let returned = 0, from = 0;
+// Eclipse starts .185 * 4.8 s into the change. Finish before its first tint.
+// Only an interrupted attack shortens the usual 1.15 s sunrise.
+const RECOVER = .85;
+let returned = 0, from = 0, cutTime = -1, lastFlare = 0;
 export function sunDrain(dt) {
   morning.flare = morning.heal = 0;
-  if (dt >= 9 || boss?.phase !== 2) return returned = from = 0;
+  const changing = boss?.phase === 3 && boss.mode === 'change';
+  if (dt >= 9 || (boss?.phase !== 2 && !changing)) {
+    cutTime = -1;
+    return from = returned = 0;
+  }
   const q = boss.beam, B = BEAM.heart;
   if (q?.kind === 'heart' && q.t >= 0 && (boss.mode === 'beamWarn' || boss.mode === 'beam')) {
+    cutTime = -1;
     const shot = q.t - B.load;
     returned = q.out || max(0, shot - B.fire);
     const k = clamp((q.t - returned - .15) / (B.load - .25 - .15));
     from = .55*k + .45*ease(k);
-    morning.flare = ease(shot/.105)*(1-ease(returned/.18))*(calm ? .5 : 1);
+    morning.flareDir = q.dir;
+    morning.flare = lastFlare = ease(shot/.105)*(1-ease(returned/.18))*(calm ? .5 : 1);
+  } else if (from && (changing || returned < .22)) {
+    // At .22 s the last lamp spill is gone. Normal recoil holds the
+    // beam for .55 s, so clearing it then keeps the original sunrise.
+    // Preserve the last visible charge, including a partial disc. The
+    // change clock starts at zero on the tick that clears boss.beam.
+    const elapsed = boss.change * boss.long;
+    cutTime = changing && elapsed >= cutTime ? elapsed : max(0, cutTime) + dt;
+    morning.flare = lastFlare * (1-ease(cutTime/.32));
   } else if (from) returned += dt;
-  const rise = clamp(returned/1.15);
-  if (!from || rise === 1) return from = 0;
+  const rise = clamp(returned/1.15 + max(0, cutTime)/RECOVER);
+  if (!from || rise === 1) {
+    cutTime = -1;
+    return from = 0;
+  }
   if (from === 1) morning.heal = rise;
   return from * (1-ease(rise));
 }

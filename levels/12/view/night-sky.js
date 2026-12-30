@@ -248,7 +248,7 @@ export function makeSky(renderer, shared) {
     if (!skyPath(u,now.light) && mood.eclipse > 0.5) { u.sunD.value.set(0, -0.21, -1).normalize(); now.light.set(0.45, 0.62, 0.65).normalize(); } // the planet stands right before the sun
     if (loss && morning.flare) {
       const k = morning.flare;
-      now.light.lerp(a.set(-boss.beam.dir, .12, .48).normalize(), k).normalize();
+      now.light.lerp(a.set(-morning.flareDir, .12, .48).normalize(), k).normalize();
       now.sun.lerp(q.set('#ff9a4e'), k);
       now.strength += 2.8*k;
       now.hemi[1].lerp(q.set('#ff9b53'), k);
