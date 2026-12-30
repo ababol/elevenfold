@@ -39,7 +39,7 @@ const sfx = {
 
 /* ---------- a new run ---------- */
 function reset() {
-  run = {coins: TUNE.startCoins, gear: {}};
+  run = {coins: TUNE.startCoins, gear: {}}; if (came?.kit) wears(came.kit); // what they wore on the floor below (march.js)
   p = {x: 30, y: GROUND_Y, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, jumps: 1, airDodge: 1, hp: TUNE.hearts, shield: false,
     arrows: TUNE.arrows, dodge: 0, safe: 0, dodgeWait: 0, dodgeDir: 1, tapKey: '', tapAt: -9, downAt: -9, drop: 0, thrown: 0, cooldown: 0, running: 0, regrow: 0,
     catching: 0, missed: 0, hurt: 0, aim: null, flip: 0, pose: 0, poseDir: [1, 0], run: 0};
@@ -48,7 +48,7 @@ function reset() {
   rifts = RIFTS.map((x, i) => ({x, hp: TUNE.riftHp[i], max: TUNE.riftHp[i], hit: 0, open: true, anger: 0, call: 0}));
   mobs = []; arrows = []; shots = []; embers = []; bits = []; coins = []; bags = []; units = [];
   stats = {kills: 0, caught: 0, time: 0, loot: 0}; freeze = 0; shake = 0; ending = 0; cam = p.x - VIEW.w / 2;
-  LEVEL.reset?.(); pay = guide = hold = null; resetFolk(); resetOrb(); resetWays(); resetSiege(); resetRed(); resetBand(); calmBoss(); beasts = []; beastsAt = 0; roamers(); equipChanged(); buildLand(); newWares(); arrive();
+  LEVEL.reset?.(); pay = guide = hold = null; resetFolk(); resetOrb(); resetWays(); resetSiege(); resetRed(); resetBand(); calmBoss(); beasts = []; beastsAt = 0; roamers(); equipChanged(); if (came?.kit) refreshed(); buildLand(); newWares(); arrive();
 }
 const wallHp = stage => STAGES[stage].wall, nextRift = () => rifts.find(r => r.open); // rifts stand in a row, the first open one is the one you meet
 const newWall = (line, age = 99) => ({side: 1, line, x: LINES[line], stage: 0, from: 0, raised: 99, hp: wallHp(0), max: wallHp(0), hit: 0, age}); // like a tower, a new wall starts at level 1, whatever the base
@@ -97,7 +97,7 @@ function equipChanged() {
   const add = {hearts: 0, arrows: 0, assist: 0, pick: 0, catchTime: 0, catchReach: 0, dodge: 0, dodgeWait: 0, jumps: 0, airDodges: 0, seek: 0, pierce: 0}, rest = {speed: 1, run: 1, dmg: 1, cooldown: 0.1, magnet: 26};
   K = {...rest};
   for (const s of SLOTS) if (run.gear[s] !== undefined) for (const [k, v] of Object.entries(LOOT[s][run.gear[s]][2])) if (k in add) add[k] += v; else K[k] = v;
-  Object.assign(K, add); K.maxHp = TUNE.hearts + K.hearts + (run.more?.hearts || 0); K.quiver = TUNE.arrows + K.arrows + (run.more?.arrows || 0);
+  Object.assign(K, add); K.maxHp = Math.min(TUNE.most.hearts, TUNE.hearts + K.hearts + (run.more?.hearts || 0)); K.quiver = Math.min(TUNE.most.arrows, TUNE.arrows + K.arrows + (run.more?.arrows || 0));
   if (window.dressHero) dressHero(SLOTS.map(s => run.gear[s] ?? -1));
 }
 function dropBag(x, y, slot, i, vx = 0) { // never a field full of loot: the most common and oldest piece makes room for a new one
@@ -388,7 +388,7 @@ function hurtPlayer(from, by) {
 function lose(title) {
   state = 'dead';
   const c = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  panel(title, `${awake() || boss.mode === 'fallen' ? `${LEVEL.boss} was in phase ${boss.phase} of 3.` : `You reached ${clock.part === 'day' ? 'day' : 'night'} ${clock.day}.`} ${c(stats.kills, 'enemy').replace('enemys', 'enemies')} beaten, ${c(stats.caught, 'shot')} caught. The floor starts again on day 1${came ? ', without the army that came along' : ''}.`, 'Try again');
+  panel(title, `${awake() || boss.mode === 'fallen' ? `${LEVEL.boss} was in phase ${boss.phase} of 3.` : `You reached ${clock.part === 'day' ? 'day' : 'night'} ${clock.day}.`} ${c(stats.kills, 'enemy').replace('enemys', 'enemies')} beaten, ${c(stats.caught, 'shot')} caught. The floor starts again on day 1${came ? `, without the army${came.kit && Object.keys(came.kit.gear).length ? ' and the gear' : ''} you came with` : ''}.`, 'Try again');
   came = null; // losing puts the days back to 1 (march.js)
 }
 

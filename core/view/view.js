@@ -544,6 +544,7 @@ let night = null, opening = null, arrive = 0;
 export const titleReady = () => OWN.IN_FRONT ? Promise.resolve() : opening ||= (OWN.openTitle || openTitle)({scene, camera, renderer, screen, sun, hemi: sky, sky: sky3, lamps: lights, W, land, water, mixed, still, quality: quality3, light(x, L = 0.1, at = {sun: 0.13, moon: 0}) { focus.set(x, 3, 0); Object.assign(path, at); views.fresh ||= frameNo++ % 6 === 0; light(L); return hourNow; } /* a level's own title: its light at x, in the morning or at another hour (L: 0 day, 1 dusk, 2 night; at: how far sun and moon are on their way) */}).then(n => { night = n; });
 export const titleOn = (event, i) => night?.on(event, i);
 function endTitle() { if (!night) return; night.end(); night = opening = null; for (const o of aside.splice(0)) o.visible = true; views.snap = views.fresh = true; lastTrees = ''; seenAt = 1e9; arrive = window.KEEP ? 0 : 1; }
+export const arriving = () => { arrive = window.KEEP ? 0 : 1; views.snap = views.fresh = true; }; // the same without a title screen before it: up from the floor below
 // What a travel portal shows: a small picture of the place at the other end, really drawn there. Taken when the portal comes on the screen, and again from time to time while you stand near it, so that you see an attack on the wall before you go.
 const LOOKS = {w: PHONE ? 256 : 512, h: PHONE ? 316 : 632, high: 7.2, every: PHONE ? 15 : 4}, looks = {}, other = new T.PerspectiveCamera(20, LOOKS.w / LOOKS.h, 0.5, 900); let lookAge = 0;
 function lookThrough(dt) {

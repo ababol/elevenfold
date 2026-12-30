@@ -1,5 +1,5 @@
 // Starts everything: panels, keyboard, music, the menu, and the clock that ties the rules (rules/) to the 3D picture (view/).
-import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareTitle, rest, elf, intro, bringOpening, PHONE, WEBKIT} from './view/view.js';
+import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareTitle, rest, elf, intro, bringOpening, arriving, PHONE, WEBKIT} from './view/view.js';
 import {createMenu} from './menu.js';
 import {createGoal} from './goal.js'; // how far you are, on the pause screen
 import {logo, mark, leave as flight} from './title/title.js'; // the picture behind the menu
@@ -12,17 +12,23 @@ const byId = id => document.getElementById(id), LEVEL_MUSIC = OWN.MUSIC, letters
 window.keyName = code => letters[code] || code.slice(3);
 window.panel = (title, body, button) => { byId('panel').hidden = false; byId('next').hidden = true; if (state === 'dead') { save.died(); forget(); } byId('ptitle').textContent = title; byId('ptext').textContent = body; byId('go').textContent = button; byId('panel').dataset.state = state; };
 /* ---------- from level to level (rules/march.js): the day, who comes along and the trail of the journey (save.js) stand behind the # of the next level's address, because every level is a page of its own:
-   #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far> ---------- */
+   #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far>-<what they wear>-<what player two wears> ---------- */
 const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && (!coop.on || /^\.\.\//.test(NEXT)) /* two go up together where all floors stand side by side */ ? ` Day ${march.day} begins on the next floor.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
 const BELOW = [TOWER[placeOf() - 2], LEVEL.number - 1]; // from where one comes here. The second: before 2026-12-28 the levels stood in the order of their numbers, and somebody may still be on the way
-let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7}))?$/.exec(location.hash), most = (n, k) => Math.min(+n, k);
-  if (m && BELOW.includes(+m[1]) && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: placeOf() - 1, day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight)}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
+let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7})(?:-(g\w{7}))?(?:-(g\w{7}))?)?$/.exec(location.hash), most = (n, k) => Math.min(+n, k);
+  if (m && BELOW.includes(+m[1]) && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: placeOf() - 1, day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight), kit: kitOf(m[12]), friend: kitOf(m[13])}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
 const save = createSave({arrived, two: () => coop.on && !coop.host, changed: () => menu.refresh()});
 function forget() { if (/^#came-/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
-const above = () => { const t = save.total(); return `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}`; };
+const above = () => { const t = save.total(); return `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}${(two.on ? two.kits : [run]).map(k => '-' + kitCode(k)).join('')}`; };
 byId('next').addEventListener('click', e => { if (coop.on) { e.preventDefault(); return coop.onward(); } byId('next').href = above(); audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
-function won() {
+// The next floor starts by itself (Arnaud, 2026-12-30: "do we really need this title screen when switching to next floor ? i think we should play it right away no?"): the picture goes white, and the next page comes out of it.
+// The panel is left where no floor follows, where the next one is not beside this page (a private page may open another one only at a click), and for whoever comes back here with the browser's button.
+let going = false; const BESIDE = window.upAtOnce = /^\.\.\//.test(NEXT);
+function ascend() { if (going) return; going = true; byId('panel').hidden = true; document.documentElement.dataset.leaves = ''; setTimeout(() => { if (coop.on) return coop.onward(); audio?.suspend(); location.href = above(); }, 450); }
+addEventListener('pageshow', e => { if (!e.persisted || !going) return; going = false; delete document.documentElement.dataset.leaves; if (state === 'won') won(true); });
+function won(stays = false) {
   if (coop.on && window.paradise) return void setTimeout(() => coop.finish()); // each on their own screen: the party is for one
+  if (BESIDE && onward() && stays !== true) { save.keep(true); return ascend(); }
   const n = SLOTS.filter(s => run.gear[s] !== undefined).length, min = Math.floor(stats.time / 60), sec = Math.round(stats.time % 60);
   panel(`${floorName().replace(/^./, c => c.toUpperCase())} complete`, `You beat ${LEVEL.boss.replace(/^The /, 'the ')} on day ${clock.day}, in ${min} min ${sec} s, with ${stats.kills} enemies beaten and ${n} of 5 gear slots filled. ${LEVEL.done ? words(LEVEL.done) : comesNext()}${mate?.free != null ? ` ${window.band.says('join')} your band.` : ''}${onward()}`, 'Play again'); byId('next').hidden = !onward(); if (!onward()) save.finish(); else { save.keep(true); byId('next').focus({preventScroll: true}); }
 }
@@ -61,6 +67,11 @@ async function throughPortal() {
     audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); const file = await portal; if (!file) return; if (file instanceof ArrayBuffer) portal = audio.decodeAudioData(file);
     const s = audio.createBufferSource(), g = audio.createGain(), late = (performance.now() - from) / 1000; s.buffer = await portal; g.gain.value = 0.5; s.connect(g).connect(audio.destination); if (soundOn) { s.start(0, late); window.portalPlayed = (window.portalPlayed || 0) + 1; }
   } catch (e) { console.warn('No portal sound', e); }
+}
+// Come up from the floor below: no title screen, the game begins (see ascend). Some browsers allow sound only after a key or a click on this page: then it comes with the first one.
+function arriveHere() {
+  play(); menu.close(); arriving(); const from = performance.now(); audio?.resume().then(() => { if (performance.now() - from < 800) throughPortal(); }, () => {});
+  const on = ['keydown', 'pointerdown', 'touchend'], wake = () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); if (!audio || audio.state === 'running') for (const k of on) removeEventListener(k, wake, true); }; for (const k of on) addEventListener(k, wake, true);
 }
 window.throughPortal = throughPortal; // the way into the castle sounds and feels like the way into the level (rules/port.js)
 // The voice of the opening shot (opening/opening.js): fetched with the title screen, so that it never comes late.
@@ -197,6 +208,7 @@ function frame(t) {
 reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
 // WebGPU: helpers make the drawing programs, and what has none yet is not drawn (Forge in gpu/gpu.js). That takes long only at the first start on a computer. The title picture's come first; the loading screen goes when it is really there.
 const helpers = window.GPU?.forge, title = async () => { if (!helpers) return; for (let i = 0; i < 5; i++) { const n = GPU.count.skipped; ranked(1, 0.016, true); if (GPU.count.skipped === n) break; await helpers.settled(v => window.onLoading?.(0.7 + 0.3 * v), 1); } GPU.flush(); await Promise.race([GPU.device.queue.onSubmittedWorkDone(), new Promise(ok => setTimeout(ok, 3000))]); };
-await titleReady(); await prepareTitle(); draw3(0.016, true); await title(); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (!coop.arrive()) menu.open('title'); cover = byId('wait'); cover.remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
+const known = Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (arrived) await known; const straight = arrived && !save.info; // whoever comes back to a floor they have begun gets the title screen, with "Continue"
+if (!straight) { await titleReady(); await prepareTitle(); draw3(0.016, true); await title(); await known; } const both = coop.arrive(); cover = byId('wait'); cover.remove(); if (both) ; else if (straight) { arriveHere(); hold(); } else menu.open('title'); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });
 if (/[?&]speed\b/.test(location.search)) rest.catch(() => {}).then(() => import('./speedtest.js')).then(m => m.speedtest()); // the speed test for a phone

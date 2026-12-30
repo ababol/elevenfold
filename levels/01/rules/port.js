@@ -52,7 +52,7 @@ function stepPort(dt) {
 function stepFlight(dt) {
   now += dt; ending += dt; air.t += dt; stepCrew(dt); const door = PORT.going - PORT.enter; if (air.skip) ending = Math.max(ending, door);
   if (ending >= door && !air.entered) { air.entered = true; window.throughPortal?.(); window.feel?.('enter'); }
-  if (ending >= PORT.going + PORT.rest && state === 'ending') { state = 'won'; won(); }
+  if (ending >= PORT.going + (window.upAtOnce ? 0 : PORT.rest) /* the next floor begins in this white; without it the picture opens once more, behind the panel */ && state === 'ending') { state = 'won'; won(); }
 }
 LEVEL.skip = () => { if (state === 'ending' && ending > 1.5) air.skip = true; };
 addEventListener('keydown', e => { if (!team && !e.repeat /* E is still held from boarding */ && /^(KeyW|KeyE|Space|Enter|Escape|Arrow\w+)$/.test(e.code)) LEVEL.skip(); }); // two players: the key goes to both computers first (core/coop)

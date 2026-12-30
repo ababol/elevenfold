@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ElevenFold">
 <script>
+if (/^#(came-|two$)/.test(location.hash)) document.documentElement.dataset.came = ''; // up from the floor below: the loading screen is as light as the picture that floor ended in
 // Loading over a bad connection. A file that is lost on the way, or stops coming, is asked for again; when that doesn't help either, the page says so and offers a button. It stands here, before everything else, so that it can't get lost itself.
 (() => {
   const TRIES = [0.5, 1, 2, 4, 8], STILL = 20, SLOW = 45, ask = window.fetch.bind(window), wait = s => new Promise(ok => setTimeout(ok, s * 1000)), ours = url => { try { const u = new URL(url, document.baseURI); return u.origin === location.origin && /^http/.test(u.protocol); } catch { return false; } };

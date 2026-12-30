@@ -99,7 +99,7 @@ function newDay() {
   if (state !== 'play') return; const key = clock.day; if (told?.run !== run || told.day !== key) { told = {run, day: key}; since = 0; toldAt = now; }
   since += clamp(now - toldAt, 0, 0.1); toldAt = now; const a = Math.min(clamp(since / 0.9, 0, 1), clamp((4.4 - since) / 1.1, 0, 1)); window.dayTitle = a > 0; if (a <= 0) return; // the elf waits until the title of the day is gone
   const x = W / 2, y = 104, big = roman(key), draw = (s, size, dy) => { g.font = `600 ${size}px ${TITLE}`; g.lineJoin = 'round'; g.lineWidth = size * 0.13; g.strokeStyle = 'rgba(12,24,34,.5)'; g.strokeText(s, x, y + dy); g.fillStyle = '#fff6dc'; g.fillText(s, x, y + dy); return g.measureText(s).width; };
-  g.save(); g.globalAlpha = a; g.textAlign = 'center'; draw('Day', 17, -30); const w = draw(big, 46, 14) / 2 + 13, far = 54 * clamp(since / 1.4, 0, 1);
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; draw(came && clock.day === came.day && dayHere() === 1 ? `${floorName().replace(/^./, c => c.toUpperCase())}, day` : 'Day', 17, -30); const w = draw(big, 46, 14) / 2 + 13, far = 54 * clamp(since / 1.4, 0, 1);
   for (const s of [-1, 1]) { g.strokeStyle = 'rgba(12,24,34,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + s * w, y - 2); g.lineTo(x + s * (w + far), y - 2); g.stroke(); g.strokeStyle = '#f3d58a'; g.lineWidth = 1.3; g.stroke(); g.save(); g.translate(x + s * w, y - 2); g.rotate(Math.PI / 4); g.fillStyle = '#f3d58a'; g.fillRect(-2.2, -2.2, 4.4, 4.4); g.restore(); }
   g.restore();
 }
