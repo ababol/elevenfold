@@ -3,7 +3,7 @@
 let other = null; // the state of the world while the dragon folds it (turn.js)
 const WORLD = {min: -600, get max() { return other?.far ? 9e5 : 5920; }}; // the last form of the dragon carries the fight far out on the road
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // like level 1, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740;
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28)
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3345, 3556, 4580],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2255, 'home-a']];
