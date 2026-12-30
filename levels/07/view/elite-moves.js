@@ -163,11 +163,22 @@ export function pose(J, clip, t, s, H) {
     lean=-.19*spread+.30*pin-.025*strain-.16*pulse(2.24,2.34,2.36,2.49)+.44*sheepish;
     nod=-.21*spread-.51*pin+.1*strain-.14*freeing+.24*sheepish;
     roll=.14*strain-.23*sheepish;
-    arm=-.41*spread+.08*pin-.31*freeing+.18*sheepish;
-    yaw=.96*spread+.83*pin+.48*freeing+.25*sheepish;
-    split+=.76*spread+.02*quiver+.16*strain-.15*freeing;
-    claw=-.42*spread+.065*pin-.29*freeing+.09*sheepish;
-    bite=-.36*spread+.28*pin-.31*strain+.28*freeing-.17*sheepish;
+    // Reach forward with one open pincer and lift the other over it.
+    const guard=pulse(.19,.79,hit-.135,hit-.008);
+    arm=-1.04*guard+.08*pin-.31*freeing+.18*sheepish;
+    yaw=.045*guard+.83*pin+.48*freeing+.25*sheepish;
+    split+=.51*guard+.02*quiver+.16*strain-.15*freeing;
+    claw=-.64*guard+.065*pin-.29*freeing+.09*sheepish;
+    bite=-.76*guard+.28*pin-.31*strain+.28*freeing-.17*sheepish;
+    J.armL.position.z+=.29*guard;
+    J.armR.position.z+=.14*guard;
+    J.armR.position.y+=.27*guard;
+    // Lengthen the reach without changing either pincer.
+    const front=1+.17*guard, highArm=1+.26*guard;
+    J.armL.scale.setScalar(front);
+    J.fistL.scale.setScalar(1/front);
+    J.armR.scale.setScalar(highArm);
+    J.fistR.scale.setScalar(1/highArm);
 
     // Absolute link directions, measured up from the road. Send the bend
     // from the root to the blade. Unhook the blade first on the recoil.
@@ -493,23 +504,22 @@ function brush(T,kit,root) {
 return effect;
 })();
 
-// Ring of stings. Each row crosses the blade from the convex edge to
-// the hollow. The tall, outermost horn sits on the limit of the attack.
+// Ring of stings. Cross-sections from the turquoise cuff to the barb,
+// measured from the back of the hook to its cutting edge.
 export const effectAlso = (() => {
 const cut=[
-  [-.94,1.56, -.94,1.56],
-  [-.97,1.25, -.78,1.29],
-  [-.86,.94,  -.56,1.14],
-  [-.65,.69,  -.32,1.08],
-  [-.33,.55,  -.06,1.12],
-  [ .01,.54,   .16,1.27],
-  [ .32,.66,   .34,1.47],
-  [ .56,.91,   .45,1.66],
-  [ .67,1.26,  .49,1.81],
-  [ .66,1.56,  .52,1.92],
-  [ .61,1.81,  .54,1.98],
-  [ .55,2,     .55,2]
+  [-.66,.25,  .16,.25],
+  [-.78,.53,  .07,.50],
+  [-.81,.83,  .01,.75],
+  [-.76,1.12, .00,.99],
+  [-.63,1.38, .05,1.22],
+  [-.42,1.58, .15,1.43],
+  [-.15,1.73, .29,1.62],
+  [ .20,1.85, .46,1.80],
+  [ .67,2,    .67,2]
 ];
+const horn=[0,3.39,.65];
+const lipHeight=.073;
 function effectAlso(T,kit) {
   const {rule,ramp,clamp,rand}=kit, {around,hit,until}=rule;
   const root=new T.Group(), geo=new T.BufferGeometry();
@@ -520,7 +530,15 @@ function effectAlso(T,kit) {
   const mat=kit.paint('#ffffff');
   mat.fog=false;
   mat.vertexColors=true;
-  const mesh=new T.Mesh(geo,mat);
+  // The ledge can cross the swing. Composite only the narrow motion
+  // stroke over it, leaving the stings and the players at road depth.
+  const ink=kit.paint('#ffffff',{alpha:.97});
+  ink.fog=ink.depthTest=ink.depthWrite=false;
+  ink.forceSinglePass=true;
+  ink.vertexColors=true;
+  geo.addGroup(0,0,0);
+  geo.addGroup(0,0,1);
+  const mesh=new T.Mesh(geo,[mat,ink]);
   mesh.frustumCulled=false;
   root.add(mesh);
   const red=new T.Color(RED), light=new T.Color(RED_L), blood=new T.Color('#b60930');
@@ -543,41 +561,40 @@ function effectAlso(T,kit) {
   function shard(c,x,y,z,Y,Z,h,d) {
     point(x,y,z,c);point(x,Y,Z,c);point(x,h,d,c);
   }
-  // A short exposure of the leading horn, tapered at both ends. Follow
-  // its overhead arc even when a phone skips the middle of the swing.
-  function slash(age) {
-    const head=clamp((age+.099)/.076), back=clamp((age+.052)/.064);
+  // Sweep back from the moving horn, keeping the broad end inside it.
+  function slash(age,now) {
+    const tip=now.point('tail6',horn), dy=tip[1]-2.47, dz=tip[2]-.72;
+    const sweep=ramp(age,-.104,-.061)*(1-ramp(age,-.052,-.026));
     let a,b,d,e;
     for(let i=0;i<=16;i++) {
-      const u=i/16, angle=2.57*(back+(head-back)*u);
-      const r=2.72, w=.4*(head-back)*sin(PI*u)*u*2;
-      const A=2.59+r*cos(angle), B=.79+r*sin(angle);
-      const D=A-w*cos(angle), E=B-w*sin(angle);
-      if(i) panel(i<5?light:red,0,a,b,A,B,D,E,d,e);
+      const u=i/16, angle=1.25*sweep*(1-u), w=.057*sweep*u;
+      const y=dy*cos(angle)+dz*sin(angle), z=dz*cos(angle)-dy*sin(angle);
+      const A=2.47+y*(1+w), B=.72+z*(1+w);
+      const D=2.47+y*(1-w), E=.72+z*(1-w);
+      if(i) panel(i<5?light:red,tip[0],a,b,A,B,D,E,d,e);
       a=A;b=B;d=D;e=E;
     }
   }
-  function moon(x,y,z,k,rise,flash) {
+  function sting(x,y,z,k,rise,flash) {
     // Hide the blade below the lip as it dives back through.
-    const size=Math.abs(k), base=y-2*size*(1-rise);
+    const size=Math.abs(k), height=size-lipHeight/2, lean=(1-size)*.62;
+    const base=y-2*height*(1-rise);
     let a,b,d,e,f,g;
     for(let i=0;i<cut.length;i++) {
-      const row=cut[i], u=.20+.062*sin(i*.5)+.054*flash;
-      const A=Math.max(y,base+size*row[1]), B=z+k*row[0];
-      const F=Math.max(y,base+size*row[3]), G=z+k*row[2];
+      const row=cut[i], u=.15+.055*sin(i*.43)+.045*flash;
+      const A=Math.max(y,base+height*row[1]), B=z+k*(row[0]+lean*(row[1]-.25));
+      const F=Math.max(y,base+height*row[3]), G=z+k*(row[2]+lean*(row[3]-.25));
       const D=A+(F-A)*u,E=B+(G-B)*u;
       if(i) {
-        panel(i<5?blood:light,x,a,b,A,B,D,E,d,e);
+        panel(light,x,a,b,A,B,D,E,d,e);
         panel(red,x,d,e,D,E,F,G,f,g);
       }
       a=A;b=B;d=D;e=E;f=F;g=G;
     }
-    const cuff=Math.max(y,base+.56*size), band=Math.max(y,base+.34*size);
+    const cuff=Math.max(y,base+.25*height);
     if(cuff>y) {
-      panel(clay,x,y,z-.65*k,y,z-.4*k,band,z-.25*k,band,z-.45*k);
-      panel(amber,x,y,z-.4*k,y,z-.05*k,band,z+.13*k,band,z-.25*k);
-      panel(teal,x,band,z-.25*k,band,z+.13*k,cuff,z+.12*k,cuff,z-.16*k);
-      panel(ice,x,band,z-.45*k,band,z-.25*k,cuff,z-.16*k,cuff,z-.33*k);
+      panel(teal,x,y,z-.21*k,y,z+.32*k,cuff,z+.16*k,cuff,z-.36*k);
+      panel(ice,x,y,z-.55*k,y,z-.21*k,cuff,z-.36*k,cuff,z-.66*k);
     }
   }
   function pool(x,y,z,r,t) {
@@ -638,18 +655,20 @@ function effectAlso(T,kit) {
     if(free>=0) chips(free,.22,s.ground(1.93),1.93,.78,3);
     const rise=ramp(age,-.019,0)*(1-ramp(age,.2,.31));
     const gather=ramp(t,.56,hit-.24)*(1-ramp(age,-.116,-.024));
-    if(age>-.099 && age<.012) slash(age);
     for(let side=-1;side<=1;side+=2) {
       for(let i=0;i<2;i++) {
         const k=i===0?1:.71, z=side*(around-(i===0?.67:2.17));
-        const x=0, y=s.ground(z)+.073;
+        const x=0, y=s.ground(z)+lipHeight;
         const open=ramp(t,.4+.14*(1-i),.84+.14*(1-i))*(1-ramp(age,.29,.45));
         if(open>0) pool(x,y,z-side*.14*k,.81*k*open,t);
         if(gather>0) lips(x,y,z-side*.14*k,k*side,gather*open*k);
-        if(rise>0) moon(x,y,z,k*side,rise,1-ramp(age,0,.115));
+        if(rise>0) sting(x,y,z,k*side,rise,1-ramp(age,0,.115));
         if(age>=0 && age<.45) burst(age,x+.14,y,z-side*.26*k,k*side,side*(i+1));
       }
     }
+    geo.groups[0].count=geo.groups[1].start=n;
+    if(age>-.104 && age<-.026) slash(age,now);
+    geo.groups[1].count=n-geo.groups[1].start;
     geo.setDrawRange(0,n);
     pos.needsUpdate=rgb.needsUpdate=true;
     root.visible=n>0;
