@@ -53,7 +53,7 @@ function mateHigh(goes) {
 const mateRuns = (dt, on, takes = 0.4) => { mate.way ??= 0; const was = mate.walk || 0; mate.walk = clamp(was + (on ? dt : -dt) / takes, 0, 1); if (mate.walk === 1 && was < 1) mate.set = mate.way; }; // takes: seconds to get up. Nobody moves before they stand (walk 1), or they slide along in their seat. set: where in `way` their first step begins
 function mateJoins(dt) {
   if (mate.free < (LEVEL.rises || 0)) return;
-  const her = heroes().find(q => state === 'ending' ? q.leave >= TUNE.leave : q.leave > 0), leaves = state === 'ending', far = !her || mate.through ? 0 : (leaves ? gate.x : her.x - JOIN.beside) - mate.x, goes = Math.abs(far) > 2; mateRuns(dt, goes); if (!goes || mate.walk < 1) { if (mate.from) mate.y = mateHigh(false); return; }
+  const her = heroes().find(q => state === 'ending' ? q.leave >= TUNE.leave : q.leave > 0), leaves = state === 'ending', far = !her || mate.through ? 0 : (leaves ? gate.x : Math.min(her.x - JOIN.beside, LEVEL.mateWaits?.() ?? 1e9)) - mate.x, goes = Math.abs(far) > 2; mateRuns(dt, goes); if (!goes || mate.walk < 1) { if (mate.from) mate.y = mateHigh(false); return; }
   mate.from ??= {x: mate.x, z: mate.z ?? MATE.back}; const pace = clamp((her.x - mate.from.x) / JOIN.takes, JOIN.pace, JOIN.most), v = Math.min(Math.abs(far), pace * dt); mate.x += Math.sign(far) * v; mate.way += v * 0.05;
   if (leaves) mate.light = clamp(1 - Math.abs(far) / MARCH.light, 0, 1);
   if (leaves && Math.abs(far) <= v + 2) { mate.through = true; burst(gate.x, mateHigh(false) - 24, ['#fff', '#ffe9b0', '#ffb65c'], 12, 90); tone(660, 990, 0.2, 'triangle', 0.04); }

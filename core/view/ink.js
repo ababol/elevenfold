@@ -103,8 +103,8 @@ export class Look {
           metalnessFactor=mix(metalnessFactor,trim,uFine);
           roughnessFactor=mix(roughnessFactor,mix(mix(roughnessFactor,.56,hide),.32,trim),uFine);`}
         }`);
-        Object.assign(s.uniforms,{uFine:shared.uFine,uBlood:shared.uBlood,uEmber:shared.uEmber,uCool:shared.uCool,uPale:shared.uPale,uLocal:shared.uLocal,uHush:shared.uHush});
-        s.fragmentShader='uniform float uFine,uBlood,uEmber,uCool,uPale,uHush; uniform vec2 uLocal;\n'+s.fragmentShader;
+        Object.assign(s.uniforms,{uFine:shared.uFine,uBlood:shared.uBlood,uEmber:shared.uEmber,uCool:shared.uCool,uPale:shared.uPale,uLocal:shared.uLocal,uHush:shared.uHush,uCalm:shared.uCalm});
+        s.fragmentShader='uniform float uFine,uBlood,uEmber,uCool,uPale,uHush,uCalm; uniform vec2 uLocal;\n'+s.fragmentShader;
       }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTone, uRim, uSunLum, uFill, uSoft; uniform vec3 uKey, uRimC;').replace('#include <opaque_fragment>', `{ vec3 W = vec3(.2126, .7152, .0722), A = max(diffuseColor.rgb, vec3(.002)) * RECIPROCAL_PI; float t = uTone * ${amount.toFixed(2)};
       ${fine ? 't*=1.-.62*uFine;' : ''}// what falls on her, in two clear steps: shade, light, and a little highlight. Its colour stays that of the sun, the moon or the lamp
@@ -142,14 +142,14 @@ export class Look {
       if(peak>1.1)outgoingLight*=(1.1+.35*(1.-exp(-(peak-1.1)/.35)))/peak;
       outgoingLight=mix(base,outgoingLight*${scalar(propGain)},uFine);
       }
-      ${this.pale ? `if(uHush>0.){
+      ${this.pale ? `float calm=${this.pale==='catapult' ? 'uCalm>0.?1.:uHush' : 'uHush'}; if(calm>0.){
         ${hush[this.pale]}
         vec3 place=reflectedLight.indirectDiffuse/A;
         vec3 tint=clamp(place/max(dot(place,W),.001),.6,1.5);
         float paint=smoothstep(.20,.50,dot(diffuseColor.rgb,W));
         float round=.5+.5*dot(normal,uKey);
-        float level=mix(${this.pale==='eye' ? `.88,${scalar(.29*(style.hush ?? 1))}` : `1.,${scalar(.60*(style.catapult ?? 1))}`},paint)*(.60+.62*round)*mix(.80,1.16,towards);
-        outgoingLight=mix(outgoingLight,outgoingLight*mix(vec3(1.),tint,.16+.2*uBlood)*level,uHush);
+        float level=mix(${this.pale==='eye' ? `.88,${scalar(.29*(style.hush ?? 1))}` : `uCalm>0.?.5:1.,uCalm>0.?mix(uCalm,${scalar(.60*(style.catapult ?? 1))},uHush):${scalar(.60*(style.catapult ?? 1))}`},paint)*(.60+.62*round)*mix(.80,1.16,towards);
+        outgoingLight=mix(outgoingLight,outgoingLight*mix(vec3(1.),tint,.16+.2*uBlood)*level,calm);
         ${this.pale==='eye' ? `// Its gold falls softly on the shell just below the lens, never on the hood or the barrel.
         float off=max(0.,length(vP.yz-vec2(1.58,0.))-.52);
         outgoingLight+=uHush*diffuseColor.rgb*vec3(.17,.095,.03)*exp2(-40.*off*off)*smoothstep(.12,.62,vP.x)*(1.-smoothstep(1.10,1.50,vP.y));` : ''}
