@@ -252,27 +252,31 @@ function posts() {
   const deep = Math.min(5, ranks.bows.length) * 26; ranks.siege.forEach((u, i) => { u.post = face - 70 - deep - i % 3 * 42 - Math.floor(i / 3) % 3 * 14; if (way && Math.abs(u.post - way.x) < 62) u.post = way.x + 62 + i % 3 * 16; }); // the wide ballistas behind, still in reach of the wall
   for (const u of home) if (!u.tower) u.post = Math.max(60, u.post);
 }
-// The army needs no orders (Arnaud, 2026-12-23): archers in a tower stay there. Everyone else comes with you when you leave the base by day, and goes back to the front wall when you are in it, or at night.
+// Close to an open portal the archers stay behind the front wall and shoot over it; only the knights go out with you (Arnaud, 2026-12-30: "archer could stay behind wall if it's really close to portal").
+const atPortal = () => { const r = nextRift(), line = front(1); return !!r && line > 0 && r.x - line < TUNE.stays; }, stays = u => !!TROOPS[u.kind].seat && atPortal();
+// A night to hold the wall: a portal is still open, or some of the attackers are left. With every portal closed a night is like a day for the army (Arnaud, 2026-12-30: "during the night if there is no more portal, my army dont need to barricade behind wall").
+const siegeNight = () => clock.part === 'night' && (!!nextRift() || clock.queue.length > 0 || mobs.some(m => (m.wave || m.raid) && !m.dead && m.mode !== 'flee'));
+// The army needs no orders (Arnaud, 2026-12-23): archers in a tower stay there. Everyone else comes with you when you leave the base by day, and goes back to the front wall when you are in it, or on a night of attack.
 function stepArmy() {
-  const out = clock.part !== 'night' && p.x > edge(1) + (town.out ? -20 : 30); if (out === !!town.out) return;
-  town.out = out; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !u.duty && !u.crew && u.march === undefined; } posts();
+  const out = !siegeNight() && p.x > edge(1) + (town.out ? -20 : 30), held = atPortal(); if (out === !!town.out && held === !!town.held) return;
+  town.out = out; town.held = held; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !stays(u) && !u.duty && !u.crew && u.march === undefined; } posts();
 }
 /* By day (Arnaud, 2026-12-23: "in day my knight and archer should hunt for animals and defend the lumberjack"):
    whoever works outside the walls gets a knight and an archer, who go ahead and clear the way. The others at home, and all but one archer of each tower, hunt.
    u.duty: {f} guards this builder, {a} hunts this animal. */
 let dutyAt = 0;
 const busy = () => clock.part === 'day' && clock.t < TUNE.day - TUNE.duty.back && !awake() && !gate && !mobs.some(m => m.raid && !m.dead);
-const offDuty = u => { u.follow = !!town.out && !u.duty.back; u.duty = null; }; // back: its place is in a tower
+const offDuty = u => { u.follow = !!town.out && !u.duty.back && !stays(u); u.duty = null; }; // back: its place is in a tower
 function stepDuty(dt) {
   for (const u of [...units]) if (u.crew && Math.abs(u.x - u.crew.x) < 12) { units.splice(units.indexOf(u), 1); recruit(u.crew, u.look); units.at(-1).coins = u.coins || 0; }
   if ((dutyAt -= dt) > 0) return; dutyAt = 0.4; let changed = false; const day = busy();
-  for (const u of units) if (u.duty) { const {f, a} = u.duty; if (!day || u.hp <= (TROOPS[u.kind].tired || 0) || (f ? !f.out || !folk.includes(f) : a.dead || a.away || Math.abs(a.x - u.x) > 900)) { offDuty(u); changed = true; } }
+  for (const u of units) if (u.duty) { const {f, a} = u.duty; if (!day || u.hp <= (TROOPS[u.kind].tired || 0) || (f ? !f.out || !folk.includes(f) || stays(u) && f.out > front(1) : a.dead || a.away || Math.abs(a.x - u.x) > 900)) { offDuty(u); changed = true; } }
   if (changed) posts(); if (!day) return;
   const free = bow => units.filter(u => { const T = TROOPS[u.kind]; return !T.rides && !u.duty && !u.crew && !u.tired && u.hp > (T.tired || 0) && (!keeps(u) || u.tower.manned > 1) && (bow === undefined || !T.melee === bow); });
   const give = (u, duty) => { duty.back = !!keeps(u); u.duty = duty; u.follow = false; posts(); }, close = x => (a, b) => Math.abs(a.x - x) - Math.abs(b.x - x);
   for (const f of folk) if (f.out) {
     const with_ = units.filter(u => u.duty?.f === f), most = town.out ? 1 : TUNE.duty.guards; if (with_.length >= most) continue;
-    const bow = !with_.some(u => !TROOPS[u.kind].melee), u = free(with_.length ? bow : false).sort(close(f.x))[0] || free().sort(close(f.x))[0]; if (u) give(u, {f});
+    const bow = !with_.some(u => !TROOPS[u.kind].melee), can = bow => free(bow).filter(u => !(stays(u) && f.out > front(1))).sort(close(f.x))[0], u = can(with_.length ? bow : false) || can(); if (u) give(u, {f});
   }
   let hunting = units.filter(u => u.duty?.a).length;
   for (const a of [...beasts].sort((a, b) => a.x - b.x)) {
@@ -550,7 +554,7 @@ function stepArrows(all) {
     const w = !s.up && town.walls.find(w => w.hp > 0 && Math.abs(s.x - w.x) < 14 && s.y > GROUND_Y - wallTop(w));
     if (w) { s.gone = true; if (s.wall) hurtWall(w, s.wall); burst(s.x, s.y, ['#c98d45', '#fff'], 6, 70); if (near(s.x)) sfx.block(); continue; } // a standing wall stops their arrows
     if (Math.abs(s.x - p.x) < 9 && s.y > p.y - 36 && s.y < p.y && hurtPlayer(s.x - s.vx)) s.gone = true;
-    else { const u = (s.up ? aloft() : targets()).find(u => Math.abs(s.x - u.x) < 9 && s.y > u.y - 34 && s.y < u.y); if (u) { if (TROOPS[u.kind]?.melee && s.vx * u.face < 0) { burst(s.x, s.y, ['#fff', '#c9b28a'], 5, 60); if (near(u.x) && now > (boss.rang || 0)) { boss.rang = now + 0.9; sfx.block(); } } else hurtUnit(u); s.gone = true; } }
+    else { const u = (s.up ? bows() : targets()).find(u => Math.abs(s.x - u.x) < 9 && s.y > u.y - 34 && s.y < u.y); if (u) { if (TROOPS[u.kind]?.melee && s.vx * u.face < 0) { burst(s.x, s.y, ['#fff', '#c9b28a'], 5, 60); if (near(u.x) && now > (boss.rang || 0)) { boss.rang = now + 0.9; sfx.block(); } } else hurtUnit(u); s.gone = true; } }
     if (s.age > 3 || inside(s.x, s.y)) { s.gone = true; if (Math.abs(s.x) < 80) hurtHall(1); burst(s.x, s.y, ['#c9b28a'], 4, 50); }
   }
   shots = shots.filter(s => !s.gone);
@@ -611,7 +615,7 @@ function strike(m, reach, high) {
     }
     if (hurtPlayer(m.x)) { m.struck = true; return true; }
   }
-  for (const u of targets()) if (!m.hitUnits?.has(u) && Math.abs(u.y - m.y) < high && (u.x - m.x) * m.face > -10 && (u.x - m.x) * m.face < reach) { (m.hitUnits ||= new Set()).add(u); hurtUnit(u, TROOPS[u.kind]?.melee && MOBS[m.kind].wall > 3 ? 2 : 1); }
+  for (const u of targets()) if (!m.hitUnits?.has(u) && Math.abs(u.y - m.y) < high && (u.x - m.x) * m.face > -10 && (u.x - m.x) * m.face < reach && !walledOff(u.x, m.x)) { (m.hitUnits ||= new Set()).add(u); hurtUnit(u, TROOPS[u.kind]?.melee && MOBS[m.kind].wall > 3 ? 2 : 1); }
   return false;
 }
 function hurtWall(w, n) {
@@ -641,7 +645,8 @@ function stepMob(m, dt) {
   if (T.wants === 'wall' && !m.awake && !m.hunts) sees = false;
   // One that lives out here and has noticed nobody lets troops and builders come as close as you, however far it can charge.
   const reach = m.home && !m.awake ? Math.min(T.reach + 20, TUNE.roamSight) : T.reach + 20;
-  let u = null; if (!sees) for (const o of T.flies ? [...targets(), ...aloft()] : targets()) if (Math.abs(o.x - m.x) < reach && !(m.home && o.job && rebuilds(o)) && (!walled || o.x * side > line || T.does === 'lob' || T.flies && o.lift > 9) && !(T.flies && walled && (m.wave || m.raid) && !(o.lift > 9)) && (!u || Math.abs(o.x - m.x) < Math.abs(u.x - m.x))) u = o;
+  // 110: a flyer comes closer for an archer behind the wall, or it would stop in front of the wall and spit at that.
+  let u = null; if (!sees) for (const o of T.flies ? [...targets(), ...aloft()] : targets()) if (Math.abs(o.x - m.x) < reach + (T.flies && walled && overWall(o) ? 110 : 0) && !(m.home && o.job && rebuilds(o)) && (!walled || o.x * side > line || T.does === 'lob' || T.flies && overWall(o)) && !(T.flies && walled && (m.wave || m.raid) && !overWall(o)) && (!u || Math.abs(o.x - m.x) < Math.abs(u.x - m.x))) u = o;
   let goal, prey = null;
   if (sees) { goal = p.x; prey = p; m.awake = true; } else if (u) { goal = u.x; prey = u; }
   else if (m.home && !(atWall && m.awake)) { goal = homeOf(m.spawnX) + Math.sin(m.sway * 0.35) * 70; m.awake = false; }
@@ -709,6 +714,16 @@ function stepMob(m, dt) {
     damage(m, 2, p.x, true);
   }
 }
+// A flyer that dives (does: 'dive') folds its wings, drops on its prey, and climbs back. The same on every floor since 2026-12-30: on seven of them it could not get over a standing wall, so it dived at the archers there and never hurt one.
+function swoop(m, T, dt, fast = 360) {
+  if (m.struck === false && !m.goal) { const o = m.prey && m.prey.x !== undefined ? m.prey : p, wall = wallBefore(m.x); m.goal = m.prey === 'wall' ? {x: wall?.x ?? 0, y: GROUND_Y - 60} : m.prey === 'hall' ? {x: 0, y: GROUND_Y - 60} : {x: o.x, y: o.y - 16}; m.face = Math.sign(m.goal.x - m.x) || m.face; }
+  const over = overWall(m.prey), out = over && front(1) ? front(1) + 30 + T.hw : 0, down = m.t > 0.42 && m.goal, dx = down ? m.goal.x - m.x : out ? out + 20 - m.x : m.face * 90, dy = down ? m.goal.y - m.y : GROUND_Y - T.high - m.y, d = Math.hypot(dx, dy) || 1, v = down ? fast : 190;
+  m.vx = toward(m.vx, dx / d * v, 1800 * dt); m.vy = toward(m.vy, dy / d * v, 1800 * dt); m.x += m.vx * dt; m.y = Math.min(standAt(m.x) - 4, m.y + m.vy * dt); if (down && d < 14) m.t = 0.42;
+  if (m.t > 0.3) { const u = over && units.includes(m.prey) ? m.prey : null; if (!u) strike(m, 22, 30); else if (!m.struck && Math.hypot(u.x - m.x, u.y - 16 - m.y) < 26) { m.struck = true; hurtUnit(u); m.t = Math.min(m.t, 0.42); } }
+  const w = over ? null : wallBefore(m.x); if (w && m.x < w.x + 14 + T.hw) m.x = w.x + 14 + T.hw;
+  if (m.t <= 0) { if (m.x < out) m.t = 0.02; else { m.mode = 'rest'; m.t = T.rest; m.goal = null; } }
+  return true;
+}
 // A flyer that stings (stinger, lantern, angler, moth) spits at a wall from far off and high up, where nobody may reach it, while a good wall heals faster than that hurts. So that it never hangs there for good, it comes down after a few seconds and gnaws at the wall from close by, in reach of level shots and of the knights. true: it moved, the rest of stepMob is not for it.
 const HANGS = {waits: 6, sees: 240, low: 20, speed: 110, sinks: 70, warn: 0.6, act: 0.3, rest: 1.1};
 function comesDown(m, T, dt) {
@@ -738,7 +753,7 @@ function act(m, T, prey) {
   if (T.does === 'charge' && near(m.x)) tone(110, 200, 0.3, 'sawtooth', 0.06);
   if (T.does === 'sting') {
     const tx = prey === 'wall' ? wallBefore(m.x)?.x ?? 0 : building ? 0 : prey?.x ?? p.x, ty = building ? GROUND_Y - 30 : (prey?.y ?? p.y) - 20, a = Math.atan2(ty - (m.y - 14), tx - m.x); m.face = Math.sign(tx - m.x) || m.face;
-    shots.push({x: m.x + Math.cos(a) * 10, y: m.y - 14, vx: Math.cos(a) * 215, vy: Math.sin(a) * 215, a, sting: true, up: !building && prey?.lift > 9, wall: prey === 'wall' ? T.wall : 0}); if (near(m.x)) tone(900, 400, 0.12, 'sawtooth', 0.04);
+    shots.push({x: m.x + Math.cos(a) * 10, y: m.y - 14, vx: Math.cos(a) * 215, vy: Math.sin(a) * 215, a, sting: true, up: !building && overWall(prey), wall: prey === 'wall' ? T.wall : 0}); if (near(m.x)) tone(900, 400, 0.12, 'sawtooth', 0.04);
   }
   if (T.does === 'lob') {
     const tx = prey === 'wall' ? wallBefore(m.x)?.x ?? 0 : building ? 0 : prey?.x ?? p.x, x = m.x + m.face * 18, y = m.y - 62, t = 0.95;
@@ -748,7 +763,9 @@ function act(m, T, prey) {
 
 /* ---------- troops ---------- */
 // Archers up on a wall or a tower are safe from everything that walks. Flying monsters can reach them (tower defence test, 2026-12-25: "you can lose your army").
-const aloft = () => units.filter(u => u.lift > 9);
+const aloft = () => units.filter(u => u.lift > 9), bows = () => units.filter(u => u.lift > 9 || TROOPS[u.kind].seat);
+// Whom a flying monster reaches over a standing wall: the archers, up there and on the ground behind it (Arnaud, 2026-12-30: "flying mob could target them").
+const overWall = o => o?.lift > 9 || !!TROOPS[o?.kind]?.seat && o.x < front(1);
 // A knight: walks up to an enemy and cuts it down, then goes back to its place.
 // The boss has fallen: who doesn't come along to the next level (march.js) stops at the foot of the stairs and looks up at you.
 function waitBelow(u, dt, T) {
@@ -762,23 +779,24 @@ function stepKnight(u, dt, T) {
   const post = u.duty ? dutyPost(u) : u.follow ? p.x + p.face * (34 + units.filter(o => o.follow && TROOPS[o.kind].melee).indexOf(u) * 22) : u.tired ? u.rest ?? u.post : u.post;
   if (gate && u.follow) return waitBelow(u, dt, T);
   if (u.hp <= T.tired && !u.follow) u.tired = true; if (u.follow || u.hp >= T.hp - 2) u.tired = false;
-  if (u.calm > T.rest && u.hp < u.max && Math.abs(u.x - post) < 60) { u.calm = 0; u.hp++; }
+  if (u.calm > T.rest && u.hp < u.max && Math.abs(u.x - post) < 60 && !u.guard) { u.calm = 0; u.hp++; }
+  const door = u.tired && !u.duty && u.x < front(1) + 6 ? front(1) : 0, knocks = m => door && m.x > door && m.x - door < 34 + MOBS[m.kind].hw; // worn out, it stays behind the wall, but whoever beats on that wall gets its sword (Arnaud, 2026-12-30: "why is it staying behind the wall while someone attacks?")
   let foe = null, best = 1e9; // the nearest enemy on the ground, close to the place this knight holds
-  for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > standAt(m.x) - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw) { best = d; foe = m; } }
+  for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > standAt(m.x) - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw || d < best && knocks(m) && m.y > standAt(m.x) - 60) { best = d; foe = m; } }
   if (!foe && u.duty?.a && !u.duty.a.dead) foe = u.duty.a;
   const rift = null, rock = !foe && !rift && u.follow && !LEVEL.aloof?.() && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;
   const tx = foe ? foe.x : rift ? rift.x : rock ? boss.x : 0, wide = foe ? kindOf(foe).hw : rift ? 24 : GOLEM.half - 20, away = Math.abs(tx - u.x), some = foe || rift || rock;
   if (u.mode === 'slash') {
     if (!u.cut && u.t <= 0.16) {
       u.cut = true;
-      if (foe && away < T.range + wide + 14) { if (BEASTS[foe.kind]) hurtBeast(foe, T.dmg, u); else damage(foe, T.dmg, u.x, false, u); } // a sword goes past a shield
+      if (foe && away < T.range + wide + 14) { if (BEASTS[foe.kind]) hurtBeast(foe, T.dmg, u); else damage(foe, u.tired ? T.dmg / 2 : T.dmg, u.x, false, u); } // a sword goes past a shield
       else if (rift && away < T.range + wide + 14) hitRift(rift, T.dmg);
       else if (rock && away < T.range + wide + 14) knockBoss(u);
     }
     if (u.t <= 0) { u.mode = 'stand'; u.wait = T.wait * (K.rally || 1) * (0.9 + Math.random() * 0.2); }
     return;
   }
-  const goal = some ? tx - (Math.sign(tx - u.x) || 1) * (wide + T.range - 6) : post, gap = goal - u.x;
+  let goal = some ? tx - (Math.sign(tx - u.x) || 1) * (wide + T.range - 6) : post; if (door && foe && tx > door) goal = Math.min(goal, door - 8); const gap = goal - u.x;
   if (some && away < T.range + wide + 4) { u.face = Math.sign(tx - u.x) || u.face; u.guard = true; if (u.mode === 'go') u.mode = 'stand'; if (u.wait <= 0) { u.mode = 'slash'; u.t = 0.34; u.cut = false; if (near(u.x)) sfx.slash(); } return; }
   u.guard = !!some; const slack = u.mode === 'go' ? 5 : some ? 4 : 26;
   if (Math.abs(gap) > slack) { u.mode = 'go'; const v = (some || u.follow || u.duty || u.tired || Math.abs(gap) > 200 ? T.speed : 110) * dt; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += v; }
@@ -801,7 +819,7 @@ function launch(u, T, foe, rift) {
 // Guards stand on the far side of whom they guard, the knight in front. A hunter goes up to the animal.
 const dutyPost = u => u.duty.a ? u.duty.a.x - Math.sign(u.duty.a.x - u.x) * (TROOPS[u.kind].melee ? 10 : 150) : u.duty.f.out + (TROOPS[u.kind].melee ? 86 : 56);
 function stepUnit(u, dt, i) {
-  const T = TROOPS[u.kind]; if (gate && u.march !== undefined) return stepMarcher(u, dt); if (T.rides) return stepRider(u, dt, T); if (T.melee) return stepKnight(u, dt, T); u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt);
+  const T = TROOPS[u.kind]; if (gate && u.march !== undefined) return stepMarcher(u, dt); if (T.rides) return stepRider(u, dt, T); if (T.melee) return stepKnight(u, dt, T); u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt; if (T.rest && u.calm > T.rest && u.hp < u.max) { u.calm = 0; u.hp++; }
   const post = u.crew ? u.crew.x : u.duty ? dutyPost(u) : u.follow ? p.x + (Math.sign(u.x - p.x) || 1) * (T.siege ? 130 : 30 + units.filter(o => o.follow && !TROOPS[o.kind].melee && !TROOPS[o.kind].siege).indexOf(u) % 9 * 21) : u.post;
   // Up and down the ladder: it starts to climb at its place, and may walk about on top.
   const at = u.tower, deck = at ? deckOf(at) : 0; u.lift ??= 0; const on = at && (Math.abs(post - u.x) < 6 || u.lift > deck - 9 && Math.abs(u.x - at.x) < 44), before = u.lift; u.lift += clamp((on ? deck : 0) - u.lift, -190 * dt, 120 * dt); u.y = standAt(u.x) - u.lift;
@@ -881,7 +899,7 @@ function dawn() {
   clock.day++; clock.part = 'day'; clock.t = 0; clock.queue = []; sfx.dawn();
   for (const m of mobs) if (m.elite) { m.wave = false; m.raid = true; } else if (m.wave) m.mode = 'flee'; // the elite stays until it is beaten
   clock.bloody = clock.turn = null; clock.raids = 0; dawnFolk(); newWares(); town.hall.hp = Math.min(town.hall.max, town.hall.hp + 3);
-  for (const u of units) u.hp = u.max;
+  for (const u of units) u.hp = u.max = TROOPS[u.kind].hp; // max: a saved game may be older than the numbers in data.js
   each(() => { p.hp = K.dawn ? K.maxHp : Math.min(K.maxHp, p.hp + 1); if (K.shield) p.shield = true; });
   roamers(); buildLand(); posts(); say(p.x, p.y - 62, `Day ${clock.day}`, '#ffd766');
 }

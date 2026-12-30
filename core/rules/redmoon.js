@@ -75,7 +75,7 @@ const behindWall = (m, line, side) => { const there = o => o.x * side < line && 
 function eliteBlow(m, reach, high) {
   const dx = p.x - m.x;
   if (!m.struck && Math.abs(p.y - m.y) < high && dx * m.face > -behindElite(m) && dx * m.face < reach) { if (p.catching > 0 && m.mode === 'act') { m.struck = true; parry(m); m.vx = -m.face * 60; m.vy = 0; m.t = MOBS.elite.dazed; return; } if (hurtPlayer(m.x)) m.struck = true; }
-  for (const u of targets()) if (!m.hitUnits?.has(u) && Math.abs(u.y - m.y) < high && (u.x - m.x) * m.face > -behindElite(m) && (u.x - m.x) * m.face < reach) { (m.hitUnits ||= new Set()).add(u); hurtUnit(u, MOBS.elite.blow); }
+  for (const u of targets()) if (!m.hitUnits?.has(u) && Math.abs(u.y - m.y) < high && (u.x - m.x) * m.face > -behindElite(m) && (u.x - m.x) * m.face < reach && !walledOff(u.x, m.x)) { (m.hitUnits ||= new Set()).add(u); hurtUnit(u, MOBS.elite.blow); }
 }
 const behindElite = m => MOBS[m.kind].hw * 0.6;
 const eliteHarm = (m, n, mine) => m.mode === 'stun' ? mine ? n * MOBS.elite.soft : n : m.mode === 'arrive' || m.under ? 0 : mine ? n : n * MOBS.elite.hide;
