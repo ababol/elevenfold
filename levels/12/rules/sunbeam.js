@@ -3,7 +3,7 @@
 //   sweep: it breathes the sun in and drags one ray along the road, away from itself. Run in under it, run out of the red, or roll through the ray.
 //   lens:  its wings gather the sunlight into one spot. The spot follows her, stands still, burns, and then crawls after her more slowly than she runs. Keep running, or roll through it.
 //   heart: it stands on the road, opens its chest and fires the sun along the bridge, at the height of its heart. Jump over it.
-// All times count in boss.beam.t: seconds since it is in its place and begins to load; below 0 it is still flying there. It fires at `load`, stops after `fire`, and rests for `rest`. The picture and the rules read the same numbers and the same functions, so what one sees is what hurts. Each beam hurts everybody at most once; a beam that has hit the player goes out.
+// All times count in boss.beam.t: seconds since it is in its place and begins to load; below 0 it is still flying there. It fires at `load`, stops after `fire`, and rests for `rest`. The picture and the rules read the same numbers and the same functions, so what one sees is what hurts. Each beam hurts everybody at most once. The spot of `lens` goes out when it has hit the player; the two quick rays go on, so one sees what it was.
 const BEAM = {
   sweep: {load: 1.45, fire: 1.15, rest: 0.4, from: 55, to: 480, half: 11},           // from, to: how far in front of its head the ray meets the road, first and last. half: half its thickness
   lens:  {load: 1.6, fire: 2.6, rest: 0.35, lock: 0.5, follow: 250, crawl: 126, half: 23}, // lock: so long before it burns the spot stands still
@@ -25,7 +25,7 @@ function stepBeam(dt, there) {
   if (q.kind === 'lens' && !q.out) { if (q.t < B.load - B.lock) q.spot += clamp(p.x - q.spot, -B.follow * dt, B.follow * dt); else if (firing(b)) { q.v = toward(q.v || 0, Math.sign(p.x - q.spot) * B.crawl, 420 * dt); q.spot += q.v * dt; } b.x += clamp(inland(q.spot - q.dir * 60) - b.x, -95 * dt, 95 * dt) * (q.t > B.load ? 1 : 0); }
   if (was < B.load && q.t >= B.load) { b.mode = 'beam'; b.t = B.fire + B.rest; slam(); sfx.beamFire(); if (!calm) shake = Math.max(shake, 5); }
   if (firing(b)) {
-    each(() => { if (!q.met.has(p.who || 0) && p.dodge <= 0 && beamMeets(b, p, 7, 34) && hurtPlayer(q.kind === 'lens' ? q.spot : b.x)) { q.met.add(p.who || 0); q.out = 0.001; } });
+    each(() => { if (!q.met.has(p.who || 0) && p.dodge <= 0 && beamMeets(b, p, 7, 34) && hurtPlayer(q.kind === 'lens' ? q.spot : b.x)) { q.met.add(p.who || 0); if (q.kind === 'lens') q.out = 0.001; } });
     for (const u of targets()) if (!q.met.has(u) && beamMeets(b, u, 6, 30)) { q.met.add(u); hurtUnit(u); }
   }
   if (q.t >= B.load + B.fire + B.rest || q.out > B.rest) { b.mode = 'idle'; b.t = TUNE.boss.gap[1] + 0.2; b.beam = null; b.way = null; }
