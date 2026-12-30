@@ -191,6 +191,14 @@ A drawing order costs a phone more than the points it covers, so everything here
 - The proof is a real phone: the game's address with `?speed` (`core/speedtest.js`), one screenshot after 3 minutes. `?speed=film` times what plays by itself (title, opening shot, zeppelin), second by second. `?speed=parts` shows what each part of a picture costs, `?speed=why` what holds the pictures back on a phone that has slowed itself down (a finger, the points, our code, too little to do), `?speed=gpu` what each kind of point costs the graphics chip then. The timings of a computer say nothing about it.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
+## The drawing engine: WebGPU
+
+Computers draw with WebGPU, phones and browsers without it with WebGL. three.js and the levels know nothing about it: `core/gpu/gpu.js` gives three.js an object that looks like WebGL 2 and draws with WebGPU, and `core/gpu/glsl.js` translates every shader from GLSL to WGSL while the game starts. A new level needs nothing special. `?engine=webgl` or Pause, Developer, "Draw with WebGL" goes back; the frame rate line names the engine.
+
+- **Shaders take time in Safari's engine**: 0.3 s for each one the browser has never seen, a few ms at later starts, and it finishes one only when it is first drawn with. Two helpers (`Forge` in `gpu.js`) make each one and draw with it once, before the game does.
+- **What has no shader yet is not drawn**, but only in pictures that are drawn again all the time: the main picture, shadows, and render targets marked `target.again = true` (`GPU.road` in `core/view/view.js`). Never mark one that is drawn once and kept.
+- **The very first start** is therefore longer: the title's shaders come first, and if Play is pressed early the loading screen returns until the picture, or the opening shot, is complete (`hold` in `core/main.js`).
+
 ## The icon on a phone's home screen
 
 `core/home/` holds it for every level: `icon-180.png` for iPhone and iPad, the rest for Android and the browser's tab, named in `app.webmanifest`. `icon-mask.png` is the same picture a little smaller, because Android cuts icons into circles and other shapes. Only builds with `--alone`, `--two` or `--site` have it: a private page has no room for more files, and nobody adds one to a home screen. A phone keeps the icon it had when the game was added; to see a new one, remove the game from the home screen and add it again.
@@ -223,6 +231,10 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `tests/same.sh OLD NEW seeds=3 seconds=40 games=1` | two builds play exactly the same: every scene and whole games with the same random numbers |
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
+| `ENGINE=webgpu node tests/first.js build/NN night8,boss1,boss3` | no shader is drawn with first in play: every COLD list is empty |
+| `ENGINE=webgpu node tests/held.js build/01` | pictures that were thrown away really leave the memory: stillHeld stays near 0 |
+| `ENGINE=webgpu node tests/made.js build/01` | what WebGPU has to create for each picture |
+| `tests/fps/chip.js`, `pipes.js`, `stops.js` | pasted into the running game on a Mac: time of a picture without the screen's limit, time of a new shader, what happened in each long picture |
 | `node tests/forgive.js build/12` | the end of level 12 for two: both hear the story, one answers the question, both worlds stay the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
 | `node tests/leave.js build/*` | nobody leaves a level by mistake: walking into the way out, standing there, quick presses and picking up gear are not enough, holding E is |
