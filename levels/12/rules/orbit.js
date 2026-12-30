@@ -3,7 +3,7 @@
 // from behind a shield too. After one full round it shines and hits twice as hard. Leave it there as a guard, or take it back with S. A ring holds two arrows; the next ones fly on.
 // Its second blow breaks it out of the ring: it lands on the road and can be picked up again (Arnaud, 2026-12-30: "after hitting ennemy twice arrow should be out of circle/break").
 for (const k of ['ring', 'shine', 'snap', 'call', 'roar']) sfx[k] = () => {}; // what they sound like: orbit-sounds.js
-const RING = {r: 48, bossR: 64, foot: 292, speed: 430, most: 2, hits: 2, lasts: 45, bossLasts: 6, again: 0.5, reach: 6}; // foot: height of the lowest point, where a straight shot flies. hits: so many blows and the arrow breaks out
+const RING = {r: 48, bossR: 64, foot: 292, speed: 430, most: 2, hits: 2, lasts: 15, bossLasts: 6, again: 0.5, reach: 6}; // foot: height of the lowest point, where a straight shot flies. hits: so many blows and the arrow breaks out. lasts: seconds until it drops out by itself (Arnaud, 2026-12-31: "15s actually is perfect", it was 45); bossLasts: the same in the dragon's rings
 LEVEL.rings = [...LINES.map(x => ({x: x + (Math.abs(x + 118 - CAMP) < 130 ? 62 : 118)})), ...[1480, 2250, 3080, 3400, 4380].map(x => ({x})), ...[5110, 5380, 5650].map(x => ({x, boss: true}))];
 let rings = [];
 const ringR = g => g.boss ? RING.bossR : RING.r, ringY = g => RING.foot - ringR(g), BOWLS = LEVEL.rings.filter(g => g.boss).map(g => g.x);
