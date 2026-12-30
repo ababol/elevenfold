@@ -6,7 +6,7 @@ const TUNE = {
   jump: 384, doubleJump: 345, jumpCut: 150, coyote: 0.09, jumpBuffer: 0.1,
   doubleTap: 0.24, dodgeSpeed: 340, dodgeTime: 0.17, dodgeSafe: 0.22, dodgeCooldown: 0.4,
   catchTime: 0.2, catchMiss: 0.3, catchReach: 30,
-  hearts: 4, arrows: 5, arrowSpeed: 520, diagonalWait: 0.05, assistAngle: 0.3, assistRange: 260, assistTurn: 1.5,
+  hearts: 4, arrows: 5, most: {hearts: 10, arrows: 15}, /* with all gear and all that was bought on the way up (Arnaud, 2026-12-30: "mayeb limit the number of heart to 10 or something") */ arrowSpeed: 520, diagonalWait: 0.05, assistAngle: 0.3, assistRange: 260, assistTurn: 1.5,
   stun: 1.3,
   day: 70, dusk: 8, spawnOver: 28, nightMin: 3, nightMax: 75, // a night ends once its wave is beaten, or after this long
   huntAfter: 2.5, huntEvery: 0.75, huntMost: 22, huntSpeed: 1.9, rush: 330, // rush: how fast attackers cross the land while you can't see them.
