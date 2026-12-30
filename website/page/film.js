@@ -30,7 +30,7 @@ const mix = (a, b, k) => k <= 0 ? a : k >= 1 ? b : {cx: lerp(a.cx, b.cx, k), cy:
 const least = (a, b, w = .5) => (a + b - Math.hypot(a - b, w)) / 2, most = (a, b, w = .5) => (a + b + Math.hypot(a - b, w)) / 2; // the smaller and the larger of two, without a corner
 const near = (g, t, r) => {
   const k = 1 - smooth(.72, 1, r); if (k <= 0) return g; const {night: N, dawn: D, closed: C} = at, E = at['/^The Eye/'] ?? D + 2.2, x = X(p.x);
-  const run = smooth(C + 2, C + 4, t), fight = smooth(N + .4, N + 4, t), beam = smooth(E - 1.7, E + 2, t), high = lerp(Math.max(12.5, Math.min(17, 7.4 / r)) * (1 + .06 * fight + .04 * run), 11.8 / r, beam * (1 - run)), w = high * r;
+  const run = smooth(C + 2, C + 4, t), fight = smooth(N - 7.5, N - 4, t), beam = smooth(E - 1.7, E + 2, t), high = lerp(Math.max(12.5, Math.min(17, 7.4 / r)) * (1 + .06 * fight + .04 * run), 11.8 / r, beam * (1 - run)), w = high * r;
   const calm = 1 - smooth(6.8, 8.8, t), held = most(x - (.2 + .16 * calm) * w, least(x + (.27 + .05 * calm) * w, g.cx)), cx = lerp(held, most(held, lerp(X(edge(1)) + 9.2, gateX - 3.2 + 2.5 * smooth(C - .4, C + 1.5, t), beam), 2), fight);
   return mix(g, {...g, cx, cy: .2 + 1.3 * beam * (1 - run), high, lens: 44, tilt: 4.6}, k);
 };
@@ -38,6 +38,7 @@ const tan = l => Math.tan(l * Math.PI / 360);
 film.shots = (game, t) => {
   const r = aspect(), tall = r < 1.1, {closed: C, road: B, wakes: W} = at; let s = game;
   const hold = 1 - smooth(6.8, 8.8, t); if (hold > 0) s = {...s, cx: lerp(s.cx, r < 1 ? lerp(lerp(-2.3, .3, smooth(4, 6.6, t)), -.9, smooth(.72, 1, r)) : -.9, hold)}; // she runs past the hut and turns back: the picture does not swing with her, where the arrival hands over to the tape and back
+  if (r >= 1) s = {...s, cx: s.cx + 3.6 * (smooth(at.night - 9, at.night - 5, t) - smooth(at.dawn - .5, at.dawn + 2.5, t))}; // by night a little further to the portal: the road before the wall is where they fight
   if (r < 1) s = near(s, t, r);
   s = mix(s, tall ? shot(gateX - .5, 2.4, 13.4, 42, 4) : shot(gateX - 1.1, 2.9, 8.8), tall ? smooth(C - .7, C + .25, t) - smooth(C + 1.9, C + 3.7, t) : smooth(C - 2, C - .25, t) - smooth(C + 2.1, C + 4.2, t)); // upright: only when it bursts. Before, the beam itself has to be in the picture: the game draws it no farther than some 14 units from the Eye
   // she runs to the giant: from farther away, so that the land passes calmly

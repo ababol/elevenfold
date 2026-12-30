@@ -2,6 +2,7 @@
 // Two numbers run it. fill: how much of the light lies over the fight or the film (1 = all gold: now the world behind it may change). open: how far the free morning has come out of that same light.
 import {smooth, lerp, clamp01} from './view/kit.js';
 import {dancePose} from './view/dances.js';
+import {singer} from './sing.js';
 const X = x => x * .05, aspect = () => innerWidth / innerHeight;
 const pose = (x, y, z, tx, ty, tz, fov) => [x, y, z, tx, ty, tz, fov], mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 /** the last picture, in metres from the gate (its x). Seen from the field in front: the stairs he became rise to the lit gate, before them Sella and Anselm on the bank, the sun beside them. Wide windows: the words at the left. Upright: words above and below */
@@ -30,12 +31,12 @@ export function createAfter({film, still, beat = () => null}) {
   let near2 = [];
   /** her soldiers stand there and listen: held in their places after each tick of the rules */ A.hold = () => { const s = shot(), g = gate.x; near2.forEach((u, i) => { const q = s.people[i]; if (q) Object.assign(u, {x: g + q[0] * 20, aside: q[1], face: q[0] > -5 ? -1 : 1, mode: 'stand', t: 0, hurt: 0}); else u.x = g - 620 - i * 24; }); };
   // Sella dances to his song: the moves of the party on the last floor (view/dances.js, from levels/12), eight beats each. As long as the last picture is on, her figure asks the dance for its pose instead of the game
-  const DANCE = ['groove', 'disco', 'clap', 'wave', 'spin', 'twist', 'roof', 'floss', 'kick', 'pogo']; let steps = 0, hers = null, game9 = null;
+  const DANCE = ['groove', 'headspin', 'disco', 'spin', 'headspin', 'floss', 'kick', 'headspin', 'clap', 'twist']; let first = null, steps = 0, hers = null, game9 = null;
   const dance = h => {
-    if (still || !h || h === hers) return; rest9(); hers = h; game9 = h.update;
-    h.update = (dt, s) => { steps += dt * 1.5; const b = beat() ?? steps; return game9.call(h, dt, {...s, aim: null, drawn: 0, pose: dancePose, dance: DANCE[Math.floor(b / 8) % DANCE.length], beat: b, seed: .3, yaw: -.3}); };
+    if (still || !h || h === hers) return; rest9(); hers = h; game9 = h.update; A.sing = singer(h.root);
+    h.update = (dt, s) => { steps += dt * 1.5; const b = beat() ?? steps; game9.call(h, dt, {...s, aim: null, drawn: 0, pose: dancePose, dance: DANCE[(Math.floor(b / 8) - (first ??= Math.floor(b / 8)) + DANCE.length * 99) % DANCE.length], beat: b, seed: .3, yaw: -.3}); A.sing(beat()); h.J.tool.scale.setScalar(.001); };
   };
-  const rest9 = () => { if (!hers) return; hers.update = game9; hers.J.base.rotation.z = 0; hers = null; };
+  const rest9 = () => { if (!hers) return; A.sing.stop?.(); hers.update = game9; hers.J.tool.scale.setScalar(1); hers.J.base.rotation.set(0, 0, 0); hers.J.base.position.set(0, 0, 0); hers.over = 0; first = null; hers = null; };
   A.look = V3 => { dance(V3.hero); const s = shot(); V3.hero.root.position.z = s.sella[1]; A.cage ||= V3.scene.children.find(o => 'friend' in o.userData && o.children.length === 2); const c = A.cage?.children[0]; if (c) c.position.set(s.cage[0], 0, s.cage[1]); for (const n of A.cage?.children[1].children || []) if (n.renderOrder === 5) n.position.x += .6; /* his notes rise beside his face, not over it */ };
   A.tidy = () => { rest9(); A.cage?.children[0].position.set(0, 0, 0); };
   A.leave = () => { from = last; A.leaving = {t: 0, gone: 0}; };

@@ -112,6 +112,6 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 #take.big.again{left:auto;right:max(18px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 56px);bottom:auto;transform:none}#take.big.again #takeit{animation:none;background:#041439b8;color:var(--cream);box-shadow:none;padding:9px 13px;min-height:0}#take.big.again b{font-size:15px}#take.big.again small{display:none}
 @media (max-width:640px) and (max-aspect-ratio:1/1){#take.big.again{right:auto;left:14px;top:max(16px,env(safe-area-inset-top))}#take.big.again #takeit{padding:11px}#take.big.again b{font-size:14px}}
 /* support and privacy (public/support.html, privacy.html): small, at the foot of both last pictures */
-.foot{position:absolute;left:var(--side);bottom:max(16px,env(safe-area-inset-bottom));margin:0;display:flex;gap:18px;font-size:14px;text-shadow:0 1px 3px #041439}.foot a{color:var(--cream);opacity:.85;padding:6px 0;text-underline-offset:3px}.foot a:hover{opacity:1}
+.foot{position:absolute;left:var(--side);bottom:max(16px,env(safe-area-inset-bottom));margin:0;display:flex;gap:18px;font-size:14px;text-shadow:0 1px 3px #041439}.foot a{color:var(--cream);opacity:.85;padding:6px 0;text-decoration:none}.foot a:hover{opacity:1}
 @media (max-width:640px) and (max-aspect-ratio:1/1){.foot{position:static;order:5;margin-top:6px;gap:26px}}
 @media (max-height:520px) and (min-aspect-ratio:1/1){#after .foot{left:auto;right:var(--side)}}
