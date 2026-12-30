@@ -133,19 +133,20 @@ shell(star(.374),.157,.217,.024,milk,'pendant',2)
 # Banks of sea foam
 for side in [-1,1]:
     def puff(x,y,z,w,h,d,m):
-        ball(x*side,y,z,w,h,d,m)
-    puff(1.76,.48,-.10,.715,.61,.90,teal)
+        ball(x*side,y,z,w,h,d,m,n=12 if z<0 or w<.3 else 16,k=8 if z<0 or w<.3 else 10)
+    puff(1.80,.48,-.10,.67,.61,.90,teal)
     puff(1.87,1.12,-.13,.575,.605,.76,mint)
-    puff(1.46,.46,.36,.48,.52,.57,foam)
+    puff(1.53,.46,.405,.45,.52,.565,foam if side<0 else mint)
     puff(1.875,.405,.39,.57,.53,.58,mint)
     if side==1:
         puff(1.91,1.92,-.13,.425,.48,.57,teal)
         puff(1.82,1.31,.28,.61,.635,.55,mint)
     else:
-        puff(1.64,1.13,.345,.57,.60,.55,foam)
-        puff(1.78,1.62,.24,.653,.592,.48,mint)
+        puff(1.65,1.13,.36,.56,.60,.57,mint)
+        puff(1.78,1.62,.21,.642,.592,.52,mint)
     # A piped curl like the end of a breaking wave.
-    x,y=(1.78,1.66) if side<0 else (1.54,.69)
+    x,y=(1.78,1.66) if side<0 else (1.624,.63)
+    puff(x+.08,y-.55,.62 if side<0 else .741,.26,.26,.31,mint)
     curl=path((x+.08,y-.55),(6,x+.72,y-.38,x+.48,y+.45,x-.05,y+.35),
               (6,x-.53,y+.26,x-.35,y-.32,x-.04,y-.17),
               (4,x+.12,y-.10,x+.06,y+.06,x,y+.04))
