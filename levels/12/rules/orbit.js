@@ -52,7 +52,7 @@ LEVEL.fly = (a, dt) => {
 };
 // One tick of an arrow in a ring.
 LEVEL.arrow = (a, dt) => {
-  if (a.mode === 'break') { a.out = 0; breakAway(a, dt); return true; }
+  if (a.mode === 'break' || a.bite !== undefined) return breakAway(a, dt);
   if (a.mode !== 'orbit') return false; a.out = 0; circle(a, dt); return true; // it is on guard there, so it isn't lost and doesn't fly back
 };
 function circle(a, dt) {
@@ -67,16 +67,79 @@ function circle(a, dt) {
 }
 
 // Its last blow: the arrow jams in the ring, the ring cracks open there, and the arrow is thrown out and lands on the road. a.mode 'break' while it does so, a.age = seconds since the blow. The ring keeps the wound a little longer: g.cracks = [{at: where on the ring, turn, t: seconds}].
-const BREAK = {jams: 0.12, takes: 0.5, heals: 0.9};
+const BREAK = {jams: 0.10, takes: 0.55, joins: 0.74, heals: 0.84, arm: 10};
 function breakOut(a) {
-  const g = a.ring; Object.assign(a, {mode: 'break', age: 0, free: true, ground: false}); g.cracks.push({at: a.at, turn: a.turn, t: 0}); if (near(a.x)) sfx.snap();
+  const g = a.ring, r = ringR(g);
+  a.mode = 'break'; a.age = 0; a.free = true; a.ground = false;
+  a.vx = a.vy = 0;
+  // The model pivots at the point. Throw its centre instead, then put the point back.
+  a.bite = a.at + a.turn * Math.PI / 2;
+  a.startX = a.x - BREAK.arm * Math.cos(a.bite);
+  a.startY = a.y - BREAK.arm * Math.sin(a.bite);
+  // Favour town on a tie. Give the shaft room on the right, since it rests pointing right.
+  const side = a.startX - g.x > .15 * r ? 1 : -1;
+  const reach = r + (side > 0 ? 46 : 2 + 17 * Math.max(0, -Math.cos(a.at)));
+  a.drift = side * 24;
+  a.kick = g.x + side * reach - BREAK.arm - a.startX - a.drift * (BREAK.takes - BREAK.jams);
+  // Skim the foot before climbing. Higher up, lift immediately.
+  a.skim = clamp((Math.sin(a.at) - 0.55) * 2.5, 0, 1);
+  const high = clamp((235 - a.startY) / 37, 0, 1);
+  a.lift = 274 - 238 * high;
+  a.descent = Math.max(0, 240 - a.startY);
+  const drop = standAt(g.x + side * (reach + 4)) - 2 - a.startY - a.descent;
+  const fallTime = Math.max(0, (drop - 5) / 300);
+  // Arrive just nose down, leaving the last part of the roll to loose arrows.
+  const end = 0.65 - 9 * fallTime;
+  a.spin = end + Math.round((a.bite + 7.5 - end) / (2 * Math.PI)) * 2 * Math.PI - a.bite;
+  if (g.cracks.length === 2) g.cracks.shift();
+  g.cracks.push({at: a.at, turn: a.turn, t: 0});
+  if (near(a.x)) sfx.snap();
+}
+// Shared with the short wake, which samples the same arc a little earlier.
+function breakX(a, t) {
+  const u = t / (BREAK.takes - BREAK.jams), v = 1 - u;
+  return a.startX + a.drift * t + a.kick * (1 - v ** 5) + a.skim * Math.sign(a.drift) * 55 * u * v * v;
+}
+function breakY(a, t) {
+  const u = t / (BREAK.takes - BREAK.jams), v = 1 - u;
+  // A low exit vaults over the lip of the bowl after the sideways kick.
+  const vault = a.skim * 620 * u ** 3 * v * v;
+  return a.startY + a.descent * u * u - a.lift * t * v * (1 - a.skim * v ** 4) - vault;
 }
 function breakAway(a, dt) {
-  if (a.age < BREAK.jams) return; if (!a.thrown) { a.thrown = true; a.vx = (Math.cos(a.a) > 0 ? 1 : -1) * 90; a.vy = -230; burst(a.x, a.y, ['#fff', '#7ee7ff', '#e1faff'], 14, 150); }
-  a.vy += 700 * dt; a.x += a.vx * dt; a.y = Math.min(standAt(a.x) - 3, a.y + a.vy * dt); a.a += 14 * dt;
-  if (a.age >= BREAK.takes) { a.mode = 'loose'; a.age = 0; }
+  // Keep the shared fall, pickup and recall. Account for the 2 px inset that
+  // core applies on landing, including on the last tick over a sloped road.
+  if (a.mode === 'loose') {
+    const next = a.y + Math.min(300, a.vy + 700 * dt) * dt;
+    if (dt > 0 && next >= standAt(a.x + a.vx * dt) - 2) a.y += 2;
+    return false;
+  }
+  if (a.mode === 'stuck') {
+    const left = Math.max(0, 1 - a.age / .15);
+    a.a = .12 + .29 * left * left * Math.sin(92 * a.age);
+    if (!left) a.bite = undefined;
+    return false;
+  }
+  if (a.mode !== 'break') return false;
+  a.out = 0;
+  const t = Math.min(a.age, BREAK.takes) - BREAK.jams;
+  if (t <= 0) {
+    a.a = a.bite + a.turn * 0.19 * Math.sin(4 * Math.PI * a.age / BREAK.jams) * (1 - a.age / BREAK.jams);
+    return true;
+  }
+  const span = BREAK.takes - BREAK.jams, u = Math.min(1, t / span), v = 1 - u;
+  const roll = 9 * t + (a.spin - 9 * span) * (1 - v * v);
+  // When the point faces back into the opening, clear the lip before turning it up.
+  a.a = a.bite + roll * (a.turn > 0 ? 1 - v ** 5 : 1);
+  a.x = breakX(a, t) + BREAK.arm * Math.cos(a.a);
+  a.y = Math.min(standAt(a.x) - 2, breakY(a, t) + BREAK.arm * Math.sin(a.a));
+  if (a.age >= BREAK.takes) {
+    a.vx = a.drift; a.vy = Math.min(300, a.lift + 2 * a.descent / span);
+    a.drop = 1; // pass through the light stairs on the way to the road
+    a.mode = 'loose'; a.age = 0;
+  }
+  return true;
 }
-
 /* ---------- The Long Comet ---------- */
 // A glass dragon without wings. It flies on a line (b.way) and its body follows the head's track (b.track, newest first). Glass throws every arrow back; only an arrow that circles in a ring, and meets the amber eye while the head crosses that ring, hurts it.
 // boss.x, boss.y: the head. The ring it is about to fly through lights up in amber first (ring.call).
