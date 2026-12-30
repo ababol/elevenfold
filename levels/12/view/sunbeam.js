@@ -1,6 +1,8 @@
 // Heart of the Sun. One sheet of cut colour, ordered back to front.
 // All lengths in metres. Paint.w selects solid colour, bolt or scorched wood.
 import * as T from 'three';
+import {morning} from './areas.js';
+import {ownLamp} from './own-lamps.js';
 import {S,X,Y} from './kit.js';
 const {sin,cos,min,max,PI}=Math;
 const clamp=t=>min(1,max(0,t)), ease=t=>(t=clamp(t),t*t*(3-2*t));
@@ -8,6 +10,8 @@ const wine=[.105,.002,.014], coral=[1.16,.06,.021], amber=[1.97,.65,.028],
       gold=[2.6,1.56,.19], white=[4.4,3.8,1.94];
 
 export function makeSunbeam({scene,camera}){
+  const lamp=ownLamp('#ff872d',15);
+  scene.add(lamp);
   const g=new T.BufferGeometry(),clock={value:new T.Vector3()};
   const pos=new T.BufferAttribute(new Float32Array(1600*3),3).setUsage(T.DynamicDrawUsage);
   const ink=new T.BufferAttribute(new Float32Array(1600*4),4).setUsage(T.DynamicDrawUsage);
@@ -114,19 +118,25 @@ export function makeSunbeam({scene,camera}){
     sun(-4,source);
     const start=ease((t-1.01)/.24),dx=wrist.x-source.x,dy=wrist.y-source.y;
     const len=max(.01,Math.hypot(dx,dy));
+    // On the sky's tangent plane positive x points left.
+    morning.pullX=-dx/len; morning.pullY=dy/len;
+    // Peel the roots off the retreating white. On the short side the
+    // wrist can be only two solar radii away.
+    const radius=.085*camera.position.distanceTo(source)*(1-.17*morning.drain);
+    const peel=min(.49,radius/len)*ease((morning.drain-.18)/.77);
     for(let j=-1;j<=1;j++){
       const end=ease((t-.04-.07*Math.abs(j))/.46);
       if(end<=start)continue;
       for(let layer=0;layer<3;layer++){
         begin();
         for(let i=0;i<=36;i++){
-          const u=i/36, f=start+(end-start)*u, arch=sin(f*PI);
+          const u=i/36, v=start+(end-start)*u, f=peel+(1-peel)*v, arch=sin(v*PI);
           const phase=f*11-t*15+j*2;
           const bend=clamp(len/13)*arch*(j*(1.6+.83*sin(phase*.5))+.54*sin(phase))+.52*j*(1-f);
-          const twist=sin(f*PI*1.6)*arch;
+          const twist=sin(v*PI*1.6)*arch*(1-morning.drain*(1-clamp(len/12)));
           const x=source.x+dx*f-dy/len*bend+d*.96*twist;
           const y=source.y+dy*f+dx/len*bend+.44*arch-.92*twist;
-          const r=(j?.43:.97)*(1-.59*f)*(.86+.32*sin(phase))*ease(u*5)*ease((1-u)*5)*ease(end*2.7);
+          const r=(j?.43:.97)*(1-.59*f)*(.86+.32*sin(phase))*ease(u*5+min(.31,peel)*(1-start)*1.5)*ease((1-u)*5)*ease(end*2.7);
           const w=r*(layer===0?1:layer===1?.81:.37+.23*cos(phase));
           pair(x,y,-4,-dy/len*w,dx/len*w,layer===0?wine:layer===1?amber:white,ease((t-.09)*6)*ease((end-start)*5));
         }
@@ -242,11 +252,15 @@ export function makeSunbeam({scene,camera}){
     }
   }
   return (dt,now,D,sun)=>{
-    mesh.visible=false;
+    mesh.visible=false;lamp.intensity=0;
     const b=boss,q=b.beam;
     if(!D||!D.root.visible||q?.kind!=='heart'||q.t<0||(b.mode!=='beamWarn'&&b.mode!=='beam'))return;
     const B=BEAM.heart,t=q.t,d=q.dir,x=X(b.x+d*B.from),y=B.up*S;
     const shot=t-B.load,stop=B.load+B.fire,rest=q.out||max(0,t-stop);
+    // Light spilling down the lane from the chest drops to bolt height.
+    const flare=morning.flare;
+    lamp.position.set(x+d*7.2,y+1.25-2.1*flare,2.7);
+    lamp.intensity=morning.drain*(31*ease((t-.52)/.67)*(1-ease(rest/.22))+42*flare);
     n=count=0;
     road(x,d,(B.long-B.from)*S,t,shot,rest);
     if(t<B.load-.25)gather(D,sun,t,d);
@@ -261,10 +275,22 @@ export function makeSunbeam({scene,camera}){
     mesh.visible=true;
   };
 }
-// How much of its light the sun has lost to the dragon, 0 to 1. level.js asks once at the start of every picture and keeps it in morning.drain (areas.js). A stand-in: only the clock is right, nothing in the sky reads it yet.
-let lost = 0;
+// Follow rule time through the recoil. Carry only the remaining sunrise
+// across the tick that clears b.beam, including an interrupted charge.
+let returned = 0, from = 0;
 export function sunDrain(dt) {
-  const q = boss.beam?.kind === 'heart' && boss.phase === 2 ? boss.beam : null, B = BEAM.heart;
-  if (q && q.t >= 0 && q.t < B.load + 0.12) return lost = T.MathUtils.smoothstep(q.t, 0.15, B.load - 0.25);
-  return lost = Math.max(0, lost - dt / 1.1);
+  morning.flare = morning.heal = 0;
+  if (dt >= 9 || boss?.phase !== 2) return returned = from = 0;
+  const q = boss.beam, B = BEAM.heart;
+  if (q?.kind === 'heart' && q.t >= 0 && (boss.mode === 'beamWarn' || boss.mode === 'beam')) {
+    const shot = q.t - B.load;
+    returned = q.out || max(0, shot - B.fire);
+    const k = clamp((q.t - returned - .15) / (B.load - .25 - .15));
+    from = .55*k + .45*ease(k);
+    morning.flare = ease(shot/.105)*(1-ease(returned/.18))*(calm ? .5 : 1);
+  } else if (from) returned += dt;
+  const rise = clamp(returned/1.15);
+  if (!from || rise === 1) return from = 0;
+  if (from === 1) morning.heal = rise;
+  return from * (1-ease(rise));
 }
