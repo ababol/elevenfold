@@ -46,7 +46,7 @@ function elite(m, k) {
 }
 export function hear(dt) {
   if (!box || window.hush) { asked = {}; was = null; window.hush = false; return; } const a = asked, now = see(), o = was; asked = {}; was = now; if (!o || state === 'ready' || state === 'paused') { for (const k in loops) loop(k, 0); eyeVoice?.stop(0.2); eyeVoice = null; return; }
-  const day = clock.part === 'day' || clock.part === 'dusk'; loop(OWN.AIR?.day || 'day-loop', state === 'play' && day ? 0.35 : 0); loop(OWN.AIR?.night || 'night-loop', state === 'play' && !day ? 0.4 : 0); OWN.hearFirst?.({now, o, a, at, loop, loops});
+  const day = clock.part === 'day' || clock.part === 'dusk'; const [light, dark] = [OWN.AIR?.day || 'day-loop', OWN.AIR?.night || 'night-loop'], air = state === 'play' ? day ? 0.35 : 0.4 : 0; loop(light, day || light === dark ? air : 0); if (light !== dark) loop(dark, day ? 0 : air); /* one name for both is asked for once: twice would stop and start it in every picture, which buzzes like a motor */ OWN.hearFirst?.({now, o, a, at, loop, loops});
   // Sella
   if (now.aim && !o.aim && p.arrows) draw = at('bow-draw', p.x, 0.5); if (a.shoot) { draw?.stop(); draw = null; at('bow-shot', p.x, 0.9); } if (a.empty) at('no-arrows', p.x, 0.7); if (a.short) at('buy-fail', p.x, 1.1); if (a.bought) at('buy-done', p.x, 1); if (a.jump) at(o.ground ? 'jump' : 'double-jump', p.x, 0.6); if (a.dodge) at('dodge', p.x, 0.8);
   if (now.missed && !o.missed) at('catch-miss', p.x, 0.6); if (a.caught && now.boss.hits === o.boss.hits) { at('arrow-catch'); at('catch-chime', p.x, 0.8); } if (a.hurt && state !== 'dead') at('hurt'); if (now.state === 'dead' && o.state !== 'dead') at('sella-down'); if (now.hp > o.hp && o.state === 'play') at('heal', p.x, 0.8);
