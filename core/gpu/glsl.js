@@ -305,19 +305,20 @@ export function translate(vertex, fragment) {
   // three.js gives every struct of a stage its own place in both texts, so S_ follows the stage and U_ the program
   const blockText = layout.blocks.map((b, k) => b.list.length ? `struct B${k}{${b.list.map(u => `@align(${layout.measure(u.t)[0]}) ${u.name}_:${memberType(u.t)}`)}}\n@group(0)@binding(${k}) var<uniform> u${k}:B${k};` : '').join('\n');
   const pictures = stage => layout.samplers.filter(s => s[stage]).map(s => `@group(1)@binding(${s.index * 2}) var ${s.name}:${TEXTURE[s.shape]}<${SCALAR[s.of]}>;\n@group(1)@binding(${s.index * 2 + 1}) var ${s.name}_s:sampler;`).join('\n');
-  const head = (w, stage) => `diagnostic(off,derivative_uniformity);\noverride FLIP:f32=-1.0;\n${structText(w)}\n${blockText}\n${pictures(stage)}\n`;
+  // FLIP: 1 on the canvas, else -1. Written into the text, because Safari's engine refuses a pipeline that sets a constant the stage does not use
+  const head = (w, stage, flip) => `diagnostic(off,derivative_uniformity);\nconst FLIP:f32=${flip}.0;\n${structText(w)}\n${blockText}\n${pictures(stage)}\n`;
   const given = name => V.vars.some(s => s.name === name), fgiven = name => F.vars.some(s => s.name === name);
-  const vs = kinds => {
+  const vs = (kinds, flip) => {
     const ins = [], set = []; attributes.forEach((a, k) => pieces(a).forEach((p, j) => { const kind = kinds[a.loc + j] || 'f', o = look(p.t), t = kind === 'f' ? p.t : vecOf(kind === 'u' ? 'uint' : 'int', o.n); ins.push(`@location(${a.loc + j}) a${a.loc + j}:${wgsl(t)}`); set.push(`g_${a.name}${p.at}=${kind === 'f' || o.of !== 'float' && t === p.t ? '' : wgsl(p.t)}(a${a.loc + j});`); }));
     if (points || given('gl_VertexID')) ins.push('@builtin(vertex_index) vid:u32'); if (given('gl_InstanceID') || points && given('gl_VertexID')) ins.push('@builtin(instance_index) iid:u32');
     if (given('gl_VertexID')) set.push(`gl_VertexID=i32(${points ? 'iid' : 'vid'});`); if (given('gl_InstanceID')) set.push('gl_InstanceID=i32(iid);');
     const spread = points ? `let c=vec2f(f32((0x32u>>vid)&1u),f32((0x2cu>>vid)&1u));o.pc=vec2f(c.x,1.0-c.y);p=vec4f(p.xy+(c*2.0-1.0)*gl_PointSize/u1.elf_size_*p.w,p.zw);` : '';
-    return `${head(vw, 'vs')}struct O{@builtin(position) pos:vec4f,${points ? '@location(15) pc:vec2f,' : ''}${links.map(field)}}\n${v.text}\n@vertex fn main(${ins})->O{${set.join('')}${v.begin}f_main();var o:O;var p=gl_Position;${spread}o.pos=vec4f(p.x,p.y*FLIP,(p.z+p.w)*0.5,p.w);${links.filter(l => l.from).map(l => `o.v${l.loc}=g_${l.name}${l.at};`).join('')}return o;}`;
+    return `${head(vw, 'vs', flip)}struct O{@builtin(position) pos:vec4f,${points ? '@location(15) pc:vec2f,' : ''}${links.map(field)}}\n${v.text}\n@vertex fn main(${ins})->O{${set.join('')}${v.begin}f_main();var o:O;var p=gl_Position;${spread}o.pos=vec4f(p.x,p.y*FLIP,(p.z+p.w)*0.5,p.w);${links.filter(l => l.from).map(l => `o.v${l.loc}=g_${l.name}${l.at};`).join('')}return o;}`;
   };
-  const out = F.vars.find(s => s.is === 'out'), fs = () => {
+  const out = F.vars.find(s => s.is === 'out'), fs = flip => {
     const ins = links.map(field), set = links.map(l => `g_${l.name}${l.at}=v${l.loc};`); if (points) ins.push('@location(15) pc:vec2f'); if (fgiven('gl_PointCoord')) set.push('gl_PointCoord=pc;');
     if (height) { ins.push('@builtin(position) fc:vec4f'); set.push('gl_FragCoord=vec4f(fc.x,select(fc.y,u1.elf_height_-fc.y,FLIP>0.0),fc.zw);'); } if (fgiven('gl_FrontFacing')) { ins.push('@builtin(front_facing) ff:bool'); set.push('gl_FrontFacing=ff;'); }
-    const depth = fgiven('gl_FragDepth'); return `${head(fw, 'fs')}${f.text}\n${depth ? 'struct R{@location(0) c:vec4f,@builtin(frag_depth) d:f32}\n' : ''}@fragment fn main(${ins})->${depth ? 'R' : '@location(0) vec4f'}{${set.join('')}${f.begin}f_main();return ${depth ? `R(${out ? 'g_' + out.name : 'vec4f()'},gl_FragDepth)` : out ? 'g_' + out.name : 'vec4f()'};}`;
+    const depth = fgiven('gl_FragDepth'); return `${head(fw, 'fs', flip)}${f.text}\n${depth ? 'struct R{@location(0) c:vec4f,@builtin(frag_depth) d:f32}\n' : ''}@fragment fn main(${ins})->${depth ? 'R' : '@location(0) vec4f'}{${set.join('')}${f.begin}f_main();return ${depth ? `R(${out ? 'g_' + out.name : 'vec4f()'},gl_FragDepth)` : out ? 'g_' + out.name : 'vec4f()'};}`;
   };
   // the uniforms as WebGL lists them, one entry for each member
   const uniforms = [], entry = (name, t, u, at) => { const i = look(t); if (i.k === 'struct') for (const m of layout.structs.get(t)) entry(`${name}.${m.name}`, m.t, u, at + layout.structs.get(t).at[m.name]); else if (i.k === 'array' && look(i.of).k === 'struct') { const step = layout.measure(t)[2]; for (let k = 0; k < i.n; k++) entry(`${name}[${k}]`, i.of, u, at + k * step); } else uniforms.push({name, t: i.k === 'array' ? i.of : t, size: i.k === 'array' ? i.n : 1, list: i.k === 'array', block: u.block, at, step: i.k === 'array' ? layout.measure(t)[2] : 0}); };
