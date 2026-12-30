@@ -152,19 +152,19 @@ rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
   pace.list.push(dt); pace.sum += dt; if (pace.sum < (PHONE ? 0.8 : 1.5)) return; /* a warm phone slows down within 3 s */ const L = pace.list.sort((a, b) => a - b), k = L.length >> 3, m = PHONE ? L.slice(k, -k || undefined).reduce((a, b) => a + b, 0) / (L.length - 2 * k) /* a screen shows a picture after 17 or 33 ms: the middle one alone says nothing */ : L[L.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
-  if (PHONE) return followPhone(m, span);
+  if (PHONE) return window.GPU?.forge?.open.size ? undefined : followPhone(m, span); /* while drawing programs are still being made, slow says nothing about the picture */
   if (WEBKIT && (pace.weak = m > SLOW ? pace.weak + 1 : 0) % 4) return; if (m > SLOW) {
     if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } pace.good = 0; if (pace.rest > 0) return;
     if (pace.from === null) { pace.from = quality.level; pace.was = m; }
     if (quality.level < 3) return to(quality.level + 1); if (m > pace.was * 0.85 && pace.from < 3) { to(pace.from); pace.rest = 120; } pace.from = null; // simpler didn't help, so the picture isn't what is slow (a computer that saves power shows 30 a second, whatever we draw): back to the fine one
   } else { pace.from = null; pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) pace.raised = false; if (pace.good >= pace.need && quality.level > 0) { to(quality.level - 1); pace.raised = true; } }
 }
-// Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. It begins with the simplest one, because one hardly sees the difference, and goes to a finer one after a minute of 60 pictures. The first time that is too much, it stays with the simplest: each change while playing can be felt.
+// Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. With WebGPU it begins with the finest one. With WebGL it begins with the simplest one, because one hardly sees the difference, and goes to a finer one after a minute of 60 pictures. The first time that is too much, it stays with the simplest: each change while playing can be felt.
 // The steady 30 is the very last resort, after more than 3 s below 37 pictures with the simplest picture, and is left again after 5 s (10, 20, 40 when that fails): an iPhone with little to do halves its own speed, so 30 pictures kept it slow, and the trial of 60 woke it up (Arnaud's speed test of 27 December 2026).
 function followPhone(m, span) {
   const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
   if (quality.steady) { pace.good += span; if (pace.good >= pace.again) { to(quality.most); pace.raised = true; pace.again = Math.min(40, pace.again * 2); } return; }
-  pace.weak = m > 0.027 ? pace.weak + 1 : 0; if (m > SLOW) { pace.raised = false; if (step < quality.most) { pace.need = Infinity; to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); } else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
+  pace.weak = m > 0.027 ? pace.weak + 1 : 0; if (m > SLOW) { pace.raised = false; if (step < quality.most) { pace.need = window.GPU ? Math.min(480, pace.need * 2) : Infinity; to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); } else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
   pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
