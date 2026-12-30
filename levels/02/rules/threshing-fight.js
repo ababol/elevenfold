@@ -59,7 +59,7 @@ function stepThreshing(dt) {
   for (const a of arrows) if ((a.mode === 'stuck' || a.mode === 'loose') && Math.abs(a.x - S.x) > RIM + 14 && Math.abs(a.x - S.x) < 700) comeBack(a);
   if (changing) each(() => { p.safe = Math.max(p.safe, 0.15); if (p.x !== onDisc(p.x)) { p.x = onDisc(p.x); p.vx = 0; } });
   else if (p.x !== onDisc(p.x)) { p.x = onDisc(p.x); p.vx = 0; }
-  for (const u of units) if (Math.abs(u.x - S.x) < 700) u.x = clamp(u.x, S.x - RIM + 20, S.x + RIM - 20); for (const c of coins) if (Math.abs(c.x - S.x) < 700) c.x = onDisc(c.x);
+  for (const c of coins) if (Math.abs(c.x - S.x) < 700) c.x = onDisc(c.x);
   // Reins: they hold for a while, two bring him down.
   for (const q of b.reins) if (q && !kneels()) q.t -= dt; const held2 = b.reins.filter(q => q).length;
   if (!kneels() && b.reins.some(q => q && q.t <= 0)) { freeReins(); say(b.x, b.y - 130, 'He tore free!', '#ffb0a0'); sfx.wall(); }

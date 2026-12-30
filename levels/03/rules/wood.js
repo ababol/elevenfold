@@ -18,11 +18,7 @@ LEVEL.mob = (m, dt) => {
   }
   if (T.does === 'dive' && m.mode === 'walk' && awake() && mobs.some(o => o !== m && !o.dead && MOBS[o.kind].does === 'dive' && ['warn', 'act', 'rest'].includes(o.mode))) m.t = Math.max(m.t, 0.15); // in the boss fight only one of them dives at a time, the others wait until it is up again (Arnaud, 2026-12-27: "one at a time is ok")
   if (T.does === 'dive' && m.mode === 'act') { // folds its wings, drops on its prey, and climbs back
-    if (m.struck === false && !m.goal) { const o = m.prey && m.prey.x !== undefined ? m.prey : p, wall = wallBefore(m.x); m.goal = m.prey === 'wall' ? {x: wall?.x ?? 0, y: GROUND_Y - 60} : m.prey === 'hall' ? {x: 0, y: GROUND_Y - 60} : {x: o.x, y: o.y - 16}; m.face = Math.sign(m.goal.x - m.x) || m.face; }
-    const over = m.prey?.lift > 9, out = over && wallBefore(m.x)?.x + 30 + T.hw || 0, down = m.t > 0.42 && m.goal, dx = down ? m.goal.x - m.x : out ? out + 20 - m.x : m.face * 90, dy = down ? m.goal.y - m.y : GROUND_Y - T.high - m.y, d = Math.hypot(dx, dy) || 1, v = down ? 360 : 190;
-    m.vx = toward(m.vx, dx / d * v, 1800 * dt); m.vy = toward(m.vy, dy / d * v, 1800 * dt); m.x += m.vx * dt; m.y = Math.min(GROUND_Y - 4, m.y + m.vy * dt); if (down && d < 14) m.t = 0.42; if (m.t > 0.3) { const u = m.prey?.lift > 9 && units.includes(m.prey) ? m.prey : null; if (!u) strike(m, 22, 30); else if (!m.struck && Math.hypot(u.x - m.x, u.y - 16 - m.y) < 26) { m.struck = true; hurtUnit(u); m.t = Math.min(m.t, 0.42); } }
-    const w = over ? null : wallBefore(m.x), line = w ? w.x : 0; if (w && m.x < line + 14 + T.hw) m.x = line + 14 + T.hw;
-    if (m.t <= 0) { if (m.x < out) m.t = 0.02; else { m.mode = 'rest'; m.t = T.rest; m.goal = null; } } return true;
+    return swoop(m, T, dt);
   }
   return false;
 };
