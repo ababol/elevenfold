@@ -60,11 +60,11 @@ return {
     warn(t, s) { return is(t, 1.35, 1.95) ? this.jaws(s).map(z => ({z, r: 1.4})) : []; },
     danger(t, s) { return is(t, 1.95, 2.3) ? this.jaws(s).map((z, n) => ({z, r: 1.4, y0: 0, y1: 3.6, n})) : []; },
     jaws: s => s.body < s.at[0] - .5 ? [s.at[0], s.body] : [s.at[0]]}), // a wall holds its body back: then the jaws of water go on without it and bite behind the wall too
-  // 9 Magnet Ape: his fists pull everything towards him (a bit slower than you run), then clap together. Run away from him.
-  '09': rule({name: 'Magnet', time: 2.9, until: 2.6, reach: [1.5, 10], hit: 1.95,
-    warn(t) { return is(t, .9, 1.95) ? [{z: 1.75, r: 1.45}] : []; },
-    danger(t) { return is(t, 1.95, 2.12) ? [{z: 1.75, r: 1.45, y0: 0, y1: 2.4, n: 0}] : []; },
-    push(t, s, z) { return is(t, .55, 1.85) && abs(z) > .8 && abs(z) < 10 ? -Math.sign(z) * 4.4 * soft((t - .55) / .3) : 0; }}),
+  // 9 Magnet Ape: his fists pull everything towards him for two and a half seconds (slower than you run, 7.5), then clap together. Run away from him, roll through or jump twice. (Arnaud, 2026-12-30: "same this elite should suck more longer": it was 1.3 s at 4.4 m/s)
+  '09': rule({name: 'Magnet', time: 4.1, until: 3.8, reach: [2.2, 10], hit: 3.15, grip: 2.1, // grip: he holds you right before his fists, where everybody sees you
+    warn(t) { return is(t, .9, 3.15) ? [{z: 1.75, r: 1.45}] : []; },
+    danger(t) { return is(t, 3.15, 3.32) ? [{z: 1.75, r: 1.45, y0: 0, y1: 2.4, n: 0}] : []; },
+    push(t, s, z) { return is(t, .55, 3.05) && (z > this.grip || z < -.8) && abs(z) < 10 ? -Math.sign(z) * 5.8 * soft((t - .55) / .3) : 0; }}),
   // 10 Bookend Lion: silk ribbons shoot from his mane and a giant silk book opens under the prey; the silk holds your feet; then the book snaps shut.
   '10': rule({name: 'Silk book', time: 2.8, until: 2.9, lock: [.85], reach: [3, 11], open: 1.1, shut: 2.05,
     warn(t, s) { return is(t, .85, 2.05) ? [{z: s.at[0], r: 1.35}] : []; },
