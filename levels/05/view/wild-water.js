@@ -170,7 +170,7 @@ float seaHeight(vec2 q){
 }`
 // The sea overhead. neck, two shafts and three falls press into it (mouths). breaking: 0 whole, 1 fallen down.
 export function ceiling({falls=[],swell=.052,rough=.005}={}){
- const rt=new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType}),cam=new T.PerspectiveCamera(),M=new T.Matrix4()
+ const rt=Object.assign(new T.WebGLRenderTarget(960,540,{type:T.HalfFloatType}),{again:true}),cam=new T.PerspectiveCamera(),M=new T.Matrix4()
  const mouths=[new T.Vector4(0,0,1.8,.26),...Array.from({length:5},()=>new T.Vector4(0,0,1.39,0))]
  const water={t:val(0),mid:val(0),level:val(14.94),heart:val(new T.Vector2()),weight:val(2.28),swell:val(swell),mouths:val(mouths)}
  const glsl=profile(mouths.length)
