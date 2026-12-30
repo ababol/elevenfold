@@ -19,8 +19,9 @@ thin=[f for n in ('people','models') for f in every if re.fullmatch(r'view/thin-
 later=[f for f in dict.fromkeys(later) if f not in now and f not in thin]
 link=lambda rel,f,more='':f'<link rel="{rel}" href="{f}"{more}>'
 C=' crossorigin'
-PORT,=[f for f in os.listdir(O+'first') if f.startswith('port') and 'depth' not in f] # the picture of the chosen hour (HOUR in opening.js): exactly one
-head='\n'.join([link('modulepreload',f) for f in now+['pack/0.js']]+[link('preload','first/'+PORT,' as="image"'+C),link('preload','first/port-depth.webp',' as="image"'+C),link('preload','tex/detail.webp',' as="fetch"'+C),link('preload','tex/leaf.webp',' as="fetch"'+C)])
+PORT,=[f[:-5] for f in os.listdir(O+'first') if f.startswith('port') and 'depth' not in f and not f.endswith('-s.webp')] # the picture of the chosen hour (HOUR in opening.js): exactly one, and half as large (-s) for phones
+NEW=re.search(r'first/wide\.webp(\?v=\d+)',R('index.html')).group(1);assert any(f"'{NEW}'" in R(f) or f'"{NEW}"' in R(f) for f in ['view/'+f for f in os.listdir(O+'view') if f.startswith('opening')]),'NEW in opening.js and ?v= in index.html differ'
+head='\n'.join([link('modulepreload',f) for f in now+['pack/0.js']]+[*[link('preload','first/'+f+t+'.webp'+NEW,' as="image" media="(pointer:'+m+')"'+C) for f in (PORT,'port-depth') for t,m in (('','fine'),('-s','coarse'))],link('preload','tex/detail.webp',' as="fetch"'+C),link('preload','tex/leaf.webp',' as="fetch"'+C)])
 pictures=[f for f in ('plain/ears.webp','plain/straw.webp','plain/woods.webp') if os.path.exists(O+f)]
 scripts=re.findall(r'[\w/-]+\.js',re.search(r'\[((?:"[^"]+\.js",?)+)\]\.map\(',''.join(R(f) for f in now))[1])
 second='''<script>
