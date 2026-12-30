@@ -1,3 +1,4 @@
+// By Astra 6.3: how the way home in paradise moves, and what shines in it (paradise.js).  s: t seconds, beat (two a second), near 0 to 1: she stands before it, go: seconds since she set off into it (-1: she has not), still: reduced motion
 // The moon wakes up, then smiles with its eye as Sella passes.
 function ease(x, a, b) {
   const u = Math.min(1, Math.max(0, (x-a)/(b-a)));
