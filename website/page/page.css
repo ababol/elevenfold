@@ -70,7 +70,7 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @media (pointer:coarse){#give,#takeit,#sound,.get button{min-height:44px}.keys,.playing #take .keys{display:none}}
 @media (max-width:640px) and (max-aspect-ratio:1/1){
-  #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
+  #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 197px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
   #top{align-items:center;text-align:center;padding-top:max(74px,calc(env(safe-area-inset-top) + 66px))}h1 img{width:min(68vw,300px)}
   .get{gap:9px;margin-top:14px;justify-content:center}#top .get{position:absolute;bottom:22px;left:12px;right:12px;flex-wrap:nowrap}#top .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#top .get small{font-size:11px}
   #words h2{top:max(64px,calc(env(safe-area-inset-top) + 50px));right:var(--side);width:fit-content}
@@ -111,3 +111,7 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 .go{font-size:clamp(20px,1.7vw,28px);margin-top:26px;text-shadow:0 1px 3px #041439cc}#after .go+.get{margin-top:12px}
 #take.big.again{left:auto;right:max(18px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 56px);bottom:auto;transform:none}#take.big.again #takeit{animation:none;background:#041439b8;color:var(--cream);box-shadow:none;padding:9px 13px;min-height:0}#take.big.again b{font-size:15px}#take.big.again small{display:none}
 @media (max-width:640px) and (max-aspect-ratio:1/1){#take.big.again{right:auto;left:14px;top:max(16px,env(safe-area-inset-top))}#take.big.again #takeit{padding:11px}#take.big.again b{font-size:14px}}
+/* support and privacy (public/support.html, privacy.html): small, at the foot of both last pictures */
+.foot{position:absolute;left:var(--side);bottom:max(16px,env(safe-area-inset-bottom));margin:0;display:flex;gap:18px;font-size:14px;text-shadow:0 1px 3px #041439}.foot a{color:var(--cream);opacity:.85;padding:6px 0;text-underline-offset:3px}.foot a:hover{opacity:1}
+@media (max-width:640px) and (max-aspect-ratio:1/1){.foot{position:static;order:5;margin-top:6px;gap:26px}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){#after .foot{left:auto;right:var(--side)}}
