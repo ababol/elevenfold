@@ -190,7 +190,7 @@ function spot() {
 // The world stands still meanwhile. hold: the key is down but not yet for long enough. guide: the eye is on its way, there, or coming back.
 let hold = null, guide = null, tapped = -9; // tapped: when E was let go too early, the sign then shows how it is done
 // Where you get what is missing, and what it costs.
-const wanted = what => { const n = town.walls.length; return {hall: [20, STAGES[town.stage + 1]?.cost], wall: [LINES[n], TUNE.extend[n]], builder: [HUT.x, TUNE.builder], folk: [camp.x, TUNE.invite], bow: [SHOPS[0].x, TROOPS.kip.cost], eye: [orb.x, EYE.cost]}[what] || []; };
+const wanted = what => { const n = town.walls.length; return {hall: [20, STAGES[town.stage + 1]?.cost], wall: [LINES[n], TUNE.extend[n]], builder: [HUT.x, TUNE.builder], folk: [camp.x, TUNE.invite], bow: [SHOPS[0].x, TROOPS.kip.cost], eye: [orb.x, EYE.cost], siege: [stand?.x]}[what] || []; }; // siege: nothing is missing, you see where it stands
 function lead(what) {
   if (what === 'mate') { const far = Math.abs(p.x - mate.x); guide = {what, x: (p.x + mate.x) / 2, far: false, t: 0, go: 0.6, stay: 1.3, wide: far / 2 + 150, least: 1.15}; sfx.pick(); return; } // the way out waits for the musician: both of them in one picture
   const [x, cost] = wanted(what); if (x === undefined) return sfx.empty();
@@ -201,6 +201,7 @@ function stepHold(dt) {
   if ((hold.t += dt) >= TUNE.hold) { const what = hold.what; hold = null; if (pay && pay.coins.length < pay.cost) giveBack(); lead(what); }
 }
 function stepGuide(dt) {
+  if (guide.what === 'siege' && stand) guide.x = stand.x; // for two the world goes on meanwhile, and it may be on its way
   const end = guide.go + guide.stay, last = end - (guide.far ? guide.go : 0) - 0.001; guide.t += dt; if (held.has('KeyE') && !guide.over) guide.t = Math.min(guide.t, last);
   if (guide.t >= end + guide.go) guide = null;
 }
@@ -325,6 +326,7 @@ function openDoors() {
     if (w.hp <= 0) { w.open = false; continue; }
     const comes = (x, go, far) => Math.abs(x - w.x) < 24 || Math.abs(x - w.x) < far && go * (w.x - x) > 0; let who = null;
     const her = heroes().find(q => q.y > GROUND_Y - 70 && comes(q.x, Math.abs(q.vx) > 20 ? q.vx : 0, 90)); if (her) who = her; else who = [...units, ...folk].find(u => !(u.lift > 9) && comes(u.x, u.mode === 'go' ? u.face : 0, 52));
+    if (!who && stand?.road && stand.clip !== 'unpack' && (comes(stand.x, stand.back ? -1 : 1, 120) || Math.abs(stand.x - w.x) < 76)) who = stand; // the catapult passes
     if (who && !w.open) w.way = who.x < w.x ? 1 : -1; w.open = !!who;
   }
 }
