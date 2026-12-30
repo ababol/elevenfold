@@ -54,11 +54,15 @@ export function createLevel(o) {
     const day = town * sun.z * (1 - smooth(.08, .73, clock.light));
     const moon = open * smooth(.18, .98, n.night) * (.18 + .82 * town);
     light.set(day, moon);
-    if (day > 0) {
-      // A low side light on stone, with cool skylight in the cast shadows.
-      n.light.z -= .21 * day;
-      n.light.y -= .065 * day;
+    // A low side light on stone, with cool skylight in the cast shadows. The
+    // whole road has it: shadows may not turn while somebody walks.
+    const side = sun.z * (1 - smooth(.08, .73, clock.light));
+    if (side > 0) {
+      n.light.z -= .21 * side;
+      n.light.y -= .065 * side;
       n.light.normalize();
+    }
+    if (day > 0) {
       n.sun.lerp(colour.set('#ffe0c0'), day);
       n.hemi[0].lerp(colour.set('#ebdfdd'), day);
       n.power *= 1 - .053 * day;
