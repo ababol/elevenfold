@@ -11,7 +11,8 @@ function resetMagnets() {
 }
 const underCrane = (m,g) => !m.dead && !m.elite && !m.hoist && m.mode !== 'flee' &&
   m.y >= craneY(g) + 15 && Math.abs(m.x-g.x) <= MAG.span;
-const readyCrane = g => !g.shut && g.part === 'ready' && g.away < .04;
+// While the hand throws its fingers its cranes wait, their eyes dark: an early arrow must not use one up on a monster.
+const readyCrane = g => !g.shut && g.part === 'ready' && g.away < .04 && !(g.boss && boss.mode === 'throw');
 
 // Catch the load at switch-on, including charging saws. Number the places left to right
 // so the monsters keep their order and do not cross through each other.
