@@ -2,7 +2,11 @@
 // Its door is Astra's too, but core/view/gates.js turns it.
 // The plates come off from the top down as the wall loses life.
 import * as T from 'three';
+import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
+import {S} from './kit.js';
+import {KINDS} from './mat.js';
 import {M, mats} from './models.js';
+const kind = name => KINDS.findIndex(k => k[0] === name), LAMP = kind('window'), ENAMEL = kind('enamel');
 export const BACK = -0.95, SIZE = [1, 1, 0.93, 0.88]; // how far behind the road the gate stands, and its size for each level. The tops in rules/orbit.js follow from it: 3.4, 4.5, 5.6 and 6.7 m x SIZE
 const HINGE = [-0.943, 0, -0.936], PLATES = -2.6, made = [];
 // The triangles of a model that pass the test (joint, x, y, z of the middle), as a new geometry.
@@ -18,6 +22,15 @@ const TOPS = [3.4, 4.5, 5.6, 6.7];
 export function frame(level) {
   const src = M[`wall-${level}`], g = src.solid[0], s = SIZE[level], put = (q, z) => q.scale(s, s, s).translate(0, 0, z);
   return [put(take(g, src.joints, (j, x, y, z) => !/^(door|panel)/.test(j) && (z < -0.75 || y > TOPS[level] - 0.75)), BACK), ...[-4.4, -8.6].map(z => put(take(g, src.joints, j => !/^door/.test(j)), BACK + z * s))];
+}
+// One piece of the long wall behind the town, 80 px wide: the side of this gate that we see, wide, thin and darker, so that whoever stands before it stays easy to see. A plain dark plate behind closes the gaps between two pieces.
+export function long(level) {
+  const src = M[`wall-${level}`], g = take(src.solid[0], src.joints, (j, x, y, z) => !/^door/.test(j) && z > 0.75), wide = 80 * S, high = [2.8, 3.6, 4.2, 4.8][level]; g.computeBoundingBox();
+  const {min, max} = g.boundingBox; g.translate(-(min.x + max.x) / 2, 0, -max.z).scale(wide / (max.x - min.x), high / max.y, 0.5);
+  const c = g.attributes.color, k = g.attributes._kj; for (let i = 0; i < c.count; i++) if (k.getX(i) !== LAMP) c.setXYZ(i, c.getX(i) * 0.55, c.getY(i) * 0.55, c.getZ(i) * 0.68);
+  const top = high * 0.8, plate = new T.BoxGeometry(wide, top, 0.12).translate(0, top / 2, -0.62), n = plate.attributes.position.count, all = q => Float32Array.from({length: n * q.length}, (_, i) => q[i % q.length]);
+  plate.deleteAttribute('uv'); plate.setAttribute('color', new T.BufferAttribute(all([0.022, 0.034, 0.105]), 3)); plate.setAttribute('_kj', new T.BufferAttribute(all([ENAMEL, 0]), 2));
+  return mergeGeometries([g, plate]);
 }
 const parts = level => made[level] ||= (() => {
   const src = M[`wall-${level}`], g = src.solid[0], s = SIZE[level];

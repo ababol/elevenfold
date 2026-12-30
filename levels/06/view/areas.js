@@ -52,6 +52,8 @@ export const SURFACES = {
 export const GATE_VIEW = `float cold=smoothstep(.015,.10,colour.b-colour.r)*smoothstep(.12,.36,(colour.b-colour.g)/(colour.b+.03));
   colour=mix(colour,lum*vec3(1.10,.77,.55)+vec3(.012,.007,.005),cold*day);
   colour*=1.+.16*day;`;
+// Front and back of the picture. front: richer colour, more light, still more light on people. back: how far the first houses, the far ones and the sky sink into the veil, and how much of that the lit windows are spared. veils: its colour by day, at dusk, at night, under the red moon.
+export const LAYERS = {front: [.28, .22, .08, 0], back: [.18, .42, .10, .4], veils: [[.56,.64,.87], [.50,.42,.66], [.20,.25,.52], [.36,.17,.30]]};
 export const NEW_LIGHT = true; // false: the level is drawn as before the new light
 export const FINE = {
   hush: 0.85, catapult: 0.5, // the Eye, the catapult and the gate after sunset
