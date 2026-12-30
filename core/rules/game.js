@@ -967,8 +967,7 @@ function goalText() {
   if (awake()) return words(LEVEL.how) || 'Climb on your arrows and hit its core from above';
   if (eliteNow()) return `Beat ${ELITE.name.replace(/^The /, 'the ')}: it carries ${RARITY[BEST].name.toLowerCase()} gear`;
   if (clock.red || clock.turn != null) return 'A red moon rises: a big wave is coming';
-  if (clock.part === 'dusk') return `Night ${clock.day} is coming`;
-  if (clock.part === 'night') return clock.queue.length || mobs.some(m => m.wave) ? 'Hold the wall' : 'Night is almost over';
+  if (underAttack()) return clock.part === 'dusk' ? `Night ${clock.day} is coming` : clock.queue.length || mobs.some(m => m.wave) ? 'Hold the wall' : 'Night is almost over';
   if (mobs.some(m => m.raid)) return 'Beat the raiders before they reach your walls';
   if (jobs.length && !builders().length) return "Hire a builder at the builder's hut";
   if (farms.length && !folk.some(f => f.job === 'farmer') && idle().length) return 'Hire a farmer at your farm';

@@ -18,7 +18,7 @@ const TIPS = [
   {id: 'hall', say: 'Raise your town. It unlocks stronger walls', at: () => 20, cost: () => STAGES[1].cost, need: () => town.walls.length > 1 && run.coins >= STAGES[1].cost, done: () => town.stage > 0 || !!jobAt('hall')},
   {id: 'portal', say: 'A portal blocks the road. Pay the Eye', at: () => orb.x, stand: () => orb.x + EYE.stand, high: 7.7, side: 1, up: .5, cost: () => EYE.cost, need: () => !!nextRift() && orbSees(nextRift().x) && orbReady() && clock.part === 'day', done: () => rifts.some(r => !r.open)},
   {id: 'way', say: 'Tired of walking? This door takes you home', at: () => way?.x, need: () => wayOpen() && Math.abs(p.x - way.x) < 500, done: () => !!trip},
-  {id: 'boss', say: 'Ready? Pay the Eye to wake the boss', at: () => orb.x, stand: () => orb.x + EYE.stand, high: 7.7, side: 1, up: .5, cost: () => EYE.cost, need: () => !nextRift() && town.walls.length === LINES.length && orbReady() && clock.part === 'day', done: () => awake() || !!gate},
+  {id: 'boss', say: 'Ready? Pay the Eye to wake the boss', at: () => orb.x, stand: () => orb.x + EYE.stand, high: 7.7, side: 1, up: .5, cost: () => EYE.cost, need: () => !nextRift() && town.walls.length === LINES.length && orbReady() && !underAttack(), done: () => awake() || !!gate},
 ];
 // Help that comes when it is needed, before the list above. once: only until the player has done it one time.
 const HELPS_ = [
@@ -42,7 +42,7 @@ function nextTip() {
   for (const t of [...TIPS, ...HELPS_]) if (listed(t) && !tipSeen.has(t.id) && (wants(t) || tip === t) && t.done()) { tipSeen.add(t.id); keepTip(t.id); }
   const open = t => t && !(listed(t) && tipSeen.has(t.id)) && t.at() !== null && t.at() !== undefined;
   if (open(tip) && tip.cost && pay && Math.abs(pay.x - (tip.stand || tip.at)()) < 45) return tip; if (open(tip) && !tip.done() && now - tipAt < 2) return tip;
-  const goal = clock.part === 'day' && !awake() ? t => wants(t) && open(t) : t => false, found = HELPS_.find(t => t.need() && open(t) && !t.done()) || TIPS.find(goal) || null; // one that can't be done yet doesn't hold up the next
+  const goal = awake() ? t => false : t => (clock.part === 'day' || t.id === 'boss') && wants(t) && open(t), /* by night only the boss, once nothing attacks any more */ found = HELPS_.find(t => t.need() && open(t) && !t.done()) || TIPS.find(goal) || null; // one that can't be done yet doesn't hold up the next
   if (found !== tip) { tip = found; tipAt = now; tipFor = 0; } return tip;
 }
 // In the developer menu: see both again.
@@ -51,6 +51,6 @@ JUMPS.push({group: 'Places', id: 'opening', name: 'The opening shot', day: 1, to
 // The goal on the pause screen (core/goal.js): one sentence, what to do now.
 function goalLine() {
   const n = town.walls.filter(w => w.hp > 0).length; if (state === 'ending' || state === 'won') return ''; if (gate && locked()) return goalText(); if (gate) return gate.open ? 'Board the zeppelin' : 'A zeppelin is coming for you'; if (awake()) return 'Beat the guardian of the castle';
-  if (clock.part !== 'day') return 'Hold your wall until morning'; if (n < town.walls.length) return 'Rebuild your wall'; if (nextRift() && nextLine_() === null) return 'Burn the monster portal shut with the Eye';
+  if (underAttack()) return 'Hold your wall until morning'; if (n < town.walls.length) return 'Rebuild your wall'; if (nextRift() && nextLine_() === null) return 'Burn the monster portal shut with the Eye';
   if (n < LINES.length) return 'Build a wall in every garden'; return 'Wake the guardian with the Eye';
 }
