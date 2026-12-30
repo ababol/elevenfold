@@ -77,8 +77,8 @@ export function makeStage({scene, renderer, camera, W, land}) {
     const on = b.mode === 'stab'; bird.root.visible = on; if (on) { const t = TUNE.boss.stabStays - b.t, out = smooth(0, 0.1, t) * (1 - smooth(TUNE.boss.stabStays - 0.3, TUNE.boss.stabStays, t)), x = X(b.aim); bird.way = b.face; const r = bird.root; r.scale.setScalar(0.72); r.rotation.set(0.36, bird.way * 1.02, 0, 'YXZ'); bird.J.neck1.rotation.x = 0.16; bird.J.neck2.rotation.x = -0.18; bird.J.head.rotation.set(0.3 + 0.03 * Math.sin(now * 9), 0, 0); bird.J.jaw.rotation.x = 0.25 + 0.3 * Math.abs(Math.sin(now * 5)); r.position.set(0, 0, 0); r.updateMatrixWorld(true); bird.J.head.localToWorld(V.set(0, -0.106, 3.31)); r.position.set(x - V.x, Y(beakY(b)) - V.y, 0.1 - V.z); V.set(0, 0, -6 * (1 - out)).applyEuler(r.rotation); r.position.add(V); r.updateMatrixWorld(true); }
   } let ids = 0;
   /* ---------- the end: the griffin is pressed into the great book as a picture, and its page is the way out ---------- */
-  S.book = () => {
-    const set = makeBook(T, figure('end-page')); S.bind = bindBook(set, set.left, set.right, set.rod, set.door, shadow, bays, bird, clawArm.root, shafts, back, renderer, SIZE, still_); S.pages = createPages(T, set, {still: still_}); return set;
+  S.book = halo => { // halo: its glow
+    const set = makeBook(T, figure('end-page')); halo.position.set(0, 2.4, 0.6); set.root.add(set.halo = halo); S.bind = bindBook(set, set.left, set.right, set.rod, set.door, shadow, bays, bird, clawArm.root, shafts, back, renderer, SIZE, still_); S.pages = createPages(T, set, {still: still_}); return set;
   }; const still_ = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* ---------- each picture ---------- */
   S.update = dt => {
