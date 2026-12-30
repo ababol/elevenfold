@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>@ID@</string>
+  <key>CFBundleName</key><string>ElevenFold</string>
+  <key>CFBundleDisplayName</key><string>ElevenFold</string>
+  <key>CFBundleExecutable</key><string>ElevenFold</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@BUILD@</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.action-games</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Arnaud Babol</string>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>To play as two with a friend on the same network.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>For playing with a wireless game controller.</string>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
+</dict></plist>
