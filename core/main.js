@@ -20,11 +20,13 @@ let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1
 const save = createSave({arrived, two: () => coop.on && !coop.host, changed: () => menu.refresh()});
 function forget() { if (/^#came-/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
 const above = () => { const t = save.total(); return `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}${(two.on ? two.kits : [run]).map(k => '-' + kitCode(k)).join('')}`; };
-byId('next').addEventListener('click', e => { if (coop.on) { e.preventDefault(); return coop.onward(); } byId('next').href = above(); audio?.suspend(); }); // the page they leave falls silent, should it stay open beside the new one
+byId('next').addEventListener('click', e => { if (coop.on) { e.preventDefault(); return coop.onward(); } byId('next').href = above(); audio?.suspend(); if (PHONE && BESIDE) { e.preventDefault(); goTo(above()); } }); // the page they leave falls silent, should it stay open beside the new one
 // The next floor starts by itself (Arnaud, 2026-12-30: "do we really need this title screen when switching to next floor ? i think we should play it right away no?"): the picture goes white, and the next page comes out of it.
 // The panel is left where no floor follows, where the next one is not beside this page (a private page may open another one only at a click), and for whoever comes back here with the browser's button.
+// Phones: the next floor takes this one's place. Else Safari keeps this page for its Back button, with 300 to 700 MB, and then the floor after the next one no longer fits (iPhone 16 Pro, 30 December 2026).
+const goTo = url => PHONE ? location.replace(url) : location.href = url;
 let going = false; const BESIDE = window.upAtOnce = /^\.\.\//.test(NEXT);
-function ascend() { if (going) return; going = true; byId('panel').hidden = true; document.documentElement.dataset.leaves = ''; setTimeout(() => { if (coop.on) return coop.onward(); audio?.suspend(); location.href = above(); }, 450); }
+function ascend() { if (going) return; going = true; byId('panel').hidden = true; document.documentElement.dataset.leaves = ''; setTimeout(() => { if (coop.on) return coop.onward(); audio?.suspend(); goTo(above()); }, 450); }
 addEventListener('pageshow', e => { if (!e.persisted || !going) return; going = false; delete document.documentElement.dataset.leaves; if (state === 'won') won(true); });
 function won(stays = false) {
   if (coop.on && window.paradise) return void setTimeout(() => coop.finish()); // each on their own screen: the party is for one
@@ -132,7 +134,7 @@ const coop = createCoop({menu,
   resume() { play(); },
   alone() { last = performance.now(); owed = 0; if (!save.on) save.begin(); },
   keep() { save.keep(true); }, save,
-  up(host) { audio?.suspend(); location.href = host ? above() : `${NEXT}#two`; }, // who came to help has no army and no journey of their own here: the friend brings both
+  up(host) { audio?.suspend(); goTo(host ? above() : `${NEXT}#two`); }, // who came to help has no army and no journey of their own here: the friend brings both
   paradise() { window.paradise(); },
 });
 const goal = createGoal(byId('menu')); byId('go').addEventListener('click', play);
@@ -158,7 +160,7 @@ let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
 // On a Mac with Safari's engine (the App Store app) the picture stays at its finest (Arnaud, 30 December 2026: "i dont want the picture simpler to hold 60"). Only a Mac that stays under about 42 pictures a second for 6 s gets a simpler one: a busy moment of another program doesn't count.
-const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, rest: 0, weak: 0, again: 5};
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, slow: 0, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
@@ -175,7 +177,9 @@ function follow(dt) {
 function followPhone(m, span) {
   const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
   if (quality.steady) { pace.good += span; if (pace.good >= pace.again) { to(quality.most); pace.raised = true; pace.again = Math.min(40, pace.again * 2); } return; }
-  pace.weak = m > 0.027 ? pace.weak + 1 : 0; if (m > SLOW) { pace.raised = false; if (step < quality.most) { pace.need = window.GPU ? Math.min(480, pace.need * 2) : Infinity; to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); } else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
+  pace.weak = m > 0.027 ? pace.weak + 1 : 0;
+  if (window.GPU && step < quality.most && (pace.slow = m > SLOW ? pace.slow + 1 : 0) % 4) return; // with WebGPU an iPhone holds the finest picture, so only 3 s in a row are a reason to give it up, as on the Mac: a busy moment right after Play took it away for two minutes
+  if (m > SLOW) { pace.raised = false; if (step < quality.most) { pace.need = window.GPU ? Math.min(480, pace.need * 2) : Infinity; to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); } else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
   pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
