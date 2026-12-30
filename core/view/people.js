@@ -29,9 +29,9 @@ export async function blinkOf(g) {
   const t = json.textures[1], image = json.images[t.source ?? Object.values(t.extensions)[0].source], blob = new Blob([await g.parser.getDependency('bufferView', image.bufferView)], {type: image.mimeType}); let shut = null, asked = false; // unpacked when they blink for the first time
   return {extra, get shut() { if (!asked) { asked = true; createImageBitmap(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}).then(b => { const t = ready(new T.Texture(b)); t.needsUpdate = true; shut = letGo(t); }, () => {}); } return shut; }};
 }
-// Phones: an unpacked face is 1 to 2 MB, and there are over a hundred. Once the graphics chip has it, the page needs it no more. (Should the chip lose it, a phone loads the page anew: mat.js.)
+// Phones: an unpacked face is 1 to 2 MB, and there are over a hundred. Once the graphics chip has it, the page needs it no more. (Should the chip lose it, a phone with WebGPU loads the page anew: mat.js. With WebGL it is sent once more, so there it stays.)
 function letGo(t) {
-  t.onUpdate = () => { const b = t.image; t.onUpdate = null; if (!(b instanceof ImageBitmap)) return; t.source.data = {width: b.width, height: b.height}; b.close(); }; return t;
+  t.onUpdate = () => { const b = t.image; t.onUpdate = null; if (!window.GPU || !(b instanceof ImageBitmap)) return; t.source.data = {width: b.width, height: b.height}; b.close(); }; return t;
 }
 // Cloth, leather and metal become one mesh: fewer things to draw for a big army. How shiny each point is stays with the point.
 export function oneCloth(scene) {
