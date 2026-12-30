@@ -116,7 +116,7 @@ function basalt(f,D){
 }
 export function make(){
   const root=new T.Group(), D={root,flash:{w:0},hurt:{value:0},behind:{value:new T.Vector2(1,0)},
-    heat:{value:V()},breakup:{value:0},heartPoint:{x:0,y:0},lookAhead:{x:0},parts:[],shards:[],old:false,time:0,eye:V()};
+    heat:{value:V()},breakup:{value:0},heartPoint:{x:0,y:0},lookAhead:{x:0},parts:[],shards:[],old:false,time:0,eye:V(),brace:0};
   // Preserve the full wingspan within the depth reserved by behindRoad.
   root.scale.z=.42; root.position.z=-.94;
   D.bends=new Float32Array(N);
@@ -155,6 +155,8 @@ const channels=['star','fall','cat','flat','dart','cold','roar','dead','birth'];
 function blend(D,key,target,k){return D[key]+=k*(target-D[key])}
 export function motion(D,b,dt){
   const m=b.mode,fresh=D.of!==b;
+  // change.js also drives these channels directly, without calling pose().
+  if(D.brace&&(fresh||!isCannon(b)))releaseCannon(D);
   if(fresh){
     D.of=b;D.time=0; D.shot=D.beat=9;D.jaw=D.lid=0;D.thrown=0;
     for(const key of channels)D[key]=0;
@@ -242,11 +244,20 @@ export function motion(D,b,dt){
 }
 // Keep flight running underneath the planted pose, including its filtered
 // spine and wing beat. The pose itself can be sampled at any beam time.
+function isCannon(b){
+  return (b.mode==='beamWarn'||b.mode==='beam')&&b.beam?.kind==='heart'&&b.beam.t>0;
+}
+function releaseCannon(D){
+  D.brace=0;
+  D.wings.sun.value=D.mane.sun.value=D.body.sun.value=D.chest.sun.value=0;
+  for(const arm of D.shoulders)arm.keel.scale.z=arm.vault.scale.z=1;
+}
 function cannon(D,b){
   const beam=b.beam, B=BEAM.heart;
-  const active=beam?.kind==='heart'&&(b.mode==='beamWarn'||b.mode==='beam');
-  const t=active?beam.t:-9, shot=t-B.load;
-  const rest=active&&beam.out||max(0,shot-B.fire);
+  const t=beam.t, shot=t-B.load;
+  // Even a first-tick hit gets the full kick. Fit the breath into the
+  // remaining recovery, arriving at idle on the same tick as the rules.
+  const rest=beam.out?B.rest*clamp((beam.out-.125)/(B.rest-.125)):max(0,shot-B.fire);
   const w=D.brace=ease(t/.31)*(1-ease((rest-.21)/(B.rest-.21)));
   D.draw=ease((t-.12)/.97)*(1-ease(rest/.31));
   D.doors=ease((t-.24)/.76)*(1-.61*ease(rest/.21));
@@ -258,8 +269,7 @@ function cannon(D,b){
   D.wings.sun.value=ease((t-.31)/.36)*(1-.44*ease((t-.78)/.42))*drain;
   D.mane.sun.value=ease((t-.35)/.48)*drain;
   D.body.sun.value=D.chest.sun.value=heat;
-  D.flightYaw=D.yaw;
-  if(!w)return;
+  if(!w)return releaseCannon(D);
   D.yaw=mix(D.yaw,beam.dir*PI/2,w);
   D.fire*=1-.96*D.exhale;
   D.ignite=1-.23*D.exhale;
@@ -304,8 +314,11 @@ export function line(D,b,dt,shake){
   D.mane.root.rotation.set(0,look,0,'YXZ');
   D.mane.root.scale.copy(head.scale);
   D.mane.root.scale.y*=1-.69*star+.2*snap;
-  D.mane.root.scale.z*=1+.34*star+.36*D.kick;
-  D.mane.root.scale.y*=1-.48*D.kick;
+  D.mane.root.scale.z*=1+.34*star;
+  if(D.brace){
+    D.mane.root.scale.z*=1+.36*D.kick;
+    D.mane.root.scale.y*=1-.48*D.kick;
+  }
   // Integrate pitch along the spine. Weight flows back into the direction
   // sampled from the flown line as the performance releases.
   u.copy(head.position);
@@ -340,7 +353,7 @@ export function line(D,b,dt,shake){
     q.setFromEuler(euler.set(a,yaw,0,'YXZ'));
     if(i)u.add(v.set(0,0,-gap*(1+.11*snap*(1-ease((s-2)/2)))).applyQuaternion(q));
     o.position.copy(u);o.quaternion.copy(q);
-    const bulk=(1+.21*star*ease(s/2)*(1-ease((s-4)/2))+.033*wave*(1-D.brace))*ease((D.live*12-s)*.6);
+    const bulk=(1+.21*star*ease(s/2)*(1-ease((s-4)/2))+.033*(D.brace?wave*(1-D.brace):wave))*ease((D.live*12-s)*.6);
     if(D.brace){
       // A high reversed curve in the neck, then a short saddle and a
       // second rise over the haunches. Match the first joint to the skull.
@@ -362,8 +375,11 @@ export function face(D,b,dt){
   const open=.11+.06*sin(t*3)+.21*star+.46*snap+.52*roar-.19*dart-.22*flat-.10*D.cat+.035*cold+.22*dead+.12*D.impact+.065*(b.jaw>0);
   J.jaw.rotation.x=blend(D,'jaw',open+.13*abs(D.lead)*cos(D.yaw),1-exp(-dt*20));
   const blink=b.shut>0&&b.mode!=='change'||b.flash>.18||t%3.1<.09?1:.1*fall+.31*cold;
-  const lid=mix(blend(D,'lid',blink,1-exp(-dt*18)),.19+.72*D.exhale,D.brace);
-  J.jaw.rotation.x=mix(J.jaw.rotation.x,.16-.14*D.draw+.39*D.exhale,D.brace);
+  let lid=blend(D,'lid',blink,1-exp(-dt*18));
+  if(D.brace){
+    lid=mix(lid,.19+.72*D.exhale,D.brace);
+    J.jaw.rotation.x=mix(J.jaw.rotation.x,.16-.14*D.draw+.39*D.exhale,D.brace);
+  }
   J.lidL.rotation.z=-lid*1.52;J.lidR.rotation.z=lid*1.52;
   J.eyeL.scale.y=J.eyeR.scale.y=1-.97*lid;
   for(let i=0;i<D.curls.length;i++){
@@ -419,8 +435,11 @@ export function wings(D,b){
       ray.rotation.x=.075*loose*sin(phase-.4-i*.19)+(.18*i-.27)*fold+.05*star-.18*chill;
       ray.scale.set(1-.85*fold,1-.64*fold,1-.29*chill-.22*cat);
       web.scale.setScalar(.24+.76*ease(D.ignite*1.4-i*.13));
-      web.rotation.x=(.036*sin(6*t-i)-.36*chill)*(1-w);
-      ray.rotation.x*=1-w;
+      web.rotation.x=.036*sin(6*t-i)-.36*chill;
+      if(w){
+        web.rotation.x*=1-w;
+        ray.rotation.x*=1-w;
+      }
     }
     mount(D,chest,2.4,.86*a,-.18-.27*star);
     chest.translateZ(cold*.68);
@@ -437,8 +456,8 @@ export function wings(D,b){
     vault.rotation.x=-gape;keel.rotation.x=gape-.48*cold;
     heart.scale.setScalar(1+.1*sin(t*6)+cold*(.64+.11*sin(t*12))+.17*star-.14*snap);
     if(a*D.turn>0)heart.scale.multiplyScalar(1-.99*cold);
-    keel.scale.z=vault.scale.z=1+.56*w*D.doors;
     if(w){
+      keel.scale.z=vault.scale.z=1+.56*w*D.doors;
       chest.position.lerp(v.set(X(b.x+BEAM.heart.from*b.beam.dir),BEAM.heart.up*S,side>0?-D.root.position.z/D.root.scale.z-.42:-1.86),w);
       vault.rotation.x=mix(vault.rotation.x,-.05-.47*D.doors,w);
       keel.rotation.x=mix(keel.rotation.x,.05+.39*D.doors,w);
@@ -509,7 +528,8 @@ export function lash(D,dt){
     }
     o.scale.setScalar(max(.001,ease((live-.54-.076*i)*6)));
   }
-  D.tail.J.whip.rotation.x=mix(.21*wag*sin(t*5)-.39*star,.09,D.brace);
+  D.tail.J.whip.rotation.x=.21*wag*sin(t*5)-.39*star;
+  if(D.brace)D.tail.J.whip.rotation.x=mix(D.tail.J.whip.rotation.x,.09,D.brace);
   D.tail.J.torch.scale.setScalar(.15+.85*ease((D.ignite-.39)*1.65));
 }
 // Position in the straightened glass skin, measured from its neck.
@@ -568,10 +588,12 @@ function burst(D,b){
 }
 export function pose(D,b,now,dt,shake=0){
   dt=clamp(dt,0,.1);
-  motion(D,b,dt);cannon(D,b);
+  motion(D,b,dt);
+  const flightYaw=D.yaw;
+  if(isCannon(b))cannon(D,b);
   line(D,b,dt,shake);
   face(D,b,dt);wings(D,b);paws(D,dt);lash(D,dt);burst(D,b);
-  D.yaw=D.flightYaw;
+  if(D.brace)D.yaw=flightYaw;
   for(let i=0;i<D.parts.length;i++){
     const f=D.parts[i];
     if(i<names.length)f.root.visible=!D.old&&D.live>0;
