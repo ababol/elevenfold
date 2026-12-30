@@ -23,9 +23,11 @@ fps.read = () => { // now, lowest: pictures a second over half a second. longest
 };
 fps.draw = r => {
   const [, big, text, c] = fps.box.children, n = v => v === null ? '…' : Math.round(v), tint = v => v === null || v >= 50 ? '#8df0a8' : v >= 28 ? '#ffd766' : '#ff8a70'; // Arnaud, 26 December 2026: "target 60fps mini 30"
-  big.textContent = `${n(r.now)} fps`; big.style.color = tint(r.now); text.textContent = `low ${n(r.lowest)}${window.cap && window.work ? `, work ${Math.round(window.work)} ms` : ''}${r.level === undefined ? '' : `, ${r.steady ? 'steady 30' : ['finest', 'fine', 'simple', 'simplest'][r.level]}`}`;
+  big.textContent = `${n(r.now)} fps`; big.style.color = tint(r.now); text.textContent = `${window.GPU ? 'WebGPU' : 'WebGL'}, low ${n(r.lowest)}${window.cap && window.work ? `, work ${Math.round(window.work)} ms` : ''}${r.level === undefined ? '' : `, ${r.steady ? 'steady 30' : ['finest', 'fine', 'simple', 'simplest'][r.level]}`}`;
   const g = c.getContext('2d'); g.clearRect(0, 0, 120, 36); fps.list.slice(-60).forEach(([, d], i) => { const h = Math.min(36, d * 0.54); g.fillStyle = tint(1000 / d); g.fillRect(i * 2, 36 - h, 1.5, h); });
 };
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { fps.last = 0; }); // time in another tab is no drop
-if (typeof HELPS !== 'undefined') HELPS.unshift({id: 'fps', name: 'Frame rate', act: () => fps.show(!fps.on)});
+// The other drawing engine, to compare: the page starts again with it, and remembers it for the next visit (core/view/view.js reads it)
+const otherEngine = () => { try { localStorage.setItem('elevenfold-engine', window.GPU ? 'webgl' : 'webgpu'); } catch {} location.reload(); };
+if (typeof HELPS !== 'undefined') HELPS.unshift({id: 'fps', name: 'Frame rate', act: () => fps.show(!fps.on)}, {id: 'engine', get name() { return `Draw with ${window.GPU ? 'WebGL' : 'WebGPU'}`; }, act: otherEngine});
 if (typeof document !== 'undefined' && document.body) { let was = null; try { was = localStorage.getItem('elevenfold-fps'); } catch {} if (was ? was === '1' : BY_DEFAULT) fps.show(true); }

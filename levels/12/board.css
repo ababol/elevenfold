@@ -6,7 +6,8 @@
 #board input{width:100%;min-height:48px;padding:0 14px;border:2px solid #b9a4e8;border-radius:8px;background:#1b0d36;color:#fff3df;font:700 21px Garden,system-ui,sans-serif}
 #board input:focus{outline:3px solid #ffd76a;outline-offset:1px}
 #board button{min-height:48px;padding:0 20px;border-radius:8px;font:700 19px Garden,system-ui,sans-serif}
-#bsave,#bjoin{background:#ffd76a;color:#2b1650}
+#bsave,#bjoin,#bgo{background:#ffd76a;color:#2b1650}
+#bgo{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:8px;font:700 19px Garden,system-ui,sans-serif;text-decoration:none}#bgo[hidden],#bjoin[hidden]{display:none}
 #bskip,#bstay{color:#ffd3e2}
 #board #bver{position:absolute;right:28px;top:26px;margin:0;font-size:15px}#board #bver[hidden]{display:none}#bver select{min-height:40px;margin-left:6px;padding:0 6px;border:2px solid #b9a4e8;border-radius:8px;background:#1b0d36;color:#fff3df;font:700 16px Garden,system-ui,sans-serif}
 #board .ask{display:none}#board .ask button{margin-top:14px}#board small{display:block;margin-top:12px;font-size:14px;color:#cdbbf0}

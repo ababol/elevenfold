@@ -15,8 +15,8 @@ function firstAfter(start,test) {
   }
   return Math.round(hi*1e9)/1e9;
 }
-const drawIn=firstAfter(0,t=>rule.push(t,null,rule.near)<0);
-const full=firstAfter(drawIn,t=>rule.push(t,null,rule.near)>=0);
+const drawIn=firstAfter(0,t=>rule.push(t,null,rule.mouth)<0);
+const full=firstAfter(drawIn,t=>rule.push(t,null,rule.mouth)>=0);
 const blow=firstAfter(full,t=>rule.push(t,null,rule.near)>0);
 const fire=firstAfter(blow,t=>rule.danger(t).length>0);
 const cool=firstAfter(fire,t=>!rule.danger(t).length);
@@ -408,7 +408,7 @@ function effect(T,kit){
   const leaves=batch([0,0,-1,.16,0,.19,0,.4,-.23,0,.32,.49,0,0,1.22,
     0,-.43,.16,0,-.21,-.51,0,-.16,-.32],
     [0,1,2,2,1,3,3,1,4,4,1,5,5,1,7,7,1,6,6,1,0],
-    [1,1,.62,1,1,.22,.52,.24],22);
+    [1,1,.62,1,1,.22,.52,.24],64);
   const cinders=batch([0,0,-1,0,.42,.33,0,0,1,0,-.42,.33],
     [0,1,2,2,3,0],[.5,1,1,.72],36);
   const at=[0,0,0],turn=[0,0,0],size=[1,1,1],args={size,turn,color:'#ffffff'};
@@ -425,13 +425,21 @@ function effect(T,kit){
   const sky=new T.Color('#96d4d7'),mist=new T.Color('#fff5cc'),ash=new T.Color('#72859d');
   const inlet=[0,2.52,-.72];
   // Two streams along the stones, one lifted over the ears into the fan.
+  // The long breath is a row of gulps, each as quick as a short breath, begun
+  // before the one before has ended. At most three at a time (see the sizes above).
+  const GULPS=4,gulp=.75,later=(full-drawIn-gulp)/(GULPS-1);
   function inhale(t,s,now,my,mz){
-    const u=(t-drawIn)/(full-drawIn);
+    for(let g=0;g<GULPS;g++){
+      const u=(t-drawIn-g*later)/gulp;
+      if(u>0 && u<1)gulpOf(u,g*31,t,s,now,my,mz);
+    }
+  }
+  function gulpOf(u,seed,t,s,now,my,mz){
     const target=now.point('bag',inlet);
     for(let k=0;k<3;k++){
       const high=k===2,aim=high?target[2]:mz;
       for(let j=0;j<=32;j++){
-        const f=j/32,z=mix(end+.9-k*.33,aim,f);
+        const f=j/32,z=mix(edge-.4-k*1.3,aim,f);
         const h=high?ramp(f,.18,.81)*target[1]+.864*sin(PI*ramp(f,.49,1)):my*ramp(f,.48,1);
         const y=s.ground(z)+.112+.178*k+h+.076*sin(f*13-u*12+k);
         const w=.079*sin(PI*f)*sin(PI*u)*(.58+.42*cos(14*(f-u)+k));
@@ -439,25 +447,25 @@ function effect(T,kit){
       }
     }
     for(let j=0;j<11;j++){
-      const f=clamp((u-rand(j,8)*.39)*1.78);
+      const f=clamp((u-rand(j+seed,8)*.39)*1.78);
       const z=mix(edge,rule.near,f);
-      const y=s.ground(z)+.048+sin(PI*f)*(.084+.145*rand(j,6));
+      const y=s.ground(z)+.048+sin(PI*f)*(.084+.145*rand(j+seed,6));
       const breadth=.077*sin(PI*f);
       emit(cinders,-.23,y,z,breadth*3.16,breadth,.087*sin(7*f+j),0,'#e3cda1');
     }
     for(let j=0;j<21;j++){
-      const onset=.41*rand(j,1);
-      const p=clamp((u-onset)/(.99-onset-.14*rand(j,2)));
+      const onset=.41*rand(j+seed,1);
+      const p=clamp((u-onset)/(.99-onset-.14*rand(j+seed,2)));
       const a=sin(PI*p);
       const high=j%3!==0;
       const f=p*(.73+.27*p);
-      const z=mix(end+rand(j,4)*2,high?target[2]:mz,f);
+      const z=mix(mix(end,edge,rand(j+seed,4)),high?target[2]:mz,f);
       const lift=high ? target[1]*ramp(f,.27,.823)+1.08*sin(PI*ramp(f,.48,1)) :
         my*ramp(f,.52,1);
-      const y=s.ground(z)+.14+lift+a*(.52*rand(j,3)+.21*cos(p*11+j));
-      const len=(.117+rand(j,6)*.103)*min(1,a*3);
+      const y=s.ground(z)+.14+lift+a*(.52*rand(j+seed,3)+.21*cos(p*11+j));
+      const len=(.117+rand(j+seed,6)*.103)*min(1,a*3);
       if(rule.push(t,s,z)<0 || p>.5)
-        emit(leaves,-.49+rand(j,5)*.8,y,z,len,len,p*9+j,.83*sin(j+p*8),
+        emit(leaves,-.49+rand(j+seed,5)*.8,y,z,len,len,p*9+j,.83*sin(j+p*8),
              j%3===0?'#62c3bd':j%3===1?'#e7a14d':'#fff0ae');
     }
   }

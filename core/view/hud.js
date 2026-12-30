@@ -49,8 +49,10 @@ function badge(x, y, what, cross, size = 1) {
 const above = (x, up = 12) => { const [high, z] = views.top(x), q = at(x, 312 - high * 20 - up, z) || at(x, 254, 0); return q && [clamp(q[0], 24, W - 24), clamp(q[1], 60, HIGH - 40)]; };
 const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(useKey(), x, y + 4, 11, 'center', '#14363a', false); };
 // Never more than one icon at a place (Arnaud, 2026-12-23: "too complex, too much symbol"). The main house with its arrow has no cross. E below it: press to see where to go.
-// Wherever E stands, the coins stand too (Arnaud, 2026-12-28): what the missing thing costs, beside its icon.
-function missing(s) { const q = above(s.x, 36); if (!q) return; const cost = wanted(s.lock)[1], side = cost ? 13 : 0; badge(q[0] - side, q[1], s.lock, s.lock !== 'hall', 1.3); if (cost) { coin(q[0] + 13, q[1], 6); text(String(cost), q[0] + 23, q[1] + 5, 14); } if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
+// Wherever E stands, the coins stand too (Arnaud, 2026-12-28): what the missing thing costs, beside its icon. Not for a missing villager (Arnaud, 2026-12-30: "no need to mention cost here no? Just the pop, cost is a bit confufsing"): the camp shows it.
+// The catapult is not missing: no cross, and a small arrow to the side where it stands.
+function missing(s) { const q = above(s.x, 36); if (!q) return; const [to, price] = wanted(s.lock), cost = s.lock === 'folk' ? 0 : price, side = cost ? 13 : 0; badge(q[0] - side, q[1], s.lock, !/hall|siege/.test(s.lock), 1.3); if (s.lock === 'siege' && to !== undefined) pointer(q[0], q[1], Math.sign(to - s.x) || 1); if (cost) { coin(q[0] + 13, q[1], 6); text(String(cost), q[0] + 23, q[1] + 5, 14); } if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
+function pointer(x, y, way) { const a = x + way * (21 + Math.sin(now * 5) * 1.5); g.beginPath(); g.moveTo(a + way * 7, y); g.lineTo(a, y - 5.5); g.lineTo(a, y + 5.5); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = UI.dark; g.stroke(); g.fillStyle = '#ffd24a'; g.fill(); }
 // "Hold E": the ring round the key fills while you hold. Until then it shows by itself, again and again, how it is done.
 function holdKey(x, y, word, on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, after = '') {
   const beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); if (after) text(after, x + dx + 15, y + 4, 11); } x += dx;
@@ -76,13 +78,146 @@ function guided() {
     const r = Math.max(30, (q[1] - up[1]) * 1.15), glow = g.createRadialGradient(...q, r * 0.8, ...q, r * 2.6); glow.addColorStop(0, 'rgba(8,14,30,0)'); glow.addColorStop(1, `rgba(8,14,30,${0.55 * on})`); g.fillStyle = glow; g.fillRect(0, 0, W, HIGH);
     g.globalAlpha = clamp((t - go * 0.6) * 4, 0, 1) * on; const y = Math.max(44, up[1] - 14 + Math.sin(now * 5) * 3); badge(q[0], y, 'mate', false, 1.6); text('Free the musician first', clamp(q[0], 90, W - 90), y - 26, 13, 'center'); g.globalAlpha = 1; return;
   }
-  if (guide.cost && t > go * 0.8 && t < end) { const q = above(guide.x, 30); if (q) { const y = q[1] + Math.sin(now * 5) * 3; g.globalAlpha = clamp((t - go * 0.8) * 4, 0, 1); badge(q[0], y - 12, guide.what, false, 2); const s = String(guide.cost); coin(q[0] - 8, y + 24, 6); text(s, q[0] + 3, y + 29, 14, 'left'); g.globalAlpha = 1; } }
+  if ((guide.cost || guide.what === 'siege') && t > go * 0.8 && t < end) { const q = above(guide.x, 30); if (q) { const y = q[1] + Math.sin(now * 5) * 3; g.globalAlpha = clamp((t - go * 0.8) * 4, 0, 1); badge(q[0], y - 12, guide.what, false, 2); if (guide.cost) { coin(q[0] - 8, y + 24, 6); text(String(guide.cost), q[0] + 3, y + 29, 14, 'left'); } g.globalAlpha = 1; } }
   if (veil > 0) { g.fillStyle = `rgba(10,22,32,${clamp(veil, 0, 1)})`; g.fillRect(0, 0, W, HIGH); }
 }
 // Light over the picture while you step through a travel portal.
 function travel() { const v = tripVeil(); if (v > 0) { g.fillStyle = `rgba(255,246,218,${v})`; g.fillRect(0, 0, W, HIGH); } }
 // A heart above the priest while you are hurt; close to them the price takes its place.
 function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (!q) return; g.globalAlpha = veilAt(PRIEST.x, 300, 400); badge(...q, 'heart', false, 1.2 * sizeAt(PRIEST.x, 260, -1.2, 0.55)); g.globalAlpha = 1; }
+// Above every house where a farmer or a builder sleeps: "zzzzz", or hearts and a baby if a child comes in the morning (Arnaud, 2026-12-30). Who sleeps where: beds() in rules/folk.js.
+const signs = new Map(); let signsAt = 0, signsOf = null; // house -> {love, t: seconds since the sign began, a: how much of it is there, 0 to 1}
+function houseSigns() {
+  const dt = clamp(now - signsAt, 0, 0.1); signsAt = now; if (signsOf !== run) { signsOf = run; signs.clear(); } if (clock.part === 'day' && !signs.size) return;
+  const list = new Map(beds().map(b => [b.x, b.love])); for (const [x, love] of list) if (!signs.has(x)) signs.set(x, {love, t: 0, a: 0});
+  for (const [x, s] of signs) {
+    const on = list.get(x) === s.love; s.t += dt; s.a = clamp(s.a + (on ? dt : -dt) / 0.6, 0, 1); if (!on && !s.a) { signs.delete(x); continue; }
+    const [high, deep] = views.top(x), z = deep || -5.6, y = 312 - high * 20, q = s.a > 0 && at(x, y, z), veil = q && veilAt(x, 420, 560); if (!veil) continue;
+    const size = sizeAt(x, y, z, 0.5); g.save(); g.translate(q[0], Math.max(q[1], 84)); g.scale(size, size); g.globalAlpha = veil; (s.love ? babySign : sleepSign)(g, s.t, s.a, (Math.abs(x) * 0.618) % 1); g.restore();
+  }
+}
+/* ---------- the two signs above the houses, drawn and moved by Astra 6.3: (0, 0) is just above the roof, t = seconds, a = how much of it is there, seed = another beat for each house ---------- */
+// sleepSign sends a curling trail of sleepy z's up from the roof.
+// babySign rocks a laughing baby between two pairs of beating hearts.
+const signInk = 'rgba(12,24,34,.85)', signCream = '#f6efdb', signGold = '#f3d58a', signDark = '#422436'
+const signZ = new Path2D('M-4-1 Q-4.8-4.2-3-4 L3-4 Q5-4 3.7-2 L-1 2 L2 2 Q3 2 3.6.7 Q4.7.3 4 3 Q4 4 3 4 H-3 Q-5 4-3.6 2 L1-2 H-2 Q-4 .2-4-1Z')
+const signHeart = new Path2D('M0 4.7 C-1 4-5 .9-5-1.6 C-5-4.8-1.6-5.3 0-3 C1.6-5.3 5-4.8 5-1.6 C5 .9 1 4 0 4.7Z')
+const signShine = new Path2D('M-4-1.4 Q-4-3.4-2.2-3.5 Q-1.3-3.1-2.4-2.5 Q-3-2.1-3.2-1.3 Q-3.7-.5-4-1.4Z')
+const signCurl = new Path2D('M-6-10 C-3-10-4-16 2-15 C8-14 6-5 1-5 C-4-5-4-11 0-11 Q2-11 2-9 Q0-10 0-9 C0-6 5-9 2-12 C-1-14-1-7-6-10Z')
+const signGlint = new Path2D('M-2-12 Q1-16 4-12 Q1-14-2-12Z')
+const signRed = new Path2D('M-3.5 1 C-1 3 2 2 4.7-1 Q4 1.4 0 4.55 Q-2 3-3.5 1Z')
+const signLip = new Path2D('M-3.4 0 Q0 1.1 3.4 0 C3 5.8-3 5.8-3.4 0Z')
+const signTongue = new Path2D('M-2.1 3 Q0 1.4 2.1 3 Q0 5-2.1 3')
+const signLid = new Path2D('M-1.8 .5 Q0-2 1.8 .5 Q0-.4-1.8 .5Z')
+
+function signEase(x) {
+  x = Math.max(0, Math.min(1, x))
+  return x*x*(3-2*x)
+}
+function signPaint(g, path, color, width = 0, edge = signInk) {
+  if (width) {
+    g.strokeStyle = edge
+    g.lineWidth = width
+    g.stroke(path)
+  }
+  g.fillStyle = color
+  g.fill(path)
+}
+function signOval(g, x, y, w, h, color, edge) {
+  const p = new Path2D()
+  p.ellipse(x, y, w, h, 0, 0, 7)
+  signPaint(g, p, color, edge)
+}
+
+function sleepSign(g, t, a, seed) {
+  const phase = seed*19, breath = (1.32 + .16*seed)*t + phase
+  const clock = t*(.74 + .1*seed) + 7*seed + .1*Math.sin(breath)
+  const lean = seed < .5 ? 1 : -1, spread = .55+.45*signEase(a)
+  for (let i = Math.floor(clock); i > clock-5.6; i--) {
+    const u = (clock-i)/5.6, drift = Math.sin(i*37.4+phase)
+    const wave = 6.7*u + .12*Math.sin(breath) + .075*drift
+    const reveal = signEase((a-.32*u)/.63)
+    const s = (.39 + .91*u + .03*drift)*spread
+    const x = (6+6*u)*Math.sin(wave) + 2*u*Math.sin(phase)
+    const y = 41.5*u*(.74+.26*u) - 1.1*Math.sin(13.4*u)
+    g.save()
+    g.globalAlpha *= .89*reveal*signEase(u/.105)*signEase((1-u)/.19)
+    g.translate(lean*x*spread, -3 - y*spread)
+    g.rotate(lean*.24*Math.cos(wave) + .11*drift - .075)
+    g.scale(s,.86*s)
+    g.lineJoin = 'round'
+    signPaint(g, signZ, signCream, 2/s)
+    g.restore()
+  }
+}
+
+function signBeat(x) { return Math.exp(-x*x) }
+function signPop(g, a, x, y, size, angle) {
+  const p = signEase(a)
+  const bounce = Math.sin(Math.PI*p), s = size*(.36 + .64*p + .325*bounce)
+  g.globalAlpha *= signEase(1.6*p)
+  g.translate(x, y + 3*(1-p) - 1.9*bounce)
+  g.rotate(angle)
+  g.scale(s,s)
+}
+function signLove(g) {
+  signPaint(g, signHeart, '#ff5d5d', 2)
+  signPaint(g, signRed, '#e63750')
+  signPaint(g, signShine, '#ffd0c4')
+}
+function babySign(g, t, a, seed) {
+  const time = t*(.94+.12*seed) + 23*seed, rock = Math.sin(2.4*time)
+  const laugh = signBeat(Math.sin(.57*time)*4)
+  const giggle = laugh*(.5+.5*Math.cos(time*21))
+  const blink = signBeat(16*Math.sin(.94*time+.7*Math.sin(.43*time)))
+  const open = (1-blink)*(1-laugh)
+  g.save()
+  g.lineJoin = 'round'
+  const flight = time/5.3, n = Math.floor(flight), u = (flight-n)*2.6
+  if (u < 1) {
+    g.save()
+    g.globalAlpha *= signEase((a-.7)/.3)*signEase(u*6)*signEase(2-2*u)
+    const side = n%2 ? 1 : -1
+    signPop(g, 1, side*(20+6*u+2*Math.sin(7*u)), -19-17*u, .47-.19*u, .32*Math.sin(8*u))
+    signLove(g)
+    g.restore()
+  }
+  for (const side of [-1,1]) for (let j = 0; j < 2; j++) {
+    const beat = (time-.13*j+.34)*Math.PI/1.3, start = .24+.22*j+.05*side
+    const pulse = .12*signBeat(4.4*Math.sin(beat)) + .08*signBeat(5*Math.sin(beat-.64))
+    g.save()
+    signPop(g, (a-start)/.49, side*(20.4+10.6*j), -17+j + .45*rock*side-pulse*5, (.94-.18*j)*(1+pulse), side*(.1+.08*j+.04*rock))
+    signLove(g)
+    g.restore()
+  }
+  signPop(g, a/.65, 0, -17.9+.45*rock-.85*giggle, 1, .105*rock+.045*giggle)
+  for (const side of [-1,1]) {
+    signOval(g, 11.4*side, 1, 2.6, 3.2, signGold, 2)
+    signOval(g, 12.4*side, 1, .95, 1.65, '#ed9869')
+  }
+  signOval(g, 0, 0, 11.8, 11.7, signGold, 2.3)
+  signOval(g, 0, -.75, 11.55, 10.85, signCream)
+  signPaint(g, signCurl, '#ffd24a', 1.9)
+  signPaint(g, signGlint, '#fff3aa')
+  for (const side of [-1,1]) {
+    g.save()
+    g.translate(4.6*side, .6)
+    signOval(g, 2.4*side, 2.9, 2.65, 1.62, '#ff9183')
+    signOval(g, 2.4*side-.65, 2.55, .72, .43, '#ffcdc0')
+    g.globalAlpha *= 1-open
+    signPaint(g, signLid, signDark, .65, signDark)
+    g.restore()
+    signOval(g, 4.6*side, .6, 1.37, 2*open, signDark)
+    signOval(g, 4.6*side-.35, .6-.72*open, .49, .57*open, '#fff')
+  }
+  signOval(g, 0, 2.35, .81, .48, '#db8e59')
+  g.translate(0, 4)
+  g.scale(1+.12*laugh, .84+.36*giggle)
+  signPaint(g, signLip, signDark, 1.15, signDark)
+  signPaint(g, signTongue, '#ff7772')
+  g.restore()
+}
+/* ---------- */
 // The musician (rules/band.js): once they are free, one line above them, and then what they have to say while somebody is near.
 function musician() {
   if (!mate || mate.free === null || !/^(play|ending)$/.test(state)) return; const free = mate.free, tells = window.band.tells, fade = (from, to) => clamp(Math.min((free - from) * 3, (to - free) * 1.5), 0, 1), first = free < 4.6 && !(LEVEL.guest && tells); // level 1: she soon runs to the ship, so she speaks at once
@@ -99,7 +234,7 @@ function newDay() {
   if (state !== 'play') return; const key = clock.day; if (told?.run !== run || told.day !== key) { told = {run, day: key}; since = 0; toldAt = now; }
   since += clamp(now - toldAt, 0, 0.1); toldAt = now; const a = Math.min(clamp(since / 0.9, 0, 1), clamp((4.4 - since) / 1.1, 0, 1)); window.dayTitle = a > 0; if (a <= 0) return; // the elf waits until the title of the day is gone
   const x = W / 2, y = 104, big = roman(key), draw = (s, size, dy) => { g.font = `600 ${size}px ${TITLE}`; g.lineJoin = 'round'; g.lineWidth = size * 0.13; g.strokeStyle = 'rgba(12,24,34,.5)'; g.strokeText(s, x, y + dy); g.fillStyle = '#fff6dc'; g.fillText(s, x, y + dy); return g.measureText(s).width; };
-  g.save(); g.globalAlpha = a; g.textAlign = 'center'; draw('Day', 17, -30); const w = draw(big, 46, 14) / 2 + 13, far = 54 * clamp(since / 1.4, 0, 1);
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; draw(came && clock.day === came.day && dayHere() === 1 ? `${floorName().replace(/^./, c => c.toUpperCase())}, day` : 'Day', 17, -30); const w = draw(big, 46, 14) / 2 + 13, far = 54 * clamp(since / 1.4, 0, 1);
   for (const s of [-1, 1]) { g.strokeStyle = 'rgba(12,24,34,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + s * w, y - 2); g.lineTo(x + s * (w + far), y - 2); g.stroke(); g.strokeStyle = '#f3d58a'; g.lineWidth = 1.3; g.stroke(); g.save(); g.translate(x + s * w, y - 2); g.rotate(Math.PI / 4); g.fillStyle = '#f3d58a'; g.fillRect(-2.2, -2.2, 4.4, 4.4); g.restore(); }
   g.restore();
 }
@@ -205,5 +340,5 @@ export function drawHud(show) {
   priceSigns.length = 0;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); if (!show) return; g.setTransform(k, 0, 0, k, 0, 0);
   if (OWN.hud?.(pen, {round, text, UI, FONT, clamp})) return; if (state === 'ending') { if (LEVEL.leaving && ending > 2.6 && ending < 7) { g.globalAlpha = Math.min(1, (ending - 2.6) * 1.5); text(LEVEL.leaving[0], 44, 160, 24); text(LEVEL.leaving[1], 44, 184, 15); g.globalAlpha = 1; } return; }
-  if (state === 'won') return; if (!oneScreen()) wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } portals(); nextWall(); priest(); musician(); enemyLives(); bossLife(); } if (oneScreen()) { two.show(1); prompt(); two.show(0); } prompt(); corners(); if (two.on) friend(); newDay();
+  if (state === 'won') return; if (!oneScreen()) wounds(); if (state !== 'loading') { earned(); if (trip || guide) { trip ? travel() : guided(); corners(); return; } houseSigns(); portals(); nextWall(); priest(); musician(); enemyLives(); bossLife(); } if (oneScreen()) { two.show(1); prompt(); two.show(0); } prompt(); corners(); if (two.on) friend(); newDay();
 }

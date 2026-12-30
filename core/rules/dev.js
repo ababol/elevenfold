@@ -33,7 +33,7 @@ const HELPS = [ // these change the game you are in
   {id: 'dusk', name: 'Evening now', act: () => { if (clock.part === 'day') clock.t = TUNE.day; }},
   ...[['a', 'The Lighthouse'], ['d', 'The Little Moon'], ['b', 'The Stone Bird'], ['c', 'The Iris']].map(([key, name]) => ({id: 'eye-' + key, name: 'Eye: ' + name, act: () => window.useEye?.(key)})), // Astra's four designs, view/eye.js
   {id: 'dawn', name: 'Next morning', act: () => { mobs = mobs.filter(m => !m.wave && !m.raid); clock.due = null; dawn(); }},
-  ...(placeOf() > 1 ? [{id: 'came', name: 'Begin with an army from the floor before', act: () => { if (team) return; came = {level: placeOf() - 1, day: (placeOf() - 1) * 8 + 1, rider: 2, knight: 9, kip: 9}; reset(); }}] : []), // as after 8 days in each of them (march.js)
+  ...(placeOf() > 1 ? [{id: 'came', name: 'Begin with an army from the floor before', act: () => { if (team) return; came = {level: placeOf() - 1, day: (placeOf() - 1) * 8 + 1, rider: 2, knight: 9, kip: 9, kit: {gear: Object.fromEntries(SLOTS.map(s => [s, 1])), more: {hearts: 0, arrows: 0}}}; reset(); }}] : []), // as after 8 days in each of them (march.js)
 ];
 function devTroop(kind, n) { for (let i = 0; i < n; i++) { recruit(SHOPS.find(o => o.kind === kind), i % 8); units.at(-1).x = -40; } }
 function devTown(T) {
@@ -47,7 +47,7 @@ function devTown(T) {
   const far = edge(1) - 120, join = (job, n = 0, at) => { for (let i = 0; i < n; i++) { const f = newFolk(job, at(i), folk.length % 8); folk.push(f); } };
   join('free', T.free, i => -20 - i * 26); join('builder', T.builders, i => 90 + i * 60);
   join('farmer', T.farmers, i => farms[i % farms.length].x - 20 + i * 7); folk.filter(f => f.job === 'farmer').forEach((f, i) => { f.farm = farms[i % farms.length]; });
-  devTroop('kip', T.archers || 0); devTroop('knight', T.knights || 0); if (T.catapult) { placeStand(3); stand.moved = 9; } if (T.hall >= RIDER.level) RIDER.places.forEach((x, n) => { recruit({kind: 'rider', x}, n + 1); units.at(-1).place = n; });
+  devTroop('kip', T.archers || 0); devTroop('knight', T.knights || 0); if (T.catapult) { placeStand(3, true); } if (T.hall >= RIDER.level) RIDER.places.forEach((x, n) => { recruit({kind: 'rider', x}, n + 1); units.at(-1).place = n; });
   for (let i = 0; i < (T.gear || 0); i++) run.gear[SLOTS[i]] = T.gear > 3 ? 1 : 0;
   run.coins = T.coins; for (const t of trees) if (t.x < far) t.cut = 0;
 }

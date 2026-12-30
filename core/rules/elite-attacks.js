@@ -6,6 +6,7 @@
 //   push(t, s, z)  metres a second added to a player who stands at z (minus = towards the elite)
 //   slow(t, s, z)  1 = normal; .4 = everything there (players, soldiers, arrows) moves at .4 of its speed
 //   move(t, s)   {z, y}              the elite's own way; y below 0 = under the road, nothing can hit it there
+//   also: {...}                    a second big attack, a rule of its own, for when its prey stands close around it: `around` = that many metres to both sides. `clip` = its movement in view/elite-moves.js, `sound` = its two sounds, `sound`-wind and `sound`-hit
 //   dives: true                      it goes under the road itself and comes out at s.body
 // A wall stops none of them, only the elite itself (Arnaud, 2026-12-28).
 // Fixed for all: the attack begins at t = 0, `time` = the elite's movement `special` is over, `until` = the last effect is gone. Afterwards it is dazed (open).
@@ -25,11 +26,11 @@ return {
     blade(t) { return 1 + (this.far - 1) * sin(PI * k01((t - 1) / 2)); },
     warn(t) { return is(t, .45, 1) ? [{z: 6.2, r: 5.4}] : []; },
     danger(t) { return is(t, 1, 3) ? [{z: this.blade(t), r: .85, y0: 0, y1: 1.05, n: t < 2 ? 0 : 1}] : []; }}),
-  // 3 Bellows Bear: breathes in (leaves fly to him), then blows a storm of embers. Get out of the hot part, or roll behind him.
-  '03': rule({name: 'Ember storm', full: 1.45, time: 2.6, until: 2.7, reach: [1, 7], near: 1.1, far: 6.3,
-    warn(t) { return is(t, .4, 1.1) ? [{z: 3.7, r: 2.6}] : []; },
-    danger(t) { if (!is(t, 1.1, 1.78)) return []; const a = 1.1 + 5.2 * k01((t - 1.6) / .2), b = 1.6 + 4.7 * k01((t - 1.1) / .22); return b - a > .1 ? [{z: (a + b) / 2, r: (b - a) / 2, y0: 0, y1: 2.7, n: 0}] : []; }, // the zone grows and burns out with the flame
-    push(t, s, z) { return z < .6 || z > 11 ? 0 : is(t, .3, .95) ? -1.6 : is(t, 1.05, 1.95) ? 6 * (1 - .5 * k01((z - 6) / 5)) : 0; }}),
+  // 3 Bellows Bear: breathes in for almost two seconds and drags you to his jaws (leaves fly to him), then blows a storm of embers. Run away from him at once, roll behind him or jump twice over the flame. (Arnaud, 2026-12-30: "when it aspire me should last longer/aspire me more": it was 0.65 s at 1.6 m/s)
+  '03': rule({name: 'Ember storm', full: 2.6, time: 3.75, until: 3.85, reach: [1, 7], near: 1.1, far: 6.3, mouth: 1.9, // mouth: his breath drags you that close, right into the flame, never past it to the safe place behind him
+    warn(t) { return is(t, .4, 2.25) ? [{z: 3.7, r: 2.6}] : []; },
+    danger(t) { if (!is(t, 2.25, 2.93)) return []; const a = 1.1 + 5.2 * k01((t - 2.75) / .2), b = 1.6 + 4.7 * k01((t - 2.25) / .22); return b - a > .1 ? [{z: (a + b) / 2, r: (b - a) / 2, y0: 0, y1: 2.7, n: 0}] : []; }, // the zone grows and burns out with the flame
+    push(t, s, z) { return z > 11 ? 0 : is(t, .3, 2.1) ? z < this.mouth ? 0 : -5 * soft((t - .3) / .35) : z > .6 && is(t, 2.2, 3.1) ? 6 * (1 - .5 * k01((z - 6) / 5)) : 0; }}), // you run 7.5
   // 4 Sawhorn: the saw blades of his antlers spin up, he runs and cuts; at the end they bite into the road and he is stuck. Jump over him.
   '04': rule({name: 'Saw run', time: 3.3, until: 3.3, reach: [3, 12], run: 9.6, stuck: 2.2,
     way(t) { return this.run * k01((t - 1) / .64) + 1.9 * (1 - (1 - k01((t - 1.64) / .56)) ** 2); }, move(t) { return {z: this.way(t), y: 0}; },
@@ -48,18 +49,22 @@ return {
   // 7 Moonsting: its tail stabs into a portal; the sting comes down out of the twin portal above the prey. Twice.
   '07': rule({name: 'Twin sting', time: 3, until: 3, lock: [.75, 1.85], reach: [2.5, 12], hit: [1.25, 2.35], high: 3.7,
     warn(t, s) { return [0, 1].filter(i => is(t, this.hit[i] - .65, this.hit[i])).map(i => ({z: s.at[i], r: 1})); },
-    danger(t, s) { return [0, 1].filter(i => is(t, this.hit[i], this.hit[i] + .22)).map(i => ({z: s.at[i], r: 1, y0: 0, y1: 3.4, n: i})); }}),
+    danger(t, s) { return [0, 1].filter(i => is(t, this.hit[i], this.hit[i] + .22)).map(i => ({z: s.at[i], r: 1, y0: 0, y1: 3.4, n: i})); },
+    // Whoever crowds round it gets the other one (Arnaud, 2026-12-30: "scorpio should have zone attack"): its tail stabs the road, and stings burst out of it all around, in front of it and behind. Run out of the red zone, jump over it or roll through it.
+    also: rule({name: 'Ring of stings', clip: 'zone', sound: 'elite-zone', around: 4.6, time: 2.7, until: 2.7, reach: [0, 4.6], hit: 1.4,
+      warn(t) { return is(t, .4, this.hit) ? [{z: 0, r: this.around}] : []; },
+      danger(t) { return is(t, this.hit, this.hit + .16) ? [{z: 0, r: this.around, y0: 0, y1: 2, n: 0}] : []; }})}),
   // 8 Crescent Hammerhead: dives into the road; only the fin runs towards the prey, then it bursts out from below, jaws first. Leave the red mark.
   '08': rule({name: 'Fin in the road', dives: true, time: 3.3, until: 3.3, lock: [1.35], reach: [3, 12], up: 1.95,
     move(t, s) { const z = (s.body ?? s.at[0]) * soft((t - .85) / 1.05), y = t < 1.85 ? -2.7 * soft((t - .6) / .4) : -2.7 + 4.1 * soft((t - 1.85) / .3) - 1.4 * soft((t - 2.2) / .35); return {z, y}; },
     warn(t, s) { return is(t, 1.35, 1.95) ? this.jaws(s).map(z => ({z, r: 1.4})) : []; },
     danger(t, s) { return is(t, 1.95, 2.3) ? this.jaws(s).map((z, n) => ({z, r: 1.4, y0: 0, y1: 3.6, n})) : []; },
     jaws: s => s.body < s.at[0] - .5 ? [s.at[0], s.body] : [s.at[0]]}), // a wall holds its body back: then the jaws of water go on without it and bite behind the wall too
-  // 9 Magnet Ape: his fists pull everything towards him (a bit slower than you run), then clap together. Run away from him.
-  '09': rule({name: 'Magnet', time: 2.9, until: 2.6, reach: [1.5, 10], hit: 1.95,
-    warn(t) { return is(t, .9, 1.95) ? [{z: 1.75, r: 1.45}] : []; },
-    danger(t) { return is(t, 1.95, 2.12) ? [{z: 1.75, r: 1.45, y0: 0, y1: 2.4, n: 0}] : []; },
-    push(t, s, z) { return is(t, .55, 1.85) && abs(z) > .8 && abs(z) < 10 ? -Math.sign(z) * 4.4 * soft((t - .55) / .3) : 0; }}),
+  // 9 Magnet Ape: his fists pull everything towards him for two and a half seconds (slower than you run, 7.5), then clap together. Run away from him, roll through or jump twice. (Arnaud, 2026-12-30: "same this elite should suck more longer": it was 1.3 s at 4.4 m/s)
+  '09': rule({name: 'Magnet', time: 4.1, until: 3.8, reach: [2.2, 10], hit: 3.15, grip: 2.1, // grip: he holds you right before his fists, where everybody sees you
+    warn(t) { return is(t, .9, 3.15) ? [{z: 1.75, r: 1.45}] : []; },
+    danger(t) { return is(t, 3.15, 3.32) ? [{z: 1.75, r: 1.45, y0: 0, y1: 2.4, n: 0}] : []; },
+    push(t, s, z) { return is(t, .55, 3.05) && (z > this.grip || z < -.8) && abs(z) < 10 ? -Math.sign(z) * 5.8 * soft((t - .55) / .3) : 0; }}),
   // 10 Bookend Lion: silk ribbons shoot from his mane and a giant silk book opens under the prey; the silk holds your feet; then the book snaps shut.
   '10': rule({name: 'Silk book', time: 2.8, until: 2.9, lock: [.85], reach: [3, 11], open: 1.1, shut: 2.05,
     warn(t, s) { return is(t, .85, 2.05) ? [{z: s.at[0], r: 1.35}] : []; },

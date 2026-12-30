@@ -186,7 +186,7 @@ export function createLiquid(T,{preset='silver',length=40,farZ=2.38,nearZ=9.6,y=
     quality=q
     u.painted.value=q==='low'
     // Keep storage across switches. First use is lazy unless prepare() runs.
-    target=q==='low'?null:(targets[q]??=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}))
+    target=q==='low'?null:(targets[q]??=Object.assign(new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType}),{again:true}))
     u.reflection.value=target?.texture??null
     last=-1
   }
