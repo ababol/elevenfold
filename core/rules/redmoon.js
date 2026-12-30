@@ -90,7 +90,8 @@ const eliteHarm = (m, n, mine) => m.mode === 'stun' ? mine ? n * MOBS.elite.soft
 /* ---------- its big attack: BIG, the rule of this level in rules/elite-attacks.js ----------
    While it lasts, m.at = seconds since it began, m.from = where, m.way = which way (it may turn round before the attack is over), m.spots = {at: [...], body} the places it aims at and, if it goes there itself, how far a wall lets it, m.met = whom it has hurt. The attack can last longer than the elite's own movement (mode 'special'). */
 const zOf = (m, x) => (x - m.from) * m.way / METRE, xOf = (m, z) => m.from + z * m.way * METRE;
-function bigBegins(m, aim, also = false) { m.also = also; const BIG = bigOf(m); m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, aim); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
+function bigBegins(m, aim, also = false) { if (BIG.also) m.also = also; bigStarts(m, aim, bigOf(m)); }
+function bigStarts(m, aim, BIG) { m.at = 0; m.from = m.x; m.way = m.face; m.vx = 0; m.wait = BIG.time + MOBS.elite.every; m.met = new Set(); m.spots = {at: BIG.lock.map(() => 0)}; bigAims(m, aim); if (near(m.x)) tone(110, 260, 0.7, 'sawtooth', 0.07); }
 // How far it can go before its body meets the wall, in metres.
 const roomFor = (m, wall, line, side) => wall && m.way === -side ? Math.max(0, (Math.abs(m.from) - line - 14 - MOBS.elite.hw) / METRE) : Infinity;
 function bigAims(m, aim, room = Infinity) { const BIG = bigOf(m); BIG.lock.forEach((t, i) => { if (m.at <= t) m.spots.at[i] = clamp(zOf(m, aim), ...BIG.reach); }); m.spots.body = Math.min(room, m.spots.at[0]); }

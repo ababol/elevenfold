@@ -50,10 +50,10 @@ return {
   '07': rule({name: 'Twin sting', time: 3, until: 3, lock: [.75, 1.85], reach: [2.5, 12], hit: [1.25, 2.35], high: 3.7,
     warn(t, s) { return [0, 1].filter(i => is(t, this.hit[i] - .65, this.hit[i])).map(i => ({z: s.at[i], r: 1})); },
     danger(t, s) { return [0, 1].filter(i => is(t, this.hit[i], this.hit[i] + .22)).map(i => ({z: s.at[i], r: 1, y0: 0, y1: 3.4, n: i})); },
-    // Whoever crowds round it gets the other one (Arnaud, 2026-12-30: "scorpio should have zone attack"): its tail stabs the road, and stings burst out of it all around, in front of it and behind. Run out of the red zone, roll through it or jump twice over it.
+    // Whoever crowds round it gets the other one (Arnaud, 2026-12-30: "scorpio should have zone attack"): its tail stabs the road, and stings burst out of it all around, in front of it and behind. Run out of the red zone, jump over it or roll through it.
     also: rule({name: 'Ring of stings', clip: 'zone', sound: 'elite-zone', around: 4.6, time: 2.7, until: 2.7, reach: [0, 4.6], hit: 1.4,
       warn(t) { return is(t, .4, this.hit) ? [{z: 0, r: this.around}] : []; },
-      danger(t) { return is(t, this.hit, this.hit + .2) ? [{z: 0, r: this.around, y0: 0, y1: 2, n: 0}] : []; }})}),
+      danger(t) { return is(t, this.hit, this.hit + .16) ? [{z: 0, r: this.around, y0: 0, y1: 2, n: 0}] : []; }})}),
   // 8 Crescent Hammerhead: dives into the road; only the fin runs towards the prey, then it bursts out from below, jaws first. Leave the red mark.
   '08': rule({name: 'Fin in the road', dives: true, time: 3.3, until: 3.3, lock: [1.35], reach: [3, 12], up: 1.95,
     move(t, s) { const z = (s.body ?? s.at[0]) * soft((t - .85) / 1.05), y = t < 1.85 ? -2.7 * soft((t - .6) / .4) : -2.7 + 4.1 * soft((t - 1.85) / .3) - 1.4 * soft((t - 2.2) / .35); return {z, y}; },
