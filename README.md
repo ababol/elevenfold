@@ -38,9 +38,11 @@ A castle floats above the garden, eleven floors high. A dragon wanted the music 
 
 ## Play it on your computer
 
-You need [Node.js](https://nodejs.org) and a browser. There is nothing to install.
+You need [Node.js](https://nodejs.org) and a browser. There is nothing else to install.
 
 ```sh
+git clone --single-branch https://github.com/ababol/elevenfold.git
+cd elevenfold
 node tests/play.js
 ```
 
