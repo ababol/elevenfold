@@ -1,10 +1,10 @@
-# The landing page: the long road
+# The website: the long road
 
 Online at https://elevenfoldgame.com (Vercel project `elevenfold-landing`). Whoever scrolls flies the airship to the castle and walks through one real day of the ground floor; "Take over" hands them the same running game.
 
-    bash landing/build.sh              # puts the page together in landing/build/site
-    npx serve landing/build/site       # look at it
-    cd landing/build/site && vercel deploy --prod   # put it online (link the folder to elevenfold-landing first)
+    bash website/build.sh              # puts the page together in website/build/site
+    npx serve website/build/site       # look at it
+    cd website/build/site && vercel deploy --prod   # put it online (link the folder to elevenfold-landing first)
 
 - `page/` is the page; `page/NOTES.md` explains how it works and what to look out for. `page/public/` holds what only the public address needs: icons, the picture for shared links, `vercel.json`, licences.
 - `page/rules`, `view`, `models`, `people` are a small copy of the game (level 02 and the core of 413d0c7e), taken apart by `page/tools/assemble.py`. A change in `core/` does not reach the page by itself.

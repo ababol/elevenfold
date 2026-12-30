@@ -1,4 +1,4 @@
-// Where a saved game goes besides this browser. On claude.ai: the page's own database. On our own site: our little service (online/), in builds with --online. Anywhere else: nowhere.
+// Where a saved game goes besides this browser. On claude.ai: the page's own database. On our own site: our little service (server/saves/), in builds with --online. Anywhere else: nowhere.
 // There is no account. This browser makes up a key of 128 random bits; the personal link holds it, and whoever opens the link has the same saved games. The link names the player, not a moment: it always leads to the newest one, and a lost game stays lost.
 const wait = s => new Promise(ok => setTimeout(ok, s * 1000)); export const late = (p, s) => Promise.race([p, wait(s).then(() => { throw Error('no answer'); })]);
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch {} }, KEY = 'elevenfold-key', LINKED = 'elevenfold-key-linked';
