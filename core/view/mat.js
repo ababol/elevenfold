@@ -2,7 +2,7 @@
 // comes from its kind (stone, wood, brass ...), so whole buildings are drawn in three goes.
 import * as T from 'three';
 import * as LANDS from './areas.js';
-import {lean} from './lean.js';
+import {lean, once} from './lean.js';
 const {AREA_GLSL} = LANDS;
 // SURFACES in a level's areas.js: materials only it has. kinds: more rows for KINDS below. glsl: functions. still: {colour, shine} for things that stand still, drawn: {glsl, shine, uniforms(figure)} for the drawn look (view/flat.js); ki is the number of the kind. bare: kinds without a line round them
 export const SURFACES = {kinds: [], glsl: '', still: {}, drawn: {}, bare: [], ...LANDS.SURFACES};
@@ -11,6 +11,7 @@ const C = h => new T.Color(h);
 { const k = 'lights_fragment_begin', s = T.ShaderChunk[k], at = s.indexOf('RE_Direct(', s.indexOf('getPointLightInfo(')); if (at > 0) T.ShaderChunk[k] = s.slice(0, at) + 'if ( directLight.visible ) ' + s.slice(at); }
 // A phone or a tablet (Arnaud, 2026-12-26: the same on both; controls/controls.js knows which), see LIGHT in view.js. Its shadows are looked up 4 times for each point, not 16 (a quarter of all the drawing time, leaves twice): on its small picture the edge looks the same.
 export const PHONE = window.controls ? !!window.controls.glass : matchMedia('(pointer: coarse)').matches;
+export const WEBKIT = !PHONE && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent); // Safari's engine on a computer, the Mac app too: it shows 60 pictures a second at most
 // A painting, such as the leaves of high grass. Unlike what index.html fetches, the browser doesn't ask again for a lost picture, so this does. null: it isn't coming, draw without it.
 export const painting = async url => { for (const rest of [0.5, 1, 2, 4, 0]) { const t = await Promise.race([new T.TextureLoader().loadAsync(url), new Promise(late => setTimeout(late, 45e3))]).catch(() => null); if (t) return t; await new Promise(on => setTimeout(on, rest * 1000)); } return null; };
 // The evening look (docs/how-it-works.md): on for a level that says FINE in areas.js. A phone leaves it out of its programs, since a slowed iPhone has no time for longer ones. ?look=new in the address switches it on there, to try and to time it.
@@ -24,7 +25,7 @@ const {lamps = {}, leaves: leaf = {}, red = {}, glsl = {}} = style;
 const reach = lamps.reach ?? 1;
 const snippet = (name,tag) => typeof glsl[name] === 'function' ? glsl[name](tag) : glsl[name] ?? '';
 if (PHONE) { const k = 'shadowmap_pars_fragment', s = T.ShaderChunk[k], a = s.indexOf('shadow = (', s.indexOf('defined( SHADOWMAP_TYPE_PCF_SOFT )')), b = s.indexOf('( 1.0 / 9.0 );', a); if (a > 0 && b > 0) T.ShaderChunk[k] = s.slice(0, a) + 'shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ), mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );' + s.slice(b + 14); }
-if (PHONE) lean();
+if (PHONE) lean(); if (WEBKIT) once();
 export const poolsGLSL=`
 uniform vec4 uPools;
 uniform vec2 uLocal; // lamp weight in the open, night fraction
@@ -237,6 +238,7 @@ ${LANDS.BASE?.solid || ''}`)
       if(!uCanal && (litGlass || uFine>0.)) gl_FragColor.a=litGlass?2.:((ki<=9 || ki==17 || ki==19)?0.:1.);` : ''}`); patch?.(s); };
   m.userData.whole = PHONE; m.customProgramCacheKey = () => 'solid' + tag + sways + detail + fades; return m;
 }
+const LOOK = 'getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0])', LEAF_SHADE = WEBKIT ? `(receiveShadow?sunShade:${LOOK})` : LOOK; // once(), lean.js
 export function leaves(o = {}) {
   const {tag = '', still = false, patch, ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, map: leafMap.value, alphaTest: 0.42, side: T.DoubleSide, roughness: 0.62, metalness: 0, envMapIntensity: 0.55, ...rest}); leafMats.add(m); m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}, uFade: {value: 0}, uArea: {value: /castle|own/.test(tag) ? 0 : 1}};
   m.onBeforeCompile = s => { common(m, s);
@@ -255,7 +257,7 @@ ${LANDS.BASE?.leaves || ''}`)
       // sunlight that comes through the leaf from behind
       .replace('#include <opaque_fragment>', `{vec3 sv=normalize((viewMatrix*vec4(uSunDir,0.)).xyz);float back=pow(clamp(dot(normalize(vViewPosition),-sv),0.,1.),3.);float thin=.10+.5*back;
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      thin*=.25+.75*${PHONE ? 'sunShade' : 'getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0])'};
+      thin*=.25+.75*${PHONE ? 'sunShade' : LEAF_SHADE};
       #endif
       ${FINE ? `if(uFine>0.){
       vec3 base=outgoingLight;
@@ -283,7 +285,7 @@ ${LANDS.BASE?.leaves || ''}`)
       }else
       ` : ''}outgoingLight+=diffuseColor.rgb*vec3(1.0,1.02,.5)*uSunCol*thin*.30;}outgoingLight=mix(outgoingLight,uFlash.rgb,uFlash.a);
       #include <opaque_fragment>`); patch?.(s); };
-  m.userData.whole = PHONE; m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
+  if (WEBKIT) m.defines = {...m.defines, SUN_THROUGH: ''}; m.userData.whole = PHONE; m.customProgramCacheKey = () => 'leaf' + tag + still; return m;
 }
 export function glass(o = {}) {
   const {tag = '', ...rest} = o, m = new T.MeshStandardMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, roughness: 0.06, metalness: 0, opacity: 0.2, envMapIntensity: 1.0, ...rest}); m.forceSinglePass = PHONE; /* else three.js draws it twice, back and front, and prepares it anew each time */ m.uniforms2 = {uFlash: {value: new T.Vector4(1, 1, 1, 0)}};
@@ -355,4 +357,26 @@ export function dressLand(W) {
         colour=mix(base,colour,uFine);
       }
       gl_FragColor=vec4(colour,1.);`);
+}
+
+// Safari's engine on a computer (the Mac app too): macOS's drawing program can stop by itself. macOS starts it again within a moment and the game goes on, but what was made on the chip is gone: trees without leaves, no wheat, everything too dark.
+// So the game is saved and the page loaded again on the same floor. After two times within a minute there is a message instead of a third try. A game for two ends with the page, so there the player is told first and nothing loads by itself.
+const KEY = 'elevenfold-redraw', SPAN = 60000, PATIENCE = 20000, wait = ms => new Promise(ok => setTimeout(ok, ms)); let going = false, broken = false, answer = null;
+const times = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(t => Date.now() - t < SPAN); } catch { return []; } };
+function say(text, then = () => {}) {
+  const box = document.createElement('p'); box.setAttribute('role', 'alert'); box.textContent = text;
+  box.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;padding:12vh 12vw;display:grid;place-items:center;text-align:center;background:#071336;color:#ffeed0;font:600 24px/1.5 Figtree,system-ui,sans-serif'; document.body.append(box); answer = then;
+}
+async function drawAgain() {
+  if (going) return; going = true; const was = times();
+  // A page that is left while its modules still wait blocks the next one in this engine, so the loading ends first, well (main.js gives out `quality` last of all) or badly. What never ends does no harm.
+  for (const end = performance.now() + PATIENCE; !window.quality && !broken && performance.now() < end;) await wait(100); if (broken) await wait(500);
+  const two = window.coop?.on, mine = !two || window.coop.host ? ' Your game is saved.' : ''; try { window.save?.keep(true); } catch (e) { console.error(e); } if (two) window.auto = false;
+  if (was.length > 1) return say(`The picture stopped several times in a row.${mine} Please quit ElevenFold and open it again.`);
+  try { sessionStorage.setItem(KEY, JSON.stringify([...was, Date.now()])); } catch { return say(`The picture stopped.${mine} Please quit ElevenFold and open it again.`); /* without a count it could go on for ever */ }
+  if (two) return say(`The picture stopped, and the game for two ended with it.${mine} Press any key to load the floor again. Then choose Play as two to meet again.`, () => location.reload()); location.reload();
+}
+if (WEBKIT) {
+  for (const e of ['keydown', 'pointerdown']) addEventListener(e, x => { if (!answer) return; x.preventDefault(); x.stopImmediatePropagation(); answer(); }, true); // from the start, so that it comes before the menu's own
+  for (const e of ['error', 'unhandledrejection']) addEventListener(e, () => { broken = !window.quality; }); document.getElementById('c').addEventListener('webglcontextlost', drawAgain); // WebGPU sends the same event
 }

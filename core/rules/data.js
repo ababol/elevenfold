@@ -6,7 +6,7 @@ const TUNE = {
   jump: 384, doubleJump: 345, jumpCut: 150, coyote: 0.09, jumpBuffer: 0.1,
   doubleTap: 0.24, dodgeSpeed: 340, dodgeTime: 0.17, dodgeSafe: 0.22, dodgeCooldown: 0.4,
   catchTime: 0.2, catchMiss: 0.3, catchReach: 30,
-  hearts: 4, arrows: 5, arrowSpeed: 520, diagonalWait: 0.05, assistAngle: 0.3, assistRange: 260, assistTurn: 1.5,
+  hearts: 4, arrows: 5, most: {hearts: 10, arrows: 15}, /* with all gear and all that was bought on the way up (Arnaud, 2026-12-30: "mayeb limit the number of heart to 10 or something") */ arrowSpeed: 520, diagonalWait: 0.05, assistAngle: 0.3, assistRange: 260, assistTurn: 1.5,
   stun: 1.3,
   day: 70, dusk: 8, spawnOver: 28, nightMin: 3, nightMax: 75, // a night ends once its wave is beaten, or after this long
   huntAfter: 2.5, huntEvery: 0.75, huntMost: 22, huntSpeed: 1.9, rush: 330, // rush: how fast attackers cross the land while you can't see them.
@@ -32,7 +32,7 @@ const TUNE = {
   extend: [0, 3, 3, 3, 3], tower: 4, farm: 5, inTower: {dmg: 2, wait: 0.75}, palisade: 64, rebuild: 1, rebuildTime: 5, arrowStays: 15, arrowHome: 6, // a broken wall costs this many coins to stand again; seconds after which an arrow that is still out flies back to you, and at most how long it flies
  
   strays: 3, // lone enemies between the town and each rift by day: early coins
-  wallSight: 240, sight: 330, roamSight: 270, aside: 440, march: 140, // enemies see you from this far, and hurry across empty land. aside: so far from a wall that is being built the monsters that live there wait: behind their portal
+  wallSight: 240, sight: 330, roamSight: 270, aside: 440, stays: 460, march: 140, // enemies see you from this far, and hurry across empty land. stays: with an open portal this close to the front wall the archers stay behind it when you go out (Arnaud, 2026-12-30). aside: so far from a wall that is being built the monsters that live there wait: behind their portal
   nightMore: 1.2, // every night this many times the plan in NIGHT (Arnaud, 2026-12-23: "a bit higher", then "much more enemy, and you have to back up")
   raidsAt: [42, 42], crowd: 28, crowdAll: 48,   // raids by daylight: one on days 1 to 3, then two a day. No more than `crowd` attackers walk at once, the others wait their turn
 };
@@ -51,10 +51,11 @@ const STAGES = [
   {id: 'citadel', name: 'citadel', walls: 'citadel walls', tower: 'citadel tower', cost: 24, wallCost: 6, towerCost: 6, wall: 170, hall: 74, home: 9, top: 82, deck: 66, seats: 4, range: 150},
 ]; // deck and seats: how high the archers of a tower stand, and how many fit
 const TROOPS = {
-  kip: {name: 'an archer', cost: 2, people: 1, range: 220, wait: 1.6, dmg: 1, hp: 3, speed: 245, seat: 1},
+  // Tougher and a bit faster since 2026-12-30 (Arnaud: "archer seem really weak and knight (not mounted) too strong"): it had 3 lives, shot every 1.6 s and never healed before dawn. rest: seconds without a blow until 1 life comes back.
+  kip: {name: 'an archer', cost: 2, people: 1, range: 220, wait: 1.35, dmg: 1, hp: 5, speed: 245, seat: 1, rest: 5},
   // Fights up close (Arnaud, 2026-12-23: a knight in place of the longbow). Holds the ground behind the front wall and steps out as far as `guard` to meet enemies. The shield stops arrows from the front.
-  knight: {name: 'a knight', cost: 4, people: 1, melee: true, range: 30, guard: 170, wait: 0.8, dmg: 2, hp: 6, speed: 215, tired: 1, rest: 4}, // less health and a later retreat since 2026-12-25 (Arnaud: "they should die a bit more easily"); a blow of a big monster takes 2 (hurtUnit). tired: with this much health left a knight steps back behind the wall, and gets 1 back every `rest` seconds
-  rider: {name: 'a mounted knight', cost: 12, people: 1, melee: true, rides: true, range: 30, guard: 0, wait: 0.5, dmg: 2, hp: 10, speed: 190, tired: 2, rest: 9}, // wait, dmg: its normal blows. How it fights and charges: RIDER in rules/siege.js
+  knight: {name: 'a knight', cost: 4, people: 1, melee: true, range: 30, guard: 170, wait: 1, dmg: 2, hp: 5, speed: 215, tired: 1, rest: 6}, // less health and a later retreat since 2026-12-25 (Arnaud: "they should die a bit more easily"); a blow of a big monster takes 2 (hurtUnit). tired: with this much health left a knight steps back behind the wall, and gets 1 back every `rest` seconds; when the wall itself is attacked it strikes from behind it, half as hard. Weaker since 2026-12-30: it had 6 lives, a blow every 0.8 s and a rest of 4
+  rider: {name: 'a mounted knight', cost: 12, people: 1, melee: true, rides: true, range: 30, guard: 0, wait: 0.7, dmg: 2, hp: 10, speed: 190, tired: 1, rest: 9}, // Weaker since 2026-12-30 (Arnaud: "mounted knight seem a bit too strong?"): it had a pause of 0.5 s, rode back with 2 lives left, and healed in the middle of a fight. wait, dmg: its normal blows. How it fights and charges: RIDER in rules/siege.js
 };
 
 // Animals of the garden, hunted by day (Arnaud, 2026-12-23). scare: how close anybody may come before it runs. top: how high an arrow may fly over the ground and still hit (Arnaud, 2026-12-25: "i have trouble killing rabbit": a level shot leaves the bow at 20 and passed over every hare nearer than 200 px).

@@ -4,9 +4,9 @@
 // So it never gets to the castle. The camera stays with it, in one curve without coming closer or going away (Arnaud, 29 December, 01:39 UTC: "zoom/dezoom" there was "not really natural"): up over the clouds, while the ten lights fly to the castle far behind, and down with it to the sleeping guardian at the far end of the ground floor, where the player finds Linnea. The night turns into morning on the way.
 // Then the way leads back along the road to Sella. It ends exactly where the game's own camera is, on any screen.
 // Each time the player starts a new game from the title screen (Arnaud, 26 December 2026: "i would like to play the intro again when you manually start a new game"), not on Continue and not on another try after dying; any key, click or button skips it. Nerys is not in it: her place is empty, and nothing says why.
-// The Shell stands left of the road, behind the rocks where nobody can walk or look, and only while the opening runs. The level goes on meanwhile, but the day doesn't: the night is only in the picture.
+// The Shell is the level's own music hall (core/view/hall.js), left of the town. It stays there, empty, when the game begins (Arnaud, 30 December 2026). The level goes on meanwhile, but the day doesn't: the night is only in the picture.
 // How the musicians play, run with their instrument and sit in the cage is Astra's (levels/*/view/mate.js), how Sella runs, shoots and jumps is the game's (people.js).
-//   const intro = createOpening({camera, W, focus, still, scene, renderer, her, loaded});   bring() fetches the hall and the band ahead; move(dt, white) after the game's camera has been set, look(dt, light) right before the picture is drawn, draw(pen) on the flat canvas
+//   const intro = createOpening({camera, W, focus, still, scene, renderer, her, hall, loaded});   bring() fetches the hall and the band ahead; move(dt, white) after the game's camera has been set, look(dt, light) right before the picture is drawn, draw(pen) on the flat canvas
 import * as T from 'three';
 import {S, X, clamp01, smooth, lerp} from '../view/kit.js';
 import {PHONE} from '../view/mat.js';
@@ -144,10 +144,10 @@ function createFlight() {
   D.root.visible = false; return it;
 }
 
-export function createOpening({camera, W, sky, focus, still, scene, renderer, her, loaded}) {
+export function createOpening({camera, W, sky, focus, still, scene, renderer, her, hall: ours, loaded}) {
   let on = false, t = 0, wait = 0, held = 0, ready = false, veil = 0, leaving = false, castle = null, day = null, view = null, said = false, coming = null, set = null, now = 0;
   const off = () => { try { return !!localStorage.getItem(OFF); } catch { return false; } }, ELEVEN = ORDER;
-  const rocks = () => W.marks.filter(m => m.x < HALL_AT + 14 && m.x > HALL_AT - 16);
+  const rocks = () => W.marks.filter(m => m.x < HALL_AT + 14 && m.x > HALL_AT - 36); // the end of the road, left of the hall
   // From the script: where the musician runs, how fast, and where the cage gets them
   function plan(m) {
     const s = m.do = SCRIPT[m.n], here = w => [HALL_AT + w[0], w[1], w[2]], seat = [m.seat.x, m.seat.y, m.seat.z]; m.way = s.way ? [seat, ...s.way.map(here)] : null; m.long = m.way ? long(m.way) : 0; m.caught = m.way ? m.way.at(-1) : seat; return m;
@@ -158,7 +158,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   async function fetchAll() {
     await loaded.catch(() => {}); sea ||= createCloudSea(T, scene); await sea.prepare(renderer, camera); await lightReady(); const [, all] = await Promise.all([loadHall(), loadBand(), DRAGON.loadGlb(DRAGON_FILES)]); if (!all) throw Error('no band in this build');
     if (set) { set.band = await people(set.hall); ready = true; return; } // a phone let them go after the last time
-    const root = new T.Group(), hall = createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createLights(ELEVEN.length), jails = createCages(ELEVEN.length, {LIGHTEN}); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root, jails.root); scene.add(root);
+    const root = new T.Group(), hall = ours || createHall({scene, still, at: HALL_AT, players: ELEVEN}), cages = createLights(ELEVEN.length), jails = createCages(ELEVEN.length, {LIGHTEN}); hall.first(); root.visible = hall.root.visible = false; root.add(cages.root, jails.root); scene.add(root);
     const band = await people(hall);
     const shot = arrow(), cold = ownLamp('#8fb0ff', 16); shot.scale.setScalar(1.25); shot.userData.trail(1); shot.visible = false; root.add(shot, cold); const foe = createFlight(); root.add(foe.root); if (PHONE) thin(foe.root); set = {foe, root, hall, cages, jails, band, shot, cold}; ready = true;
   }
@@ -169,7 +169,7 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
   const thin = root => { const lines = []; root.traverse(o => { if (o.isMesh && o.material.type === 'MeshBasicMaterial') lines.push(o); }); for (const o of lines) o.removeFromParent(); };
   // phones: the graphics chip forgets the band and the hall again, and the page lets go of its eleven people: Safari closes a page that grows too big. Whoever starts another new game waits a moment for them
   const free = () => {
-    if (!set.band.length) return; for (const r of [set.hall.root, set.foe.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) { o.material.map?.dispose(); o.skeleton.dispose(); } });
+    if (!set.band.length) return; for (const r of [...(ours ? [] : [set.hall.root]) /* the level's own stays */, set.foe.root, ...set.band.map(m => m.a.root)]) r.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isSkinnedMesh) { o.material.map?.dispose(); o.skeleton.dispose(); } });
     for (const m of set.band) { m.a.root.removeFromParent(); delete m.a; } set.band = []; ready = false; coming = null;
   };
   const path = (m, i, q, out) => { // the way of one light, q: 0 to 1, from the seat out of the hall and over the trees to its floor of the castle
@@ -247,14 +247,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     bring() { return coming ||= fetchAll().catch(e => { coming = null; throw e; }); },
     start() { on = true; t = wait = held = veil = 0; leaving = said = false; castle = view = null; it.bring().catch(e => { console.warn('No opening', e); wait = WAIT + 1; }); day = {part: clock.part, t: clock.t, time: stats.time, light: clock.light}; it.calm = performance.now(); document.documentElement.dataset.film = '1'; },
     stop() { if (!on) return; on = false; it.voice?.stop(); away(); it.calm = performance.now(); if (window.views) window.views.fresh = true; delete document.documentElement.dataset.film; },
-    skip() { if (on && !leaving && t + wait > 0.4) { leaving = true; it.voice?.stop(); } },
+    skip() { if (on && !it.quiet && !leaving && t + wait > 0.4) { leaving = true; it.voice?.stop(); } },
     // The game's camera has just been set for Sella. For the land, light and lines it now stands beside the place we fly over.
     move(dt, white) {
       if (!on) { if (!leaving) veil = Math.max(0, veil - dt / IN); return; } if (state !== 'play') return it.stop();
       dt = Math.min(dt, 0.1); clock.part = day.part; clock.t = day.t; stats.time = day.time; it.calm = performance.now(); now = t;
       if (leaving) { veil = Math.min(1, veil + dt / OUT); if (veil === 1) { leaving = false; return it.stop(); } } else if (veil) veil = Math.max(0, veil - dt / IN);
       const holds = !t && (!ready || it.busy && (held += dt) < LONGER); if (holds) { wait += dt; if (!ready && wait > WAIT) leaving = true; } // the band isn't here yet; if it doesn't come, the game begins without the shot
-      else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said) { said = true; it.voice?.play(t); } }
+      else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said && !it.quiet) { said = true; it.voice?.play(t); } }
       if (t >= TIME) return it.stop(); if (!ready || holds) return;
       const c = W.castle, first = !castle, end = ending = {from: camera.position.clone(), at: focus.clone(), fov: camera.fov, her: focus.clone()}; castle ||= {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value};
       const own = {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value}, v = camera3(t, end, castle.at, X(boss.x)), lens = Math.min(Math.max(1, 1.6 / camera.aspect), 1.7), wide = f => 2 * Math.atan(Math.tan(f * Math.PI / 360) * lens) * 180 / Math.PI, k = smooth(ROAD, HOME3, t);

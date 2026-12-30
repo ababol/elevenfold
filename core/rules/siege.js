@@ -10,6 +10,7 @@ const SIEGE = {level: 2, cost: 10, flame: 3, pile: 6, // base level it comes wit
   fire: 3, floor: 37, burn: 2.4, bite: 0.8}; // fire: seconds the ground burns; floor: how far to each side (3.7 m wide in all). A monster in it catches fire: it burns on for `burn` seconds and loses 1 life every `bite`
 const RIDER = {level: 3, places: [-12, 52], // places: two, on both sides of the door of the hall, one for each knight
   // They fight all the time, and charge every now and then (Arnaud, 2026-12-26: "They should charge every like 20/30 s but otherwise they can attack normally")
+  peace: 450, // it heals only while no monster that fights is this near (Arnaud, 2026-12-30: "when a mounted knight face elite, he cannto die?": an elite strikes so seldom that it had healed again before the next blow)
   guard: 200, out: 330, ride: 190, trot: 110, apart: 14, room: 24, step: 70, // guard, out: how far from you, and before the wall, they go for a monster. apart: the second one keeps so much closer to it than the first. room, step: a monster closer than this makes the horse step back, this fast
   blows: {jab: {time: 0.62, hit: 0.22, reach: 48, most: 1}, stomp: {time: 0.95, hit: 0.49, reach: 40, most: 2}}, stomps: 4, // seconds from the model's moves (view/siege/rider-a.js). reach: from the horse's middle to the monster's edge. most: how many it strikes. stomps: every so many blows the horse does it
   again: [16, 24], rear: 0.96, sees: 380, charge: 270, over: 70, hits: 3, dmg: 3, stun: 0.8, back: [0.65, 1]}; // again: seconds between two charges. rear: the horse rears first. hits: how many monsters one charge may strike. back: how often a small and a big monster it rides through strikes it
@@ -24,7 +25,7 @@ function siegeSpots(add) {
   // It is bought and stands far from here: holding E at the workshop shows where (Arnaud, 2026-12-30: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map"), also while it moves.
   if (stand && standGoal() && shops().includes(o)) add(o.x, 'See where the catapult stands', 0, null, {reach: 34, lock: 'siege'});
   if (standOpen() && !stand.hot) add(stand.x, "Set the catapult's stones on fire", SIEGE.flame, lightPile, {reach: 40});
-  if (town.stage >= RIDER.level) RIDER.places.forEach((x, n) => { if (!units.some(u => u.place === n) && !comingTo(x)) hirePlace(add, x, 'Hire a mounted knight', TROOPS.rider.cost, f => { folk = folk.filter(q => q !== f); recruit({kind: 'rider', x}, f.look); units.at(-1).place = n; }, {reach: 22}); });
+  if (town.stage >= RIDER.level) RIDER.places.forEach((x, n) => { if (!units.some(u => u.place === n) && !comingTo(x)) hirePlace(add, x, 'Hire a mounted knight', TROOPS.rider.cost, f => { folk = folk.filter(q => q !== f); recruit({kind: 'rider', x}, f.look); units.at(-1).place = n; }, {reach: 22, now: true}); }); // now: nobody is free to ride, so the statue says that and holding E shows where to find someone (Arnaud, 2026-12-30: "mouned knight should maybe hold e to indicate there is knight (if i dont have any)")
 }
 // It is built at the workshop, a stone in the sling, and goes to its place from there. there: it stands in its place at once.
 function placeStand(look, there) { const x = there && standGoal() || workshop().x; stand = {x, look, clip: 'ready', t: 0, stones: SIEGE.pile - 1, hot: 0, bowl: 'raw', from: null, lit: null, aim: null, moved: there ? 9 : 0, road: false, left: x, to: x, back: false, run: 0}; sfx.build(); burst(stand.x, 262, ['#ffd766', '#fff', '#c98d45'], 26, 150); }
@@ -82,7 +83,7 @@ const bigFoe = m => MOBS[m.kind].wall > 3, riderDust = (x, y, n) => near(x) && b
 function stepRider(u, dt, T) {
   u.wait -= dt; u.t -= dt; u.again = (u.again ?? 0) - dt; u.hurt = Math.max(0, u.hurt - dt); u.y = standAt(u.x, u); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
   const line = front(1), post = u.follow ? p.x - p.face * (70 + u.place * 52) : Math.max(60, line - 96 - u.place * 60); if (gate && u.follow) { u.ready = false; return waitBelow(u, dt, T); }
-  if (u.hp <= T.tired) u.tired = true; if (u.hp >= T.hp - 3) u.tired = false; if (u.calm > T.rest && u.hp < u.max && !['charge', 'rear'].includes(u.mode)) { u.calm = 0; u.hp++; }
+  if (u.hp <= T.tired) u.tired = true; if (u.hp >= T.hp - 3) u.tired = false; if (u.calm > T.rest && u.hp < u.max && !['charge', 'rear'].includes(u.mode) && !mobs.some(m => !m.dead && m.mode !== 'flee' && (m.awake || m.wave || m.raid) && Math.abs(m.x - u.x) < RIDER.peace)) { u.calm = 0; u.hp++; }
   const stop = nextRift() ? nextRift().x - 60 : Infinity, from = u.follow ? p.x : line;
   if (u.mode === 'charge') {
     const v = RIDER.charge * dt, was = u.x; u.x = Math.min(stop, u.x + u.face * v); u.run += v; if (u.strike > 0) u.strike -= dt; if (Math.floor(u.run / 34) !== Math.floor((u.run - v) / 34)) riderDust(u.x - u.face * 22, u.y, 3);
@@ -93,13 +94,13 @@ function stepRider(u, dt, T) {
     if ((u.x - u.goal) * u.face >= 0 || u.x >= stop || u.struck.size >= RIDER.hits && !(u.strike > 0.2) || u.t <= 0) { u.mode = 'go'; u.wait = 0.4; u.again = RIDER.again[0] + Math.random() * (RIDER.again[1] - RIDER.again[0]); } return;
   }
   if (u.mode === 'rear') { if (u.t <= 0) { u.mode = 'charge'; u.t = 3; u.strike = 0; u.struck = new Set(); riderDust(u.x + u.face * 20, u.y, 8); } return; }
-  const foes = mobs.filter(m => !m.dead && m.mode !== 'flee' && m.y > standAt(m.x) - 60 && m.x < stop + 40 && !(m.home && !m.awake && !u.follow));
+  const foes = mobs.filter(m => !m.dead && m.mode !== 'flee' && m.y > standAt(m.x) - 60 && m.x < stop + 40 && !(m.home && !m.awake && !u.follow) && !(awake() && line && m.x > line)); // while the boss is awake they stay behind the wall too
   if (u.mode === 'blow') {
     const B = RIDER.blows[u.blow];
     if (!u.cut && B.time - u.t >= B.hit) {
       u.cut = true; let n = 0; if (u.blow === 'stomp') riderDust(u.x + u.face * 33, u.y, 10);
       for (const m of foes.filter(m => (m.x - u.x) * u.face > -MOBS[m.kind].hw && Math.abs(m.x - u.x) < B.reach + MOBS[m.kind].hw + 12).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))) if (n++ < B.most) damage(m, T.dmg, u.x, false, u);
-      if (n && u.blow === 'jab' && near(u.x)) burst(u.x + u.face * 54, u.y - 20, ['#ffe9a8', '#ffc65a'], 5, 70); if (!n && riderRock(u)) knockBoss(u);
+      if (n && u.blow === 'jab' && near(u.x)) burst(u.x + u.face * 54, u.y - 20, ['#ffe9a8', '#ffc65a'], 5, 70);
     }
     if (u.t <= 0) { u.mode = 'stand'; u.wait = T.wait * (K.rally || 1) * (0.9 + Math.random() * 0.2); } return;
   }
@@ -110,15 +111,14 @@ function stepRider(u, dt, T) {
   }
   // The nearest monster at the place it holds. Tired, it only strikes what comes to it.
   let foe = null, best = 1e9; for (const m of foes) { const d = Math.abs(m.x - u.x); if (d < best && (u.tired ? Math.abs(m.x - post) < 70 : Math.abs(m.x - from) < (u.follow ? RIDER.guard : RIDER.out) + MOBS[m.kind].hw || !u.follow && m.x < from && m.x > from - 420)) { best = d; foe = m; } }
-  const rock = !foe && !u.tired && riderRock(u), tx = foe ? foe.x : boss.x, wide = foe ? MOBS[foe.kind].hw : GOLEM.half - 20, away = Math.abs(tx - u.x), dir = Math.sign(tx - u.x) || 1, reach = RIDER.blows.jab.reach + wide; u.ready = !!(foe || rock);
+  const tx = foe ? foe.x : post, wide = foe ? MOBS[foe.kind].hw : 0, away = Math.abs(tx - u.x), dir = Math.sign(tx - u.x) || 1, reach = RIDER.blows.jab.reach + wide; u.ready = !!foe;
   if (u.ready && away < reach) {
     u.face = dir; if (u.mode === 'go') u.mode = 'stand';
-    if (u.wait <= 0) { u.count = (u.count || 0) + 1; u.blow = foe && u.count % RIDER.stomps === 0 && away < RIDER.blows.stomp.reach + wide ? 'stomp' : 'jab'; u.mode = 'blow'; u.t = RIDER.blows[u.blow].time; u.cut = false; return; }
-    u.steps = !!foe && away < wide + RIDER.room + (u.steps ? 14 : 0) && (u.x - post) * dir > -60; if (u.steps) { const v = RIDER.step * dt; u.mode = 'go'; u.trot = true; u.x -= dir * v; u.run -= v; return; } // too close for the lance: the horse steps back
+    if (u.wait <= 0) { u.count = (u.count || 0) + 1; u.blow = u.count % RIDER.stomps === 0 && away < RIDER.blows.stomp.reach + wide ? 'stomp' : 'jab'; u.mode = 'blow'; u.t = RIDER.blows[u.blow].time; u.cut = false; return; }
+    u.steps = away < wide + RIDER.room + (u.steps ? 14 : 0) && (u.x - post) * dir > -60; if (u.steps) { const v = RIDER.step * dt; u.mode = 'go'; u.trot = true; u.x -= dir * v; u.run -= v; return; } // too close for the lance: the horse steps back
     if (away < reach - 6 - u.place * RIDER.apart || u.x >= stop) return; // near enough, for the second one too
   }
   const goal = Math.min(stop, u.ready ? tx - dir * (reach - 10 - u.place * RIDER.apart) : post), gap = goal - u.x;
   if (Math.abs(gap) > (u.mode === 'go' ? 6 : u.ready ? 4 : 30)) { u.trot = Math.abs(gap) < 110 && !(u.follow && !u.ready) || !u.follow && !u.ready && Math.abs(gap) < 160; u.mode = 'go'; const v = (u.trot ? RIDER.trot : RIDER.ride) * dt; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else if (u.mode !== 'stand') { u.mode = 'stand'; if (!u.ready) u.face = u.follow ? p.face : 1; }
   if (u.x > stop) u.x = stop;
 }
-const riderRock = u => u.follow && !LEVEL.aloof?.() && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;

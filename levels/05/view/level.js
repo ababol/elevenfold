@@ -6,7 +6,7 @@ import {daySunColor} from './sky.js';
 import {FINE, shared} from './mat.js';
 import {M, have, figure, load, still as model} from './models.js';
 import {loadGlb} from './glb.js';
-import {loadLand, ledge, LAND, LOW, solar} from './world.js';
+import {loadLand, ledge, UNDER_WALL, LAND, LOW, solar} from './world.js';
 import {BUILT as HOUSES, loadBuildings, toneFirst, toneLater, hangDoor, vane} from './buildings.js';
 import {MIST, KEYS, OPEN} from './areas.js';
 import {file as foeFile} from './foes.js';
@@ -14,7 +14,7 @@ import {frame, hinges, prepareChange, change, makeExit, showExit} from './change
 import {kraken, poseKraken, readyBoss} from './boss.js';
 import {WILD_FILES, readyWild, wildReady, makeWild, poseWild, mirrorWild} from './wild.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
-export {ledge};
+export {ledge, UNDER_WALL};
 export {openTitle} from './quay-title.js';
 
 const mine = (names, joints) => Promise.all(names.map(n => loadGlb({[n]: {url: `tide/${n}.glb`, kinds: {'*': 'enamel'}, joints: joints(n), exact: /-arm$/.test(n) /* bent by rig() */}}))), foes = Object.keys(MOBS).map(foeFile);

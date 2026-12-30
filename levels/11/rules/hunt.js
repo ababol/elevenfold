@@ -74,7 +74,7 @@ LEVEL.mob = (m, dt) => {
   if (T.does === 'dive' && m.mode === 'act') { // swoops along, looses one arrow down its own line of flight, and climbs back over the hedge
     const o = m.prey && m.prey.x !== undefined ? m.prey : null, wall = wallBefore(m.x), gx = o ? o.x : m.prey === 'wall' ? wall?.x ?? 0 : 0, gy = o ? o.y - 20 : GROUND_Y - 34, down = m.t > 0.5; if (m.struck === false) m.face = Math.sign(gx - m.x) || m.face;
     const vx = down ? m.face * 150 : -m.face * 120, vy = down ? 130 : (GROUND_Y - T.high - m.y) * 3; m.vx = toward(m.vx, vx, 900 * dt); m.vy = toward(m.vy, clamp(vy, -190, 150), 900 * dt); m.x += m.vx * dt; m.y = Math.min(GROUND_Y - 60, m.y + m.vy * dt);
-    if (m.struck === false && m.t < 0.62) { m.struck = true; const x = m.x + m.face * 12, y = m.y - 8, a = Math.atan2(gy - y, gx - x); shots.push({x, y, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225, a, by: m, wall: m.prey === 'wall' ? T.wall : 0}); if (near(m.x)) tone(900, 400, 0.12, 'sawtooth', 0.04); }
+    if (m.struck === false && m.t < 0.62) { m.struck = true; const x = m.x + m.face * 12, y = m.y - 8, a = Math.atan2(gy - y, gx - x); shots.push({x, y, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225, a, by: m, up: overWall(m.prey), wall: m.prey === 'wall' ? T.wall : 0}); if (near(m.x)) tone(900, 400, 0.12, 'sawtooth', 0.04); }
     if (wall && m.x < wall.x + 14 + T.hw) m.x = wall.x + 14 + T.hw; if (m.t <= 0) { m.mode = 'rest'; m.t = T.rest; } return true;
   }
   return false;

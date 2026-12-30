@@ -60,5 +60,5 @@ Object.assign(LEVEL, {
   unbent: (a, m) => MOBS[m.kind].rein && a.vy > Math.abs(a.vx) * 0.45, // a shot at the planks is not bent towards the bull
   mob: (m, dt) => stepHeld(m, dt) || crash(m),
   harm: (m, n) => m.mode === 'pinned' ? n * TUNE.pin.double : n, // a held bull can't cover itself
-  aloof: () => stage.on, barTop: () => stage.on, // on the loose stone the soldiers can't reach him, and his life stands at the top
+  barTop: () => stage.on, // on the loose stone his life stands at the top
 });

@@ -79,11 +79,12 @@ export function createCoop({menu, begun, over, alone, resume, keep, up, paradise
   /* ---------- the friend ---------- */
   const met = () => { if (me === 1) line.tell({hello: {build: NAMES.build, fingers: fingers()}}); };
   function hear(m) {
+    if (going && !m.up) return; // on the way up: a world sent again now would begin this floor once more, and the note that two are coming would be lost
     if (m.hello && me === 0) {
       if (m.hello.build !== NAMES.build) { line.tell({no: 'version'}); return card('failed', 'Your friend can\'t join', WHY.version, [playing() ? LEAVE : BACK]); }
       theirs = left = false; if (mode === 'waiting') return welcome(m.hello);
       if (mode === 'online') { two.kits[1].p.touch = m.hello.fingers; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine}); if (shown === 'away') close(); } // they had gone, or their page was opened again: they get the world as it is
-    } else if (m.up) { if (going) up(me === 0); else onward(true); } else if (m.end) { if (/ending|won/.test(state)) finish(); }
+    } else if (m.up) { if (going) up(me === 0); else if (state === 'won') onward(true); else setTimeout(() => going || onward(true), 2000); /* they were a moment quicker: here it is won in a moment too */ } else if (m.end) { if (/ending|won/.test(state)) finish(); }
     else if (m.no || m.full) { hangUp(); mode = 'off'; card('failed', 'You can\'t join', WHY[m.no || 'full'], [BACK], '', cancel); }
     else if (m.soon && me === 1) card('wait', 'Joining your friend', 'Their game has just ended. You are in as soon as the next one starts.', [BACK], '', cancel);
     else if (m.start && me === 1) { mode = 'online'; theirs = left = false; age = m.age; begin(m.start); }
@@ -99,7 +100,7 @@ export function createCoop({menu, begun, over, alone, resume, keep, up, paradise
     if (rests) { mine = true; menu.open('pause'); } two.stow(); line.tell({whole: {at: 0, world: world.pack()}, game, age, paused: mine}); say(p.x, p.y - 58, 'Your friend is here!', '#9fd8ff');
   }
   let mended = -9; function repair(t) { // should never happen: both worlds are no longer the same. The host's counts
-    if (performance.now() - mended < 3000) return; mended = performance.now(); console.warn('The two worlds differed at', t); window.drifts = (window.drifts || 0) + 1; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine});
+    if (going || performance.now() - mended < 3000) return; mended = performance.now(); console.warn('The two worlds differed at', t); window.drifts = (window.drifts || 0) + 1; const w = sync.whole(); age++; sync.begin(w.at, age); line.tell({whole: w, game, age, paused: mine});
   }
   function start(o) { age++; const g = {came, trail: save.trail, fingers: o.fingers, seed: api.seed ?? Math.random() * 2 ** 31 | 0, jump: api.jump || ''}; line.tell({start: g, age}); begin(g); }
   function begin(g, whole, live) { // live: into the game that is being played here

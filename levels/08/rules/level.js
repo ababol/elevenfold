@@ -37,7 +37,7 @@ const NIGHT = {first: 7, more: 3.4, grow: 0.2, most: 60, freed: 0.58, army: {fro
 const BEST = 2, LUCK = [[0.2, 0, 0], [0.25, 0.03, 0], [0.3, 0.06, 0]];
 const DROP = {flea: 0.002, shrimp: 0.006, skate: 0.006, slug: 0.02, crab: 0.025, angler: 0.012, tough: 0.03, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 1], startCoins: 20});
-TROOPS.kip.hp = 4;
+TROOPS.kip.hp = 6;
 TUNE.boss = {
   gap: [0.9, 0.9, 0.55], crawl: [44, 54, 54], come: [130, 0, 150], near: [205, 0, 270], // per part: the pause between attacks, how fast it moves, how fast it comes close before it strikes, how close
   slapWarn: 0.97, tuckWarn: 1.1, slamWarn: 1.4, // the moment of the blow in Astra's moves (view/boss-moves.js)
