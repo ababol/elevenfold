@@ -90,7 +90,7 @@ export function calmly() {
 async function warmComputer() {
   window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; await ways3.ready(); do await pause(); while (!scene.environment);
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } /* twice, because some parts wait for others */ for (const job of atBoss(() => own3.ahead?.(hero, party())) || []) { await pause(); atBoss(job); }
-  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); await window.GPU?.settled(); window.prepared = true;
+  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); if (window.GPU) { await pause(); sky3.mirror(scene, 'ahead', true); } /* the light of the sky: drawn once at the start, before the level changed the sky's drawing program, and else not again before Play. The next picture makes it anew for its own hour */ await window.GPU?.settled(); window.prepared = true;
 }
 export async function prepare3() {
   if (!PHONE) { if (!window.KEEP) warmComputer(); return; } const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
