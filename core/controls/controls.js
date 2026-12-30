@@ -127,7 +127,7 @@ const LONG = {ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '�
 const marks = keep.get('marks', {}); // what the keys that aren't letters write on your keyboard, once you have chosen them
 function label(code, short) { return (short && SHORT[code]) || (/^Key/.test(code) ? !chosen && seen[code] || letterIn(layout(), code) || code.slice(3) : marks[code] || LONG[code] || code.replace(/^(Digit|Numpad)/, '')); }
 
-const ACTIONS = [['KeyA', 'Move left'], ['KeyD', 'Move right'], ['KeyW', 'Jump, and again in the air'], ['KeyS', 'Catch or parry'], ['Space', 'Dodge (or tap a direction twice)'], ['KeyE', 'Build, recruit, pick up. Hold it at a building to see your town, at the way out to leave'], ['ArrowUp', 'Aim and shoot up'], ['ArrowLeft', 'Aim and shoot left'], ['ArrowDown', 'Aim and shoot down'], ['ArrowRight', 'Aim and shoot right'], ['KeyC', 'Change the camera']];
+const ACTIONS = [['KeyA', 'Move left'], ['KeyD', 'Move right'], ['KeyW', 'Jump, and again in the air'], ['KeyS', 'Catch or parry'], ['Space', 'Dodge (or tap a direction twice)'], ['KeyE', 'Build, hire, pick up. Hold it at a building to see your town, at the way out to leave'], ['ArrowUp', 'Aim and shoot up'], ['ArrowLeft', 'Aim and shoot left'], ['ArrowDown', 'Aim and shoot down'], ['ArrowRight', 'Aim and shoot right'], ['KeyC', 'Change the camera']];
 const SAME = Object.fromEntries(ACTIONS.map(([c]) => [c, c]));
 const PRESETS = [
   {name: 'Left hand moves', binds: {}},
@@ -147,7 +147,7 @@ addEventListener('keydown', e => {
   if (!e.isTrusted) return; if (!e.shiftKey && !e.altKey) learn(e.code, e.key); if (!/^(Meta|Control|Alt)/.test(e.key)) using('keys');
   if (asking) { eat(e); if (!e.repeat) answer(e); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || writing(e)) return; const at = place();
-  if (at === 'menu') { if (view() === 'commands' && !/^(Escape|Backspace|Tab|F\d+)$/.test(e.code) && e.code !== 'KeyM') { eat(e); inCommands(e.code, e.repeat); } return; }
+  if (at === 'menu') { if (view() === 'commands' && /^(Escape|Backspace)$/.test(e.code) && out()) return eat(e); if (view() === 'commands' && !/^(Escape|Backspace|Tab|F\d+)$/.test(e.code) && e.code !== 'KeyM') { eat(e); inCommands(e.code, e.repeat); } return; }
   if (at !== 'play') return; const game = back[e.code];
   if (game === e.code) return; if (game) { eat(e); if (!e.repeat) down(game, 'key ' + e.code); } else if (SAME[e.code]) eat(e);
 }, {capture: true});
@@ -232,7 +232,7 @@ function inMenu(where, b, a, hit, any, t) {
   if (where === 'menu') {
     if (asking) { if (hit(1)) { const g = asking; asking = null; paint(g); } return; }
     if (view() === 'start') { if (any >= 0) tap('Enter'); return; }
-    if (view() === 'commands') { if (go) inCommands(go); if (hit(0)) inCommands('Enter'); if (hit(4) || hit(5)) turn(hit(5) ? 1 : -1); if (hit(1) || hit(9)) tap('Escape'); return; }
+    if (view() === 'commands') { if (go) inCommands(go); if (hit(0)) inCommands('Enter'); if (hit(4) || hit(5)) turn(hit(5) ? 1 : -1); if ((hit(1) || hit(9)) && !out()) tap('Escape'); return; }
     if (go) tap(go); if (hit(0)) tap('Enter'); if (hit(1)) tap('Escape'); if (hit(9)) tap(el('menu').dataset.mode === 'pause' ? 'Escape' : 'Enter');
   } else if (where === 'panel') { if (hit(0) || hit(9)) el(el('next')?.hidden === false ? 'next' : 'go').click(); else if (hit(1)) tap('Escape'); }
   else if (where === 'sheet') onBoard(go, hit);
@@ -488,13 +488,27 @@ const assist = (() => {
 })();
 /* assist: end */
 
-/* ---------- the Commands page of the menu: one part for each way to play ---------- */
-const TABS = [['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']];
+/* ---------- the Commands page of the menu. It opens with the few things to know for what you play with, in short lines; one button leads to everything that can be changed (deep), with a part for each way to play ----------
+   Arnaud, 30 December 2026: the page was "a bit" too complex */
+const TABS = [['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']].filter(([id]) => id !== 'touch' || GLASS || navigator.maxTouchPoints > 0), MORE = {keys: 'Change keys', pad: 'Controller options', touch: 'Touch options'};
+let deep = false;
 const sheetOf = () => el('menu')?.querySelector('[data-view=commands] .sheet'), kbd = s => `<kbd>${s}</kbd>`, esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const rows = list => `<dl>${list.map(([k, does]) => `<dt>${k}</dt><dd>${does}</dd>`).join('')}</dl>`;
+function brief() { // what each thing does, for the way of playing in use: [sign, words], and the two that are rarely needed in one quiet line
+  const key = c => `<kbd class="key" data-key="${c}">${esc(label(binds[c]))}</kbd>`, use = 'Build, hire, pick up', twice = 'Jump, twice to go higher';
+  if (device === 'keys') return [[[key('KeyA') + key('KeyD'), 'Move'], [key('KeyW'), twice], [key('KeyS'), 'Catch or parry'], [key('Space'), 'Dodge'], [`<span class="arrows">${['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map(key).join('')}</span>`, 'Aim and shoot'], [key('KeyE'), use]], [[key('KeyC'), 'Camera'], [kbd('Esc'), 'Pause']]];
+  if (device === 'pad') { const n = PADS[brand]; return [[['Left stick', 'Move'], [kbd(n.a), twice], [kbd(n.l1), 'Catch or parry'], [kbd(n.r1), 'Dodge'], ['Right stick', 'Aim and shoot'], [kbd(n.y), use]], [[kbd(n.view), 'Camera'], [kbd(n.menu), 'Pause']]]; }
+  return [simple ? [['Left thumb', 'Walk'], [icon('KeyW'), twice], [icon('KeyE'), 'Hold: build, hire, pick up'], ['Swipe right side', 'Dodge or catch'], ['Shooting', 'Sella does it by herself']] : [['Left thumb', 'Walk'], [icon('Arrow'), 'Shoot, drag to aim'], [icon('KeyW'), twice], [icon('Space'), 'Dodge or catch'], [icon('KeyE'), use]], []];
+}
 function paint(focus) {
-  const sheet = sheetOf(); if (!sheet) return; let box = sheet.querySelector('.ways'); if (!box) { sheet.querySelector('dl')?.remove(); box = document.createElement('div'); box.className = 'ways'; sheet.querySelector('h2').after(box); box.addEventListener('click', clicked); }
-  const tab = shown || device, had = box.contains(document.activeElement) ? document.activeElement.dataset.is : null; let body = '';
+  const sheet = sheetOf(); if (!sheet) return; let box = sheet.querySelector('.ways'); if (!box) { sheet.querySelector('dl')?.remove(); box = document.createElement('div'); box.className = 'ways'; sheet.querySelector('h2').after(box); box.addEventListener('click', clicked); sheet.querySelector('.back').addEventListener('click', e => { if (out()) e.stopImmediatePropagation(); }, {capture: true}); }
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.is : null, title = sheet.querySelector('h2'); let body = ''; box.classList.toggle('brief', !deep);
+  if (!deep) {
+    const [main, rare] = brief(); title.textContent = 'Commands';
+    box.innerHTML = rows(main) + (rare.length ? `<p class="rare">${rare.map(([k, does]) => `<span>${k} ${does}</span>`).join('')}</p>` : '') + `<p class="row"><button class="pick" data-is="deep" data-deep>${MORE[device]}</button></p>`;
+    if (focus || had) box.querySelector('[data-deep]').focus({preventScroll: true}); return;
+  }
+  const tab = shown || device; title.textContent = MORE[tab];
   if (tab === 'keys') {
     const key = c => `<button class="key" data-is="${c}" data-bind="${c}" aria-label="Change this key, now ${esc(label(binds[c]))}">${asking === c ? '…' : esc(label(binds[c]))}</button>`, does = Object.fromEntries(ACTIONS);
     body = `<p class="row"><span>Hands</span>${PRESETS.map((q, i) => `<button class="pick${same(q) ? ' on' : ''}" data-is="set${i}" data-set="${i}">${q.name}</button>`).join('')}</p><p class="row"><span>Letters</span><button class="pick on" data-is="letters" data-letters>${layout()}${chosen ? '' : ', found by itself'}</button></p><p class="tell" role="status">${asking ? 'Press the new key now. Esc keeps the old one.' : 'Choose any key below to change it.'}</p>`
@@ -507,20 +521,21 @@ function paint(focus) {
     const way2 = (on, name, id) => `<button class="pick${on ? ' on' : ''}" aria-pressed="${on}" data-is="touch${id}" data-touch="${id}">${name}</button>`;
     body = `<p class="row"><span>Buttons</span>${way2(simple, 'Simple', 'simple')}${way2(!simple, 'All buttons', 'buttons')}</p>` + (simple
       ? rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('KeyW'), 'The big button: jump, and again in the air'], [icon('KeyE'), 'Next to something to build or buy, it pays. Hold it to put in all the coins. At the way out, hold it to leave'], ['Swipe right side', 'Dodge left or right. Just before a shot hits you: catch it'], ['Shooting', `Sella shoots by herself. ${LEVEL.aims || 'At a boss she shoots steps to climb, then its weak spot'}`]])
-      : rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('Arrow'), 'Tap: shoots the nearest enemy. To aim yourself, drag and let go'], [icon('KeyW'), 'Jump, and again in the air'], [icon('Space'), 'Dodge. Catches a shot that is about to hit you'], [icon('KeyE'), 'Shows up where you can build, recruit or pick up']]));
+      : rows([['Left thumb', 'Slide to walk. Flick down to drop from a ledge'], [icon('Arrow'), 'Tap: shoots the nearest enemy. To aim yourself, drag and let go'], [icon('KeyW'), 'Jump, and again in the air'], [icon('Space'), 'Dodge. Catches a shot that is about to hit you'], [icon('KeyE'), 'Shows up where you can build, hire or pick up']]));
   }
   box.innerHTML = `<p class="row tabs">${TABS.map(([id, name]) => `<button class="pick${id === tab ? ' on' : ''}" aria-pressed="${id === tab}" data-is="tab${id}" data-tab="${id}">${name}</button>`).join('')}</p>${body}`;
   const to = focus || had; if (to) box.querySelector(`[data-is="${to}"]`)?.focus({preventScroll: true});
 }
-const does_use = () => 'Build, recruit, pick up. Hold it at a building to see your town, at the way out to leave', icon = c => `<kbd class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[c]}</svg></kbd>`;
+const does_use = () => 'Build, hire, pick up. Hold it at a building to see your town, at the way out to leave', icon = c => `<kbd class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[c]}</svg></kbd>`;
+function out() { if (!deep) return false; deep = false; asking = null; shown = null; paint('deep'); return true; } // Back and Esc: from the options to the short page first
 const note = text => { const n = sheetOf()?.querySelector('.tell'); if (n) n.textContent = text; };
 function clicked(e) {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.tab) { asking = null; shown = d.tab; paint(d.is); } else if (d.set) { asking = null; choose({...SAME, ...PRESETS[d.set].binds}); } else if (d.bind) { asking = d.bind; paint(d.is); } else if (d.shake) { still(); shakes = d.shake === 'true'; keep.set('vibration', shakes); paint(d.is); if (shakes) feel('hurt', true); } else if (d.touch) { lift(); simple = d.touch === 'simple'; keep.set('touch', d.touch); paint(d.is); }
+  if ('deep' in d) { deep = true; shown = null; paint('tab' + device); sheetOf().scrollTop = 0; } else if (d.tab) { asking = null; shown = d.tab; paint(d.is); } else if (d.set) { asking = null; choose({...SAME, ...PRESETS[d.set].binds}); } else if (d.bind) { asking = d.bind; paint(d.is); } else if (d.shake) { still(); shakes = d.shake === 'true'; keep.set('vibration', shakes); paint(d.is); if (shakes) feel('hurt', true); } else if (d.touch) { lift(); simple = d.touch === 'simple'; keep.set('touch', d.touch); paint(d.is); }
   else if ('letters' in d) { const all = [null, ...Object.keys(LAYOUTS)]; chosen = all[(all.indexOf(chosen) + 1) % all.length]; keep.set('layout', chosen); paint(d.is); }
 }
-function turn(by) { const i = TABS.findIndex(([id]) => id === (shown || device)); asking = null; shown = TABS[(i + by + 3) % 3][0]; paint('tab' + shown); }
-const lit = (code, on) => { const b = el('menu')?.querySelector(`[data-bind="${back[code]}"]`); b?.classList.toggle('lit', on); };
+function turn(by) { if (!deep) return; const i = TABS.findIndex(([id]) => id === (shown || device)); asking = null; shown = TABS[(i + by + TABS.length) % TABS.length][0]; paint('tab' + shown); }
+const lit = (code, on) => { const b = el('menu')?.querySelector(`:is([data-bind="${back[code]}"],[data-key="${back[code]}"])`); b?.classList.toggle('lit', on); };
 function inCommands(code, again) { // arrows go from button to button, Enter presses
   const list = [...sheetOf().querySelectorAll('button')].filter(b => b.offsetParent), now = list.includes(document.activeElement) ? document.activeElement : list.at(-1); lit(code, true);
   if (/^(Enter|NumpadEnter|Space)$/.test(code)) { if (!again) now.click(); return; } if (!/^Arrow/.test(code)) return;
@@ -528,7 +543,7 @@ function inCommands(code, again) { // arrows go from button to button, Enter pre
   for (const b of list) { const r = boxOf(b), dx = mx(r) - mx(at), dy = my(r) - my(at), ahead = (flat ? dx : dy) * sign, off = Math.abs(flat ? dy : dx); if (b === now || ahead < 6 || flat && off > 22) continue; const s = ahead + off * (flat ? 2 : 0.3); if (s < score) { score = s; best = b; } }
   if (best) { best.focus({preventScroll: true}); best.scrollIntoView({block: 'nearest'}); }
 }
-new MutationObserver(() => { const m = el('menu'); if (!m?.dataset.mode) return; words(); if (m.hidden || m.dataset.view !== 'commands') { asking = null; shown = null; poll.sheet = false; } else if (!poll.sheet) { poll.sheet = true; paint(); } }).observe(root, {subtree: true, attributes: true, attributeFilter: ['data-view', 'data-mode', 'hidden']});
+new MutationObserver(() => { const m = el('menu'); if (!m?.dataset.mode) return; words(); if (m.hidden || m.dataset.view !== 'commands') { asking = null; shown = null; deep = false; poll.sheet = false; } else if (!poll.sheet) { poll.sheet = true; paint(); } }).observe(root, {subtree: true, attributes: true, attributeFilter: ['data-view', 'data-mode', 'hidden']});
 
 addEventListener('blur', () => { still(); dropAll(); lift(); asking = null; }); addEventListener('pagehide', still); document.addEventListener('visibilitychange', () => { if (document.hidden) still(); });
 root.dataset.controls = device; whichWay(); const loop = t => { requestAnimationFrame(loop); poll(t); touchLook(t); hintLook(); }; requestAnimationFrame(loop);
