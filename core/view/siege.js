@@ -17,7 +17,7 @@ import * as FIRE from './siege/fire-shot.js';
 import * as HIT from './siege/stone-hit.js';
 import * as STONE from './siege/stone-shot.js';
 export const FILES = ['rider-a', 'post-a', 'cata-b', 'stone-shot', 'fire-shot', 'stone-hit', 'fire-field', 'fire-mob'], riderFile = face => 'rider-a-' + face;
-const BUY = 0.65, WAITS = [0.3, 0.52], STAND_Z = -2.75, POST_Z = -3.1; // BUY: seconds into the statue's clip `buy` when the living knight appears. WAITS: paid for, and still on the way: the gold climbs up the statue and stays there
+const BUY = 0.65, WAITS = [0.3, 0.52], STAND_Z = -1.9, POST_Z = -3.1; // BUY: seconds into the statue's clip `buy` when the living knight appears. STAND_Z: beside the road, close to you (Arnaud, 2026-12-30: "also maybe its a bit too much in bg"; -2.75 before). WAITS: paid for, and still on the way: the gold climbs up the statue and stays there
 
 const still = f => { for (const j of f.joints) { const b = f.J[j.name]; b.position.set(...j.at); b.rotation.set(0, 0, 0); b.scale.setScalar(1); } };
 // A model with a person: the knight sits on the horse's joint `seat`, the villager stands beside the catapult. Both are drawn like everyone else.
@@ -85,6 +85,8 @@ export function createSiege({scene, S, X, Y, FACES, actor, fine}) {
     at(x) { const q = posts.find(q => q.x === x && q.root.visible); return q ? {figure: q.f, at: [X(x), 1.2, POST_Z], top: [2.9, POST_Z]} : swing && stand && stand.x === x ? {figure: swing.f, at: [X(x), 2, STAND_Z], top: [5.2, STAND_Z]} : null; },
     lit(cam, renderer, light, V) { for (const q of posts) if (q.root.visible) q.lit(cam, renderer, V.copy(q.root.position).setY(1.2), light); },
     glow: () => fires.map(f => [f.x, Math.min(1, f.age * 5, (SIEGE.fire - f.age) * 1.6)]), // how strongly each fire lights the ground
+    // Whoever walks past the catapult walks in front of it, not through it: how far back somebody at x may be who wants to be at z.
+    clear(x, z) { const q = stand; return !q || x < q.x - 58 || x > q.x + 40 || z < STAND_Z - 1.2 ? z : Math.max(z, STAND_Z + 1.25); },
     lampOff: x => !!stand && x > stand.x - 62 && x < stand.x + 42, // a street lamp gives way to it
   };
 }
