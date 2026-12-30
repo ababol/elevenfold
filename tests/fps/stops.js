@@ -1,13 +1,17 @@
-// What happened in each picture that took too long? Paste into the running game (WebGPU), then: STOPS.start(33); play; STOPS.done()  -> the longest ones first
-// ms: since the picture before; ours: time in our own code; what: call, how often, ms in it (forge.done holds the pipelines it makes); names: programs that were made or new ones that were linked
+// WebGPU: what came just before each stop of the picture. Run it before the page's own scripts (it waits for the engine), play, then: STOPS()
+// Each stop: [s since the start, ms long, ms of it in our own code, programs still open, what was ordered in the 3 s before it: [ms before the stop's end, what, ms the call took, which]]
 (() => {
-  const S = window.STOPS = {list: [], start(most = 33) { S.most = most; S.list = []; last = 0; now = fresh(); S.on = true; }, done(n = 25) { S.on = false; return JSON.stringify(S.list.sort((a, b) => b.ms - a.ms).slice(0, n)); }};
-  const fresh = () => ({what: {}, names: [], own: 0}); let now = fresh(), last = 0;
-  const wrap = (o, k, name = k, note) => { const f = o?.[k]; if (typeof f !== 'function') return; o[k] = function (...a) { if (!S.on) return f.apply(this, a); const t = performance.now(); try { return f.apply(this, a); } finally { const w = now.what[name] ||= [0, 0]; w[0]++; w[1] += performance.now() - t; const s = note?.(a, this); if (s && now.names.length < 12) now.names.push(s); } }; };
-  const D = GPU.device, Q = D.queue;
-  for (const k of ['createShaderModule', 'createRenderPipeline', 'createTexture', 'createBuffer', 'createBindGroup', 'createCommandEncoder']) wrap(D, k); for (const k of ['submit', 'writeTexture', 'writeBuffer', 'copyExternalImageToTexture']) wrap(Q, k, k, k === 'copyExternalImageToTexture' ? a => 'image ' + [a[2].width ?? a[2][0], a[2].height ?? a[2][1]].join('x') : k === 'writeTexture' ? a => { const s = a[3], w = s.width ?? s[0], h = s.height ?? s[1]; return w * h > 65536 && `points ${w}x${h}`; } : null);
-  wrap(GPU, 'linkProgram', 'link', a => 'program ' + (a[0]?.half?.id ?? '')); wrap(GPU, 'compileShader', 'compile'); wrap(GPU, 'texImage2D'); wrap(GPU, 'texSubImage2D'); wrap(GPU, 'generateMipmap'); wrap(GPU, 'flush'); wrap(GPU, 'bufferData');
-  if (GPU.forge) wrap(GPU.forge, 'done', 'forge.done', a => 'forged ' + (GPU.forge.open.get(a[0])?.key ?? a[0])); wrap(window, 'step', 'rules');
-  for (const k of ['parse', 'stringify']) wrap(JSON, k, 'JSON'); const raf = window.requestAnimationFrame; window.requestAnimationFrame = f => raf(t => { const a = performance.now(); try { f(t); } finally { now.own += performance.now() - a; } });
-  const each = () => { const t = performance.now(); if (S.on && last && t - last > S.most) S.list.push({at: +(window.clock ? clock.t : t / 1000).toFixed(1), ms: Math.round(t - last), ours: Math.round(now.own), skipped: GPU.count.skipped, open: GPU.forge?.open.size, what: Object.fromEntries(Object.entries(now.what).filter(([, v]) => v[1] >= 1).map(([k, v]) => [k, v[0] + 'x ' + v[1].toFixed(0)])), names: now.names}); last = t; now = fresh(); raf(each); }; raf(each);
+  const log = [], stops = []; let last = 0, own = 0;
+  const note = (what, began, which) => { const now = performance.now(); log.push([now, what, Math.round(now - began), which]); if (log.length > 400) log.splice(0, 200); };
+  const around = (o, k, what, which) => { const was = o[k]; o[k] = function (...a) { const t = performance.now(); try { return was.apply(this, a); } finally { note(what, t, which?.(...a)); } }; };
+  const look = setInterval(() => {
+    const g = window.GPU, f = g?.forge; if (!f || f.stops) return; f.stops = true; clearInterval(look); const gl = f.gl, name = j => `${j.h.id} x${j.how.multisample.count}`;
+    around(gl, 'build', 'build', name); around(f, 'done', 'helper done', n => n); around(f, 'hire', 'helpers hired');
+    const first = gl.first; gl.first = function (...a) { this.starter && !this.starter.noted && (() => { const s = this.starter; this.starter = (...b) => { const t = performance.now(); s(...b); note('first use', t, `x${b[1].multisample.count}`); const q = performance.now(); g.device.queue.onSubmittedWorkDone().then(() => { if (performance.now() - q > 100) note('first use finished', q); }); }; this.starter.noted = true; })(); return first.apply(this, a); };
+    for (const k of ['createRenderPipeline', 'createTexture', 'createShaderModule']) around(g.device, k, k, d => d.size ? `${d.size} ${d.format}` : '');
+    const post = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...a) { if (m?.how) note('helper begins', performance.now(), `${m.n} x${m.how.multisample.count}`); return post.call(this, m, ...a); };
+  }, 5);
+  const ask = window.requestAnimationFrame; window.requestAnimationFrame = f => ask.call(window, t => { const b = performance.now(); f(t); own = Math.max(own, performance.now() - b); });
+  const tick = () => { const now = performance.now(), gap = now - last; if (last && gap > 120) stops.push([+(now / 1000).toFixed(1), Math.round(gap), Math.round(own), window.GPU?.forge?.open.size, log.filter(l => l[0] > now - gap - 3000 && (l[2] > 2 || !/^create/.test(l[1]))).map(l => [Math.round(now - l[0]), ...l.slice(1)])]); own = 0; last = now; ask.call(window, tick); }; ask.call(window, tick);
+  window.STOPS = all => JSON.stringify(all ? log.map(l => [Math.round(l[0]), ...l.slice(1)]) : stops); // STOPS(true): the last orders, stop or not
 })();
