@@ -363,6 +363,8 @@ export function dressLand(W) {
 // So the game is saved and the page loaded again on the same floor. After two times within a minute there is a message instead of a third try. A game for two ends with the page, so there the player is told first and nothing loads by itself.
 const KEY = 'elevenfold-redraw', SPAN = 60000, PATIENCE = 20000, wait = ms => new Promise(ok => setTimeout(ok, ms)); let going = false, broken = false, answer = null;
 const times = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]').filter(t => Date.now() - t < SPAN); } catch { return []; } };
+// Phones with WebGPU do the same: iOS closes Safari's graphics process when memory is short. The second time within a minute the game takes WebGL with the simplest picture, which needs less, until the tab is closed (CALM, read in view.js).
+export const CALM = 'elevenfold-calm'; const again = PHONE ? 'close this page' : 'quit ElevenFold';
 function say(text, then = () => {}) {
   const box = document.createElement('p'); box.setAttribute('role', 'alert'); box.textContent = text;
   box.style.cssText = 'position:fixed;inset:0;z-index:99;margin:0;padding:12vh 12vw;display:grid;place-items:center;text-align:center;background:#071336;color:#ffeed0;font:600 24px/1.5 Figtree,system-ui,sans-serif'; document.body.append(box); answer = then;
@@ -372,11 +374,26 @@ async function drawAgain() {
   // A page that is left while its modules still wait blocks the next one in this engine, so the loading ends first, well (main.js gives out `quality` last of all) or badly. What never ends does no harm.
   for (const end = performance.now() + PATIENCE; !window.quality && !broken && performance.now() < end;) await wait(100); if (broken) await wait(500);
   const two = window.coop?.on, mine = !two || window.coop.host ? ' Your game is saved.' : ''; try { window.save?.keep(true); } catch (e) { console.error(e); } if (two) window.auto = false;
-  if (was.length > 1) return say(`The picture stopped several times in a row.${mine} Please quit ElevenFold and open it again.`);
-  try { sessionStorage.setItem(KEY, JSON.stringify([...was, Date.now()])); } catch { return say(`The picture stopped.${mine} Please quit ElevenFold and open it again.`); /* without a count it could go on for ever */ }
+  if (was.length > 1) return say(`The picture stopped several times in a row.${mine} Please ${again} and open it again.`);
+  try { if (PHONE && was.length) sessionStorage.setItem(CALM, '1'); sessionStorage.setItem(KEY, JSON.stringify([...was, Date.now()])); } catch { return say(`The picture stopped.${mine} Please ${again} and open it again.`); /* without a count it could go on for ever */ }
   if (two) return say(`The picture stopped, and the game for two ended with it.${mine} Press any key to load the floor again. Then choose Play as two to meet again.`, () => location.reload()); location.reload();
 }
-if (WEBKIT) {
+if (WEBKIT || PHONE) {
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, x => { if (!answer) return; x.preventDefault(); x.stopImmediatePropagation(); answer(); }, true); // from the start, so that it comes before the menu's own
-  for (const e of ['error', 'unhandledrejection']) addEventListener(e, () => { broken = !window.quality; }); document.getElementById('c').addEventListener('webglcontextlost', drawAgain); // WebGPU sends the same event
+  for (const e of ['error', 'unhandledrejection']) addEventListener(e, () => { broken = !window.quality; }); document.getElementById('c').addEventListener('webglcontextlost', e => { if (WEBKIT || !(e instanceof WebGLContextEvent)) drawAgain(); }); // WebGPU sends the same event (gpu/gpu.js), but a plain one: phones with WebGL stay as they were
+}
+
+// Phones: the next floor, or the same one again, loads in the same process as the page that is left, and Safari takes that page's memory back only when it comes to it. The two together went over what iOS allows a page (2,048 MB) and it closed the game,
+// every time it was opened twice in one tab (iPhone 16 Pro, 30 December 2026). So a page that is left lets go by itself, at once, of all that is big: points, pictures, sounds. If the browser brings it back all the same, it loads anew.
+const big = [], known = new WeakSet(), keep = x => { if (x && !known.has(x)) { known.add(x); big.push(new WeakRef(x)); } return x; };
+export function empty() {
+  const free = a => { try { a?.buffer?.transfer?.(0); } catch {} /* memory of a WebAssembly stays */ };
+  for (const w of big.splice(0)) { const x = w.deref(); if (!x) continue; if (x.close) try { x.close()?.catch?.(() => {}); } catch {} else if (x.getChannelData) for (let i = 0; i < x.numberOfChannels; i++) free(x.getChannelData(i)); else free(x.array || x.data?.array); }
+}
+if (PHONE) {
+  const late = (of, name) => { const own = of?.[name]; if (own) of[name] = function (...a) { if (this && this !== window) keep(this); /* the player for sounds */ const p = own.apply(this, a); p?.then?.(keep, () => {}); return p; }; };
+  late(window, 'createImageBitmap'); late(window.BaseAudioContext?.prototype, 'decodeAudioData');
+  for (const k of ['setAttribute', 'setIndex']) { const own = T.BufferGeometry.prototype[k]; T.BufferGeometry.prototype[k] = function (...a) { const x = a.at(-1); if (x?.isBufferAttribute || x?.isInterleavedBufferAttribute) keep(x); return own.apply(this, a); }; }
+  T.BufferAttribute.prototype.onUploadCallback = function () { keep(this); }; // places of crowds
+  let left = false; addEventListener('pagehide', () => { left = true; empty(); }); const back = () => { if (left && !document.hidden) location.reload(); }; addEventListener('pageshow', back); document.addEventListener('visibilitychange', back);
 }

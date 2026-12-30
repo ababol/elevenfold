@@ -24,7 +24,10 @@ exports.open = async (folder, {size = '960x540', sounds = false, before = null} 
     window.AudioContext = window.webkitAudioContext = class { constructor() { window.DEVICE = this; this.destination = node('out'); this.state = 'running'; this.sampleRate = 48000; } get currentTime() { return (CLOCK ?? 0) / 1000; } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } decodeAudioData(b) { return Promise.resolve({name: 'file' + b.byteLength, duration: b.byteLength / 16000, length: b.byteLength, numberOfChannels: 1, sampleRate: 48000, getChannelData: () => new Float32Array(8)}); } createBuffer(c, l, r) { const d = new Float32Array(l); return {name: 'made' + l, duration: l / r, length: l, getChannelData: () => d}; } };
     for (const k of ['Gain', 'BufferSource', 'Oscillator', 'BiquadFilter', 'StereoPanner', 'Delay', 'DynamicsCompressor', 'WaveShaper', 'Convolver', 'Panner', 'Analyser']) AudioContext.prototype['create' + k] = () => node(k);
   });
-  await page.goto(process.env.ENGINE === 'webgpu' ? 'https://s.test/?engine=webgpu' : 'http://s.test/?engine=webgl'); await page.waitForFunction('window.draw3 && window.menu?.mode', null, {timeout: +(process.env.START || 60000)}).catch(e => { throw Error('the page did not start: ' + (bad.join(' | ') || e.message)); });
-  await page.evaluate(async () => { auto = false; const v = await import('/view/view.js'); window.V = v; window.HUD = await import('/view/hud.js'); await v.rest; await new Promise(r => setTimeout(r, 1500)); while (window.prepared === false) await new Promise(r => setTimeout(r, 100)); /* a computer prepares everything during the title screen */ });
+  await page.goto(process.env.ENGINE === 'webgpu' ? 'https://s.test/?engine=webgpu' : 'http://s.test/?engine=webgl');
+  for (;;) try { // a page that loads itself again meanwhile (tests/chip-gone.js) is waited for once more
+    await page.waitForFunction('window.draw3 && window.menu?.mode', null, {timeout: +(process.env.START || 60000)}).catch(e => { throw Error('the page did not start: ' + (bad.join(' | ') || e.message)); });
+    await page.evaluate(async () => { auto = false; const v = await import('/view/view.js'); window.V = v; window.HUD = await import('/view/hud.js'); await v.rest; await new Promise(r => setTimeout(r, 1500)); while (window.prepared === false) await new Promise(r => setTimeout(r, 100)); /* a computer prepares everything during the title screen */ }); break;
+  } catch (e) { if (!/context was destroyed/.test(e.message)) throw e; }
   return {page, bad, close: () => b.close()};
 };
