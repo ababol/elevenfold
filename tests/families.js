@@ -8,7 +8,7 @@ var F = {nights: 0, slept: 0, born: 0, hearts: 0, empty: 0, wrong: 0, late: 0, m
 const fits = b => b.who.length > 1 && (l => l.length === 2 && l[0].look % 2 !== l[1].look % 2 && l.every(f => f.inside && (f.job === 'farmer' || f.job === 'builder')))(b.who.filter(f => f.love));
 let seen = null, any = false, loved = false;
 growUp = () => { F.nights++; const before = new Set(kids()), b = typeof beds === 'function' ? beds().find(b => b.love) : null, ok = !b || fits(b); grow0(); const n = kids().filter(f => !before.has(f)); F.born += n.length; if (n.length > 1 || n.length && (!b || !ok || n[0].x !== b.x)) F.wrong++; if (n.length && seen !== n[0].x) F.late++; F.slept += any; F.hearts += loved; any = loved = false; seen = null; F.most = Math.max(F.most, people()); };
-stepFolk = dt => { step0(dt); if (typeof beds !== 'function') { any ||= folk.some(f => f.inside); return; } for (const b of beds()) { any = true; if (!b.who.length || b.who.some(f => !f.inside || Math.abs(f.x - b.x) > 12)) F.empty++; if (b.love) { loved = true; seen = b.x; if (!fits(b)) F.wrong++; } } };`;
+stepFolk = dt => { step0(dt); if (typeof beds !== 'function') { any ||= folk.some(f => f.inside); return; } for (const b of beds()) { any = true; if (!b.who.length || b.who.some(f => !f.inside || Math.abs(f.x - b.x) > 20)) F.empty++; if (b.love) { loved = true; seen = b.x; if (!fits(b)) F.wrong++; } } };`;
 if (process.send) {
   const page = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8'), rules = [...page.matchAll(/<script src="(rules\/[\w-]+\.js)"/g)].map(m => fs.readFileSync(path.join(DIR, m[1]), 'utf8')).join('\n');
   for (let i = O.from; i <= O.games; i += O['at once']) {

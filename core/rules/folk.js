@@ -119,7 +119,7 @@ const woman = f => f.look % 2 === 0;
 const settled = () => { const all = folk.filter(f => !f.home && (f.job === 'farmer' || f.job === 'builder')), w = all.filter(woman), m = all.filter(f => !woman(f)), n = Math.min(w.length, m.length), r = []; for (let i = 0; i < n; i++) r.push(w[i], m[i]); return [...r, ...w.slice(n), ...m.slice(n)]; };
 // Who sleeps where right now: [{x: the house, who: the grown ones in it, love: a child comes in the morning}]. view/hud.js shows it above the roof.
 const beds = () => {
-  const list = [...TOWN.homes.filter(h => inTown(h[0])).map(h => h[0]), ...town.cottages.map(c => c.x)], r = new Map(); if (!list.length) return [];
+  const list = [...TOWN.homes.map(h => h[0]), ...town.cottages.map(c => c.x)], r = new Map(); // all of them: whoever sleeps in one stays there when the wall before it falls
   for (const f of folk) if (f.inside && !f.home && !young(f)) { const x = list.reduce((a, b) => Math.abs(b - f.x) < Math.abs(a - f.x) ? b : a); r.has(x) ? r.get(x).push(f) : r.set(x, [f]); }
   return [...r].map(([x, who]) => ({x, who, love: who.filter(f => f.love).length === 2}));
 };
