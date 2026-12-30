@@ -42,7 +42,7 @@ function stepRed(dt) {
 // mode: arrive, walk, warn > act (its usual blow), special (its big one), stun (dazed: open), rest
 function stepElite(m, dt) {
   const T = MOBS.elite, side = Math.sign(m.x) || 1, wall = wallBefore(m.x), line = wall ? LINES[wall.line] : 0;
-  m.t -= dt; m.wait -= dt; m.flash = Math.max(0, m.flash - dt); m.sway += dt; m.vy = Math.min(TUNE.maxFall, m.vy + TUNE.gravity * dt);
+  m.t -= dt; m.wait -= dt; m.reel = Math.max(0, (m.reel || 0) - dt); m.flash = Math.max(0, m.flash - dt); m.sway += dt; m.vy = Math.min(TUNE.maxFall, m.vy + TUNE.gravity * dt);
   if (m.at !== undefined) bigStep(m, dt, goalOf(m, wall, line, side).aim);
   if (m.mode === 'flee') { if (!awake() && !gate) m.mode = 'walk'; else { m.face = side; m.vx = side * 170; fall(m, dt, 6); m.run += dt * 6; if (Math.abs(m.x - p.x) > 800 || m.x > WORLD.max - 30) { m.dead = true; mobs = mobs.filter(o => o !== m); } return; } } // only the boss sends it away
   const {prey, goal, aim} = goalOf(m, wall, line, side), dx = p.x - m.x, gap = Math.abs(goal - m.x), stop = prey === 'wall' ? 14 + T.hw : prey === 'hall' ? 60 + T.hw : T.hw + T.reach * 0.5;
@@ -50,7 +50,7 @@ function stepElite(m, dt) {
   if (m.mode === 'arrive') { m.vx = 0; if (m.t <= 0) go('walk', 0); }
   else if (m.mode === 'walk' || m.mode === 'rest') {
     const quick = gap > 700 && Math.abs(dx) > 760 ? TUNE.rush : (prey === 'wall' || prey === 'hall') && gap > 330 ? TUNE.march * 0.8 : T.speed;
-    m.face = Math.sign(goal - m.x) || m.face; m.vx = m.mode === 'rest' || there ? 0 : m.face * quick; if (m.vx) m.run += dt * 10 * quick / 66;
+    m.face = Math.sign(goal - m.x) || m.face; m.vx = m.mode === 'rest' || there || m.reel ? 0 : m.face * quick; if (m.vx) m.run += dt * 10 * quick / 66;
     if (m.mode === 'rest') { if (m.t <= 0) m.mode = 'walk'; }
     else if (m.wait <= 0 && gap < BIG.reach[1] * METRE && (prey === 'wall' || prey === 'hall' ? gap < BIG_FAR * METRE : gap > BIG.reach[0] * METRE * 0.6)) { go('special', BIG.time); m.face = Math.sign(goal - m.x) || m.face; bigBegins(m, aim); }
     else if (there && m.t <= 0) { go('warn', T.warn); if (near(m.x)) tone(260, 330, 0.12, 'square', 0.04); }
