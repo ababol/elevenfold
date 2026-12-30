@@ -7,7 +7,7 @@ const {PI,sin,cos,min,max,abs,exp,sqrt,atan2}=Math;
 const N=24, length=8.35*.82, gap=length/(N-1);
 const names=['body','head','mane','legs','wings','chest','tail'];
 const V=()=>new T.Vector3(), Q=()=>new T.Quaternion(), euler=new T.Euler();
-const v=V(), u=V(), q=Q(), rot=Q(), yAxis=V().set(0,1,0);
+const v=V(), u=V(), eulerQ=Q(), q=Q(), rot=Q(), yAxis=V().set(0,1,0);
 const clamp=(x,a=0,b=1)=>max(a,min(x,b)), mix=(a,b,t)=>a+(b-a)*t;
 function ease(x){x=clamp(x);return x*x*(3-2*x)}
 const pulse=(t,a,b)=>ease(t/a)*ease((b-t)/(b-a));
@@ -65,12 +65,14 @@ export function prepare(){
 // The loader takes a single emissive colour for glowing ore. The fire itself
 // uses painted vertex gradients, with a second light response as it cools.
 function furnace(f,D){
+  f.sun={value:0};
   for(const mesh of f.meshes){
     const m=mesh.material, before=m.onBeforeCompile;
     m.onBeforeCompile=(s,r)=>{
       before(s,r);
       s.uniforms.kiln=D.heat;
-      s.fragmentShader='uniform vec3 kiln;\n'+s.fragmentShader.replace('if (crack > 0.)',`
+      s.uniforms.sunCharge=f.sun;
+      s.fragmentShader='uniform vec3 kiln; uniform float sunCharge;\n'+s.fragmentShader.replace('if (crack > 0.)',`
         if(ki==14){
           vec3 flame=diffuseColor.rgb;
           float wave=.9+.1*sin(vP.y*3.+vP.z*2.+kiln.z*6.);
@@ -83,6 +85,10 @@ function furnace(f,D){
           if(diffuseColor.g>.155)gl_FragColor.rgb=vec3(2.35,1.27,.064)*(.35+kiln.x);}
 
         else gl_FragColor.rgb*=vec3(.76,.67,.73);
+        if(sunCharge>0.){
+          float gold=ki==15?1.:ki==14?.21:ki==13?.4:.12*min(1.,gl_FragColor.r);
+          gl_FragColor.rgb+=sunCharge*gold*vec3(2.4,1.14,.23);
+        }
         if (crack > 0.)`);
     };
     m.customProgramCacheKey=()=> 'kilnLion';
@@ -110,7 +116,7 @@ function basalt(f,D){
 }
 export function make(){
   const root=new T.Group(), D={root,flash:{w:0},hurt:{value:0},behind:{value:new T.Vector2(1,0)},
-    heat:{value:V()},breakup:{value:0},heartPoint:{x:0,y:0},lookAhead:{x:0},parts:[],shards:[],old:false,time:0,eye:V()};
+    heat:{value:V()},breakup:{value:0},heartPoint:{x:0,y:0},lookAhead:{x:0},parts:[],shards:[],old:false,time:0,eye:V(),brace:0};
   // Preserve the full wingspan within the depth reserved by behindRoad.
   root.scale.z=.42; root.position.z=-.94;
   D.bends=new Float32Array(N);
@@ -149,6 +155,8 @@ const channels=['star','fall','cat','flat','dart','cold','roar','dead','birth'];
 function blend(D,key,target,k){return D[key]+=k*(target-D[key])}
 export function motion(D,b,dt){
   const m=b.mode,fresh=D.of!==b;
+  // change.js also drives these channels directly, without calling pose().
+  if(D.brace&&(fresh||!isCannon(b)))releaseCannon(D);
   if(fresh){
     D.of=b;D.time=0; D.shot=D.beat=9;D.jaw=D.lid=0;D.thrown=0;
     for(const key of channels)D[key]=0;
@@ -234,6 +242,39 @@ export function motion(D,b,dt){
   D.heat.value.set(D.fire,(1+.16*sin(D.time*6)+D.cold*.86)*ease(D.live*4),D.time);
   D.breakup.value=D.dead;
 }
+// Keep flight running underneath the planted pose, including its filtered
+// spine and wing beat. The pose itself can be sampled at any beam time.
+function isCannon(b){
+  return (b.mode==='beamWarn'||b.mode==='beam')&&b.beam?.kind==='heart'&&b.beam.t>0;
+}
+function releaseCannon(D){
+  D.brace=0;
+  D.wings.sun.value=D.mane.sun.value=D.body.sun.value=D.chest.sun.value=0;
+  for(const arm of D.shoulders)arm.keel.scale.z=arm.vault.scale.z=1;
+}
+function cannon(D,b){
+  const beam=b.beam, B=BEAM.heart;
+  const t=beam.t, shot=t-B.load;
+  // Even a first-tick hit gets the full kick. Fit the breath into the
+  // remaining recovery, arriving at idle on the same tick as the rules.
+  const rest=beam.out?B.rest*clamp((beam.out-.125)/(B.rest-.125)):max(0,shot-B.fire);
+  const w=D.brace=ease(t/.31)*(1-ease((rest-.21)/(B.rest-.21)));
+  D.draw=ease((t-.12)/.97)*(1-ease(rest/.31));
+  D.doors=ease((t-.24)/.76)*(1-.61*ease(rest/.21));
+  D.kick=ease(shot/.085)*(1-.28*ease((shot-.085)/.21))*(1-ease((rest-.06)/.32));
+  D.exhale=ease(rest/.23)*(1-ease((rest-.29)/.26));
+  D.strike=shot;
+  const heat=D.white=ease((t-.54)/.7)*(1-ease(shot/.36))*(1-ease(rest/.145));
+  const drain=(1-ease(shot/.32))*(1-ease(rest/.14));
+  D.wings.sun.value=ease((t-.31)/.36)*(1-.44*ease((t-.78)/.42))*drain;
+  D.mane.sun.value=ease((t-.35)/.48)*drain;
+  D.body.sun.value=D.chest.sun.value=heat;
+  if(!w)return releaseCannon(D);
+  D.yaw=mix(D.yaw,beam.dir*PI/2,w);
+  D.fire*=1-.96*D.exhale;
+  D.ignite=1-.23*D.exhale;
+  D.heat.value.set(D.fire,mix(D.heat.value.y,1+heat*5-.94*D.exhale,w),mix(D.time,min(t,B.load-.25)+max(0,shot),w));
+}
 function mount(D,o,s,x,y){
   const z=clamp(s/gap,0,N-1.0001),i=z|0,a=D.line[i],b=D.line[i+1];
   o.position.lerpVectors(a.position,b.position,z-i).add(v.set(x,y,0).applyAxisAngle(yAxis,D.yaw));
@@ -263,12 +304,21 @@ export function line(D,b,dt,shake){
     D.eye.y=mix(D.lastHeight,height,ease(D.entry/.285));
     D.eye.x+=sin(yaw)*2.65*pulse(1-D.live,.29,.69);
   }
+  if(D.brace){
+    const l=D.draw,k=D.kick,w=D.brace;
+    head.rotation.set(mix(tilt,-.08-.69*l-.26*k+.49*D.exhale,w),mix(look,yaw,w),0,'YXZ');
+    D.eye.lerp(v.set(X(b.x)+sin(yaw)*(2.19-1.81*l-.75*k+.93*D.exhale),3.7+1.74*l+.28*k-.77*D.exhale,-1),w);
+  }
   head.position.copy(D.eye).sub(v.set(0,0,.544).applyQuaternion(head.quaternion));
   D.mane.root.position.copy(head.position);
   D.mane.root.rotation.set(0,look,0,'YXZ');
   D.mane.root.scale.copy(head.scale);
   D.mane.root.scale.y*=1-.69*star+.2*snap;
   D.mane.root.scale.z*=1+.34*star;
+  if(D.brace){
+    D.mane.root.scale.z*=1+.36*D.kick;
+    D.mane.root.scale.y*=1-.48*D.kick;
+  }
   // Integrate pitch along the spine. Weight flows back into the direction
   // sampled from the flown line as the performance releases.
   u.copy(head.position);
@@ -303,7 +353,19 @@ export function line(D,b,dt,shake){
     q.setFromEuler(euler.set(a,yaw,0,'YXZ'));
     if(i)u.add(v.set(0,0,-gap*(1+.11*snap*(1-ease((s-2)/2)))).applyQuaternion(q));
     o.position.copy(u);o.quaternion.copy(q);
-    const bulk=(1+.21*star*ease(s/2)*(1-ease((s-4)/2))+.033*wave)*ease((D.live*12-s)*.6);
+    const bulk=(1+.21*star*ease(s/2)*(1-ease((s-4)/2))+.033*(D.brace?wave*(1-D.brace):wave))*ease((D.live*12-s)*.6);
+    if(D.brace){
+      // A high reversed curve in the neck, then a short saddle and a
+      // second rise over the haunches. Match the first joint to the skull.
+      const n=clamp(s/2.4),back=max(0,s-2.4),k=D.kick,l=D.draw;
+      const base=X(b.x)+sin(yaw)*(.57-.53*k);
+      const h=2.38-.24*D.exhale;
+      const px=mix(head.position.x,base,n)+sin(yaw)*(.28*l*sin(PI*n)-back);
+      const py=mix(head.position.y,h,ease(n))+.26*sin(back*1.07)-.19*k*ease(back);
+      o.position.lerp(v.set(px,py,-1),D.brace);
+      rot.setFromEuler(euler.set(mix(-.51-1.28*l,.21,ease((s-.78)/1.94))-.48*ease(back/3),yaw,0,'YXZ'));
+      o.quaternion.slerp(rot,D.brace);
+    }
     o.scale.set(max(.001,bulk),max(.001,bulk),max(.001,ease(D.live*6)));
   }
 
@@ -313,7 +375,11 @@ export function face(D,b,dt){
   const open=.11+.06*sin(t*3)+.21*star+.46*snap+.52*roar-.19*dart-.22*flat-.10*D.cat+.035*cold+.22*dead+.12*D.impact+.065*(b.jaw>0);
   J.jaw.rotation.x=blend(D,'jaw',open+.13*abs(D.lead)*cos(D.yaw),1-exp(-dt*20));
   const blink=b.shut>0&&b.mode!=='change'||b.flash>.18||t%3.1<.09?1:.1*fall+.31*cold;
-  const lid=blend(D,'lid',blink,1-exp(-dt*18));
+  let lid=blend(D,'lid',blink,1-exp(-dt*18));
+  if(D.brace){
+    lid=mix(lid,.19+.72*D.exhale,D.brace);
+    J.jaw.rotation.x=mix(J.jaw.rotation.x,.16-.14*D.draw+.39*D.exhale,D.brace);
+  }
   J.lidL.rotation.z=-lid*1.52;J.lidR.rotation.z=lid*1.52;
   J.eyeL.scale.y=J.eyeR.scale.y=1-.97*lid;
   for(let i=0;i<D.curls.length;i++){
@@ -323,6 +389,11 @@ export function face(D,b,dt){
     o.rotation.z=.09*cos(a*.76);
     const k=(.28+.72*heat)*(1-.42*dart-.31*flat);
     o.scale.set(k,k*(1+.064*sin(a)),k);
+    if(D.brace){
+      o.rotation.x=mix(o.rotation.x,-.32*D.draw-1.09*D.kick-1.23*D.exhale,D.brace);
+      o.rotation.z*=1-D.brace;
+      o.scale.y=mix(o.scale.y,k,D.brace);
+    }
   }
 }
 // Wing fan and both halves of the hinged breast share the same shoulder frame.
@@ -347,10 +418,17 @@ export function wings(D,b){
     // fingers counter-rotate at the wrist as the two long bones close.
     wing.rotation.set(mix(sweep,-.11,gate),D.yaw*(1-gate),a*mix(bank,-.10-1.20*blow,gate),'YXZ');
     elbow.rotation.set(-.35*fold-.18*chill+.11*flap,0,a*(.22*fold+.11*star-.16*gate));
+    const w=D.brace,l=D.draw,k=D.kick;
+    if(w){
+      rot.setFromEuler(euler.set(-.52+.44*l-.56*k+.14*side,D.yaw,a*(.12+.22*l-.46*k),'YXZ'));
+      wing.quaternion.slerp(rot,w);
+      elbow.rotation.x=mix(elbow.rotation.x,-.26*k,w);
+    }
     q.copy(wing.quaternion).multiply(elbow.quaternion).invert();
     rot.setFromEuler(euler.set(
       mix(-.1+.08*star+.17*snap-.21*roar+.29*flap-.41*chill-.04*fold+.76*cat,-.34-.69*blow,gate),
       mix(D.yaw,-a*.96,gate),a*(.21*flap-.20*gate),'YXZ'));
+    if(w)rot.slerp(eulerQ.setFromEuler(euler.set(.03+.59*l-.82*k+.12*side,D.yaw,a*.08,'YXZ')),w);
     tip.quaternion.multiplyQuaternions(q,rot);
     for(let i=0;i<4;i++){
       const ray=arm.rays[i], web=arm.webs[i];
@@ -358,6 +436,10 @@ export function wings(D,b){
       ray.scale.set(1-.85*fold,1-.64*fold,1-.29*chill-.22*cat);
       web.scale.setScalar(.24+.76*ease(D.ignite*1.4-i*.13));
       web.rotation.x=.036*sin(6*t-i)-.36*chill;
+      if(w){
+        web.rotation.x*=1-w;
+        ray.rotation.x*=1-w;
+      }
     }
     mount(D,chest,2.4,.86*a,-.18-.27*star);
     chest.translateZ(cold*.68);
@@ -374,6 +456,13 @@ export function wings(D,b){
     vault.rotation.x=-gape;keel.rotation.x=gape-.48*cold;
     heart.scale.setScalar(1+.1*sin(t*6)+cold*(.64+.11*sin(t*12))+.17*star-.14*snap);
     if(a*D.turn>0)heart.scale.multiplyScalar(1-.99*cold);
+    if(w){
+      keel.scale.z=vault.scale.z=1+.56*w*D.doors;
+      chest.position.lerp(v.set(X(b.x+BEAM.heart.from*b.beam.dir),BEAM.heart.up*S,side>0?-D.root.position.z/D.root.scale.z-.42:-1.86),w);
+      vault.rotation.x=mix(vault.rotation.x,-.05-.47*D.doors,w);
+      keel.rotation.x=mix(keel.rotation.x,.05+.39*D.doors,w);
+      heart.scale.setScalar(mix(heart.scale.x,1+.61*D.white-.46*D.exhale,w));
+    }
     if(b.mode==='cold'&&a*D.turn<0){
       v.copy(heart.position).multiply(chest.scale).applyQuaternion(chest.quaternion).add(chest.position);
       b.heart=D.heartPoint;
@@ -402,6 +491,19 @@ export function paws(D,dt){
     const clearance=clamp((leg.position.y-.28)/(front?4.1:3.34),.28,1);
     const k=max(.001,ease((live-(front?.23:.43))*3.6)*mix(clearance,front?.79:.91,fast));
     leg.scale.setScalar(k);
+    if(D.brace){
+      const w=D.brace,thigh=front?.2-.38*side:-.69+.39*side;
+      const knee=front?-.57-.06*side:.64-.15*side;
+      leg.rotation.set(mix(angle,thigh,w),D.yaw,0,'YXZ');
+      shin.rotation.x=mix(shin.rotation.x,knee,w);
+      paw.rotation.x=mix(paw.rotation.x,-thigh-knee,w);
+      claws.rotation.x=mix(claws.rotation.x,-.18,w);
+      // Reach the planks with the toe held level as the saddle sinks.
+      const reach=front?1.32*cos(thigh)-.37*sin(thigh)+1.32*cos(thigh+knee)+1.32*sin(thigh+knee)+1.22:
+        1.06*cos(thigh)+.37*sin(thigh)+1.09*cos(thigh+knee)-.87*sin(thigh+knee)+.86;
+      const foot=leg.position.x+sin(D.yaw)*(front?1.23:-.92);
+      leg.scale.setScalar(mix(k,(leg.position.y-Y(LEVEL.floor(foot/S))+.13)/reach,w));
+    }
   }
 }
 export function lash(D,dt){
@@ -419,9 +521,15 @@ export function lash(D,dt){
     const turn=D.recoil[i]+=clamp((desired-D.recoil[i])*(1-exp(-dt*8)),-2.5*dt,2.5*dt);
     if(i===0)o.rotateX(turn+.145*D.snap);
     else o.rotation.set(turn,.13*wag*cos(a),0);
+    if(D.brace){
+      const k=pulse(D.strike-i*.038,.1,.33);
+      const prop=(i===0?-.65:i===1?.09:i===2?.22:i===3?.19:.14)+.057*k-.046*D.kick*(i===0);
+      o.rotation.set(mix(turn,prop,D.brace),i===0?D.yaw:o.rotation.y*(1-D.brace),0,'YXZ');
+    }
     o.scale.setScalar(max(.001,ease((live-.54-.076*i)*6)));
   }
   D.tail.J.whip.rotation.x=.21*wag*sin(t*5)-.39*star;
+  if(D.brace)D.tail.J.whip.rotation.x=mix(D.tail.J.whip.rotation.x,.09,D.brace);
   D.tail.J.torch.scale.setScalar(.15+.85*ease((D.ignite-.39)*1.65));
 }
 // Position in the straightened glass skin, measured from its neck.
@@ -481,8 +589,11 @@ function burst(D,b){
 export function pose(D,b,now,dt,shake=0){
   dt=clamp(dt,0,.1);
   motion(D,b,dt);
+  const flightYaw=D.yaw;
+  if(isCannon(b))cannon(D,b);
   line(D,b,dt,shake);
   face(D,b,dt);wings(D,b);paws(D,dt);lash(D,dt);burst(D,b);
+  if(D.brace)D.yaw=flightYaw;
   for(let i=0;i<D.parts.length;i++){
     const f=D.parts[i];
     if(i<names.length)f.root.visible=!D.old&&D.live>0;

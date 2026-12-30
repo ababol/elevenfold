@@ -11,7 +11,7 @@ import {morning} from './areas.js';
 export const EXTRA = {2: wyrm, 3: eclipse}; // the forms after the first: files, prepare(), make(), pose()
 const eyeAt = new T.Vector3();
 // Which side the dragon's warnings face: the way it will fly, or the player.
-window.AIM = b => b.toSun || (['low', 'lowWarn', 'come', 'cross'].includes(b.mode) ? b.dirX || b.face : Math.sign(p.x - b.x) || b.face);
+window.AIM = b => b.toSun || (['low', 'lowWarn', 'come', 'cross', 'beamWarn', 'beam'].includes(b.mode) ? b.dirX || b.face : Math.sign(p.x - b.x) || b.face);
 export function makeDuel({scene, camera, W, seen, focus, sky3, halo, behindRoad},rings) {
   let first = null; const forms = {}, climb = {k: 0}, near = b => Math.abs(X(b.x) - focus.x) < 70 && !(b.mode === 'fallen' && !b.crumble), hurts = (D, dt) => { D.hurt.value += (bossHurt() - D.hurt.value) * (1 - Math.exp(-dt * 5)); };
   // True if one of the later forms is in the picture; the first one is then hidden.

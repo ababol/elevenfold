@@ -24,7 +24,7 @@ function turned() { const o = other; o.noon = o.to; buildLand(); if (o.noon && !
     if (o.far ? p.x < 1e4 : p.x > 1e4) { const by = o.far ? BOWLS[1] + o.far - p.x : (gate?.x ?? BOWLS[1]) - 160 - p.x; p.x += by; cam += by; } // a friend who was down when the world moved
     if (o.round) for (const g of rings) if (g.boss) { g.home ??= g.x; g.x = nearRound(g.home); }
     const want = o.round ? 1 : 0; if (o.globe && boss.mode !== 'change' && boss.mode !== 'fallen') o.curl = toward(o.curl, want, dt / OTHER.curl); if (o.globe && !want && !o.curl && !o.blink && boss.mode !== 'fallen') blink('home'); if (o.far) for (const u of [...units, ...folk, ...mobs]) if (u.x < 1e4) u.x = Math.min(u.x, ARENA); /* who stayed behind waits there */ if (!o.globe) for (const g of rings) if (g.home !== undefined) { g.x = g.home; delete g.home; } };
-  calmBoss = x => { was.calmBoss(x); if (other.hold || other.round) { const n = other.noon; other.hold = other.round = false; other.dark = 0; if (n) turnTo(0); } };
+  calmBoss = x => { was.calmBoss(x); boss.beam = null; if (other.hold || other.round) { const n = other.noon; other.hold = other.round = false; other.dark = 0; if (n) turnTo(0); } };
   stepBoss = dt => {
     const b = boss;
     if (!dt && (b.mode === 'change' || b.mode === 'fallen')) return;
@@ -55,7 +55,7 @@ function newForm(n,demo=false) {
   const b = boss;
   b.cast = {x:b.x, y:b.y, face:b.face, called:b.ring?.x || 0, demo, moved:other.moved};
   b.change = 0;
-  b.phase = n; b.hits = b.taken = 0; b.mode = 'change'; b.t = b.long = FORM.change[n]; b.shut = 9; b.turn = 0; b.arm = true; b.way = null; b.jaw = 0; b.ring = null; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); p.safe = Math.max(p.safe, 1); });
+  b.phase = n; b.hits = b.taken = 0; b.mode = 'change'; b.t = b.long = FORM.change[n]; b.shut = 9; b.turn = 0; b.arm = true; b.way = null; b.jaw = 0; b.ring = b.beam = null; each(() => { p.hp = Math.min(K.maxHp, p.hp + 2); p.safe = Math.max(p.safe, 1); });
   for (const g of rings) g.call = 0; for (const m of [...mobs]) if (Math.abs(m.x - p.x) < 900) { m.mode = 'flee'; m.gone = true; } if (n === 3) { mobs = mobs.filter(m => Math.abs(m.x - p.x) > 900); }
   if (n === 3) { other.hold = true; other.noon = 1; }
   sfx.roar(); if (!calm) shake = 8;
@@ -105,11 +105,12 @@ function stepWyrm(dt) {
   else if (b.mode === 'cold') { if (there && b.dirX) b.face = b.dirX; if (b.t <= 0 || b.taken >= T.perPass && b.t < FORM.cold - 1.6) { sfx.ignite(); b.mode = 'roar'; b.t = 1.2; b.shut = 0; b.taken = 0; p.safe = Math.max(p.safe, 0.7); const d = Math.sign(b.x - p.x) || 1; setWay([[inland(b.x + d * 60), 170, 260], [inland(b.x + d * 20), 92, 240]]); } }
   else if (b.mode === 'idle') {
     if (there) { const d = Math.sign(p.x - b.x) || 1; setWay([[inland(b.x + d * 110), 96 + Math.random() * 30, 130], [inland(b.x + d * 20), 84, 100]]); }
-    if (b.t <= 0) { b.turn++; if (b.turn % 3 === 2) goCold(); else { const k = Math.random(), d = Math.sign(p.x - b.x) || 1; if (k < 0.36) { b.mode = 'starWarn'; b.t = T.starWarn; b.thrown = 0; b.jaw = T.starWarn + 0.9; setWay([[inland(p.x - d * 190), 150, 320], [inland(p.x - d * 180), 158, 40]]); } else if (k < 0.68) { b.mode = 'fallWarn'; b.t = T.fallWarn; setWay([[inland(p.x), 60, 340], [inland(p.x + b.face * 150), 84, 220]]); } else lowPass(); } } }
+    if (b.t <= 0) { b.turn++; if (b.turn % 3 === 2) goCold(); else if (b.turn % 3 === 1) startBeam(); /* sunbeam.js */ else { const k = Math.random(), d = Math.sign(p.x - b.x) || 1; if (k < 0.36) { b.mode = 'starWarn'; b.t = T.starWarn; b.thrown = 0; b.jaw = T.starWarn + 0.9; setWay([[inland(p.x - d * 190), 150, 320], [inland(p.x - d * 180), 158, 40]]); } else if (k < 0.68) { b.mode = 'fallWarn'; b.t = T.fallWarn; setWay([[inland(p.x), 60, 340], [inland(p.x + b.face * 150), 84, 220]]); } else lowPass(); } } }
   else if (b.mode === 'starWarn') { if (b.t <= 0 && there) { spitAt(3, 0.24, 215, 1); b.t = 0.55; if (++b.thrown >= 2) { b.mode = 'idle'; b.t = T.gap[1] + 0.4; } } }
   else if (b.mode === 'fallWarn') { if (b.t <= 0) { for (let i = 0, n = 5; i < n; i++) { const goal = inland(p.x + (i - (n - 1) / 2) * 74), t = 1.2 + i * 0.07, y = 30; rocks.push({fire: true, x: goal - b.face * 40, y, goal, vx: b.face * 40 / t, vy: (300 - y - 0.5 * T.rockGravity * t * t) / t}); } b.mode = 'idle'; b.t = T.gap[1] + 1; } }
   else if (b.mode === 'lowWarn') { if (b.t <= 0 && there) { b.mode = 'low'; slam(); const d = b.dirX, v = T.low[1]; setWay([[inland(b.x + d * 90), 284, v], [inland(b.x + d * 480), 284, v], [inland(b.x + d * 600), 200, v * 0.8], [inland(b.x + d * 590), 100, 240]]); sfx.swish(); } }
   else if (b.mode === 'low') { if (there) { b.mode = 'idle'; b.t = T.gap[1]; } }
+  else if (b.beam) stepBeam(dt, there);
   if (b.mode === 'low') { bites(); for (const u of targets()) if (Math.hypot(u.x - b.x, u.y - 18 - b.y) < 28) hurtUnit(u); }
 }
 /* ---------- form 3: the Eclipse, on a planet of 810 pixels ---------- */
