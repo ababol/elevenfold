@@ -170,6 +170,7 @@ function illuminations(T) {
 // Page coordinates are metres from the binding, foot and mid-surface.
 const bend = `
 uniform mat4 toPage;
+uniform float unfold;
 varying vec3 paperLight;
 
 vec3 foldPage(vec3 q, vec4 sweep, vec4 stock) {
@@ -179,19 +180,21 @@ vec3 foldPage(vec3 q, vec4 sweep, vec4 stock) {
               + sweep.z * (v - 0.53) * (0.45 + u);
   float a = cos(angle);
   float b = sin(angle);
-  float arch = sweep.w * (1.0 - pow(max(0.0,1.0-u),4.0));
-  float r = q.x * (1.0 - sweep.w * (0.22 - 0.08*v)) - 0.34*b*smoothstep(0.0,2.4,q.x);
-  float h = q.y + arch * (2.36 - 2.13*v) * (1.0 - 0.52*smoothstep(0.6, 1.0, u));
-  float curl = stock.y*u*u*(0.23 + 0.92*v*v);
+  float arc = u*(1.44-0.29*smoothstep(1.1,1.75,sweep.x));
+  float arch = sweep.w * arc*(2.0-arc);
+  float pivot = mix(1.0,smoothstep(0.0,2.4,q.x),unfold);
+  float r = q.x * (1.0 - sweep.w * (0.22 - 0.08*v)) - 0.34*b*pivot;
+  float h = q.y + arch * (2.06 - 1.84*v);
+  float curl = stock.y*u*u*(0.77 + 0.36*v);
   float d = stock.x + q.z + curl;
-  r -= curl*curl*0.36;
-  h -= curl*curl*0.25;
+  r -= curl*curl*0.65;
+  h -= curl*curl*0.21*v;
   return vec3(-3.0 + r*a - d*b, 0.19 + h, 0.34 + r*b + d*a);
 }
 `;
-function bindPaper(material, leaves, matrix, depth, relief) {
+function bindPaper(material, leaves, matrix, depth, relief, unfold) {
   const own = relief && !depth ? relief.material : null, skin = relief?.skeleton, eyeAt = skin ? skin.bones.findIndex(b => b.name === 'eye') : -1;
-  const uniforms = {toPage: {value: matrix}};
+  const uniforms = {unfold, toPage: {value: matrix}};
   let header = relief ? '' : 'attribute float folio;\n';
   let select = 'vec4 sweep = turn0; vec4 stock = layer0;\n';
   const size = relief ? 1 : leaves.length;
@@ -201,9 +204,13 @@ function bindPaper(material, leaves, matrix, depth, relief) {
     header += `uniform vec4 turn${i}; uniform vec4 layer${i};\n`;
     if (i) select += `if (folio > ${i-.5}) { sweep = turn${i}; stock = layer${i}; }\n`;
   }
+  const prepare = relief ? '' : `
+    p.z *= mix(0.002,1.0,unfold);
+    p.x += (1.0-unfold)*(0.38-0.16*p.x);
+  `;
   if (eyeAt >= 0) { uniforms.eyeTurn = {value: relief.userData.eyeTurn}; header += `${depth ? 'attribute vec4 _kj; ' : ''}uniform mat4 eyeTurn;
 `; }
-  const point = eyeAt >= 0 ? `(toPage * (abs(_kj.y-${eyeAt}.0) < 0.5 ? eyeTurn : mat4(1.0)) * vec4(position,1.0)).xyz` : '(toPage * vec4(position,1.0)).xyz';
+  const point = eyeAt >= 0 ? `(toPage * (abs(_kj.y-${eyeAt}.0) < 0.5 ? eyeTurn : mat4(1.0)) * vec4(position,1.0)).xyz` : '(toPage * vec4(position,1.0)).xyz', unmoved = eyeAt >= 0 ? `((abs(_kj.y-${eyeAt}.0) < 0.5 ? eyeTurn : mat4(1.0)) * vec4(position,1.0)).xyz` : 'position';
   const key = (depth ? 'folioDepth' : 'folio') + size + (own ? own.customProgramCacheKey() : '');
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = shader => {
@@ -211,18 +218,23 @@ function bindPaper(material, leaves, matrix, depth, relief) {
     Object.assign(shader.uniforms, uniforms);
     let s = header + bend + shader.vertexShader.replace('void main() {', 'void main() {\n'+select);
     s = s.replace('#include <begin_vertex>', `
-      vec3 pagePoint = ${point};
-      vec3 transformed = foldPage(pagePoint,sweep,stock);
+      ${depth ? `vec3 p = ${point};
+      ${prepare}
+      vec3 base = foldPage(p,sweep,stock);` : ''}
+      vec3 transformed = base;
+      ${relief ? `if (unfold == 0.0) transformed = ${unmoved};` : ''}
     `);
     if (!depth) {
       s = s.replace('#include <beginnormal_vertex>', `
         vec3 p = ${point};
+        ${prepare}
         vec3 base = foldPage(p,sweep,stock);
         vec3 du = normalize(foldPage(p+vec3(0.01,0.0,0.0),sweep,stock)-base);
         vec3 dv = normalize(foldPage(p+vec3(0.0,0.01,0.0),sweep,stock)-base);
         vec3 dn = normalize(cross(du,dv));
         vec3 n = normalize(mat3(toPage)*normal);
         vec3 objectNormal = mat3(du,normalize(cross(dn,du)),dn)*n;
+        ${relief ? 'if (unfold == 0.0) objectNormal = normal;' : ''}
         float edge = smoothstep(4.5,6.1,p.x);
         float pool = max(0.0,1.0-length((p.xy-vec2(3.1,1.8))*vec2(0.27,0.37)));
         paperLight = vec3(stock.z,stock.w,pool);
@@ -242,7 +254,7 @@ function bindPaper(material, leaves, matrix, depth, relief) {
 
 function sheets(T, count) {
   const points = [], uv = [], indices = [], ids = [];
-  const cols = 18, rows = 8, stride = cols + 1, face = stride * (rows + 1);
+  const cols = 25, rows = 8, stride = cols + 1, face = stride * (rows + 1);
   let page;
   function vertex(x, y, z, tile, u, v) {
     ids.push(page);
@@ -288,17 +300,19 @@ function smooth(a,b,t) {
 
 export function createPages(T, book, {still}) {
   const {root, right, leaf, halo, door} = book;
+  const unfold = {value: 0};
   const atlas = illuminations(T), parts = [], leaves = [];
   const initial = leaf.root.visible, haloZ = halo.position.z;
   const starts = [0,.125,.23,.322,.4], ends = [.56,.66,.749,.831,.9], bows = [.35,.51,.44,.53,.49];
   const count = still ? 2 : 5;
   for (let i = 0; i <= count; i++) leaves.push({sweep: new T.Vector4(), stock: new T.Vector4()});
   function add(geometry, material, matrix, source) {
-    const m = new T.Mesh(geometry, bindPaper(material,leaves,matrix,false,source));
+    const m = new T.Mesh(geometry, bindPaper(material,leaves,matrix,false,source,unfold));
+    m.matrixAutoUpdate = false;
     m.frustumCulled = m.visible = false;
     m.receiveShadow = m.castShadow = true;
     const depth = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking, side:T.DoubleSide});
-    m.customDepthMaterial = bindPaper(depth,leaves,matrix,true,source);
+    m.customDepthMaterial = bindPaper(depth,leaves,matrix,true,source,unfold);
     parts.push({m,source,matrix}); root.add(m);
   }
   leaf.root.traverse(o => {
@@ -307,7 +321,7 @@ export function createPages(T, book, {still}) {
   });
   add(sheets(T,count),new T.MeshStandardMaterial({map:atlas,roughness:.8}),new T.Matrix4());
   const offset = new T.Matrix4().makeTranslation(3.05,0,.043);
-  let progress = 0, hinge = 0, fall = 0, active = false;
+  let progress = 0, hinge = 0, fall = 0, retreat = 0, returnTime = 0, waiting = 0, active = false;
   function show(value) {
     active = value;
     leaf.root.visible = value ? false : initial;
@@ -319,61 +333,81 @@ export function createPages(T, book, {still}) {
         show(false);
         halo.position.z = haloZ;
       }
-      progress = hinge = fall = 0;
+      progress = hinge = fall = retreat = returnTime = waiting = 0;
       return;
     }
     if (!active) show(true);
     // Re-grip takes up the remaining arc over the new hold.
     if (hold > 0) {
-      fall = 0;
+      fall = retreat = returnTime = 0;
       if (dt > 0) progress += (1-progress)*dt/(dt+.9*(1-hold));
-      // Leave the cover open behind the runner when the loose pages fall back.
-      hinge = Math.min(.9,hinge+dt);
+      hinge = Math.min(.9,Math.max(progress*.9,hinge+dt));
     } else {
       // Ease into reverse. Short lifts return more slowly than a full sweep.
-      const speed = Math.min(1.64,.42+1.68*progress);
-      fall = Math.max(fall,Math.min(speed,fall+dt*19));
-      progress = Math.max(0,progress - dt*fall);
+      const speed = Math.min(1.245,.42+1.68*progress);
+      fall = Math.max(fall,Math.min(speed,fall+dt*24));
+      progress = Math.max(0,progress - dt*fall*(1+.48*smooth(.86,.97,progress)));
+      // Start closing once the griffin is almost home.
+      if (progress < .158 && hinge > 0) {
+        if (!retreat) retreat = hinge;
+        returnTime += dt;
+        hinge = Math.max(0,retreat-(retreat-.19)*returnTime/.164);
+        if (returnTime >= .164 || retreat <= .19) hinge = 0;
+      }
     }
     const time = progress*.9, exit = smooth(0,1.2,away);
+    const spread = unfold.value = smooth(0,.092,time);
     const start = .86 - .65*smooth(.19,.89,hinge) - .07*exit;
     right.rotation.y = -start;
-    const breath = !still ? (gone ? 1 : smooth(.83,1,progress))*(.5+.32*Math.sin(now*2.7)+.18*Math.sin(now*4.1)) : 0;
+    waiting = gone ? waiting+dt : 0;
+    const wake = smooth(0,.56,waiting);
+    const tide = .5+.5*Math.sin(3.35*now+.63*Math.sin(1.47*now));
+    const breath = wake*(.7*tide+.3*(.5+.5*Math.sin(4.63*now)));
+    const wind = still ? 0 : wake*tide*(1.37+.13*Math.cos(1.19*now));
     door.material.uniforms.a.value = 1 + .6*progress + exit;
     // Keep the billboard behind the print as the cover opens out.
     halo.position.z = haloZ - 1.05*smooth(.16,.71,hinge);
-    halo.scale.setScalar(6 + 1.8*progress + 1.6*exit + .26*breath);
+    halo.scale.setScalar(6 + 1.8*progress + 1.6*exit + .72*breath);
     for (let i = 0; i <= count; i++) {
       const {sweep,stock} = leaves[i], last = i === count;
       // In reduced motion the castle is pasted to the griffin's verso.
       if (still && i === 1) {
         sweep.copy(leaves[0].sweep);
         stock.copy(leaves[0].stock);
-        stock.x -= .177;
+        stock.x -= .131+.046*spread;
         continue;
       }
       const t = last ? 0 : still ? progress : clamp((time-starts[i])/(ends[i]-starts[i]));
       const f = smooth(0,1,t+.053*smooth(.21,.49,t)*(1-smooth(.49,.95,t))), arc = 4*f*(1-f);
-      const lift = smooth(0,.219,f)*(1-smooth(.455,.875,f));
+      const rise = clamp(f/.26);
+      const lift = rise*(2-rise)*(1-smooth(i ? .455 : .38,i ? .95 : .88,f));
       const angle = start + (Math.PI-.14-start)*f;
       const bow = arc * bows[i%5] * (1.54*smooth(.025,.56,f)-.66);
       const twist = arc * (.145 + .025*(i%3));
       // Pivot just ahead of the rod to fan even the inner edges apart.
-      const layer = (i === 0 ? .251 : -.05 + (count-i)*.038) - 0.34*Math.cos(start);
+      const packed = i ? -.0748+(count-i)*.0001 : .057;
+      const loose = i ? -.05+(count-i)*.038 : .251;
+      const layer = packed+(loose-packed)*spread - .34*Math.cos(start);
       const rest = 0.34*Math.cos(.14) - .27 - (i ? .13 + .042*i : 0);
       const give = still ? 0 : .085*smooth(.83,.94,t)*(1-smooth(.94,1,t));
-      const breeze = i === count-1 ? breath*.8 : 0;
+      const breeze = i === count-1 ? wind : 0;
+      const reflected = i === count-2 ? wind*1.65 : 0;
       sweep.set(angle,bow,twist,lift);
       stock.set(layer+(rest-layer)*f,-give-breeze,
-        progress*(last ? .12 : .08+1.12*arc) + .08*breath, last ? .38*progress + .42*breath + 1.46*exit : 0);
+        progress*(last ? .12 : .08+1.12*arc) + .12*breath + reflected, last ? .38*progress + 1.45*breath + 1.46*exit : 0);
     }
     // Preserve the animated eye and the model's quantisation transforms.
     leaf.root.updateMatrixWorld(true);
+    if (!spread) right.updateMatrix();
     for (let i = 0; i < parts.length; i++) {
-      const {source,matrix} = parts[i];
+      const {source,matrix,m} = parts[i];
       if (!source) continue;
       matrix.identity();
       for (let o = source; o !== leaf.root; o = o.parent) matrix.premultiply(o.matrix);
+      // Match the source model-view transform exactly before the first lift.
+      m.matrix.identity();
+      if (!spread) m.matrix.copy(matrix).premultiply(leaf.root.matrix).premultiply(right.matrix);
+      m.matrixWorldNeedsUpdate = true;
       matrix.premultiply(offset);
       const k = source.skeleton?.bones.indexOf(leaf.J.eye) ?? -1; if (k >= 0) source.userData.eyeTurn.copy(leaf.root.matrixWorld).invert().multiply(leaf.J.eye.matrixWorld).multiply(source.skeleton.boneInverses[k]); // the game bends it by its joints
     }
@@ -384,17 +418,21 @@ export function createPages(T, book, {still}) {
     for (let i = 0; i <= count; i++) {
       const {sweep:s,stock} = leaves[i];
       for (const depth of (i ? [0] : [0,.14])) {
-        const pts = [], cols = 19, rows = 9;
+        const pts = [], cols = 16, rows = 8;
         for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
-          const x = i ? .13 + 5.92*k/(cols-1) : .05 + 6*k/(cols-1), u = x/6.05, v = j/(rows-1);
+          let x = i ? .13 + 5.92*k/(cols-1) : .05 + 6*k/(cols-1);
+          if (i) x += (1-unfold.value)*(.38-.16*x);
+          const u = x/6.05, v = j/(rows-1);
           const angle = s.x+s.y*(.66-u*u)+s.z*(v-.53)*(.45+u);
-          const arch = s.w*(1-(1-u)**4);
-          let r = x*(1-s.w*(.22-.08*v))-0.34*Math.sin(angle)*smooth(0,2.4,x);
-          let h = 4.5*v + arch*(2.36-2.13*v)*(1-.52*smooth(.6,1,u));
-          const curl = stock.y*u*u*(.23+.92*v*v);
+          const arc = u*(1.44-.29*smooth(1.1,1.75,s.x));
+          const arch = s.w*arc*(2-arc);
+          const pivot = 1-unfold.value*(1-smooth(0,2.4,x));
+          let r = x*(1-s.w*(.22-.08*v))-0.34*Math.sin(angle)*pivot;
+          let h = 4.5*v + arch*(2.06-1.84*v);
+          const curl = stock.y*u*u*(.77+.36*v);
           const d = stock.x+depth+curl;
-          r -= curl*curl*.36;
-          h -= curl*curl*.25;
+          r -= curl*curl*.65;
+          h -= curl*curl*.21*v;
           const a = Math.cos(angle), b = Math.sin(angle);
           pts.push([-3+r*a-d*b,.19+h,0.34+r*b+d*a]);
         }
