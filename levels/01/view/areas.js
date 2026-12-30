@@ -23,11 +23,13 @@ const g = ([a, b, s], n) => `float ${n}(float x){return smoothstep(${(a - s).toF
 export const AREA_GLSL = g(AREAS.flood, 'arF') + g(AREAS.night, 'arN') + g(AREAS.winter, 'arW0') + `uniform vec4 uGlobe;float arQ(float x){float d=abs(x-uGlobe.x);return 1.-smoothstep(uGlobe.y-3.,uGlobe.y+3.,d);}float arE(float v,float s){return clamp(1.-abs(v-s),0.,1.);}float arT(float x,float s){return (1.-smoothstep(86.,92.,abs(x-uGlobe.x)))*mix(arE(uGlobe.z,s),arE(uGlobe.w,s),arQ(x));}float arS(float x){return arT(x,2.);}float arA(float x){return arT(x,3.);}float arW(float x){return arW0(x)*(1.-min(1.,arS(x)+arA(x)));}` + /* the seasons of the boss fight (globe.js): uGlobe = where it begins, how far it has come, the old season, the new one */ LANDS.forest.map((r, i) => g(r, 'arG' + i)).join('') + LANDS.plain.map((r, i) => g(r, 'arL' + i)).join('') + `float arG(float x){return ${LANDS.forest.map((r, i) => `arG${i}(x)`).join('+')};}float arL(float x){return ${(LANDS.plain.map((r, i) => `arL${i}(x)`).join('+') || '0.')};}` + `float arP(float x){return ${PASSAGES.map(([, c, w]) => `step(abs(x-${c.toFixed(1)}),${(w + 0.2).toFixed(1)})`).join('+')};}` + '\n';
 // Same order as HOURS in sky.js: top, middle, horizon, cloud, sun, its strength, light from above, from below, both, mist, exposure
 
-// Both sides of the glass gallery use the evening renderer, including
-// the gap between the two biome weights. Fade before the arena.
-function gardenMix(x) {
-  return smooth(148,157,x)*(1-smooth(235,ARENA*.05,x));
-}
+// From the cave on, the gardens use the evening renderer by day too, up to
+// the end of the road. It begins under the cave's roof and may not end in the
+// open: people walk up and down at the last wall (Arnaud, 30 December 2026).
+const gardenMix = x => smooth(148,157,x);
+// How far the evening has come. Only this turns the sun, never the place.
+let evening = 0;
+const DAZZLE = .38;
 const EVENING = {
   night: ['#090c36', '#242566', '#674b84', '#54488a', '#b6deff', 2.45, '#5968da', '#254699', 0.74, '#272365', 1.22],
   winter: ['#5a87c2', '#98bce0', '#e9eef2', '#f4f7fa', '#fff0de', 2.7, '#b0d7ff', '#adc4e6', 1.0, '#d5e1ea', 0.98]};
@@ -99,8 +101,11 @@ export const GATE_LEAVES = true;
 export const NEW_LIGHT = true; // false: the level is drawn as before the new light
 export const FINE = {
   flags: {localNight:true, dusk:[1.10,.86,.66], plain:[1.50,1.35,1.16], night:[.54,.47,.49], lampNight:[.60,.74,.96], red:[.78,.149,.27]},
-  weight: ({x, hour, active, gate, age}) => active ? 0 :
-    Math.max(smooth(0,1,hour), gardenMix(x)) * (gate ? smooth(0,4,age) : 1),
+  weight({x, hour, active, phase, gate, age}) {
+    evening = smooth(0,1,hour);
+    if (active || phase === 'fallen' && !gate) return 0;
+    return Math.max(evening, gardenMix(x)) * (gate ? smooth(0,4,age) : 1);
+  },
   environment: .81, moonDim: .77, moods: EVENING, image: 'blend', sunset: 1, leaves: {blur:.94},
   outside: m => 1-Math.max(m.night,m.winter),
   light({now,shared,u,path,mood,fine,dusk,night,q,keyLight}) {
@@ -109,7 +114,7 @@ export const FINE = {
         const up = Math.sin(Math.PI*T.MathUtils.clamp(night>=.5 ? path.moon : path.sun,0,1));
         const key=keyLight.copy(now.dir);
         key.y=.39+.56*up;
-        now.light.lerp(key.normalize(),fine).normalize();
+        now.light.lerp(key.normalize(),Math.min(fine,evening)).normalize();
         now.strength*=1+fine*(.38-.36*(mood.winter||0));
         now.exposure*=1-.14*fine*(mood.winter||0);
       }
@@ -120,6 +125,8 @@ export const FINE = {
       now.hemi[1].lerp(q.set('#6c99de'),frost*.8);
       now.fog.lerp(q.set('#9ebce6'),frost*(1-night)*.82);
       now.strength*=1+.34*frost*(1-night);
+      // By day the sun shines on the snow from the front: less of it, or the snow burns out.
+      now.strength*=1-DAZZLE*frost*(1-evening);
       const ember=shared.uEmber.value=T.MathUtils.smoothstep(dusk,.64,1)*(1-T.MathUtils.smoothstep(night,.5,.92))*
         (1-Math.max(mood.night||0,mood.winter||0))*fine*(1-(path?.turnFade||0));
       now.hemi[0].lerp(q.set('#879eee'),ember);

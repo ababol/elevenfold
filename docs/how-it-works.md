@@ -242,6 +242,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/back.js build/11 out part=1` | how the White Archer's own arrow comes back and stuns her: a strip of pictures |
 | `node tests/wind.js build/10 out` | what a boss sends along the ground as an attack of its own (levels 02, 10, 11): a strip of pictures |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
+| `node tests/steady.js build/NN` | walks the whole road at five hours and says where the light turns with the place instead of the hour |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |
 | `node tests/cost.js build/01 name slow` (then `fights`: all three parts of the boss fight; `boss`: its last part, thing by thing) | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. 60 pictures a second need 16.7 ms, 30 need 33.3. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |

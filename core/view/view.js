@@ -383,7 +383,7 @@ function skyPath(dt) {
 const hourOf = dt => { const L = skyPath(dt); return clock.turn == null ? Math.max(clock.light, L) : L; }; let shownLight = 0;
 // Ease changes of boss state in game time. Road and hour weights already
 // use smooth fades and reach exact zero, including on the way back to day.
-let lastPhase, lastTime, previous, change, fromWeight, titleView = false;
+let lastPhase, lastTime, previous, change, fromWeight, titleView = false, jumped = true; // jumped: a new place in this picture. Not fresh3, which a look through a travel portal sets too
 function weight(x) {
   const hour = clock.light, active = awake();
   const phase = boss && bossFell() ? 'fallen' : active ? boss.phase : 'asleep';
@@ -392,12 +392,11 @@ function weight(x) {
   const red = red3.strength;
   const normal = lerp(ordinary,style.red?.weight ?? ordinary,red);
   const context = {x, hour, active, phase, mood, normal, red, turn: clock.turn, gate, age: mate?.age || 0};
-  if (style.weight) return clamp01(style.weight(context));
   const zone = style.place?.(context) ?? normal;
   const region = style.arena?.(context) ?? smooth(X(ARENA)-18,X(ARENA),x);
   const fight = style.boss?.[phase] ?? (active ? style.boss?.awake : 0) ?? 0;
-  const target = clamp01(lerp(zone,fight,active ? 1 : clamp01(region)));
-  if (lastTime == null || now < lastTime || fresh3) change = null;
+  const target = clamp01(style.weight ? style.weight(context) : lerp(zone,fight,active ? 1 : clamp01(region)));
+  if (lastTime == null || now < lastTime || jumped) change = null;
   else if (phase !== lastPhase) { change=now; fromWeight=previous; }
   lastPhase=phase;
   lastTime=now;
@@ -565,7 +564,7 @@ export function draw3(dt, showTitle) {
   titleView = showTitle;
   dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = shared.uBlood.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
-  shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
+  shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = jumped = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
     // Eight strips make one backdrop. Catch the steep part of the sunset
     // fade before the warm horizon disappears, then ease back at full night.
     const handoff = FINE && clock.light > 1.50 && clock.light < 2;
