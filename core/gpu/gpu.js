@@ -56,7 +56,8 @@ class Gpu {
   drop(b, n = 1) { if (!b) return; b.held = (b.held || 0) - n; if (b.gone && b.held <= 0 && b.buf) { this.bury(b.buf); b.buf = null; for (const q of b.forms?.values() || []) this.bury(q); b.forms = null; b.src = null; } }
   bindBuffer(k, b) { if (k === Q.ELEMENT) { if (this.vao.index !== b) { this.hold(b); this.drop(this.vao.index); this.vao.index = b; } } else this.buffers[k] = b; }
   bufferOf(k) { return k === Q.ELEMENT ? this.vao.index : this.buffers[k]; }
-  bufferData(k, data, usage) {
+  bufferData(k, data, usage, from_ = 0, length_ = 0) {
+    if (k === 35052) { const one = data.BYTES_PER_ELEMENT; this.buffers[k].mail = new Uint8Array(data.buffer, data.byteOffset + from_ * one, (length_ || data.length - from_) * one); return; } // numbers on their way into a picture: they go straight on
     const b = this.bufferOf(k), n = typeof data === 'number' ? data : data.byteLength; if (b.buf) this.bury(b.buf); b.size = n; b.version++; if (b.forms) for (const q of b.forms.values()) this.bury(q); b.forms = null; b.used = 0; const from = typeof data === 'number' ? null : new Uint8Array(data.buffer || data, data.byteOffset || 0, n);
     if (k === 35051) { b.bytes = new Uint8Array(n); b.buf = null; return; } b.src = from && k !== Q.ELEMENT ? from : null; b.byte = k === Q.ELEMENT && data.BYTES_PER_ELEMENT === 1;
     let bytes = from; if (b.byte) { const wide = Uint16Array.from(from); bytes = new Uint8Array(wide.buffer); } const size = Math.max(4, (bytes ? bytes.length : n) + 3 & ~3); b.buf = this.device.createBuffer({size, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST, mappedAtCreation: !!bytes}); if (bytes) { new Uint8Array(b.buf.getMappedRange()).set(bytes); b.buf.unmap(); }
@@ -118,7 +119,7 @@ class Gpu {
     if (!level && !(t.tex && t.w === w && t.h === h && t.format === f && (data || cube) && (t.levels > 1 || many === 1))) this.define(t, cube ? 'cube' : '2d', f, w, h, 1, many); if (data) this.fill(t, level, 0, 0, cube ? k - 34069 : 0, w, h, 1, data);
   }
   texImage3D(k, level, internal, w, h, d, _, format, type, data) { const t = this.bound(k); if (!level) this.define(t, k === Q.TEXTURE_3D ? '3d' : '2d-array', this.inner(internal, type, format)[0], w, h, d, 1); if (data) this.fill(t, level, 0, 0, 0, w, h, d, data); }
-  texSubImage2D(k, level, x, y, ...a) { const t = this.bound(k), z = k >= 34069 && k <= 34074 ? k - 34069 : 0; if (a.length >= 5) { const [w, h, , , data, from] = a; if (w && h) this.fill(t, level, x, y, z, w, h, 1, data, from); } else { const data = a[2]; this.fill(t, level, x, y, z, data.naturalWidth || data.videoWidth || data.width, data.naturalHeight || data.videoHeight || data.height, 1, data); } }
+  texSubImage2D(k, level, x, y, ...a) { if (typeof a[4] === 'number' && this.buffers[35052]) a = [a[0], a[1], a[2], a[3], this.buffers[35052].mail.subarray(a[4])]; const t = this.bound(k), z = k >= 34069 && k <= 34074 ? k - 34069 : 0; if (a.length >= 5) { const [w, h, , , data, from] = a; if (w && h) this.fill(t, level, x, y, z, w, h, 1, data, from); } else { const data = a[2]; this.fill(t, level, x, y, z, data.naturalWidth || data.videoWidth || data.width, data.naturalHeight || data.videoHeight || data.height, 1, data); } }
   texSubImage3D(k, level, x, y, z, w, h, d, format, type, data, from) { this.fill(this.bound(k), level, x, y, z, w, h, d, data, from); }
   fill(t, level, x, y, z, w, h, d, data, from = 0) {
     if (t.used === this.serial) this.flush(); const queue = this.device.queue;
