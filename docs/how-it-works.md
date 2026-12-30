@@ -193,7 +193,7 @@ A drawing order costs a phone more than the points it covers, so everything here
 
 ## The drawing engine: WebGPU
 
-Computers draw with WebGPU, phones and browsers without it with WebGL. three.js and the levels know nothing about it: `core/gpu/gpu.js` gives three.js an object that looks like WebGL 2 and draws with WebGPU, and `core/gpu/glsl.js` translates every shader from GLSL to WGSL while the game starts. A new level needs nothing special. `?engine=webgl` or Pause, Developer, "Draw with WebGL" goes back; the frame rate line names the engine.
+Computers, iPhones and iPads draw with WebGPU; Android (not tried there yet) and browsers without it draw with WebGL. three.js and the levels know nothing about it: `core/gpu/gpu.js` gives three.js an object that looks like WebGL 2 and draws with WebGPU, and `core/gpu/glsl.js` translates every shader from GLSL to WGSL while the game starts. A new level needs nothing special. `?engine=webgl` or Pause, Developer, "Draw with WebGL" goes back; the frame rate line names the engine.
 
 - **Shaders take time in Safari's engine**: 0.3 s for each one the browser has never seen, a few ms at later starts, and it finishes one only when it is first drawn with. Two helpers (`Forge` in `gpu.js`) make each one and draw with it once, before the game does.
 - **What has no shader yet is not drawn**, but only in pictures that are drawn again all the time: the main picture, shadows, and render targets marked `target.again = true` (`GPU.road` in `core/view/view.js`). Never mark one that is drawn once and kept.
