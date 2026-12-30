@@ -34,14 +34,15 @@ function siege() {
 }
 const LANDS = {jab: 0.2, stomp: 0.15};
 const burning = new WeakSet();
-// The red moon's elite (rules/redmoon.js). elite-own-wind and elite-own-hit are the two sounds of its own attack, in each level's bank: the first ends as the attack begins to hurt (or begins `from` seconds into the attack, sounds.json), the second is heard for each blow of it.
+// The red moon's elite (rules/redmoon.js). elite-own-wind and elite-own-hit are the two sounds of its own attack, in each level's bank: the first ends as the attack begins to hurt (or begins `from` seconds into the attack, sounds.json), the second is heard for each blow of it. A second attack brings its own two (`sound` in its rule).
 function elite(m, k) {
+  const BIG = bigOf(m), own = BIG.sound && box?.list[BIG.sound + '-hit'] ? BIG.sound : 'elite-own';
   if (m.mode !== k.mode) { const name = {arrive: 'elite-roar', warn: 'elite-wind', act: 'enemy-slam'}[m.mode]; if (name) at(name, m.x, m.mode === 'warn' ? 0.45 : 0.9); }
   if (m.hp < k.hp) at('enemy-hurt', m.x, 0.7);
   const on = m.at !== undefined, blows = on && k.on && m.at >= k.at ? k.blows : new Set(); if (k.on && (!on || m.at < k.at)) k.wind?.stop?.(0.12);
-  let wind = blows === k.blows ? k.wind : null; const W = box?.list['elite-own-wind'];
-  if (on && !wind && m.at < BIG_HITS && m.at >= (W?.from ?? Math.max(0, BIG_HITS - W?.ms[0] / 1000 || 0))) wind = at(W ? 'elite-own-wind' : 'elite-wind', m.x, 0.9) || true;
-  if (on) for (const d of BIG.danger(m.at, m.spots)) if (!blows.has(d.n)) { blows.add(d.n); at(box?.list['elite-own-hit'] ? 'elite-own-hit' : 'elite-slam', xOf(m, d.z), 0.9); }
+  let wind = blows === k.blows ? k.wind : null; const W = box?.list[own + '-wind'];
+  if (on && !wind && m.at < BIG.firstHit && m.at >= (W?.from ?? Math.max(0, BIG.firstHit - W?.ms[0] / 1000 || 0))) wind = at(W ? own + '-wind' : 'elite-wind', m.x, 0.9) || true;
+  if (on) for (const d of BIG.danger(m.at, m.spots)) if (!blows.has(d.n)) { blows.add(d.n); at(box?.list[own + '-hit'] ? own + '-hit' : 'elite-slam', xOf(m, d.z), 0.9); }
   if (m.mode === 'stun' && k.mode === 'special' && !on && k.at < Math.min(BIG.until, BIG.time) - 0.1) at('elite-slam', m.x, 0.9); // it ran into a wall
   known.set(m, {mode: m.mode, hp: m.hp, on, at: m.at, blows, wind});
 }

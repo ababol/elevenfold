@@ -78,5 +78,8 @@ function one(M, rule) {
       if (mixed < 1 && from) { const e = soft(mixed); bones.forEach((b, i) => { b.position.lerpVectors(from[i][0], b.position, e); b.quaternion.copy(q1.copy(from[i][1]).slerp(b.quaternion, e)); }); }
     },
     lit(camera, renderer, light) { if (root.visible) f.lit(camera, renderer, UP.copy(root.position).setY(root.position.y + 1.4), light, 3); if (e.fx.root.visible) e.fx.lit(camera, renderer, light); }};
-  e.fx = attack(M.effect, rule, e); return e;
+  // Two big attacks (rule.also): each has its own effect, M.effect and M.effectAlso, and only one is seen at a time. e.fx.also says which
+  const one = attack(M.effect, rule, e), two = rule.also && M.effectAlso && attack(M.effectAlso, rule.also, e); if (!two) { e.fx = one; return e; }
+  const both = new T.Group(); both.visible = false; both.add(one.root, two.root);
+  e.fx = {root: both, also: false, lit(...l) { (this.also ? two : one).lit(...l); }, draw(t, s, ground) { const [on, off] = this.also ? [two, one] : [one, two]; off.root.visible = false; both.visible = true; on.draw(t, s, ground); both.visible = on.root.visible; }}; return e;
 }
