@@ -42,7 +42,7 @@ import * as OWN from './level.js'; // what only this level has: its boss, its we
 const canvas = document.getElementById('c'), engine = window.ENGINE || new URLSearchParams(location.search).get('engine') || (() => { try { return localStorage.getItem('elevenfold-engine'); } catch {} })(), gpu = engine === 'webgl' ? null : await openGpu(canvas).catch(e => { console.error(e); return null; }); window.GPU = gpu?.gpu || null;
 const renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) || gpu /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
-const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); if (window.GPU) GPU.road = () => renderer.properties.get(screen.main).__webglMultisampledFramebuffer; /* only in this picture may something wait for its program */ scene.fog = new T.Fog('#cfeaf2', 40, 330);
 const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
 const sky3 = (OWN.makeSky || makeSky)(renderer, shared), glowMat = (color, o = {}) => new T.MeshBasicMaterial({color, transparent: true, depthWrite: false, ...LIGHTEN, fog: false, ...o});
 const hallWork = HALL && import('./hall.js'); // the music hall has its own files: the ground floor has none and never asks for them
@@ -54,7 +54,7 @@ const CHEST_FILES = ['chest-common', 'chest-rare', 'chest-epic', 'chest-legendar
 const FIRST = [...NATURE, ...stageFiles(0), ...PROPS, ...LEDGES].filter(n => !OWN.BUILT?.includes(n)), REST = ['hare', 'deer', ...FOE_FILES, ...stageFiles(1), ...(OWN.SOON || []), ...stageFiles(2), ...stageFiles(3)];
 const DARK = OWN.DARK || (L => clamp01(L * 0.6 - 0.2)), FIRE = OWN.FIRE_LIGHT || '#ff7a30'; // how strongly lamps and fires light the road at each hour (L: 0 day, 1 dusk, 2 night), and the light round thrown fire
 const PERCH = OWN.PERCH || [-2.2, 0.25]; // how far back an archer stands on a palisade and on a real wall. A third number: how much further back each next one stands
-const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length * (PHONE ? 0.4 : 1))), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
+const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length * (PHONE ? 0.4 : window.GPU?.forge ? 0.7 : 1))), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
 // The level supplies any adjustment needed by its ordinary lighting too.
 let areas3 = null;
 const baseLight = regions.BASE || {apart: (m,k) => k - .7*(m.flood || 0)}, mood = {}; // flood: how clearly people stand out from what lies behind them
@@ -90,7 +90,7 @@ export function calmly() {
 async function warmComputer() {
   window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; await ways3.ready(); do await pause(); while (!scene.environment);
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } /* twice, because some parts wait for others */ for (const job of atBoss(() => own3.ahead?.(hero, party())) || []) { await pause(); atBoss(job); }
-  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); window.prepared = true;
+  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); await window.GPU?.settled(); window.prepared = true;
 }
 export async function prepare3() {
   if (!PHONE) { if (!window.KEEP) warmComputer(); return; } const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
@@ -103,7 +103,7 @@ export async function prepare3() {
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
 }
 // The opening shot needs things of its own. Computers have fetched them already; phones do it once a new game is likely.
-export const bringOpening = async () => { if (!intro.wanted()) return; intro.busy = PHONE; try { await intro.bring(); if (PHONE) await all3?.run(calmly(), undefined, true); } catch (e) { console.warn('No opening', e); } finally { intro.busy = false; } };
+export const bringOpening = async () => { if (!intro.wanted()) return; const helpers = !PHONE && window.GPU?.forge && !window.KEEP; intro.busy = PHONE || !!helpers; try { await intro.bring(); if (PHONE) await all3?.run(calmly(), undefined, true); while (helpers && window.prepared === false) await new Promise(ok => setTimeout(ok, 100)); /* what is not made yet would be missing in the shot */ } catch (e) { console.warn('No opening', e); } finally { intro.busy = false; } };
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
   const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); if (OWN.MATE) await loadPeople(['mate']); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { if (HALL) await (await hallWork).loadHall(); for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }

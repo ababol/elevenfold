@@ -179,6 +179,7 @@ function frame(t) {
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
 reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
-await titleReady(); await prepareTitle(); draw3(0.016, true); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (!coop.arrive()) menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
+const programs = from => window.GPU?.settled(v => window.onLoading?.(from + (1 - from) * v)); // WebGPU: the programs of these pictures are made by helpers meanwhile (Forge in gpu/gpu.js); only the first start on a computer takes long
+await titleReady(); await prepareTitle(); draw3(0.016, true); await programs(0.7); draw3(0.016, true); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (!coop.arrive()) menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });
 if (/[?&]speed\b/.test(location.search)) rest.catch(() => {}).then(() => import('./speedtest.js')).then(m => m.speedtest()); // the speed test for a phone
