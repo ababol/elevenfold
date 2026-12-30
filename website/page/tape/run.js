@@ -10,7 +10,9 @@ const TAPE = (() => {
   // The Eye stands at the last wall, far from him: for his fight the picture shows him and her, not the whole way of the beam
   const seenBeam = beamView; beamView = () => { const B = seenBeam(); if (B && B.boss && B.from < p.x - 90) B.from = p.x - 90; return B; };
   // staged by the tape: the Eye turns to the sleeping giant without another coin
-  const staged = {wake() { orb.on = 'boss'; orbTurn('charge'); }};
+  // The night is staged too (tools/night.js), so that one sees it: a pack that takes some hits runs at the wall, and the knights stay before it instead of meeting everybody at the portal. foe: 'redmane:7' = kind and hits
+  const staged = {wake() { orb.on = 'boss'; orbTurn('charge'); }, close() { clock.close = true; }, foe(kind, hp) { comesOut(kind, {wave: true}); mobs.at(-1).hp = +hp; }, arrows() { p.arrows = K.arrows || 5; }, dice(n) { d = d + n * 7919 | 0; }, alone() { clock.queue = []; }, dawn() { clock.close = false; dawn(); }};
+  const knight = stepKnight, NEAR9 = 62; stepKnight = (u, dt, T) => { const near = clock.close && !window.PLAYING; if (near && u.hp < 3) u.hp = 3; knight(u, dt, near ? {...T, guard: NEAR9, tired: 0} : T); };
   TUNE.dusk = 24; // the game takes 8 seconds from the horn to the night: here the evening may be longer
   const red = callRedMoon; callRedMoon = r => { if (!clock.calm || window.PLAYING) red(r); };
   // ONE ROUND. Whoever fights him here beats him at the end of his first part: he folds up into the stairs and the lit gate (view/change.js, makeFall). None of this can happen on the tape: nobody shoots him there.
@@ -39,7 +41,7 @@ const TAPE = (() => {
     after(o) { run(() => after(o)); }, get calm() { return calm; },
     get dice() { return d; }, set dice(v) { d = v | 0; }, run,
     /** a key of the player: '+KeyA' down, '-KeyA' up, '!KeyE' tapped once, '=KeyA' held without the tap (two quick taps are a roll) */
-    act(e) { run(() => { const c = e.slice(1); if (e[0] === '*') return staged[c](); if (e[0] === '-') return held.delete(c); if (e[0] === '=') return held.add(c); held.delete(c); press(c); if (e[0] === '+') held.add(c); }); },
+    act(e) { run(() => { const c = e.slice(1); if (e[0] === '*') { const [n, ...o] = c.split(':'); return staged[n](...o); } if (e[0] === '-') return held.delete(c); if (e[0] === '=') return held.add(c); held.delete(c); press(c); if (e[0] === '+') held.add(c); }); },
     tick() { if (calm) { nobody(); held.clear(); } run(() => { step(STEP); way(); }); for (const r of rifts) if (!r.open && r.falls && r.fall < 1) r.fall = Math.min(1, r.fall + STEP / 1.7); else if (r.open && !r.falls) { r.falls = true; r.fall = 0; } if (window.PLAYING || calm) return; if (clock.calm && !nextRift()) mobs = mobs.filter(m => m.x < 2900 && Math.abs(m.x - p.x) < 520); if (boss?.calm) stays(boss); },
     pack() { return {dice: d, world: world.pack(true)}; },
     unpack(k) { calm = through = false; run(() => world.unpack(k.world, null, true)); d = k.dice; bits = []; },

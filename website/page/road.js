@@ -13,11 +13,13 @@ export function createRoad({still = false} = {}) {
     /** the page begins, or the film goes on after somebody has played */
     set(place) { R.place = place; R.trip = null; R.cover = 0; last = null; late = false; speed = 0; },
     /** s: the page's place. end: how far the road is laid. most: it may travel through the cloud (the level is there). there(): under the full cloud, is the picture behind it ready? */
-    step(s, end, dt, most, there, raw = s) { // raw: the page's own place, for the speed of the finger
-      const moved = last === null ? 0 : raw - last, want = Math.min(s, end), waited = R.waits; last = raw; R.over = Math.max(0, s - end); R.waits = R.over > .02; if (R.waits && !waited && R.over > 3 && R.place > end) { R.pull = Math.min(9, R.over); R.place = end; } /* back into the stretch that was flown while loading: in the middle of the flight, as it was left */  stay = R.waits ? stay + dt : 0;
+    step(s, end, dt, most, there, raw = s, told = false, land = Infinity) { // land: from the flight one always lands here first, however far the page has been scrolled: the first line and the town come next
+      // told: in the level. The story comes after the page at its own pace (createStory), so no run and no cloud here: nothing of it is leapt over
+      // raw: the page's own place, for the speed of the finger
+      const moved = last === null ? 0 : raw - last, want = Math.min(s, end, R.trip ? R.trip.land : land), waited = R.waits; last = raw; R.over = Math.max(0, s - end); R.waits = R.over > .02; if (R.waits && !waited && R.over > 3 && R.place > end) { R.pull = Math.min(9, R.over); R.place = end; } /* back into the stretch that was flown while loading: in the middle of the flight, as it was left */  stay = R.waits ? stay + dt : 0;
       const now = dt > 0 ? moved / dt : 0; if (Math.abs(now) > Math.abs(speed) || now * speed < 0) speed += (now - speed) * (1 - Math.exp(-dt * 14)); else speed = now + (speed - now) * Math.exp(-dt * 4.5);
       const way = want - R.place;
-      if (!R.trip) { if (Math.abs(way) < (late ? R.pull > 3 && R.place < 2 ? .3 : .12 : 1.2) || !late && end === Infinity) R.place = want; else R.trip = {from: R.place, t: 0, k: 0, time: clamp(.75 + .3 * Math.abs(way), .9, 2.5), cloud: most && !still && Math.abs(way) > RUN, passed: false, out: 0}; }
+      if (told && !R.trip && !still) R.place = want; else if (!R.trip) { if (Math.abs(way) < (late ? R.pull > 3 && R.place < 2 ? .3 : .12 : 1.2) || !late && end === Infinity) R.place = want; else R.trip = {land, from: R.place, t: 0, k: 0, time: clamp(.75 + .3 * Math.abs(way), .9, 2.5), cloud: most && !still && Math.abs(way) > RUN, passed: false, out: 0}; }
       if (R.trip) {
         const q = R.trip; q.t += dt; if (!q.cloud && !still && most && Math.abs(want - R.place) > RUN + .4) { q.cloud = true; q.from = R.place; q.t = dt; } // meanwhile the road goes on further
         if (!q.cloud) { q.k = still ? 1 : smooth(0, q.time, q.t); R.place = q.from + (want - q.from) * q.k; if (q.t >= q.time || still) { R.trip = null; R.place = want; } }
@@ -36,12 +38,12 @@ export function createRoad({still = false} = {}) {
 /** The story's own pace. Whoever scrolls at a normal speed notices nothing: the story stands where the page stands. After a fast swipe it comes along behind at a speed at which it can be watched, slowest where there is a line to read or the portal closes. The scroll itself is never touched. A leap (End key, scroll bar) stays a leap. Backwards there is no limit.
  *  stops: [from, to, seconds it takes at least], in screens from the top */
 export function createStory({still = false} = {}) {
-  let last = null, leap = 0, clock = 0; const trail = [], S = {place: 0, stops: [], end: Infinity,
+  let last = null, leap = 0, clock = 0; const trail = [], S = {place: 0, stops: [], end: Infinity, leapt: true, // leapt: somebody came here with the End key or the scroll bar, not by scrolling
     set(s) { S.place = s; last = null; trail.length = 0; },
-    step(s, dt, free, gap = dt) { // gap: the true time since the last picture. free: nothing to hold back (a cloud over the picture, the road is still being laid)
+    step(s, dt, free, gap = dt, raw = s) { // gap: the true time since the last picture. free: nothing to hold back (a cloud over the picture, the road is still being laid)
       // how fast somebody scrolls, over a tenth of a second at least: after a picture that took long, the scroll of all that time arrives with one short gap and would look like a leap
-      const first = last === null; clock += gap; trail.push([clock, s]); while (trail.length > 2 && clock - trail[1][0] >= .1) trail.shift();
-      const [t0, s0] = trail[0], fast = first || clock <= t0 ? 0 : (s - s0) / Math.max(.1, clock - t0); if (first || fast > 30) leap = .35; else leap = Math.max(0, leap - dt); last = s;
+      const first = last === null; clock += gap; trail.push([clock, raw]); while (trail.length > 2 && clock - trail[1][0] >= .1) trail.shift();
+      const [t0, s0] = trail[0], fast = first || clock <= t0 ? 0 : (raw - s0) / Math.max(.1, clock - t0); if (first || fast > 30) { leap = .35; S.leapt = true; } else if (!leap && Math.abs(raw - trail[0][1]) > .05) S.leapt = false; if (!first && fast <= 30) leap = Math.max(0, leap - dt); last = s;
       const far = s - S.place; if (still || free || leap || far <= 0 || S.place >= S.end) { S.place = s; return s; }
       let v = 3.2 * (1 + clamp((far - 2.5) / 6, 0, .45)); for (const [a, b, sec] of S.stops) v += (Math.min(v, (b - a) / sec) - v) * smooth(a - .4, a, S.place) * (1 - smooth(b - .1, b + .15, S.place));
       return S.place += Math.min(far, v * dt);

@@ -33,7 +33,7 @@
 </head>
 <body>
 <div id="stage" aria-hidden="true">
-  <picture id="still"><source media="(max-aspect-ratio:62/100)" srcset="first/tall.webp?v=3"><source media="(max-aspect-ratio:999/1000)" srcset="first/square.webp?v=3"><img src="first/wide.webp?v=3" alt="" fetchpriority="high"></picture>
+  <picture id="still"><source media="(max-aspect-ratio:62/100)" srcset="first/tall.webp?v=5"><source media="(max-aspect-ratio:999/1000)" srcset="first/square.webp?v=5"><source media="(min-resolution:1.5dppx)" srcset="first/wide2.webp?v=5"><img src="first/wide.webp?v=5" alt="" fetchpriority="high"></picture>
   <div id="game"><canvas id="c"></canvas><canvas id="hud"></canvas></div>
   <canvas id="veil"></canvas>
 </div>
@@ -49,6 +49,7 @@
     <h2>Get the band back together.</h2>
     <div class="get" data-place="end"></div>
     <p class="free">Free from start to end. No advertising and nothing to buy.</p>
+    <p class="foot"><a href="/support">Support</a><a href="/privacy">Privacy</a></p>
   </section>
   <section id="after">
     <img class="name" src="kit/brand/elevenfold-stacked.svg" alt="ElevenFold" width="520" height="300">
@@ -57,11 +58,12 @@
     <p class="go">Continue on:</p>
     <div class="get" data-place="after"></div>
     <p class="free">The others are still locked up, one on each floor above. The way on is in the game.</p>
+    <p class="foot"><a href="/support">Support</a><a href="/privacy">Privacy</a></p>
   </section>
 </main>
 <script>
-// The first seconds: the page has its length and the still picture of the port moves with the scroll, before anything else is here. The live picture starts from the same window (opening.js, S.draw). 32.72: all screens of the page (page.js)
-{const r=document.documentElement,img=document.querySelector('#still img'),way=document.querySelector('#way'),soft=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};way.style.height=innerHeight*32.72+'px';
+// The first seconds: the page has its length and the still picture of the port moves with the scroll, before anything else is here. The live picture starts from the same window (opening.js, S.draw). 30.12: all screens of the page (page.js)
+{const r=document.documentElement,img=document.querySelector('#still img'),way=document.querySelector('#way'),soft=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};way.style.height=innerHeight*30.12+'px';
 // no 3D here, or the page's script did not come: two screens, the still picture and the words and buttons of the end
 addEventListener('error',e=>{if(r.classList.contains('live')||!(/WebGL/.test(e.message)||e.target.type==='module'))return;r.classList.add('failed');way.style.height=innerHeight*2+'px'},true);
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches){let at=0,last=0;img.style.transformOrigin='0 100%';const move=now=>{if(r.classList.contains('live')&&(last-=1e3)<-6e4)return;const dt=Math.min(.1,(now-last)/1e3||0),s=scrollY/innerHeight,a=innerWidth/innerHeight,mix=(p,q,k)=>p+(q-p)*k;if(!r.classList.contains('live')){last=now;at+=(s-at)*(1-Math.exp(-dt*10))}
