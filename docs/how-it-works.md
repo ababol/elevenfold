@@ -67,7 +67,7 @@ Arnaud, 28 December 2026: "the beam should clearly wake them up". The same story
 
 How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
 
-Arnaud, 30 December 2026, about the elite of the red moon: the Eye "should make slighty more damage to elite/should target them", "a bit like boss animation with the beam if possible". An elite in reach comes before everything else (`orbGoal`), by day and by night. It gets the same beam, `orb.on` is `'elite'`: it follows the elite and knocks four times, each knock takes `EYE.elite` of its life whatever its hide, stops its walk for a moment and plays Astra's `hurt`. `orb.lit` is how far that beam is. The small monsters get nothing from it. Test and pictures: `tests/eye-elite.js`.
+Arnaud, 30 December 2026, about the elite of the red moon: the Eye "should make slighty more damage to elite/should target them", "a bit like boss animation with the beam if possible". An elite in reach comes before everything else (`orbGoal`), by day and by night. It gets the same beam, `orb.on` is `'elite'`: it follows the elite and knocks four times, each knock takes `EYE.elite` of its life whatever its hide, stops its walk for a moment and plays Astra's `hurt`. `orb.lit` is how far that beam is. The ring of each knock also strikes the small monsters within `EYE.ring` of it, once each and together no more than `EYE.power`, as a beam that is for them; without that the red moon got harder. Test and pictures: `tests/eye-elite.js`.
 
 ### The red moon
 
