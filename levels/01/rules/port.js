@@ -12,16 +12,16 @@ const berth = u => TROOPS[u.kind].rides ? [70, u.march % 2 ? 0.85 : -0.95] : (i 
 const wayAboard = c => Math.abs(c.x - gate.x) * 0.05 + CREW.door, docked = () => air?.t > PORT.coming + PORT.door - 0.3;
 const boarded = () => !units.some(u => u.march !== undefined) && crew.every(c => c.t * CREW.walk > wayAboard(c)) && (!mate || mate.free === null || mate.aboard > GUEST.gangway);
 // The musician comes along (Arnaud, 2026-12-27: "they should take zeppelin from ground floor"). Once they have played their first notes they run up the port, play on the deck, and are the first to go aboard. mate.aboard: seconds since they set foot on the gangway. The view knows the way on the ship (view/ending/zeppelin.js).
-const GUEST = {plays: 5, hurry: 1.6, most: 10, speed: 48, late: 90, x: 48, back: -1.35, front: 0.75, walk: 3, gangway: 2.6, settles: 6.8}; // seconds they play where they were freed, and when the zeppelin waits already; how many seconds after that it waits for them; px a second, and when the zeppelin waits already; px beside the gangway; metres behind the road where they were freed, and in front of the soldiers on the deck; metres a second on the gangway and aboard (as in crew.js); seconds until they are over the gangway, and at their place
+const GUEST = {plays: 5, hurry: 1.6, most: 11, speed: 48, late: 90, x: 48, back: -1.35, front: 0.75, walk: 3, gangway: 2.6, settles: 6.88, up: 0.9}; // seconds they play where they were freed, and when the zeppelin waits already; how many seconds after that it waits for them; px a second, and when the zeppelin waits already; px beside the gangway; metres behind the road where they were freed, and in front of the soldiers on the deck; metres a second on the gangway and aboard (as in crew.js); seconds until they are over the gangway, and at their place; seconds to get up from their seat or to sit down on it: they stand still meanwhile (Arnaud, 2026-12-30: "musician didnt animate himself walking in zeppelin??", they set off while they still sat)
 LEVEL.guest = dt => {
-  const runs = on => mateRuns(dt, on); mate.way ??= 0;
+  const runs = on => { if (on && mate.sits && mate.walk > 0) on = false; /* down first, then up again */ mate.sits = !on; mateRuns(dt, on, GUEST.up); return mate.walk === 1; }; mate.way ??= 0;
   if (state === 'ending' && mate.aboard === undefined) { mate.aboard = 99; mate.from = gate.x + GUEST.x; mate.walk = 0; } // the ship leaves: whoever was freed at the last moment is with them all the same
-  if (mate.aboard !== undefined) { mate.aboard += dt; mate.way += mate.aboard < GUEST.settles ? GUEST.walk * dt : 0; return runs(mate.aboard < GUEST.settles - 0.3); }
-  const far = gate.x + GUEST.x - mate.x, goes = gate.firm && mate.free > (docked() ? GUEST.hurry : GUEST.plays) && Math.abs(far) > 1; runs(goes && Math.abs(far) > 12);
-  if (goes) { const v = Math.min(Math.abs(far), (docked() ? GUEST.late : GUEST.speed) * dt); mate.x += Math.sign(far) * v; mate.way += v * 0.05; }
+  if (mate.aboard !== undefined) { mate.aboard += dt; mate.way += mate.aboard < GUEST.settles ? GUEST.walk * dt : 0; runs(mate.aboard < GUEST.settles); return; }
+  const far = gate.x + GUEST.x - mate.x, goes = gate.firm && mate.free > (docked() ? GUEST.hurry : GUEST.plays) && Math.abs(far) > 1, boards = docked() && Math.abs(far) <= 1; mate.face = boards ? -1 : 1; const up = runs(goes || boards);
+  if (goes && up) { const v = Math.min(Math.abs(far), (docked() ? GUEST.late : GUEST.speed) * dt); mate.x += Math.sign(far) * v; mate.way += v * 0.05; }
   mate.z = GUEST.back + (GUEST.front - GUEST.back) * clamp(1 - (Math.abs(far) - 20) / 90, 0, 1);
-  mate.y = mateHigh(goes);
-  if (docked() && Math.abs(far) <= 1) { mate.aboard = 0; mate.from = mate.x; }
+  mate.y = mateHigh(goes && up);
+  if (boards && up) { mate.aboard = 0; mate.from = mate.x; }
 };
 LEVEL.guestComes = () => state === 'play' && mate.free < GUEST.most && !(mate.aboard > GUEST.gangway); // freed only now: the zeppelin waits until they are over the gangway
 LEVEL.marches = (u, dt) => {
