@@ -121,7 +121,7 @@ export function createRedMoon({scene, X, low, seen, actor, actors, crowd, still}
   function own(m, dt, {stand, deep, lod, now, rest}) {
     const a = actor(m, KEY, figure), e = a.e; if (!a.shows || a.shows.of !== m) { a.shows = {of: m, run: 0, was: m.x, turn: m.face, hurt: 9, clip: '', since: 0, fx: null}; e.rest(); e.f.fade.value = 0; } const s = a.shows;
     m.lane ??= 0; stand(a, m.x, m.y, deep(m, -0.4) + ELITE.z, dt); lod(e, m.x); s.run += Math.min(0.6, Math.abs(m.x - s.was) / METRE); s.was = m.x; s.turn += (m.face - s.turn) * (1 - Math.exp(-dt * 14)); a.root.rotation.y = s.turn * (Math.PI / 2 - 0.18);
-    s.hurt = m.flash > 0 && s.hurt > 1.6 ? 0 : s.hurt + dt; const moving = Math.abs(m.vx) > 4, K = ELITE;
+    s.hurt = m.flash > 0 && s.hurt > 1.6 || (m.knocks || 0) !== (s.knocks || 0) ? 0 : s.hurt + dt; s.knocks = m.knocks; /* each knock of the Eye's beam shows */ const moving = Math.abs(m.vx) > 4, K = ELITE;
     if (m.mode === 'arrive') play(a, 'arrive', K.arrive - m.t, dt); else if (m.mode === 'special') play(a, e.clips[bigOf(m).clip] ? bigOf(m).clip : 'special', m.at, dt); else if (m.mode === 'stun') play(a, 'dazed', null, dt);
     else if (m.mode === 'warn' || m.mode === 'act') play(a, 'strike', m.mode === 'warn' ? e.hits.strike - m.t : e.hits.strike + K.act - m.t, dt); else if (s.hurt < e.clips.hurt.time && !moving) play(a, 'hurt', s.hurt, dt); else play(a, moving ? 'walk' : 'idle', null, dt);
     e.warn(m.mode === 'warn' && m.t < 0.25 ? 0.35 : 0); e.flash(m.flash > 0 ? 0.5 : 0); effect(a, m, dt); rest?.(m, a); return true;
