@@ -232,6 +232,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
 | `ENGINE=webgpu node tests/first.js build/NN night8,boss1,boss3` | no shader is drawn with first in play: every COLD list is empty |
+| `ENGINE=webgpu node tests/helpers.js build/12` | the helpers that make drawing programs go after 20 s without work and come back for the next order |
 | `ENGINE=webgpu node tests/held.js build/01` | pictures that were thrown away really leave the memory: stillHeld stays near 0 |
 | `ENGINE=webgpu node tests/made.js build/01` | what WebGPU has to create for each picture |
 | `tests/fps/chip.js`, `pipes.js`, `stops.js`, `groups.js`, `forge.js` | pasted into the running game on a Mac: time of a picture without the screen's limit, time of a new shader, what happened in each long picture, which groups of pictures are made and why (each costs memory), what each new drawing program costs on a first visit |

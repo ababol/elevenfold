@@ -297,6 +297,7 @@ export function translate(vertex, fragment) {
   const height = F.vars.some(s => s.name === 'gl_FragCoord'); if (height) layout.add({name: 'elf_height', t: 'float'}, new Map());
   const points = F.vars.some(s => s.name === 'gl_PointCoord') || V.vars.some(s => s.name === 'gl_PointSize'); if (points) layout.add({name: 'elf_size', t: 'vec2'}, new Map());
   const vw = new Writer(V, layout, 'vs'), fw = new Writer(F, layout, 'fs'), v = vw.body(), f = fw.body();
+  for (const tree of [V, F]) { tree.funcs = []; tree.main = null; for (const s of tree.vars) s.init = s.uses = null; } // the texts are written; vs() and fs() below only need the lists. Kept, the 190 programs of a floor held 25 MB
   // what goes from one half to the other: only what the second half reads
   const outs = new Map(V.vars.filter(s => s.is === 'out').map(s => [s.name, s])), links = []; let at = 0; for (const s of F.vars.filter(s => s.is === 'in')) for (const p of pieces(s)) links.push({name: s.name, ...p, loc: at++, flat: s.flat || look(p.t).of !== 'float', from: outs.get(s.name)});
   const field = l => `@location(${l.loc})${l.flat ? '@interpolate(flat,either)' : ''} v${l.loc}:${wgsl(l.t)}`;
