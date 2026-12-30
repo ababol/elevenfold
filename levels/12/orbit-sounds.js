@@ -7,7 +7,7 @@ export const seeBoss = () => ({globe: other.globe, falling: [...rocks], arm: bos
 export function hearFirst({now, o, a, at, loop}) {
   for (const [name, gain] of songbook) at(name, p.x, gain); songbook = []; loop('starlight-canal-loop', state === 'play' ? 0.16 : 0);
   if (a.block) { const shield = mobs.find(m => ['rat', 'sail', 'mantis'].includes(m.kind) && arrows.some(e => e.mode === 'loose' && Math.abs(e.x - m.x) < 45)); if (shield) { at('mantis-dial', shield.x, 0.8); a.block = 0; } }
-  if (a.ring) at('ring-catch', p.x, 0.75); if (a.shine) at('ring-shine', p.x, 0.75); if (a.call) at('ring-call', p.x + Math.max(-200, Math.min(200, boss.x - p.x)), 0.9);
+  if (a.ring) at('ring-catch', p.x, 0.75); if (a.shine) at('ring-shine', p.x, 0.75); if (a.snap) at('comet-horns-break', p.x, 0.45); if (a.call) at('ring-call', p.x + Math.max(-200, Math.min(200, boss.x - p.x)), 0.9);
   const star = now.foeShots > o.foeShots && shots.filter(s => !s.ally).at(-1); if (star?.star) { at(star.sun ? boss.phase === 3 ? 'comet-black-star' : 'comet-sun-spit' : 'comet-spit', star.x, 0.6); o.foeShots = now.foeShots; }
 }
 let heart = 99; // seconds since the fall, in the last picture
