@@ -1,8 +1,9 @@
 // Level 12, Night Meridian: the rings of light and the first form of the dragon. Its places, monsters and numbers are in level.js.
 // THE RULE OF THE FLOOR: over every star bowl in the road stands a ring of light. An arrow that meets the ring along its line keeps flying round in it, and hits everything that crosses the ring,
 // from behind a shield too. After one full round it shines and hits twice as hard. Leave it there as a guard, or take it back with S. A ring holds two arrows; the next ones fly on.
-for (const k of ['ring', 'shine', 'call', 'roar']) sfx[k] = () => {}; // what they sound like: orbit-sounds.js
-const RING = {r: 48, bossR: 64, foot: 292, speed: 430, most: 2, hits: 6, lasts: 45, bossLasts: 6, again: 0.5, reach: 6}; // foot: height of the lowest point, where a straight shot flies. hits: so many blows and the arrow is used up
+// Its second blow breaks it out of the ring: it lands on the road and can be picked up again (Arnaud, 2026-12-30: "after hitting ennemy twice arrow should be out of circle/break").
+for (const k of ['ring', 'shine', 'snap', 'call', 'roar']) sfx[k] = () => {}; // what they sound like: orbit-sounds.js
+const RING = {r: 48, bossR: 64, foot: 292, speed: 430, most: 2, hits: 2, lasts: 45, bossLasts: 6, again: 0.5, reach: 6}; // foot: height of the lowest point, where a straight shot flies. hits: so many blows and the arrow breaks out
 LEVEL.rings = [...LINES.map(x => ({x: x + (Math.abs(x + 118 - CAMP) < 130 ? 62 : 118)})), ...[1480, 2250, 3080, 3400, 4380].map(x => ({x})), ...[5110, 5380, 5650].map(x => ({x, boss: true}))];
 let rings = [];
 const ringR = g => g.boss ? RING.bossR : RING.r, ringY = g => RING.foot - ringR(g), BOWLS = LEVEL.rings.filter(g => g.boss).map(g => g.x);
@@ -31,11 +32,12 @@ LEVEL.mob = (m, dt) => {
   seatAt = u => { seat0(u); const t = u.tower, n = seatsOf(t); if (onWall(t)) u.post = t.x + ((n - 1) / 2 - u.seat) * Math.min(15, 34 / n); }; }
 
 /* ---------- the rings of light ---------- */
-LEVEL.reset = () => { rings = LEVEL.rings.map(g => ({...g, shut: false, glow: 0, lit: 0, call: 0, on: []})); };
+LEVEL.reset = () => { rings = LEVEL.rings.map(g => ({...g, shut: false, glow: 0, lit: 0, call: 0, on: [], cracks: []})); };
 LEVEL.step = dt => {
   const wall = edge(1); for (const g of rings) {
     g.shut = !g.boss && g.x < wall || boss?.phase > 1; g.on = arrows.filter(a => a.mode === 'orbit' && a.ring === g); g.glow = toward(g.glow, g.shut ? 0 : 1, dt * 1.5); // inside the town the bowls are covered; and they sink away when the dragon becomes the lion: they are only of use against the glass dragon (Arnaud, 2026-12-26: "I don't understand phase 2 the red portal? What does they do?")
     g.lit = toward(g.lit, g.on.length ? 1 : 0, dt * 4); g.call = Math.max(0, g.call - dt); g.flash = Math.max(0, (g.flash || 0) - dt * 3);
+    for (const c of g.cracks) c.t += dt; g.cracks = g.cracks.filter(c => c.t < BREAK.heals);
   }
 };
 // An arrow in free flight: does it meet a ring along its line? The aim is kind: a straight shot along the road always does.
@@ -44,12 +46,13 @@ LEVEL.fly = (a, dt) => {
   for (const g of rings) {
     if (g.shut || g.boss && boss.mode === 'cold' || g.on.length >= RING.most || Math.abs(a.x - g.x) > ringR(g) + 12) continue; const r = ringR(g), dx = a.x - g.x, dy = a.y - ringY(g), d = Math.hypot(dx, dy) || 1, v = Math.hypot(a.vx, a.vy), along = (-dy * a.vx + dx * a.vy) / d / v; // +1: clockwise on the screen
     if (!(Math.abs(d - r) < RING.reach + (dy > r * 0.8 ? 7 : 0) && Math.abs(along) > (dy > r * 0.8 ? 0.9 : 0.8))) continue;
-    Object.assign(a, {mode: 'orbit', ring: g, turn: Math.sign(along), at: Math.atan2(dy, dx), far: d, round: 0, left: RING.hits + (a.pierce || 0) * 2, age: 0, seen: new Map()}); g.on.push(a); g.flash = 1; burst(a.x, a.y, ['#e1faff', '#7ee7ff', '#fff'], 7, 80); if (near(a.x)) sfx.ring(); return true;
+    Object.assign(a, {mode: 'orbit', ring: g, turn: Math.sign(along), at: Math.atan2(dy, dx), far: d, round: 0, left: RING.hits, age: 0, seen: new Map()}); g.on.push(a); g.flash = 1; burst(a.x, a.y, ['#e1faff', '#7ee7ff', '#fff'], 7, 80); if (near(a.x)) sfx.ring(); return true;
   }
   return false;
 };
 // One tick of an arrow in a ring.
 LEVEL.arrow = (a, dt) => {
+  if (a.mode === 'break' || a.bite !== undefined) return breakAway(a, dt);
   if (a.mode !== 'orbit') return false; a.out = 0; circle(a, dt); return true; // it is on guard there, so it isn't lost and doesn't fly back
 };
 function circle(a, dt) {
@@ -58,11 +61,85 @@ function circle(a, dt) {
   if (was < 1 && a.round >= 1) { g.flash = 1; if (near(a.x)) sfx.shine(); }
   if (p.catching > 0 && mine(a) && Math.hypot(a.x - p.x, a.y - p.y + 19) < TUNE.catchReach + K.catchReach + 6) { a.gone = true; p.arrows++; p.catching = 0; stats.caught++; sfx.caught(); burst(a.x, a.y, ['#e1faff', '#ffd766'], 10, 90); return; }
   const n = K.dmg * (a.round >= 1 ? 2 : 1);
-  for (const m of [...mobs]) if (!m.dead && touches(m, a.x, a.y, 4) && now - (a.seen.get(m) ?? -9) > RING.again) { a.seen.set(m, now); damage(m, n, a.x - a.vx, true); burst(a.x, a.y, ['#e1faff', '#7ee7ff'], 6, 110); g.flash = 0.7; if (--a.left <= 0) { a.gone = true; burst(a.x, a.y, ['#fff', '#7ee7ff'], 10, 90); return; } }
+  for (const m of [...mobs]) if (!m.dead && touches(m, a.x, a.y, 4) && now - (a.seen.get(m) ?? -9) > RING.again) { a.seen.set(m, now); damage(m, n, a.x - a.vx, true); burst(a.x, a.y, ['#e1faff', '#7ee7ff'], 6, 110); g.flash = 0.7; if (--a.left <= 0) return breakOut(a); }
   if (boss.phase === 1 && boss.mode !== 'roam' && boss.mode !== 'roar' && boss.mode !== 'fallen' && Math.hypot(a.x - boss.x, a.y - boss.y) < COMET.eye) { if (boss.shut <= 0) { a.gone = true; hitCore(a); return; } if (boss.taken >= TUNE.boss.perPass) { a.gone = true; sfx.block(); burst(a.x, a.y, ['#fff'], 6, 80); return; } } // just after the first hit the next arrow flies on, it is not lost
   if (g.shut || a.age > (g.boss ? RING.bossLasts : RING.lasts)) { a.mode = 'loose'; a.vx *= 0.15; a.vy = -60; a.free = true; }
 }
 
+// Its last blow: the arrow jams in the ring, the ring cracks open there, and the arrow is thrown out and lands on the road. a.mode 'break' while it does so, a.age = seconds since the blow. The ring keeps the wound a little longer: g.cracks = [{at: where on the ring, turn, t: seconds}].
+const BREAK = {jams: 0.10, takes: 0.55, joins: 0.74, heals: 0.84, arm: 10};
+function breakOut(a) {
+  const g = a.ring, r = ringR(g);
+  a.mode = 'break'; a.age = 0; a.free = true; a.ground = false;
+  a.vx = a.vy = 0;
+  // The model pivots at the point. Throw its centre instead, then put the point back.
+  a.bite = a.at + a.turn * Math.PI / 2;
+  a.startX = a.x - BREAK.arm * Math.cos(a.bite);
+  a.startY = a.y - BREAK.arm * Math.sin(a.bite);
+  // Favour town on a tie. Give the shaft room on the right, since it rests pointing right.
+  const side = a.startX - g.x > .15 * r ? 1 : -1;
+  const reach = r + (side > 0 ? 46 : 2 + 17 * Math.max(0, -Math.cos(a.at)));
+  a.drift = side * 24;
+  a.kick = g.x + side * reach - BREAK.arm - a.startX - a.drift * (BREAK.takes - BREAK.jams);
+  // Skim the foot before climbing. Higher up, lift immediately.
+  a.skim = clamp((Math.sin(a.at) - 0.55) * 2.5, 0, 1);
+  const high = clamp((235 - a.startY) / 37, 0, 1);
+  a.lift = 274 - 238 * high;
+  a.descent = Math.max(0, 240 - a.startY);
+  const drop = standAt(g.x + side * (reach + 4)) - 2 - a.startY - a.descent;
+  const fallTime = Math.max(0, (drop - 5) / 300);
+  // Arrive just nose down, leaving the last part of the roll to loose arrows.
+  const end = 0.65 - 9 * fallTime;
+  a.spin = end + Math.round((a.bite + 7.5 - end) / (2 * Math.PI)) * 2 * Math.PI - a.bite;
+  if (g.cracks.length === 2) g.cracks.shift();
+  g.cracks.push({at: a.at, turn: a.turn, t: 0});
+  if (near(a.x)) sfx.snap();
+}
+// Shared with the short wake, which samples the same arc a little earlier.
+function breakX(a, t) {
+  const u = t / (BREAK.takes - BREAK.jams), v = 1 - u;
+  return a.startX + a.drift * t + a.kick * (1 - v ** 5) + a.skim * Math.sign(a.drift) * 55 * u * v * v;
+}
+function breakY(a, t) {
+  const u = t / (BREAK.takes - BREAK.jams), v = 1 - u;
+  // A low exit vaults over the lip of the bowl after the sideways kick.
+  const vault = a.skim * 620 * u ** 3 * v * v;
+  return a.startY + a.descent * u * u - a.lift * t * v * (1 - a.skim * v ** 4) - vault;
+}
+function breakAway(a, dt) {
+  // Keep the shared fall, pickup and recall. Account for the 2 px inset that
+  // core applies on landing, including on the last tick over a sloped road.
+  if (a.mode === 'loose') {
+    const next = a.y + Math.min(300, a.vy + 700 * dt) * dt;
+    if (dt > 0 && next >= standAt(a.x + a.vx * dt) - 2) a.y += 2;
+    return false;
+  }
+  if (a.mode === 'stuck') {
+    const left = Math.max(0, 1 - a.age / .15);
+    a.a = .12 + .29 * left * left * Math.sin(92 * a.age);
+    if (!left) a.bite = undefined;
+    return false;
+  }
+  if (a.mode !== 'break') return false;
+  a.out = 0;
+  const t = Math.min(a.age, BREAK.takes) - BREAK.jams;
+  if (t <= 0) {
+    a.a = a.bite + a.turn * 0.19 * Math.sin(4 * Math.PI * a.age / BREAK.jams) * (1 - a.age / BREAK.jams);
+    return true;
+  }
+  const span = BREAK.takes - BREAK.jams, u = Math.min(1, t / span), v = 1 - u;
+  const roll = 9 * t + (a.spin - 9 * span) * (1 - v * v);
+  // When the point faces back into the opening, clear the lip before turning it up.
+  a.a = a.bite + roll * (a.turn > 0 ? 1 - v ** 5 : 1);
+  a.x = breakX(a, t) + BREAK.arm * Math.cos(a.a);
+  a.y = Math.min(standAt(a.x) - 2, breakY(a, t) + BREAK.arm * Math.sin(a.a));
+  if (a.age >= BREAK.takes) {
+    a.vx = a.drift; a.vy = Math.min(300, a.lift + 2 * a.descent / span);
+    a.drop = 1; // pass through the light stairs on the way to the road
+    a.mode = 'loose'; a.age = 0;
+  }
+  return true;
+}
 /* ---------- The Long Comet ---------- */
 // A glass dragon without wings. It flies on a line (b.way) and its body follows the head's track (b.track, newest first). Glass throws every arrow back; only an arrow that circles in a ring, and meets the amber eye while the head crosses that ring, hurts it.
 // boss.x, boss.y: the head. The ring it is about to fly through lights up in amber first (ring.call).

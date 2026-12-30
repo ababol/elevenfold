@@ -23,7 +23,7 @@ export {makeSky} from './aurora-sky.js';
 export {openTitle} from './aurora-title.js';
 
 /* ---------- loading ---------- */
-export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower', 'home-a', 'home-b', 'builder-hut', 'bowmaker', 'armourer', 'workshop', 'lamp', 'ledge']; // all of the town is Astra's; there is no long wall behind it
+export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower', 'home-a', 'home-b', 'builder-hut', 'bowmaker', 'armourer', 'workshop', 'lamp', 'ledge']; // all of the town is Astra's
 export const INSIDE = true, PERCH = [-2.7, -2.7], APART = 0.55; // APART: how much the picture steps back behind the road; it is dark here already
 const WALL_SIZE = [0.8, 0.9, 0.85, 0.8], merge = list => mergeGeometries(list.map(g => { const q = new T.BufferGeometry(); for (const n of ['position', 'normal', 'color', '_kj']) q.setAttribute(n, g.attributes[n]); q.setIndex(g.index); return q; }));
 // One house and one workshop serve several trades; the banner beside the door says which.
@@ -35,6 +35,12 @@ async function loadTown() {
     const w = WALL_SIZE[i], near = M[`wall-${i}`].solid[0], far = M[`wall-${i}.1`].solid[0], put = (g, x, y, z, at) => g.clone().scale(x, y, z).translate(0, 0, at);
     // Where the road goes through a wall: its thick part stands behind the road, the door swings across the road from it (aurora-doors.js) to a post on our side.
     M[`gate-wall-${i}`] = {name: `gate-wall-${i}`, leaf: [], glass: [], joints: [], solid: [merge([put(near, w, w, w * 0.8, -2.75), put(far, w * 0.94, w * 0.94, w, -5.2), put(far, w * 0.94, w * 0.94, w, -7.9), put(M['lamp-0'].solid[0], 1.1, 1, 1.1, 1.62)])]};
+    // The long wall behind the town: the same wall, wide and thin, as on the other floors. Darker and cooler than the one on the road, or its brass outshines whoever stands before it.
+    const long = put(far, 1.36, 0.68 + i * 0.06, 0.5, 0), c = long.attributes.color, k = long.attributes._kj; for (let v = 0; v < c.count; v++) if (k.getX(v) !== lamp) c.setXYZ(v, c.getX(v) * 0.36, c.getY(v) * 0.46, c.getZ(v) * 0.60);
+    // A plain dark plate inside it closes the gaps between two pieces, which are narrower at the top.
+    long.computeBoundingBox(); const high = long.boundingBox.max.y * 0.85, plate = new T.BoxGeometry(80 * S, high, 0.2).translate(0, high / 2, 0), n = plate.attributes.position.count, all = q => Float32Array.from({length: n * q.length}, (_, j) => q[j % q.length]);
+    plate.setAttribute('color', new T.BufferAttribute(all([0.022, 0.04, 0.052]), 3)); plate.setAttribute('_kj', new T.BufferAttribute(all([KINDS.findIndex(k => k[0] === 'alloy'), 0]), 2));
+    M[`town-wall-${i}`] = {name: `town-wall-${i}`, leaf: [], glass: [], joints: [], solid: [merge([long, plate])]}; if (i > 1) M[`town-wall-${i}b`] = M[`town-wall-${i}`];
   }
 }
 export async function first() {

@@ -2,7 +2,7 @@
 // The road is the rim of a giant brass wheel, 5860 long (Arnaud, 2026-12-25: "shorter, removing empty area while keeping diversity"): town and camp, dead wood with bats, train of big gears, first portal and brass steps, second wood, second portal, chimneys and brass steps, the land of the hand.
 const WORLD = {min: -600, max: 5860}; // the fight needs more room than level 1's
 const LINES = [560, 1740, 2520, 3800, 4740], TOWERS = LINES.map(x => x - 104); // like level 1, the wall at 1080 went ("maybe less area"). A tower needs its wall line first
-const LAST = LINES.length - 1, STONE_TO = 1740; // STONE_TO: so far the long wall stands behind the town
+const LAST = LINES.length - 1, STONE_TO = LINES[LAST]; // STONE_TO: so far the long wall stands behind the town. It follows every new wall to the last one (Arnaud, 2026-12-28)
 const TOWN = {fire: -48, banner: 108, lamps: [-590, -355, -122, 162, 378, 620, 900, 1130, 1400, 1640, 2140, 2300, 3345, 3556, 4580],
   homes: [[-410, 'home-a'], [300, 'home-b'], [935, 'home-a']]};
 const COTTAGES = [[2255, 'home-a']];
