@@ -80,6 +80,7 @@ function furnace(f,D){
           crack=0.;
         }else if(ki==15){
           gl_FragColor.rgb=vec3(3.9,1.62,.24)*kiln.y;
+          if(glassHeat.x>0.)gl_FragColor.rgb+=vec3(.39,.009,.003)*(1.-smoothstep(.0,.32,kiln.y));
           crack=0.;
         }else if(ki==13){gl_FragColor.rgb*=.09+kiln.x;
           if(diffuseColor.g>.155)gl_FragColor.rgb=vec3(2.35,1.27,.064)*(.35+kiln.x);}
@@ -138,7 +139,7 @@ export function make(){
     const id=String(-a), w=D.wings.J,c=D.chest.J;
     D.shoulders.push({a,wing:w['wing'+id],elbow:w['elbow'+id],tip:w['tip'+id],
       rays:Array.from({length:4},(_,i)=>w['ray'+i+id]),webs:Array.from({length:4},(_,i)=>w['web'+i+id]),
-      chest:c['chest'+id],heart:c['heart'+id],vault:c['vault'+id],keel:c['keel'+id]});
+      atHeart:c['heart'+id].position.x,chest:c['chest'+id],heart:c['heart'+id],vault:c['vault'+id],keel:c['keel'+id]});
     for(const front of [true,false]){
       const key=(front?'F':'H')+(a>0?'L':'R'),l=D.legs.J;
       D.hips.push({a,front,angle:0,leg:l['leg'+key],shin:l['shin'+key],paw:l['paw'+key],claws:l['claws'+key]});
@@ -157,18 +158,25 @@ function blend(D,key,target,k){return D[key]+=k*(target-D[key])}
 // underneath so either a hit or the full burn can release into the same glide.
 function burningGlass(D,b){
   const q=state!=='dead'&&b.phase===2&&b.beam?.kind==='lens'&&(b.mode==='beamWarn'||b.mode==='beam')?b.beam:null;
-  D.lens=D.glassClock=D.bank=D.kick=D.breath=D.aim=D.tension=0;
+  D.lens=D.spread=D.glassClock=D.bank=D.kick=D.breath=D.aim=D.tension=0;
   D.glassHeat.value.setScalar(0);
   if(!q||q.t<=0)return;
   const B=BEAM.lens, t=q.t, fire=t-B.load, stop=q.out||max(0,fire-B.fire);
-  const k=D.lens=ease(t/.76)*ease((B.rest-stop)/.31);
+  const recovery=clamp(stop/B.rest);
+  // Let the wrists lead the retreat. Keep turning through the entire
+  // rest, with a wider middle arc for the heavy torso than the fingers.
+  const k=D.lens=ease(t/.74)*(1-recovery*(.36+.64*recovery));
+  D.spread=ease(t/.72)*(1-recovery*(1.34-.34*recovery));
+  D.lensHeart=q.dir<0?1:0;
   D.strike=fire;
   D.tension=ease((t-.36)/.74);
   D.kick=pulse(fire,.086,.37);
   D.breath=pulse(stop,.15,B.rest);
-  D.aim=clamp((q.spot-b.x)*S/8,-1,1);
-  D.bank=.23*D.aim+.11*(q.v||0)/B.crawl;
-  D.yaw=mix(D.yaw,.12*D.aim,k);
+  const reach=(q.spot-b.x)*S;
+  D.aim=clamp(reach/8,-1,1);
+  D.lean=clamp(reach*.78,-7.2,7.2);
+  D.bank=.16*D.aim+.09*(q.v||0)/B.crawl;
+  D.yaw=mix(D.yaw,.04*D.aim,k);
   const dark=ease(stop/.09)*ease((B.rest-stop)/.19),light=ease((.11-stop)/.11);
   const flicker=ease((fire-B.fire+.4)/.27)*(.6+.4*cos(47*(B.fire-fire)));
   D.glassHeat.value.set(ease((t-.12)/.98),ease((t-.55)/.49),light*(1+1.6*D.kick-.69*flicker));
@@ -283,16 +291,19 @@ export function line(D,b,dt,shake){
   let tilt=.13+.05*wave+dip*.66-.66*star+.99*snap+.49*fall-.38*blow+(.04-.23*ground)*cat-.31*flat+.04*dart+.32*cold-.57*roar+(.55-1.04*gasp)*dead-.22*D.impact;
   const head=D.head.root;
   const k=D.lens;
-  const look=mix(yaw+.65*D.lead*ease((PI/2-abs(yaw))/1.19),.62*D.aim,k);
-  tilt=mix(tilt,.25+.21*D.tension-.45*D.kick+.24*D.breath,k);
+  const heading=k?D.flightYaw:yaw;
+  const look=mix(heading+.65*D.lead*ease((PI/2-abs(yaw))/1.19),.30*D.aim,k);
+  tilt=mix(tilt,.18+.12*D.tension-.32*D.kick+.32*D.breath,k);
   head.rotation.set(tilt,look,0,'YXZ');
   head.scale.setScalar(max(.001,ease(D.live*6)));
   D.eye.set(X(b.x+shake)+sin(yaw)*(1.36*snap-.89*star),Y(b.y)+min(.60,.32*cold+.24*ground+.31*flat+.21*roar)-.34*fall+1.15*star-1.6*snap,-1);
   D.eye.x-=(.51+.30*star)*cos(look);
   D.eye.y-=.53*cat*(1-ground);
   if(k){
-    D.eye.x=mix(D.eye.x,X(b.x)+.62*D.aim,k);
-    D.eye.y=mix(D.eye.y,Y(b.y)+.4-.49*D.tension+.68*D.kick-1.42*D.breath,k);
+    D.eye.x=mix(D.eye.x,X(b.x)+D.lean+.32*D.aim,k);
+    D.eye.y=mix(D.eye.y,Y(b.y)-.35-.32*D.tension+.65*D.kick-1.15*D.breath,k);
+    head.scale.x*=1+.22*k;
+    D.eye.z+=1.3*k;
   }
   if(b.mode==='fallen'){
     // The rules keep climbing to release the stars. Let the empty
@@ -307,6 +318,11 @@ export function line(D,b,dt,shake){
   D.mane.root.scale.copy(head.scale);
   D.mane.root.scale.y*=1-.69*star+.2*snap;
   D.mane.root.scale.z*=1+.34*star;
+  if(k){
+    D.mane.root.position.z-=.73*k;
+    D.mane.root.scale.x*=1+.16*k;
+    D.mane.root.scale.y*=1-.16*k;
+  }
   // Integrate pitch along the spine. Weight flows back into the direction
   // sampled from the flown line as the performance releases.
   u.copy(head.position);
@@ -338,7 +354,7 @@ export function line(D,b,dt,shake){
     let a=rest*fly+rise+arch+creep+stoop;
     a=mix(a,max(a,.37-.31*h),lift);
     a=D.bends[i]+=clamp((a-D.bends[i])*response,-dt*3.1,dt*3.1);
-    if(k)a=mix(a,-1.02+.83*h+.29*pulse(D.strike-s*.026,.09,.38),k);
+    if(k)a=mix(a,-1.29+1.14*h+.24*pulse(D.strike-s*.026,.09,.38),k);
     q.setFromEuler(euler.set(a,yaw,0,'YXZ'));
     if(i)u.add(v.set(0,0,-gap*(1+.11*snap*(1-ease((s-2)/2)))).applyQuaternion(q));
     o.position.copy(u);o.quaternion.copy(q);
@@ -354,9 +370,10 @@ export function face(D,b,dt){
   const k=D.lens;
   if(k)J.jaw.rotation.x=mix(D.jaw,.04+.46*D.kick+.31*D.breath,k);
   const blink=b.shut>0&&b.mode!=='change'||b.flash>.18||t%3.1<.09?1:.1*fall+.31*cold;
-  const lid=mix(blend(D,'lid',blink,1-exp(-dt*18)),.33*D.tension-.24*D.kick+.61*D.breath,k);
+  const lid=mix(blend(D,'lid',blink,1-exp(-dt*18)),.10*D.tension-.08*D.kick+.61*D.breath,k);
   J.lidL.rotation.z=-lid*1.52;J.lidR.rotation.z=lid*1.52;
-  J.eyeL.scale.y=J.eyeR.scale.y=1-.97*lid;
+  J.eyeL.scale.y=J.eyeR.scale.y=(1-.97*lid)*(1+.39*k);
+  J.eyeL.scale.x=J.eyeR.scale.x=1+.68*k;
   for(let i=0;i<D.curls.length;i++){
     const o=D.curls[i],a=t*5-i*1.1, held=D.glassClock*5-i*1.1;
     const curl=mix(sin(a),sin(held),k);
@@ -389,15 +406,20 @@ export function wings(D,b){
     // fingers counter-rotate at the wrist as the two long bones close.
     wing.rotation.set(mix(sweep,-.11,gate),D.yaw*(1-gate),a*mix(bank,-.10-1.20*blow,gate),'YXZ');
     elbow.rotation.set(-.35*fold-.18*chill+.11*flap,0,a*(.22*fold+.11*star-.16*gate));
-    const k=D.lens;
-    // Open wide before curling the fingers under, like the rim of a lens.
+    const k=D.spread;
+    // The wrist sits on the rim. Solve the upper arm in the plane of
+    // the glass, keeping the elbow above the shoulder on both sides.
     const recoil=k?pulse(D.strike-.046,.09,.36):0;
     if(k){
-      wing.scale.setScalar(mix(wing.scale.x,1.14+.09*recoil-.27*D.breath,k));
-      wing.rotation.x=mix(wing.rotation.x,-.04,k);
+      const theta=.79+a*D.bank, radius=5.02+.3*recoil;
+      const dx=radius*cos(theta)-.64,dy=radius*sin(theta)-.95;
+      const bend=-Math.acos(clamp((dx*dx+dy*dy-13.44)/12.36,-1,1));
+      const lift=atan2(dy,dx)-atan2(3.06*sin(bend),2.015+3.06*cos(bend));
+      wing.position.y=mix(wing.position.y,D.line[8].position.y+.01,k);
+      wing.rotation.x*=1-k;
       wing.rotation.y*=1-k;
-      wing.rotation.z=mix(wing.rotation.z,a*(-.8+.42*D.tension+.16*recoil-.7*D.breath)+D.bank,k);
-      elbow.rotation.set(elbow.rotation.x*(1-k),0,mix(elbow.rotation.z,.17*a,k));
+      wing.rotation.z=mix(wing.rotation.z,a*(lift-.764-.37*D.breath),k);
+      elbow.rotation.set(elbow.rotation.x*(1-k),0,mix(elbow.rotation.z,a*(bend-.272),k));
     }
     q.copy(wing.quaternion).multiply(elbow.quaternion).invert();
     rot.setFromEuler(euler.set(
@@ -407,7 +429,7 @@ export function wings(D,b){
       // Unwind flight and roll the fan separately, so a half turn never
       // changes to the other arc halfway through the release.
       fan.setFromEuler(euler.set(-.1,-a*1.21,
-        a*(-.46-1.39*D.tension+.19*recoil-.42*D.breath)+D.bank,'ZXY'));
+        a*(-1.01-.90*ease((b.beam.t-.32)/.54)+.09*recoil-.18*D.breath)+D.bank,'ZXY'));
       rot.slerp(wrist.identity(),k).premultiply(wrist.slerp(fan,k));
     }
     tip.quaternion.multiplyQuaternions(q,rot);
@@ -418,6 +440,7 @@ export function wings(D,b){
       web.scale.setScalar(.24+.76*ease(D.ignite*1.4-i*.13));
       web.rotation.x=(.036*sin(6*t-i)-.36*chill)*(1-k);
       ray.rotation.x*=1-k;
+      ray.scale.multiplyScalar(1+k*(.025+.016*i));
     }
     mount(D,chest,2.4,.86*a,-.18-.27*star);
     chest.translateZ(cold*.68);
@@ -433,14 +456,23 @@ export function wings(D,b){
     const gape=.06+.07*sin(t*3)+.28*star+.88*cold+.21*roar-.16*snap;
     vault.rotation.x=-gape;keel.rotation.x=gape-.48*cold;
     heart.scale.setScalar(1+.1*sin(t*6)+cold*(.64+.11*sin(t*12))+.17*star-.14*snap);
-    if(k){
-      chest.position.x-=a*.48*k;
-      chest.position.y-=.53*k;
-      chest.position.z+=.77*k;
-      chest.rotateY(-a*1.61*k);
-      vault.rotation.x=mix(vault.rotation.x,-.48,k);
-      keel.rotation.x=mix(keel.rotation.x,.48,k);
-      heart.scale.setScalar(mix(heart.scale.x,1.02+.32*D.tension+.37*D.kick,k));
+    heart.position.x=arm.atHeart;
+    if(D.lens){
+      // Carry the near heart all the way around. The far plate folds
+      // inside the ribcage before it could present a second light.
+      const turn=D.lens;
+      if(a===b.beam.dir){
+        chest.scale.multiplyScalar(1-.999*ease(turn*2.9));
+      }else{
+        chest.position.x=mix(chest.position.x,D.line[8].position.x,turn);
+        chest.position.y-=.76*turn;
+        chest.position.z+=.85*turn;
+        heart.position.x+=a*.26*turn;
+        chest.rotation.y=mix(chest.rotation.y,-a*PI/2,ease(turn*1.65));
+        vault.rotation.x=mix(vault.rotation.x,-.32,turn);
+        keel.rotation.x=mix(keel.rotation.x,.32,turn);
+        heart.scale.setScalar(mix(heart.scale.x,1.04+.17*D.tension+.22*D.kick,turn));
+      }
     }
     if(a*D.turn>0)heart.scale.multiplyScalar(1-.99*cold);
     if(b.mode==='cold'&&a*D.turn<0){
@@ -464,8 +496,8 @@ export function paws(D,dt){
     angle=mix(angle,.065-.31*side,hang);
     angle=mix(angle,front?1.54-.09*side:1.26-.36*side,fast);
     angle=h.angle+=clamp((angle-h.angle)*(1-exp(-dt*22)),-dt*4.25,dt*4.25);
-    leg.rotateX(mix(angle,front?-.52:.95,D.lens));
-    if(D.lens)leg.rotateZ(a*D.lens*(front?.38+.46*D.kick:-.2));
+    leg.rotateX(mix(angle,front?-.81:1.04,D.lens));
+    if(D.lens)leg.rotateZ(a*D.lens*(front?-.19+.32*D.kick:-.25));
     shin.rotation.x=front?-.12-.34*star-.38*cat+(-1.07-.29*side)*fast:.15*stride-.19*fast;
     paw.rotation.x=front?.29*cat-.72*fast-.15*stride+.58*star:.27*fast-.18*side;
     claws.rotation.x=-.81*cat-.47*roar-.19*fall+.22*hang-(front?.71:.09)*fast+.48*star;
@@ -476,7 +508,7 @@ export function paws(D,dt){
     }
     const clearance=clamp((leg.position.y-.28)/(front?4.1:3.34),.28,1);
     const k=max(.001,ease((live-(front?.23:.43))*3.6)*mix(clearance,front?.79:.91,fast));
-    leg.scale.setScalar(k);
+    leg.scale.setScalar(k*(1-.23*D.lens));
   }
 }
 export function lash(D,dt){
@@ -496,10 +528,10 @@ export function lash(D,dt){
     else o.rotation.set(turn,.13*wag*cos(a),0);
     if(D.lens){
       const ripple=pulse(D.strike-.14-i*.048,.11,.44);
-      o.rotation.x=mix(o.rotation.x,-.31+.15*i+.36*ripple,D.lens);
-      o.rotation.y=mix(o.rotation.y,(i===0?1.31:.12)*side,D.lens);
+      o.rotation.x=mix(o.rotation.x,i===0?-.63+.22*ripple:.23+.11*ripple,D.lens);
+      o.rotation.y=mix(o.rotation.y,(i===0?1.04:.26)*side,D.lens);
     }
-    o.scale.setScalar(max(.001,ease((live-.54-.076*i)*6)));
+    o.scale.setScalar(max(.001,ease((live-.54-.076*i)*6))*(1-.086*D.lens));
   }
   D.tail.J.whip.rotation.x=(.21*wag*sin(t*5)-.39*star)*(1-D.lens);
   D.tail.J.torch.scale.setScalar(.15+.85*ease((D.ignite-.39)*1.65));
