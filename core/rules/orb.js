@@ -22,8 +22,10 @@ function eyeKnock(i, x, y, strong = 1) {
 function orbGoal() {
   if (orbElite()) return 'elite';
   const foe = mobs.some(m => orbSees(m.x)), rift = rifts.find(r => r.open && orbSees(r.x)), big = boss.mode === 'roam' && !nextRift() && orbSees(boss.x - GOLEM.half) && 'boss';
-  return clock.part === 'day' ? big || rift && 'rift' || foe && 'foe' || null : foe && 'foe' || rift && 'rift' || null;
+  return !underAttack() ? big || rift && 'rift' || foe && 'foe' || null : foe && 'foe' || rift && 'rift' || null;
 }
+// An evening or a night to hold the wall: a portal is open, or some of the attackers are left. On every other one the boss can be woken as by day (Arnaud, 2026-12-30: "it seems i cannot wake up the boss by night?").
+const underAttack = () => clock.part !== 'day' && (!!nextRift() || clock.queue.length > 0 || mobs.some(m => (m.wave || m.raid) && !m.dead && m.mode !== 'flee'));
 // While it charges and burns, and until the boss it woke has got up, the eye of the player steps back far enough to see Sella and all the beam can reach (Arnaud, 2026-12-25: "when it shoot, it should dezoom to allow us to see the shoot while playing"). {from, to} on the road, or null. boss = one is getting up, up = the picture grows upwards, because the beam is for a boss.
 function beamView() {
   if (waking() && p.x > orb.x - 520 && p.x < boss.x + 420) return {from: Math.min(p.x, orb.x) - 70, to: Math.max(p.x, wakeEnd()) + 70, boss: true, up: true};
