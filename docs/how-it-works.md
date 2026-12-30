@@ -234,7 +234,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `ENGINE=webgpu node tests/first.js build/NN night8,boss1,boss3` | no shader is drawn with first in play: every COLD list is empty |
 | `ENGINE=webgpu node tests/held.js build/01` | pictures that were thrown away really leave the memory: stillHeld stays near 0 |
 | `ENGINE=webgpu node tests/made.js build/01` | what WebGPU has to create for each picture |
-| `tests/fps/chip.js`, `pipes.js`, `stops.js` | pasted into the running game on a Mac: time of a picture without the screen's limit, time of a new shader, what happened in each long picture |
+| `tests/fps/chip.js`, `pipes.js`, `stops.js`, `groups.js` | pasted into the running game on a Mac: time of a picture without the screen's limit, time of a new shader, what happened in each long picture, which groups of pictures are made and why (each costs memory) |
 | `node tests/forgive.js build/12` | the end of level 12 for two: both hear the story, one answers the question, both worlds stay the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
 | `node tests/leave.js build/*` | nobody leaves a level by mistake: walking into the way out, standing there, quick presses and picking up gear are not enough, holding E is |
