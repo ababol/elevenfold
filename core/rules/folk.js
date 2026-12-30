@@ -115,8 +115,23 @@ function knock(f, dt) {
   f.hits = (f.hits || 0) + 1; if (near(f.x)) sfx.hammer(); burst(f.x + f.face * 17, f.mode === 'chop' ? 298 : 294, f.mode === 'chop' ? ['#c98d45', '#7ccb4a'] : ['#ffd98a', '#fff', '#c98d45'], 4, 70);
 }
 const beyond = x => x > (front(1) || LINES[0]) + 20;
-/* Families (Arnaud, 2026-12-23): at night farmers and builders go home, two by two, straight from their work as soon as evening falls (2026-12-30: they used to wait in the square until it was dark). Villagers without a job wait outside, day and night. A couple that slept at home may have a child, who plays around town, becomes a teenager after two days and a grown villager without a job after four. */
-const settled = () => folk.filter(f => !f.home && (f.job === 'farmer' || f.job === 'builder')), couples = () => { const l = settled(), r = []; for (let i = 0; i + 1 < l.length; i += 2) r.push([l[i], l[i + 1]]); return r; };
+/* Families (Arnaud, 2026-12-23): at night farmers and builders go home, two by two. Villagers without a job wait outside, day and night. A couple that slept at home may have a child, who plays around town, becomes a teenager after two days and a grown villager without a job after four. */
+// The faces take turns (FACES in view/people.js): a woman, a man, a woman ... Everyone who lives in a house, a woman and a man side by side as long as there are both, so that they share one.
+const woman = f => f.look % 2 === 0;
+const settled = () => { const all = folk.filter(f => !f.home && (f.job === 'farmer' || f.job === 'builder')), w = all.filter(woman), m = all.filter(f => !woman(f)), n = Math.min(w.length, m.length), r = []; for (let i = 0; i < n; i++) r.push(w[i], m[i]); return [...r, ...w.slice(n), ...m.slice(n)]; };
+// Who sleeps where right now: [{x: the house, who: the grown ones in it, love: a child comes in the morning}]. view/hud.js shows it above the roof.
+const beds = () => {
+  const list = [...TOWN.homes.map(h => h[0]), ...town.cottages.map(c => c.x)], r = new Map(); // all of them: whoever sleeps in one stays there when the wall before it falls
+  for (const f of folk) if (f.inside && !f.home && !young(f)) { const x = list.reduce((a, b) => Math.abs(b - f.x) < Math.abs(a - f.x) ? b : a); r.has(x) ? r.get(x).push(f) : r.set(x, [f]); }
+  return [...r].map(([x, who]) => ({x, who, love: who.filter(f => f.love).length === 2}));
+};
+// Only two grown ones, a woman and a man, asleep in the same house (Arnaud, 2026-12-30). Once a night, as soon as there is such a couple, it is decided whether they have a child.
+const roomForChild = () => TUNE.family.births && folk.filter(young).length < TUNE.family.most && people() < room();
+function courtship() {
+  if (clock.part === 'day' || clock.wooed === clock.day || !roomForChild()) return;
+  const pairs = beds().map(b => [b.who.find(woman), b.who.find(f => !woman(f))]).filter(q => q[0] && q[1]); if (!pairs.length) return;
+  clock.wooed = clock.day; if (Math.random() < TUNE.family.chance) for (const f of pairs[Math.floor(Math.random() * pairs.length)]) f.love = true;
+}
 const houses = () => [...TOWN.homes.filter(h => inTown(h[0])).map(h => h[0]), ...town.cottages.map(c => c.x)].filter(x => x < (front(1) || LINES[0]));
 // Where a builder belongs: the first one to the hut, the next to the house furthest out, and so on (tower defence test: a house in a garden shortens the walk to the far walls).
 const bases = () => [HUT.x, ...town.cottages.map(c => c.x).filter(x => x < front(1)).sort((a, b) => b - a)];
@@ -130,11 +145,11 @@ function goHome(f, dt) {
   const x = houseOf(f); if (x === null || !clearWay(f, x) || !walkTo(f, x + (f.seed - 0.5) * 16, 170, dt)) return x !== null && f.mode === 'go' && clearWay(f, x);
   f.inside = true; f.mode = 'stand'; f.flee = 0; return true;
 }
-// Each morning: children get older, and one may be born.
+// Each morning: children get older, and one is born if its parents slept through at home.
 function growUp() {
   const F = TUNE.family; for (const f of folk) if (young(f)) { f.age++; if (f.age >= F.adult) { if (f.game) stopGame(f.game); f.job = 'free'; f.cheer = 2; say(f.x, f.y - 46, 'A child has grown up'); } else if (f.age >= F.teen) f.job = 'teen'; }
-  const pairs = couples(), home = pairs.filter(q => q.every(f => f.inside)); if (!F.births || !home.length || folk.filter(young).length >= F.most || people() >= room() || Math.random() > F.chance) return;
-  const pair = home[Math.floor(Math.random() * home.length)], at = houseOf(pair[0]) ?? 0; folk.push({...newFolk('baby', at), age: 0, house: pairs.indexOf(pair)}); chord([659, 784, 988]); say(at, 262, 'A child is born');
+  const bed = beds().find(b => b.love); for (const f of folk) delete f.love; if (!bed || !roomForChild()) return;
+  folk.push({...newFolk('baby', bed.x), age: 0, house: Math.max(0, houses().indexOf(bed.x))}); chord([659, 784, 988]); say(bed.x, 262, 'A child is born');
 }
 // Children play: alone (hopping, spinning, looking at something in the grass), tag, or ball. f.act is what one does now, the names are those of view/play.js.
 // f.game = {kind, a, b, t}: two of them in one game; a leads it. A ball goes to and fro: from = who throws, at = seconds in this throw.
@@ -225,7 +240,7 @@ function stepFolk(dt) {
       if ((f.coins || 0) < TUNE.carry.farmer) { f.crop = (f.crop || 0) + dt / TUNE.cropTime; farm.grow = Math.max(...folk.filter(o => o.farm === farm).map(o => o.crop || 0)); if (f.crop >= 1) { f.crop = 0; earn(f, 1); } }
     }
   }
-  for (const f of farms) f.age += dt;
+  for (const f of farms) f.age += dt; courtship();
 }
 // An enemy's hit costs someone their job. They walk back to the camp, enemies leave them alone, and you can hire them again there (Arnaud, 2026-12-23).
 function hurtFolk(f) {
