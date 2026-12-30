@@ -91,6 +91,10 @@ By Astra, picked by Arnaud scene by scene on 27 December 2026: plain daylight st
 - The pictures the look needs (finish, park, sky, sunset, night) are one file, `tex/night.png` in the level: the night picture, which the title of level 1 shows too, carries the other four in a chunk of its own. Levels without the look don't download it.
 - Phones leave it out when the programs are built, until a real iPhone shows that it has the time. `?look=new` in the address switches it on there; `?speed&look=new` times it.
 
+## Hold E
+
+Where something is missing, holding E steps the eye back to the place where you get it (`lead`, `wanted`, `stepGuide` in `core/rules/game.js`; `missing`, `guided` in `core/view/hud.js`). Arnaud, 30 December 2026: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map". So once the catapult is bought, the siege workshop shows its sign without a cross, with an arrow to the side where it stands, and holding E there shows it, drawn in gold. Test: `node tests/where.js build/NN`.
+
 ## The way out
 
 Arnaud, 27 December 2026: "we should hold E to leave", so that nobody leaves a level by mistake before the loot is picked up. In every level the way out (`gate`, and the zeppelin in level 1) only takes who stands in it and holds E for `TUNE.leave` seconds; on a phone the big button says "Hold to leave", on a controller it is the upper button. Gear that lies there goes first, and the same press never does both.

@@ -21,6 +21,8 @@ const standGoal = () => LEVEL.siege[front(1)] ?? null, standOpen = () => !!stand
 const workshop = () => SHOPS.find(o => o.kind === 'catapult');
 function siegeSpots(add) {
   const o = workshop(); if (!stand && shops().includes(o) && !comingTo(o.x)) hirePlace(add, o.x, `${o.name}: build the catapult`, SIEGE.cost, f => { folk = folk.filter(q => q !== f); placeStand(f.look); }, {reach: 34});
+  // It is bought and stands far from here: holding E at the workshop shows where (Arnaud, 2026-12-30: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map"), also while it moves.
+  if (stand && standGoal() && shops().includes(o)) add(o.x, 'See where the catapult stands', 0, null, {reach: 34, lock: 'siege'});
   if (standOpen() && !stand.hot) add(stand.x, "Set the catapult's stones on fire", SIEGE.flame, lightPile, {reach: 40});
   if (town.stage >= RIDER.level) RIDER.places.forEach((x, n) => { if (!units.some(u => u.place === n) && !comingTo(x)) hirePlace(add, x, 'Hire a mounted knight', TROOPS.rider.cost, f => { folk = folk.filter(q => q !== f); recruit({kind: 'rider', x}, f.look); units.at(-1).place = n; }, {reach: 22}); });
 }
