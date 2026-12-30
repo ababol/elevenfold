@@ -2,7 +2,6 @@
 name: Try the Windows version
 on: {push: {branches: [claude/project-thread-rnmuq9], paths: ['.github/workflows/windows-try.yml', 'tools/windows/**']}}
 permissions: {contents: write}
-concurrency: {group: windows-try, cancel-in-progress: true}
 jobs:
   pack:
     runs-on: ubuntu-latest
