@@ -1,7 +1,7 @@
 // Shows the rules as a 3D scene. It reads the same state as the 2D game (p, mobs, town, boss, ...) and never changes it.
 import * as T from 'three';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
-import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js';
+import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE, WEBKIT} from './mat.js';
 import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
@@ -527,7 +527,7 @@ function drawnLight() {
 }
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
 // Phones and tablets, four steps: 0 to 3. sharp: points of the canvas for each point of the page; drawn: how many of them the scene itself gets, enlarged with crisp edges in the last pass (FINER in screen.js). Once an iPhone has slowed itself down, its graphics chip needs 20 ms for a picture with 1.25, and a finer one only helps while it is quick (Arnaud's speed tests of 27 December 2026).
-export {PHONE};
+export {PHONE, WEBKIT};
 const LIGHT = [{sharp: 1.5, drawn: 1.25, grass: 0.667, near: 0.8, coarse: 1, shade: 0.8, water: [800, 450], cards: 6}, {sharp: 1.5, drawn: 1.15, grass: 0.378, near: 0.6, coarse: 1, shade: 0.8, water: [512, 288], cards: 5}, {sharp: 1.5, drawn: 1, grass: 0.378, near: 0.6, coarse: 2, shade: 0, water: [512, 288], cards: 5}, {sharp: 1.5, drawn: 0.9, grass: 0.2, near: 0.45, coarse: 2, shade: 0, water: [512, 288], turns: 3, cards: 4}]; // the last one is for a phone that is warm and slows itself down
 function setPhone(n) { const q = LIGHT[n]; resize(); W.thick(q.grass); quality3.coarse = q.coarse; quality3.near = q.near; screen.shade = q.shade; screen.turns = quality.steady ? q.turns || 2 : q.turns ? 6 : 4; if (backdrop) backdrop.every = quality.steady ? 8 : 12; screen.fresh = true; if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...q.water); }
 export const quality = {level: 0, steady: false /* phones: 30 pictures a second instead of 60 */, most: PHONE ? LIGHT.length - 1 : 3, set(n, steady = false) { this.level = n; this.steady = steady; if (PHONE) return setPhone(n); resize(); W.thick([1, 0.667, 0.378, 0.2][n]); quality3.coarse = n > 1 ? 1 : 0; detail.lines = n < 3; quality3.near = [1, 0.8, 0.6, 0.45][n]; screen.shade = n > 2 ? 0 : 0.8; screen.antialias(n > 2 ? 0 : 4); screen.turns = [2, 2, 3, 4][n]; /* mirror and shadows in turns: a third of all drawing orders, and what holds a computer back is the orders, not the points */ const s = n > 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...[[960, 540], [800, 450], [512, 288], [320, 180]][n]); }};
