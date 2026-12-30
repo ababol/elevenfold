@@ -153,6 +153,7 @@ const toBuild = () => town.build > 0 || state !== 'play' ? [] : [...towerSpots()
 // The one thing E acts on now, and what of it is drawn in gold: the Eye, a travel portal, a place to build, a building, a farm. People, chests and trees only show their price.
 const field = new T.Group(); let field3 = null;
 function chosenNow() {
+  if (state === 'play' && guide?.what === 'siege' && !trip) { const q = siege3.at(guide.x); return q && {key: 'siege', figure: q.figure, at: q.at}; } // held E at the workshop: the catapult in gold
   const s = state === 'play' && !guide && !trip && !intro.on && spot(); if (!s?.act || !s.cost || s.ware || s.who || s.bag || s.tree) return null; const key = s.top ? 'eye' : s.x;
   if (s.top) return eye3?.figure ? {key, figure: eye3.figure, at: [X(s.top), views.eyeTop()[0] - 2, -2.7]} : null; const g = way && ways3.figure(s.x); if (g) return {key, figure: g, at: [X(s.x), 2, -3.2]};
   const q = siege3.at(s.x); if (q) return {key, figure: q.figure, at: q.at};
