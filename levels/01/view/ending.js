@@ -53,6 +53,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
     // Above the clouds the sky of ending/clouds.js gives the light (level.js: hour). null: still at the port
     get aloft() { return flying() && f?.above ? sky.uniforms.hours.value : null; },
     get film() { return flying(); }, get small() { return flying() && !f?.above; }, // small: people far from the camera may be stickers (core/view/stickers.js), as in a fight. Above the clouds the light is another one
+    get below() { return flying() && !!f && f.t >= 6.9 && f.t < 10.35; }, // the shot from above, between its two cuts (film.js)
     get more() { return flying() && wide ? 18 : 0; }, // more: metres by which scenery is drawn further to each side than in play
     ship: hold, port: port.root, root, get now() { return f; }, fly() { shipAt({x: hold.position.x, y: hold.position.y, z: hold.position.z, yaw: hold.rotation.y, power: 1, speed: 1}); }, // for close-ups
     // The musician on the gangway and aboard (rules/port.js: LEVEL.guest): where they are, in the world, or null while they are on the road.

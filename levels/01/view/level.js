@@ -25,7 +25,10 @@ export function createLevel(o) {
   // Keep the light around the moon local so the castle reads against blue sky.
   const sky = o.sky3.mesh.material;
   sky.uniforms.townLight = townLight;
-  sky.fragmentShader = 'uniform vec2 townLight;\n' + sky.fragmentShader
+  // The flight's second shot looks down from the climbing zeppelin, past the end of the land: haze lies there, in the colour of the far hills, not the lower sky and the feet of the mountains.
+  const landHaze = sky.uniforms.landHaze = {value: new T.Color()}, fromAbove = sky.uniforms.fromAbove = {value: 0};
+  sky.fragmentShader = 'uniform vec2 townLight;uniform vec3 landHaze;uniform float fromAbove;\n' + sky.fragmentShader
+    .replace('gl_FragColor=vec4(c,1.);', 'if(flat_<.5)c=mix(c,landHaze,fromAbove*smoothstep(.01,-.05,q.y));gl_FragColor=vec4(c,1.);')
     .replace('pow(s,600.)*.5', 'pow(s,600.)*(.5-.3*townLight.y)')
     .replace('vec3(.11,.23,.48)', 'vec3(.11,.23,.48)*(1.-.94*townLight.y)')
     .replace('smoothstep(.35,.05,length(o))', 'smoothstep(.35+.11*townLight.y,.05,length(o))')
@@ -152,6 +155,7 @@ export function createLevel(o) {
     hour: townHour,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
+      const down = !!end3?.below; fromAbove.value = down ? 1 : 0; landHaze.value.copy(n.fog); if (W.farMats[0].visible === down) for (const m of W.farMats) m.visible = !down;
       const h = end3?.aloft; W.castle.userData.cosy.value = h ? h.y + h.z : .8 * (shared.airborne || 0); if (shared.airborne) shared.uNight.value *= 1 - .45 * shared.airborne; if (h) { shared.uNight.value = .3 * h.y + .5 * h.z; scene.environmentIntensity = .7 * h.x + .5 * h.y + 1.1 * h.z; return; } // windows glow warm, not white
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
