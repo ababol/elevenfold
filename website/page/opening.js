@@ -15,7 +15,7 @@ const Q = [-.8, .6, -.27, .88], EYE = new T.Vector3(0, 6.5, 40); // the picture 
 const CUT = 12.45; // second of the film at which the land is below the clouds
 const STEPS = {x: -11.5, wide: 2, high: 1.2, deck: 6}, up = x => x < STEPS.x ? 0 : Math.min(STEPS.deck, STEPS.high * clamp((x - STEPS.x) / STEPS.wide + .55, 0, 5)); // the stairs of the port, in metres from its middle
 // the hour at the port: which picture (first/port*.webp, tools/plate.py), and the light on the ship and the people in front of it. air: the flight's sky (0 day, 1 dusk, 2 night)
-const NEW = '?v=4'; // the same number as in index.html: first/ is kept for a day, raise it when a picture changes
+const NEW = '?v=5'; // the same number as in index.html: first/ is kept for a day, raise it when a picture changes
 const HOUR = 'dawn', L = {
   day: {pic: 'port-day', sun: '#fff0d4', sky: '#d6e8ff', ground: '#b89a74', power: [2.5, 1.15], night: 0, fog: '#bcd8e6', env: ['.62,.5,.36', '.95,1.05,1.15', '.28,.55,.95'], air: 0},
   dawn: {pic: 'port-dawn', sun: '#ffd2a2', sky: '#d9c6f2', ground: '#b0918a', power: [2.1, .98], night: .12, fog: '#ecc2b6', env: ['.55,.38,.36', '1.15,.72,.6', '.42,.38,.75'], air: .55},
@@ -88,7 +88,7 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
   // The page draws into a picture with four samples for each point and copies that to the canvas: smooth edges on the ship and the people, as in the game. isXRRenderTarget: three.js then treats it like the screen (same colours, same programs)
   const gl = R.getContext(); let smooth4 = null; const target = () => { const w = canvas.width, h = canvas.height; if (!smooth4) { smooth4 = new T.WebGLRenderTarget(w, h, {samples: 4, internalFormat: 'RGBA8', colorSpace: T.SRGBColorSpace, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false}); smooth4.isXRRenderTarget = true; } else if (smooth4.width !== w || smooth4.height !== h) smooth4.setSize(w, h); return smooth4; };
   const picture9 = () => { const t = target(); R.setRenderTarget(t); R.render(scene, camera); R.setRenderTarget(null); const from = R.properties.get(t).__webglFramebuffer; R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, from); R.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(0, 0, t.width, t.height, 0, 0, t.width, t.height, gl.COLOR_BUFFER_BIT, gl.NEAREST); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); };
-  S.resize = () => { const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, r = Math.min(coarse ? Math.min(devicePixelRatio || 1, 1.75) : clamp(devicePixelRatio || 1, 1.5, 2), Math.sqrt((coarse ? 1.5e6 : 5.2e6) / (w * h))); R.setPixelRatio(1); if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) R.setSize(Math.round(w * r), Math.round(h * r), false); W = w; HH = h; camera.aspect = w / h; };
+  S.resize = () => { const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, r = Math.min(coarse ? Math.min(devicePixelRatio || 1, 2.25) : clamp(devicePixelRatio || 1, 1.5, 2), Math.sqrt((coarse ? 1.5e6 : 5.2e6) / (w * h))); R.setPixelRatio(1); if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) R.setSize(Math.round(w * r), Math.round(h * r), false); W = w; HH = h; camera.aspect = w / h; };
   /** the renderer is shared with the game: each of the two finds it as it left it */
   const states = () => { R.toneMapping = own.tone; R.outputColorSpace = own.out; R.autoClear = true; R.toneMappingExposure = 1; R.shadowMap.enabled = false; R.setRenderTarget(null); };
   S.enter = () => { other = null; states(); S.resize(); };
@@ -123,7 +123,7 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
     for (const q of people) if (q.a.root.visible) q.a.lit(camera, R, V.copy(q.a.root.position).setY(q.a.root.position.y + q.high), now);
     picture9();
   };
-  Object.defineProperty(S, 'seat', {get: () => camera.aspect < 1 ? [-2.7, 0, 2.5] : [-6.2, 0, 3.2]});
+  Object.defineProperty(S, 'seat', {get: () => camera.aspect < 1 ? [1.6, 6, 2.4] : [-6.2, 0, 3.2]});
   /** where the guitar player stands on the screen, in points of the page */
   S.player = () => { if (!linnea?.a.root.visible) return null; V.set(S.seat[0], S.seat[1] + 2.1, S.seat[2]).project(camera); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * HH]; };
   S.bright = {day: 1, dawn: .6, dusk: 0, night: 0}[HOUR]; // the drawn cloud at the end of the flight (page.js)

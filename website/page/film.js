@@ -39,7 +39,7 @@ film.shots = (game, t) => {
   const r = aspect(), tall = r < 1.1, {closed: C, road: B, wakes: W} = at; let s = game;
   const hold = 1 - smooth(6.8, 8.8, t); if (hold > 0) s = {...s, cx: lerp(s.cx, r < 1 ? lerp(lerp(-2.3, .3, smooth(4, 6.6, t)), -.9, smooth(.72, 1, r)) : -.9, hold)}; // she runs past the hut and turns back: the picture does not swing with her, where the arrival hands over to the tape and back
   if (r < 1) s = near(s, t, r);
-  s = mix(s, tall ? shot(gateX - .7, 2.4, 15.8, 42, 4) : shot(gateX - 3.6, 3.1, 10.2), tall ? smooth(C - .4, C + 1.5, t) - smooth(C + 1.9, C + 3.7, t) : smooth(C - 1.7, C - .1, t) - smooth(C + 2.3, C + 4.4, t)); // upright: only when it bursts. Before, the beam itself has to be in the picture: the game draws it no farther than some 14 units from the Eye
+  s = mix(s, tall ? shot(gateX - .5, 2.4, 13.4, 42, 4) : shot(gateX - 1.1, 2.9, 8.8), tall ? smooth(C - .7, C + .25, t) - smooth(C + 1.9, C + 3.7, t) : smooth(C - 2, C - .25, t) - smooth(C + 2.1, C + 4.2, t)); // upright: only when it bursts. Before, the beam itself has to be in the picture: the game draws it no farther than some 14 units from the Eye
   // she runs to the giant: from farther away, so that the land passes calmly
   const run = r < 1 ? 0 : smooth(C + 2.6, C + 5.4, t); if (run > 0) s = mix(s, {...game, cy: game.cy + game.high * .13, high: game.high * (tall ? 1.25 : 1.5)}, run);
   if (t > B) {

@@ -1,16 +1,17 @@
 // After a win: the way through the lit gate, and the last picture of the page: the giant is stairs and gate, Anselm is free. The rules' side of it is TAPE.after() (tape/run.js).
 // Two numbers run it. fill: how much of the light lies over the fight or the film (1 = all gold: now the world behind it may change). open: how far the free morning has come out of that same light.
 import {smooth, lerp, clamp01} from './view/kit.js';
+import {dancePose} from './view/dances.js';
 const X = x => x * .05, aspect = () => innerWidth / innerHeight;
 const pose = (x, y, z, tx, ty, tz, fov) => [x, y, z, tx, ty, tz, fov], mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 /** the last picture, in metres from the gate (its x). Seen from the field in front: the stairs he became rise to the lit gate, before them Sella and Anselm on the bank, the sun beside them. Wide windows: the words at the left. Upright: words above and below */
 export const SHOTS = {
   wide: () => ({cam: [-9.5, 1.55, 16.7, -9.1, 5.6, 0, 57], anselm: [-7.9, 9.9], sella: [-6.45, 10.1], cage: [-1.1, -3], people: [[2.6, 1.1], [3.7, 2.2], [5, .7], [-13.4, 1.4]], sun: .44, light: .35}),
-  tall: () => ({cam: [-3.2, 1.3, 23.5, -3.2, 2.7, 0, 66], anselm: [-4.35, 14.2], sella: [-2.75, 14.4], cage: [-.8, -3], people: [[2.5, 1.1], [3.4, 2], [4.4, .7]], sun: .57, light: .35}),
+  tall: () => ({cam: [-3.2, .9, 23.5, -3.2, 1.9, 0, 74], anselm: [-4.35, 14.2], sella: [-2.75, 14.4], cage: [-.8, -3], people: [[2.5, 1.1], [3.4, 2], [4.4, .7]], sun: .57, light: .35}),
 };
 const shot = () => aspect() < 1.1 ? SHOTS.tall() : SHOTS.wide();
 const gateAt = () => [X(gate.x), 10.3 + 1.75, -.9];
-export function createAfter({film, still}) {
+export function createAfter({film, still, beat = () => null}) {
   const A = {fill: 0, open: 0, on: false, leaving: null}; let from = null, last = null, seconds = 0, spot = null; const V = {};
   const final = () => { const g = X(gate.x), c = shot().cam; return pose(g + c[0], c[1], c[2], g + c[3], ...c.slice(4)); };
   const near = () => { const [x, y, z] = gateAt(); return pose(x - .5, y - .1, z + 3.1, x, y, z, 46); }, out = () => { const [x, y, z] = gateAt(); return pose(x - 2.6, y - .4, z + 6.2, x - .1, y - .1, z, 48); };
@@ -28,8 +29,15 @@ export function createAfter({film, still}) {
   A.stage = () => { const s = shot(), g = gate.x; Object.assign(mate, {x: g + s.anselm[0] * 20, z: s.anselm[1]}); Object.assign(p, {x: g + s.sella[0] * 20, face: s.sella[0] > s.anselm[0] ? -1 : 1}); cam = p.x - VIEW.w / 2; near2 = units.filter(u => Math.abs(u.x - g) < 900); };
   let near2 = [];
   /** her soldiers stand there and listen: held in their places after each tick of the rules */ A.hold = () => { const s = shot(), g = gate.x; near2.forEach((u, i) => { const q = s.people[i]; if (q) Object.assign(u, {x: g + q[0] * 20, aside: q[1], face: q[0] > -5 ? -1 : 1, mode: 'stand', t: 0, hurt: 0}); else u.x = g - 620 - i * 24; }); };
-  A.look = V3 => { const s = shot(); V3.hero.root.position.z = s.sella[1]; A.cage ||= V3.scene.children.find(o => 'friend' in o.userData && o.children.length === 2); const c = A.cage?.children[0]; if (c) c.position.set(s.cage[0], 0, s.cage[1]); for (const n of A.cage?.children[1].children || []) if (n.renderOrder === 5) n.position.x += .6; /* his notes rise beside his face, not over it */ };
-  A.tidy = () => { A.cage?.children[0].position.set(0, 0, 0); };
+  // Sella dances to his song: the moves of the party on the last floor (view/dances.js, from levels/12), eight beats each. As long as the last picture is on, her figure asks the dance for its pose instead of the game
+  const DANCE = ['groove', 'disco', 'clap', 'wave', 'spin', 'twist', 'roof', 'floss', 'kick', 'pogo']; let steps = 0, hers = null, game9 = null;
+  const dance = h => {
+    if (still || !h || h === hers) return; rest9(); hers = h; game9 = h.update;
+    h.update = (dt, s) => { steps += dt * 1.5; const b = beat() ?? steps; return game9.call(h, dt, {...s, aim: null, drawn: 0, pose: dancePose, dance: DANCE[Math.floor(b / 8) % DANCE.length], beat: b, seed: .3, yaw: -.3}); };
+  };
+  const rest9 = () => { if (!hers) return; hers.update = game9; hers.J.base.rotation.z = 0; hers = null; };
+  A.look = V3 => { dance(V3.hero); const s = shot(); V3.hero.root.position.z = s.sella[1]; A.cage ||= V3.scene.children.find(o => 'friend' in o.userData && o.children.length === 2); const c = A.cage?.children[0]; if (c) c.position.set(s.cage[0], 0, s.cage[1]); for (const n of A.cage?.children[1].children || []) if (n.renderOrder === 5) n.position.x += .6; /* his notes rise beside his face, not over it */ };
+  A.tidy = () => { rest9(); A.cage?.children[0].position.set(0, 0, 0); };
   A.leave = () => { from = last; A.leaving = {t: 0, gone: 0}; };
   A.stay = () => { A.leaving = null; from = null; };
   A.light = () => A.on ? 1 - smooth(0, .8, A.open) : A.leaving ? (.2 * smooth(.2, 2.4, A.leaving.t) + .8 * smooth(.2, 2, A.leaving.gone)) : smooth(.04, 1, A.fill);
