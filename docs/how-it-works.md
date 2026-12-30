@@ -65,7 +65,9 @@ Optional functions, called by the core at these moments: `reset`, `step`, `playe
 
 Arnaud, 28 December 2026: "the beam should clearly wake them up". The same story on every floor, in `core/rules/orb.js`: the boss is visibly asleep (mode `roam`), the beam stays on one point of it (`LEVEL.wakeAt`) and knocks four times (`EYE.knocks`, parts of the 4.5 s of `EYE.wake`), and the last knock wakes it (`roar`). `boss.lit` goes from 0 to 1 meanwhile, `boss.woke` counts the seconds since. The picture stays on the beam and the boss until its first `roar` is over, so that roar is as long as getting up needs.
 
-How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js`.
+How the body answers is the level's: `wakeOf(boss)` in `core/view/eye.js` gives it the knocks, the shock of the last one and the time since it woke. If the beam is broken off, `boss.lit` runs slowly back to 0 and the boss sleeps on. Pictures: `tests/wake.js` (`night=1`: at night).
+
+It works by day, and at dusk and at night too once every portal is closed and no attacker is left (`underAttack` in `core/rules/orb.js`; Arnaud, 30 December 2026: "it seems i cannot wake up the boss by night?"). As long as something attacks, the Eye is for the monsters. While the boss is awake the clock stands still, so a night in which it was woken goes on after the fight. Test: `tests/wake-night.js`.
 
 ### The red moon
 
@@ -233,6 +235,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
 | `node tests/site.js build/NN` | the third and the fourth wall can be built although an open portal stands close by: a player who shoots slowly guards two builders on 24 mornings while the portal sends the level's strong ones. `tune="TUNE.riftSees=340"` is how it was before 28 December 2026: on Aurora Works not one wall in 16 mornings. `tune="TUNE.aside=0"`: the monsters that live there stay beside the place, as before that evening; on 02 wall 4 then stands on almost no morning. The player never steps back, so with `heavy=1` a strong one from the portal can still kill it (wall 3 of 07); `heavy=0` sends what the portal really sends |
+| `node tests/wake-night.js build/NN` | at dusk and at night the Eye wakes the boss once every portal is closed, and not while something attacks |
 | `node tests/leave-two.js build/NN` | two players free the musician and leave through the way out, once led by each: the floor ends for both, and the same army goes up |
 | `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, "Next floor" pressed by one, starting without a friend who doesn't come, two on one keyboard |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
