@@ -11,6 +11,10 @@ function text(s, x, y, size, align = 'left', color = '#fff8e0', edge = true, wei
 const round = (x, y, w, h, r, fill, line) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = 1; g.stroke(); } };
 const at = (x, y, z = 0) => { const q = views.project(X(x), Y(y), z); return q[2] && q[0] > -0.1 && q[0] < 1.1 && q[1] > -0.2 && q[1] < 1.2 ? [q[0] * W, q[1] * HIGH] : null; };
 const coin = (x, y, r, on = true) => { g.beginPath(); g.arc(x, y, r + 0.8, 0, 7); g.fillStyle = '#5a3a14'; g.fill(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = on ? '#ffc93c' : '#6d7f7c'; g.fill(); g.beginPath(); g.arc(x - r * 0.2, y - r * 0.2, r * 0.5, 0, 7); g.fillStyle = on ? '#fff0a8' : '#8b9b98'; g.fill(); };
+// From behind Sella (key C) the whole road lies in the picture, up to the horizon: there a sign gets smaller with the distance and is gone beyond `to`. From the side nothing changes.
+const close = () => views.close, mix = (a, b, t) => a + (b - a) * t, heroNear = x => { const all = oneScreen() ? two.kits.map(k => k.p) : [p]; return all.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a); };
+const veilAt = (x, from, to) => mix(1, clamp((to - Math.abs(heroNear(x).x - x)) / (to - from), 0, 1), close());
+const sizeAt = (x, y, z = 0, least = 0.4) => { if (!close()) return 1; const h = heroNear(x); return mix(1, clamp(views.away(X(h.x), Y(h.y - 24)) / views.away(X(x), Y(y), z), least, 1), close()); };
 function arrow(x, y, on) { g.globalAlpha = on ? 1 : 0.35; g.strokeStyle = UI.dark; g.lineWidth = 3.4; g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x, y - 6); g.stroke(); g.strokeStyle = '#fff3d8'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#dff6ff'; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 2.6, y - 4); g.lineTo(x - 2.6, y - 4); g.fill(); g.fillStyle = '#38c4b8'; g.fillRect(x - 2.2, y + 3, 4.4, 4); g.globalAlpha = 1; }
 // Arnaud, 2026-12-23: nothing on the screen but arrows and coins, the hearts at the top right, and a life bar above each enemy. Everything else is told by the world itself.
 // Only while you stand at something you can use: the key and its price. Gear also says what it does, in one line.
@@ -78,7 +82,7 @@ function guided() {
 // Light over the picture while you step through a travel portal.
 function travel() { const v = tripVeil(); if (v > 0) { g.fillStyle = `rgba(255,246,218,${v})`; g.fillRect(0, 0, W, HIGH); } }
 // A heart above the priest while you are hurt; close to them the price takes its place.
-function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (q) badge(...q, 'heart', false, 1.2); }
+function priest() { if (p.hp >= K.maxHp || state !== 'play' || awake() || Math.abs(p.x - PRIEST.x) > 420 || spot()?.x === PRIEST.x) return; const q = at(PRIEST.x, 312 - 52, -1.2); if (!q) return; g.globalAlpha = veilAt(PRIEST.x, 300, 400); badge(...q, 'heart', false, 1.2 * sizeAt(PRIEST.x, 260, -1.2, 0.55)); g.globalAlpha = 1; }
 // The musician (rules/band.js): once they are free, one line above them, and then what they have to say while somebody is near.
 function musician() {
   if (!mate || mate.free === null || !/^(play|ending)$/.test(state)) return; const free = mate.free, tells = window.band.tells, fade = (from, to) => clamp(Math.min((free - from) * 3, (to - free) * 1.5), 0, 1), first = free < 4.6 && !(LEVEL.guest && tells); // level 1: she soon runs to the ship, so she speaks at once
@@ -87,7 +91,7 @@ function musician() {
 }
 // Above an open portal: the Eye breaks it (Arnaud, 2026-12-25). The cross goes once the Eye is near enough, on a wall that stands. Below the icon, the life of the portal once it is hurt: one part for each beam.
 function portals() {
-  for (const r of rifts) { if (!r.open || Math.abs(r.x - p.x) > 460) continue; const q = at(r.x, floorAt(r.x) - 176, -1); if (!q) continue; const x = q[0], y = clamp(q[1], 62, HIGH - 60); badge(x, y, 'eye', !orbSees(r.x), 1.35); if (r.hp < r.max) lifeBar(x, y + 22, 56, 4.5, r.max, r.hp / r.max, r.hp / r.max); }
+  for (const r of rifts) { if (!r.open || Math.abs(r.x - p.x) > 460) continue; const q = at(r.x, floorAt(r.x) - 176, -1); if (!q) continue; const x = q[0], y = clamp(q[1], 62, HIGH - 60), v = veilAt(r.x, 360, 460), s = sizeAt(r.x, floorAt(r.x) - 176, -1, 0.55); g.globalAlpha = v; badge(x, y, 'eye', !orbSees(r.x), 1.35 * s); g.globalAlpha = 1; if (r.hp < r.max) lifeBar(x, y + 22 * s, 56 * s, 4.5 * s, r.max, r.hp / r.max, r.hp / r.max, v); }
 }
 // Each morning: the day in Roman numerals, as in Kingdom Two Crowns (Arnaud, 2026-12-23).
 const roman = n => [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, c]) => { while (n >= v) { s += c; n -= v; } return s; }, ''), TITLE = 'Cinzel, Georgia, "Times New Roman", serif'; let told = null, since = 0, toldAt = 0; document.fonts?.load(`600 40px Cinzel`);
@@ -103,13 +107,13 @@ function newDay() {
 // Not enough coins (Arnaud, 2026-12-23: "it should squeeze and make sound"): the slots and your purse are pressed together and spring back. no: 1 at the press, 0 when it is over.
 const squeeze = no => 1 - 0.34 * no * Math.sin((1 - no) * Math.PI * 3);
 // The price of the next wall is always there, even from far away (Arnaud, 2026-12-25), and the key with it (2026-12-28), pale until you are close enough to use it.
-function nextWall() { const x = nextLine(); if (x === null || pay || jobAt('line' + town.walls.length) || spot()?.x === x || spot()?.act /* one price at a time */ || !at(x, 250, 0)) return; slotsOf({x, cost: TUNE.extend[town.walls.length], far: true}); }
+function nextWall() { const x = nextLine(); if (x === null || pay || jobAt('line' + town.walls.length) || spot()?.x === x || spot()?.act /* one price at a time */ || !at(x, 250, 0)) return; const veil = veilAt(x, 240, 340); if (veil > 0) slotsOf({x, cost: TUNE.extend[town.walls.length], far: true, veil, size: sizeAt(x, 250, 0, 0.55)}); } // from behind Sella only near its place
 export const priceSigns = [], pen = {g, get W() { return W; }, get HIGH() { return HIGH; }, get k() { return k; }}; // where a price stands in this picture [left, top, right, bottom]: the elf keeps its words off it
 function slotsOf(s) {
   const n = s.cost, inside = pay ? pay.coins : [], per = n > 10 ? Math.ceil(n / Math.ceil(n / 10)) : n, rows = Math.ceil(n / per), gap = 14, r = 5.6, [high, z] = s.ware ? [3.8, -1.2] : s.top ? views.eyeTop() : views.top(s.x), q = at(s.top || s.x, 312 - high * 20 - 12, z) || at(s.x, 254, 0); if (!q) return;
-  const half = per * gap / 2, beside = s.top && q[1] < 48 + rows * gap ? half + 46 : 0 /* no room above the Eye: the price stands beside it, not on it */, cx = clamp(q[0] - beside, half + 34, W - half - 12), cy = clamp(q[1], 48 + rows * gap, HIGH - 40), no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no), dx = 0; priceSigns.push([cx - half - 28, cy - (rows - 1) * gap - 10, cx + half + 2, cy + 10]); g.save(); g.translate(cx, cy); g.scale(tight, 2 - tight); g.translate(-cx, -cy);
+  const half = per * gap / 2, beside = s.top && q[1] < 48 + rows * gap ? half + 46 : 0 /* no room above the Eye: the price stands beside it, not on it */, cx = clamp(q[0] - beside, half + 34, W - half - 12), cy = clamp(q[1], 48 + rows * gap, HIGH - 40), no = Math.max(0, 1 - (now - short) / 0.5), tight = squeeze(no), dx = 0; priceSigns.push([cx - half - 28, cy - (rows - 1) * gap - 10, cx + half + 2, cy + 10]); const veil = s.veil ?? 1, size = s.size ?? 1; g.save(); g.translate(cx, cy); g.scale(tight * size, (2 - tight) * size); g.translate(-cx, -cy);
   const place = i => { const row = Math.floor(i / per), wide = row < rows - 1 ? per : n - row * per; return [cx + dx + (i % per - (wide - 1) / 2) * gap, cy - (rows - 1 - row) * gap]; };
-  const first = place((rows - 1) * per); g.globalAlpha = s.far ? 0.5 : 1; round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory); text(useKey(), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false); g.globalAlpha = 1;
+  const first = place((rows - 1) * per); g.globalAlpha = (s.far ? 0.5 : 1) * veil; round(first[0] - r - 24, first[1] - 7.5, 15, 15, 3, UI.ivory); text(useKey(), first[0] - r - 17, first[1] + 4, 11, 'center', '#14363a', false); g.globalAlpha = veil;
   for (let i = 0; i < n; i++) { const [x, y] = place(i); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = 'rgba(16,30,40,.62)'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = no > 0 ? '#ff8a7a' : '#f3d58a'; g.stroke(); }
   const hand = at(p.x, p.y - 24, 0) || [cx, cy + 60];
   for (let i = 0; i < inside.length; i++) { const [x, y] = place(i), t = Math.min(1, inside[i] / TUNE.coinFly), e = t * t * (3 - 2 * t), pop = t < 1 ? 0 : Math.max(0, 1 - (inside[i] - TUNE.coinFly) / 0.16); coin(hand[0] + (x - hand[0]) * e, hand[1] + (y - hand[1]) * e - Math.sin(t * Math.PI) * 16, r - 0.9 + pop * 2); }
@@ -127,21 +131,29 @@ function enemyLives() {
   for (const m of mobs) { if (m.hang) continue; /* asleep under a branch */ const b = lives.get(m); if (b) b.gone = 0; else lives.set(m, {was: 1, up: 0, gone: 0}); }
   for (const [m, b] of lives) {
     if (!mobs.includes(m) && (b.gone += dt || 0.001) > 0.3 || m.hp > 0 && !mobs.includes(m)) { lives.delete(m); continue; } // a beaten enemy's bar empties before it goes
-    const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: m.elite ? 84 : 13 + m.max * 2.8});
+    const life = clamp(m.hp / m.max, 0, 1), q = at(m.x, m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1) - 9, m.lane || 0); b.was = Math.max(life, b.was - dt * 2.2); if (life < b.life) b.hit = 1.5; b.life = life; b.hit = Math.max(0, (b.hit || 0) - dt); if (q) bars.push({b, m, life, x: q[0], y: q[1], w: m.elite ? 84 : 13 + m.max * 2.8});
   }
+  if (close() > 0.5) return livesBehind(bars, dt); for (const o of bars) o.b.show = 1;
   bars.sort((a, b) => a.x - b.x); // side by side enemies: the next bar moves up instead of covering its neighbour
   bars.forEach((o, i) => {
     let row = 0; while (row < 4 && bars.slice(Math.max(0, i - 8), i).some(n => n.x + n.w / 2 + 3 > o.x - o.w / 2 && Math.abs(n.goal - (o.y - row * 7)) < 6)) row++;
     o.goal = o.y - row * 7; o.b.up += (row * 7 - o.b.up) * (1 - Math.exp(-dt * 12)); lifeBar(o.x, o.y - o.b.up, o.w, o.m.elite ? 5.5 : 3.4, o.m.elite ? 10 : o.m.max, o.life, o.b.was, 1 - o.b.gone / 0.3);
   });
 }
+// From behind Sella the enemies stand one behind the other: right above its head, only who is near and in sight, or was just hit. A nearer bar hides one behind it.
+function livesBehind(bars, dt) {
+  for (const o of bars) { const {m, b} = o, high = m.y - MOBS[m.kind].h * (m.tough ? 1.1 : 1), reach = b.hit > 0 ? 1.8 : m.elite ? 1.4 : 1, far = Math.abs(heroNear(m.x).x - m.x); o.s = sizeAt(m.x, high, m.lane || 0, 0.5); o.far = views.away(X(m.x), Y(high), m.lane || 0); o.on = clamp((430 * reach - far) / 80, 0, 1) * (b.hit > 0 || !views.hidden(X(m.x), Y(high), m.lane || 0)); }
+  bars.sort((a, b) => a.far - b.far); const shown = [];
+  for (const o of bars) { const w = o.w * o.s; if (o.on && o.b.hit <= 0 && shown.some(n => Math.abs(n.y - o.y) < 5 * n.s && Math.min(n.x + n.w * n.s / 2, o.x + w / 2) - Math.max(n.x - n.w * n.s / 2, o.x - w / 2) > w * 0.5)) o.on = 0; if (o.on) shown.push(o); }
+  for (const o of bars.reverse()) { const {b, m, s} = o; b.show ??= 0; b.show += (o.on - b.show) * (1 - Math.exp(-dt * 9)); b.up = 0; const a = b.show * (1 - b.gone / 0.3); if (a > 0.02) lifeBar(o.x, o.y, o.w * s, (m.elite ? 5.5 : 3.4) * mix(1, s, 0.7), m.elite ? 10 : m.max, o.life, b.was, a); }
+}
 let bossWas = 1;
 function bossLife() {
   if (LEVEL.noBar?.() || boss.mode === 'roam' || boss.mode === 'fallen' && !(boss.crumble > 0) || Math.abs(boss.x - p.x) > 900) return; const life = 1 - bossHurt(), q = LEVEL.barTop?.() ? [0.5, 22 / HIGH, true] : views.project(X(boss.x), Y(boss.y - GOLEM.top - (LEVEL.barUp?.() ?? 92)), 0); bossWas = life === 1 ? 1 : Math.max(life, bossWas - 0.008);
-  if (!q[2] || q[0] < -0.15 || q[0] > 1.15) return; const y = Math.max(16, q[1] * HIGH), side = Math.min(W / 2, y < 40 ? 200 : 90); lifeBar(clamp(q[0] * W, side, W - side), y, 150, 6, LEVEL.hits.reduce((n, k) => n + k, 0), life, bossWas); // above its face, never over her or the hearts
+  if (!q[2] || q[0] < -0.15 || q[0] > 1.15) return; const y = Math.max(16, q[1] * HIGH), side = Math.min(W / 2, y < 40 ? 200 : 90); lifeBar(clamp(q[0] * W, side, W - side), y, 150, 6, LEVEL.hits.reduce((n, k) => n + k, 0), life, bossWas, LEVEL.barTop?.() ? 1 : veilAt(boss.x, 480, 620)); // above its face, never over her or the hearts
 }
 // A coin rises above someone who has just earned one.
-function earned() { for (const f of [...folk, ...units]) if (f.earned > 0) { const q = at(f.x, (f.y ?? 312) - 50, f.job === 'farmer' ? -4.9 : f.lift > 0 ? -3.3 : -1); if (!q) continue; g.save(); g.globalAlpha = clamp(f.earned / 0.4, 0, 1); coin(q[0], q[1] - (1.1 - f.earned) * 12, 4.6); g.restore(); } }
+function earned() { for (const f of [...folk, ...units]) if (f.earned > 0) { const q = at(f.x, (f.y ?? 312) - 50, f.job === 'farmer' ? -4.9 : f.lift > 0 ? -3.3 : -1); if (!q) continue; const s = sizeAt(f.x, 262); g.save(); g.globalAlpha = clamp(f.earned / 0.4, 0, 1) * veilAt(f.x, 420, 560); coin(q[0], q[1] - (1.1 - f.earned) * 12 * s, 4.6 * s); g.restore(); } }
 function counts() {
   const n = Math.max(K.quiver, p.arrows), cx = 26 + n * 8.5; for (let i = 0; i < n; i++) arrow(17 + i * 8.5, 20, i < p.arrows); purse(cx);
 }
