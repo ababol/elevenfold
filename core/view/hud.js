@@ -50,7 +50,9 @@ const above = (x, up = 12) => { const [high, z] = views.top(x), q = at(x, 312 - 
 const key = (x, y) => { round(x - 7.5, y - 7.5, 15, 15, 3, UI.ivory); text(useKey(), x, y + 4, 11, 'center', '#14363a', false); };
 // Never more than one icon at a place (Arnaud, 2026-12-23: "too complex, too much symbol"). The main house with its arrow has no cross. E below it: press to see where to go.
 // Wherever E stands, the coins stand too (Arnaud, 2026-12-28): what the missing thing costs, beside its icon.
-function missing(s) { const q = above(s.x, 36); if (!q) return; const cost = wanted(s.lock)[1], side = cost ? 13 : 0; badge(q[0] - side, q[1], s.lock, s.lock !== 'hall', 1.3); if (cost) { coin(q[0] + 13, q[1], 6); text(String(cost), q[0] + 23, q[1] + 5, 14); } if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
+// The catapult is not missing: no cross, and a small arrow to the side where it stands.
+function missing(s) { const q = above(s.x, 36); if (!q) return; const [to, cost] = wanted(s.lock), side = cost ? 13 : 0; badge(q[0] - side, q[1], s.lock, !/hall|siege/.test(s.lock), 1.3); if (s.lock === 'siege' && to !== undefined) pointer(q[0], q[1], Math.sign(to - s.x) || 1); if (cost) { coin(q[0] + 13, q[1], 6); text(String(cost), q[0] + 23, q[1] + 5, 14); } if (atBuilding(s) && !window.elfSpeaks) holdKey(q[0], q[1] + 31, true); }
+function pointer(x, y, way) { const a = x + way * (21 + Math.sin(now * 5) * 1.5); g.beginPath(); g.moveTo(a + way * 7, y); g.lineTo(a, y - 5.5); g.lineTo(a, y + 5.5); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = UI.dark; g.stroke(); g.fillStyle = '#ffd24a'; g.fill(); }
 // "Hold E": the ring round the key fills while you hold. Until then it shows by itself, again and again, how it is done.
 function holdKey(x, y, word, on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, after = '') {
   const beat = (now % 2.2) / 1.1, show = on || (word && beat < 1 ? beat : 0), press = show ? 1 : 0, wrong = Math.max(0, 1 - (now - tapped) / 0.45), dx = wrong && word ? Math.sin(now * 50) * 2 * wrong : 0; if (word) { g.font = `800 11px ${FONT}`; x += (g.measureText('Hold').width + 4) / 2; text('Hold', x + dx - 15, y + 4, 11, 'right'); if (after) text(after, x + dx + 15, y + 4, 11); } x += dx;
@@ -76,7 +78,7 @@ function guided() {
     const r = Math.max(30, (q[1] - up[1]) * 1.15), glow = g.createRadialGradient(...q, r * 0.8, ...q, r * 2.6); glow.addColorStop(0, 'rgba(8,14,30,0)'); glow.addColorStop(1, `rgba(8,14,30,${0.55 * on})`); g.fillStyle = glow; g.fillRect(0, 0, W, HIGH);
     g.globalAlpha = clamp((t - go * 0.6) * 4, 0, 1) * on; const y = Math.max(44, up[1] - 14 + Math.sin(now * 5) * 3); badge(q[0], y, 'mate', false, 1.6); text('Free the musician first', clamp(q[0], 90, W - 90), y - 26, 13, 'center'); g.globalAlpha = 1; return;
   }
-  if (guide.cost && t > go * 0.8 && t < end) { const q = above(guide.x, 30); if (q) { const y = q[1] + Math.sin(now * 5) * 3; g.globalAlpha = clamp((t - go * 0.8) * 4, 0, 1); badge(q[0], y - 12, guide.what, false, 2); const s = String(guide.cost); coin(q[0] - 8, y + 24, 6); text(s, q[0] + 3, y + 29, 14, 'left'); g.globalAlpha = 1; } }
+  if ((guide.cost || guide.what === 'siege') && t > go * 0.8 && t < end) { const q = above(guide.x, 30); if (q) { const y = q[1] + Math.sin(now * 5) * 3; g.globalAlpha = clamp((t - go * 0.8) * 4, 0, 1); badge(q[0], y - 12, guide.what, false, 2); if (guide.cost) { coin(q[0] - 8, y + 24, 6); text(String(guide.cost), q[0] + 3, y + 29, 14, 'left'); } g.globalAlpha = 1; } }
   if (veil > 0) { g.fillStyle = `rgba(10,22,32,${clamp(veil, 0, 1)})`; g.fillRect(0, 0, W, HIGH); }
 }
 // Light over the picture while you step through a travel portal.

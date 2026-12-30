@@ -18,10 +18,11 @@ const known = new WeakMap();
 // The catapult, its fire and the mounted knights (rules/siege.js). The moments fit the moves of the models.
 const nearby = (list, reach = HEAR) => list.reduce((a, o) => Math.max(a, (1 - Math.min(1, Math.abs(o.x - p.x) / reach)) ** 1.4), 0);
 function siege() {
-  if (stand && !stand.gone) {
+  if (stand) {
     const Q = stand, k = known.get(Q) || {}, puts = Q.clip === 'stack' ? piled() : 0, again = Q.clip !== k.clip || Q.t < k.t; known.set(Q, {clip: Q.clip, t: Q.t, puts, lit: Q.lit});
-    if (again && Q.clip === 'loose') at('siege-fire', Q.x, 0.8); if (again && Q.clip === 'load') at('siege-load', Q.x, 0.7); if (puts > (k.puts || 0)) at('siege-stack', Q.x, 0.8); if (Q.lit !== null && (k.lit ?? null) === null) { if (Q.from < SIEGE.pile) setTimeout(() => at('siege-light-fast', Q.x, 0.9), 450); else at('siege-light', Q.x, 0.9); }
+    if (again && Q.clip === 'loose') at('siege-fire', Q.x, 0.8); if (again && Q.clip === 'load') at('siege-load', Q.x, 0.7); if (again && Q.clip === 'pack') at('siege-fold', Q.x, 0.8); if (again && Q.clip === 'unpack') at('siege-set', Q.x, 0.8); if (puts > (k.puts || 0)) at('siege-stack', Q.x, 0.8); if (Q.lit !== null && (k.lit ?? null) === null) { if (Q.from < SIEGE.pile) setTimeout(() => at('siege-light-fast', Q.x, 0.9), 450); else at('siege-light', Q.x, 0.9); }
   }
+  loop('siege-roll-loop', state === 'play' && stand && (stand.clip === 'roll' || stand.clip === 'haul') ? nearby([stand]) * 0.7 : 0); // on the road
   for (const h of hits) if (!known.has(h)) { known.set(h, 1); at('siege-stone-hit', h.x, 0.8); } for (const f of fires) if (!known.has(f)) { known.set(f, 1); at('siege-burst', f.x, 0.9); } loop('siege-burn-loop', state === 'play' ? nearby(fires.filter(f => f.age > 0.4 && f.age < SIEGE.fire - 0.6)) * 0.8 : 0);
   let caught = 0; for (const m of mobs) { const on = m.fire > 0; if (on && !burning.has(m) && caught++ < 2) at('siege-catch', m.x, 0.6); on ? burning.add(m) : burning.delete(m); }
   // The mounted knights: the call before the charge, the gallop, the lance and the hooves. jab, stomp: seconds in the sound file until it lands (sounds.json)
