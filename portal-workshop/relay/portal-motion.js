@@ -8,7 +8,8 @@ export function pose(J, s, rest) {
   const happy = ease(s.go, .51, .87);
   const open = arrive*(1-happy);
   J.eye.scale.setScalar(.001+.999*open);
-  J.lid.scale.set(1-.999*open, 1-2*happy, 1-.999*open);
+  J.lid.scale.set(1-.999*open, 1-.999*open, 1-.999*open);
+  J.lid.rotation.z = Math.PI*happy;
   J.pendant.rotation.z = (s.still ? 0 : .128*Math.sin(s.beat*Math.PI/2)*(1-arrive))
     + .115*arrive + .20*(ease(s.go,.17,.55)-ease(s.go,.55,1.04));
 }
@@ -33,8 +34,8 @@ export function makeLight(T, {map, view, LIGHTEN}) {
     uniform vec2 off,rep;
     uniform float level,fire,time;
     void main(){
-      vec2 uv=vec2(.5)+(v-.5)*.946;
-      uv.x+=.021*sin(time*.45)*smoothstep(.1,.65,v.y);
+      vec2 uv=vec2(.514,.51)+(v-.5)*vec2(.962,.975);
+      uv.x+=.016*sin(time*.45)*smoothstep(.1,.65,v.y);
       vec3 c=texture2D(tex,off+rep*uv).rgb;
       vec2 p=(uv-vec2(.84,.141))*vec2(1.,1.4);
       float heat=exp(-55.*dot(p,p));
@@ -51,6 +52,36 @@ export function makeLight(T, {map, view, LIGHTEN}) {
       gl_FragColor=vec4(1.,.52,.14,f*f*(.31+.25*level+.21*fire));
     }`,true);
   floor.rotation.x=-Math.PI*.5;
+  // Light follows the inside wall and rolls onto the rounded lip.
+  const xyz=[], uv=[], indices=[];
+  const profile=[[-.42,-.017,0],[.22,-.017,.62],[.29,-.006,.69],
+                 [.35,.031,.75],[.389,.091,.8],[.394,.166,.85],[.394,.31,1]];
+  for(let i=0;i<=22;i++){
+    const a=Math.PI*Math.min(20,Math.max(0,i-1))/20;
+    const h=(i===0||i===22) ? .08 : 2.03;
+    for(let k=0;k<profile.length;k++){
+      const [z,d,u]=profile[k], r=1.075+d, n=xyz.length/3, p=n-profile.length;
+      const y=h+r*Math.sin(a);
+      xyz.push(r*Math.cos(a),y,z);
+      uv.push(u,y/3.105);
+      if(i&&k) indices.push(p-1,p,n,n,n-1,p-1);
+    }
+  }
+  const wall=new T.BufferGeometry();
+  wall.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  wall.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  wall.setIndex(indices);
+  group.add(new T.Mesh(wall,new T.ShaderMaterial({
+    ...LIGHTEN,toneMapped:false,fog:false,uniforms:{fire,level},vertexShader,
+    fragmentShader:`varying vec2 v;
+      uniform float fire,level;
+      void main(){
+        float hot=1.-smoothstep(.0,.68,v.y);
+        vec3 c=mix(vec3(.24,.56,1.),vec3(1.,.51,.12),hot);
+        float a=(.32+.36*level+fire*hot)*(1.-smoothstep(.02,1.,v.x));
+        gl_FragColor=vec4(c,a);
+      }`
+  })));
   return {group,update(s){
     const t=s.still ? 0 : s.t;
     time.value=t;
