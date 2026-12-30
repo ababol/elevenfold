@@ -146,14 +146,14 @@ addEventListener('blur', leave); addEventListener('pagehide', () => save.keep(tr
 let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
-// On a Mac with Safari's engine (the App Store app) 60 is the most there is. Then the middle picture still takes 17 ms when every fourth one comes late, so the mean decides there, without the two longest and the two shortest: about 56 a second is slow, 58 is good. It waits 30 s before it tries a finer picture again, because what slows it down is mostly another program, and each change can be seen.
-const SLOW = PHONE ? 0.0205 : WEBKIT ? 0.0176 : 0.0235, GOOD = PHONE ? 0.0182 : WEBKIT ? 0.017 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : WEBKIT ? 30 : 8, rest: 0, weak: 0, again: 5};
+// On a Mac with Safari's engine (the App Store app) the picture stays at its finest (Arnaud, 30 December 2026: "i dont want the picture simpler to hold 60"). Only a Mac that stays under about 42 pictures a second for 6 s gets a simpler one: a busy moment of another program doesn't count.
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
-  pace.list.push(dt); pace.sum += dt; if (pace.sum < (PHONE ? 0.8 : 1.5)) return; /* a warm phone slows down within 3 s */ const L = pace.list.sort((a, b) => a - b), k = PHONE ? L.length >> 3 : Math.min(2, L.length >> 3), m = PHONE || WEBKIT ? L.slice(k, -k || undefined).reduce((a, b) => a + b, 0) / (L.length - 2 * k) /* a screen shows a picture after 17 or 33 ms: the middle one alone says nothing */ : L[L.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
+  pace.list.push(dt); pace.sum += dt; if (pace.sum < (PHONE ? 0.8 : 1.5)) return; /* a warm phone slows down within 3 s */ const L = pace.list.sort((a, b) => a - b), k = L.length >> 3, m = PHONE ? L.slice(k, -k || undefined).reduce((a, b) => a + b, 0) / (L.length - 2 * k) /* a screen shows a picture after 17 or 33 ms: the middle one alone says nothing */ : L[L.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
   if (PHONE) return followPhone(m, span);
-  if (m > SLOW) {
+  if (WEBKIT && (pace.weak = m > SLOW ? pace.weak + 1 : 0) % 4) return; if (m > SLOW) {
     if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } pace.good = 0; if (pace.rest > 0) return;
     if (pace.from === null) { pace.from = quality.level; pace.was = m; }
     if (quality.level < 3) return to(quality.level + 1); if (m > pace.was * 0.85 && pace.from < 3) { to(pace.from); pace.rest = 120; } pace.from = null; // simpler didn't help, so the picture isn't what is slow (a computer that saves power shows 30 a second, whatever we draw): back to the fine one
