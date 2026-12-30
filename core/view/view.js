@@ -506,7 +506,7 @@ const goodbye = {t: 0}, V3c = new T.Color();
 const CLOSER = {over: 3.6, under: 1.1, beside: 1.2, above: 0.8, near: 23.5, most: 0.69, thumbs: 0.64}, HAND = PHONE && Math.min(screenSide(), 1e9) < 500; camera.userData.hand = HAND; let zoomed = {on: 0, z: 1, cx: 0, cy: 0, calm: 0};
 function screenSide() { const b = canvas.parentElement; return Math.min(b.clientWidth || innerWidth, b.clientHeight || innerHeight); }
 function closer(at, on, dt) {
-  const q = zoomed, ease = r => views.snap ? 1 : 1 - Math.exp(-dt * r); views.wide = {...at}; if (views.far) return at; q.on += (on - q.on) * ease(1.6); if (q.on < 0.002) { q.on = 0; q.z = 1; q.cx = q.cy = 0; q.moves = false; return at; }
+  const q = zoomed, ease = r => views.snap ? 1 : 1 - Math.exp(-dt * r); views.wide = {...at}; if (views.far) return at; q.on += (on - q.on) * ease(1.6); if (q.on < 0.002) { q.on = 0; q.z = 1; q.cx = q.cy = 0; return at; }
   const C = CLOSER, tan = Math.tan(17 * Math.PI / 180), N = own3.near ? own3.near() : {x0: boss.x - GOLEM.half, x1: boss.x + GOLEM.half, y0: boss.y - GOLEM.top, y1: boss.y}; let l = 1e9, r = -1e9, L = 1e9, R = -1e9, t = -1e9, b = 1e9, z = 1, dx = 0, dy = 0;
   if (N) {
     for (const o of two.on ? two.kits.map(k => k.p) : [p]) { l = Math.min(l, X(o.x)); r = Math.max(r, X(o.x)); t = Math.max(t, Y(o.y) + C.over); b = Math.min(b, Y(Math.max(o.y, standAt(o.x))) - C.under); }
@@ -516,7 +516,7 @@ function closer(at, on, dt) {
     if (z > q.z) q.calm = 0; else if (z > q.z - 0.06) z = q.z; else if ((q.calm += dt) < 0.9 && q.on > 0.5 && !views.snap) z = q.z;
     const d = at.dist * Math.max(z, q.z), w = d * tan * camera.aspect, h = d * tan, fit = (v, a, b) => a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)); const some = clamp01((1 - Math.max(z, q.z)) / 0.08); dx = (fit(at.cx, Math.max(r - w * C.thumbs, R - w), Math.min(l + w * C.thumbs, L + w)) - at.cx) * some; dy = (fit(at.cy, t - h, b + h) - at.cy) * some; // the wide view keeps its own place
   }
-  const was = q.z, low = q.cy; q.z += (z - q.z) * ease(z > q.z ? 3.4 : 1.3); q.cx += (dx - q.cx) * ease(3.4); q.cy += (dy - q.cy) * ease(3.4); const k = smooth(0, 1, q.on); q.moves = q.on > 0 && (q.on < 0.99 || Math.abs(q.z - was) * at.dist > dt * 0.7 || Math.abs(q.cy - low) > dt * 0.7); // the far land has to keep up, or a thin line shows where it begins
+  q.z += (z - q.z) * ease(z > q.z ? 3.4 : 1.3); q.cx += (dx - q.cx) * ease(3.4); q.cy += (dy - q.cy) * ease(3.4); const k = smooth(0, 1, q.on);
   return {cx: at.cx + q.cx * k, cy: at.cy + q.cy * k, high: at.high * lerp(1, q.z, k), dist: at.dist * lerp(1, q.z, k)};
 }
 const guideZoom = dist => guide ? Math.max(guide.least || 1, guide.wide * S / (dist * (camera.aspect < 1.6 ? 1.6 / camera.aspect : 1) * Math.tan(17 * Math.PI / 180) * camera.aspect)) : 1; // how far to step back to see that much
@@ -596,7 +596,7 @@ export function draw3(dt, showTitle) {
     const interval = rapid ? .04 : .12;
     // The boss's change of the far land: every 8 pictures. The red moon: every 4, with half the points. Before, both cost a strip in every picture, for 6 s, just when the fight begins.
     const change = changing3(dt), red = clock.turn != null; backdrop.sharp = red ? 0.7 : 1;
-    backdrop.swift = red || zoomed.moves || (change && OWN.SKY_MOVES) || OWN.skyTurns?.() || (handoff && dt*1.5 >= interval);
+    backdrop.swift = red || (change && OWN.SKY_MOVES) || OWN.skyTurns?.() || (handoff && dt*1.5 >= interval);
     backdrop.moonrise = !backdrop.swift && (change || (handoff && dt*2.5 >= interval));
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;
