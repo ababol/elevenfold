@@ -39,7 +39,7 @@ import {shineOwn} from './own-lamps.js';
 import * as OWN from './level.js'; // what only this level has: its boss, its weather, its ending (levels/NN/view/level.js)
 
 // The game draws with WebGPU (gpu/gpu.js). ?engine=webgl in the address, or the button on the test page, takes today's WebGL instead, to compare.
-const canvas = document.getElementById('c'), engine = new URLSearchParams(location.search).get('engine') || (() => { try { return localStorage.getItem('elevenfold-engine'); } catch {} })(), gpu = engine === 'webgl' ? null : await openGpu(canvas).catch(e => { console.error(e); return null; }); window.GPU = gpu?.gpu || null;
+const canvas = document.getElementById('c'), engine = window.ENGINE || new URLSearchParams(location.search).get('engine') || (() => { try { return localStorage.getItem('elevenfold-engine'); } catch {} })(), gpu = engine === 'webgl' ? null : await openGpu(canvas).catch(e => { console.error(e); return null; }); window.GPU = gpu?.gpu || null;
 const renderer = new T.WebGLRenderer({canvas, context: gpu || OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
