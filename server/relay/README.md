@@ -1,7 +1,7 @@
 # The backup route for a game for two
 Two homes usually find a direct way to each other. Where they don't, Cloudflare's TURN service passes the game on, still encrypted. `worker.js` hands out the short-lived keys for it, at `/ice`; the game asks for one in `core/coop/line.js` (`SERVERS.relay`).
 
-Cost: 1,000 GB a month are free, then $0.05 for each GB (https://developers.cloudflare.com/realtime/turn/faq/). Cloudflare has no spending limit for this, so the worker has its own: `STOP_GB` and `ONE_KEY_GB` in `wrangler.jsonc`.
+Cost: 1,000 GB a month are free, then $0.05 for each GB (https://developers.cloudflare.com/realtime/turn/faq/). Cloudflare has no spending limit for this, so the worker has its own: `STOP_GB` and `ONE_KEY_GB` in `cloudflare.config.ts`.
 
 Set it up, in an account with Cloudflare Realtime activated:
 1. `npm i -g cf`, then `cf auth login`.

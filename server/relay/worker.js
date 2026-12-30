@@ -1,6 +1,6 @@
 // Hands out short-lived keys for the backup route of a game for two: Cloudflare's TURN service passes the game on where two homes find no direct way. The long-lived key never leaves Cloudflare.
 // It also watches the cost, because Cloudflare has no spending limit for TURN: no new keys above STOP_GB in a month, and every five minutes the keys in use are taken back then, or one that carried far more than a game ever does.
-// Secrets (npx wrangler secret put NAME): TURN_KEY_ID, TURN_KEY_TOKEN, ANALYTICS_TOKEN (right: Account Analytics, read). Settings: wrangler.jsonc. Set it up: README.md. Test: node server/relay/test.mjs
+// Secrets (keys.sh): TURN_KEY_ID, TURN_KEY_TOKEN, ANALYTICS_TOKEN (right: Account Analytics, read). Settings: cloudflare.config.ts. Set it up: README.md. Test: node server/relay/test.mjs
 const LASTS = 4 * 3600; // seconds a key works; the game asks for a new one before that (core/coop/line.js)
 const GB = 1e9, FRESH = 10 * 60e3; // how long the month's number is good for
 let known = {at: -Infinity, bytes: 0}; // what this copy of the program last heard about the month
