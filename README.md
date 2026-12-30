@@ -38,9 +38,11 @@ A castle floats above the garden, eleven floors high. A dragon wanted the music 
 
 ## Play it on your computer
 
-You need [Node.js](https://nodejs.org) and a browser. There is nothing to install.
+You need [Node.js](https://nodejs.org) and a browser. There is nothing else to install.
 
 ```sh
+git clone --single-branch https://github.com/ababol/elevenfold.git
+cd elevenfold
 node tests/play.js
 ```
 
@@ -88,7 +90,7 @@ The folders in `levels/` keep the number they were made with. This is their plac
 | 1 | The Threshing Plain | [`levels/02`](levels/02) |
 | Ground | Glasshouse gardens | [`levels/01`](levels/01) |
 
-To build a single floor: `node tools/build.js 01`, then serve `build/01` with any web server.
+To build a single floor: `node tools/build.js 01 --site`, then serve `build/01` with any web server.
 
 [How it works](docs/how-it-works.md) explains the rest: what a floor brings, how two players stay in step, how the tests run. It tells the whole story, so play first if you want to be surprised.
 
@@ -96,4 +98,8 @@ To build a single floor: `node tools/build.js 01`, then serve `build/01` with an
 
 ElevenFold is made by [Arnaud Babol](https://github.com/ababol) with [three.js](https://threejs.org). Two people meet online through [PeerJS](https://peerjs.com).
 
-The music and the sounds are part of the game only. They are not free to take, copy or use somewhere else.
+- **Code:** free to use under the [MIT licence](LICENSE).
+- **Models and pictures:** free to use with credit, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Music, sounds and voices, and the name ElevenFold:** not free to use. They are here so that the game runs.
+
+[LICENSES.md](LICENSES.md) says it in detail, with an example of a credit.

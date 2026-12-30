@@ -1,6 +1,6 @@
 // ElevenFold, level 12: the three forms of the dragon (Arnaud, 2026-12-24: "final level mechanic should be crazy, same the boss should have multiple phase and transform").
 // The Long Comet: glass (rules/orbit.js), then the Sun Lion, which draws the night into burning noon, then the Eclipse, for which the road curls up into a tiny round planet.
-// Only the dragon changes the sky. Jumping through a ring did it too at first; Arnaud, 2026-12-24, 17:42 UTC: "i dont understand the portal thing, like the day night thing wtf". So rings only hold arrows.
+// Only the dragon changes the sky. Jumping through a ring did it too at first; Arnaud, 2026-12-24, 17:42 UTC: "i dont understand the portal thing, like the day night thing". So rings only hold arrows.
 // Loaded after orbit.js. It wraps functions of game.js and orbit.js; the view reads `other`.
 const OTHER = {fold: 0.64, slow: 0.2, girth: 810, from: ARENA, far: 24300, curl: 2.4}; // far: the planet lies this far out on the road (30 times round it), so the town and its people stay where they are; slow: how slowly she hangs in the air while the world folds. girth: once round the planet, three star bowls of 270
 const FORM = {change: [0, 0, 4.5, 4.8], cold: 4.6, heart: 31, stare: 2.7, breath: 2.3, chase: 285, rear: 0.7, duck: 0.45, jaw: 34, nape: 34};

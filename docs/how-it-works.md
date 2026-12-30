@@ -12,11 +12,11 @@ What all levels share is in `core/`, what makes a level itself is in `levels/NN/
 - Players read neither: the first level is the "ground floor", the others are the castle's floors 1 to 11 (`floorName()`, `nextLevel()`, `comesNext()` in `core/rules/march.js`; `{floor}` in the `title` and `search` of `level.json`).
 - By place go: the next page, who may come from below (`BELOW` in `core/main.js`), the musicians who are free, the songs, and by hand the loot: blue on the ground floor and floors 1 and 2, purple on floors 3 to 7, legendary from floor 8 on (`BEST`, `LUCK`).
 - To change the order: `TOWER`, its copy in `server/saves/api/_game.js` (`node tests/online.js` compares them), the loot, the songs whose players change (see "The music"), `version.json`, and then all pages at the same time, because each one leads to the next.
-- `levels/04`, The Hanging Sawmill, is no longer in the tower. `node tools/build.js 04` still builds it. Its musician, Old Ivo, waits on The Sleeping Hills (`"mate"` in its `level.json`, `ELSEWHERE` in `data.js`).
+- `levels/04` holds only Old Ivo, the musician who waits on The Sleeping Hills (`"mate"` in its `level.json`, `ELSEWHERE` in `data.js`). His own floor is no longer part of the game.
 
-    node tools/build.js 01       # puts level 1 together in build/01; "all" does every level
-    npx serve build/01           # any web server will do
-    node tools/build.js 02 --copy  # real files instead of links, for publishing
+    node tools/build.js all --site        # puts every level together in build/, side by side; a number does one
+    npx serve build                       # any web server will do
+    node tools/build.js 02 --site --copy  # real files instead of links, for publishing
 
 | folder | what is in it |
 |---|---|
@@ -26,7 +26,6 @@ What all levels share is in `core/`, what makes a level itself is in `levels/NN/
 | `tests/` | see below |
 | `server/saves/` | the small service for online saves and the leaderboard |
 | `website/` | the game's website, elevenfoldgame.com |
-| `before-core/` | the code of all 12 levels as it was before the core, to compare with |
 
 `levels/02/` is the best example to follow for a level with its own land, monsters and boss; `levels/01/` is the garden the core came from.
 
