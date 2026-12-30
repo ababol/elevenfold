@@ -139,7 +139,7 @@ export function createHall({scene, still, at = HALL.at * S, players = hallPlayer
     get near() { return state.near; },
     /** show: near enough to be in the picture. dark: how strongly lamps light the road now, 0 to 1. lod: 0 fine, 1 coarser. beat: the beat the band is at, if somebody knows it. open: how far the petals are open, if somebody else says so; here: how bright each flame is */
     update(dt, now, {show, dark, lod, snap, beat = now * BEAT, open: wide, here: lit}) {
-      if (lit) { state.here = lit; state.n = lit.reduce((a, b) => a + b, 0); }
+      state.here = lit || here; state.n = state.here.reduce((a, b) => a + b, 0);
       const goal = wide ?? hallNear(); state.near = snap || wide !== undefined ? goal : state.near + (goal - state.near) * (1 - Math.exp(-dt * 1.7)); if (show) this.first(); root.visible = show && !!shell; if (!root.visible) { lamp.intensity = 0; return; }
       state.t = now; state.b = beat; state.night = dark; const open = state.near;
       for (const j of shell.joints) { const J = shell.J[j.name]; J.position.fromArray(j.at); J.rotation.set(0, 0, 0); J.scale.setScalar(1); }

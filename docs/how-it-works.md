@@ -130,7 +130,7 @@ The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of
 
 ## The music hall
 
-Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and "it should not appear on ground floor level since there is no musician". So at the left end of levels 2 to 12 stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the floors below stands in it.
+Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and on 30 December "should we not display the empty philarmony on ground floor too?". So at the left end of every level stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the floors below stands in it. On the ground floor that is nobody: the hall is empty and silent, its petals stay folded, no flame burns, and only the microphone waits on the stage.
 
 - `LEVEL.hall: true` in `rules/level.js` says that a level has it. The road then begins 465 pixels further left, and `LEFT`, `YARD` and `WORLD.min` move along (`core/rules/hall.js`). Nothing else of the level moves. `START` is where the road began without it: what is counted from the start of the road, like the trees that saved games know by their place, is counted from there.
 - `hallPlayers()`: who stands in it. `hallNear()`: 0 to 1, how close you are to a hall that plays; 0 at night, under a red moon and while the boss is awake. No rule depends on them, so two players need not agree on it.
@@ -138,7 +138,7 @@ Arnaud, 27 December 2026: "they should play at the beginning of each level, like
 - `createHallBand` in `core/view/band.js` seats the players once everything the level itself needs has come. The build gives every level one file with the musicians of the floors below (`people/band.glb`). They have a quarter of their triangles there, also on computers, and are pictures like every small figure on phones.
 - The song is in `core/main.js` (`hearHall`, `HALL_SONG`): `music/band-NN.mp3` with exactly those players. It grows with `hallNear()` while the level's own song fades to almost nothing, and goes on unheard while you are away. `window.hallBeat()` says where it is, and the players and the petals keep to it. The recording is the one the menu plays, and is only decoded again if the menu has none.
 - The scenery of a level (`LAND.from` in its `view/world.js`) reaches 48 metres further left than before, always by whole steps of its loops, so that no tree or house of the old land looks different. The way in, where Sella comes from, stands at the new end.
-- Level 1 has no hall on its road, but its opening shows it with the band in front of it (see `levels/01/opening/opening.js`): `createHall({at, players})` stands anywhere, and `update()` takes `open` and `here` for the petals and the flames.
+- The opening of level 1 (`levels/01/opening/opening.js`) plays in the level's own hall, with the band in it: while it runs, it alone calls `update()`, which takes `open` and `here` for the petals and the flames. In a level without a hall, `createHall({at, players})` stands anywhere.
 - Developer menu, Places: "Music hall".
 
 ## The saved game
