@@ -20,6 +20,7 @@ const NOT = new Set(['level.json', 'README.md']), ONLY_TWO = ['people/aviator.gl
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version; if (!/^\d+(\.\d+)*$/.test(VERSION)) throw Error(`version.json: "${VERSION}" is not a version such as 0.1`);
 const git = (...ask) => execFileSync('git', ask, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim(); let MADE = null; try { MADE = git('log', '-1', '--format=%cs %h', '--abbrev=7') + (git('status', '--porcelain') ? '+' : ''); } catch {} // null: this folder is no git repository
+const SAYS = `Version ${VERSION}${process.env.BUILD ? `, build ${process.env.BUILD}` : MADE ? `, ${MADE.split(' ')[1]}` : ''}`; // at the bottom of the title screen. BUILD=12: the number of a program for Mac or Windows; without it the commit
 
 // Too many files for a private page: the scripts of the rules that follow each other in index.html become one file. They share their names anyway, so nothing changes for them.
 function join(to, page, text) {
@@ -66,7 +67,7 @@ function build(n) {
   for (const f of [...info.rules, ...info.late]) for (const [, name] of fs.readFileSync(path.join(own, f), 'utf8').matchAll(/^ {0,2}(?:async )?function\*? (\w+)/gm)) if (SHARED.has(name)) throw Error(`level ${n}: ${f} has its own function ${name}(), which would take the place of the one in core/rules/${SHARED.get(name)}. Give it another name`);
   for (const f of [...info.styles, ...info.rules, ...info.late]) if (!ownFiles.includes(f)) throw Error(`level ${n}: level.json names ${f}, which is not there`);
   const lines = (list, tag) => list.map(f => tag(f) + '\n').join(''), script = f => `<script src="${f}"></script>`;
-  const fill = {title: named(info.title), search: named(info.search), loading: info.loading, next, home: HOME.join('\n') + '\n', styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
+  const fill = {version: SAYS, title: named(info.title), search: named(info.search), loading: info.loading, next, home: HOME.join('\n') + '\n', styles: lines(info.styles, f => `<link rel="stylesheet" href="${f}">`), rules: lines(info.rules, script), late: lines(info.late, script)};
   const page = fs.readFileSync(path.join(core, 'index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (all, k) => { if (fill[k] === undefined) throw Error(`level ${n}: level.json has no "${k}"`); return fill[k]; });
   fs.rmSync(to, {recursive: true, force: true});
   const put = (from, f) => { const p = path.join(to, f); fs.mkdirSync(path.dirname(p), {recursive: true}); try { if (COPY) throw 0; fs.linkSync(path.join(from, f), p); } catch { fs.copyFileSync(path.join(from, f), p); } }; // a link where the disk allows it: 100 MB of models are not copied for every level
