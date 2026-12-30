@@ -1,0 +1,10 @@
+# Asks GitHub for one machine of each kind and does nothing on it: shows whether machines are given out at all.
+name: Does GitHub give a machine
+on: {push: {branches: [claude/project-thread-rnmuq9], paths: ['.github/workflows/machine-check.yml']}}
+permissions: {}
+jobs:
+  ask:
+    strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, ubuntu-24.04, windows-latest, windows-2022]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
+    steps: [{run: echo "a machine came"}]
