@@ -6,7 +6,7 @@
 #menu .ways .tabs{margin-bottom:.9em;font-size:1em}
 #menu .ways .pick{min-height:max(36px,2em);padding:0 .7em;border-radius:5px;background:#173463;color:#fff4df}
 #menu .ways .pick.on{box-shadow:inset 0 0 0 2px var(--gold,#ffca73);color:var(--gold,#ffca73)}
-#menu .ways .pick:hover,#menu .ways .key:hover{background:#234a87;color:#fff4df}
+#menu .ways .pick:hover,#menu .ways button.key:hover{background:#234a87;color:#fff4df}
 #menu .ways .key{display:inline-grid;place-items:center;min-width:2em;height:2em;padding:0 .5em;background:#173463;color:#fff4df;border:1px solid #849bbe;border-bottom-width:3px;border-radius:5px}
 #menu .ways .key.lit{background:var(--gold,#ffca73);color:#122446;border-color:#c88742}
 #menu .ways button:focus-visible{outline:3px solid var(--gold,#ffca73);outline-offset:2px}
@@ -22,6 +22,12 @@
 #menu .ways .icon svg{width:1.2em;height:1.2em}
 #menu .ways svg,#touch svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #menu .ways .tell{margin:.2em 0 .7em;font-size:.86em;color:#b9c8e6}
+#menu .ways.brief dl{gap:.75em 1.6em}
+#menu .ways.brief dt{justify-content:center}
+#menu .ways.brief dl{grid-auto-rows:minmax(2em,auto)}
+#menu .ways .rare{display:flex;flex-wrap:wrap;gap:.4em 1.8em;margin:1.3em 0 0;font-size:.86em;color:#b9c8e6}
+#menu .ways .rare span{display:inline-flex;align-items:center;gap:.6em}
+#menu .ways.brief .row{margin:1.4em 0 0}
 #menu .view[data-view=commands]{padding-block:12px;overflow:auto}
 html[data-title] .view[data-view=commands] .sheet{max-width:32em}
 #board #padhelp{display:block}
@@ -95,7 +101,7 @@ html[data-touch=simple] #touch :is([data-code=Arrow],[data-code=KeyW],[data-code
 #touch .drag svg{transform:rotate(calc(var(--turn,0deg) + 45deg))}
 #touch [data-code=Escape]{--d:44px;top:calc(env(safe-area-inset-top,0px) + 4px);left:calc(50% - 22px);border-color:#0000;background:none;opacity:.6}
 @media(max-aspect-ratio:1/1){#touch{--low:calc(env(safe-area-inset-bottom,0px) + 48px)}#touch .walk{height:50%}} /* held upright: a little higher, where the thumbs are */
-@media(max-height:520px){#menu .view[data-view=commands] .sheet{font-size:15px}#menu .view[data-view=commands] h2{display:none}#menu .view[data-view=commands] .sheet dl{gap:.35em 1em}}
+@media(max-height:520px){#menu .view[data-view=commands] .sheet{font-size:15px}#menu .view[data-view=commands] h2{display:none}#menu .view[data-view=commands] .sheet dl{gap:.35em 1em}#menu .ways.brief .row{margin-top:.7em}#menu .ways .rare{margin-top:.7em}}
 
 /* a phone: no zoom by pinching or tapping twice (lists still scroll), the full screen button, and what an iPhone can do instead */
 html[data-phone]{background:var(--deep,#0a1f4a)}
