@@ -11,6 +11,8 @@ import {flat, prepare} from './flat.js';
 import {createGriffinMotion} from './griffin-motion.js';
 import {hangSilk, lights, curtain, project, bindBook} from './change.js';
 import {shadowPose} from './shadow-pose.js';
+import {makeBook} from './great-book.js';
+import {createPages} from './book-pages.js';
 import {silk, tornSilk, anchorCuts} from './great-silk.js';
 import {SURFACES} from './world.js';
 const FROM = 240, TO = 320, CLOTH = -3, TALL = 1.36, SIZE = 1.42; // the arena in metres; where the silk hangs; how much the silk is stretched to fill the picture; how much larger the shadow is than the griffin
@@ -76,21 +78,16 @@ export function makeStage({scene, renderer, camera, W, land}) {
   } let ids = 0;
   /* ---------- the end: the griffin is pressed into the great book as a picture, and its page is the way out ---------- */
   S.book = () => {
-    const root = new T.Group(), set = {root, open: 0, halo: null}, mat = (c, o = {}) => new T.MeshStandardMaterial({color: c, roughness: 0.8, side: T.DoubleSide, ...o}), seam = -3, box = (w, h, d, m, x, y, z, to) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
-    const half = side => { const g = new T.Group(); g.position.set(seam, 0.05, 0); root.add(g); box(6.5, 4.95, 0.12, mat('#571730'), side * 3.25, 2.45, -0.5, g); for (let i = 0; i < 5; i++) box(6.3 - i * 0.04, 4.7, 0.05, mat(i % 2 ? '#9b4e29' : '#cd8744'), side * (3.18 + i * 0.02), 2.42, -0.4 + i * 0.075, g); return g; }, left = half(-1), right = half(1);
-    const leaf = figure('end-page'); leaf.root.position.set(3.05, 0.14, 0.1); right.add(leaf.root); set.leaf = leaf; set.J = {eye: leaf.J.eye};
-    { const blank = box(5.9, 4.5, 0.05, mat('#4d2220'), -3.05, 2.4, 0.05, left); blank.castShadow = false; }
-    const rod = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 4.9, 14), mat('#b04f31', {metalness: 0.4})); rod.position.set(seam, 2.45, 0.12); root.add(rod); for (const h of [0.2, 1.3, 3.6, 4.6]) { const o = new T.Mesh(new T.TorusGeometry(0.19, 0.04, 6, 18), mat('#ffd075', {metalness: 0.5})); o.rotation.x = Math.PI / 2; o.position.set(seam, h, 0.12); root.add(o); }
-    const door = new T.Mesh(new T.PlaneGeometry(5.6, 4.5), new T.ShaderMaterial({uniforms: {a: {value: 0}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float a;void main(){vec2 q=u-vec2(.5,.45);gl_FragColor=vec4(mix(vec3(.5,.16,.05),vec3(2.4,1.25,.45),exp(-dot(q,q)*5.))*a+vec3(.03,.01,.03),1.);}'})); door.position.set(seam + 3.05, 2.35, -0.62); root.add(door);
-    S.bind = bindBook(set, left, right, rod, door, shadow, bays, bird, clawArm.root, shafts, back, renderer, SIZE, still_);
-    return set;
+    const set = makeBook(T, figure('end-page')); S.bind = bindBook(set, set.left, set.right, set.rod, set.door, shadow, bays, bird, clawArm.root, shafts, back, renderer, SIZE, still_); S.pages = createPages(T, set, {still: still_}); return set;
   }; const still_ = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* ---------- each picture ---------- */
   S.update = dt => {
     if (!S.ready || !S.bind) return; const b = boss, T0 = TUNE.boss, e = b.mode === 'turnHall' ? T0.turnHall - b.t : b.mode === 'lampsOut' ? T0.lampsOut - b.t : 9, new_ = b !== last; last = b;
     if (b.mode === 'turnHall' && (new_ || seen !== 'turnHall')) { all.visible = false; W.hush?.(false); takePicture(); S.taken = b; } seen = b.mode; const play = b.phase > 1 && b.mode !== 'roam', ends = b.mode === 'fallen';
     page.visible = b.mode === 'turnHall' && S.taken === b && e < 3.86; if (page.visible) page.material.uniforms.curl.value = lerp(22, -46, smooth(0.46, 3.84, e) ** 1.15);
-    if (S.bind(S, b, ends && gate, cloth)) {
+    const bound = S.bind(S, b, ends && gate, cloth), open = bound && gate.open; // the pages turn while E is held at the open book, and all the way once she leaves (Arnaud, 2026-12-30)
+    S.pages.update({open, hold: !open ? 0 : state === 'play' ? clamp01(Math.max(0, ...heroes().map(q => q.leave || 0)) / TUNE.leave) : 1, away: open && state !== 'play' ? ending + (state === 'won' ? 1 : 0) : 0, gone: open && state !== 'play', dt, now});
+    if (bound) {
       all.visible = bays.visible; paperHall.visible = false;
       W.hush?.(S.silkDown === 1); return;
     }

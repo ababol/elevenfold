@@ -1,0 +1,11 @@
+// The great book the griffin is pressed into, and the way out of The Library of Silk (moved here from stage.js, 30 December 2026). How it closes around the griffin: bindBook in change.js. How its pages turn: book-pages.js.
+// It stands upright. Its spine is the line x = -3, z = 0.12 in `root`; `left` and `right` are its two halves and turn around the spine. leaf: Astra's picture of the griffin, on `right`. door: the light behind the right half.
+export function makeBook(T, leaf) {
+  const root = new T.Group(), set = {root, open: 0, halo: null}, mat = (c, o = {}) => new T.MeshStandardMaterial({color: c, roughness: 0.8, side: T.DoubleSide, ...o}), seam = -3, box = (w, h, d, m, x, y, z, to) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
+  const half = side => { const g = new T.Group(); g.position.set(seam, 0.05, 0); root.add(g); box(6.5, 4.95, 0.12, mat('#571730'), side * 3.25, 2.45, -0.5, g); for (let i = 0; i < 5; i++) box(6.3 - i * 0.04, 4.7, 0.05, mat(i % 2 ? '#9b4e29' : '#cd8744'), side * (3.18 + i * 0.02), 2.42, -0.4 + i * 0.075, g); return g; }, left = half(-1), right = half(1);
+  leaf.root.position.set(3.05, 0.14, 0.1); right.add(leaf.root); set.leaf = leaf; set.J = {eye: leaf.J.eye};
+  { const blank = box(5.9, 4.5, 0.05, mat('#4d2220'), -3.05, 2.4, 0.05, left); blank.castShadow = false; }
+  const rod = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 4.9, 14), mat('#b04f31', {metalness: 0.4})); rod.position.set(seam, 2.45, 0.12); root.add(rod); for (const h of [0.2, 1.3, 3.6, 4.6]) { const o = new T.Mesh(new T.TorusGeometry(0.19, 0.04, 6, 18), mat('#ffd075', {metalness: 0.5})); o.rotation.x = Math.PI / 2; o.position.set(seam, h, 0.12); root.add(o); }
+  const door = new T.Mesh(new T.PlaneGeometry(5.6, 4.5), new T.ShaderMaterial({uniforms: {a: {value: 0}}, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float a;void main(){vec2 q=u-vec2(.5,.45);gl_FragColor=vec4(mix(vec3(.5,.16,.05),vec3(2.4,1.25,.45),exp(-dot(q,q)*5.))*a+vec3(.03,.01,.03),1.);}'})); door.position.set(seam + 3.05, 2.35, -0.62); root.add(door);
+  Object.assign(set, {left, right, rod, door}); return set;
+}
