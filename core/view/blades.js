@@ -10,6 +10,7 @@
 //   bunch(blade, spots)           the geometry for one mesh of blades: all of them in one shape
 //   paintBlades(renderer, camera) before each picture of the world (screen.js and the travel portal's little picture)
 import * as T from 'three';
+import {shared} from './mat.js';
 const WIDE = 512, HIGH = 256, EVERY = 4, all = [];
 const each = (a, size, corners) => { const to = new a.constructor(a.length * corners), n = a.length / size; for (let i = 0; i < n; i++) for (let c = 0; c < corners; c++) for (let k = 0; k < size; k++) to[(i * corners + c) * size + k] = a[i * size + k]; return to; }; // every number of a blade once for each of its corners
 // A blade as an instance is one or two triangles, and a chip starts anew for each instance: levels 1 and 2 drew 14,000 to 25,000 of them a picture and were the only ones whose last boss was slow without many triangles (27 December 2026). So a mesh of blades is one plain shape.
@@ -49,3 +50,20 @@ export function bladeSheet({scene, uniforms, lit, head, body, faces = [0, 1, 0]}
   all.push(sheet); return sheet;
 }
 export const paintBlades = (r, camera) => { for (const s of all) s.paint(r, camera); };
+// Arrows part high plants on their way, so that they can be followed (Arnaud, 30 December 2026). Theirs open a wide furrow, your own a narrower one. Those of the soldiers fly by without, or a volley would hide the ones that hurt.
+// margin(x): how far inside the plants x is, in metres; ground(x): the height of the road there, in rules pixels
+// soft: less than 1 for plants so tall that they are what a bright arrow stands out against
+//   furrows(stamp, margin, ground, soft)     computers and level 2: once a picture, with the stamp() of a floor's tracks()
+//   airflow(dt, margin, ground, soft)        phones, which have no map of the tracks: up to four arrows at a time, in two vectors. AIR = their uniforms, airGLSL = vec2 flown(x): how far the plants at x are open, and how far they lean
+const THEIRS = {ahead: .35, wide: 1.35, deep: 2.5, open: .96, sway: .42}, MINE = {ahead: .1, wide: 1, deep: 2.1, open: .8, sway: .5}, TIPS = [1.35, 2.3]; // open: how far they give way, sway: how hard they swing after it; TIPS: metres over the road where an arrow begins to miss the tips, and where it does
+function inPlants(margin, ground, see) {
+  const part = (a, F) => { const x = a.x / 20; if (margin(x) < -2) return; const near = 1 - T.MathUtils.smoothstep((ground(a.x) - a.y) / 20, ...TIPS); if (near > .02) see(a, F, x, near, Math.cos(a.a ?? Math.atan2(a.vy, a.vx))); };
+  for (const s of shots) if (!s.ally && !s.gone && !s.still) part(s, THEIRS); for (const a of arrows) if (a.mode === 'fly') part(a, MINE);
+}
+export const furrows = (stamp, margin, ground = () => GROUND_Y, soft = 1) => inPlants(margin, ground, (a, F, x, near, dir) => stamp(x + F.ahead * dir, .3, F.wide, F.deep, F.open * near * soft, F.sway * dir, 'air'));
+const slots = Array.from({length: 4}, () => ({of: null, foe: false, x: -999, k: 0, dir: 1, seen: false})); export const AIR = {airAt: {value: new T.Vector4(-999, -999, -999, -999)}, airGo: {value: new T.Vector4()}};
+export function airflow(dt, margin, ground = () => GROUND_Y, soft = 1) {
+  for (const s of slots) s.seen = false; inPlants(margin, ground, (a, F, x, near, dir) => { if (Math.abs(x - shared.uCam.value) > 24) return; const foe = F === THEIRS, s = slots.find(s => s.of === a) || slots.find(s => !s.of) || foe && slots.find(s => !s.foe); if (!s) return; s.of = a; s.foe = foe; s.x = x; s.k = F.open * near * soft; s.dir = dir < 0 ? -1 : 1; s.seen = true; });
+  slots.forEach((s, i) => { if (!s.seen) { s.of = null; s.k = Math.max(0, s.k - dt * 4.5); } AIR.airAt.value.setComponent(i, s.x); AIR.airGo.value.setComponent(i, s.k * s.dir); }); // one that has hit something: the plants close again
+}
+export const airGLSL = 'uniform vec4 airAt,airGo;vec2 flown(float x){vec4 d=(x-airAt)*sign(airGo),k=abs(airGo)*(1.-smoothstep(.2,1.5,d))*smoothstep(-2.7,-.2,d);vec2 m=max(k.xy,k.zw);return vec2(max(m.x,m.y),clamp(.42*dot(k,sign(airGo)),-.6,.6));}';

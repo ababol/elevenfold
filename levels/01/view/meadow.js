@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {shared, PHONE, poolsGLSL, painting} from './mat.js';
 import {GLOWS, gateLight} from './areas.js';
-import {bladeSheet} from './blades.js';
+import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
 // Use ?meadow=today for the short lawn.
@@ -539,11 +539,11 @@ function plantPhone(W,scene,groundAt,sheet){
   const harvest={value:0};
   const vary='varying vec2 tex; varying vec3 light_,glow,sky; varying float edge; uniform vec2 gateLight;';
   const m=new T.ShaderMaterial({
-    uniforms:{...shared,...sheet.uniforms,harvest,gateLight,garden:{value:atlas},
+    uniforms:{...shared,...AIR,...sheet.uniforms,harvest,gateLight,garden:{value:atlas},
       tints:{value:look.tint.map(c=>new T.Color(c))}},
     userData:{blades:true},blending:T.NoBlending,
     vertexShader:`
-      ${vary} ${sheet.vertex}
+      ${vary} ${sheet.vertex} ${airGLSL}
       attribute vec4 spot,card;
       uniform float uTime,uWind,uNight,harvest;
       uniform vec3 uPlayer,uSunCol,uSunDir,tints[3];
@@ -567,6 +567,9 @@ function plantPhone(W,scene,groundAt,sheet){
         float space=reach*(1.-smoothstep(.56,1.76,abs(ray+.16*lean)));
         float fold=space*(1.-smoothstep(1.,3.55,abs(d.y)));
         float bend=lean*(1.-.7*fold)+.58*fold*clamp(d.x*1.6,-1.,1.);
+        // The air of a passing arrow, along the line of sight.
+        vec2 air=flown(x+(x-cameraPosition.x)*z/max(4.,cameraPosition.z-z))*(1.-smoothstep(2.4,5.2,-z));
+        fold=max(fold,air.x);bend+=air.y;
         float joint=y*(.35+.65*y);
         float rise=h*(.23+.77*wild)*(1.-.49*fold-.20*bend*bend);
         vec3 p=vec3(x+position.x*w,card.z+position.z+y*rise,z);
@@ -681,7 +684,8 @@ function plantPhone(W,scene,groundAt,sheet){
     mesh.visible=end>start;
     g.setDrawRange(start,Math.max(0,end-start));
   };
-  W.tracks=()=>{
+  W.tracks=(dt)=>{
+    airflow(dt,margin);
     const edge=shared.uTownR.value;
     const wall=town.walls.find(w=>w.x===edge*20);
     const start=wall?.line?LINES[wall.line-1]/20:edge;
@@ -857,7 +861,7 @@ function tracks(uniforms,pieces){
         const dx=(i-x)/rx, a=4*(i+j*width);
         const t=Math.min(1,(1-dx*dx-dz*dz)*falloff);
         if(t<=0)continue;
-        const v=Math.round(255*force*t*t*(3-2*t));
+        let v=Math.round(255*force*t*t*(3-2*t));
         const cell=a>>2;
         const bend=dir*v/255;
         if(Math.abs(bend)>Math.abs(drive[cell])){
@@ -865,6 +869,8 @@ function tracks(uniforms,pieces){
           swinging=true;
         }
         if(live)data[a+3]=Math.max(data[a+3],v);
+        // An arrow opens the plants and is gone. It leaves no trodden path.
+        if(live==='air')v=Math.min(v,150);
         if(v>0&&v>=data[a]){
           empty=false;
           data[a]=v;
@@ -975,9 +981,8 @@ function tracks(uniforms,pieces){
     }
     for(const c of coins)stamp(c.x/20,.94,1.25,2.6,1,0,true);
     for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1,0,true);
-    for(const a of arrows)if(a.mode==='fly'&&a.y>265&&margin(a.x/20)>0)
-      stamp(a.x/20,0,.92,.46,.51,Math.sign(a.vx));
-    else if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
+    furrows(stamp,margin);
+    for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
     for(const a of fallen){stamp(a.x/20,0,1,3,1);impact(a,0);}
     // A passing foot loads a stem quickly. Free response is analytic, so
     // overshoot and damping stay the same at different frame rates.
