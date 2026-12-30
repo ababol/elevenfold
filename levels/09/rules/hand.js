@@ -1,7 +1,7 @@
 // The Ivory Hand, the boss of level 9 (picked by Arnaud, 2026-12-28, with the cranes of rules/magnets.js).
 // ONE RULE for the whole fight: its fingers guard its heart, and a crane takes the fingers away. Every attack puts them within a crane's reach, so she lures it there, dodges, and shoots one of the crane's round eyes. The heart then lies low enough for a straight shot (Arnaud: "we should be able to enable it without diagonal arrow").
 // Part 1, Fist: it walks on its fingers and slams down where she stands: once, then twice, then three times in a row. The last time it sticks in the road for a moment; the crane pulls it open.
-// Part 2, Flying fingers: it comes out of the canal in quicksilver. The fingers leave the hand one after the other and stick in the road; the crane catches them, in the air or out of the road.
+// Part 2, Flying fingers: it comes out of the canal in quicksilver. The fingers leave the hand one after the other and stick in the road. Only when all five have come down can the crane pull them out (Arnaud, 2026-12-30: it needs time to attack before it can be hit).
 // Part 3, Piano: huge in the sky, it plays the road with its fingers in short tunes (two, later three) and slides over her after each one, then strikes a chord with one key left out, where she is safe. The finger over that key stays up: she shoots it, straight up (Arnaud, 2026-12-28: "for piano maybe we should hit the finger that is not playing ?"). That knocks it into the magnet of the nearest crane, and the others follow.
 // boss.t: seconds since the mode began. boss.x: the palm on the road, boss.hover: height of the heart over the road, both in px. view/ivory.js draws it from these numbers alone.
 const GOLEM = {top: 245, half: 68, coreX: 0, stone: [], aim: 96};
@@ -48,7 +48,7 @@ const loose = f => f.mode === 'fly' || f.mode === 'stuck';
 LEVEL.pull = g => {
   const b = boss; if (!g.boss || b.jam || b.phase === 3) return false; // part 3: the finger, not the eyes
   if (b.mode === 'stuck') return Math.abs(b.x - g.x) <= TUNE.boss.reach[b.phase - 1];
-  return (b.mode === 'throw' || b.mode === 'bare') && b.fingers.some(f => loose(f) && Math.abs(f.x - g.x) <= TUNE.boss.reach[1]);
+  return b.mode === 'bare' && b.fingers.some(f => loose(f) && Math.abs(f.x - g.x) <= TUNE.boss.reach[1]);
 };
 // Part 3: the finger over the free key, once the others stand in the road. An arrow in it wakes the nearest crane.
 const spareAt = () => boss.phase === 3 && boss.mode === 'stuck' && !boss.jam ? {x: keyX(boss.hole), y: GROUND_Y - (HAND.spare[0] + HAND.spare[1]) / 2} : null;
