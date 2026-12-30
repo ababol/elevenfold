@@ -3,7 +3,7 @@
 // Emails need RESEND_API_KEY (a key that may only send, for our domain). Without it the game offers the link for copying alone.
 import {neon} from '@neondatabase/serverless';
 import {createHash} from 'node:crypto';
-import {createGame} from './_game.js';
+import {createGame, netOf} from './_game.js';
 
 const url = process.env.DATABASE_URL || process.env.POSTGRES_URL, sql = url && neon(url), game = sql && createGame((text, values) => sql.query(text, values), process.env.RESEND_API_KEY ? mail : null);
 const FROM = process.env.MAIL_FROM || 'ElevenFold <play@email-elevenfold.babol.io>';
@@ -13,12 +13,14 @@ async function mail({to, link}) {
   const r = await fetch('https://api.resend.com/emails', {method: 'POST', headers: {authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json'}, body: JSON.stringify({from: FROM, to: [to], subject: 'Continue your game of ElevenFold', html, text: `${lines[0]}\n${link}\n\n${lines[1]}\n\n${lines[2]}`})});
   if (!r.ok) throw Error(`Resend says ${r.status}: ${(await r.text()).slice(0, 200).replace(/\S+@\S+/g, '(address)')}`);
 }
+// The link in an email leads to an address of this project only, whatever the request says. Vercel sets these names.
+const HOSTS = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean), siteOf = host => !HOSTS.length || HOSTS.includes(host) ? host : HOSTS[0];
 const answer = (status, body) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
 
 export async function POST(request) {
   if (!game) return answer(503, {error: 'no database'});
   const from = request.headers.get('origin'), host = request.headers.get('x-forwarded-host') || request.headers.get('host'); if (from && new URL(from).host !== host) return answer(403, {error: 'only from the game itself'});
   if (+request.headers.get('content-length') > 400000) return answer(413, {error: 'too much'}); let ask; try { ask = JSON.parse(await request.text()); } catch { return answer(400, {error: 'not JSON'}); }
-  const day = new Date().toISOString().slice(0, 10), who = createHash('sha256').update(`${day} ${request.headers.get('x-real-ip') || ''} ${url}`).digest('hex').slice(0, 24); // which connection asks, as a name that changes every day and can't be turned back into an address
-  try { const {status = 200, ...body} = await game(ask, who, `https://${host}`); return answer(status, body); } catch (e) { console.error(e); return answer(500, {error: 'try again'}); }
+  const day = new Date().toISOString().slice(0, 10), who = createHash('sha256').update(`${day} ${netOf(request.headers.get('x-real-ip'))} ${url}`).digest('hex').slice(0, 24); // which connection asks, as a name that changes every day and can't be turned back into an address
+  try { const {status = 200, ...body} = await game(ask, who, `https://${siteOf(host)}`); return answer(status, body); } catch (e) { console.error(e); return answer(500, {error: 'try again'}); }
 }
