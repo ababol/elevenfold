@@ -28,7 +28,7 @@ const TUNE = {
   carry: {farmer: 6, other: 12, meet: 44}, // how many coins someone can carry until you meet, and how close that is
   tree: 0, wood: 2, regrow: 3, mend: 0.8,
   riftCoins: 10, riftCalls: 2.4, riftSees: 260, riftCrowd: 6, // riftSees: an open portal sends out more monsters while you are this close (it was 340 until 2026-12-28, as far as the next wall stands from it: guarding its builders called one monster after the other), riftCrowd: until so many are there
-  // how many full beams of the Eye close it (Arnaud, 2026-12-25). It never heals (their nephew's game, 2026-12-25), and while it is hurt it calls a guard every few seconds: the army has to hold them
+  // how many full beams of the Eye close it (Arnaud, 2026-12-25). It never heals, and while it is hurt it calls a guard every few seconds: the army has to hold them
   extend: [0, 3, 3, 3, 3], tower: 4, farm: 5, inTower: {dmg: 2, wait: 0.75}, palisade: 64, rebuild: 1, rebuildTime: 5, arrowStays: 15, arrowHome: 6, // a broken wall costs this many coins to stand again; seconds after which an arrow that is still out flies back to you, and at most how long it flies
  
   strays: 3, // lone enemies between the town and each rift by day: early coins
@@ -97,7 +97,7 @@ const LOOT = {
 
 // The order of the floors (Arnaud, 2026-12-28: "i like the reorg of level otherwise"): the levels by their number, from the ground up. This is the only place that says it; tools/build.js reads it here too, and server/saves/api/_game.js has a copy.
 // LEVEL.number says what a level is: its saved games, its musician, its elite. It never changes. Where it stands may change, and only these ask for that: the name players read, the next page, the musicians you have already met, the menu's song, loot (BEST and LUCK, by hand).
-// 13 is The Sleeping Hills (levels/sky). 4, The Hanging Sawmill, was taken out; its folder stays, and it still leads on to the floor that followed it.
+// 13 is The Sleeping Hills (levels/sky). 4, The Hanging Sawmill, was taken out; only its musician stays.
 const TOWER = [1, 2, 13, 3, 5, 7, 6, 8, 11, 10, 9, 12], ELSEWHERE = {13: 4}; // ELSEWHERE: level: whose musician waits there. Old Ivo and his hand drums (4) moved from the sawmill to the hills. Everybody else has the number of their level
 const placeOf = (n = LEVEL.number) => TOWER.indexOf(n) + 1 || n; // 1 = the ground
 const mateOf = (n = LEVEL.number) => ELSEWHERE[n] || n;
