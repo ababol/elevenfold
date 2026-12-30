@@ -326,6 +326,7 @@ function openDoors() {
     if (w.hp <= 0) { w.open = false; continue; }
     const comes = (x, go, far) => Math.abs(x - w.x) < 24 || Math.abs(x - w.x) < far && go * (w.x - x) > 0; let who = null;
     const her = heroes().find(q => q.y > GROUND_Y - 70 && comes(q.x, Math.abs(q.vx) > 20 ? q.vx : 0, 90)); if (her) who = her; else who = [...units, ...folk].find(u => !(u.lift > 9) && comes(u.x, u.mode === 'go' ? u.face : 0, 52));
+    if (!who && stand?.road && stand.clip !== 'unpack' && (comes(stand.x, stand.back ? -1 : 1, 120) || Math.abs(stand.x - w.x) < 76)) who = stand; // the catapult passes
     if (who && !w.open) w.way = who.x < w.x ? 1 : -1; w.open = !!who;
   }
 }

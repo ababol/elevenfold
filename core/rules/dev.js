@@ -47,7 +47,7 @@ function devTown(T) {
   const far = edge(1) - 120, join = (job, n = 0, at) => { for (let i = 0; i < n; i++) { const f = newFolk(job, at(i), folk.length % 8); folk.push(f); } };
   join('free', T.free, i => -20 - i * 26); join('builder', T.builders, i => 90 + i * 60);
   join('farmer', T.farmers, i => farms[i % farms.length].x - 20 + i * 7); folk.filter(f => f.job === 'farmer').forEach((f, i) => { f.farm = farms[i % farms.length]; });
-  devTroop('kip', T.archers || 0); devTroop('knight', T.knights || 0); if (T.catapult) { placeStand(3); stand.moved = 9; } if (T.hall >= RIDER.level) RIDER.places.forEach((x, n) => { recruit({kind: 'rider', x}, n + 1); units.at(-1).place = n; });
+  devTroop('kip', T.archers || 0); devTroop('knight', T.knights || 0); if (T.catapult) { placeStand(3, true); } if (T.hall >= RIDER.level) RIDER.places.forEach((x, n) => { recruit({kind: 'rider', x}, n + 1); units.at(-1).place = n; });
   for (let i = 0; i < (T.gear || 0); i++) run.gear[SLOTS[i]] = T.gear > 3 ? 1 : 0;
   run.coins = T.coins; for (const t of trees) if (t.x < far) t.cut = 0;
 }

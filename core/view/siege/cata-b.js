@@ -1,4 +1,4 @@
-import {soft,clamp,mix} from './tools.js';
+import {soft,clamp,mix,frac} from './tools.js';
 const {sin,cos,PI,atan2,hypot,sqrt,exp}=Math;
 export const clips={
   ready:{time:5,loop:true,next:'loose'},
@@ -6,7 +6,11 @@ export const clips={
   load:{time:3,next:'ready',look:.76},
   empty:{time:6,loop:true,next:'stack',look:2.55},
   stack:{time:4.65,next:'load',look:2.42},
-  broken:{time:1.1,look:1.1}
+  broken:{time:1.1,look:1.1},
+  pack:{time:2.6,next:'roll',look:1.31},
+  roll:{time:.4,loop:true,stride:1.8,speed:4.5,next:'unpack'},
+  haul:{time:.4,loop:true,stride:1.8,speed:4.5,next:'unpack'},
+  unpack:{time:2.4,next:'ready',look:1.45}
 };
 export const shot={at:.141},take=1.72;
 export const places=[[.665,.51,.731],[.235,.51,.731],[-.195,.51,.731],[.45,.800,.731],[.02,.800,.731],[.235,1.090,.731]];
@@ -212,12 +216,96 @@ function reserves(J,t,s,clip,n,held){
   }
 }
 
+export const moments={
+  pack:{tower:1.48,wheels:1.82},
+  unpack:{stand:.54,lock:1.72}
+};
+const travel=c=>c==='roll'||c==='haul'||c==='pack'||c==='unpack';
+const road=c=>c==='roll'||c==='haul';
+
+// Bend the pair of equal-length spars about their brass pin. The shoes
+// stay bolted down, even while the crown rocks forward over the load.
+function elbows(J){
+  for(const [name,dx] of [['back',.635],['fore',-.785]]){
+    const lower=J[name],upper=J[name+'Elbow'];
+    const x=J.crown.position.x-lower.position.x,y=J.crown.position.y-.485;
+    const bend=Math.sign(dx)*Math.acos(clamp(hypot(x,y)/hypot(dx,1.895)));
+    lower.rotation.z=atan2(y,x)-atan2(1.895,dx)+bend;
+    upper.rotation.z=-2*bend;
+  }
+}
+function transport(J,clip,t,s){
+  const packing=clip==='pack',running=road(clip),run=running?s.run:0;
+  const phase=2*PI*run/clips.roll.stride;
+  const {tower,wheels}=moments.pack,{stand,lock}=moments.unpack;
+  let fold=1,level=1,draw=1,load=1,lever=0,pot=0,leaf=0,basket=.06;
+  const pitch=.011*sin(phase),rattle=.008*sin(3*phase);
+  let kick=0;
+  if(packing){
+    lever=-.4*beat(t,.34,.61,.8)+1.08*beat(t,.61,.91,1.32);
+    // Start the arm first. Accelerate into the stops and rebound.
+    level=ease(t,.68,1.32);
+    const u=clamp((t-.79)/(tower-.79));
+    fold=u*u*(1.55-.55*u)-.077*beat(t,tower,1.604,1.79);
+    kick=ring(t-tower,22,6,.86);
+    pot=.23*beat(t,.78,1.17,tower)-.24*ring(t-tower,13,4,.98);
+    basket=.06*level+.21*beat(t,.75,1.27,1.55)-.17*ring(t-tower,14,4,1);
+    leaf=-.24*beat(t,.91,1.38,1.62)+.47*ring(t-1.55,19,4.7,1);
+    load=ease(t,1.58,wheels)*.074/.254+.18/.254*ease(t,wheels,2.1);
+    draw=ease(t,1.88,2.4);
+  }else if(!running){
+    draw=1-ease(t,.06,.65);
+    const u=clamp((t-.17)/(stand-.17));
+    load=1-.18/.254*u*u-.074/.254*ease(t,stand,.794);
+    kick=ring(t-stand,30,9,.54);
+    lever=1.04*beat(t,.94,1.18,1.56)-.45*beat(t,1.23,1.59,1.87)
+      +.15*beat(t,1.98,2.096,2.23);
+    fold=1-ease(t,1.198,lock)+.033*beat(t,lock,1.808,1.96);
+    level=1-ease(t,1.312,1.764);
+    pot=.14*ring(t-stand,17,5,.65)-.36*beat(t,1.26,1.63,lock)
+      +.35*ring(t-lock,12,4,.68);
+    basket=.06*level+.17*ring(t-stand,15,4,.66)+.24*beat(t,1.15,1.55,lock)
+      -.19*ring(t-lock,15,4,.68);
+    leaf=-.17*ring(t-.58,20,6,.58)+.29*beat(t,1.42,1.71,1.86)
+      -.48*ring(t-1.8,20,5,.6);
+  }else{
+    const lag=(n,d)=>sin(n*phase-d)+sin(d)*cos(phase);
+    pot=.046*lag(2,.6);
+    leaf=-.148*lag(2,1.28);
+    basket+=.062*lag(2,1.1);
+  }
+  J.grip.rotation.z=lever;
+  const lift=Math.max(0,.254*load-.074)+rattle;
+  J.base.position.y=lift;
+  // Steer halfway out of the game's 0.10 rad display yaw. The bin
+  // slides in on the tail as the wheels take the weight.
+  J.base.rotation.y=-.05*load;
+  J.base.rotation.z=pitch;
+  J.bin.position.z-=.037*load;
+  // Counter-rotate each axle and solve its height in deck space so
+  // both wheels stay on the road through the pitch of the chassis.
+  for(const w of [J.rearWheel,J.frontWheel]){
+    w.position.y=(.34+Math.max(0,.074-.254*load)-lift-w.position.x*sin(pitch))/cos(pitch);
+    w.rotation.z=(clip==='haul'?run:-run)/.34-pitch;
+  }
+  J.draw.position.x-=.845*draw;
+  J.draw.rotation.z=-.777*ease(draw,.49,1);
+  J.crown.position.y-=1.02*fold+.021*kick;
+  J.crown.position.x+=.105*fold;
+  elbows(J);
+  return {arm:-.361*level+.032*kick+.006*sin(2*phase),basket,pot,leaf};
+}
+
 export function pose(J,clip,t,s){
   const stack=clip==='stack',n=stack?0:s.stones??6,load=clip==='load'&&n>0,held=load&&t>=take;
   reserves(J,t,s,clip,n,held);
-  let arm=0,basket=0,pot=0,leaf=0,visible=clip==='ready';
+  let arm=0,basket=0,pot=0,leaf=0,visible=clip==='ready'||travel(clip);
   const g=J.grip.position,top=J.crown.position;
-  if(clip==='loose'){
+  const home=clip==='pack'&&t===0||clip==='unpack'&&t>=clips.unpack.time;
+  const moving=travel(clip)&&!home;
+  if(moving){
+    ({arm,basket,pot,leaf}=transport(J,clip,t,s));
+  } else if(clip==='loose'){
     const twitch=beat(t,0,.08,.134);
     g.x-=.048*twitch;
     g.y-=.088*twitch;
@@ -276,7 +364,7 @@ export function pose(J,clip,t,s){
   // Pin both supports to the moving crown. Only a collapse tears their
   // shoes free of the fixed stone blocks.
   const spread=clip==='broken'?ease(t,.217,.57):0;
-  for(const [joint,dx] of [[J.back,.635],[J.fore,-.785]]){
+  if(!moving)for(const [joint,dx] of [[J.back,.635],[J.fore,-.785]]){
     joint.position.y-=(dx>0?.19:.369)*spread;
     const dy=top.y-joint.position.y;
     const d=Math.sign(dx)*sqrt(dx*dx+1.895**2-dy*dy);
@@ -302,8 +390,38 @@ export function pose(J,clip,t,s){
     wick.scale.setScalar(.74+.71*beat(flash,0,.061,.16));
     wick.rotation.z=.12*sin(2*PI*t)*ease(clips[clip].time-t,0,.2);
   }else wick.scale.setScalar(.001);
-  J.line.rotation.z=atan2(-x,y);
+  // The cord starts at the lever pivot, but its far end follows the arm.
+  J.line.rotation.z=atan2(-x,y)-J.grip.rotation.z;
   J.line.scale.y=hypot(x,y)/.585;
+}
+
+// Pin the toe (the boot is rigid with the shin) for the loaded part
+// of the stride. The forward swing takes the long way round, heel up.
+function jog(P,run,k){
+  const cycle=run/clips.roll.stride;
+  const hip=.67-.044*cos(4*PI*cycle);
+  P.base.position.y=mix(P.base.position.y,hip-.748,k);
+  const toe=P.armL.position.x>.15?.168:.158;
+  let floor=0;
+  for(const [side,offset] of [['L',0],['R',.5]]){
+    const p=frac(cycle+.145+offset),air=clamp((p-.29)/.71);
+    const f=.071+clips.roll.stride*(p<.29?.145-p:
+      .29*(soft(air)-.5)-.097*sin(2*PI*air));
+    const h=hip-.247*sin(PI*air)*(1+.39*cos(PI*air));
+    const a=.378,b=hypot(.3585,toe),d=hypot(f,h);
+    const thigh=-atan2(f,h)-Math.acos(clamp((d*d+a*a-b*b)/(2*a*d),-1,1));
+    const knee=atan2(toe,.3585)+Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
+    const leg=P['leg'+side].rotation,shin=P['shin'+side].rotation;
+    leg.x=mix(leg.x,thigh,k);
+    leg.z*=1-k;
+    shin.x=mix(shin.x,knee,k);
+    P['coat'+side].rotation.x=mix(P['coat'+side].rotation.x,.36*thigh,k);
+    // Keep the curved sole clear even between the two keyed stances.
+    const tip=leg.x+shin.x;
+    floor=Math.max(floor,.378*cos(leg.x)+Math.max(.3585*cos(tip)+toe*sin(tip),
+      .37*cos(tip)+.128*sin(tip),.37*cos(tip)-.08*sin(tip))+.006*(1-k));
+  }
+  P.base.position.y=Math.max(P.base.position.y,floor-.748);
 }
 
 export function man(P,clip,s,R){
@@ -312,7 +430,41 @@ export function man(P,clip,s,R){
   let pass=null,grasp=0,swivel=0;
   let x=-1.635,z=-.117,y=.2,yaw=PI/2,lean=.116,look=-.196,turn=-.094;
   let knee=.135,split=.107,left=0,right=1,carry=0,fling=0,wipe=0;
-  if(clip==='ready'){
+  let gait=0,bar=0;
+  const back=clip==='haul'||(clip!=='roll'&&s.back);
+  if(travel(clip)){
+    const pack=clip==='pack',running=road(clip),run=running?s.run:0;
+    const jump=pack?clamp((t-1.355)/.52):running?1:1-clamp((t-.404)/.54);
+    const away=soft(jump),turning=pack?ease(t,1.56,2.218):running?1:1-ease(t,.11,.72);
+    const dip=pack?beat(t,.57,.918,1.266):running?0:beat(t,.913,1.18,1.529);
+    const heave=pack?beat(t,.315,.608,.833):running?0:beat(t,1.23,1.583,1.866);
+    const brace=pack?beat(t,1.137,1.355,1.558)+beat(t,1.767,1.91,2.21):
+      running?0:beat(t,.175,.397,.607)+beat(t,.838,.98,1.153);
+    const pat=clip==='unpack'?beat(t,1.962,2.096,2.247):0;
+    const proud=clip==='unpack'?beat(t,1.706,1.962,2.373):0;
+    gait=pack?ease(t,2.292,2.6):running?1:1-ease(t,0,.224);
+    bar=pack?ease(t,2.208,2.436):running?1:1-ease(t,0,.198);
+    const hop=4*jump*(1-jump);
+    x=mix(x,back?-2.65:-2.826,away)+.043*dip+.03*pat;
+    const steer=.05*away;
+    z=mix(z,-.318,away)-.146*hop;
+    [x,z]=[x*cos(steer)-z*sin(steer),z*cos(steer)+x*sin(steer)];
+    yaw-=steer;
+    y=.2*(1-away)+.315*hop;
+    yaw-=back?PI*turning:0;
+    const beatRun=sin(4*PI*run/clips.roll.stride);
+    lean+=.54*dip-.201*heave+.317*brace+.19*hop+.217*pat-.25*proud;
+    lean=mix(lean,(back?.342:.554)+.045*beatRun,gait);
+    look+=.23*dip-.28*heave+.43*brace-.22*proud+.39*pat;
+    look=mix(look,back?-.288:-.478,gait)+.05*beatRun;
+    turn-=.19*hop+.12*proud;
+    knee+=.812*dip+.621*brace+.51*hop+.198*pat;
+    split+=.109*dip+.52*hop;
+    left=pack?ease(t,.25,.5)-ease(t,1,1.223):running?0:ease(t,.84,1.05)-ease(t,1.617,1.814);
+    right=pack?1-ease(t,.05,.187)+ease(t,.25,.453)-ease(t,.976,1.151):
+      running?0:ease(t,.794,.992)-ease(t,1.675,1.905)+ease(t,1.941,2.096);
+    fling=.68*hop+.31*proud;
+  } else if(clip==='ready'){
     look-=.162*beat(t,1.382,2.362,3.59);
   } else if(clip==='loose'||wait||loading){
     const u=loading?1-ease(pullTime(t),0,.194):wait?1:ease(t,.215,.815);
@@ -382,6 +534,14 @@ export function man(P,clip,s,R){
     P['shin'+side].rotation.x=2*knee;
     P['coat'+side].rotation.x=-.316*knee;
   }
+  if(travel(clip)){
+    // Clearance for the toe of the rigid boot when the knee folds.
+    const tip=knee+split;
+    const depth=.378*cos(knee-split)+.36*cos(tip)+.168*sin(tip)+.006;
+    const engage=clip==='pack'?ease(t,0,.2):clip==='unpack'?1-ease(t,2.24,2.4):1;
+    P.base.position.y+=engage*Math.max(0,depth-.748-P.base.position.y);
+  }
+  if(gait)jog(P,road(clip)?s.run:0,gait);
   if(loading&&t>approach)steps(P,t,n,x,z,yaw,knee,split);
   // Turn over the hips before bending, keeping the shoulders level.
   P.chest.rotation.set(atan2(sin(lean),cos(swivel)*cos(lean)),
@@ -392,6 +552,12 @@ export function man(P,clip,s,R){
   P.foreR.rotation.x=-.56;
   if(left)R.reach('L',R.at('handle',[-1.372,1.205,-.31]),undefined,left);
   if(right)R.reach('R',R.at('handle',[-1.372,1.205,.09]),undefined,right);
+  if(bar){
+    for(const [side,e] of [['L',1],['R',-1]]){
+      const target=R.at('draw',[-1.812,.11,-.318+(back?1:-1)*.178*e]);
+      R.reach(side,target,[e*.54,-1,back?.38:-.3],bar);
+    }
+  }
   if(wipe){
     const across=ease(t,2.171,2.859);
     R.reach('R',[-1.372,1.539+.016*sin(PI*across),.090-.111*across],[-1,-.28,.6],wipe);
