@@ -15,6 +15,7 @@ const Q = [-.8, .6, -.27, .88], EYE = new T.Vector3(0, 6.5, 40); // the picture 
 const CUT = 12.45; // second of the film at which the land is below the clouds
 const STEPS = {x: -11.5, wide: 2, high: 1.2, deck: 6}, up = x => x < STEPS.x ? 0 : Math.min(STEPS.deck, STEPS.high * clamp((x - STEPS.x) / STEPS.wide + .55, 0, 5)); // the stairs of the port, in metres from its middle
 // the hour at the port: which picture (first/port*.webp, tools/plate.py), and the light on the ship and the people in front of it. air: the flight's sky (0 day, 1 dusk, 2 night)
+const NEW = '?v=5'; // the same number as in index.html: first/ is kept for a day, raise it when a picture changes
 const HOUR = 'dawn', L = {
   day: {pic: 'port-day', sun: '#fff0d4', sky: '#d6e8ff', ground: '#b89a74', power: [2.5, 1.15], night: 0, fog: '#bcd8e6', env: ['.62,.5,.36', '.95,1.05,1.15', '.28,.55,.95'], air: 0},
   dawn: {pic: 'port-dawn', sun: '#ffd2a2', sky: '#d9c6f2', ground: '#b0918a', power: [2.1, .98], night: .12, fog: '#ecc2b6', env: ['.55,.38,.36', '1.15,.72,.6', '.42,.38,.75'], air: .55},
@@ -24,15 +25,32 @@ const V = new T.Vector3();
 export async function createOpening({R, canvas, still, coarse, sound}) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 1, .5, 2400), root = new T.Group(); scene.add(root); camera.layers.enable(1);
   const own = {tone: T.NeutralToneMapping, out: T.SRGBColorSpace}; let other = null, W = 1, HH = 1;
-  const pic = (url, colour) => new Promise(r => { const t = new T.TextureLoader().load(url, () => r(t), undefined, () => r(null)); t.colorSpace = T.NoColorSpace; t.generateMipmaps = false; t.minFilter = colour ? T.LinearFilter : T.NearestFilter; t.magFilter = colour ? T.LinearFilter : T.NearestFilter; });
-  const [plate, depth] = await Promise.all([pic(`first/${L.pic}.webp`, true), pic('first/port-depth.webp', false), window.PROGRAMS?.stage[0]]); // nothing is drawn before the programs of the port are built (view/programs.js)
+  const pic = url => new Promise(r => { const t = new T.TextureLoader().load(url, () => r(t), undefined, () => r(null)); t.colorSpace = T.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter; }), fine = coarse || R.capabilities.maxTextureSize < 4096 ? '-s' : ''; // -s: half the size, for phones. The depth is read softly between its points too: the edges of the port cut the ship in smooth lines instead of steps
+  const [plate, depth] = await Promise.all([pic(`first/${L.pic}${fine}.webp${NEW}`), pic(`first/port-depth${fine}.webp${NEW}`), window.PROGRAMS?.stage[0]]); // nothing is drawn before the programs of the port are built (view/programs.js)
   const uP = {pic: {value: plate}, deep: {value: depth}, win: {value: new T.Vector4()}, box: {value: new T.Vector4(Q[0], Q[2], Q[1] - Q[0], Q[3] - Q[2])}, near: {value: camera.near}, far: {value: camera.far}, uT: shared.uTime, lit: {value: 0}};
   const port = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({uniforms: uP, depthFunc: T.AlwaysDepth, vertexShader: 'varying vec2 st;uniform vec4 win;void main(){st=mix(win.xy,win.zw,position.xy*.5+.5);gl_Position=vec4(position.xy,1.,1.);}',
+    // What moves in the game moves here too: leaves and grass in the wind, the flag, the water and its glitter, the flames in the lamps, the light of the low sun
     fragmentShader: `varying vec2 st;uniform sampler2D pic,deep;uniform vec4 box;uniform float near,far,uT,lit;
+    float h9(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
+    float lamp(vec2 p,float r,float k){vec2 d=(st-p)/r;return exp(-dot(d,d))*(.72+.18*sin(uT*2.3+k)+.10*sin(uT*7.1+k*3.));}
     void main(){vec2 u=(st-box.xy)/box.zw;float d=20.+texture2D(deep,u).r*51.;
       float water=smoothstep(.205,.215,-st.y);u.x+=water*.0016*sin(st.y*420.+uT*2.1)*sin(st.x*9.+uT*.7);
-      gl_FragColor=vec4(texture2D(pic,u).rgb*(1.+lit*vec3(.9,.7,.5)),1.);
+      vec3 c=texture2D(pic,u).rgb;float leaf=smoothstep(.16,.34,c.r-c.b)*(1.-water)*step(st.y,.2);
+      float gust=.6+.4*sin(st.x*3.1-uT*.5);vec2 way=vec2(sin(uT*1.3+st.x*31.+st.y*17.)+.6*sin(uT*2.9+st.x*83.),.4*sin(uT*1.7+st.x*47.))*.00055*gust;
+      vec2 f=(st-vec2(.139,.165))/vec2(.085,.034);float flag=smoothstep(0.,.35,f.x)*smoothstep(1.,.86,f.x)*smoothstep(1.,.72,abs(f.y));way=way*leaf+vec2(0.,.0024*flag*sin(f.x*7.5-uT*3.4));
+      c=mix(c,texture2D(pic,u+way/box.zw).rgb,1.-water);
+      vec2 g=floor(vec2(st.x*150.,st.y*430.));float t9=uT*(.5+h9(g))+h9(g+7.)*6.28;c+=water*step(.93,h9(g+3.))*pow(max(0.,sin(t9)),14.)*exp(-pow((st.x-.298)/.34,2.))*vec3(1.,.74,.52)*.55*smoothstep(.5,.1,length(fract(vec2(st.x*150.,st.y*430.))-.5));
+      float glow=lamp(vec2(-.112,.04),.05,0.)+lamp(vec2(.183,.04),.05,2.)+.8*lamp(vec2(-.124,.077),.036,4.)+.8*lamp(vec2(.055,.077),.036,1.)+.6*(lamp(vec2(-.249,-.1),.032,3.)+lamp(vec2(-.206,-.078),.032,5.)+lamp(vec2(-.16,-.05),.032,6.));
+      c+=glow*vec3(1.,.55,.2)*.2;vec2 q=st-vec2(.298,.106);float a=atan(q.y,q.x),ray=.5+.5*sin(a*9.+uT*.11)*sin(a*5.-uT*.07);c+=vec3(1.,.72,.5)*exp(-dot(q,q)/.05)*(.05+.13*ray*smoothstep(.04,.12,length(q)))*(1.-water);
+      gl_FragColor=vec4(c*(1.+lit*vec3(.9,.7,.5)),1.);
       float z=d>70.?far*.999:d;gl_FragDepth=clamp(far/(far-near)*(1.-near/z),0.,.99999);}`})); port.frustumCulled = false; port.renderOrder = -1000; scene.add(port);
+
+  // The glowing sparks of the autumn garden, the game's own (levels/01/view/areas.js, snow): they fall, drift past the camera and behind the port. In the picture of the port they are left out
+  const N9 = coarse ? 520 : 1100, seed = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }, at9 = new Float32Array(N9 * 3); for (let i = 0; i < N9; i++) at9.set([seed(i, 1) * 84, seed(i, 2) * 19, -19 + seed(i, 3) * 38], i * 3);
+  const uS = {uT: shared.uTime, px: {value: 1}}, sparks = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(at9, 3)), new T.ShaderMaterial({uniforms: uS, transparent: true, depthWrite: false, toneMapped: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    vertexShader: `uniform float uT,px;varying float a,k;void main(){vec3 p=position;k=fract(p.x*7.31+p.z*3.7);p.x=mod(p.x-uT*(1.1+k*1.3)+sin(uT*.7+k*40.)*.5+42.,84.)-42.;p.y=mod(p.y-uT*(.42+k*.55),19.)-1.;p.z+=sin(uT*.6+k*30.)*.5;vec4 m=modelViewMatrix*vec4(p,1.);
+      a=smoothstep(-1.,.6,p.y)*smoothstep(18.,15.,p.y)*(.5+.5*k)*(.72+.28*sin(uT*(1.5+k*2.)+k*50.));gl_Position=projectionMatrix*m;gl_PointSize=min(64.,(.13+.2*k*k)*px/-m.z);}`,
+    fragmentShader: `varying float a,k;void main(){float d=length(gl_PointCoord-.5)*2.,core=smoothstep(.52,.2,d),halo=pow(max(0.,1.-d),2.2);vec3 c=mix(vec3(1.,.55,.2),vec3(1.,.83,.45),fract(k*17.));gl_FragColor=vec4(c*(core+halo*.5)*a,core*a*.75);}`})); sparks.frustumCulled = false; sparks.renderOrder = 50; scene.add(sparks);
 
   // the light at the port, and what shiny things mirror
   const sun = new T.DirectionalLight(L.sun, 2.3), sky = new T.HemisphereLight(L.sky, L.ground, L.power[1]), key = new T.Vector3(-.55, .42, .5).normalize(); sun.position.copy(key).multiplyScalar(60); sun.layers.enable(1); sky.layers.enable(1); scene.add(sun, sky);
@@ -67,11 +85,14 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
     inner.position.y = (-box.min.y - (box.max.y - box.min.y) * .38) * k; inner.scale.setScalar(k); castle = new T.Group(); castle.add(inner); castle.userData = {haze, hazeAmount, first, whole9}; castle.visible = false; const c = castle; castle = null; if (!other) { states(); await R.compileAsync?.(c, camera, scene); } scene.add(c); castle = c; });
   S.near.catch(e => console.warn(e)); S.far.catch(e => console.warn(e)); S.crew.catch(e => console.warn(e));
 
-  S.resize = () => { const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, r = Math.min(coarse ? Math.min(devicePixelRatio || 1, 1.75) : clamp(devicePixelRatio || 1, 1.5, 1.75), Math.sqrt((coarse ? 1.5e6 : 3.4e6) / (w * h))); R.setPixelRatio(1); if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) R.setSize(Math.round(w * r), Math.round(h * r), false); W = w; HH = h; camera.aspect = w / h; };
+  // The page draws into a picture with four samples for each point and copies that to the canvas: smooth edges on the ship and the people, as in the game. isXRRenderTarget: three.js then treats it like the screen (same colours, same programs)
+  const gl = R.getContext(); let smooth4 = null; const target = () => { const w = canvas.width, h = canvas.height; if (!smooth4) { smooth4 = new T.WebGLRenderTarget(w, h, {samples: 4, internalFormat: 'RGBA8', colorSpace: T.SRGBColorSpace, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false}); smooth4.isXRRenderTarget = true; } else if (smooth4.width !== w || smooth4.height !== h) smooth4.setSize(w, h); return smooth4; };
+  const picture9 = () => { const t = target(); R.setRenderTarget(t); R.render(scene, camera); R.setRenderTarget(null); const from = R.properties.get(t).__webglFramebuffer; R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, from); R.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(0, 0, t.width, t.height, 0, 0, t.width, t.height, gl.COLOR_BUFFER_BIT, gl.NEAREST); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); };
+  S.resize = () => { const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, r = Math.min(coarse ? Math.min(devicePixelRatio || 1, 2.25) : clamp(devicePixelRatio || 1, 1.5, 2), Math.sqrt((coarse ? 1.5e6 : 5.2e6) / (w * h))); R.setPixelRatio(1); if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) R.setSize(Math.round(w * r), Math.round(h * r), false); W = w; HH = h; camera.aspect = w / h; };
   /** the renderer is shared with the game: each of the two finds it as it left it */
   const states = () => { R.toneMapping = own.tone; R.outputColorSpace = own.out; R.autoClear = true; R.toneMappingExposure = 1; R.shadowMap.enabled = false; R.setRenderTarget(null); };
   S.enter = () => { other = null; states(); S.resize(); };
-  S.leave = () => { other = true; R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.shadowMap.enabled = true; };
+  S.leave = () => { other = true; smooth4?.dispose(); smooth4 = null; R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.shadowMap.enabled = true; };
   // k: 0 at the top of the page to 1 in the cloud before the castle. Second of the film
   const PLAN = [[0, 0], [.08, .6], [.21, 3.3], [.37, 7.6], [.57, CUT], [.765, 17.2], [1, 25.8]]; S.second = k => { let i = 1; while (i < PLAN.length - 1 && PLAN[i][0] < k) i++; const [a, t] = PLAN[i - 1], [b, u] = PLAN[i]; return t + (u - t) * clamp((k - a) / (b - a), 0, 1); };
   /** the camera wanders round the ship with the scroll, there and back, nearer and farther */
@@ -87,11 +108,11 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
   // on: {made: screens of the way made in this picture while the road ahead is still loading, turn: all of them, live: how much of it counts (road.js)}
   S.draw = (dt, k = 0, on = null) => {
     states(); const live = on?.live || 0; gone += (on?.made || 0) * 105; sway = on ? on.turn : 0; S.flash = Math.max(0, (S.flash || 0) - dt * 1.6); uP.lit.value = S.flash * S.flash; sun.intensity = L.power[0] * (1 + 2 * uP.lit.value); time += dt; shared.uTime.value = still ? 0 : time; const t = S.second(k), above = t >= CUT, f = FILM.going(Math.max(t, .001), o()); if (!above) gone = 0; if (live && above) { const s = f.ship, a = sway * 1.05; s.x += live * (4.5 * Math.sin(a * .83) + 1.2 * Math.sin(a * 2.1)); s.y += live * 2.2 * Math.sin(a * 1.37); s.roll += live * (.13 * Math.sin(a * .83 + 1.4) + .03 * Math.sin(time * .7)); s.yaw -= live * .16 * Math.sin(a * .83 + 1.5); s.pitch += live * .05 * Math.sin(a * 1.37 + 1.5); s.rudder = (s.rudder || 0) + live * .5 * Math.sin(a * .83 + 1.5); } shared.uWind.value = still ? 0 : .45; shared.uSunDir.value.copy(key); shared.uNight.value = above ? Math.min(.3, L.night) : L.night; scene.environmentIntensity = above ? .5 : .42;
-    port.visible = !above; sun.visible = sky.visible = !above; let glide = soft(.05, .52, k);
+    port.visible = sparks.visible = !above; sun.visible = sky.visible = !above; let glide = soft(.05, .52, k);
     if (above) { const c = one(t, f); if (live) around(c, f.ship, live); camera.fov = 2 * Math.atan(Math.tan((c.fov || 34) * Math.PI / 360) * Math.max(1, 1.6 / camera.aspect)) * 180 / Math.PI; camera.position.set(c.x, c.y, c.z); camera.up.set(0, 1, 0); camera.lookAt(c.lx, c.ly, c.lz); if (c.roll) camera.rotateZ(c.roll); camera.updateProjectionMatrix(); }
     else { // a window that moves over the picture of the port
       const tall = camera.aspect < 1, high = tall ? mix(.8, .66, glide) : mix(Math.min(.62, 1.36 / camera.aspect), .56, glide), wide = high * camera.aspect, cx = tall ? mix(.03, .16, glide) : mix(clamp(.36 - wide / 2, Q[0] + wide / 2, 0), .06, glide), low = tall ? mix(-.27, -.02, glide) : mix(-.255, .06, glide), n = camera.near, x0 = clamp(cx - wide / 2, Q[0], Q[1] - wide), y0 = low;
-      uP.win.value.set(x0, y0, x0 + wide, y0 + high); camera.position.copy(EYE); camera.rotation.set(0, 0, 0); camera.projectionMatrix.makePerspective(x0 * n, (x0 + wide) * n, (y0 + high) * n, y0 * n, n, camera.far); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
+      uP.win.value.set(x0, y0, x0 + wide, y0 + high); uS.px.value = canvas.height / high; camera.position.copy(EYE); camera.rotation.set(0, 0, 0); camera.projectionMatrix.makePerspective(x0 * n, (x0 + wide) * n, (y0 + high) * n, y0 * n, n, camera.far); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     camera.updateMatrixWorld(); S.f = f;
     if (ship) { const s = f.ship; hold.visible = true; hold.position.set(s.x, s.y, s.z); hold.rotation.set(s.pitch || 0, s.yaw || 0, s.roll || 0); home(ship, rest); SHIP.pose(ship.J, {t: time, power: 0, speed: 0, rudder: 0, climb: 0, door: t < 3.3 ? 1 : 0, ropes: 0, ...s, rest, still}); hold.updateMatrixWorld(true); vapour.update(time, s, camera); }
     if (castle) { const c = f.castle, m = castle.userData; castle.visible = above; castle.position.set(c.x, c.y, c.z); castle.rotation.y = c.yaw || 0; m.hazeAmount.value = c.haze ?? .1; m.first.value = .7 * (c.first || 0); m.whole9.value = above ? Math.min(1, m.whole9.value + dt / 2.2) : m.whole9.value > 0 ? 1 : 0; if (quay) { quay.root.visible = above && m.whole9.value > .85; quay.root.position.set(c.x, c.y, c.z); quay.root.rotation.y = c.yaw || 0; home(quay, quayRest); FILM.quay(quay.J, {...f, now: time, rest: quayRest, still}); } }
@@ -100,9 +121,9 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
     if (linnea) { beat = sound.on ? sound.song.beat() : beat + dt * .9; const p = linnea; p.a.root.visible = !above; if (!above) { p.a.root.position.set(S.seat[0], S.seat[1], S.seat[2]); p.a.update(dt, {time, pose: g => { for (const j of g.joints) { const J = g.J[j.name]; J.position.fromArray(j.at); J.rotation.set(0, 0, 0); J.scale.setScalar(1); } strum(g.J, sound.on ? beat : beat * .5, HAND); if (g.J.flame) g.J.flame.scale.setScalar(1 + Math.sin(time * 9) * .06); g.root.rotation.y = .25; const hop = Math.max(0, S.hop || 0); g.root.position.y = S.seat[1] + Math.sin(hop * Math.PI) * .5; }}); S.hop = Math.max(0, (S.hop || 0) - dt * 3); } }
     air.update(time, dt, f, camera, L.air, 0); if (above) { const u = air.uniforms; u.eye.value.z -= gone; u.boat.value.z -= gone; u.clock.value += gone * .012; } if (!above) { air.group.visible = t > 4.2; rise.value = clamp((t - 4.2) / 6.6, 0, 1); lower.visible = true; towers.sort(camera); } air.uniforms.mist.value = t < CUT ? mix(.16, 1, clamp((t - 9.1) / 3.1, 0, 1)) : mix(1, .16, clamp((t - 12.7) / 2.3, 0, 1)); mist.visible = t > 9.1 && t < 15; if (above) { clear = air.uniforms.clouds.value ? Math.min(1, clear + dt / 1.6) : 0; if (clear < 1) { mist.visible = true; air.uniforms.mist.value = Math.max(air.uniforms.mist.value, .84 * (1 - soft(0, 1, clear))); } } else if (air.uniforms.clouds.value) clear = 1; // the painted clouds are not here yet: the ship flies in the mist
     for (const q of people) if (q.a.root.visible) q.a.lit(camera, R, V.copy(q.a.root.position).setY(q.a.root.position.y + q.high), now);
-    R.render(scene, camera);
+    picture9();
   };
-  Object.defineProperty(S, 'seat', {get: () => camera.aspect < 1 ? [-2.7, 0, 2.5] : [-6.2, 0, 3.2]});
+  Object.defineProperty(S, 'seat', {get: () => camera.aspect < 1 ? [1.6, 6, 2.4] : [-6.2, 0, 3.2]});
   /** where the guitar player stands on the screen, in points of the page */
   S.player = () => { if (!linnea?.a.root.visible) return null; V.set(S.seat[0], S.seat[1] + 2.1, S.seat[2]).project(camera); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * HH]; };
   S.bright = {day: 1, dawn: .6, dusk: 0, night: 0}[HOUR]; // the drawn cloud at the end of the flight (page.js)

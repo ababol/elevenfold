@@ -64,6 +64,39 @@ function replay(t) {
   return (end() === last) + (bad ? ` (${bad} of ${n} differ in some way)` : '');
 }
 globalThis.record = record;
+/* ---------- the night again (tools/night.js): from second FROM of a tape on, with a pack one can see ---------- */
+const FROM = 60, LONG = 12.87; // LONG: the night, in seconds, as before
+// [seconds from nightfall, kind, hits it takes]
+const PACK = [[-8.6, 'yearling', 3], [-8.15, 'yearling', 3], [-7.7, 'redmane', 8], [-7.25, 'yearling', 3], [-6.8, 'yearling', 3], [-6.35, 'yearling', 3], [-5.9, 'yearling', 3], [-5.45, 'redmane', 8], [-5, 'yearling', 3], [-4.55, 'yearling', 3], [-4.1, 'yearling', 3], [-3.65, 'yearling', 3], [-3.2, 'redmane', 8], [-2.75, 'yearling', 3], [-2.23, 'yearling', 3], [-1.71, 'yearling', 3], [-1.19, 'yearling', 3], [-0.67, 'redmane', 8], [-0.15, 'yearling', 3], [0.37, 'yearling', 3], [0.89, 'yearling', 3], [1.41, 'yearling', 3], [1.93, 'redmane', 8], [2.45, 'yearling', 3], [2.97, 'yearling', 3], [3.49, 'yearling', 3], [4.01, 'yearling', 3], [4.53, 'redmane', 8], [5.05, 'yearling', 3], [5.57, 'yearling', 3], [6.09, 'yearling', 3], [6.61, 'yearling', 3], [7.13, 'redmane', 8], [7.65, 'yearling', 3], [8.17, 'yearling', 3], [8.69, 'yearling', 3], [9.21, 'yearling', 3], [9.73, 'redmane', 8], [10.25, 'yearling', 3], [10.77, 'yearling', 3], [11.29, 'yearling', 3]];
+function* fights(over, at) { // she stands behind the wall and shoots what comes nearest, over it
+  let shotAt = -9; while (!over()) {
+    const f = mobs.filter(m => m.mode !== 'flee' && m.x > p.x + 30 && m.x - p.x < 330).sort((a, b) => a.x - b.x)[0], x = at(), hold = [];
+    if (Math.abs(x - p.x) > 10) hold.push(x > p.x ? 'KeyD' : 'KeyA'); else if (f && now - shotAt > 1.15 && p.arrows) { shotAt = now; yield {hold: ['ArrowUp']}; yield {hold: ['ArrowUp', 'ArrowRight']}; yield* wait(.05, ['ArrowUp', 'ArrowRight']); }
+    yield {hold};
+  }
+}
+globalThis.nightAgain = (old, seed) => {
+  const s0 = S(FROM), N = old.marks.find(m => m[1] === 'night')[0], D = N + S(LONG), keys = old.keys.filter(k => k[0] < s0), at = old.at.filter(k => k[0] < s0); held.clear(); TAPE.unpack(JSON.parse(JSON.stringify(at.at(-1)[1]))); let k = old.keys.findIndex(q => q[0] >= at.at(-1)[0]); let was = [];
+  marks = old.marks.filter(m => m[0] < s0).map(m => [...m]); for (step9 = at.at(-1)[0]; step9 < s0; step9++) { while (k < old.keys.length && old.keys[k][0] === step9) TAPE.act(old.keys[k++][1]); TAPE.tick(); } was = [...held];
+  const pack = PACK.map(([t, a, h]) => [N + S(t), `*foe:${a}:${h}`]); let seen = 0, most = 0, low = 99, worst = 99;
+  const snap = () => { const w = JSON.parse(JSON.stringify(TAPE.pack())); at.push([step9, w]); TAPE.unpack(w); held.clear(); for (const h of was) held.add(h); }; snap();
+  const play = (function* () {
+    yield* stroll(front(1) - 60, 34); yield* until(() => clock.part === 'night', 40); mark9('night'); yield* fights(() => clock.part === 'day', () => front(1) - 40); mark9('dawn');
+    yield* wait(1.2); yield* buy(/^The Eye/); yield* until(() => !rifts[0].open, 9); mark9('closed'); yield* wait(2.1);
+    const run = {hold: ['KeyD']}; while (p.x < 3950) yield run; mark9('road'); yield {hold: ['KeyD'], act: '*wake'}; while (p.x < 4527) yield run; mark9('there');
+    yield* until(() => awake(), 14); mark9('wakes'); yield* until(() => boss.woke >= 2.1, 6); mark9('up'); yield* wait(4);
+  })();
+  for (let r; !(r = play.next()).done && step9 < S(130) && state !== 'dead';) {
+    const {hold = none, press: tap = none, act} = r.value, ev = []; if (step9 > s0 && step9 % KEY === 0) snap();
+    for (const h of was) if (!hold.includes(h)) ev.push('-' + h); for (const h of hold) if (!was.includes(h)) ev.push((/Key[AD]/.test(h) ? '=' : '+') + h); for (const t of tap) if (!ev.includes('+' + t)) ev.push('!' + t); if (act) ev.push(act);
+    if (step9 === s0 && seed > 1) ev.push('*dice:' + (seed - 1)); if (step9 === N - S(9)) ev.push('*close'); if (step9 === N) ev.push('*alone'); for (const [s, a] of pack) if (s === step9) ev.push(a); if (step9 === D) ev.push('*dawn'); if (step9 > N - S(9) && step9 < D && p.arrows < 2) ev.push('*arrows');
+    was = hold.slice(); for (const e of ev) { keys.push([step9, e]); TAPE.act(e); } TAPE.tick(); step9++;
+    if (step9 > N - S(6) && step9 < D - S(2)) { const n = mobs.filter(m => m.x > 2400 && m.x < 2690).length; seen += n; most = Math.max(most, n); low = Math.min(low, n); }
+    if (globalThis.TALK && step9 % 60 === 0 && step9 > N - S(9) && step9 < D + S(14)) console.log((step9 / 120).toFixed(1), clock.part, 'hp', p.hp, 'arrows', p.arrows, 'x', Math.round(p.x), 'wall', town.walls.map(w => Math.round(w.hp)) + '', mobs.filter(m => m.x < 2800).map(m => m.kind[0] + Math.round(m.x) + m.mode + m.hp).join(' '), '|', units.filter(u => u.kind === 'knight').map(u => Math.round(u.x) + '/' + u.hp).join(' '));
+  }
+  const res = {steps: step9, keys, at, marks, seed}, men = units.length; res.good = state !== 'dead' && p.hp >= 3 && !rifts[0].open && boss.woke > 2 && town.walls.every(w => w.hp > 0); const T = n => marks.find(m => m[1] === n)?.[0] / 120;
+  res.score = seen / (D - N + S(4)) + low; res.note = `monsters in the picture on average ${(seen / (D - N + S(4))).toFixed(1)}, least ${low}, most ${most}; hearts ${p.hp}, walls ${town.walls.map(w => Math.round(w.hp))}, soldiers ${men}, coins ${run.coins}; night ${T('night')} dawn ${T('dawn')} closed ${T('closed')} wakes ${T('wakes')} ${state}`; res.exact = replay(res); return res;
+};
 /* ---------- the chapters ---------- */
 const people9 = n => { while (folk.filter(f => f.job === 'free').length < n) folk.push(newFolk('free', 20 + folk.length * 22, folk.length % 8)); };
 const jump9 = id => { const j = JUMPS.find(o => o.id === id); if (!j) throw id; devJump(id); };
