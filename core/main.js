@@ -112,7 +112,7 @@ function stays(from, song) {
   song.then(b => { if (solo !== me) return; const s = me.source = audio.createBufferSource(), t = audio.currentTime; s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(t, (STAY.bar * 8 / 3 + Math.max(0, t - from)) % s.loopEnd); }).catch(e => { console.warn('The band can not be heard', e); });
 }
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
-const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
+const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); hold(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
   startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,
@@ -168,18 +168,34 @@ function followPhone(m, span) {
   pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
+// Play was pressed before the programs of what is seen first are there: the loading screen comes back until they are. PATIENCE: s at most
+// The opening shot is gone through behind it, a moment every 0.4 s, so that nothing is missing in it later (intro.quiet: without its voice).
+const PATIENCE = 40; let curtain = null, cover = null;
+const ranked = (rank, ...a) => { helpers.rank = rank; try { draw3(...a); } finally { helpers.rank = 0; } }; // only what this picture itself needs is urgent, not what is prepared in the background meanwhile
+function hold() {
+  if (!helpers || coop.on) return; const n = GPU.count.skipped; ranked(2, 0, false); const film = intro.on && window.prepared === false; if (GPU.count.skipped === n && !film) return;
+  curtain = {since: performance.now(), most: 1, calm: 0, film}; if (film) { intro.quiet = true; curtain.at = 0; intro.bring().then(() => { if (curtain) curtain.at = 0.01; }, () => { if (curtain) curtain.film = false; }); } document.body.append(cover); byId('bar').style.width = '0%';
+}
+function behind() { // one picture behind the loading screen; true while it stays
+  const c = curtain, n = GPU.count.skipped, over = performance.now() - c.since > PATIENCE * 1000 || coop.on || menu.mode === 'title' || state !== 'play'; let done = false;
+  if (c.film && !over) { if (c.at) { if (c.at < intro.TIME) { intro.time = c.at; c.at += 0.4; } ranked(2, 0, false); if (GPU.count.skipped > n) c.missing = true; if (c.at >= intro.TIME && !helpers.left(2)) { if (!c.missing) done = true; c.missing = false; c.at = 0.01; } } }
+  else { ranked(2, 0, false); c.calm = GPU.count.skipped === n ? c.calm + 1 : 0; done = c.calm > 2; }
+  const left = helpers.left(2), bar = byId('bar'); c.most = Math.max(c.most, left); if (c.at !== 0) bar.style.width = `${Math.max(parseFloat(bar.style.width) || 0, 95 * (1 - left / c.most))}%`; if (!done && !over) return true;
+  curtain = null; intro.quiet = false; if (c.film && intro.on) intro.start(); cover.remove(); views.snap = views.fresh = true; return false;
+}
 function frame(t) {
   requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (window.cap && t - last < 1000 / window.cap - 6) return; const begun = performance.now(); window.painted++;
-  const dt = (t - last) / 1000; last = t; owed = Math.min(owed + dt, 0.1);
+  const dt = (t - last) / 1000; last = t; if (curtain && behind()) return; owed = Math.min(owed + dt, 0.1);
   if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
   if (!coop.on || coop.host) save.tick(dt); hear(dt); hearBand();
   if (!intro.on) follow(dt); // before the drawing: a finer or simpler picture changes the canvas, and a canvas that changes its size is empty until it is drawn
-  draw3(dt, menu.mode === 'title'); drawHud(menu.mode !== 'title' && !intro.on); if (menu.mode !== 'title') { drawElf(elf()); intro.draw(pen); } byId('hud').style.opacity = 1 - (views.white || 0);
+  if (helpers?.open.size) ranked(1, dt, menu.mode === 'title'); else draw3(dt, menu.mode === 'title'); drawHud(menu.mode !== 'title' && !intro.on); if (menu.mode !== 'title') { drawElf(elf()); intro.draw(pen); } byId('hud').style.opacity = 1 - (views.white || 0);
   if (++ticks % 15 === 0) mixMusic();
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
 reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
-const programs = from => window.GPU?.settled(v => window.onLoading?.(from + (1 - from) * v)); // WebGPU: the programs of these pictures are made by helpers meanwhile (Forge in gpu/gpu.js); only the first start on a computer takes long
-await titleReady(); await prepareTitle(); draw3(0.016, true); await programs(0.7); draw3(0.016, true); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (!coop.arrive()) menu.open('title'); byId('wait').remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
+// WebGPU: helpers make the drawing programs, and what has none yet is not drawn (Forge in gpu/gpu.js). That takes long only at the first start on a computer. The title picture's come first; the loading screen goes when it is really there.
+const helpers = window.GPU?.forge, title = async () => { if (!helpers) return; for (let i = 0; i < 5; i++) { const n = GPU.count.skipped; ranked(1, 0.016, true); if (GPU.count.skipped === n) break; await helpers.settled(v => window.onLoading?.(0.7 + 0.3 * v), 1); } GPU.flush(); await Promise.race([GPU.device.queue.onSubmittedWorkDone(), new Promise(ok => setTimeout(ok, 3000))]); };
+await titleReady(); await prepareTitle(); draw3(0.016, true); await title(); await Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (!coop.arrive()) menu.open('title'); cover = byId('wait'); cover.remove(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });
 if (/[?&]speed\b/.test(location.search)) rest.catch(() => {}).then(() => import('./speedtest.js')).then(m => m.speedtest()); // the speed test for a phone

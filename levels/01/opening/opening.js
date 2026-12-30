@@ -247,14 +247,14 @@ export function createOpening({camera, W, sky, focus, still, scene, renderer, he
     bring() { return coming ||= fetchAll().catch(e => { coming = null; throw e; }); },
     start() { on = true; t = wait = held = veil = 0; leaving = said = false; castle = view = null; it.bring().catch(e => { console.warn('No opening', e); wait = WAIT + 1; }); day = {part: clock.part, t: clock.t, time: stats.time, light: clock.light}; it.calm = performance.now(); document.documentElement.dataset.film = '1'; },
     stop() { if (!on) return; on = false; it.voice?.stop(); away(); it.calm = performance.now(); if (window.views) window.views.fresh = true; delete document.documentElement.dataset.film; },
-    skip() { if (on && !leaving && t + wait > 0.4) { leaving = true; it.voice?.stop(); } },
+    skip() { if (on && !it.quiet && !leaving && t + wait > 0.4) { leaving = true; it.voice?.stop(); } },
     // The game's camera has just been set for Sella. For the land, light and lines it now stands beside the place we fly over.
     move(dt, white) {
       if (!on) { if (!leaving) veil = Math.max(0, veil - dt / IN); return; } if (state !== 'play') return it.stop();
       dt = Math.min(dt, 0.1); clock.part = day.part; clock.t = day.t; stats.time = day.time; it.calm = performance.now(); now = t;
       if (leaving) { veil = Math.min(1, veil + dt / OUT); if (veil === 1) { leaving = false; return it.stop(); } } else if (veil) veil = Math.max(0, veil - dt / IN);
       const holds = !t && (!ready || it.busy && (held += dt) < LONGER); if (holds) { wait += dt; if (!ready && wait > WAIT) leaving = true; } // the band isn't here yet; if it doesn't come, the game begins without the shot
-      else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said) { said = true; it.voice?.play(t); } }
+      else if (white < 0.75 && !leaving) { if (!t && wait) veil = 1; t += dt; if (!said && !it.quiet) { said = true; it.voice?.play(t); } }
       if (t >= TIME) return it.stop(); if (!ready || holds) return;
       const c = W.castle, first = !castle, end = ending = {from: camera.position.clone(), at: focus.clone(), fov: camera.fov, her: focus.clone()}; castle ||= {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value};
       const own = {at: c.position.clone(), turn: c.rotation.y, haze: c.userData.hazeAmount.value}, v = camera3(t, end, castle.at, X(boss.x)), lens = Math.min(Math.max(1, 1.6 / camera.aspect), 1.7), wide = f => 2 * Math.atan(Math.tan(f * Math.PI / 360) * lens) * 180 / Math.PI, k = smooth(ROAD, HOME3, t);

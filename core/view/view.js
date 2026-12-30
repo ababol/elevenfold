@@ -42,7 +42,7 @@ import * as OWN from './level.js'; // what only this level has: its boss, its we
 const canvas = document.getElementById('c'), engine = window.ENGINE || new URLSearchParams(location.search).get('engine') || (() => { try { return localStorage.getItem('elevenfold-engine'); } catch {} })() || (PHONE ? 'webgl' : null) /* not tried on a phone yet */, gpu = engine === 'webgl' ? null : await openGpu(canvas).catch(e => { console.error(e); return null; }); window.GPU = gpu?.gpu || null;
 const renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) || gpu /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
-const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); if (window.GPU) GPU.road = () => { const t = renderer.getRenderTarget(); return t === screen.main || !!t && (t.again /* the water's own (water/canal-water.js) */ || t === W.water?.getRenderTarget?.()); }; /* only in these pictures, which are always drawn again, may something wait for its program */ scene.fog = new T.Fog('#cfeaf2', 40, 330);
+let wetPicture = null; const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); if (window.GPU) GPU.road = () => { const t = renderer.getRenderTarget(); return t === screen.main || !!t && (t.again /* the water's own (water/canal-water.js), a travel portal's, the outline of what is chosen */ || t.texture.name.endsWith('.shadowMap') || t === wetPicture?.()); }; /* only in these pictures, which are always drawn again, may something wait for its program */ scene.fog = new T.Fog('#cfeaf2', 40, 330);
 const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
 const sky3 = (OWN.makeSky || makeSky)(renderer, shared), glowMat = (color, o = {}) => new T.MeshBasicMaterial({color, transparent: true, depthWrite: false, ...LIGHTEN, fog: false, ...o});
 const hallWork = HALL && import('./hall.js'); // the music hall has its own files: the ground floor has none and never asks for them
@@ -103,7 +103,7 @@ export async function prepare3() {
   await all.run(breath, v => tell(0.95 + 0.05 * v)); views.snap = views.fresh = screen.fresh = true;
 }
 // The opening shot needs things of its own. Computers have fetched them already; phones do it once a new game is likely.
-export const bringOpening = async () => { if (!intro.wanted()) return; const helpers = !PHONE && window.GPU?.forge && !window.KEEP; intro.busy = PHONE || !!helpers; try { await intro.bring(); if (PHONE) await all3?.run(calmly(), undefined, true); while (helpers && window.prepared === false) await new Promise(ok => setTimeout(ok, 100)); /* what is not made yet would be missing in the shot */ } catch (e) { console.warn('No opening', e); } finally { intro.busy = false; } };
+export const bringOpening = async () => { if (!intro.wanted()) return; intro.busy = PHONE; try { await intro.bring(); if (PHONE) await all3?.run(calmly(), undefined, true); } catch (e) { console.warn('No opening', e); } finally { intro.busy = false; } };
 let elf3 = null; export const elf = () => elf3; // the floating elf (elf/elf.js), loaded after everything else
 export const rest = (async () => {
   const people = async () => { for (const j of JOBS) await loadPeople(FACES.map(f => `${j}-${f}`)); await loadPeople(FACES.map(riderFile)); if (OWN.MATE) await loadPeople(['mate']); for (const f of FACES) await loadPeople([`small-${f}`, `teen-${f}`]); for (let i = 0; i < 2; i++) { const b = await ball('people/ball.glb'); b.root.visible = false; scene.add(b.root); balls.push(b); } window.KIDS = true; pastimes = await createPastimes(T, scene, LAND.water, LAND.cast); shop = await createMerchant(T, scene, halo); }, things = async () => { if (HALL) await (await hallWork).loadHall(); for (let i = 0; i < REST.length; i += 6) { const names = REST.slice(i, i + 6); await load(names); for (const n of names) if (OWN.DRAWN?.includes(n) || FOE_FILES.includes(n)) prepare(M[n]); }
@@ -116,7 +116,7 @@ export const rest = (async () => {
   await Promise.all([people(), things()]); await areas();
 })();
 const PATIENCE = window.KEEP ? 300 : 25, elfReady = rest.catch(() => {}).then(() => createElf({T, scene, figure, flat, prepare, M, load})).then(e => { elf3 = e; }).catch(e => console.warn('No elf', e));
-const W = makeWorld(scene, sky3); if (FINE) dressLand(W);
+const W = makeWorld(scene, sky3); wetPicture = () => W.water?.getRenderTarget?.(); if (FINE) dressLand(W);
 if (shared.uCanal) {
   // On the sky only, negative alpha marks the disc. Positive alpha can
   // also come from translucent objects crossing the sky.
@@ -549,13 +549,13 @@ const LOOKS = {w: PHONE ? 256 : 512, h: PHONE ? 316 : 632, high: 7.2, every: PHO
 function lookThrough(dt) {
   lookAge += dt; const at = [WAY.home, way.x].find(x => seen(x, 24)); if (at === undefined || way.moved < 0.05) return; const to = at === WAY.home ? way.x : WAY.home, key = at === WAY.home ? 'home' : 'out', l = looks[key] ||= {target: null, to: 0, age: 0, light: 0}, close = Math.abs(p.x - at) < 200;
   if (l.to === to && now >= l.age && now - l.age < (close ? LOOKS.every : 20) && Math.abs(l.light - clock.light) < 0.5) return;
-  l.target ||= new T.WebGLRenderTarget(LOOKS.w, LOOKS.h, {type: T.HalfFloatType, samples: PHONE || quality.level > 1 ? 0 : 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}); l.to = to; l.age = now; l.light = clock.light;
+  l.target ||= new T.WebGLRenderTarget(LOOKS.w, LOOKS.h, {type: T.HalfFloatType, samples: PHONE || quality.level > 1 ? 0 : 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}); l.target.again = true; const missing = window.GPU?.count.skipped; l.to = to; l.age = now; l.light = clock.light;
   W.sees = null; gold.light.visible = false; const fx = focus.x, fy = focus.y, was = span, x = X(to === WAY.home ? 20 : front(1) - 30), dist = 24; span = 16; focus.set(x, 3.2, 0); other.position.set(x, 4.2, dist); other.fov = 2 * Math.atan(LOOKS.high / 2 / (dist + 1)) * 180 / Math.PI; other.lookAt(x, 3.2, 0); other.updateProjectionMatrix(); other.updateMatrixWorld();
   W.update(x, q => q / S < STONE_TO + 40 && inside(q / S, 30), 1, 1, 0); W.stand(x, 24); W.lay(x, 30); W.graze(x, 14, 20); shared.uCam.value = x; areas3?.update(x, 400, 1, 1 - clamp01(clock.light * 0.6));
   dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0);
   const gateFine = light(hourOf(0), 0, fx, !!shared.uCanal);
   ways3.hide();
-  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); if (window.GPU && GPU.count.skipped !== missing) l.age = now - 19.5; /* something in it has no program yet: taken again soon */ r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
   // A portal render borrowed the lamps and pool positions at its destination.
   // Restore them this frame even on a phone between scheduled light updates.
   shared.uFine.value = gateFine;

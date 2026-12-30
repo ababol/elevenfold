@@ -107,7 +107,7 @@ export function silk(T,root,mark){
     o.material=o.userData.mask==='eye'?eye:isBill?bill:body
   })
   const cam=new T.OrthographicCamera(-12,12,7,-7,.1,80)
-  const rt=new T.WebGLRenderTarget(1536,896,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  const rt=new T.WebGLRenderTarget(1536,896,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}); rt.again=true /* drawn anew in every picture: GPU.road in core/view/view.js */
   const U={img:{value:rt.texture},lamp:{value:new T.Vector2()},soft:{value:0},
     axes:{value:Array.from({length:12},()=>new T.Vector2())},
     cuts:{value:Array.from({length:12},()=>new T.Vector4())},count:{value:0},lit:{value:1}}
