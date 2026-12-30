@@ -260,7 +260,7 @@ const siegeNight = () => clock.part === 'night' && (!!nextRift() || clock.queue.
 // The army needs no orders (Arnaud, 2026-12-23): archers in a tower stay there. Everyone else comes with you when you leave the base by day, and goes back to the front wall when you are in it, or on a night of attack.
 function stepArmy() {
   const duel = awake(), out = !duel && !siegeNight() && p.x > edge(1) + (town.out ? -20 : 30), held = atPortal(); if (out === !!town.out && held === !!town.held && duel === !!town.duel) return;
-  town.out = out; town.held = held; town.duel = duel; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !stays(u) && !u.duty && !u.crew && u.march === undefined; } posts();
+  town.out = out; town.held = held; if (duel && !town.duel) for (const m of mobs) if (!m.elite) m.mode = 'flee'; /* whoever roams there runs from the boss: without the army they came at you at once, together with it */ town.duel = duel; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !stays(u) && !u.duty && !u.crew && u.march === undefined; } posts();
 }
 /* By day (Arnaud, 2026-12-23: "in day my knight and archer should hunt for animals and defend the lumberjack"):
    whoever works outside the walls gets a knight and an archer, who go ahead and clear the way. The others at home, and all but one archer of each tower, hunt.
@@ -684,7 +684,7 @@ function stepMob(m, dt) {
     }
   } else if (m.mode === 'flee') {
     m.face = side; m.vx = side * speed * 1.9; m.run += dt * 6;
-    if (m.x < WORLD.min + 20 || m.x > ARENA || gate || (rifts.some(r => r.open && Math.abs(r.x - m.x) < 14))) { m.dead = true; mobs = mobs.filter(o => o !== m); return; }
+    if (m.x < WORLD.min + 20 || m.x > (awake() ? WORLD.max - 20 : ARENA) || gate || (rifts.some(r => r.open && Math.abs(r.x - m.x) < 14))) { m.dead = true; mobs = mobs.filter(o => o !== m); return; }
   } else if (m.mode === 'stun') m.vx = toward(m.vx, 0, 400 * dt);
   else if (m.mode === 'warn' || m.mode === 'aim') {
     m.vx = toward(m.vx, 0, 900 * dt); if (T.flies) m.vy = toward(m.vy, 0, 400 * dt);
