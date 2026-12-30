@@ -315,14 +315,14 @@ export function translate(vertex, fragment) {
     const spread = points ? `let c=vec2f(f32((0x32u>>vid)&1u),f32((0x2cu>>vid)&1u));o.pc=vec2f(c.x,1.0-c.y);p=vec4f(p.xy+(c*2.0-1.0)*gl_PointSize/u1.elf_size_*p.w,p.zw);` : '';
     return `${head(vw, 'vs', flip)}struct O{@builtin(position) pos:vec4f,${points ? '@location(15) pc:vec2f,' : ''}${links.map(field)}}\n${v.text}\n@vertex fn main(${ins})->O{${set.join('')}${v.begin}f_main();var o:O;var p=gl_Position;${spread}o.pos=vec4f(p.x,p.y*FLIP,(p.z+p.w)*0.5,p.w);${links.filter(l => l.from).map(l => `o.v${l.loc}=g_${l.name}${l.at};`).join('')}return o;}`;
   };
-  const out = F.vars.find(s => s.is === 'out'), fs = flip => {
+  const colours = F.vars.filter(s => s.is === 'out').slice(0, 2), [out, second] = colours, fs = flip => {
     const ins = links.map(field), set = links.map(l => `g_${l.name}${l.at}=v${l.loc};`); if (points) ins.push('@location(15) pc:vec2f'); if (fgiven('gl_PointCoord')) set.push('gl_PointCoord=pc;');
     if (height) { ins.push('@builtin(position) fc:vec4f'); set.push('gl_FragCoord=vec4f(fc.x,select(fc.y,u1.elf_height_-fc.y,FLIP>0.0),fc.zw);'); } if (fgiven('gl_FrontFacing')) { ins.push('@builtin(front_facing) ff:bool'); set.push('gl_FrontFacing=ff;'); }
-    const depth = fgiven('gl_FragDepth'); return `${head(fw, 'fs', flip)}${f.text}\n${depth ? 'struct R{@location(0) c:vec4f,@builtin(frag_depth) d:f32}\n' : ''}@fragment fn main(${ins})->${depth ? 'R' : '@location(0) vec4f'}{${set.join('')}${f.begin}f_main();return ${depth ? `R(${out ? 'g_' + out.name : 'vec4f()'},gl_FragDepth)` : out ? 'g_' + out.name : 'vec4f()'};}`;
+    const depth = fgiven('gl_FragDepth'); if (second && !depth) return `${head(fw, 'fs', flip)}${f.text}\nstruct R{@location(0) c:vec4f,@location(1) e:vec4f}\n@fragment fn main(${ins})->R{${set.join('')}${f.begin}f_main();return R(g_${out.name},g_${second.name});}`; return `${head(fw, 'fs', flip)}${f.text}\n${depth ? 'struct R{@location(0) c:vec4f,@builtin(frag_depth) d:f32}\n' : ''}@fragment fn main(${ins})->${depth ? 'R' : '@location(0) vec4f'}{${set.join('')}${f.begin}f_main();return ${depth ? `R(${out ? 'g_' + out.name : 'vec4f()'},gl_FragDepth)` : out ? 'g_' + out.name : 'vec4f()'};}`;
   };
   // the uniforms as WebGL lists them, one entry for each member
   const uniforms = [], entry = (name, t, u, at) => { const i = look(t); if (i.k === 'struct') for (const m of layout.structs.get(t)) entry(`${name}.${m.name}`, m.t, u, at + layout.structs.get(t).at[m.name]); else if (i.k === 'array' && look(i.of).k === 'struct') { const step = layout.measure(t)[2]; for (let k = 0; k < i.n; k++) entry(`${name}[${k}]`, i.of, u, at + k * step); } else uniforms.push({name, t: i.k === 'array' ? i.of : t, size: i.k === 'array' ? i.n : 1, list: i.k === 'array', block: u.block, at, step: i.k === 'array' ? layout.measure(t)[2] : 0}); };
   for (const b of layout.blocks) for (const u of b.list) entry(u.name, u.t, u, u.at); for (const u of layout.at.values()) if (u.list) uniforms.push({name: u.name, t: look(u.t).k === 'array' ? look(u.t).of : u.t, size: u.n, list: look(u.t).k === 'array', pictures: u.list.map(s => s.index)});
-  return {vs, fs, attributes, uniforms, samplers: layout.samplers, blocks: layout.blocks.map(b => Math.ceil(b.size / 16) * 16), height, points};
+  return {vs, fs, attributes, uniforms, samplers: layout.samplers, blocks: layout.blocks.map(b => Math.ceil(b.size / 16) * 16), height, points, outs: Math.max(1, colours.length)};
 }
 export const kind = look;
