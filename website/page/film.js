@@ -1,7 +1,8 @@
 // The film of the level: what the camera, the sky and the giant do at each second of the tape. The picture (view/) reads it from window.FILM; w says how much of its camera counts, s how much of its sky: 1 in the film, 0 while somebody plays (the fight at the end keeps the sky).
 import {smooth, lerp, clamp01} from './view/kit.js';
+import {low} from './low.js';
 const track = (list, t) => { for (let i = 1; i < list.length; i++) if (t <= list[i][0]) { const [a, x] = list[i - 1], [b, y] = list[i]; return lerp(x, y, clamp01((t - a) / (b - a))); } return list.at(-1)[1]; };
-const aspect = () => innerWidth / innerHeight, narrow = () => 1 - smooth(.47, .86, aspect());
+const aspect = () => low.aspect, narrow = () => 1 - smooth(.47, .86, aspect());
 export const film = window.FILM = {w: 1, s: 1, t: 0, pos: 0, near: 0, dawn: 0, openSky: 0, gust: 0, lookUp: 0, advance: 0, feast: 0, apron: 0, sun: null, moon: 0, light: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches, get calm() { return this.still; }};
 let at = null, sky = [], home = 0, gateX = 0;
 /** marks: the seconds of the tape by name */
@@ -47,7 +48,7 @@ film.shots = (game, t) => {
     s = mix(s, tall ? shot(home - 6.3, 4.9, 17.5, 34, -1.2) : shot(home - 5.6, 3.3, 12.2, 34, -.6), smooth(tall ? B + .7 : B + .2, B + 3.1, t));
     // very near his closed eye. The knocks lift his head: the picture goes most of the way with it
     const brow = wakeAt(), ex = brow.x * .05 + .4, ey = 2.85 + .85 * ((312 - brow.y) * .05 - .6 - 2.85) + (t > W ? .9 * Math.max(0, Math.min(3, (film.eyeHigh || 0) - 3.05)) * smooth(W, W + .2, t) : 0); s = mix(s, tall ? shot(ex + .42, ey - .1, 5.9, 34, -.35, -.45) : shot(ex + .1, ey - .1, 2.9, 34, -.2, -.45), smooth(B + 2.5, B + 4.7, t));
-    const high = tall ? Math.max(19.45, 8.5 / r) : 13.05; s = mix(s, tall ? shot(home - 5.35 + 1.85 * narrow(), .397 * high - .9, high, 47, -5.64) : shot(home - 3.7 - .152 * high * r, .354 * high, high, 47, -3.86), smooth(W + .32, W + 1.6, t));
+    const high = tall ? Math.max(19.45, 8.5 / r) : 13.05 * low.zoom; s = mix(s, tall ? shot(home - 5.35 + 1.85 * narrow(), .397 * high - .9, high, 47, -5.64) : shot(home - 3.7 - .152 * high * r, .354 * high, high, 47, -3.86), smooth(W + .32, W + 1.6, t));
   }
   const o = film.stroll; if (o && o.w > 0) s = {...s, cx: s.cx + o.x * o.w, cy: s.cy + o.y * o.w * s.high, high: s.high * (1 + o.near * o.w), round: s.round + o.round * o.w}; // the road is still being laid: the picture strolls through what is there, with the scroll (page.js)
   return s;
