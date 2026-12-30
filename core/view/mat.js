@@ -48,7 +48,7 @@ float doorway(vec3 wp){
 export const probes = {park:{}, sunset:{}, night:{}, sky:{}};
 export const shared = {uBlood:{value:0}, uFine:{value:0}, uFinish:{value:null}, uEmber:{value:0},
   uPale:{value:0}, uCool:{value:0}, uPools:{value:new T.Vector4(1e4,1e4,1e4,1e4)},
-  uLocal:{value:new T.Vector2()}, uHush:{value:0}, // uHush: evening and night, when only lamps may glow (ink.js)
+  uLocal:{value:new T.Vector2()}, uHush:{value:0}, uCalm:{value:style.catapultDay ?? 0}, // uHush: evening and night, when only lamps may glow. uCalm: how bright the catapult's white paint is by day, 0 = as it comes (ink.js)
   uNight: {value: 0}, uTime: {value: 0}, uWind: {value: 1}, uPlayer: {value: new T.Vector3()}, uDetail: {value: null}, uMoss: {value: C('#5d7a2c')}, uSunDir: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: C('#fff')}, uCam: {value: 0}, uTownL: {value: -28}, uTownR: {value: 28}, uStage: {value: 0}, uFrom: {value: 0}, uSpread: {value: 1e4}, uRim: {value: C('#bfe6ff')}, uGlobe: {value: new T.Vector4(0, 1, 0, 0)}, uFall: {value: 0}, uStorm: {value: 0}};
 // kind: [layer of tex/detail.png, tiles per metre, metal, roughness, relief, moss, glow by day, glow at night]
 export const KINDS = [
