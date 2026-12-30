@@ -101,13 +101,14 @@ class Gpu {
   packed(b, f) { const n = Math.floor((b.size - f.offset - f.size * f.bytes) / f.stride) + 1, out = new Uint8Array(n * f.to); for (let i = 0; i < n; i++) for (let k = 0; k < f.size * f.bytes; k++) out[i * f.to + k] = b.src[f.offset + i * f.stride + k]; return out; }
   /* ---------- pictures ---------- */
   createTexture() { return {id: ids++, tex: null, version: 0, used: 0, min: 9986, mag: 9729, s: 10497, t: 10497, r: 10497, aniso: 1, sampler: null, views: null}; } isTexture(t) { return !!t; }
-  deleteTexture(t) { if (t?.tex) { this.bury(t.tex); t.tex = null; t.version++; } }
+  deleteTexture(t) { if (t?.tex) { this.bury(t.tex); this.leave(t); t.tex = t.whole = t.group = null; t.views = new Map(); t.version++; } }
+  leave(t) { for (const g of t.groups || []) { g.home.delete(g.key); g.group = null; } t.groups = null; } // a group of pictures keeps every picture in it on the chip, even one that was thrown away: 90 MB more each minute, from the sky's old lights
   activeTexture(u) { this.unit = u - 33984; } bindTexture(k, t) { this.units[this.unit][k] = t; }
   bound(k) { return this.units[this.unit][k >= 34069 && k <= 34074 ? Q.TEXTURE_CUBE_MAP : k]; }
   texParameteri(k, p, v) { const t = this.bound(k); if (!t) return; const n = {10240: 'mag', 10241: 'min', 10242: 's', 10243: 't', 32882: 'r', 34046: 'aniso', 33084: 'from', 33085: 'to'}[p]; if (n && t[n] !== v) { t[n] = v; t.sampler = null; } } texParameterf(k, p, v) { this.texParameteri(k, p, v); }
   pixelStorei(k, v) { this.store[k] = v; }
   define(t, dim, format, w, h, d, levels) {
-    if (t.tex) this.bury(t.tex); const size = dim === '3d' ? [w, h, d] : [w, h, dim === 'cube' ? 6 : dim === '2d-array' ? d : 1]; levels = Math.min(levels, Math.floor(Math.log2(Math.max(w, h, 1))) + 1); Object.assign(t, {dim, format, w, h, d: size[2], levels, version: t.version + 1, views: new Map(), sampler: null, used: 0});
+    if (t.tex) { this.bury(t.tex); this.leave(t); } const size = dim === '3d' ? [w, h, d] : [w, h, dim === 'cube' ? 6 : dim === '2d-array' ? d : 1]; levels = Math.min(levels, Math.floor(Math.log2(Math.max(w, h, 1))) + 1); Object.assign(t, {dim, format, w, h, d: size[2], levels, version: t.version + 1, views: new Map(), sampler: null, used: 0});
     t.tex = this.device.createTexture({size, format, mipLevelCount: levels, dimension: dim === '3d' ? '3d' : '2d', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | (dim === '3d' ? 0 : GPUTextureUsage.RENDER_ATTACHMENT)}); t.vid = ids++; t.whole = t.tex.createView({dimension: dim, ...isDepth(format) ? {aspect: 'depth-only'} : {}});
   }
   layer(t, level, layer) { const k = level * 64 + layer; let v = t.views.get(k); if (!v) t.views.set(k, v = t.tex.createView({dimension: '2d', baseMipLevel: level, mipLevelCount: 1, baseArrayLayer: layer, arrayLayerCount: 1})); return v; }
@@ -223,7 +224,7 @@ class Gpu {
     if (same) return last; const key = now.join(); h.groups ||= new Map(); let g = h.groups.get(key);
     if (!g) {
       const kinds = l.map((s, i) => { const f = this.at_[i].format; return isDepth(f) || /32float$/.test(f) && !this.filters ? 'unfilterable-float' : /uint$/.test(f) ? 'uint' : /sint$/.test(f) ? 'sint' : 'float'; }).join(); let y = h.layouts.get(kinds); if (!y) { const set = l.flatMap((s, i) => { const visibility = (s.vs ? 1 : 0) | (s.fs ? 2 : 0), k = kinds.split(',')[i]; return visibility ? [{binding: i * 2, visibility, texture: {sampleType: k, viewDimension: {'2D': '2d', '3D': '3d', Cube: 'cube', '2DArray': '2d-array'}[s.shape]}}, {binding: i * 2 + 1, visibility, sampler: {type: k === 'float' ? 'filtering' : 'non-filtering'}}] : []; }); y = this.device.createBindGroupLayout({entries: set}); y.set = set; y.id = ids++; h.layouts.set(kinds, y); }
-      if (h.groups.size > 400) h.groups.clear(); g = {on: [...now], layout: y, group: this.device.createBindGroup({layout: y, entries: l.flatMap((s, i) => s.vs || s.fs ? [{binding: i * 2, resource: this.at_[i].whole}, {binding: i * 2 + 1, resource: this.at_[i].sampler}] : [])})}; h.groups.set(key, g); this.count.groups++;
+      if (h.groups.size > 400) { for (const o of h.groups.values()) for (const t of o.of) t.groups?.delete(o); h.groups.clear(); } g = {key, home: h.groups, of: this.at_.slice(0, l.length), on: [...now], layout: y, group: this.device.createBindGroup({layout: y, entries: l.flatMap((s, i) => s.vs || s.fs ? [{binding: i * 2, resource: this.at_[i].whole}, {binding: i * 2 + 1, resource: this.at_[i].sampler}] : [])})}; h.groups.set(key, g); for (const t of g.of) (t.groups ||= new Set()).add(g); this.count.groups++;
     }
     return p.last = g;
   }
