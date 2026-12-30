@@ -3,7 +3,7 @@
 // To play.js this is a "line": {code, open, trouble, silent, key(o), tell(o), road(), stop()} and what it calls: on.key(o), on.tell(o), on.open(), on.shut(). Steam's network can offer the same later.
 
 /** Change these to use your own servers. meeting: left empty it is PeerJS's free public one. ice: helpers that find the way between two homes. relay: an address that gives out keys for a backup route, for homes without a direct way (server/relay/), '' for none. only: 'relay' tries the backup route alone, for a test */
-export const SERVERS = {meeting: {}, ice: [{urls: 'stun:stun.cloudflare.com:3478'}], relay: '', only: 'all', ...window.ELEVENFOLD_SERVERS};
+export const SERVERS = {meeting: {}, ice: [{urls: 'stun:stun.cloudflare.com:3478'}], relay: 'https://elevenfold-relay.elevenfoldgame.workers.dev/ice', only: 'all', ...window.ELEVENFOLD_SERVERS};
 /** the helpers for one connection, and how many seconds their key works. Without an answer in time the direct way is all there is */
 async function helpers() { if (!SERVERS.relay) return {list: SERVERS.ice, lasts: 0}; try { const r = await fetch(SERVERS.relay, {signal: AbortSignal.timeout(4000)}), o = await r.json(); if (!r.ok || !Array.isArray(o.iceServers)) throw new Error(o.error || r.status); return {list: o.iceServers, lasts: o.lasts || 3600}; } catch (e) { console.warn('No backup route', String(e.message || e)); return {list: SERVERS.ice, lasts: 0}; } }
 const NAME = 'elevenfold-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', FAST = 100, PART = 5000; // PART: letters in one message at most, a browser refuses very long ones

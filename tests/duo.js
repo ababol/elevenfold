@@ -15,7 +15,7 @@ exports.duo = async (folder, {jump = '', late = 0, loss = 0, size = [960, 540], 
     p.on('pageerror', e => { bad.push(name + ' ' + e.stack.slice(0, 500)); console.log(name, 'ERROR', e.stack.slice(0, 500)); }); p.on('console', m => /error|warning/.test(m.type()) && !/GPU stall|swiftshader|fallback|ERR_FAILED/i.test(m.text()) && console.log(name, m.text().slice(0, 300)));
     await p.addInitScript(([late, loss, port, servers]) => {
       window.KEEP = true; if (late || loss) { const send = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (d) { if (this.label === 'fast' && Math.random() * 100 < loss) return; setTimeout(() => { try { send.call(this, d); } catch {} }, late * (this.label === 'fast' ? 0.8 + Math.random() * 0.5 : 1)); }; }
-      window.ELEVENFOLD_SERVERS = {meeting: {host: '127.0.0.1', port, path: '/', secure: false}, ice: [], ...servers}; try { localStorage.setItem('elevenfold-no-opening', '1'); } catch {}
+      window.ELEVENFOLD_SERVERS = {meeting: {host: '127.0.0.1', port, path: '/', secure: false}, ice: [], relay: '', ...servers}; try { localStorage.setItem('elevenfold-no-opening', '1'); } catch {}
       const real = performance.now.bind(performance); window.CLOCK = null; performance.now = () => CLOCK ?? real(); // CLOCK: a time of our own, for films
     }, [late, loss, P2, servers]);
     await p.route('**/fonts.g*/**', r => r.abort());
