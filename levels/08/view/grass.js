@@ -18,6 +18,10 @@ const look = {
 const crossing = [[31,54],[64,85],[160,188]];
 const margin = x => Math.max(...crossing.map(([a,b])=>Math.min(x-a,b-x)));
 const trackWidth=56, cells=4;
+// Short tufts only: nothing stands higher than her waist, so the road, the army
+// and the wrecks stay in sight. A plant that would grow taller is a tuft instead.
+const SHORT=.82;
+const tuft=k=>.42+.4*k;
 let atlas;
 export async function loadGrass(){
   atlas=await painting('tex/grass.webp');
@@ -116,18 +120,19 @@ function roots(place,groundAt,add){
         if(z>.64 || keep<.56 || short<.36 || rnd(n,32)>.45)continue;
         add(x,z,short,k,.71*width,12+(n%2),y-.07);
       }else{
-        add(x,z,short,k,width*(1-.44*near),tile,y-.052-.046*near);
+        if(short<=SHORT)add(x,z,short,k,width*(1-.44*near),tile,y-.052-.046*near);
+        else{
+          const tx=x+(k-.5)*.49,tz=z+.21;
+          add(tx,tz,tuft(k),rnd(n,34),.75+.46*k,12+(n%2),groundAt(tx,tz)-.08);
+        }
         if(short<1.17 || z< -3.25)continue;
-        // A lower fan at the foot of the stipe hides the line where it enters the sand.
-        const tx=x+(k-.5)*.49,tz=z+.21;
-        add(tx,tz,.49+.53*k,rnd(n,34),.75+.46*k,12+(n%2),groundAt(tx,tz)-.08);
         if(z< -1.6 || rnd(n,36)>.61 || keep<.76)continue;
         // Occasional lobes narrow down to the bank with the same sweep.
         const reach=1.42+.68*rnd(n,37);
         for(let r=0;r<5;r++){
           const u=r/4,px=x+u*.44+.38*(rnd(n,r+38)-.5),pz=lerp(z+.53,reach,u);
           const f=1-.46*u;
-          add(px,pz,f*(.73+.25*k),rnd(n,r+48),f*1.17,12+(r%2),groundAt(px,pz)-.062);
+          add(px,pz,f*(.6+.22*k),rnd(n,r+48),f*1.17,12+(r%2),groundAt(px,pz)-.062);
         }
       }
     }
@@ -424,7 +429,7 @@ export function plant(W,scene,height,treeZ,xs,zs,sea){
         return [i,Math.sign(d)*smooth(3.7,1.58,Math.hypot(d,z))];
       });
       g.setAttribute('vent',new T.InstancedBufferAttribute(new Float32Array(plume),2));
-      const strips=16,vertices=[],index=[];
+      const strips=8,vertices=[],index=[];
       for(let j=0;j<=strips;j++){
         vertices.push(-.5,j/strips,0,.5,j/strips,0);
         const t=j*2;
@@ -818,7 +823,7 @@ function phoneRoots(place,groundAt,add){
   function fan(x,z,h,k,w,tile){
     add([x,z,h,k,w,tile,groundAt(x,z)-.065]);
   }
-  // Stagger the tall crowns across the dunes. Short fans grow at their feet.
+  // Stagger the tufts across the dunes.
   function bed(lo,hi,step){
     for(let at=a-.6;at<b+.6;at+=step/l.density[place]){
       const n=++seed,k=rnd(n,3),x=at+step*rnd(n,1),z=lerp(lo,hi,rnd(n,2));
@@ -839,9 +844,8 @@ function phoneRoots(place,groundAt,add){
       if(rnd(n,22)>.75+.25*channel)continue;
       const tall=Math.min(h,4.28+1.45*k)*(.73+.32*channel)*(.72+.28*keep);
       if(tall<.48)continue;
-      fan(x,z,tall,k,Math.min(w,.4+.79*tall),tile);
-      if(z< -2.83||tall<1.17)continue;
-      fan(x+(k-.5)*.49,z+.24,.68+.64*k,rnd(n,34),.76+.26*k,n%2?8:3);
+      if(tall<=SHORT)fan(x,z,tall,k,Math.min(w,.4+.79*tall),tile);
+      else fan(x+(k-.5)*.49,z+.24,tuft(k),rnd(n,34),.76+.26*k,n%2?8:3);
     }
   }
   bed(-6.48,-3.3,1.14);
@@ -857,8 +861,8 @@ function phoneRoots(place,groundAt,add){
       const i=++seed,t=rnd(i,3),px=x+slope*z+.43*(t-.5);
       const keep=room(px,z,t);
       if(keep<.41||rnd(i,6)>keep*.66)continue;
-      const h=(.93+.48*rnd(i,7)+.17*lush)*(1.-.54*smooth(-.87,1.63,z))*(.69+.31*keep);
-      fan(px,z,h,t,.4+.39*h,[8,3,11,6][i%4]);
+      const h=(.5+.26*rnd(i,7)+.09*lush)*(1.-.54*smooth(-.87,1.63,z))*(.69+.31*keep);
+      fan(px,z,h,t,.4+.7*h,[8,3,11,6][i%4]);
     }
   }
 }
@@ -967,11 +971,9 @@ function plantPhone(W,scene,groundAt,sea){
   const rows=[];
   for(let i=0;i<crossing.length;i++)phoneRoots(i,groundAt,row=>rows.push(row));
   rows.sort((a,b)=>Math.floor(a[0])-Math.floor(b[0])||b[1]-a[1]);
-  // Spend the extra joints only on ribbons long enough to show the turn.
-  function bunches(short,widths){
+  function bunches(widths){
     const roots=[],spots=[],cards=[],points=[],indices=[],cuts=[];
     for(const [x,z,h,k,w,tile,foot] of rows){
-      if((h<1.35)!==short)continue;
       while(cuts.length<=x)cuts.push(indices.length);
       spots.push(x,z,h,k);
       const light=smooth(.16,.78,fieldNoise(x*.67,z*.57,143));
@@ -996,7 +998,7 @@ function plantPhone(W,scene,groundAt,sea){
     const mesh=new T.Mesh(g,m);
     mesh.frustumCulled=mesh.matrixAutoUpdate=mesh.visible=false;
     mesh.layers.set(1);
-    mesh.renderOrder=short?2:3;
+    mesh.renderOrder=2;
     mesh.userData.span3=[-6.5,2.1];
     sheet.part(mesh,spots);
     scene.add(mesh);
@@ -1007,9 +1009,8 @@ function plantPhone(W,scene,groundAt,sea){
       g.setDrawRange(start,Math.max(0,end-start));
     };
   }
-  const front=bunches(true,[.15,.22,.35,.41,.43,.41]);
-  const back=bunches(false,[.14,.18,.23,.29,.34,.38,.42,.45,.44,.42,.41]);
-  W.graze=(x,near=99)=>{front(x,near);back(x,near);};
+  const show=bunches([.15,.22,.35,.41,.43,.41]);
+  W.graze=(x,near=99)=>show(x,near);
   W.tracks=(dt,actors)=>{
     airflow(dt,margin,undefined,.45);
     const edge=shared.uTownR.value;
