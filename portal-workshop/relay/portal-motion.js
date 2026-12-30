@@ -3,16 +3,23 @@ function ease(x, a, b) {
   const u = Math.min(1, Math.max(0, (x-a)/(b-a)));
   return u*u*(3-2*u);
 }
+function swing(s) {
+  const arrive = ease(s.near, .08, .83);
+  const idle = s.still ? 0 : .128*Math.sin(s.beat*Math.PI/2)*(1-arrive);
+  return idle + .10*arrive - .24*ease(s.go,.03,.35)
+    + .445*ease(s.go,.35,.88) - .24*ease(s.go,.88,1.46);
+}
+
 export function pose(J, s, rest) {
   const arrive = ease(s.near, .08, .83);
-  const happy = ease(s.go, .51, .87);
-  const open = ease(arrive,.28,1)*(1-ease(happy,0,.7));
+  const happy = ease(s.go, .48, .85);
+  // Overlap the two shapes and turn the lid while it's hidden.
+  const open = ease(arrive,.04,.86)*(1-ease(happy,.27,.87));
+  const lid = 1-ease(arrive,.26,.88)*(1-ease(happy,.23,.87));
   J.eye.scale.setScalar(.001+.999*open);
-  J.lid.scale.setScalar(1-.999*ease(arrive,0,.45)*(1-ease(happy,.56,1)));
-  J.lid.rotation.z = Math.PI*ease(happy,.1,.56);
-  J.pendant.rotation.z = (s.still ? 0 : .128*Math.sin(s.beat*Math.PI/2)*(1-arrive))
-    + .10*arrive - .24*ease(s.go,.03,.35) + .445*ease(s.go,.35,.88)
-    - .24*ease(s.go,.88,1.46);
+  J.lid.scale.setScalar(.001+.999*lid);
+  J.lid.rotation.z = Math.PI*ease(happy,0,.23);
+  J.pendant.rotation.z = swing(s);
 }
 
 export function makeLight(T, {map, view, LIGHTEN}) {
@@ -44,13 +51,21 @@ export function makeLight(T, {map, view, LIGHTEN}) {
       c+=vec3(1.,.38,.068)*fire*heat;
       gl_FragColor=vec4(c,1.);
     }`,false);
+  const lantern = plane(.94,1.18,1.755,3.83,.24,`
+    varying vec2 v;
+    uniform float level;
+    void main(){
+      vec2 p=2.*v-1.;
+      float f=max(0.,1.-dot(p,p));
+      gl_FragColor=vec4(1.,.68,.22,f*f*level*.72);
+    }`,true);
   const floor = plane(2.22,1.4,0,.088,.32,`
     varying vec2 v;
     uniform float fire,level;
     void main(){
       vec2 p=(v-vec2(.55,.96))*vec2(2.14,1.);
       float f=max(0.,1.-dot(p,p));
-      gl_FragColor=vec4(1.,.52,.14,f*f*(.28+.26*level+.25*fire));
+      gl_FragColor=vec4(1.,.52,.14,f*f*(.28+.38*level+.37*fire));
     }`,true);
   floor.rotation.x=-Math.PI*.5;
   // Light follows the inside wall and rolls onto the rounded lip.
@@ -85,9 +100,11 @@ export function makeLight(T, {map, view, LIGHTEN}) {
   })));
   return {group,update(s){
     const t=s.still ? 0 : s.t;
+    const a=swing(s);
+    lantern.position.set(1.755+.895*Math.sin(a),4.725-.895*Math.cos(a),.24);
     time.value=t;
-    level.value=s.near+ease(s.go,.26,1.49);
-    fire.value=(.29+.17*level.value+.88*ease(s.go,.65,1.52))*
+    level.value=s.near+ease(s.go,.23,1.13);
+    fire.value=(.29+.17*level.value+.88*ease(s.go,.39,1.16))*
       (1+.126*Math.sin(9*t)+.079*Math.sin(16*t));
   }};
 }
