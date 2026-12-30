@@ -156,6 +156,7 @@ export function createLevel(o) {
     lit(one) { one(golem, 0, 10); },
     // On a wide screen the picture sits half a metre lower: less empty road below, more northern lights above.
     // At the way out it stays as close as on the road, where the shared view steps back for level 1's port: from there the end of the canal would show.
+    near: () => ({x0: boss.x - 130, x1: boss.x + 130, y0: boss.y - (boss.phase === 3 ? 325 : 250), y1: GROUND_Y}), // on a phone: the hand with its bracelet
     view(at, eye) { const side = 1 - smooth(0, 1, eye.close), port = (eye.port || 0) * side; return {...at, dist: lerp(at.dist, Math.min(at.dist, 24), port), cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * side - port * 3.6}; },
     // Through the gate: a last look over the dark city in the morning
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 9, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },

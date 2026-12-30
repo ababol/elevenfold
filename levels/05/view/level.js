@@ -189,6 +189,7 @@ export function createLevel(o) {
     },
     things(dt, now) { if (wheel) wheel.rotation.z = -now * 0.7; quills(rocks.filter(r => r.ink && seen(r.x)), (m, r) => { m.position.set(X(r.x), Y(r.y), 0); m.children[0].rotation.set(now * 5, now * 7, 0); const q = 1 + 0.14 * Math.sin(now * 16 + r.goal); m.children[0].scale.set(q, 2 - q, q); }); },
     water(dt) { if (state === 'ending' && ending < 1.2) screen.last.uniforms.white.value = ending / 1.2; /* into the light of the gate */ W.tide(dt, focus.x, now); W.wet(dt, focus.x); },
+    near: () => boss.molt ? null : {x0: boss.x - 150, x1: boss.x + 150, y0: boss.y - (boss.phase === 3 ? 310 : 250), y1: boss.y}, // on a phone: up to the pearls on its crown
     // The eye stands a little lower and further back than on the other floors: the sea floor lies deep below the quay.
     view(at, eye, dt, snap) {
       // Keep the horizon in view above the high ledges at low tide.

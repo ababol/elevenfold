@@ -214,6 +214,7 @@ export function createLevel(o) {
       })) : []);
     },
     lit(one) { one(lantern, 1, 5); one(ink, 1, 5); one(whisker, 5, 9); one(arm, 2, 9); for (const f of birds.birds) one(f, 0.6, 2); },
+    near: () => ({x0: boss.x - 110, x1: boss.x + 110, y0: boss.y - GOLEM.top - 30, y1: boss.y}), // on a phone: the fish with its whiskers
     view(at, eye) { const k = smooth(0, 1, eye.close); return change.frame({...at, cy: at.cy - (camera.aspect < 1.6 ? 0 : 0.5) * (1 - eye.far) * (1 - k)}); }, // a little lower than elsewhere: more of the water
     hour(n) {
       // Lift the key above the eaves at either end of the crossing. Its

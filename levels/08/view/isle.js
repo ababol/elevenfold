@@ -67,8 +67,8 @@ export function makeIsle(D) {
     const keep = (v, ...to) => { const was = v.clone(); v.set(...to); put.push(() => v.copy(was)); }, m = W.canal.mesh, u = W.canal.uniforms, far = CANAL.from - 0.35, half = 19.4;
     for (const o of land) if (o !== m && o !== D.sun && o !== D.sky && o !== D.sun.target) hide(o); if (D.golem) { hide(D.golem.root); hide(D.golem.glow); } for (const a of actors) if (a.root && abs(a.root.position.x - cx) > 19) hide(a.root);
     keep(m.position, cx, CANAL.water, (near + far) / 2); keep(m.scale, half * 2 / 420, 1, (near - far) / 12.95); keep(u.bounds.value, far, near, cx - half, cx + half); { const f = scene.fog, a = f.near, c = f.far; f.near = 60; f.far = 400; put.push(() => { f.near = a; f.far = c; }); }
-    // the camera sees the whole of the arena; in a narrow window it follows the two of them
-    const tan = Math.tan(17 * PI / 180), dist = clamp(18.5 / tan / camera.aspect, 34, 41), sees = tan * camera.aspect * dist, room = max(0, 20 - sees), mid = (X(p.x) + X(b.x)) / 2; life.cam = mix(life.cam ?? mid, mid, 1 - exp(-dt * 3)); const at = cx - 0.5 + clamp(life.cam - cx, -room, room), sh = D.still ? 0 : shake * 0.02;
+    // the camera sees the whole of the arena; in a narrow window it follows the two of them. A phone in the hand (view.js) sees it from closer
+    const tan = Math.tan(17 * PI / 180), dist = clamp(18.5 / tan / camera.aspect, camera.userData.hand ? 29 : 34, 41), sees = tan * camera.aspect * dist, room = max(0, 20 - sees), mid = (X(p.x) + X(b.x)) / 2; life.cam = mix(life.cam ?? mid, mid, 1 - exp(-dt * 3)); const at = cx - 0.5 + clamp(life.cam - cx, -room, room), sh = D.still ? 0 : shake * 0.02;
     camera.fov = 34; camera.position.set(at + sh * (Math.random() - 0.5), 9.6 + sh * (Math.random() - 0.5), dist); camera.lookAt(at, 5.6, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     back.position.set(camera.position.x, camera.position.y, -95); fall.position.set(cx, -3.75, near - 0.05);
     for (const f of rush) { f.y0 ??= f.root.position.y; const drop = 7 * (D.still ? 0 : now); f.root.position.y = ((f.y0 - drop) % 112 + 112 + 45) % 112 - 45; }

@@ -148,6 +148,7 @@ export function createLevel(o) {
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
     late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
+    near: () => boss.phase === 3 ? {x0: boss.x - 300, x1: boss.x + 300, y0: boss.y - 285, y1: boss.y} : {x0: boss.x - 130, x1: boss.x + 130, y0: boss.y - 175, y1: boss.y}, // on a phone: the ox with its horns; the giant with fist and scythe
     view(at, eye, dt, snap) {
       // Keep the distant wood above the heads. Aim and labels share this eye.
       if(!today && !stage.on && state==='play' && !guide){

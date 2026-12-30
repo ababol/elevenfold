@@ -223,6 +223,7 @@ export function createLevel(o) {
       for (const k in INK) mixed(W.canal.uniforms[k].value, INK[k], L);
     },
     late() { stage3.dim(sun, sky); }, // the lamps go out for the shadow play
+    near: () => ({x0: boss.x - 140, x1: boss.x + 140, y0: boss.y - 130, y1: boss.y}), // on a phone: the griffin with its wings
     // The griffin has fallen: the great book and she are both in the picture.
     view(at, eye, dt, snap) {
       closeIn(at, boss);
