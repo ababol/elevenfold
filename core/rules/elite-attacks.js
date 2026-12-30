@@ -25,11 +25,11 @@ return {
     blade(t) { return 1 + (this.far - 1) * sin(PI * k01((t - 1) / 2)); },
     warn(t) { return is(t, .45, 1) ? [{z: 6.2, r: 5.4}] : []; },
     danger(t) { return is(t, 1, 3) ? [{z: this.blade(t), r: .85, y0: 0, y1: 1.05, n: t < 2 ? 0 : 1}] : []; }}),
-  // 3 Bellows Bear: breathes in (leaves fly to him), then blows a storm of embers. Get out of the hot part, or roll behind him.
-  '03': rule({name: 'Ember storm', full: 1.45, time: 2.6, until: 2.7, reach: [1, 7], near: 1.1, far: 6.3,
-    warn(t) { return is(t, .4, 1.1) ? [{z: 3.7, r: 2.6}] : []; },
-    danger(t) { if (!is(t, 1.1, 1.78)) return []; const a = 1.1 + 5.2 * k01((t - 1.6) / .2), b = 1.6 + 4.7 * k01((t - 1.1) / .22); return b - a > .1 ? [{z: (a + b) / 2, r: (b - a) / 2, y0: 0, y1: 2.7, n: 0}] : []; }, // the zone grows and burns out with the flame
-    push(t, s, z) { return z < .6 || z > 11 ? 0 : is(t, .3, .95) ? -1.6 : is(t, 1.05, 1.95) ? 6 * (1 - .5 * k01((z - 6) / 5)) : 0; }}),
+  // 3 Bellows Bear: breathes in for almost two seconds and drags you to his jaws (leaves fly to him), then blows a storm of embers. Run away from him at once, roll behind him or jump twice over the flame. (Arnaud, 2026-12-30: "when it aspire me should last longer/aspire me more": it was 0.65 s at 1.6 m/s)
+  '03': rule({name: 'Ember storm', full: 2.6, time: 3.75, until: 3.85, reach: [1, 7], near: 1.1, far: 6.3, mouth: 1.9, // mouth: his breath drags you that close, right into the flame, never past it to the safe place behind him
+    warn(t) { return is(t, .4, 2.25) ? [{z: 3.7, r: 2.6}] : []; },
+    danger(t) { if (!is(t, 2.25, 2.93)) return []; const a = 1.1 + 5.2 * k01((t - 2.75) / .2), b = 1.6 + 4.7 * k01((t - 2.25) / .22); return b - a > .1 ? [{z: (a + b) / 2, r: (b - a) / 2, y0: 0, y1: 2.7, n: 0}] : []; }, // the zone grows and burns out with the flame
+    push(t, s, z) { return z > 11 ? 0 : is(t, .3, 2.1) ? z < this.mouth ? 0 : -5 * soft((t - .3) / .35) : z > .6 && is(t, 2.2, 3.1) ? 6 * (1 - .5 * k01((z - 6) / 5)) : 0; }}), // you run 7.5
   // 4 Sawhorn: the saw blades of his antlers spin up, he runs and cuts; at the end they bite into the road and he is stuck. Jump over him.
   '04': rule({name: 'Saw run', time: 3.3, until: 3.3, reach: [3, 12], run: 9.6, stuck: 2.2,
     way(t) { return this.run * k01((t - 1) / .64) + 1.9 * (1 - (1 - k01((t - 1.64) / .56)) ** 2); }, move(t) { return {z: this.way(t), y: 0}; },
