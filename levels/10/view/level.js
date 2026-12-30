@@ -136,8 +136,8 @@ export function createLevel(o) {
     living ||= born('boss'); paper ||= born('griffin-paper');
     living.root.visible = paper.root.visible = living.glow.visible = paper.glow.visible = false;
     change = changes(living, paper, behindRoad); tower3.bind(paper);
-    book = stage3.book(); book.halo = halo('#ffd59a', 7); book.halo.position.set(0, 2.4, 0.6);
-    book.root.add(book.halo); book.root.visible = false; scene.add(book.root);
+    book = stage3.book(halo('#ffd59a', 7));
+    book.root.visible = false; scene.add(book.root);
   };
   function showGriffin(dt, now) {
     const b = boss, T0 = TUNE.boss, near = seen(b.x, 180), ready = stage3.ready; stage3.update(dt); if (near && have('boss')) living ||= born('boss'); if (near && ready) paper ||= born('griffin-paper'); // both exist before the fight, so that turning the hall never waits

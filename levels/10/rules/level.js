@@ -44,7 +44,7 @@ TUNE.boss = {
   losesYou: 6}; // seconds you can be far away before it gives up and heals
 
 /* ---------- what the shared rules ask a level ---------- */
-const LEVEL = {number: 10, hall: true, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
+const LEVEL = {number: 10, hall: true, mateWaits: () => gate.x - 30, id: 'silk', dry: true, name: 'The Library of Silk', boss: 'The Binding Griffin',
   elite: {name: 'The Bookend Lion', model: true, like: 'press', hw: 33, h: 66}, // the red moon's strong one (core/rules/redmoon.js), as big as its model. By Astra, approved by Arnaud on 2026-12-26. like: the monster that stands in for it if its file doesn't come
   hits: [5, 4, 6], // one more in each part than before (Arnaud, 2026-12-28, every boss). The last part: two hits each time the beak comes through the silk, so it shows up at least three times
   way: 'Step into the open book', wake: 'Wake the griffin with the Eye', leaving: ['The book is open', 'The next floor is waiting'],
