@@ -54,7 +54,10 @@ export function createLevel(o) {
   last.uniforms.uCanalHour = hour;
   const layers = {front: {value: new T.Vector4(...LAYERS.front)}, back: {value: new T.Vector4(...LAYERS.back)}, veil: {value: new T.Vector3()}, veils: LAYERS.veils.map(c => new T.Vector3(...c))};
   Object.assign(last.uniforms, {layFront: layers.front, layBack: layers.back, layVeil: layers.veil});
-  const veilNow = () => { const h = hour.value, v = layers.veil.value.copy(layers.veils[0]).multiplyScalar(Math.max(0, 1 - h.x - h.y - h.z)); v.addScaledVector(layers.veils[1], h.x).addScaledVector(layers.veils[2], h.y).addScaledVector(layers.veils[3], h.z); };
+  // Phones draw the far land onto a sheet without depth, so it gets its share of the veil there.
+  const sheet = screen.backdrop?.sheet.material, thin = {value: new T.Vector4()};
+  if (sheet) { sheet.uniforms.thin = thin; sheet.fragmentShader = 'uniform vec4 thin;\n' + sheet.fragmentShader.replace('gl_FragColor=vec4(c,1.);', 'if(d>0.&&apart_.y>0.)c=mix(c,thin.rgb,thin.a*(.4+.6*smoothstep(9.,42.,d-apart_.x))*(1.-.8*smoothstep(15.,24.,now.y+r.y*d)));gl_FragColor=vec4(c,1.);'); sheet.needsUpdate = true; }
+  const veilNow = h => { const v = layers.veil.value.copy(layers.veils[0]).multiplyScalar(Math.max(0, 1 - h.x - h.y - h.z)); v.addScaledVector(layers.veils[1], h.x).addScaledVector(layers.veils[2], h.y).addScaledVector(layers.veils[3], h.z); if (sheet) { Cc.setRGB(v.x, v.y, v.z, T.SRGBColorSpace); thin.value.set(Cc.r, Cc.g, Cc.b, layers.back.value.y * (print.spread.x > 0 ? 0 : 1)); } };
   last.onBeforeCompile = function(shader, renderer) {
     prepare.call(this, shader, renderer);
     // Roll the hottest channel off smoothly, preserving hue on faces and cloth.
@@ -90,16 +93,18 @@ export function createLevel(o) {
           gl_FragColor.rgb*=1.-canalDay*(1.-protect)*h*h/((.101+h)*max(.82,peak));
         }
         // Two layers. What stands on the boats gets richer colour, what lies behind them sinks into the air of the hour.
-        if(apart_.x>0.){
+        // The woodblock print of the boss's last part keeps its own flat tones.
+        float drawn=print_.x>1. ? 1.-smoothstep(1.6,2.,print_.x) : smoothstep(0.,.3,print_.x);
+        if(apart_.x>0. && drawn<1.){
           float raw=texture2D(depth,v).r, sky=step(.99999,raw), behind=lin(raw)-apart_.x;
           float actor=festivalActor, lamp=festivalLamp*(1.-actor);
           float far=sinks(raw);
           // Edges against the sky are smooth, the depth is not: far away, take the middle of the neighbours.
           if(behind>9.){float sum=far,n=1.;for(int i=0;i<4;i++){float r=texture2D(depth,v+px*vec2(i<2?float(i*2-1):0.,i<2?0.:float(i*2-5))).r;if(lin(r)-apart_.x>9.){sum+=sinks(r);n+=1.;}}far=sum/n;}
-          far*=(1.-actor)*(1.-layBack.w*lamp);
+          far*=(1.-actor)*(1.-layBack.w*lamp)*(1.-drawn);
           vec3 c=gl_FragColor.rgb;
           far*=1.-sky*smoothstep(.22,.42,c.r-c.g); // sun and moon stay clear
-          float near=max(actor,1.-smoothstep(1.8,3.6,behind))*smoothstep(.13,.21,v.y)*(1.-sky)*(1.-.45*uCanalHour.z); // the red moon colours enough by itself
+          float near=max(actor,1.-smoothstep(1.8,3.6,behind))*smoothstep(.13,.21,v.y)*(1.-sky)*(1.-.45*uCanalHour.z)*(1.-drawn); // the red moon colours enough by itself
           float y=dot(c,vec3(.213,.715,.072)), top=max(c.r,max(c.g,c.b)), low=min(c.r,min(c.g,c.b)), full=(top-low)/max(.02,top);
           // Weak colours gain the most, strong ones hardly at all, so that red cloth doesn't burn.
           c=max(vec3(0.),mix(vec3(y),c,1.+near*layFront.x*(1.-.8*smoothstep(.4,.9,full))));
@@ -243,8 +248,11 @@ export function createLevel(o) {
       const evening = Math.max(sunset, smooth(.18, .81, clock.light)) * (1 - turn);
       const night = smooth(.96, 1.44, L);
       const blood = n.red ?? 0;
-      const h = hour.value.set(evening * (1 - night) * (1 - blood), night * (1 - blood), blood).multiplyScalar(town);
-      veilNow();
+      const h = hour.value.set(evening * (1 - night) * (1 - blood), night * (1 - blood), blood);
+      // The boss's basin has no painted day: its sky darkens sooner, and its air with it.
+      const late = smooth(.12, .6, clock.light) * (1 - blood), dim = smooth(0, .3, clock.light) * (1 - late) * (1 - blood);
+      veilNow(V.set(lerp(dim, h.x, town), lerp(late, h.y, town), h.z));
+      h.multiplyScalar(town);
       painted.value = disc.z * (1 - smooth(.24, 1, clock.light)) * (1 - smooth(.65, 1, L));
       day.value = painted.value * (1 - .87 * h.x);
       if (day.value) {
