@@ -18,9 +18,10 @@ function brain() {
   if (f && now - shotAt > 0.42 && p.arrows) { const dx = f.x - p.x, dy = middle(f) - (p.y - 20); shotAt = now; press(dx > 0 ? 'ArrowRight' : 'ArrowLeft'); if (dy < -Math.abs(dx) * 0.4) press('ArrowUp'); }
   // The elite's big attack: jump over what is low, roll through what is high, out of a small red mark, and away from what pulls or slows
   const e = typeof attacking === 'function' && attacking(); if (e) {
-    const z = zOf(e, p.x), at = t => BIG.danger(e.at + t, e.spots).find(d => Math.abs(d.z - z) < d.r + 0.6), soon = at(0.3) || at(0.2) || at(0.1);
+    const big = typeof bigOf === 'function' ? bigOf(e) : BIG, z = zOf(e, p.x), at = t => big.danger(e.at + t, e.spots).find(d => Math.abs(d.z - z) < d.r + 0.6), soon = at(0.3) || at(0.2) || at(0.1);
     if (soon) { if (soon.y1 < 2 && soon.y0 < 0.5) { if (p.ground) press('KeyW'); held.add('KeyW'); } else if (at(0.08)) { p.tapKey = ''; press('Space'); } }
     const m = [1, 5, 7, 8, 9, 10, 12, 13].includes(LEVEL.number) && redMarks().find(w => w.r < 70 && Math.abs(w.x - p.x) < w.r + 14); if (m) return walk(p.x + (p.x < m.x ? -60 : 60));
+    if (e.also && Math.abs(z) < big.around + 0.6 && e.at < big.firstHit) return walk(p.x + (p.x < e.x ? -90 : 90));
   }
   if (pay) { held.clear(); if (now - payAt > 0.16) { payAt = now; press('KeyE'); } if (pay && (run.coins || pay.coins.length >= pay.cost) && !mobs.some(m => Math.abs(m.x - p.x) < 60)) return; }
   if (f && Math.abs(f.x - p.x) < 60 && f.mode === 'warn' && Math.random() < 0.3) { go(p.x - Math.sign(f.x - p.x) * 50); press('Space'); return; }
@@ -28,7 +29,7 @@ function brain() {
   const buy = (re, keep = 0) => { const s = spots().filter(s => s.act && re.test(s.label) && s.cost + keep <= run.coins && (s.x <= wall + 5 || /Extend|Rebuild|Invite|Cut this|chest|travel/.test(s.label)) && !(s.y < 300) && (/^The Eye/.test(s.label) || !mobs.some(m => Math.abs(m.x - s.x) < 110))).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (!s) return false; if (Math.abs(s.x - p.x) < 14 && p.ground) { go(p.x); press('KeyE'); } else go(s.x); return true; };
   const loose = coins.filter(c => c.y > 290 && Math.abs(c.x - p.x) < 260 && c.x < wall + 200 && !f)[0] || arrows.filter(a => a.mode === 'stuck' && a.y > 290 && Math.abs(a.x - p.x) < 200 && !f && p.arrows < 3)[0]; if (loose) return go(loose.x);
   if (!day || mobs.some(m => m.raid || m.wave)) {
-    if (O.eye && orbGoal() === 'foe' && orbReady() && run.coins >= 3 && mobs.filter(m => orbSees(m.x)).length > 3 && buy(/^The Eye/)) return;
+    if (O.eye && orbReady() && run.coins >= 3 && (orbGoal() === 'elite' || orbGoal() === 'foe' && mobs.filter(m => orbSees(m.x)).length > 3) && buy(/^The Eye/)) return;
     if (day && orbReady() && orbGoal() !== 'foe' && nextRift()?.hp < nextRift()?.max && buy(/^The Eye/)) return;
     if (buy(/Rebuild/)) return; return go(wall - 46);
   }

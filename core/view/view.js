@@ -153,6 +153,7 @@ const toBuild = () => town.build > 0 || state !== 'play' ? [] : [...towerSpots()
 // The one thing E acts on now, and what of it is drawn in gold: the Eye, a travel portal, a place to build, a building, a farm. People, chests and trees only show their price.
 const field = new T.Group(); let field3 = null;
 function chosenNow() {
+  if (state === 'play' && guide?.what === 'siege' && !trip) { const q = siege3.at(guide.x); return q && {key: 'siege', figure: q.figure, at: q.at}; } // held E at the workshop: the catapult in gold
   const s = state === 'play' && !guide && !trip && !intro.on && spot(); if (!s?.act || !s.cost || s.ware || s.who || s.bag || s.tree) return null; const key = s.top ? 'eye' : s.x;
   if (s.top) return eye3?.figure ? {key, figure: eye3.figure, at: [X(s.top), views.eyeTop()[0] - 2, -2.7]} : null; const g = way && ways3.figure(s.x); if (g) return {key, figure: g, at: [X(s.x), 2, -3.2]};
   const q = siege3.at(s.x); if (q) return {key, figure: q.figure, at: q.at};
@@ -259,11 +260,11 @@ const wardrobe = (plain, put, who = 'sella') => { // for Sella; the aviator, whe
 window.dressHero = wardrobe(hero, h => { hero = h; });
 const second = createSecond({scene, clamp01, guard, shield, make: async () => { await loadPeople(['aviator']); const h = newPerson('aviator', true); await compiled(h.root); return h; }, wardrobe, show: showHero, dressFirst: window.dressHero, get first() { return hero; }}); window.fetchSecond = second.ready; // coop/play.js calls it as soon as "Play as two" is opened
 const depth = OWN.depth || ((x, z) => z); // how far back somebody at x may stand, where the road is narrower than elsewhere
-const stand = (a, x, y, z, dt) => { z = depth(x, z); a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y) + (own3.floor?.(x, y) || 0), a.z); }; // floor: metres by which a level's ground moves up under this place
+const stand = (a, x, y, z, dt) => { z = depth(x, siege3.clear(x, z)); a.z = a.z === null ? z : a.z + (z - a.z) * (1 - Math.exp(-dt * 6)); a.root.position.set(X(x), Y(y) + (own3.floor?.(x, y) || 0), a.z); }; // floor: metres by which a level's ground moves up under this place
 const flash = (a, v) => { a.flash.w += (v - a.flash.w) * 0.5; };
 const move = (a, s, dt) => { if (a.fresh) { a.rest(); a.fresh = false; } a.update(dt, s); };
 const deep = (o, z) => own3.depth?.(o, z) ?? z; // how far in front of the road Sella, a monster or a planted arrow stands: a level where they hang on things in front of it says so
-const WHO = {kip: 'archer', knight: 'knight'}, siege3 = createSiege({scene, S, X, Y, FACES, actor, fine}), red3 = createRedMoon({scene, X, low, seen, actor, actors, crowd, still});
+const WHO = {kip: 'archer', knight: 'knight'}, siege3 = createSiege({scene, S, X, Y, FACES, actor, fine, floor: (x, y) => own3.floor?.(x, y), ledges: () => ruins}), red3 = createRedMoon({scene, X, low, seen, actor, actors, crowd, still});
 function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one whose turn it is. behind: two of them never stand in one another
   const golemNear = boss.mode !== 'fallen' && Math.abs(p.x - boss.x) < 175 && p.y > boss.y - GOLEM.top + 8, z = deep(p, golemNear ? p.y < boss.y - GOLEM.top + 6 && Math.abs(p.x - boss.x) < GOLEM.half + 6 ? 1.5 : 0.95 : gate?.lift ? 1.6 + behind : behind);
   const mode = p.down ? 'down' : p.hurt > 0.67 ? 'hurt' : p.dodge > 0 ? 'dodge' : p.catching > 0 || p.missed > TUNE.catchMiss - 0.12 ? 'catch' : !p.ground ? 'air' : Math.abs(p.vx) > 20 ? 'run' : 'stand', aim = p.aim ? [p.aim.x || (p.aim.y ? 0 : p.face), p.aim.y] : p.pose > 0 ? p.poseDir : null;
