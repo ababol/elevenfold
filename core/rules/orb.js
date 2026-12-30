@@ -18,6 +18,11 @@ const beamLit = () => orb.on === 'elite' || orb.last === 'elite' ? orb.lit : bos
 function eyeKnock(i, x, y, strong = 1) {
   window.feel?.('knock'); if (!calm) shake = Math.max(shake, (2.5 + i * 1.5) * strong); burst(x, y, ['#fff3c0', '#ffd766', '#fff'], 7 + i * 3, 120 + i * 30); tone(170 - i * 22, 62 - i * 6, 0.32 + i * 0.06, 'triangle', 0.09 + i * 0.02);
 }
+// The ring of light round each knock on an elite strikes the others close by, with the same strength as a beam that is for them (without it the red moon got harder: 11 of 40 test games won on level 3 instead of 20).
+function eyeRing([x, y]) {
+  for (const n of [...mobs]) if (orb.power > 0 && !n.elite && !orb.struck.has(n) && orbSees(n.x) && Math.hypot(n.x - x, middle(n) - y) < EYE.ring) { orb.struck.add(n); eyeStrikes(n); }
+}
+function eyeStrikes(n) { const d = Math.min(orb.power, EYE.dmg, Math.ceil(n.hp)); orb.power -= d; damage(n, d, orb.x); burst(n.x, middle(n), ['#fff3c0', '#ffd766', '#fff'], 8, 130); }
 // What a beam would go for now, or null.
 function orbGoal() {
   if (orbElite()) return 'elite';
@@ -65,7 +70,7 @@ function stepOrb(dt) {
     else if (o.on === 'elite') {
       if (prey) {
         const was = o.lit; o.at = eliteAt(prey); o.lit = Math.min(1, k);
-        EYE.knocks.forEach((at, i) => { if (was >= at || o.lit < at) return; if (near(prey.x) || near(o.x)) eyeKnock(i, o.at[0], o.at[1], 0.6); prey.knocks = (prey.knocks || 0) + 1; prey.reel = 0.35; damage(prey, prey.mode === 'stun' ? EYE.elite : EYE.elite / MOBS.elite.hide, o.x); });
+        EYE.knocks.forEach((at, i) => { if (was >= at || o.lit < at) return; if (near(prey.x) || near(o.x)) eyeKnock(i, o.at[0], o.at[1], 0.6); prey.knocks = (prey.knocks || 0) + 1; prey.reel = 0.35; damage(prey, prey.mode === 'stun' ? EYE.elite : EYE.elite / MOBS.elite.hide, o.x); eyeRing(o.at); });
       }
       if (!prey || prey.dead) over = true;
     }
@@ -74,7 +79,7 @@ function stepOrb(dt) {
       o.on = 'foe'; const x = o.x + 40 + (EYE.reach - 40) * k, e = orbEye(), dx = x - e.x, low = standAt(x); o.at = [x, low];
       for (const n of [...mobs]) if (o.power > 0 && !o.struck.has(n) && orbSees(n.x) && n.x < x + 12) {
         const y = e.y + (low - e.y) * Math.min(1, (n.x - e.x) / dx); if (Math.abs(y - middle(n)) > MOBS[n.kind].h / 2 + 12) continue;
-        o.struck.add(n); const d = Math.min(o.power, EYE.dmg, Math.ceil(n.hp)); o.power -= d; damage(n, d, o.x); burst(n.x, middle(n), ['#fff3c0', '#ffd766', '#fff'], 8, 130);
+        o.struck.add(n); eyeStrikes(n);
       }
       if (o.power <= 0) over = true;
     }

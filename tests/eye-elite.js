@@ -1,5 +1,5 @@
 // The Eye's beam on the elite of the red moon: does it choose the elite, hold on to it and take the right amount of its life?   node tests/eye-elite.js build/NN [OUT] [from=0] [to=9] [every=0.4] [size=640x300] [row=5] [hour=night|day] [dist=330]
-// A small monster stands between them, no soldiers. With OUT also a strip of pictures: below each one the seconds since the beam was paid, what the Eye does, how far the beam is and the elite's life.
+// One small monster stands between them and one beside the elite, no soldiers. With OUT also a strip of pictures: below each one the seconds since the beam was paid, what the Eye does, how far the beam is and the elite's life.
 'use strict';
 const fs = require('fs'), path = require('path'), {open} = require('./browser.js'), [, , DIR, ...rest] = process.argv, OUT = rest[0] && !rest[0].includes('=') ? rest.shift() : null, a = Object.fromEntries(rest.map(x => x.split('=')));
 (async () => {
@@ -13,9 +13,9 @@ const fs = require('fs'), path = require('path'), {open} = require('./browser.js
     const elite = dist => { const x = orb.x + dist; spawnMob('elite', x, {elite: true, wave: true, awake: true, mode: 'walk', t: 0, wait: 3, hp: 40, max: 40}); return eliteNow(); };
     const small = () => { spawnMob(LETTER[[...wild()][0]], orb.x + 150, {awake: true, wave: true}); return mobs.at(-1); };
     // 1: the numbers
-    ready(); let m = elite(o.dist), s = small(); ok('it wants the elite, not the nearer one', orbGoal() === 'elite', orbGoal()); const spot = spots().find(q => /^The Eye/.test(q.label)); ok('it can be paid', !!spot); (spot?.act || (() => {}))(); s.hp = s.max = 5;
-    let knocks = [], t = 0, fired = null; for (; t < 14 && orb.mode !== 'spent'; t += STEP) { p.safe = 9; const was = m.hp; step(STEP); units = []; if (orb.mode === 'fire') fired ??= orb.on; if (m.hp < was) knocks.push(+(was - m.hp).toFixed(2)); }
-    ok('the beam is for it', fired === 'elite', fired); ok('four knocks', knocks.length === EYE.knocks.length, knocks.join(' ')); ok('the hide does not count', knocks.every(k => Math.abs(k - EYE.elite) < 1e-6)); ok('the small one keeps its life', s.hp === 5); ok('it ends and recharges', orb.mode === 'spent' && orb.last === 'elite', `after ${t.toFixed(1)} s`);
+    ready(); let m = elite(o.dist), s = small(); ok('it wants the elite, not the nearer one', orbGoal() === 'elite', orbGoal()); const spot = spots().find(q => /^The Eye/.test(q.label)); ok('it can be paid', !!spot); (spot?.act || (() => {}))(); s.hp = s.max = 5; const by = small(); by.hp = by.max = 5;
+    let knocks = [], t = 0, fired = null; for (; t < 14 && orb.mode !== 'spent'; t += STEP) { p.safe = 9; s.x = orb.x + (m.x > orb.x + 220 ? 60 : 420); by.x = m.x + 20; by.y = m.y; const was = m.hp; step(STEP); units = []; if (orb.mode === 'fire') fired ??= orb.on; if (m.hp < was) knocks.push(+(was - m.hp).toFixed(2)); }
+    ok('the beam is for it', fired === 'elite', fired); ok('four knocks', knocks.length === EYE.knocks.length, knocks.join(' ')); ok('the hide does not count', knocks.every(k => Math.abs(k - EYE.elite) < 1e-6)); ok('one that is far from it keeps its life', s.hp === 5, s.hp); ok('one beside it is struck once', by.hp === 5 - EYE.dmg, by.hp); ok('it ends and recharges', orb.mode === 'spent' && orb.last === 'elite', `after ${t.toFixed(1)} s`);
     for (let r = 0; r < EYE.rest + 1; r += STEP) { p.safe = 9; step(STEP); units = []; if (orb.mode === 'idle') break; } ok('ready again', orb.mode === 'idle', orb.mode);
     // 2: it comes into reach while the Eye charges for others; 3: it falls while the Eye charges, or burns
     ready(); m = elite(EYE.reach + 20); s = small(); ok('out of reach: the others', orbGoal() === 'foe', orbGoal()); orb.on = 'foe'; orbTurn('charge'); m.x = orb.x + 300; while (orb.mode === 'charge') step(STEP); ok('it came into reach: the beam is for it', orb.on === 'elite', orb.on);
