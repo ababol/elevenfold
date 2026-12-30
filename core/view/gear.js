@@ -33,5 +33,5 @@ export async function dressed(wear, who = 'sella') {
   const groups = new Map(); let home = null; for (const part of parts) for (const m of meshes(part.scene)) { const k = m.material.name; if (k === 'face') continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
   for (const o of now) if (o.isMesh) { home ||= o.parent; if (o.material.name === 'face') o.bind(bones, o.bindMatrix); else o.removeFromParent(); }
   for (const [name, list] of groups) { const glow = list.some(m => m.geometry.attributes._glow), o = new T.SkinnedMesh(mergeGeometries(list.map(m => even(m.geometry, glow))), list[0].material); o.name = name; home.add(o); o.bind(bones, new T.Matrix4()); }
-  oneCloth(scene); return {scene, ...await blinkOf(base), free() { for (const m of meshes(scene)) if (m.material.name !== 'face') m.geometry.dispose(); }};
+  oneCloth(scene); return Object.assign(await blinkOf(base), {scene, free() { for (const m of meshes(scene)) if (m.material.name !== 'face') m.geometry.dispose(); }});
 }

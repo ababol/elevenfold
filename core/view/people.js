@@ -16,7 +16,7 @@ export const lightReady = () => Simplifier.ready;
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => { if (!files.has(name)) await dress(name, await loader.loadAsync(`people/${name}.glb`)); }));
 async function dress(name, g) {
-  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); files.set(name, {scene: g.scene, ...more});
+  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); if (PHONE && name !== 'sella' /* title/alive.js paints with hers */) g.scene.traverse(o => { if (o.material?.name === 'face' && o.material.map) letGo(o.material.map); }); files.set(name, Object.assign(more, {scene: g.scene}));
 }
 /** All musicians of the Twelve, in a build that has them (tools/build.js, --band): {level: {play, locked}}. Then newPerson('mate-3') is the one of level 3. Elsewhere null. */
 let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(null) : band ||= Promise.all([import('./mates.js'), fetch('people/band.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })]).then(async ([{AT, MATES}, all]) => {
@@ -24,7 +24,14 @@ let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(nul
 }).catch(e => { band = null; throw e; });
 // How a figure wants to be drawn, and its picture with closed eyes.
 export async function blinkOf(g) {
-  const extra = g.parser.json.extras || {}, shut = extra.blink ? await g.parser.getDependency('texture', 1) : null; if (shut) { shut.colorSpace = T.SRGBColorSpace; shut.flipY = false; shut.anisotropy = 8; } return {extra, shut};
+  const {json} = g.parser, extra = json.extras || {}; if (!extra.blink) return {extra, shut: null}; const ready = t => { t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t; };
+  if (!PHONE) return {extra, shut: ready(await g.parser.getDependency('texture', 1))};
+  const t = json.textures[1], image = json.images[t.source ?? Object.values(t.extensions)[0].source], blob = new Blob([await g.parser.getDependency('bufferView', image.bufferView)], {type: image.mimeType}); let shut = null, asked = false; // unpacked when they blink for the first time
+  return {extra, get shut() { if (!asked) { asked = true; createImageBitmap(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}).then(b => { const t = ready(new T.Texture(b)); t.needsUpdate = true; shut = letGo(t); }, () => {}); } return shut; }};
+}
+// Phones: an unpacked face is 1 to 2 MB, and there are over a hundred. Once the graphics chip has it, the page needs it no more. (Should the chip lose it, a phone loads the page anew: mat.js.)
+function letGo(t) {
+  t.onUpdate = () => { const b = t.image; t.onUpdate = null; if (!(b instanceof ImageBitmap)) return; t.source.data = {width: b.width, height: b.height}; b.close(); }; return t;
 }
 // Cloth, leather and metal become one mesh: fewer things to draw for a big army. How shiny each point is stays with the point.
 export function oneCloth(scene) {
@@ -53,7 +60,7 @@ export function lighter(g, part = .25, off = .03, as = 'light') {
 }
 export function newPerson(name, friend = false, light = PHONE) { // friend: player two. light: the lighter body while they are small on the screen (once await lightReady() is done). name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
-  const {extra, shut} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
+  const {extra} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
   body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face;
   for (const o of meshes) {
     const m = o.material, line = m.name === 'line'; o.frustumCulled = o.isSkinnedMesh; /* models.js, joints */ o.castShadow = !line; o.receiveShadow = m.name !== 'face'; m.side = T.DoubleSide; m.shadowSide = T.BackSide; m.flatShading = !!own.flat && !/face|line/.test(m.name); m.envMapIntensity = .8; m.emissive.set('#ffffff'); m.emissiveIntensity = 0;
@@ -78,7 +85,7 @@ export function newPerson(name, friend = false, light = PHONE) { // friend: play
   function moveBody(dt, s) {
     if (kept) { J.armR.rotation.copy(kept[0]); J.foreR.rotation.copy(kept[1]); kept = null; }
     (s.pose || posePerson)(f, s, dt); J.nock.position.y += wrist + .2; root.updateMatrixWorld(true); if (!turned && (s.aim ? s.drawn : 0) > .3) { J.nock.position.y += (PULL - .42) * s.drawn; J.nock.updateMatrixWorld(true); } stringHand(dt, s);
-    if (face && shut && me.blinks && !window.KEEP) { next -= dt; face.m.map = next < 0 ? shut : face.open; if (next < -.13) next = 2.5 + Math.random() * 3.5; }
+    if (face && extra.blink && me.blinks && !window.KEEP) { next -= dt; face.m.map = next < 0 && file.shut || face.open; if (next < -.13) next = 2.5 + Math.random() * 3.5; }
     // hair and scarf ends: each hangs from its joint like a soft pendulum that follows how the joint moves
     for (const w of sways) { w.b.getWorldPosition(P); if (fresh) { w.was.copy(P); w.at.set(0, 0, 0); w.v.set(0, 0, 0); } D.copy(P).sub(w.was).divideScalar(Math.max(dt, 1e-3)); w.was.copy(P); if (D.length() > 30) D.set(0, 0, 0); const wind = (s.wind ?? 1) * .035 * Math.sin((s.time || 0) * 1.7 + P.x * 3 + w.b.id); w.a.set(-D.x * .085 * w.soft + wind * w.soft, 0, -D.z * .085 * w.soft + wind * .4); w.a.y = 0;
       const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n; for (let i = 0; i < n; i++) { w.v.addScaledVector(w.at, -70 * h).addScaledVector(w.a, 70 * h).multiplyScalar(Math.exp(-6.5 * h)); w.at.addScaledVector(w.v, h); } w.at.clampLength(0, .75 * w.soft + .25);

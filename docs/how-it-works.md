@@ -257,6 +257,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
 | `ENGINE=webgpu node tests/first.js build/NN night8,boss1,boss3` | no shader is drawn with first in play: every COLD list is empty |
 | `node tests/chip-gone.js build/01 1` (or `2`) | a phone whose graphics chip is taken away while the game loads: it loads again by itself, the second time with WebGL. A page that is left gives everything on the chip back |
+| `PHONE=1 node tests/leaving.js build/01` | a phone that opens the game twice in one tab: the page that is left lets go of its points, pictures and sounds at once. iOS allows both together 2,048 MB and closes the game above that. Also that faces, unpacked only when needed, still blink |
 | `ENGINE=webgpu node tests/helpers.js build/12` | the helpers that make drawing programs go after 20 s without work and come back for the next order |
 | `ENGINE=webgpu node tests/held.js build/01` | pictures that were thrown away really leave the memory: stillHeld stays near 0 |
 | `ENGINE=webgpu node tests/made.js build/01` | what WebGPU has to create for each picture |

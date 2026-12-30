@@ -343,7 +343,7 @@ const KINDS = {float: 5126, vec2: 35664, vec3: 35665, vec4: 35666, int: 5124, iv
 // A page that is left (another floor, loading again) can keep everything on the graphics chip while the next one loads. On an iPhone the two together were too much: iOS closed Safari's whole graphics process (886 MB, 30 December 2026).
 // So it is given back at once. If the browser brings such a page back, it has to load again.
 function leaving(gl) {
-  addEventListener('pagehide', () => { if (gl.left) return; gl.left = true; for (const w of gl.forge?.workers || []) w.terminate(); gl.device.destroy(); });
+  addEventListener('pagehide', () => { if (gl.left) return; gl.left = true; for (const w of gl.forge?.workers || []) w.terminate(); gl.device.destroy(); try { gl.ringBytes.buffer.transfer(0); } catch {} });
   const back = () => { if (gl.left && !document.hidden) location.reload(); }; addEventListener('pageshow', back); document.addEventListener('visibilitychange', back);
 }
 export async function openGpu(canvas) {

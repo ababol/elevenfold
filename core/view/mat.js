@@ -382,3 +382,18 @@ if (WEBKIT || PHONE) {
   for (const e of ['keydown', 'pointerdown']) addEventListener(e, x => { if (!answer) return; x.preventDefault(); x.stopImmediatePropagation(); answer(); }, true); // from the start, so that it comes before the menu's own
   for (const e of ['error', 'unhandledrejection']) addEventListener(e, () => { broken = !window.quality; }); document.getElementById('c').addEventListener('webglcontextlost', e => { if (WEBKIT || !(e instanceof WebGLContextEvent)) drawAgain(); }); // WebGPU sends the same event (gpu/gpu.js), but a plain one: phones with WebGL stay as they were
 }
+
+// Phones: the next floor, or the same one again, loads in the same process as the page that is left, and Safari takes that page's memory back only when it comes to it. The two together went over what iOS allows a page (2,048 MB) and it closed the game,
+// every time it was opened twice in one tab (iPhone 16 Pro, 30 December 2026). So a page that is left lets go by itself, at once, of all that is big: points, pictures, sounds. If the browser brings it back all the same, it loads anew.
+const big = [], known = new WeakSet(), keep = x => { if (x && !known.has(x)) { known.add(x); big.push(new WeakRef(x)); } return x; };
+export function empty() {
+  const free = a => { try { a?.buffer?.transfer?.(0); } catch {} /* memory of a WebAssembly stays */ };
+  for (const w of big.splice(0)) { const x = w.deref(); if (!x) continue; if (x.close) try { x.close()?.catch?.(() => {}); } catch {} else if (x.getChannelData) for (let i = 0; i < x.numberOfChannels; i++) free(x.getChannelData(i)); else free(x.array || x.data?.array); }
+}
+if (PHONE) {
+  const late = (of, name) => { const own = of?.[name]; if (own) of[name] = function (...a) { if (this && this !== window) keep(this); /* the player for sounds */ const p = own.apply(this, a); p?.then?.(keep, () => {}); return p; }; };
+  late(window, 'createImageBitmap'); late(window.BaseAudioContext?.prototype, 'decodeAudioData');
+  for (const k of ['setAttribute', 'setIndex']) { const own = T.BufferGeometry.prototype[k]; T.BufferGeometry.prototype[k] = function (...a) { const x = a.at(-1); if (x?.isBufferAttribute || x?.isInterleavedBufferAttribute) keep(x); return own.apply(this, a); }; }
+  T.BufferAttribute.prototype.onUploadCallback = function () { keep(this); }; // places of crowds
+  let left = false; addEventListener('pagehide', () => { left = true; empty(); }); const back = () => { if (left && !document.hidden) location.reload(); }; addEventListener('pageshow', back); document.addEventListener('visibilitychange', back);
+}
