@@ -1,0 +1,43 @@
+# Packs the game as the Windows program and starts it on a Windows machine of GitHub's. Nothing is put up for download: the report goes into loose objects of this repository.
+name: Try the Windows version
+on: {push: {branches: [claude/project-thread-rnmuq9], paths: ['.github/workflows/windows-try.yml', 'tools/windows/**']}}
+permissions: {contents: write}
+concurrency: {group: windows-try, cancel-in-progress: true}
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          V=45.8.2; U=https://github.com/electron/electron/releases/download/v$V; F=electron-v$V-win32-x64.zip
+          curl -fsSLO $U/$F; curl -fsSL $U/SHASUMS256.txt | grep "\*$F\$" | sha256sum -c -; mkdir -p /tmp/el && unzip -q $F -d /tmp/el
+          mkdir -p /tmp/kit && cd /tmp/kit && npm init -y >/dev/null && npm i --no-audit --no-fund resedit@3.1.1 pe-library@2.0.3 png-to-ico@3.0.2 esbuild@0.28.2 @fontsource/nunito-sans@6 @fontsource/cinzel@6
+      - run: |
+          node tools/build.js all --copy --site --two --out /tmp/site | tail -1
+          MODS=/tmp/kit/node_modules node tools/windows/pack.js /tmp/site packed win /tmp/el
+          cd packed && find . -type f | sort | xargs -d '\n' sha256sum | sha256sum | sed 's/^/::notice title=packed::/'
+      - uses: actions/cache/save@v4
+        with: {path: packed, key: "packed-${{ github.run_id }}", enableCrossOsArchive: true}
+  try:
+    needs: pack
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env: {TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: tools/windows}
+      - uses: actions/cache/restore@v4
+        with: {path: packed, key: "packed-${{ github.run_id }}", enableCrossOsArchive: true, fail-on-cache-miss: true}
+      - run: npm i --no-audit --no-fund --no-save --prefix tools/windows playwright-core@1
+      - run: node tools/windows/try.js packed/ElevenFold/ElevenFold.exe seen
+        timeout-minutes: 45
+      - if: always()
+        run: node tools/windows/keep.js seen seen
+      - name: Two copies, over the real meeting service
+        if: always()
+        timeout-minutes: 10
+        shell: bash
+        run: FLOORS=2 PW=$PWD/tools/windows/node_modules/playwright-core DATA="$RUNNER_TEMP" node tools/windows/two.mjs two packed/ElevenFold/ElevenFold.exe > two.txt 2>&1; mkdir -p two && cp two.txt two/ && tail -30 two.txt
+      - if: always()
+        run: node tools/windows/keep.js two two
