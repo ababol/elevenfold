@@ -128,7 +128,7 @@ class Gpu {
       queue.writeTexture({texture: t.tex, mipLevel: level, origin: [x, y, z]}, src, {offset: start, bytesPerRow: stride, rowsPerImage: rows}, [w, h, d]); return;
     }
     if (!w || !h) return; const put = source => queue.copyExternalImageToTexture({source, flipY: !!this.store[37440]}, {texture: t.tex, mipLevel: level, origin: [x, y, z], premultipliedAlpha: !!this.store[37441]}, [w, h]);
-    try { put(data); } catch (e) { if (!(data instanceof HTMLImageElement)) throw e; const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(data, 0, 0); put(c); this.gpu.images = 'drawn'; } // by way of a canvas what is clear loses its colour, and leaves get dark edges
+    try { put(data); } catch (e) { if (data.getContext) return; /* a canvas nobody has drawn on yet: empty, as the new picture is */ if (!(data instanceof HTMLImageElement)) throw e; const c = new OffscreenCanvas(w, h); c.getContext('2d').drawImage(data, 0, 0); put(c); this.gpu.images = 'drawn'; } // by way of a canvas what is clear loses its colour, and leaves get dark edges
   }
   generateMipmap(k) { // each level is the one before at half the size
     const t = this.bound(k); if (!t?.tex || t.levels < 2) return; this.end(); const e = this.open(), pipe = this.small(t.format), linear = this.sampler({min: 9729, mag: 9729, s: 33071, t: 33071, r: 33071, aniso: 1}, false);
@@ -186,7 +186,7 @@ class Gpu {
   getBufferSubData(_, at, out) { const b = this.buffers[35051]; new Uint8Array(out.buffer, out.byteOffset, out.byteLength).set(b.bytes.subarray(at, at + out.byteLength)); }
   fenceSync() { const s = {done: false}; this.flush(); Promise.all([this.reading, this.device.queue.onSubmittedWorkDone()]).then(() => { s.done = true; }); return s; } clientWaitSync(s) { return s.done ? 37146 : 37147; } getSyncParameter(s) { return s.done ? 37145 : 37144; } deleteSync() {} waitSync() {}
   /* ---------- programs ---------- */
-  createShader(kind) { return {kind, text: ''}; } shaderSource(s, t) { s.text = t; } compileShader() {} getShaderParameter() { return true; } getShaderInfoLog() { return ''; } getShaderSource(s) { return s.text; } deleteShader() {} createProgram() { return {id: ids++, half: null, serial: 0}; } attachShader(p, s) { p[s.kind === 35633 ? 'vertex' : 'fragment'] = s.text; } detachShader() {} bindAttribLocation() {} validateProgram() {} isProgram(p) { return !!p; }
+  createShader(kind) { return {kind, text: ''}; } shaderSource(s, t) { s.text = t; } compileShader() {} getShaderParameter(s, k) { return k === 35663 ? s.kind : true; } getShaderInfoLog() { return ''; } getShaderSource(s) { return s.text; } deleteShader() {} createProgram() { return {id: ids++, half: null, serial: 0}; } attachShader(p, s) { p[s.kind === 35633 ? 'vertex' : 'fragment'] = s.text; } detachShader() {} bindAttribLocation() {} validateProgram() {} isProgram(p) { return !!p; }
   deleteProgram(p) { if (this.program === p) this.program = null; }
   module(code) { let m = this.modules.get(code); if (!m) { m = this.device.createShaderModule({code}); this.modules.set(code, m); m.getCompilationInfo?.().then(i => { const bad = i.messages.filter(q => q.type === 'error'); if (bad.length) { const l = code.split('\n'); this.errors.push(...bad.slice(0, 2).map(q => `${q.message} | ${(l[q.lineNum - 1] || '').slice(0, 300)}`)); (this.gpu.broken ||= []).push(code); } }); } return m; }
   linkProgram(p) {
