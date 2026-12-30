@@ -20,5 +20,5 @@ function buyWare(w) {
   burst(p.x, p.y - 22, w.what === 'arrows' ? ['#fff1cf', '#ff5a3c'] : ['#fff6d0', '#ff9a8f', '#ffd766'], 22, 90);
 }
 function merchantSpots(add) {
-  wares.forEach((w, n) => { if (w.sold) return; const well = w.what === 'drink' && p.hp >= K.maxHp; add(MERCHANT.x + MERCHANT.at[n], w.what, well ? 0 : w.cost, well ? null : () => buyWare(w), {reach: 20, ware: w, words: well ? 'You have all your hearts' : w.words}); });
+  wares.forEach((w, n) => { if (w.sold) return; const well = w.what === 'drink' ? p.hp >= K.maxHp && 'You have all your hearts' : w.what === 'heart' ? K.maxHp >= TUNE.most.hearts && `${TUNE.most.hearts} hearts are the most you can have` : w.what === 'arrows' && K.quiver >= TUNE.most.arrows && `${TUNE.most.arrows} arrows are the most you can have`; add(MERCHANT.x + MERCHANT.at[n], w.what, well ? 0 : w.cost, well ? null : () => buyWare(w), {reach: 20, ware: w, words: well || w.words}); });
 }

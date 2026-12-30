@@ -115,7 +115,7 @@ async function develop(from) { // fetches the last minute in strips of about a s
   for (const {row, cells} of strips) {
     if (gl.isContextLost() || on && PLAYING.test(state)) break;
     const px = data.next || new Uint8Array(SIDE * (h + 1) * 4), read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), pack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, roll.sheets[Math.floor(row / rows)].f); gl.readPixels(0, row % rows * h, SIDE, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, roll.sheets[Math.floor(row / rows)].f); gl.readPixels(0, row % rows * h, SIDE, h, gl.RGBA, gl.UNSIGNED_BYTE, px); if (gl.reading) await gl.reading; /* WebGPU answers later */ gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
     data.next = (await ask({strip: px, stride: SIDE * 4, cells}, [px.buffer])).strip; if (!data.next) break;
     if (!document.hidden) await new Promise(done => setTimeout(done, 20)); // room for the pause menu's own pictures
   }

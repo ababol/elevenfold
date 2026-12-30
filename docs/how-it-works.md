@@ -40,7 +40,7 @@ A level never replaces a file of the core: the build stops if both have the same
   - `view/areas.js` may export `DISC`: its own sun or moon in the shared sky (GLSL, see `core/view/sky.js`).
   - `view/areas.js` may export `SURFACES`: materials only this level has (`core/view/mat.js` says how).
   - `view/grass.js` with `tex/grass.webp`: high plants to walk through (03, 05, 07, 08, 11, sky; level 1 has `meadow.js`). Loaded by `view/world.js`; phones get a lighter version (`PHONE_GRASS = false` in `grass.js` gives them the old ground). `?grass=today` shows the floor without them. Arrows open the plants on their way, the enemies' the widest, so that they can be seen: `furrows` (computers, level 2) and `airflow` (phones) in `core/view/blades.js`, where all the numbers are.
-  - In the rules: a monster with `hang` (asleep) shows no life bar, `GOLEM.aim` is the height soldiers aim at.
+  - In the rules: a monster with `hang` (asleep) shows no life bar, `GOLEM.aim` is the height the Eye aims at.
   - Only level 12 so far: `context` the canvas's own drawing context, `hud` (true: the usual lines on the screen stay away); from `createLevel`: `project(x, y, z)` where a place stands in the picture when the level bends it, `paint(dt)` (true: it drew the whole picture itself).
 
 - `level.json`: `title`, `search`, `page` (where it is published), `loading`, `styles`, `rules`, `late`, and `without`: shared files this level never loads (`models/hall-*`). `"guest": "12"` (level 1): the last boss of that level in the opening; its code is added to `view/mates.js` by the build, its models are packed into `opening/dragon.glb` by `tools/pack-dragon.js`.
@@ -51,11 +51,11 @@ A level never replaces a file of the core: the build stops if both have the same
 Optional, each explained where the core asks for it:
 
 - uneven ground: `floor(x)` gives the height of the ground at x, `stand(x, who)` where feet are held there, on the ground or afloat (`who`: the body that asks, if one does). The rules ask through `floorAt` and `standAt`; both may only read what the rules hold. Without them everything lies at `GROUND_Y`.
-- who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `aloof`, `ember`, `colour`
+- who comes and what they do: `strays`, `guards`, `heavy`, `hunters`, `camp` (`deck`, `back`), `ember`, `colour`
 - arrows: `keeps`, `arrow`, `unbent`, `lands`, `harm`
 - the boss on simple phone controls, where Sella shoots by herself: `aim({fly, angleTo, free})` gives the angle of a good shot, or null while none makes sense; `warns` names the warning times in `TUNE.boss` that get longer on a phone; `aims` is the sentence for the Commands page, `close` how far above or below her a monster still counts as next to her (80), less when the lowest ledge is lower than that. Without `aim` she shoots at the lit heart as in level 1. `pace` is the time in seconds between two of these arrows, if the usual one is too slow (level 3 has three heads to hit).
 - `wakeAt()`: the point the Eye's beam holds on to while it wakes the sleeping boss, `{x, y, z}`: its closed eye, for example. x and y as everything in the rules, z in metres in front of the road (1.2 if not said). See "How the Eye wakes a boss". `wakeWide`: how far the sleeping body reaches to the right of `boss.x`, so that the picture shows all of it.
-- also from `view/level.js`: `openTitle` gets `light(x, hour, {sun, moon})`, a morning if only x is given; `MOONLIT` fights the boss by moonlight at every hour; a third number in `PERCH` is how much further back each next archer on a wall stands. `LAND` in `view/world.js` may hold `bank` (where people stand at the water) and `soil` (the height of a field's bed)
+- also from `view/level.js`: `openTitle` gets `light(x, hour, {sun, moon})`, a morning if only x is given; `MOONLIT` fights the boss by moonlight at every hour; a third number in `PERCH` is how much further back each next archer on a wall stands. `UNDER_WALL` is what carries the next wall where the ground lies lower than the town, as the quay does in level 5: its place then shows that in yellow too. `LAND` in `view/world.js` may hold `bank` (where people stand at the water) and `soil` (the height of a field's bed)
 - `fast` and `tall` on a wave give it its own speed and height; a burning stone with `own: true` is the level's to draw too; `tops: {gap, back}` says how archers stand on the level's real walls
 - the picture: `barTop`, `leaving` (two lines when a floor is left). An enemy's shot, a wave or a falling stone with `own: true` is drawn by the level itself; `ARROWS` in `view/level.js` gives arrows and their trails other colours and lengths (see level 11); `RIFT_LIGHT` in `view/level.js` is the light of a level's own portals
 
@@ -101,7 +101,7 @@ Arnaud, 30 December 2026: "it teleport to next base, well it should walk/be tran
 
 ## Hold E
 
-Where something is missing, holding E steps the eye back to the place where you get it (`lead`, `wanted`, `stepGuide` in `core/rules/game.js`; `missing`, `guided` in `core/view/hud.js`). Arnaud, 30 December 2026: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map". So once the catapult is bought, the siege workshop shows its sign without a cross, with an arrow to the side where it stands, and holding E there shows it, drawn in gold. Test: `node tests/where.js build/NN`.
+Where something is missing, holding E steps the eye back to the place where you get it (`lead`, `wanted`, `stepGuide` in `core/rules/game.js`; `missing`, `guided` in `core/view/hud.js`). Arnaud, 30 December 2026: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map". So once the catapult is bought, the siege workshop shows its sign without a cross, with an arrow to the side where it stands, and holding E there shows it, drawn in gold. At a mounted knight's statue nothing is paid in advance: while no villager is free it only shows the villager with a cross, and holding E shows the camp. Test: `node tests/where.js build/NN`.
 
 ## The way out
 
@@ -114,10 +114,12 @@ Arnaud, 27 December 2026: "we should hold E to leave", so that nobody leaves a l
 
 ## From level to level
 
-`core/rules/march.js`. When the boss has fallen, up to 2 mounted knights and 18 others go to the gate by themselves and through it; in level 1 they board the zeppelin and stay on its decks for the flight (`levels/01/rules/port.js`, `view/ending/zeppelin.js`). The next level begins the morning after, with them. Coins and gear stay behind. Whoever loses starts the level again on day 1, without the army that came along.
+`core/rules/march.js`. When the boss has fallen, up to 2 mounted knights and 18 others go to the gate by themselves and through it; in level 1 they board the zeppelin and stay on its decks for the flight (`levels/01/rules/port.js`, `view/ending/zeppelin.js`). The next level begins the morning after, with them and with everything the player wears (`came.kit`, for player two `came.friend`; `wears()` puts it on), the merchant's hearts and arrows "for good" included. `TUNE.most` limits both: 10 hearts, 15 arrows. Coins stay behind. Whoever loses starts the level again on day 1, without the army and the gear.
+
+The next floor begins by itself: `won()` in `core/main.js` turns the picture white (`ascend`) and opens the page of the floor above, which begins to play without its title screen (`arriveHere`). The panel with "Next floor" is only left where the next floor is not beside this page (`BESIDE`), as on private pages, and for whoever comes back with the browser's button. Whoever loads a floor again gets its title screen, with "Continue".
 
 - `clock.day` counts the whole journey and is what the player sees. `dayHere()` is the day of this level (loot), `hard()` the day the monsters go by: `MARCH.weighs` says how much the days before count. New rules about "later days" ask `hard()`.
-- `came` holds who comes along, set before the first `reset()`. Every level is a page of its own, so `main.js` reads it from the address, `#came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<the trail, see "The saved game">`, and "Next level" on the panel writes it. The address of the next level is `page` in its `level.json`; `--site` leads to `../NN/` instead, for all levels side by side on one site, `--alone` leaves the button out.
+- `came` holds who comes along, set before the first `reset()`. Every level is a page of its own, so `main.js` reads it from the address, `#came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<the trail, see "The saved game">-<what they wear>-<what player two wears>`, and `above()` writes it. The address of the next level is `page` in its `level.json`; `--site` leads to `../NN/` instead, for all levels side by side on one site, `--alone` leaves the button out.
 - `LEVEL.climb(x)`: how high the way to the gate is at x, for stairs that are neither ground nor steps (level 12). `LEVEL.marches(u, dt)`: true when the level moves this soldier itself (level 1). From `createLevel`: `crew(draw, dt, now)` draws soldiers who stand somewhere else than on the road.
 - To try a level that way: developer menu, "Begin with an army from the floor before".
 
@@ -141,9 +143,16 @@ The story, approved by Arnaud on 29 December 2026: twelve musicians shared their
 
 The music: `core/music/band-NN.mp3` is the whole menu song with the musicians of the first NN places of the tower, exactly 128 s at 90 beats a minute, a loop without a gap. The menu can change from one to the next in the middle of a bar because all of them have the same length and the same beat: never make one longer or shorter. `core/music/freed-NN.mp3` is the moment of the rescue, 8 bars: alone for two, then with everybody who is free. A level gets only the ones it can need (`tools/build.js`). They play the exact notes of `menu.mp3`; the parts one by one and the score are in the project's files, `band-song/`; `source/gamemusic.py` there makes these files again when the order of the musicians changes.
 
+## Nights in the houses
+
+Arnaud, 30 December 2026: "zzzzz" above a house where a farmer or a builder sleeps, and hearts with a baby "if they are making baby"; "only 2 adult can make baby (and need to be one women one man)".
+
+- `beds()` in `core/rules/folk.js` says who sleeps where. `courtship()` decides once a night, as soon as a woman and a man sleep in the same house, whether they have a child (`TUNE.family`). It is born in the morning if both slept through. The faces take turns: an even `look` is a woman, an odd one a man (`FACES` in `core/view/people.js`), so a new face must keep that order.
+- `houseSigns()` in `core/view/hud.js` shows it. `sleepSign` and `babySign` below it are drawn and moved by Astra, both only functions of time.
+
 ## The music hall
 
-Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and "it should not appear on ground floor level since there is no musician". So at the left end of levels 2 to 12 stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the floors below stands in it.
+Arnaud, 27 December 2026: "they should play at the beginning of each level, like the base is slightly bigger and with a philharmonic building", and on 30 December "should we not display the empty philarmony on ground floor too?". So at the left end of every level stands The Shell, by Astra 6.3, picked by Arnaud out of three. Everybody who was freed on the floors below stands in it. On the ground floor that is nobody: the hall is empty and silent, its petals stay folded, no flame burns, and only the microphone waits on the stage.
 
 - `LEVEL.hall: true` in `rules/level.js` says that a level has it. The road then begins 465 pixels further left, and `LEFT`, `YARD` and `WORLD.min` move along (`core/rules/hall.js`). Nothing else of the level moves. `START` is where the road began without it: what is counted from the start of the road, like the trees that saved games know by their place, is counted from there.
 - `hallPlayers()`: who stands in it. `hallNear()`: 0 to 1, how close you are to a hall that plays; 0 at night, under a red moon and while the boss is awake. No rule depends on them, so two players need not agree on it.
@@ -151,7 +160,7 @@ Arnaud, 27 December 2026: "they should play at the beginning of each level, like
 - `createHallBand` in `core/view/band.js` seats the players once everything the level itself needs has come. The build gives every level one file with the musicians of the floors below (`people/band.glb`). They have a quarter of their triangles there, also on computers, and are pictures like every small figure on phones.
 - The song is in `core/main.js` (`hearHall`, `HALL_SONG`): `music/band-NN.mp3` with exactly those players. It grows with `hallNear()` while the level's own song fades to almost nothing, and goes on unheard while you are away. `window.hallBeat()` says where it is, and the players and the petals keep to it. The recording is the one the menu plays, and is only decoded again if the menu has none.
 - The scenery of a level (`LAND.from` in its `view/world.js`) reaches 48 metres further left than before, always by whole steps of its loops, so that no tree or house of the old land looks different. The way in, where Sella comes from, stands at the new end.
-- Level 1 has no hall on its road, but its opening shows it with the band in front of it (see `levels/01/opening/opening.js`): `createHall({at, players})` stands anywhere, and `update()` takes `open` and `here` for the petals and the flames.
+- The opening of level 1 (`levels/01/opening/opening.js`) plays in the level's own hall, with the band in it: while it runs, it alone calls `update()`, which takes `open` and `here` for the petals and the flames. In a level without a hall, `createHall({at, players})` stands anywhere.
 - Developer menu, Places: "Music hall".
 
 ## The saved game
@@ -204,6 +213,14 @@ A drawing order costs a phone more than the points it covers, so everything here
 - The proof is a real phone: the game's address with `?speed` (`core/speedtest.js`), one screenshot after 3 minutes. `?speed=film` times what plays by itself (title, opening shot, zeppelin), second by second. `?speed=parts` shows what each part of a picture costs, `?speed=why` what holds the pictures back on a phone that has slowed itself down (a finger, the points, our code, too little to do), `?speed=gpu` what each kind of point costs the graphics chip then. The timings of a computer say nothing about it.
 - Things that never change among each other belong into one mesh, or one `InstancedMesh`. `getParameter`, `readPixels` and three.js's `copyTextureToTexture` make the game wait for the graphics chip: not while playing.
 
+## The drawing engine: WebGPU
+
+Computers, iPhones and iPads draw with WebGPU; Android (not tried there yet) and browsers without it draw with WebGL. three.js and the levels know nothing about it: `core/gpu/gpu.js` gives three.js an object that looks like WebGL 2 and draws with WebGPU, and `core/gpu/glsl.js` translates every shader from GLSL to WGSL while the game starts. A new level needs nothing special. `?engine=webgl` or Pause, Developer, "Draw with WebGL" goes back; the frame rate line names the engine.
+
+- **Shaders take time in Safari's engine**: 0.3 s for each one the browser has never seen, a few ms at later starts, and it finishes one only when it is first drawn with. Two helpers (`Forge` in `gpu.js`) make each one and draw with it once, before the game does.
+- **What has no shader yet is not drawn**, but only in pictures that are drawn again all the time: the main picture, shadows, and render targets marked `target.again = true` (`GPU.road` in `core/view/view.js`). Never mark one that is drawn once and kept.
+- **The very first start** is therefore longer: the title's shaders come first, and if Play is pressed early the loading screen returns until the picture, or the opening shot, is complete (`hold` in `core/main.js`).
+
 ## The icon on a phone's home screen
 
 `core/home/` holds it for every level: `icon-180.png` for iPhone and iPad, the rest for Android and the browser's tab, named in `app.webmanifest`. `icon-mask.png` is the same picture a little smaller, because Android cuts icons into circles and other shapes. Only builds with `--alone`, `--two` or `--site` have it: a private page has no room for more files, and nobody adds one to a home screen. A phone keeps the icon it had when the game was added; to see a new one, remove the game from the home screen and add it again.
@@ -214,7 +231,7 @@ A drawing order costs a phone more than the points it covers, so everything here
 
 Each player has their own coins (`run.coins`), gear, and goods at the merchant's (`wares`); the city, the army and the day belong to both. Gear that is found comes once for each (`b.of`), a coin that lies there is for whoever is closest. In a game played alone, the pause menu also offers "Play as two": the friend steps into that game whenever they open the link (`two.join`), and finds their own things again if they leave and come back (`two.part`).
 
-Two people can play the whole tower. When a floor is won, either of them presses "Next floor" and both pages leave for the floor above, with the army (`onward` in `play.js`). The window remembers for a quarter of an hour that two are on their way (`sessionStorage`, `elevenfold-two`), so the next page connects them by itself (`arrive`). This needs all floors side by side on one site (`--site`). After the last boss the game for two ends, and each goes to the party on their own screen (`finish`).
+Two people can play the whole tower. When a floor is won, both pages leave for the floor above by themselves, with the army and everybody's own gear (`onward` in `play.js`). The window remembers for a quarter of an hour that two are on their way (`sessionStorage`, `elevenfold-two`), so the next page connects them by itself (`arrive`). From the moment one is `going`, everything but the friend's `up` is ignored: a world sent again then would wipe that note. This needs all floors side by side on one site (`--site`). After the last boss the game for two ends, and each goes to the party on their own screen (`finish`).
 
 A code is one letter for the floor and ten at random, because every floor is a page of its own. On a website it travels inside the link. In the program for Steam and the Mac there is no address to send: when `window.desktop.floors` is there, the cards show the code, and "Join a friend" takes one and opens the right floor.
 
@@ -236,6 +253,11 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `tests/same.sh OLD NEW seeds=3 seconds=40 games=1` | two builds play exactly the same: every scene and whole games with the same random numbers |
 | `tests/same-pictures.sh OLD NEW` | they look the same |
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
+| `ENGINE=webgpu node tests/first.js build/NN night8,boss1,boss3` | no shader is drawn with first in play: every COLD list is empty |
+| `ENGINE=webgpu node tests/helpers.js build/12` | the helpers that make drawing programs go after 20 s without work and come back for the next order |
+| `ENGINE=webgpu node tests/held.js build/01` | pictures that were thrown away really leave the memory: stillHeld stays near 0 |
+| `ENGINE=webgpu node tests/made.js build/01` | what WebGPU has to create for each picture |
+| `tests/fps/chip.js`, `pipes.js`, `stops.js`, `groups.js`, `forge.js` | pasted into the running game on a Mac: time of a picture without the screen's limit, time of a new shader, what happened in each long picture, which groups of pictures are made and why (each costs memory), what each new drawing program costs on a first visit |
 | `node tests/forgive.js build/12` | the end of level 12 for two: both hear the story, one answers the question, both worlds stay the same |
 | `node tests/coop.js build/01` | two connected players keep exactly the same world; `only=new came=9` begins on day 9 with an army from the level before |
 | `node tests/leave.js build/*` | nobody leaves a level by mistake: walking into the way out, standing there, quick presses and picking up gear are not enough, holding E is |
@@ -246,10 +268,15 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/coop-moments.js build/01` | what two players do together works in the rules of level 1: lifting a friend, the Eye, portals, the boss, the zeppelin |
 | `node tests/film-two.js build/01 lift` | the same in two real browsers over WebRTC, as a film; `tests/film-moments.js` lists the moments. Needs `peer` from npm and ffmpeg |
 | `node tests/games.js build/NN games=8 "at once=4"` | the computer player can win, how often and how fast; `army=0` must never win; `tune="NIGHT.more=2"` tries other numbers, `tune="came = {level: 6, day: 40, rider: 2, knight: 9, kip: 9}"` begins with an army from level 6 |
+| `node tests/troops.js build/NN` | how long an archer and a knight on foot live and what they beat, whether flying monsters reach the archers behind the wall, that archers stay behind it beside an open portal, that the army goes out with the player on a night without portals, and that it goes back to the last wall while the boss is awake (on level 8, part 3 begins on the drifting island, where they stand still); `only=night` runs one part, `tune="TROOPS.kip.hp = 3"` tries other numbers |
+| `node tests/families.js build/NN games=4` | whole games of the computer player: a child only comes from a woman and a man who slept in the same house, the hearts are seen the night before, and no sign stands over a house where nobody sleeps |
 | `node tests/site.js build/NN` | the third and the fourth wall can be built although an open portal stands close by: a player who shoots slowly guards two builders on 24 mornings while the portal sends the level's strong ones. `tune="TUNE.riftSees=340"` is how it was before 28 December 2026: on Aurora Works not one wall in 16 mornings. `tune="TUNE.aside=0"`: the monsters that live there stay beside the place, as before that evening; on 02 wall 4 then stands on almost no morning. The player never steps back, so with `heavy=1` a strong one from the portal can still kill it (wall 3 of 07); `heavy=0` sends what the portal really sends |
+| `node tests/night-work.js build/NN` | once every portal is closed and no attacker is left, builders go on working at dusk and at night (`workHours` in core/rules/folk.js) and farmers sleep; with a portal open builders stay in |
 | `node tests/wake-night.js build/NN` | at dusk and at night the Eye wakes the boss once every portal is closed, and not while something attacks |
 | `node tests/leave-two.js build/NN` | two players free the musician and leave through the way out, once led by each: the floor ends for both, and the same army goes up |
-| `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, "Next floor" pressed by one, starting without a friend who doesn't come, two on one keyboard |
+| `node tests/next-floor.js SITE` | from each floor to the next in the real pages: no screen between, and army, day, gear, hearts and arrows come along; `film=1` plays the whole way out |
+| `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, both floors changing by themselves with everybody's gear, starting without a friend who doesn't come, two on one keyboard |
+| `node tests/relay-two.js build/01` | two homes without a direct way: the game goes over the backup route alone (`server/relay/`) |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/play.js` | plays the whole tower on this computer: builds every floor and serves them at http://localhost:8470 with a page to choose a floor from |
 | `node tests/casual.js build/NN` | a beginner on a phone who only does what the elf's phone hint says (`touch` in core/elf/boss-hints.js: where to stand, when to jump) wins every part of the boss fight; Sella shoots by herself |
@@ -257,6 +284,7 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/back.js build/11 out part=1` | how the White Archer's own arrow comes back and stuns her: a strip of pictures |
 | `node tests/wind.js build/10 out` | what a boss sends along the ground as an attack of its own (levels 02, 10, 11): a strip of pictures |
 | `node tests/look.js build/NN out.jpg scenes=all part=0 of=4` | pictures of every scene to look at, and every error of the page |
+| `node tests/steady.js build/NN` | walks the whole road at five hours and says where the light turns with the place instead of the hour |
 | `node tests/loading.js build/NN` | the page still starts when files get lost on the way, and says so when the connection is gone |
 | `node tests/safari.js build/01 name` | how smooth a level is in Safari's engine, as an iPhone: standstills while loading, a turn of the phone meanwhile, pictures per second and every stop in the first 45 s. Run it on a Mac (`npx playwright install webkit`) |
 | `node tests/cost.js build/01 name slow` (then `fights`: all three parts of the boss fight; `boss`: its last part, thing by thing) | what one picture costs on a phone, part by part, at full speed and slowed down as iOS does to a warm phone. 60 pictures a second need 16.7 ms, 30 need 33.3. On a Mac. Nothing (bones, points, pictures) may be sent to the graphics chip between two drawing orders of one pass: `core/view/screen.js` says why |

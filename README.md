@@ -67,6 +67,7 @@ A game controller works too, and so do phones and tablets.
 | [`core/`](core) | what all floors share: rules, picture, sound, controls, menu, two players |
 | [`levels/`](levels) | one folder for each floor: its land, monsters, boss, music and models |
 | [`server/saves/`](server/saves) | the small service for online saves and the leaderboard |
+| [`server/relay/`](server/relay) | hands out short-lived keys for two-player's backup route |
 | [`website/`](website) | the website, [elevenfoldgame.com](https://elevenfoldgame.com) |
 | [`tools/`](tools) | puts a floor together from `core/` and its own folder |
 | [`tests/`](tests) | plays the floors by itself and checks them |

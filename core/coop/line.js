@@ -2,8 +2,10 @@
 // A small "meeting" server only introduces them, with a random code; the game itself never passes through it.
 // To play.js this is a "line": {code, open, trouble, silent, key(o), tell(o), road(), stop()} and what it calls: on.key(o), on.tell(o), on.open(), on.shut(). Steam's network can offer the same later.
 
-/** Change these to use your own servers. Left empty: PeerJS's free public meeting server and its default helpers. */
-export const SERVERS = {meeting: {}, ice: null, ...window.ELEVENFOLD_SERVERS};
+/** Change these to use your own servers. meeting: left empty it is PeerJS's free public one. ice: helpers that find the way between two homes. relay: an address that gives out keys for a backup route, for homes without a direct way (server/relay/), '' for none. only: 'relay' tries the backup route alone, for a test */
+export const SERVERS = {meeting: {}, ice: [{urls: 'stun:stun.cloudflare.com:3478'}], relay: 'https://elevenfold-relay.elevenfoldgame.workers.dev/ice', only: 'all', ...window.ELEVENFOLD_SERVERS};
+/** the helpers for one connection, and how many seconds their key works. Without an answer in time the direct way is all there is */
+async function helpers() { if (!SERVERS.relay) return {list: SERVERS.ice, lasts: 0}; try { const r = await fetch(SERVERS.relay, {signal: AbortSignal.timeout(4000)}), o = await r.json(); if (!r.ok || !Array.isArray(o.iceServers)) throw new Error(o.error || r.status); return {list: o.iceServers, lasts: o.lasts || 3600}; } catch (e) { console.warn('No backup route', String(e.message || e)); return {list: SERVERS.ice, lasts: 0}; } }
 const NAME = 'elevenfold-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', FAST = 100, PART = 5000; // PART: letters in one message at most, a browser refuses very long ones
 // A code: one letter for the floor, then ten at random. The floor is in it because every floor is a page of its own, and in the program for Steam and the Mac there is no address to send (play.js).
 const secret = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => LETTERS[v % LETTERS.length]).join(''), newCode = () => LETTERS[placeOf() - 1] + secret();
@@ -20,7 +22,8 @@ const REASONS = {'peer-unavailable': 'nobody', 'browser-incompatible': 'browser'
 
 /** join: the code of the friend's game. '': open a game of your own and wait. again: with this code, because the friend already knows it. Gives {failed: why} when that doesn't work. */
 export async function createLine(join, on, again = '') {
-  const Peer = await library().catch(() => null); if (!Peer) return {failed: 'network'}; const options = {debug: 0, ...SERVERS.meeting}; if (SERVERS.ice) options.config = {iceServers: SERVERS.ice};
+  const Peer = await library().catch(() => null); if (!Peer) return {failed: 'network'}; const way = await helpers(), config = {iceServers: way.list, iceTransportPolicy: SERVERS.only}, options = {debug: 0, config, ...SERVERS.meeting};
+  let renews = performance.now() + way.lasts * 700; const renew = async () => { renews = Infinity; const w = await helpers(); if (w.lasts) config.iceServers = w.list; renews = performance.now() + (w.lasts * 700 || 60000); }; // a key ends after some hours; the next connection of this game then has a new one
   let peer, friend = null, stopped = false, trouble = '', dialled = 0;
   const open = id => new Promise(done => {
     const q = id ? new Peer(id, options) : new Peer(options), late = setTimeout(() => { q.destroy(); done('network'); }, 12000);
@@ -43,7 +46,7 @@ export async function createLine(join, on, again = '') {
     c.on('close', () => { if (friend === f) { friend = null; on.shut(); } }); c.on('error', () => c.close());
   }
   const dial = () => { dialled = performance.now(); trouble = ''; welcome(peer.connect(NAME + join, {serialization: 'json', reliable: true})); }, quiet = () => friend ? (performance.now() - friend.at) / 1000 : Infinity;
-  const beat = setInterval(() => { if (join && !peer.disconnected && performance.now() - dialled > (trouble === 'nobody' ? 2500 : 6000) && quiet() > 5) dial(); if (friend?.c.open) friend.c.send({beat: 1}); }, 1000); // keep calling while there is no answer
+  const beat = setInterval(() => { if (way.lasts && performance.now() > renews) renew(); if (join && !peer.disconnected && performance.now() - dialled > (trouble === 'nobody' ? 2500 : 6000) && quiet() > 5) dial(); if (friend?.c.open) friend.c.send({beat: 1}); }, 1000); // keep calling while there is no answer
   if (join) dial();
   return {
     get code() { return code; }, get open() { return !!friend?.c.open; }, get trouble() { return friend ? '' : trouble; }, /** seconds since the last word from the friend */ get silent() { return quiet(); },

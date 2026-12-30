@@ -1,7 +1,8 @@
 // Shows the rules as a 3D scene. It reads the same state as the 2D game (p, mobs, town, boss, ...) and never changes it.
 import * as T from 'three';
+import {openGpu} from '../gpu/gpu.js';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
-import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE} from './mat.js';
+import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE, WEBKIT} from './mat.js';
 import {M, MAT, load, have, still as model, figure, relod} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
@@ -37,12 +38,14 @@ import {paintBlades} from './blades.js';
 import {shineOwn} from './own-lamps.js';
 import * as OWN from './level.js'; // what only this level has: its boss, its weather, its ending (levels/NN/view/level.js)
 
-const canvas = document.getElementById('c'), renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
+// The game draws with WebGPU (gpu/gpu.js). ?engine=webgl in the address, or the button on the test page, takes today's WebGL instead, to compare.
+const canvas = document.getElementById('c'), engine = window.ENGINE || new URLSearchParams(location.search).get('engine') || (() => { try { return localStorage.getItem('elevenfold-engine'); } catch {} })() || (PHONE && /Android|Chrome/.test(navigator.userAgent) ? 'webgl' /* not tried there yet */ : null), gpu = engine === 'webgl' ? null : await openGpu(canvas).catch(e => { console.error(e); return null; }); window.GPU = gpu?.gpu || null;
+const renderer = new T.WebGLRenderer({canvas, context: OWN.context?.(canvas) || gpu /* a level may prepare it first, to bend the whole picture */, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.KEEP});
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.autoClear = false; renderer.outputColorSpace = T.LinearSRGBColorSpace; // the last pass does the conversion
-const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); scene.fog = new T.Fog('#cfeaf2', 40, 330);
+let wetPicture = null; const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 16 / 9, 0.4, 1300), screen = new Screen(renderer); camera.layers.enable(1); if (window.GPU) GPU.road = () => { const t = renderer.getRenderTarget(); return t === screen.main || !!t && (t.again /* the water's own (water/canal-water.js), a travel portal's, the outline of what is chosen */ || t.texture.name.endsWith('.shadowMap') || t === wetPicture?.()); }; /* only in these pictures, which are always drawn again, may something wait for its program */ if (window.GPU) { const set = renderer.setRenderTarget; renderer.setRenderTarget = function (t, ...a) { if (t && !t.samples && !t.alike && t.depthBuffer && t.texture.type === T.HalfFloatType && (t.again || t === wetPicture?.())) { t.alike = true; t.samples = screen.samples; } return set.call(this, t, ...a); }; } /* the water's picture gets smoothed edges like the road's: then the same drawing programs do for both. Without, each one had to be made twice, and an iPhone needs half a second for each */ scene.fog = new T.Fog('#cfeaf2', 40, 330);
 const sun = new T.DirectionalLight('#fff', 3), sky = new T.HemisphereLight('#cfe8ff', '#8fae7a', 1.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; Object.assign(sun.shadow.camera, {left: -26, right: 26, top: 22, bottom: -20, near: 1, far: 110}); scene.add(sun, sun.target, sky); sun.layers.enable(1); sky.layers.enable(1);
 const sky3 = (OWN.makeSky || makeSky)(renderer, shared), glowMat = (color, o = {}) => new T.MeshBasicMaterial({color, transparent: true, depthWrite: false, ...LIGHTEN, fog: false, ...o});
-const hallWork = HALL && import('./hall.js'); // the music hall has its own files: the ground floor has none and never asks for them
+const hallWork = HALL && import('./hall.js'); // the music hall has its own files: a level without one never asks for them
 const V = new T.Vector3(), D = new T.Object3D(), Cc = new T.Color(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ---------- loading: what the first picture needs, then the rest while the player is in the menu ---------- */
 const STAGED = {hall: 0, 'home-a': 0, 'home-b': 0, 'builder-hut': 0, bowmaker: 0, armourer: 1, workshop: 2, 'gate-wall': 0, 'town-wall': 0, 'archer-tower': 0, lamp: 0}; for (const k of OWN.BUILT || []) delete STAGED[k]; // BUILT: buildings, and single models by their full name (farm), the level brings itself (OWN.first, OWN.later)
@@ -51,7 +54,7 @@ const CHEST_FILES = ['chest-common', 'chest-rare', 'chest-epic', 'chest-legendar
 const FIRST = [...NATURE, ...stageFiles(0), ...PROPS, ...LEDGES].filter(n => !OWN.BUILT?.includes(n)), REST = ['hare', 'deer', ...FOE_FILES, ...stageFiles(1), ...(OWN.SOON || []), ...stageFiles(2), ...stageFiles(3)];
 const DARK = OWN.DARK || (L => clamp01(L * 0.6 - 0.2)), FIRE = OWN.FIRE_LIGHT || '#ff7a30'; // how strongly lamps and fires light the road at each hour (L: 0 day, 1 dusk, 2 night), and the light round thrown fire
 const PERCH = OWN.PERCH || [-2.2, 0.25]; // how far back an archer stands on a palisade and on a real wall. A third number: how much further back each next one stands
-const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length * (PHONE ? 0.4 : 1))), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
+const balls = []; let done = 0; await Promise.all([loadTextures(), load(FIRST, '', () => window.onLoading?.(++done / FIRST.length * (PHONE ? 0.4 : window.GPU?.forge ? 0.7 : 1))), loadPeople(['sella']), OWN.first?.()]); // OWN.first: a level whose land and monsters are not single files in models/ loads them itself; OWN.later the rest, and says which of them get the drawn look
 // The level supplies any adjustment needed by its ordinary lighting too.
 let areas3 = null;
 const baseLight = regions.BASE || {apart: (m,k) => k - .7*(m.flood || 0)}, mood = {}; // flood: how clearly people stand out from what lies behind them
@@ -87,7 +90,7 @@ export function calmly() {
 async function warmComputer() {
   window.prepared = false; const pause = calmly(); await rest.catch(() => {}); await elfReady; await ways3.ready(); do await pause(); while (!scene.environment);
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } /* twice, because some parts wait for others */ for (const job of atBoss(() => own3.ahead?.(hero, party())) || []) { await pause(); atBoss(job); }
-  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); window.prepared = true;
+  if (intro.wanted()) await intro.bring().catch(() => {}); await makeWarm().run(pause, undefined, true); if (window.GPU) { await pause(); sky3.mirror(scene, 'ahead', true); } /* the light of the sky: drawn once at the start, before the level changed the sky's drawing program, and else not again before Play. The next picture makes it anew for its own hour */ await window.GPU?.settled(); window.prepared = true;
 }
 export async function prepare3() {
   if (!PHONE) { if (!window.KEEP) warmComputer(); return; } const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
@@ -113,7 +116,7 @@ export const rest = (async () => {
   await Promise.all([people(), things()]); await areas();
 })();
 const PATIENCE = window.KEEP ? 300 : 25, elfReady = rest.catch(() => {}).then(() => createElf({T, scene, figure, flat, prepare, M, load})).then(e => { elf3 = e; }).catch(e => console.warn('No elf', e));
-const W = makeWorld(scene, sky3); if (FINE) dressLand(W);
+const W = makeWorld(scene, sky3); wetPicture = () => W.water?.getRenderTarget?.(); if (FINE) dressLand(W);
 if (shared.uCanal) {
   // On the sky only, negative alpha marks the disc. Positive alpha can
   // also come from translucent objects crossing the sky.
@@ -147,7 +150,7 @@ const gateSlots = LINES.map((x, i) => ({side: 1, line: i, ...slot('gate-wall', x
 const HIRES = {kip: ['archer', -42, -3.4], knight: ['knight', -44, -3], catapult: ['catapult', -43, -3]}, hiring = [], hire3 = (job, x, z, up, at) => { const g = linen(job); g.position.set(X(x), 0, z); g.visible = false; scene.add(g); hiring.push({g, x, up, at}); };
 hire3('builder', HUT.x - 24, -3, () => 1, HUT.x); hire3('mender', PRIEST.x - 27, -2.9, () => 1); for (const o of SHOPS) { const s = slots.find(s => s.kind === o.art), [job, dx, z] = HIRES[o.kind]; hire3(job, o.x + dx, z, () => town.stage >= o.level && s.m.visible ? s.m.scale.y : 0, o.x); }
 for (const x of FARMS) hire3('farmer', x - 39, -3.4, () => { const f = farms.find(f => f.x === x); return f ? clamp01(f.age / 1.2) : 0; }, x);
-const plot = createPlot(scene, model), hints = createHints(scene, model, plot), gold = createChosen(scene, renderer), ways3 = createWays(scene, {uTime: shared.uTime});
+const plot = createPlot(scene, model, OWN.UNDER_WALL), hints = createHints(scene, model, plot), gold = createChosen(scene, renderer), ways3 = createWays(scene, {uTime: shared.uTime});
 // Everything else that can be built here and now, for hints: a tower, a farm, a broken wall.
 const toBuild = () => town.build > 0 || state !== 'play' ? [] : [...towerSpots().filter(x => !jobAt('tower' + x)).map(x => ({key: 'tower' + x, x, z: -3.3, art: ['archer-tower-0']})), ...farmPlots().filter(x => !jobAt('farm' + x)).map(x => ({key: 'farm' + x, x, z: -4.4, art: ['farm']})), ...town.walls.filter(w => w.hp <= 0 && !jobAt('rebuild' + w.x)).map(w => ({key: 'wall' + w.x, x: w.x, z: 0, art: ['gate-wall-' + w.stage, 'gate-wall-0']}))];
 // The one thing E acts on now, and what of it is drawn in gold: the Eye, a travel portal, a place to build, a building, a farm. People, chests and trees only show their price.
@@ -157,7 +160,7 @@ function chosenNow() {
   const s = state === 'play' && !guide && !trip && !intro.on && spot(); if (!s?.act || !s.cost || s.ware || s.who || s.bag || s.tree) return null; const key = s.top ? 'eye' : s.x;
   if (s.top) return eye3?.figure ? {key, figure: eye3.figure, at: [X(s.top), views.eyeTop()[0] - 2, -2.7]} : null; const g = way && ways3.figure(s.x); if (g) return {key, figure: g, at: [X(s.x), 2, -3.2]};
   const q = siege3.at(s.x); if (q) return {key, figure: q.figure, at: q.at};
-  const h = hints.at(s.x); if (h) return {key, objects: [h.g], hint: s.x, at: [X(s.x), 1, h.g.position.z]}; if (s.x === plot.x && plot.ghost) return {key, objects: [plot.ghost], at: [X(s.x), 1, 0]};
+  const h = hints.at(s.x); if (h) return {key, objects: [h.g], hint: s.x, at: [X(s.x), 1, h.g.position.z]}; if (s.x === plot.x && plot.ghost) return {key, objects: [plot.ghost], at: [X(s.x), 1, plot.front]};
   const own = slots.filter(q => !q.prop && !q.works && q.kind !== 'lamp' && q.m.visible && q.model && Math.abs(q.x - s.x) < 14); if (own.length) return {key, objects: own.map(q => q.model), at: [X(s.x), 1, own[0].m.position.z]};
   if (farms.some(f => f.x === s.x)) { if (!field3) { try { field.add(field3 = model('farm')); } catch { return null; } } field.position.set(X(s.x), 0, -4.4); return {key, objects: [field], at: [X(s.x), 0.5, -4.4]}; } return null;
 }
@@ -241,7 +244,7 @@ const targets = crowd(() => { const m = new T.Mesh(new T.RingGeometry(0.55, 0.8,
 
 /* ---------- everyone ---------- */
 const actors = new Map(), spare = {}, cards = PHONE ? createStickers({renderer, scene, camera, sun, lights: [sky, ...lights], size: v => v.set(screen.w, screen.h)}) : null, SMALL = new RegExp(`^(foe|rider-|hare$|deer$|small-|teen-|mate-|(${JOBS.join('|')})-)`); // cards: small figures as live stickers
-const band3 = createBand({scene, halo, flame, beamMat, LIGHTEN, still}); const hall3 = hallWork ? (await hallWork).createHall({scene, still}) : null, players3 = hall3 && createHallBand({actor, move: (...a) => move(...a), renderer, newPerson, loadBand, lightReady}); /* those who play in it: they come after everything the level itself needs */ rest.catch(() => {}).then(() => players3?.bring(hallPlayers())); let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
+const band3 = createBand({scene, halo, flame, beamMat, LIGHTEN, still}); const hall3 = hallWork ? (await hallWork).createHall({scene, still}) : null, players3 = hall3 && hallPlayers().length && createHallBand({actor, move: (...a) => move(...a), renderer, newPerson, loadBand, lightReady}); /* those who play in it: they come after everything the level itself needs */ rest.catch(() => {}).then(() => players3 && players3.bring(hallPlayers())); let pastimes = null, shop = null; // rods, bowls and the pot, once the people are loaded
 function actor(o, key, create) { let a = actors.get(o); if (a && a.key !== key) { retire(o, a); a = null; } if (!a) { const f = (spare[key] ||= []).pop() || create(); if (!f) return null; if (cards && !f.key && SMALL.test(key)) { if (f.update) cards.slow(f); f.small = true; f.quick = key.startsWith('foe') ? 2 : 1; } f.key = key; if (!f.root.parent) scene.add(f.root); f.fresh = true; f.z = null; actors.set(o, a = f); } a.used = true; a.root.visible = true; return a; }
 function retire(o, a) { a.root.visible = false; a.gone?.(); spare[a.key].push(a); actors.delete(o); }
 let hero = newPerson('sella'); const someone = (o, job, look) => { const name = `${job}-${FACES[look % FACES.length]}`; return actor(o, name, () => newPerson(name)); }; scene.add(hero.root); // null while its file is still on the way
@@ -384,7 +387,7 @@ function skyPath(dt) {
 const hourOf = dt => { const L = skyPath(dt); return clock.turn == null ? Math.max(clock.light, L) : L; }; let shownLight = 0;
 // Ease changes of boss state in game time. Road and hour weights already
 // use smooth fades and reach exact zero, including on the way back to day.
-let lastPhase, lastTime, previous, change, fromWeight, titleView = false;
+let lastPhase, lastTime, previous, change, fromWeight, titleView = false, jumped = true; // jumped: a new place in this picture. Not fresh3, which a look through a travel portal sets too
 function weight(x) {
   const hour = clock.light, active = awake();
   const phase = boss && bossFell() ? 'fallen' : active ? boss.phase : 'asleep';
@@ -393,12 +396,11 @@ function weight(x) {
   const red = red3.strength;
   const normal = lerp(ordinary,style.red?.weight ?? ordinary,red);
   const context = {x, hour, active, phase, mood, normal, red, turn: clock.turn, gate, age: mate?.age || 0};
-  if (style.weight) return clamp01(style.weight(context));
   const zone = style.place?.(context) ?? normal;
   const region = style.arena?.(context) ?? smooth(X(ARENA)-18,X(ARENA),x);
   const fight = style.boss?.[phase] ?? (active ? style.boss?.awake : 0) ?? 0;
-  const target = clamp01(lerp(zone,fight,active ? 1 : clamp01(region)));
-  if (lastTime == null || now < lastTime || fresh3) change = null;
+  const target = clamp01(style.weight ? style.weight(context) : lerp(zone,fight,active ? 1 : clamp01(region)));
+  if (lastTime == null || now < lastTime || jumped) change = null;
   else if (phase !== lastPhase) { change=now; fromWeight=previous; }
   lastPhase=phase;
   lastTime=now;
@@ -497,7 +499,7 @@ export const views = {top: topAt, eyeTop: () => [eye3?.root.visible ? eye3.top()
   hidden(x, y, z = 0) { const c = camera.position; for (const s of slots) { const w = s.gate && s.m.visible && s.model && s.wall; if (!w || w.hp <= 0 || w.open) continue; const t = (s.m.position.x - c.x) / (x - c.x); if (!(t > 0 && t < 1)) continue; const [a, b] = wideOf(s), side = lerp(c.z, z, t) - s.m.position.z; if (side > a && side < b && lerp(c.y, y, t) < wallTop(w) * S * s.m.scale.y) return true; } return false; }};
 own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land, still, shared, crowd, halo, flame, beamMat, LIGHTEN, trail, seen, behindRoad, lampOff: x => siege3.lampOff(x), quality3, sun, sky, sky3, lights, mixed, quality: () => quality.level, get fresh() { return fresh3; }});
 const none = () => {};
-export const intro = OWN.createOpening?.({camera, W, sky: sky3.mesh, focus, still, scene, renderer, her: () => hero, loaded: rest}) || {on: false, calm: 0, song: 1, wanted: () => false, bring: () => Promise.resolve(), start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot before each new game started from the title screen, where the level has one
+export const intro = OWN.createOpening?.({camera, W, sky: sky3.mesh, focus, still, scene, renderer, her: () => hero, hall: hall3, loaded: rest}) || {on: false, calm: 0, song: 1, wanted: () => false, bring: () => Promise.resolve(), start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot before each new game started from the title screen, where the level has one
 const goodbye = {t: 0}, V3c = new T.Color();
 const guideZoom = dist => guide ? Math.max(guide.least || 1, guide.wide * S / (dist * (camera.aspect < 1.6 ? 1.6 / camera.aspect : 1) * Math.tan(17 * Math.PI / 180) * camera.aspect)) : 1; // how far to step back to see that much
 function moveCamera(dt) {
@@ -532,28 +534,29 @@ function drawnLight() {
 }
 let wasFree = null, seenAt = 1e9, lastTrees = '', frameNo = 0;
 // Phones and tablets, four steps: 0 to 3. sharp: points of the canvas for each point of the page; drawn: how many of them the scene itself gets, enlarged with crisp edges in the last pass (FINER in screen.js). Once an iPhone has slowed itself down, its graphics chip needs 20 ms for a picture with 1.25, and a finer one only helps while it is quick (Arnaud's speed tests of 27 December 2026).
-export {PHONE};
+export {PHONE, WEBKIT};
 const LIGHT = [{sharp: 1.5, drawn: 1.25, grass: 0.667, near: 0.8, coarse: 1, shade: 0.8, water: [800, 450], cards: 6}, {sharp: 1.5, drawn: 1.15, grass: 0.378, near: 0.6, coarse: 1, shade: 0.8, water: [512, 288], cards: 5}, {sharp: 1.5, drawn: 1, grass: 0.378, near: 0.6, coarse: 2, shade: 0, water: [512, 288], cards: 5}, {sharp: 1.5, drawn: 0.9, grass: 0.2, near: 0.45, coarse: 2, shade: 0, water: [512, 288], turns: 3, cards: 4}]; // the last one is for a phone that is warm and slows itself down
 function setPhone(n) { const q = LIGHT[n]; resize(); W.thick(q.grass); quality3.coarse = q.coarse; quality3.near = q.near; screen.shade = q.shade; screen.turns = quality.steady ? q.turns || 2 : q.turns ? 6 : 4; if (backdrop) backdrop.every = quality.steady ? 8 : 12; screen.fresh = true; if (sun.shadow.mapSize.x !== 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...q.water); }
-export const quality = {level: 0, steady: false /* phones: 30 pictures a second instead of 60 */, most: PHONE ? LIGHT.length - 1 : 3, set(n, steady = false) { this.level = n; this.steady = steady; if (PHONE) return setPhone(n); resize(); W.thick([1, 0.667, 0.378, 0.2][n]); quality3.coarse = n > 1 ? 1 : 0; detail.lines = n < 3; quality3.near = [1, 0.8, 0.6, 0.45][n]; screen.shade = n > 2 ? 0 : 0.8; screen.antialias(n > 2 ? 0 : 4); screen.turns = [2, 2, 3, 4][n]; /* mirror and shadows in turns: a third of all drawing orders, and what holds a computer back is the orders, not the points */ const s = n > 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...[[960, 540], [800, 450], [512, 288], [320, 180]][n]); }};
+export const quality = {level: 0, steady: false /* phones: 30 pictures a second instead of 60 */, most: PHONE ? LIGHT.length - 1 : 3, set(n, steady = false) { this.level = n; this.steady = steady; if (PHONE) return setPhone(n); resize(); W.thick([1, 0.667, 0.378, 0.2][n]); quality3.coarse = n > 1 ? 1 : 0; detail.lines = n < 3; quality3.near = [1, 0.8, 0.6, 0.45][n]; screen.shade = n > 2 ? 0 : 0.8; screen.antialias(n > 2 && !window.GPU ? 0 : 4) /* with WebGPU another number of samples means every drawing program anew */; screen.turns = [2, 2, 3, 4][n]; /* mirror and shadows in turns: a third of all drawing orders, and what holds a computer back is the orders, not the points */ const s = n > 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.water.getRenderTarget().setSize(...[[960, 540], [800, 450], [512, 288], [320, 180]][n]); }};
 export function resize() { const b = canvas.parentElement, w = b.clientWidth || innerWidth, h = b.clientHeight || innerHeight, most = PHONE ? LIGHT[quality.level].sharp : [1.75, 1.25, 1, 0.75][quality.level], r = Math.min(devicePixelRatio || 1, most, Math.sqrt((PHONE ? 1.5e6 : 3.4e6) / (w * h))); renderer.setPixelRatio(1); renderer.setSize(Math.round(w * r), Math.round(h * r), false); const less = PHONE ? Math.min(1, LIGHT[quality.level].drawn / r) : 1; screen.size(Math.round(canvas.width * less), Math.round(canvas.height * less), less < 1); camera.aspect = w / h; camera.updateProjectionMatrix(); screen.fresh = true; own3?.sharp?.(PHONE ? Math.min(2, quality.level) : quality.level); }
 // The title screen (OWN.IN_FRONT: the menu stands in front of the level itself instead): opened when it is first asked for, put away when the level is drawn again. The level then comes out of the white it ended in.
 let night = null, opening = null, arrive = 0;
 export const titleReady = () => OWN.IN_FRONT ? Promise.resolve() : opening ||= (OWN.openTitle || openTitle)({scene, camera, renderer, screen, sun, hemi: sky, sky: sky3, lamps: lights, W, land, water, mixed, still, quality: quality3, light(x, L = 0.1, at = {sun: 0.13, moon: 0}) { focus.set(x, 3, 0); Object.assign(path, at); views.fresh ||= frameNo++ % 6 === 0; light(L); return hourNow; } /* a level's own title: its light at x, in the morning or at another hour (L: 0 day, 1 dusk, 2 night; at: how far sun and moon are on their way) */}).then(n => { night = n; });
 export const titleOn = (event, i) => night?.on(event, i);
 function endTitle() { if (!night) return; night.end(); night = opening = null; for (const o of aside.splice(0)) o.visible = true; views.snap = views.fresh = true; lastTrees = ''; seenAt = 1e9; arrive = window.KEEP ? 0 : 1; }
+export const arriving = () => { arrive = window.KEEP ? 0 : 1; views.snap = views.fresh = true; }; // the same without a title screen before it: up from the floor below
 // What a travel portal shows: a small picture of the place at the other end, really drawn there. Taken when the portal comes on the screen, and again from time to time while you stand near it, so that you see an attack on the wall before you go.
 const LOOKS = {w: PHONE ? 256 : 512, h: PHONE ? 316 : 632, high: 7.2, every: PHONE ? 15 : 4}, looks = {}, other = new T.PerspectiveCamera(20, LOOKS.w / LOOKS.h, 0.5, 900); let lookAge = 0;
 function lookThrough(dt) {
   lookAge += dt; const at = [WAY.home, way.x].find(x => seen(x, 24)); if (at === undefined || way.moved < 0.05) return; const to = at === WAY.home ? way.x : WAY.home, key = at === WAY.home ? 'home' : 'out', l = looks[key] ||= {target: null, to: 0, age: 0, light: 0}, close = Math.abs(p.x - at) < 200;
   if (l.to === to && now >= l.age && now - l.age < (close ? LOOKS.every : 20) && Math.abs(l.light - clock.light) < 0.5) return;
-  l.target ||= new T.WebGLRenderTarget(LOOKS.w, LOOKS.h, {type: T.HalfFloatType, samples: PHONE || quality.level > 1 ? 0 : 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}); l.to = to; l.age = now; l.light = clock.light;
+  l.target ||= new T.WebGLRenderTarget(LOOKS.w, LOOKS.h, {type: T.HalfFloatType, samples: PHONE || quality.level > 1 ? 0 : 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter}); l.target.again = true; const missing = window.GPU?.count.skipped; l.to = to; l.age = now; l.light = clock.light;
   W.sees = null; gold.light.visible = false; const fx = focus.x, fy = focus.y, was = span, x = X(to === WAY.home ? 20 : front(1) - 30), dist = 24; span = 16; focus.set(x, 3.2, 0); other.position.set(x, 4.2, dist); other.fov = 2 * Math.atan(LOOKS.high / 2 / (dist + 1)) * 180 / Math.PI; other.lookAt(x, 3.2, 0); other.updateProjectionMatrix(); other.updateMatrixWorld();
   W.update(x, q => q / S < STONE_TO + 40 && inside(q / S, 30), 1, 1, 0); W.stand(x, 24); W.lay(x, 30); W.graze(x, 14, 20); shared.uCam.value = x; areas3?.update(x, 400, 1, 1 - clamp01(clock.light * 0.6));
   dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0);
   const gateFine = light(hourOf(0), 0, fx, !!shared.uCanal);
   ways3.hide();
-  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); if (window.GPU && GPU.count.skipped !== missing) l.age = now - 19.5; /* something in it has no program yet: taken again soon */ r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
   // A portal render borrowed the lamps and pool positions at its destination.
   // Restore them this frame even on a phone between scheduled light updates.
   shared.uFine.value = gateFine;
@@ -566,7 +569,7 @@ export function draw3(dt, showTitle) {
   titleView = showTitle;
   dt = Math.min(dt, 0.1); if (showTitle && !OWN.IN_FRONT) { W.sees = null; shared.uFine.value = shared.uBlood.value = 0; titleReady(); night?.draw(dt); return; }
   if (opening && !night) return; endTitle(); if (own3.paint?.(dt)) return; /* a level's own place after the last fight */ frameNo++; const t = state === 'won' ? performance.now() / 1000 : now;
-  shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
+  shared.uTime.value = still ? 0 : t; shared.uWind.value = still ? 0 : 0.45; fresh3 = jumped = views.snap; moveCamera(dt); intro.move(dt, arrive); if (backdrop) {
     // Eight strips make one backdrop. Catch the steep part of the sunset
     // fade before the warm horizon disappears, then ease back at full night.
     const handoff = FINE && clock.light > 1.50 && clock.light < 2;
@@ -583,7 +586,7 @@ export function draw3(dt, showTitle) {
   // What the camera sees from the side, in metres to each side: at the road, and further back. From behind her, or while the eye is led somewhere, everything is drawn.
   const free = eye.close > 0.01 || guide || intro.on || state !== 'play', half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, sees = z => (camera.position.z - z) * half; span = free ? 46 : Math.min(46, sees(-6) + 9); W.sees = free ? null : sees;
   W.sheet?.look(renderer, camera, focus.x, sees(-behind3) + 1, !free && !!backdrop?.on); W.graze(focus.x, free ? 99 : sees(-7), free ? 99 : sees(-18.5)); if (frameNo % 20 === 1 || Math.abs(focus.x - seenAt) > 1.5 || free !== wasFree) { W.update(seenAt = focus.x, x => x / S < STONE_TO + 40 && inside(x / S, 30), quality3.near, quality3.coarse, eye.close, more3()); wasFree = free; W.stand(focus.x, free ? 1e4 : sees(-17) + 16); W.lay(focus.x, free ? 1e4 : sees(-150) + 6); } W.motes.material.uniforms.high.value = screen.h; areas3?.update(focus.x, screen.h, quality3.coarse, 1 - clamp01(clock.light * 0.6), more3()); areas3?.thaw?.(OWN.warm?.() || 0); areas3?.tear(null, dt); for (const a of actors.values()) a.used = false;
-  if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); hall3?.update(dt, now, {beat: players3.beat, show: seen(HALL.at, 48), dark: DARK(clock.light), lod: Math.min(1, fine(X(HALL.at))) /* its coarsest shape has corners on its round edges */, snap: fresh3}); if (hall3?.root.visible) players3.show(hallPlayers(), hall3.seat, hallPlays(), dt, now); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
+  if (way) lookThrough(dt); { const loose = own3.set?.(dt); if (loose === 'over') { seenAt = 1e9; W.stand(); } } dressTown(); showBanners(); showThings(dt); for (const s of slots) if (s.gate) turnDoor(s, dt, still); showPeople(dt); if (!intro.on) /* it moves the hall itself */ hall3?.update(dt, now, {beat: players3 ? players3.beat : undefined, show: seen(HALL.at, 48), dark: DARK(clock.light), lod: Math.min(1, fine(X(HALL.at))) /* its coarsest shape has corners on its round edges */, snap: fresh3}); if (players3 && hall3.root.visible) players3.show(hallPlayers(), hall3.seat, hallPlays(), dt, now); own3.water?.(still ? 0 : dt, pastimes); pastimes?.end(); own3.boss?.(dt); showChosen(dt); for (const [o, a] of actors) if (!a.used) retire(o, a);
   own3.end?.(dt, now, second.lone || hero);
   // The target changes once all strips are painted. Give the next ones the same sky.
   const strips = clock.turn != null && backdrop?.on, relight = strips ? backdrop.target !== litBackdrop : frameNo % 3 === 1;
@@ -598,4 +601,4 @@ export function draw3(dt, showTitle) {
 }
 export const ending3 = () => own3.ending; // for pictures and tests
 export const debug = {get fine() { return shared.uFine.value; }, cards, backdrop, get golems() { return own3.golems; }, get warm() { return warm3; }, renderer, scene, camera, W, screen, sun, sky, sky3, M, get hero() { return hero; }, second, get golem() { return own3.golem; }, get own() { return own3; }, get eye3() { return eye3; }, focus, eye, get night() { return night; }, get pastimes() { return pastimes; }, slots, model, figure};
-if (PHONE) quality.set(quality.most); /* one hardly sees the difference, and the change to it while playing was a drop to 33 pictures a second */ else { resize(); screen.turns = 2; } addEventListener('resize', resize);
+if (PHONE) quality.set(window.GPU ? 0 : quality.most) /* with WebGPU an iPhone 16 Pro holds 60 with the finest picture, with WebGL about 43 (30 December 2026) */; /* one hardly sees the difference, and the change to it while playing was a drop to 33 pictures a second */ else { resize(); screen.turns = 2; } addEventListener('resize', resize);

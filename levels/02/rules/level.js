@@ -34,7 +34,7 @@ const BEST = 1, LUCK = [[0.1, 0, 0], [0.15, 0, 0], [0.2, 0, 0]];
 const DROP = {redmane: 0.012, yearling: 0.004, drumox: 0.03, tough: 0.02, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2], startCoins: 16, crowd: 18, crowdAll: 30, huntMost: 8,
   pin: {holds: 5.5, tough: 4, slack: 14, jolt: 1, double: 2, crash: 4, dazed: 1.7, reach: 9}}); // the red reins, rules/plain.js
-TOUGH.from = 5; TROOPS.kip.hp = 4;
+TOUGH.from = 5; TROOPS.kip.hp = 6;
 EYE.mast = 6.3; // the Eye on poles, this many metres up: the archers on the flat deck would stand in front of it
 TUNE.boss = {
   dash: [300, 345, 390], lower: [1.1, 0.95, 0.85], slamWarn: 0.8 / 0.75, ploughWarn: 1.15, waveSpeed: 235, waveReach: 430, rockWarn: 0.95, rockGravity: 500, fireLife: 2.6, topTime: 3.5, gap: [1.5, 1.2, 0.95], // pause between attacks, per part

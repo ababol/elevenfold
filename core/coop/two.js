@@ -141,12 +141,12 @@ const two = (() => {
   function start({seed, me = 0, jump = '', fingers = [false, false], leash: far = 0, clock: c = 0, came: with_ = null}) {
     stop(); two.fresh(); came = with_; sameSums(); Object.assign(duo, {eye: 0, lead: 0, tick: 0, dice: seed | 0, easy: fingers.some(f => f), leash: far}); local = me; cur = 0; world = false; now = c; playing = true;
     gone = null; globalThis.easeFoes?.(duo.easy); const f = globalThis.dressHero; globalThis.dressHero = undefined; try { if (jump) devJump(jump); else reset(); state = 'play'; } finally { globalThis.dressHero = f; playing = false; }
-    kits[0] = {...kit(p, K), pay: null, short: -9, tapped: -9, chosen: null, held: [], trip: null, guide: null, hold: null}; kits[1] = kit({...p, x: p.x - 34, poseDir: [1, 0]}, {...K}); begin(fingers);
+    kits[0] = {...kit(p, K), pay: null, short: -9, tapped: -9, chosen: null, held: [], trip: null, guide: null, hold: null}; kits[1] = kit({...p, x: p.x - 34, poseDir: [1, 0]}, {...K}); begin(fingers, came?.friend);
   }
   /** what belongs to a player who begins here, with gear like that of the one whose turn it is */
   const kit = (q, k) => ({p: q, K: k, pay: null, short: -9, tapped: -9, chosen: null, cam, gear: {...run.gear}, more: {...run.more}, coins: run.coins, bought: {...run.bought}, wares, held: [], trip: null, guide: null, hold: null, boss: {}, look: SLOTS.map(s => run.gear[s] ?? -1)});
-  function begin(fingers) {
-    kits.forEach((b, i) => Object.assign(b.p, {who: i, down: false, help: 0, inTrip: !!b.trip, touch: !!fingers[i]})); for (const a of arrows) a.of ??= 0; bits = []; install(); on = true; team = team_; load(0);
+  function begin(fingers, kit1 = null) { // kit1: what the second one brings from the floor below (march.js)
+    kits.forEach((b, i) => Object.assign(b.p, {who: i, down: false, help: 0, inTrip: !!b.trip, touch: !!fingers[i]})); for (const a of arrows) a.of ??= 0; bits = []; install(); on = true; team = team_; load(0); if (kit1) as(1, () => { wears(kit1); equipChanged(); refreshed(); }, false);
     if (kits[1].wares === kits[0].wares) { playing = true; try { as(1, real.newWares, false); } finally { playing = false; } } load(local); // the merchant has other goods for the second one
   }
   /** a friend steps into the game that is being played here, beside its player. The city, the day and the fight stay as they are */
@@ -154,7 +154,7 @@ const two = (() => {
     stop(); sameSums(); Object.assign(duo, {eye: 0, lead: 0, tick: 0, dice: seed | 0, easy: fingers.some(f => f), leash: far}); local = cur = 0; world = false; if (state !== 'ending') state = 'play';
     kits[0] = kit(p, K); stow(); const old = gone?.run === run ? gone.kit : null, K1 = old?.K || {...K}; gone = null; // who was here before gets their own things back
     const q = {...(old?.p || p), x: p.x - 12, y: p.y, vx: 0, vy: 0, on: null, ground: false, face: p.face, aim: null, hurt: 0, safe: 2, dodge: 0, dodgeWait: 0, catching: 0, missed: 0, thrown: 0, pose: 0, poseDir: [1, 0], buffer: 0, drop: 0, cooldown: 0, tapKey: '', hp: K1.maxHp, arrows: K1.quiver};
-    kits[1] = old ? {...kit(q, K1), ...old, coins: old.coins + (old.pay?.coins.length || 0), p: q, pay: null, held: [], trip: null, guide: null, hold: null, chosen: null, cam, boss: {}} : {...kit(q, K1), coins: TUNE.startCoins, bought: {}}; for (const l of [coins, bags]) for (const o of l) delete o.of; for (const c of coins) if (c.mine) c.of = 0; begin(fingers);
+    kits[1] = old ? {...kit(q, K1), ...old, coins: old.coins + (old.pay?.coins.length || 0), p: q, pay: null, held: [], trip: null, guide: null, hold: null, chosen: null, cam, boss: {}} : {...kit(q, K1), coins: TUNE.startCoins, bought: {}}; for (const l of [coins, bags]) for (const o of l) delete o.of; for (const c of coins) if (c.mine) c.of = 0; begin(fingers, old ? null : came?.friend);
   }
   /** the friend is gone and i plays on alone: from here on p is just you, and what is the friend's is kept for when they come back */
   function part(i) { stow(); load(i); if (pay) { run.coins += pay.coins.length; pay = null; } const kept = kits[other(i)]; stop(); gone = {run, kit: kept}; for (const l of [coins, bags]) for (const o of l) delete o.of; for (const a of arrows) delete a.of; p.inTrip = false; if (p.down) Object.assign(p, {down: false, hp: 1, safe: 1.6}); }

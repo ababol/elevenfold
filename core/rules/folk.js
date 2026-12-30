@@ -53,20 +53,22 @@ const waitingAt = x => waitlist.filter(w => w.x === x).length;
 const comingTo = x => x === undefined ? 0 : waitingAt(x) + folk.filter(f => f.task && !f.task.group.over && f.task.x === x).length + units.filter(u => u.crew && u.crew.x === x).length;
 const hire = (x, done) => { waitlist.push({x, done}); serve(); sfx.pick(); };
 function serve() { while (waitlist.length && idle().length) { const w = waitlist.shift(); send(1, w.x, w.done); } }
-// The place where you hire: its price, or a villager with a cross once enough people are paid for there. need: where holding E leads when nobody is free.
+// The place where you hire: its price, or a villager with a cross once enough people are paid for there. need: where holding E leads when nobody is free. more.now: nothing is paid in advance there.
 function hirePlace(add, x, label, cost, done, more) {
   if (asks) return asks.set(x, done);
-  if (!idle().length && waitingAt(x) >= TUNE.waitMost) add(x, 'No free villager. Invite some at the camp', 0, null, {...more, lock: 'folk'}); else add(x, label, cost, () => hire(x, done), {...more, need: idle().length ? '' : 'folk'});
+  if (!idle().length && (more.now || waitingAt(x) >= TUNE.waitMost)) add(x, 'No free villager. Invite some at the camp', 0, null, {...more, lock: 'folk'}); else add(x, label, cost, () => hire(x, done), {...more, need: idle().length ? '' : 'folk'});
 }
 // Everything that gets built is paid first, then waits for a builder.
 function order(key, x, seconds, done) { jobs.push({key, x, left: seconds, need: seconds, done}); if (near(x)) sfx.hammer(); }
 const jobAt = key => jobs.find(j => j.key === key);
+// Once the last portal is closed and its monsters are beaten, builders work through dusk and night as by day. Farmers sleep as usual (Arnaud, 2026-12-30: "night can happen", "but builder can work during night", "farmer go to sleep as usual").
+const workHours = () => clock.part === 'day' || !nextRift() && !mobs.some(m => m.wave || m.raid);
 // No one works outside at night, or next to an enemy.
-const calm4work = x => (clock.part === 'day' || Math.abs(x) < front(Math.sign(x) || 1)) && !mobs.some(m => Math.abs(m.x - x) < 200 && (m.awake || m.wave || m.raid || Math.abs(m.x - x) < 120));
+const calm4work = x => (workHours() || Math.abs(x) < front(Math.sign(x) || 1)) && !mobs.some(m => Math.abs(m.x - x) < 200 && (m.awake || m.wave || m.raid || Math.abs(m.x - x) < 120));
 
 // A broken wall is rebuilt at night too, as soon as no enemy is near.
 // By day builders go on with a guard beside them, until a monster is right in front of them (Arnaud, 2026-12-28: "mob are constantly attacking so my builder flee and dont build").
-const calmAt = j => calm4work(j.x) || clock.part === 'day' && guarded(j.x) && !mobs.some(m => Math.abs(m.x - j.x) < TUNE.flee.holds) || /^rebuild/.test(j.key) && !mobs.some(m => !idler(m) && Math.abs(m.x - j.x) < 260);
+const calmAt = j => calm4work(j.x) || workHours() && guarded(j.x) && !mobs.some(m => Math.abs(m.x - j.x) < TUNE.flee.holds) || /^rebuild/.test(j.key) && !mobs.some(m => !idler(m) && Math.abs(m.x - j.x) < 260);
 
 function walkTo(f, x, speed, dt, slack = 4) {
   const gap = x - f.x; if (Math.abs(gap) <= (f.mode === 'go' ? slack : slack + 10)) { if (f.mode === 'go') f.mode = 'stand'; return true; }
@@ -114,7 +116,22 @@ function knock(f, dt) {
 }
 const beyond = x => x > (front(1) || LINES[0]) + 20;
 /* Families (Arnaud, 2026-12-23): at night farmers and builders go home, two by two. Villagers without a job wait outside, day and night. A couple that slept at home may have a child, who plays around town, becomes a teenager after two days and a grown villager without a job after four. */
-const settled = () => folk.filter(f => !f.home && (f.job === 'farmer' || f.job === 'builder')), couples = () => { const l = settled(), r = []; for (let i = 0; i + 1 < l.length; i += 2) r.push([l[i], l[i + 1]]); return r; };
+// The faces take turns (FACES in view/people.js): a woman, a man, a woman ... Everyone who lives in a house, a woman and a man side by side as long as there are both, so that they share one.
+const woman = f => f.look % 2 === 0;
+const settled = () => { const all = folk.filter(f => !f.home && (f.job === 'farmer' || f.job === 'builder')), w = all.filter(woman), m = all.filter(f => !woman(f)), n = Math.min(w.length, m.length), r = []; for (let i = 0; i < n; i++) r.push(w[i], m[i]); return [...r, ...w.slice(n), ...m.slice(n)]; };
+// Who sleeps where right now: [{x: the house, who: the grown ones in it, love: a child comes in the morning}]. view/hud.js shows it above the roof.
+const beds = () => {
+  const list = [...TOWN.homes.map(h => h[0]), ...town.cottages.map(c => c.x)], r = new Map(); // all of them: whoever sleeps in one stays there when the wall before it falls
+  for (const f of folk) if (f.inside && !f.home && !young(f)) { const x = list.reduce((a, b) => Math.abs(b - f.x) < Math.abs(a - f.x) ? b : a); r.has(x) ? r.get(x).push(f) : r.set(x, [f]); }
+  return [...r].map(([x, who]) => ({x, who, love: who.filter(f => f.love).length === 2}));
+};
+// Only two grown ones, a woman and a man, asleep in the same house (Arnaud, 2026-12-30). Once a night, as soon as there is such a couple, it is decided whether they have a child.
+const roomForChild = () => TUNE.family.births && folk.filter(young).length < TUNE.family.most && people() < room();
+function courtship() {
+  if (clock.part === 'day' || clock.wooed === clock.day || !roomForChild()) return;
+  const pairs = beds().map(b => [b.who.find(woman), b.who.find(f => !woman(f))]).filter(q => q[0] && q[1]); if (!pairs.length) return;
+  clock.wooed = clock.day; if (Math.random() < TUNE.family.chance) for (const f of pairs[Math.floor(Math.random() * pairs.length)]) f.love = true;
+}
 const houses = () => [...TOWN.homes.filter(h => inTown(h[0])).map(h => h[0]), ...town.cottages.map(c => c.x)].filter(x => x < (front(1) || LINES[0]));
 // Where a builder belongs: the first one to the hut, the next to the house furthest out, and so on (tower defence test: a house in a garden shortens the walk to the far walls).
 const bases = () => [HUT.x, ...town.cottages.map(c => c.x).filter(x => x < front(1)).sort((a, b) => b - a)];
@@ -124,15 +141,15 @@ const houseOf = f => { const home = f.job === 'builder' ? baseOf(f) : f.farm?.x;
 function goHome(f, dt) {
   if (f.job === 'free' || f.job === 'wanderer') { f.inside = false; return false; }
   const work = f.job === 'builder' && (jobs.some(j => calmAt(j) && clearWay(f, j.x)) || town.walls.some(w => w.hp > 0 && w.hp < w.max && !(w.calm < 5) && calm4work(w.x - w.side * 40) && clearWay(f, w.x - w.side * 44)));
-  if (clock.part !== 'night' || work || f.task) { f.inside = false; return false; } if (f.inside) return true;
+  if (clock.part === 'day' || work || f.task) { f.inside = false; return false; } if (f.inside) return true;
   const x = houseOf(f); if (x === null || !clearWay(f, x) || !walkTo(f, x + (f.seed - 0.5) * 16, 170, dt)) return x !== null && f.mode === 'go' && clearWay(f, x);
   f.inside = true; f.mode = 'stand'; f.flee = 0; return true;
 }
-// Each morning: children get older, and one may be born.
+// Each morning: children get older, and one is born if its parents slept through at home.
 function growUp() {
   const F = TUNE.family; for (const f of folk) if (young(f)) { f.age++; if (f.age >= F.adult) { if (f.game) stopGame(f.game); f.job = 'free'; f.cheer = 2; say(f.x, f.y - 46, 'A child has grown up'); } else if (f.age >= F.teen) f.job = 'teen'; }
-  const pairs = couples(), home = pairs.filter(q => q.every(f => f.inside)); if (!F.births || !home.length || folk.filter(young).length >= F.most || people() >= room() || Math.random() > F.chance) return;
-  const pair = home[Math.floor(Math.random() * home.length)], at = houseOf(pair[0]) ?? 0; folk.push({...newFolk('baby', at), age: 0, house: pairs.indexOf(pair)}); chord([659, 784, 988]); say(at, 262, 'A child is born');
+  const bed = beds().find(b => b.love); for (const f of folk) delete f.love; if (!bed || !roomForChild()) return;
+  folk.push({...newFolk('baby', bed.x), age: 0, house: Math.max(0, houses().indexOf(bed.x))}); chord([659, 784, 988]); say(bed.x, 262, 'A child is born');
 }
 // Children play: alone (hopping, spinning, looking at something in the grass), tag, or ball. f.act is what one does now, the names are those of view/play.js.
 // f.game = {kind, a, b, t}: two of them in one game; a leads it. A ball goes to and fro: from = who throws, at = seconds in this throw.
@@ -200,7 +217,7 @@ function stepFolk(dt) {
     } else if (f.job === 'builder') {
       const near2me = (a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x), todo = jobs.filter(j => calmAt(j) && !town.walls.some(w => w.hp <= 0 && j.key === 'raise' + w.x)).sort(near2me), open = todo.find(j => clearWay(f, j.x)); let near;
       const hurtWalls = town.walls.filter(w => w.hp > 0 && w.hp < w.max && !(w.calm < 5) && calm4work(w.x - w.side * 40) && clearWay(f, w.x - w.side * 44)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0]; // a broken one waits for your coin
-      if (open && beyond(open.x)) f.out = open.x; else if (!open && todo.length && clock.part === 'day' && beyond(todo[0].x)) f.out = todo[0].x; // guards come along
+      if (open && beyond(open.x)) f.out = open.x; else if (!open && todo.length && workHours() && beyond(todo[0].x)) f.out = todo[0].x; // guards come along
       if (open) {
         const side = folk.filter(o => o.job === 'builder').indexOf(f) % 2 ? 1 : -1; if (!walkTo(f, open.x + side * (open.tree ? 28 : 18 + (open.wide || 0)), 170, dt)) continue;
         f.mode = open.tree ? 'chop' : 'build'; f.face = -side; open.left -= dt; knock(f, dt);
@@ -209,9 +226,9 @@ function stepFolk(dt) {
         if (!walkTo(f, hurtWalls.x - hurtWalls.side * (44 + f.seed * 16), 170, dt)) continue;
         const w = hurtWalls, more = dt * Math.max(TUNE.mend, w.max / 25), side = w.side; f.mode = 'build'; f.face = side; knock(f, dt);
         w.hp = Math.min(w.max, w.hp + more);
-      } else if (clock.part === 'day' && todo.length && (f.waits = waitBefore(f, todo[0].x)) !== null && clearWay(f, f.waits)) walkTo(f, f.waits, 150, dt, 8);
-      else if (near = clock.part === 'day' && jobs.find(j => beyond(j.x) && guarded(j.x) && Math.abs(f.x - j.x) < 420 && clearWay(f, j.x - TUNE.flee.back))) { f.out = near.x; walkTo(f, near.x - TUNE.flee.back - f.seed * 40, 170, dt, 8); } // chased off a guarded place: they wait a few steps behind it, not back in town
-      else if (clock.part === 'day' && !scared && (f.far = jobs.find(j => beyond(j.x) && j.x > front(1))) && clearWay(f, front(1) - 80)) walkTo(f, front(1) - 80 - f.seed * 46, 170, dt, 8); // work waits out on the road: they wait for a quiet moment behind the last wall, not back at the hall
+      } else if (workHours() && todo.length && (f.waits = waitBefore(f, todo[0].x)) !== null && clearWay(f, f.waits)) walkTo(f, f.waits, 150, dt, 8);
+      else if (near = workHours() && jobs.find(j => beyond(j.x) && guarded(j.x) && Math.abs(f.x - j.x) < 420 && clearWay(f, j.x - TUNE.flee.back))) { f.out = near.x; walkTo(f, near.x - TUNE.flee.back - f.seed * 40, 170, dt, 8); } // chased off a guarded place: they wait a few steps behind it, not back in town
+      else if (workHours() && !scared && (f.far = jobs.find(j => beyond(j.x) && j.x > front(1))) && clearWay(f, front(1) - 80)) walkTo(f, front(1) - 80 - f.seed * 46, 170, dt, 8); // work waits out on the road: they wait for a quiet moment behind the last wall, not back at the hall
       else if (baseOf(f) > HUT.x && !scared && clearWay(f, baseOf(f))) walkTo(f, baseOf(f) + (f.seed - 0.5) * 90, Math.abs(f.x - baseOf(f)) > 200 ? 170 : 60, dt, 8);
       else if (clock.part === 'day' && !scared && goFishing(f, dt)) {}
       else if (!clearWay(f, HUT.x)) hideAt(f, shelter, dt); else walkTo(f, scared || clock.part !== 'day' ? shelter : HUT.x + (f.seed - 0.5) * 70, Math.abs(f.x - HUT.x) > 200 ? 170 : 60, dt, 8);
@@ -223,7 +240,7 @@ function stepFolk(dt) {
       if ((f.coins || 0) < TUNE.carry.farmer) { f.crop = (f.crop || 0) + dt / TUNE.cropTime; farm.grow = Math.max(...folk.filter(o => o.farm === farm).map(o => o.crop || 0)); if (f.crop >= 1) { f.crop = 0; earn(f, 1); } }
     }
   }
-  for (const f of farms) f.age += dt;
+  for (const f of farms) f.age += dt; courtship();
 }
 // An enemy's hit costs someone their job. They walk back to the camp, enemies leave them alone, and you can hire them again there (Arnaud, 2026-12-23).
 function hurtFolk(f) {
@@ -269,7 +286,7 @@ function folkSpots(add, work) {
     const coming = folk.filter(f => f.task?.x === farm.x).length + waitingAt(farm.x);
     if (farmers(farm) + coming < TUNE.farmHands) hirePlace(add, farm.x, `Hire a farmer (${farmers(farm) + coming} of ${TUNE.farmHands})`, TUNE.farmer, f => { f.job = 'farmer'; f.farm = farm; chord([392, 494]); }, {reach: 40});
   }
-  // Every tree up to the next portal can be cut (Arnaud, 2026-12-23: "we should"). Builders walk there by day only.
+  // Every tree up to the next portal can be cut (Arnaud, 2026-12-23: "we should"). Builders walk there by day, and at night once every portal is closed.
   for (const t of trees) if (!t.cut && !farTree(t) && !LEVEL.covers?.(t.x) && t.x > 0 && !inTown(t.x, 60) && t.x < (nextRift()?.x ?? WORLD.max) - 120)
     work('tree' + t.x, t.x, 'Cut this tree', TUNE.tree, 5, f => { t.cut = clock.day; earn(f, TUNE.wood); burst(t.x, floorAt(t.x) - 42, ['#7ccb4a', '#c98d45', '#fff'], 24, 130); }, {reach: 21, last: 30, tree: t});
   for (const c of chests) if (!c.open) add(c.x, 'Open the chest', 0, () => {

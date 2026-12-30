@@ -2,17 +2,17 @@
 // Local guitar axes in the rest pose
 const angle = 16 * Math.PI / 180, yaw = -6 * Math.PI / 180, tilt = 2 * Math.PI / 180
 const { sin, cos } = Math
-function board(x,y,z) {
+function axes(x,y,z) {
   const a = x*cos(angle) - y*sin(angle), b = x*sin(angle) + y*cos(angle)
   const c = z*cos(tilt) + b*sin(tilt)
   return [a*cos(yaw)+c*sin(yaw), b*cos(tilt)-z*sin(tilt), c*cos(yaw)-a*sin(yaw)]
 }
 function turn(j,x,y,z,t) {
   const s = sin(t/2)/Math.hypot(x,y,z)
-  j.quaternion.set(...board(s*x,s*y,s*z),cos(t/2))
+  j.quaternion.set(...axes(s*x,s*y,s*z),cos(t/2))
 }
 function move(j,x,y,z) {
-  const [a,b,c] = board(x,y,z)
+  const [a,b,c] = axes(x,y,z)
   j.position.x += a
   j.position.y += b
   j.position.z += c
@@ -190,3 +190,183 @@ export function walk(J, b, H) {
     release(prefix+'handL', -2.40028,1.26257,.07675, -.08798,-.02443,.1278)
   }
 }
+
+// Solve in deck coordinates. Only the hip socket follows the pelvis turn;
+// put the ankle and both trouser segments back in pelvis space afterwards.
+function plant(J, k, ankle, pitch, swing) {
+  const left = k === 'L', side = left ? 1 : -1
+  const hips = J.hips, back = hips.quaternion.clone().invert()
+  const leg = J['leg'+k], knee = J['knee'+k], shin = J['shin'+k], foot = J['foot'+k]
+  leg.position.set(side*.086, 0, side*.009*swing)
+  const socket = leg.position.clone().applyQuaternion(hips.quaternion).add(hips.position)
+  const dy = socket.y-ankle.y, dz = ankle.z-socket.z
+  const length = Math.hypot(dy,dz)
+  const along = (length*length+.398**2-.382**2)/(2*length)
+  const thigh = Math.atan2(dz,dy)+Math.acos(Math.min(1,along/.398))
+  const y = -.398*cos(thigh), z = .398*sin(thigh)
+  const calf = Math.atan2(z-dz,dy+y)
+  leg.rotation.set((left?1.40:1.438)-thigh,left?-.181:.007,0)
+  leg.scale.set(.84,.86,left?1.21:.94)
+  knee.position.set((socket.x+ankle.x)/2,socket.y+y,socket.z+z).sub(hips.position).applyQuaternion(back)
+  knee.rotation.set(.54+(calf-thigh)/2,0,.064)
+  knee.scale.set(.91,.97,.99)
+  shin.position.copy(knee.position)
+  shin.rotation.set(calf-.044,0,.136)
+  shin.scale.set(.95,1.052,.96)
+  foot.position.copy(ankle).sub(hips.position).applyQuaternion(back)
+  foot.rotation.set(pitch,0,0)
+  for (const part of [leg,knee,shin,foot]) part.quaternion.premultiply(back)
+}
+
+function ease(t, start, end) {
+  const f = Math.max(0, Math.min(1, (t-start)/(end-start)))
+  return f*f*(3-2*f)
+}
+
+function seat(J, u, H, sitting) {
+  const stand = sitting ? 1-ease(u,.24,.8) : ease(u,.26,.79)
+  const carry = sitting ? 1-ease(u,.09,.94) : ease(u,.08,.94)
+  const hold = carry + .036*sin(2*Math.PI*carry)
+  const free = sitting ? 1-ease(u,.18,.98) : ease(u,.015,.78)
+  const step = sitting ? 1-ease(u,.02,.4) : ease(u,.63,1)
+  const lean = sitting ? ease(u,.18,.49)-ease(u,.49,.82) : ease(u,.03,.35)-ease(u,.35,.8)
+  const give = sitting ? ease(u,.64,.8)-ease(u,.8,.97) : 0
+  const gone = sitting ? 1-ease(u,.31,.446) : ease(u,.495,.631)
+
+  // Sample both endpoints here, so all of walk's split pivots travel with
+  // their matching arm. At beat zero only the chest has a position offset.
+  play(J,0,H)
+  const seated = {}
+  for (const [name,j] of Object.entries(J)) {
+    seated[name] = {p:j.position.clone(), q:j.quaternion.clone(), s:j.scale.clone()}
+  }
+  J.chest.position.x = 0
+  walk(J,0,H)
+  const stride = J.hips.position.clone()
+  function mix(name,t) {
+    const j = J[name], {p,q,s} = seated[name]
+    j.position.lerp(p,1-t)
+    j.quaternion.slerp(q,1-t)
+    j.scale.lerp(s,1-t)
+  }
+  for (const name of Object.keys(J)) {
+    if (/armR|foreR|handR|pick/.test(name)) mix(name,free)
+    if (/armL|foreL|handL|lamp/.test(name)) mix(name,hold)
+  }
+  // Scoop the lower bout out past the knees before turning the neck up.
+  const scoop = ease(hold,0,.3)-ease(hold,.49,.93)
+  const lift = sitting ? ease(u,.23,.47)-ease(u,.47,.71) : ease(u,.08,.26)-ease(u,.26,.49)
+  J.armL.position.y += .051*lift
+  J.carryarmL.position.copy(J.armL.position)
+  J.handR.position.z += .06*(ease(free,0,.17)-ease(free,.22,.52))
+  const reach = J.armL.position.clone().set(.036,.118,.098).multiplyScalar(scoop)
+    .applyQuaternion(J.armL.quaternion.clone().invert())
+  J.liftforeL.position.add(reach)
+  J.liftcarryforeL.position.add(reach)
+
+  // Keep the base on the deck and tuck the rim between the ankles.
+  // Only move it back to walk's hiding place once it's fully shrunk.
+  const away = sitting ? 1-ease(u,0,.31) : ease(u,.631,1)
+  const fold = gone*(1.9-.9*gone)
+  // Let the wide lip clear the planted heel before passing between the feet.
+  J.pot.scale.setScalar(1-.999*fold*(1+.62*(1-fold)))
+  J.pot.position.z = seated.pot.p.z + .4*fold - .85*away
+  J.pot.position.x = -.046*(fold-away)
+  mix('hips',stand)
+  J.hips.position.y -= .015*give
+  const forward = sitting ? ease(u,.09,.43)-ease(u,.43,.8) : ease(u,.07,.45)-ease(u,.45,.96)
+  J.hips.position.z += .17*forward
+  J.hips.position.x += .057*(stand-step)
+  mix('chest',stand)
+  J.chest.rotation.x += .44*lean
+  for (const name of ['head','blossom','tress','tie']) mix(name,hold)
+  J.head.rotation.x -= .17*lean
+  if (sitting) {
+    const glance = ease(u,0,.22)-ease(u,.30,.62)
+    J.head.rotation.y -= .69*glance
+    J.head.rotation.x += .34*glance
+    J.chest.rotation.y -= .12*glance
+  }
+  J.blossom.quaternion.copy(J.head.quaternion).slerp(seated.blossom.q,1-ease(hold,0,.15))
+
+  for (const k of ['L','R']) {
+    const left = k==='L', foot = J['foot'+k]
+    const ankle = seated['foot'+k].p.clone().add(seated.hips.p)
+    const target = foot.position.clone().add(stride)
+    // Set the left foot back its 11 mm while the pot still takes her weight.
+    const tuck = sitting ? 1-ease(u,.83,.915) : ease(u,.115,.20)
+    const t = left ? tuck : step
+    ankle.lerp(target,t)
+    if (left) {
+      ankle.y += .015*(sitting ? ease(u,.78,.83)-ease(u,.915,.965) : ease(u,.065,.115)-ease(u,.20,.25))
+    } else {
+      ankle.y += .084*sin(Math.PI*t) + .027*(sitting ? 1-ease(u,.4,.46) : ease(u,.57,.63))*(1-t)
+    }
+    plant(J,k,ankle,foot.rotation.x*t,cos(.12))
+    const straight = sitting ? 1-ease(u,.48,.88) : ease(u,.16,.57)
+    for (const part of ['leg','knee','shin']) mix(part+k,straight)
+  }
+}
+
+export function up(J,u,H) {
+  if (u===0) return play(J,0,H)
+  if (u===1) return walk(J,0,H)
+  seat(J,u,H,false)
+}
+
+export function down(J,u,H) {
+  if (u===0) return walk(J,0,H)
+  if (u===1) return play(J,0,H)
+  seat(J,u,H,true)
+}
+
+export function board(J,b,H) {
+  walk(J,b,H)
+  const phase = b-Math.floor(b), a = phase*2*Math.PI
+  if (phase===0) return
+  const sway = sin(a), bounce = cos(2.04)-cos(2*a-2.04)
+  const start = J.hips.position.clone()
+  J.hips.position.x += .043*sway
+  J.hips.position.y += .015*bounce-.008*(1-cos(2*a))
+  J.hips.rotation.set(0,-.15*sway,.07*sway)
+  for (const k of ['L','R']) {
+    const foot = J['foot'+k], ankle = foot.position.clone().add(start)
+    const t = k==='L' ? phase : (phase+.5)%1
+    // Bring the heel up a little sooner as the supporting hip rises.
+    ankle.y += .033*(ease(t,.308,.373)-ease(t,.373,.5))
+    if (t>.85) ankle.z += (.23+STEP*(1-t)-ankle.z)*ease(t,.85,.951)
+    if (t<.44) ankle.z += (.23-STEP*t-ankle.z)*(1-ease(t,.353,.44))
+    // Fold the trailing leg out from under the hem, then bring it back
+    // under the knee before the next contact.
+    const side = k==='L' ? 1 : -1
+    const kick = ease(t,.5,.606)-ease(t,.606,.806)
+    ankle.x += side*.096*(ease(t,.5,.638)-ease(t,.638,.855))
+    ankle.y += .097*kick
+    ankle.z += .036*(ease(t,.5,.613)-2*ease(t,.613,.756)+ease(t,.756,.89))
+    plant(J,k,ankle,foot.rotation.x+.325*kick,cos(a-.12))
+    J['shin'+k].rotateZ(side*.125*kick)
+    foot.rotateY(-side*.16*kick)
+  }
+  J.chest.rotation.y += .34*sway
+  const lean = sway*(1+.245*sin(2*a))
+  J.chest.rotation.z -= .273*lean
+  J.head.rotation.y -= .13*sway
+  J.head.rotation.z += .028*sway-.016*sin(2*a)
+  J.blossom.quaternion.copy(J.head.quaternion)
+  // The ends follow the shoulders late and pass through the walk seam.
+  const lag = sway*(1-.28*sin(2*a))
+  J.tress.rotation.z += .46*lag-.143*sway*sway
+  J.tress.rotation.x += .10*(1-cos(a))-.087*sway+.118*sway*sway
+  J.tie.rotation.z += .26*lag
+  // Swing about the shoulder in chest space, inside walk's split pivot.
+  const back = J.liftarmR.quaternion.clone().invert()
+  const forward = ease(phase,0,.15)-ease(phase,.15,.385)
+  const open = ease(phase,.35,.60)-ease(phase,.60,.87)
+  const pass = ease(phase,.12,.25)-ease(phase,.25,.43)
+  J.armR.rotateX(-.12*sway)
+  J.armR.rotateOnWorldAxis(start.set(0,0,1).applyQuaternion(back),.33*sway+.31*forward-.335*open-.19*pass)
+  J.armR.rotateOnWorldAxis(start.set(1,0,0).applyQuaternion(back),-.42*forward+.115*open-.055*pass)
+  J.armR.rotateOnWorldAxis(start.set(0,1,0).applyQuaternion(back),.17*forward)
+  J.foreR.rotateZ(-.16*(1-cos(a))+.20*pass)
+}
+

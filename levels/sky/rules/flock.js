@@ -30,12 +30,7 @@ function rob(m, dt) {
 function dive(m, dt) {
   const T = MOBS[m.kind]; if (m.mode === 'walk' && awake() && mobs.some(o => o !== m && !o.dead && MOBS[o.kind].does === 'dive' && ['warn', 'act', 'rest'].includes(o.mode))) m.t = Math.max(m.t, 0.15); // in the boss fight only one of them dives at a time (Arnaud, 2026-12-27, for level 3)
   if (m.mode !== 'act') return false;
-  if (m.struck === false && !m.goal) { const o = m.prey && m.prey.x !== undefined ? m.prey : p, wall = wallBefore(m.x); m.goal = m.prey === 'wall' ? {x: wall?.x ?? 0, y: GROUND_Y - 60} : m.prey === 'hall' ? {x: 0, y: GROUND_Y - 60} : {x: o.x, y: o.y - 16}; m.face = Math.sign(m.goal.x - m.x) || m.face; }
-  const over = m.prey?.lift > 9, out = over && wallBefore(m.x)?.x + 30 + T.hw || 0, down = m.t > 0.42 && m.goal, dx = down ? m.goal.x - m.x : out ? out + 20 - m.x : m.face * 90, dy = down ? m.goal.y - m.y : GROUND_Y - T.high - m.y, d = Math.hypot(dx, dy) || 1, v = down ? 360 : 190;
-  m.vx = toward(m.vx, dx / d * v, 1800 * dt); m.vy = toward(m.vy, dy / d * v, 1800 * dt); m.x += m.vx * dt; m.y = Math.min(floorAt(m.x) - 4, m.y + m.vy * dt); if (down && d < 14) m.t = 0.42;
-  if (m.t > 0.3) { const u = m.prey?.lift > 9 && units.includes(m.prey) ? m.prey : null; if (!u) strike(m, 22, 30); else if (!m.struck && Math.hypot(u.x - m.x, u.y - 16 - m.y) < 26) { m.struck = true; hurtUnit(u); m.t = Math.min(m.t, 0.42); } }
-  const w = over ? null : wallBefore(m.x); if (w && m.x < w.x + 14 + T.hw) m.x = w.x + 14 + T.hw;
-  if (m.t <= 0) { if (m.x < out) m.t = 0.02; else { m.mode = 'rest'; m.t = T.rest; m.goal = null; } } return true;
+  return swoop(m, T, dt);
 }
 Object.assign(LEVEL, {
   shielded: (m, vx, vy) => m.kind === 'brass' && !(m.bare > 0) && !['act', 'stun'].includes(m.mode) && vx * m.face < 0 && Math.abs(vy) < Math.abs(vx) * 0.55, // level shots from the front ring off, those from a wall or a hill go in
