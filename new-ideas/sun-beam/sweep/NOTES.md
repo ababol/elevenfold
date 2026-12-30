@@ -1,9 +1,10 @@
 # Sun Breath — sweep
-The Lion cups its wings, draws three streams of sunlight into its jaws and holds for 0.25 s.
-The head strikes first. A single wing beat and a travelling recoil lift the hindquarters and whip the tail.
-The wine-edged white and gold breath follows sweepAt. Amber boards cool behind it for up to 0.6 s.
-A hit kills the ray immediately. Otherwise the core drains toward the road. The Lion darkens, coughs and sheds a flame.
-Peak effect cost is 1,166 triangles in one draw. Body lighting uses the existing materials. No new lights or textures.
-Six strips reviewed, including cyan hit markers, both directions, a hit at 1.76 s and a clean run underneath.
-At 426×240 the left-side ribbons crowd the mane, and the shallow end gets thin as the horizontal hit width stays fixed.
-Phone frame rate was not measured. The last boards fade with the 0.4 s recovery.
+On the left, one stream arcs over the mane and enters the open jaw from the front. The right keeps three ribbons.
+The original rear-up, hold, head whip and cooling planks remain in place.
+The far sweep gains a flared first third, stronger travelling waves and a larger splash. Road width stays fixed.
+Damage stops on contact. The jaw and neck hold for 0.16 s as white, gold and coral recede down the last ray.
+The splash lingers briefly, then the Lion sinks and coughs within the original recovery.
+Peak effect cost remains 1,166 triangles in one draw. No new lights or textures.
+Both files passed syntax checks. Checked both directions, three hit times and the road width in memory.
+Two isolated geometry previews reviewed. No new in-game strips or phone frame-rate measurements.
+The picture helper rejected a line 2 comment difference in the shared rules baseline. Local rules are untouched.

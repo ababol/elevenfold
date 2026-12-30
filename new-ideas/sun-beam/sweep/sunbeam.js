@@ -49,11 +49,29 @@ export function makeSunbeam({scene,camera}){
       }
     }
   }
+  // With the sun behind the mane, carry one broad stroke over the crown.
+  // The last control point is ahead of the teeth even on the short approach.
+  function arch(time){
+    const x=source.x,y=source.y,dx=tip.x-x,dy=tip.y-y;
+    const fore=max(dx,0)+6.8,reach=ease(time/.48);
+    for(let k=0;k<3;k++){
+      for(let i=0;i<=48;i++){
+        const s=i*reach/48,r=1-s;
+        const cx=x+s*(3*r*r*2.7+3*r*s*fore+s*s*dx);
+        const cy=y+s*(3*r*r*2.65+3*r*s*1.78+s*s*dy);
+        const tx=r*r*2.7+2*r*s*(fore-2.7)+s*s*(dx-fore);
+        const ty=r*r*2.65+2*r*s*(1.78-2.65)+s*s*(dy-1.78);
+        const crest=sin(14*s-15*time);
+        const w=ease(s*7)*ease((reach-s)*20+.36)*(.29+.57*r)*(.94+.16*crest)
+          *(k===0?1:k===1?.79:.41)/max(.1,hypot(tx,ty));
+        span(i,cx,cy,-.3,-ty*w,tx*w,0,paints[k+1],ease(time*6)*ease(s*8));
+      }
+    }
+  }
   function drink(t,d){
     const time=min(BEAM.sweep.load-.25,t),x=source.x,y=source.y;
+    if(d>0)return arch(time);
     const dx=tip.x-x,dy=tip.y-y;
-    // On the left bank the sun can be immediately behind the crown.
-    // Curl round it in front of the open jaws, then turn back into them.
     const short=ease((dx*d+9)/12);
     for(let j=-1;j<=1;j++){
       const reach=ease((time-.065*Math.abs(j))/.48);
@@ -74,7 +92,7 @@ export function makeSunbeam({scene,camera}){
       }
     }
   }
-  function scorch(b,t,after,foot){
+  function scorch(b,t,after,foot,drainTime,far){
     const B=BEAM.sweep,d=b.beam.dir,x=X(foot),y=Y(standAt(foot));
     const duration=t-after,life=1-ease(after/B.rest);
     const speed=(B.to-B.from)*S/B.fire;
@@ -93,9 +111,9 @@ export function makeSunbeam({scene,camera}){
         span(2,u,v,z,w*.94,0,0,c,alpha);
       }
     }
-    const hot=1-ease(after/.155);
+    const hot=drainTime ? 1-ease((after-.09)/.135) : 1-ease(after/.155);
     if(hot>0){
-      const size=hot*(1.17+.54*(1-ease(t/.18)));
+      const size=hot*(1.17+.54*(1-ease(t/.18))+.57*far);
       for(let j=-1;j<=1;j+=2){
         const beat=sin(t*34+j);
         tongue(x,y+.13,j*d*1.54*size,(.67+.26*beat)*size,.24*size,-j*d*.17*size,hot);
@@ -112,23 +130,37 @@ export function makeSunbeam({scene,camera}){
       tongue(X(at)+vx*age,Y(standAt(at))+.12+age*(vy-35*age),vx*.064,(vy-70*age)*.063,.21*a,.05,a,5,3);
     }
   }
-  function jet(b,foot,t,after){
+  function jet(b,foot,t,after,drainTime,far){
     const B=BEAM.sweep,y=Y(standAt(foot)),x=X(foot),d=b.beam.dir;
     const start=X(b.x+d*20),top=Y(b.y+12);
-    const drain=sat(after/.105);
+    const drain=sat(after/(drainTime||.105));
     if(drain>=1)return;
+    const length=hypot(x-start,top-y);
+    const nx=(top-y)/length,ny=(x-start)/length;
+    // At a hit, freeze the pattern on the last segment. The white and gold
+    // strokes run out ahead of the much finer coral trace.
+    if(drainTime)t-=after;
     for(let k=0;k<4;k++){
+      const fade=drainTime ? drain/(k===3?.39:k===2?.71:1) : drain;
+      if(fade>=1)continue;
+      const cut=drainTime ? fade*fade : drain;
+      const shrink=drainTime ? .87-.57*drain : 1;
       for(let i=0;i<=64;i++){
-        const s=drain+(1-drain)*i/64,phase=34*s-39*t;
+        const s=cut+(1-cut)*i/64,phase=34*s-39*t;
         const wave=sin(phase)+.53*sin(phase*1.78+1),curl=sin(17*s-26*t);
-        const w=B.half*S*(k===0?1.09+.055*wave:k===1?.86+.098*wave:k===2?.64+.11*wave:.26+.13*wave);
-        const taper=1-ease((drain-s+.24)/.24)*ease(drain*11);
-        const offset=(k<2?0:.063*curl)*d;
+        const surge=wave*(1+.36*far);
+        const band=k===0?1.09+.055*wave:k===1?.86+.098*surge:k===2?.64+.11*surge:.26+.13*surge;
+        const w=B.half*S*band;
+        const taper=shrink*(1-ease((cut-s+.24)/.24)*ease(fade*11));
+        const offset=(k<2?0:(.063+.034*far)*curl)*d*shrink;
+        // A billow normal to the ray gives the shallow stroke weight only
+        // in its first third. At player height all widths are horizontal.
+        const flare=far*ease(s/.075)*(1-ease((s-.084)/.25))*(.54+.15*wave)*band;
         // The tooth line gives way to the exact rule segment by the muzzle.
         const root=1-ease(s/.16);
         const px=mix(start,x,s)+(hinge.x-start)*root;
         const py=mix(top,y,s)+(hinge.y-top)*root;
-        span(i,px+offset,py,-.3*(1-s),w*taper,0,0,paints[k],1-drain*drain);
+        span(i,px+offset,py,-.3*(1-s),(w+nx*flare)*taper,ny*flare*taper,0,paints[k],1-fade*fade);
       }
     }
   }
@@ -155,18 +187,19 @@ export function makeSunbeam({scene,camera}){
       }
     }else{
       const foot=sweepAt(b,t-after);
-      scorch(b,f,after,foot);
-      if(!q.out)jet(b,foot,f,after);
+      const far=ease((f-after-.49)/.39);
+      scorch(b,f,after,foot,D.drainTime,far);
+      jet(b,foot,f,after,D.drainTime,far);
       if(firing(b)){
         const dx=tip.x-hinge.x,dy=tip.y-hinge.y;
         for(let i=-1;i<=1;i+=2){
-          const l=1.04+.23*sin(f*38+i);
-          tongue(hinge.x,hinge.y,dx*l,dy*l,.26,i*.48,1);
+          const l=1.04+.23*sin(f*38+i)+far*(1.61+.28*i);
+          tongue(hinge.x,hinge.y,dx*l,dy*l,.26+.085*far,i*(.48+.36*far),1);
         }
-      }else if(after>0){
+      }else if(D.recovery>0){
         // Release from the last firing pose, independent of the coughing head.
-        const a=1-ease(after/B.rest),l=1.69+after*2.7;
-        source.set(X(b.x+d*20)+d*l*cos(D.breathAngle),Y(b.y+12)-l*sin(D.breathAngle)-17*after*after,
+        const a=1-ease(D.recovery/B.rest),l=1.69+D.recovery*2.7;
+        source.set(X(b.x+d*20)+d*l*cos(D.breathAngle),Y(b.y+12)-l*sin(D.breathAngle)-17*D.recovery*D.recovery,
           D.root.position.z-D.root.scale.z);
         paper(source);
         tongue(source.x,source.y,-d*.44,1.28*a,.36*a,.23*d,a);

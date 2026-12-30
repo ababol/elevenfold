@@ -163,15 +163,20 @@ function breath(D,b){
   for(let i=0;i<names.length;i++)D.parts[i].sunHeat.value.set(0,0,20);
   if(state==='dead'||q?.kind!=='sweep'||q.t<0||(b.mode!=='beamWarn'&&b.mode!=='beam'))return;
   const B=BEAM.sweep,t=q.t,spent=max(q.out,t-B.load-B.fire),f=t-B.load-spent;
-  D.breath=ease(t/.84)*(1-ease((spent-.08)/(B.rest-.08)));
+  // Keep the hinge and neck pinned until the last light has left the jaw.
+  // The cough still finishes inside the original rest, even on an early hit.
+  D.drainTime=q.out ? .16 : 0;
+  const hold=D.drainTime||.08;
+  D.recovery=max(0,spent-D.drainTime)*B.rest/(B.rest-D.drainTime);
+  D.breath=ease(t/.84)*(1-ease((spent-hold)/(B.rest-hold)));
   D.draw=ease(t/(B.load-.25));
   D.exhale=t>=B.load;
   D.stroke=max(0,f);
   D.spent=spent;
   D.kick=pulse(f,.075,.34);
   D.brace=pulse(f,.18,.56);
-  D.cough=pulse(spent,.135,.26);
-  D.gape=mix(D.exhale?.76:.16+.81*ease((t-.1)/1.1),.47,ease(spent/.22))+.21*D.cough;
+  D.cough=pulse(D.recovery,.135,.26);
+  D.gape=mix(D.exhale?.76:.16+.81*ease((t-.1)/1.1),.47,ease(D.recovery/.22))+.21*D.cough;
   D.swallow=ease((t-.42)/.76)*(1-ease(f/.13));
   D.throat=ease((t-.35)/.48)*(1-ease(f/.13));
   D.beatBack=ease(f/.28);
@@ -399,7 +404,7 @@ export function face(D,b,dt){
     const k=(.28+.72*heat)*(1-.42*dart-.31*flat);
     o.scale.set(k,k*(1+.064*sin(a)),k);
     if(D.breath){
-      const whip=.49*sin(37*D.spent-i*.33)*pulse(D.spent,.16,.38);
+      const whip=.49*sin(37*D.recovery-i*.33)*pulse(D.recovery,.16,.38);
       o.rotation.x=mix(o.rotation.x,whip-.56*D.kick+.13*D.draw,D.breath);
       o.rotation.z*=1-D.breath;
       o.scale.y=mix(o.scale.y,1+.18*D.kick-.24*D.cough,D.breath);
