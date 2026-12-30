@@ -1,5 +1,5 @@
 // ElevenFold, level 12: the beam of the Sun Lion, the dragon's second form (Arnaud, 2026-12-30: "phase 2 could also have a fire beam to make it a bit more difficult, or like taking the power of sun and firing").
-// Three ways to do it, until he has picked one: LEVEL.beam = 'sweep' | 'lens' | 'heart', '' = none. One beam in each round: attack, beam, out of fire (stepWyrm in turn.js asks for it).
+// Three ways to do it, until one is picked: LEVEL.beam = 'sweep' | 'lens' | 'heart', '' = none. One beam in each round: attack, beam, out of fire (stepWyrm in turn.js asks for it).
 //   sweep: it breathes the sun in and drags one ray along the road, away from itself. Run in under it, run out of the red, or roll through the ray.
 //   lens:  its wings gather the sunlight into one spot. The spot follows her, stands still, burns, and then crawls after her more slowly than she runs. Keep running, or roll through it.
 //   heart: it stands on the road, opens its chest and fires the sun along the bridge, at the height of its heart. Jump over it.
