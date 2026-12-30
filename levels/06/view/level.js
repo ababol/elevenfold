@@ -1,6 +1,7 @@
 // What only level 6 has in its picture: the canal town, the fishing birds, fireworks, and the Long Whisker in its three shapes (catfish, lantern moon, living ink).
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
+import {LAYERS} from './areas.js';
 import {paintDay} from './canal-sky.js';
 import {S, X, Y, clamp01, lerp, smooth} from './kit.js';
 import {shared, PHONE} from './mat.js';
@@ -51,11 +52,15 @@ export function createLevel(o) {
   last.name = 'Town colour';
   last.uniforms.canalDay = day;
   last.uniforms.uCanalHour = hour;
+  const layers = {front: {value: new T.Vector4(...LAYERS.front)}, back: {value: new T.Vector4(...LAYERS.back)}, veil: {value: new T.Vector3()}, veils: LAYERS.veils.map(c => new T.Vector3(...c))};
+  Object.assign(last.uniforms, {layFront: layers.front, layBack: layers.back, layVeil: layers.veil});
+  const veilNow = () => { const h = hour.value, v = layers.veil.value.copy(layers.veils[0]).multiplyScalar(Math.max(0, 1 - h.x - h.y - h.z)); v.addScaledVector(layers.veils[1], h.x).addScaledVector(layers.veils[2], h.y).addScaledVector(layers.veils[3], h.z); };
   last.onBeforeCompile = function(shader, renderer) {
     prepare.call(this, shader, renderer);
     // Roll the hottest channel off smoothly, preserving hue on faces and cloth.
-    shader.fragmentShader = 'uniform vec3 uCanalHour;uniform float canalDay;float festivalSky=0.,festivalLamp=0.,festivalActor=0.;\n' +
+    shader.fragmentShader = 'uniform vec4 layFront,layBack;uniform vec3 layVeil;uniform vec3 uCanalHour;uniform float canalDay;float festivalSky=0.,festivalLamp=0.,festivalActor=0.;\n' +
       shader.fragmentShader.replace('void main()', 'void townPicture()') + `
+      float sinks(float raw){float behind=lin(raw)-apart_.x,sky=step(.99999,raw);return mix(layBack.x*smoothstep(2.4,6.,behind)+(layBack.y-layBack.x)*smoothstep(9.,42.,behind),layBack.z,sky);}
       void main(){
         townPicture();
         // Preserve the silhouette, stars and glass. Pull only the brightest
@@ -83,6 +88,25 @@ export function createLevel(o) {
           float inkShadow=(1.-smoothstep(.09,.46,luma))*.25+.142*(1.-smoothstep(.37,.74,luma));
           gl_FragColor.rgb*=1.-canalDay*inkShadow*(1.-protect);
           gl_FragColor.rgb*=1.-canalDay*(1.-protect)*h*h/((.101+h)*max(.82,peak));
+        }
+        // Two layers. What stands on the boats gets richer colour, what lies behind them sinks into the air of the hour.
+        if(apart_.x>0.){
+          float raw=texture2D(depth,v).r, sky=step(.99999,raw), behind=lin(raw)-apart_.x;
+          float actor=festivalActor, lamp=festivalLamp*(1.-actor);
+          float far=sinks(raw);
+          // Edges against the sky are smooth, the depth is not: far away, take the middle of the neighbours.
+          if(behind>9.){float sum=far,n=1.;for(int i=0;i<4;i++){float r=texture2D(depth,v+px*vec2(i<2?float(i*2-1):0.,i<2?0.:float(i*2-5))).r;if(lin(r)-apart_.x>9.){sum+=sinks(r);n+=1.;}}far=sum/n;}
+          far*=(1.-actor)*(1.-layBack.w*lamp);
+          vec3 c=gl_FragColor.rgb;
+          far*=1.-sky*smoothstep(.22,.42,c.r-c.g); // sun and moon stay clear
+          float near=max(actor,1.-smoothstep(1.8,3.6,behind))*smoothstep(.13,.21,v.y)*(1.-sky)*(1.-.45*uCanalHour.z); // the red moon colours enough by itself
+          float y=dot(c,vec3(.213,.715,.072)), top=max(c.r,max(c.g,c.b)), low=min(c.r,min(c.g,c.b)), full=(top-low)/max(.02,top);
+          // Weak colours gain the most, strong ones hardly at all, so that red cloth doesn't burn.
+          c=max(vec3(0.),mix(vec3(y),c,1.+near*layFront.x*(1.-.8*smoothstep(.4,.9,full))));
+          // Open the darker middle tones, and those of people a little more. Black stays black, and white cloth keeps its folds.
+          float mid=6.75*y*(1.-y)*(1.-y)*smoothstep(.02,.16,y);
+          c*=1.+near*mid*(layFront.y+actor*layFront.z);
+          gl_FragColor.rgb=mix(c,layVeil,far);
         }
       }`;
   };
@@ -220,6 +244,7 @@ export function createLevel(o) {
       const night = smooth(.96, 1.44, L);
       const blood = n.red ?? 0;
       const h = hour.value.set(evening * (1 - night) * (1 - blood), night * (1 - blood), blood).multiplyScalar(town);
+      veilNow();
       painted.value = disc.z * (1 - smooth(.24, 1, clock.light)) * (1 - smooth(.65, 1, L));
       day.value = painted.value * (1 - .87 * h.x);
       if (day.value) {
