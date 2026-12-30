@@ -147,7 +147,7 @@ const gateSlots = LINES.map((x, i) => ({side: 1, line: i, ...slot('gate-wall', x
 const HIRES = {kip: ['archer', -42, -3.4], knight: ['knight', -44, -3], catapult: ['catapult', -43, -3]}, hiring = [], hire3 = (job, x, z, up, at) => { const g = linen(job); g.position.set(X(x), 0, z); g.visible = false; scene.add(g); hiring.push({g, x, up, at}); };
 hire3('builder', HUT.x - 24, -3, () => 1, HUT.x); hire3('mender', PRIEST.x - 27, -2.9, () => 1); for (const o of SHOPS) { const s = slots.find(s => s.kind === o.art), [job, dx, z] = HIRES[o.kind]; hire3(job, o.x + dx, z, () => town.stage >= o.level && s.m.visible ? s.m.scale.y : 0, o.x); }
 for (const x of FARMS) hire3('farmer', x - 39, -3.4, () => { const f = farms.find(f => f.x === x); return f ? clamp01(f.age / 1.2) : 0; }, x);
-const plot = createPlot(scene, model), hints = createHints(scene, model, plot), gold = createChosen(scene, renderer), ways3 = createWays(scene, {uTime: shared.uTime});
+const plot = createPlot(scene, model, OWN.UNDER_WALL), hints = createHints(scene, model, plot), gold = createChosen(scene, renderer), ways3 = createWays(scene, {uTime: shared.uTime});
 // Everything else that can be built here and now, for hints: a tower, a farm, a broken wall.
 const toBuild = () => town.build > 0 || state !== 'play' ? [] : [...towerSpots().filter(x => !jobAt('tower' + x)).map(x => ({key: 'tower' + x, x, z: -3.3, art: ['archer-tower-0']})), ...farmPlots().filter(x => !jobAt('farm' + x)).map(x => ({key: 'farm' + x, x, z: -4.4, art: ['farm']})), ...town.walls.filter(w => w.hp <= 0 && !jobAt('rebuild' + w.x)).map(w => ({key: 'wall' + w.x, x: w.x, z: 0, art: ['gate-wall-' + w.stage, 'gate-wall-0']}))];
 // The one thing E acts on now, and what of it is drawn in gold: the Eye, a travel portal, a place to build, a building, a farm. People, chests and trees only show their price.
@@ -156,7 +156,7 @@ function chosenNow() {
   const s = state === 'play' && !guide && !trip && !intro.on && spot(); if (!s?.act || !s.cost || s.ware || s.who || s.bag || s.tree) return null; const key = s.top ? 'eye' : s.x;
   if (s.top) return eye3?.figure ? {key, figure: eye3.figure, at: [X(s.top), views.eyeTop()[0] - 2, -2.7]} : null; const g = way && ways3.figure(s.x); if (g) return {key, figure: g, at: [X(s.x), 2, -3.2]};
   const q = siege3.at(s.x); if (q) return {key, figure: q.figure, at: q.at};
-  const h = hints.at(s.x); if (h) return {key, objects: [h.g], hint: s.x, at: [X(s.x), 1, h.g.position.z]}; if (s.x === plot.x && plot.ghost) return {key, objects: [plot.ghost], at: [X(s.x), 1, 0]};
+  const h = hints.at(s.x); if (h) return {key, objects: [h.g], hint: s.x, at: [X(s.x), 1, h.g.position.z]}; if (s.x === plot.x && plot.ghost) return {key, objects: [plot.ghost], at: [X(s.x), 1, plot.front]};
   const own = slots.filter(q => !q.prop && !q.works && q.kind !== 'lamp' && q.m.visible && q.model && Math.abs(q.x - s.x) < 14); if (own.length) return {key, objects: own.map(q => q.model), at: [X(s.x), 1, own[0].m.position.z]};
   if (farms.some(f => f.x === s.x)) { if (!field3) { try { field.add(field3 = model('farm')); } catch { return null; } } field.position.set(X(s.x), 0, -4.4); return {key, objects: [field], at: [X(s.x), 0.5, -4.4]}; } return null;
 }
