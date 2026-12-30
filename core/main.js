@@ -146,8 +146,8 @@ addEventListener('blur', leave); addEventListener('pagehide', () => save.keep(tr
 let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
-// On a Mac with Safari's engine (the App Store app) 60 is the most there is. Then the middle picture still takes 17 ms when every fourth one comes late, so the mean decides there, without the two longest and the two shortest: about 56 a second is slow, 58 is good.
-const SLOW = PHONE ? 0.0205 : WEBKIT ? 0.0176 : 0.0235, GOOD = PHONE ? 0.0182 : WEBKIT ? 0.017 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, rest: 0, weak: 0, again: 5};
+// On a Mac with Safari's engine (the App Store app) 60 is the most there is. Then the middle picture still takes 17 ms when every fourth one comes late, so the mean decides there, without the two longest and the two shortest: about 56 a second is slow, 58 is good. It waits 30 s before it tries a finer picture again, because what slows it down is mostly another program, and each change can be seen.
+const SLOW = PHONE ? 0.0205 : WEBKIT ? 0.0176 : 0.0235, GOOD = PHONE ? 0.0182 : WEBKIT ? 0.017 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : WEBKIT ? 30 : 8, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
