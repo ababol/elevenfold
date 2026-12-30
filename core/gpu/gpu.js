@@ -298,11 +298,13 @@ class Forge {
     return o;
   }
   poke() { if (this.poking) return; this.poking = setInterval(() => { if (!this.open.size) { clearInterval(this.poking); this.poking = 0; } else this.gl.device.queue.submit([]); }, 50); } // a browser that has nothing else to do tells nobody that it is finished
-  feed() { while (this.free.length && this.line.length) { let next = 0; this.line.forEach((o, i) => { if (o.rank > this.line[next].rank) next = i; }); const w = this.free.pop(), o = w.now = this.line.splice(next, 1)[0], {n, jobs: [{v, f, sets, how}]} = o; w.postMessage({n, v, f, how, sets: sets.map(s => s.set)}); } }
+  feed() { while (this.free.length && this.line.length) { let next = 0; this.line.forEach((o, i) => { if (o.rank > this.line[next].rank) next = i; }); const w = this.free.pop(), o = w.now = this.line.splice(next, 1)[0]; o.begun = performance.now(); const {n, jobs: [{v, f, sets, how}]} = o; w.postMessage({n, v, f, how, sets: sets.map(s => s.set)}); } }
   done(n, fail) {
-    const o = this.open.get(n); if (!o) return this.feed(); this.open.delete(n); this.known.add(o.key); if (fail) this.gl.errors.push('forge: ' + fail); this.gl.count.forged++; this.slowest = Math.max(this.slowest || 0, performance.now() - o.at);
+    const o = this.open.get(n); if (!o) return this.feed(); this.open.delete(n); this.known.add(o.key); if (fail) this.gl.errors.push('forge: ' + fail); this.gl.count.forged++; if (o.begun) this.pace = this.pace ? this.pace * 0.8 + (performance.now() - o.begun) * 0.2 : performance.now() - o.begun; this.slowest = Math.max(this.slowest || 0, performance.now() - o.at);
     for (const job of o.jobs) { job.h.pipes.set(job.key, job.pipe || this.gl.build(job)); this.gl.count.pipelines++; this.gl.gpu.watch?.('forged ' + job.h.id); if (job.how.multisample.count > 1) this.gl.twin(job); } this.feed(); if (!this.open.size) { for (const f of this.waiting.splice(0)) f(); }
   }
+  /** the browser still knows the programs from an earlier start: a few ms each */
+  get quick() { return this.pace < 40; }
   /** until everything of this rank and above is there. tell(0 to 1) */
   left(rank = 0) { let n = 0; for (const o of this.open.values()) if (o.rank >= rank) n++; return n; }
   async settled(tell, rank = 0) { const all = this.left(rank); while (this.left(rank)) { await Promise.race([new Promise(ok => this.waiting.push(ok)), new Promise(ok => setTimeout(ok, 100))]); tell?.(Math.max(0, 1 - this.left(rank) / all)); } }

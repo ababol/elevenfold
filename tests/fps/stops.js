@@ -1,0 +1,13 @@
+// What happened in each picture that took too long? Paste into the running game (WebGPU), then: STOPS.start(33); play; STOPS.done()  -> the longest ones first
+// ms: since the picture before; ours: time in our own code; what: call, how often, ms in it (forge.done holds the pipelines it makes); names: programs that were made or new ones that were linked
+(() => {
+  const S = window.STOPS = {list: [], start(most = 33) { S.most = most; S.list = []; last = 0; now = fresh(); S.on = true; }, done(n = 25) { S.on = false; return JSON.stringify(S.list.sort((a, b) => b.ms - a.ms).slice(0, n)); }};
+  const fresh = () => ({what: {}, names: [], own: 0}); let now = fresh(), last = 0;
+  const wrap = (o, k, name = k, note) => { const f = o?.[k]; if (typeof f !== 'function') return; o[k] = function (...a) { if (!S.on) return f.apply(this, a); const t = performance.now(); try { return f.apply(this, a); } finally { const w = now.what[name] ||= [0, 0]; w[0]++; w[1] += performance.now() - t; const s = note?.(a, this); if (s && now.names.length < 12) now.names.push(s); } }; };
+  const D = GPU.device, Q = D.queue;
+  for (const k of ['createShaderModule', 'createRenderPipeline', 'createTexture', 'createBuffer', 'createBindGroup', 'createCommandEncoder']) wrap(D, k); for (const k of ['submit', 'writeTexture', 'writeBuffer', 'copyExternalImageToTexture']) wrap(Q, k, k, k === 'copyExternalImageToTexture' ? a => 'image ' + [a[2].width ?? a[2][0], a[2].height ?? a[2][1]].join('x') : k === 'writeTexture' ? a => { const s = a[3], w = s.width ?? s[0], h = s.height ?? s[1]; return w * h > 65536 && `points ${w}x${h}`; } : null);
+  wrap(GPU, 'linkProgram', 'link', a => 'program ' + (a[0]?.half?.id ?? '')); wrap(GPU, 'compileShader', 'compile'); wrap(GPU, 'texImage2D'); wrap(GPU, 'texSubImage2D'); wrap(GPU, 'generateMipmap'); wrap(GPU, 'flush'); wrap(GPU, 'bufferData');
+  if (GPU.forge) wrap(GPU.forge, 'done', 'forge.done', a => 'forged ' + (GPU.forge.open.get(a[0])?.key ?? a[0])); wrap(window, 'step', 'rules');
+  for (const k of ['parse', 'stringify']) wrap(JSON, k, 'JSON'); const raf = window.requestAnimationFrame; window.requestAnimationFrame = f => raf(t => { const a = performance.now(); try { f(t); } finally { now.own += performance.now() - a; } });
+  const each = () => { const t = performance.now(); if (S.on && last && t - last > S.most) S.list.push({at: +(window.clock ? clock.t : t / 1000).toFixed(1), ms: Math.round(t - last), ours: Math.round(now.own), skipped: GPU.count.skipped, open: GPU.forge?.open.size, what: Object.fromEntries(Object.entries(now.what).filter(([, v]) => v[1] >= 1).map(([k, v]) => [k, v[0] + 'x ' + v[1].toFixed(0)])), names: now.names}); last = t; now = fresh(); raf(each); }; raf(each);
+})();

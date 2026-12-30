@@ -173,7 +173,7 @@ window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0
 const PATIENCE = 40; let curtain = null, cover = null;
 const ranked = (rank, ...a) => { helpers.rank = rank; try { draw3(...a); } finally { helpers.rank = 0; } }; // only what this picture itself needs is urgent, not what is prepared in the background meanwhile
 function hold() {
-  if (!helpers || coop.on) return; const n = GPU.count.skipped; ranked(2, 0, false); const film = intro.on && window.prepared === false; if (GPU.count.skipped === n && !film) return;
+  if (!helpers || helpers.quick || coop.on) return; const n = GPU.count.skipped; ranked(2, 0, false); const film = intro.on && window.prepared === false; if (GPU.count.skipped === n && !film) return;
   curtain = {since: performance.now(), most: 1, calm: 0, film}; if (film) { intro.quiet = true; curtain.at = 0; intro.bring().then(() => { if (curtain) curtain.at = 0.01; }, () => { if (curtain) curtain.film = false; }); } document.body.append(cover); byId('bar').style.width = '0%';
 }
 function behind() { // one picture behind the loading screen; true while it stays
