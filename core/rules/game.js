@@ -170,8 +170,7 @@ function spots() {
   }
   if (town.build <= 0) { waySpots(add, work); siegeSpots(add); } folkSpots(add, work); merchantSpots(add); orbSpot(add); bandSpots(add);
   if (p.hp < K.maxHp) add(PRIEST.x, 'The priest heals 1 heart', TUNE.heal, () => { p.hp++; p.healed = now; sfx.dawn(); burst(p.x, p.y - 22, ['#fff6d0', '#ffd766', '#ff9a8f'], 22, 90); }, {reach: 40});
-  // The place of the ballista house before it stands there: raise the base first. Only once a wall stands around it: out in the wild nobody knows what the sign means (Arnaud, 2026-12-28: "make sure its hidden while wall has not be extended").
-  const siege = workshop(); if (inTown(siege.x) && !shops().includes(siege)) add(siege.x, 'The siege workshop comes here', 0, null, {reach: 44, last: 30, lock: 'hall'});
+  // No sign where the siege workshop will stand later: nothing can be bought there yet (Arnaud, 2026-12-30: "i see 8 coins here but nothign to build? hide if there is nothing to buidl").
   return list;
 }
 // Only one thing at a time. The one you have stays yours until another one is clearly closer, so it never flickers between two (Arnaud, 2026-12-25).
