@@ -2,7 +2,7 @@
 // Light, contact grid and springs follow the Glasshouse meadow.
 import * as T from 'three';
 import {shared, PHONE, painting} from './mat.js';
-import {bladeSheet} from './blades.js';
+import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
 export const PHONE_GRASS = true;
@@ -404,12 +404,12 @@ function plantPhone(W,scene,groundAt){
   const harvest={value:0},party=new Float32Array(8);
   const vary='varying vec2 tex; varying vec3 light_,sky;';
   const m=new T.ShaderMaterial({
-    uniforms:{...shared,...sheet.uniforms,harvest,party:{value:party},garden:{value:atlas},
+    uniforms:{...shared,...AIR,...sheet.uniforms,harvest,party:{value:party},garden:{value:atlas},
       tints:{value:look.tint.map(c=>new T.Color(c))},shades:{value:new T.Vector3(...look.shade)},
       moonLeaf:{value:new T.Color(look.moonLeaf)},moonBud:{value:new T.Color(look.moonBud)}},
     userData:{blades:true},blending:T.NoBlending,
     vertexShader:`
-      ${vary} ${sheet.vertex}
+      ${vary} ${sheet.vertex} ${airGLSL}
       attribute vec4 spot;
       attribute vec3 card;
       uniform float harvest,uTime,uWind,uNight;
@@ -435,6 +435,9 @@ function plantPhone(W,scene,groundAt){
         float pass=(1.-smoothstep(.52,1.94,gap))*(1.-smoothstep(2.4,5.6,-z));
         float fold=space*(1.-smoothstep(.85,3.55,abs(d.y)));
         float bend=lean*(1.-.7*fold)+.63*fold*clamp(d.x*1.6,-1.,1.);
+        // The air of a passing arrow, along the line of sight.
+        vec2 air=flown(x+(x-cameraPosition.x)*z/max(4.,cameraPosition.z-z))*(1.-smoothstep(2.4,5.2,-z));
+        fold=max(fold,air.x);bend+=air.y;
         // A passing group shades distant flowers but only bends nearby grass.
         float tread=max(fold*.89,pass*(1.-smoothstep(.96,2.1,z)));
         float press=max(fold*.89,.64*tread*(1.-smoothstep(.52,1.96,-z)));
@@ -540,6 +543,7 @@ function plantPhone(W,scene,groundAt){
     g.setDrawRange(start,Math.max(0,end-start));
   };
   W.tracks=(dt,actors)=>{
+    airflow(dt,margin);
     const edge=shared.uTownR.value;
     const wall=town.walls.find(w=>w.x===edge*20);
     const start=wall?.line?LINES[wall.line-1]/20:edge;
@@ -679,7 +683,7 @@ function tracks(uniforms,pieces){
         const dx=(i-x)/rx, a=4*(i+j*width);
         const t=Math.min(1,(1-dx*dx-dz*dz)*falloff);
         if(t<=0)continue;
-        const v=Math.round(255*force*t*t*(3-2*t));
+        let v=Math.round(255*force*t*t*(3-2*t));
         const cell=a>>2;
         const bend=dir*v/255;
         if(Math.abs(bend)>Math.abs(drive[cell])){
@@ -687,6 +691,8 @@ function tracks(uniforms,pieces){
           swinging=true;
         }
         if(live)data[a+3]=Math.max(data[a+3],v);
+        // An arrow opens the plants and is gone. It leaves no trodden path.
+        if(live==='air')v=Math.min(v,150);
         if(v>0&&v>=data[a]){
           empty=false;
           data[a]=v;
@@ -795,16 +801,8 @@ function tracks(uniforms,pieces){
     }
     for(const c of coins)stamp(c.x/20,.94,1.25,2.6,1,0,true);
     for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1,0,true);
-    // On this ride a low red arrow can be met by one of Sella's.
-    // Part the front rank along its shaft, even between two characters.
-    function shaft(a){
-      if(a.y<261||margin(a.x/20)<-2)return;
-      const dir=Math.sign(a.vx);
-      stamp(a.x/20-.23*dir,.26,1.41,2.45,.92,.16*dir,true);
-    }
-    for(const a of shots)if(!a.gone)shaft(a);
-    for(const a of arrows)if(a.mode==='fly')shaft(a);
-    else if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
+    furrows(stamp,margin);
+    for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
     for(const a of spent){
       stamp(a.x/20,.63,1.5,2.55,1,0,true);
       if(a.mode==='stuck')impact(a,.1);
