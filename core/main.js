@@ -47,7 +47,7 @@ let songs, played = '';
 async function loadSong(song, to, first) { // first: the song this one goes along with
   const {files} = song;
   for (const {file, from, loop} of files) try {
-    const b = await audio.decodeAudioData(await (await fetch(file)).arrayBuffer()), begin = () => { song.source?.stop(); const s = song.source = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = from; s.loopEnd = Math.min(from + loop, b.duration); s.connect(to); if (first) s.start(0, from + (audio.currentTime - first.since) % loop); else { song.since = audio.currentTime; s.start(0, from); song.with?.begin?.(); } };
+    const b = await audio.decodeAudioData(await song.data || await (await fetch(file)).arrayBuffer()), begin = () => { song.source?.stop(); const s = song.source = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = from; s.loopEnd = Math.min(from + loop, b.duration); s.connect(to); if (first) s.start(0, from + (audio.currentTime - first.since) % loop); else { song.since = audio.currentTime; s.start(0, from); song.with?.begin?.(); } };
     song.begin = begin; begin(); if (song.with) { const g = song.with.gain = audio.createGain(); g.gain.value = 0; g.connect(audio.destination); loadSong(song.with, g, song); } return;
   } catch (e) { console.warn('This browser could not play', file, e); }
 }
@@ -55,7 +55,7 @@ function startMusic() {
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); startSounds(audio).catch(e => console.error('No sounds', e)); if (songs) return; songs = {};
     for (const [name, song] of Object.entries(LEVEL_MUSIC)) {
-      const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination); songs[name] = gain; loadSong(song, gain);
+      const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination); songs[name] = gain; if (!PHONE || name === 'explore') loadSong(song, gain); else for (const {file} of song.files.slice(0, 1)) song.data = fetch(file).then(r => r.arrayBuffer()).catch(() => null); // phones: unpacked, the songs of a level are 64 MB. The other ones wait packed until they are needed (mixMusic)
     }
   } catch (e) { console.error('No sound', e); }
 }
@@ -102,7 +102,7 @@ function hearHall(near) {
 function mixMusic() {
   if (!songs) return; const on = soundOn && !menu.mode && /play|ending|won/.test(state) && !(solo && !solo.stays), playing = awake() ? 'boss' : clock.part === 'night' && LEVEL_MUSIC.fight ? 'fight' : 'explore', near = on ? hallNear() : 0;
   hearHall(near); const beside = solo?.source ? bandNear() : 0, under = (hall?.source ? 1 - near * (1 - HALL_SONG.under) : 1) * (1 - beside * (1 - HALL_SONG.under)) * (LEVEL.tells?.() ? 0.35 : 1); // the level's song makes room only once the band can really be heard
-  if (on && playing !== played) { if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
+  if (on && playing !== played) { if (LEVEL_MUSIC[playing].data) { loadSong(LEVEL_MUSIC[playing], songs[playing]); LEVEL_MUSIC[playing].data = null; } else if (LEVEL_MUSIC[playing].fresh && songs[playing].gain.value < 0.01) LEVEL_MUSIC[playing].begin?.(); played = playing; }
   for (const [name, gain] of Object.entries(songs)) gain.gain.setTargetAtTime(on && name === playing ? LEVEL_MUSIC[name].volume * under * intro.song : 0, audio.currentTime, on ? 0.9 : 0.4);
   for (const {with: part} of Object.values(LEVEL_MUSIC)) part?.gain?.gain.setTargetAtTime(on ? part.volume() : 0, audio.currentTime, on ? 0.7 : 0.4);
 }

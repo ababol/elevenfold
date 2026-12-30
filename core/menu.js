@@ -36,7 +36,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   /* ---------- music and sounds ---------- */
-  let audio, music, playing = null, wanted = false, sleep, since = 0; // playing: {n: with how many musicians, source, gain}
+  let audio, music, playing = null, wanted = false, sleep, since = 0, left = 0; const glass = !!window.controls?.glass; // playing: {n: with how many musicians, source, gain}
   // Where the song is, in beats: 90 a minute, 4 to a bar, 48 bars. null while it can't be heard. Sella plays along with it on the title screen.
   window.menuBeat = () => audio && playing && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % playing.source.loopEnd * 1.5 : null;
   window.menuSong = n => playing?.n === n ? playing.source.buffer : null; // the band in the music hall plays the same recording (main.js): 45 MB in memory, once is enough
@@ -49,12 +49,12 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   // Starts the song, or lets a new musician join: the fuller song goes on at the very place where the other one is, and takes over.
   function sing() {
-    const f = file, was = playing; if (!audio || was?.n === f.n) return;
+    const f = file, was = playing; if (!audio || was?.n === f.n || f.busy) return; f.busy = true;
     f.data.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
-      if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
+      f.busy = false; if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
       const source = audio.createBufferSource(), gain = audio.createGain(), now = audio.currentTime, t = now + MENU_MUSIC.joins; source.buffer = b; source.loop = true; source.loopEnd = Math.min(MENU_MUSIC.loop, b.duration); source.connect(gain).connect(music);
       if (was) { gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, t); was.gain.gain.setValueAtTime(1, now); was.gain.gain.linearRampToValueAtTime(0, t); was.source.stop(t); was.source.onended = () => was.gain.disconnect(); } else since = now;
-      source.start(now, was ? (now - since) % source.loopEnd : 0); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); f.data = Promise.resolve(null); mix();
+      if (left) { since = now - left; left = 0; } source.start(now, (now - since) % source.loopEnd); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); if (!glass) f.data = Promise.resolve(null); mix();
     }).catch(e => console.error('Menu music did not start', e));
   }
   // Fades the music in with the menu and out with the game. It picks up where it left off.
@@ -63,8 +63,11 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     clearTimeout(sleep);
     const on = wanted && !muted && !document.hidden, now = audio.currentTime;
     music.gain.cancelScheduledValues(now); music.gain.setTargetAtTime(on ? MENU_MUSIC.volume : 0, now, on ? 0.35 : 0.15);
-    if (on) audio.resume().catch(() => {}); else sleep = setTimeout(() => audio.suspend(), 900);
+    if (on) { audio.resume().catch(() => {}); if (!playing && left) sing(); } else sleep = setTimeout(() => { if (glass) lay(); sleep = setTimeout(() => audio.suspend(), glass ? 200 : 0); }, 900);
   }
+  // Phones: unpacked, the song is 46 MB. It is put away when the menu closes and unpacked again when it opens, and goes on where it was.
+  function lay() { // before the player sleeps, or it would keep the song
+    if (!playing) return; const {source, gain} = playing; left = (audio.currentTime - since) % source.loopEnd || 0.001; playing = null; source.stop(); gain.disconnect(); }
   function blip(from, to, time) {
     if (!audio || muted || audio.state !== 'running') return;
     const o = audio.createOscillator(), a = audio.createGain(), t = audio.currentTime;
