@@ -25,7 +25,8 @@ export const H = {
 const kept = []; // the pose they hold in the cage, joint by joint
 /** The level's own musician: locked up, playing, and the first second in between, where one pose melts into the other. Without locked() they hold still with their instrument until they are free.
  * The last one (LEVEL.traitor) can kneel and get up: kneel(J, b, H, look) and rise(J, u, H), u from 0 to 1 in LEVEL.rises seconds, then play() begins. look: {lift, mouth, here}, how far the head is up and the mouth open, and whether anybody is to be seen yet (levels/12/view/nerys.js). */
-export function ownPose({play, locked, walk, kneel, rise, look, STEP = 1.6}, m, now) {
+/** up(J, u, H) and down(J, u, H), u from 0 to 1: how they get up from their seat into the first step of walk(), and sit down again. Without them the two poses melt. board(J, b, H): their walk on a gangway, where one sees them from behind; without it walk(). */
+export function ownPose({play, locked, walk, board, up: gets, down, kneel, rise, look, STEP = 1.6}, m, now) {
   const late = m.age !== undefined && LEVEL.rises || 0, free = m.free ?? 0, b = Math.max(0, free - late) * BEAT, up = rise && late ? free / late : 1, lit = ease(free / 0.6), k = rise ? 1 : locked ? ease(free / 0.9) : 1, runs = walk ? ease(m.walk || 0) : 0, flies = walk ? 0 : ease(m.walk || 0); // flies: without walk() they become their flame on the way, and themselves again where they stop.
   // walk(J, b, H): on the way, b counts pairs of steps, STEP metres each
   const home = f => { for (const j of f.joints) { const J = f.J[j.name]; J.position.fromArray(j.at); J.rotation.set(0, 0, 0); J.scale.setScalar(1); } };
@@ -34,10 +35,15 @@ export function ownPose({play, locked, walk, kneel, rise, look, STEP = 1.6}, m, 
     if (kneel && m.free === null || up < 1) { const from = 1 - ease(free / 0.3); if (from > 0) { home(f); kneel(f.J, now * BEAT * 0.5, H, look); if (m.free !== null) keep(); } if (m.free !== null) { home(f); rise(f.J, up, H); if (from > 0) melt(from); } }
     else if (k < 1) { home(f); locked(f.J, now * BEAT * 0.5, H); keep(); }
     if (k > 0 && runs < 1 && up >= 1 && !(kneel && m.free === null)) { home(f); play(f.J, b, H); if (k < 1) melt(1 - k); }
-    if (runs > 0) { if (runs < 1) keep(); home(f); walk(f.J, (m.way || 0) / STEP, H); if (runs < 1) melt(1 - runs); }
+    if (runs > 0) {
+      const w = m.walk, step = () => { home(f); (m.aboard !== undefined && board || walk)(f.J, ((m.way || 0) - (m.set || 0)) / STEP, H); };
+      if (w < 1 && gets && down) { const u = m.sits ? 1 - w : w, soft = 0.2; // the ends melt into what they come from: their song, or the step they are in
+        if (m.sits && u < soft) step(); if (u < soft || m.sits && u > 1 - soft) keep(); if (m.sits && u > 1 - soft) { home(f); down(f.J, u, H); melt(ease((u - 1 + soft) / soft)); } else { home(f); (m.sits ? down : gets)(f.J, u, H); if (u < soft) melt(1 - ease(u / soft)); } }
+      else { if (runs < 1) keep(); step(); if (runs < 1) melt(1 - runs); }
+    }
     if (f.J.flame) { const w = Math.sin(now * 4.7) * 0.5 + Math.sin(now * 11 + 1) * 0.3; f.J.flame.scale.set(1 + w * 0.05, 1 + w * 0.12, 1 + w * 0.05).multiplyScalar(Math.max(0.001, lit)); f.J.flame.rotation.z = w * 0.07; }
     f.root.scale.setScalar(m.free === null && look?.here === false ? 0.001 : Math.max(0.001, 1 - flies)); f.root.userData.flies = flies;
-    f.root.rotation.y = (LEVEL.traitor && m.age !== undefined ? 0.35 * (1 - ease(free / 0.9)) : 0) + 1.45 * runs;
+    f.root.rotation.y = (LEVEL.traitor && m.age !== undefined ? 0.35 * (1 - ease(free / 0.9)) : 0) + 1.45 * runs * (m.face || 1);
   }};
 }
 

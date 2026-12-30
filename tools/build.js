@@ -32,6 +32,12 @@ function licences(to) {
   const list = files(to).filter(f => /LICENSE\.txt$/.test(f)).sort(); if (list.length < 2) return 0;
   fs.writeFileSync(path.join(to, 'LICENSES.txt'), list.map(f => `${f}\n\n${fs.readFileSync(path.join(to, f), 'utf8')}`).join('\n\n')); for (const f of list) fs.rmSync(path.join(to, f)); return list.length - 1;
 }
+// Still too many: the drawing engine for WebGPU moves into view/screen.js, which every level loads anyway.
+function engine(to) {
+  const at = f => path.join(to, f), bare = f => fs.readFileSync(at(f), 'utf8').replace(/^import .*\n/gm, '').replace(/^export (?=async function|function|const|let|class)/gm, ''), code = ['gpu/glsl.js', 'gpu/gpu.js'].map(bare); if (code.some(t => /^(import|export)\b/m.test(t))) throw Error('gpu/: something of it can\'t move into view/screen.js');
+  fs.appendFileSync(at('view/screen.js'), `\n// gpu/glsl.js and gpu/gpu.js, put here by tools/build.js\nexport const openGpu = (() => {\nconst translate = (() => {\n${code[0]}\nreturn translate;\n})();\n${code[1]}\nreturn openGpu;\n})();\n`);
+  const view = fs.readFileSync(at('view/view.js'), 'utf8'), now = view.replace("from '../gpu/gpu.js'", "from './screen.js'"); if (now === view) throw Error('view/view.js no longer loads gpu/gpu.js'); fs.rmSync(at('view/view.js')); fs.writeFileSync(at('view/view.js'), now); fs.rmSync(at('gpu'), {recursive: true}); return 2;
+}
 // The order of the floors, as the rules have it, and the folder of each level.
 const {TOWER, placeOf, mateOf, floorName} = new Function(`${fs.readFileSync(path.join(core, 'rules/data.js'), 'utf8')}\n${/^const floorName = .*$/m.exec(fs.readFileSync(path.join(core, 'rules/march.js'), 'utf8'))[0]}\nreturn {TOWER, placeOf, mateOf, floorName};`)();
 const infoOf = dir => JSON.parse(fs.readFileSync(path.join(root, 'levels', dir, 'level.json'), 'utf8')), FOLDER = {}; for (const d of fs.readdirSync(path.join(root, 'levels'))) if (fs.existsSync(path.join(root, 'levels', d, 'level.json'))) FOLDER[infoOf(d).number || +d] = d;
@@ -73,7 +79,7 @@ function build(n) {
   fs.writeFileSync(path.join(to, 'coop/names.js'), `// Made by tools/build.js: what the rules of this level hold\nconst NAMES = ${JSON.stringify({...names(rules), build: version, offered: TWO, online: ONLINE, band: ALL || place > 1, ...evening.length ? {evening} : {}, ...last ? {version: VERSION, made: MADE, home: way} : {}})};\n`);
   if (ALL || place > 1) band(to, m => ALL || met.has(m)); if (info.guest) guest(to, info.guest);
   if (ONLINE) { const service = path.join(root, 'server/saves'); for (const f of files(service)) if (f !== 'README.md') put(service, f); }
-  let all = files(to).length; if (all > MOST) all -= join(to, page, text); if (all > MOST) all -= licences(to); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
+  let all = files(to).length; if (all > MOST) all -= join(to, page, text); if (all > MOST) all -= licences(to); if (all > MOST && COPY) all -= engine(to); console.log(`level ${n}: ${shared.length} shared files, ${ownFiles.length} of its own, in ${path.relative(process.cwd(), to)}${all > MOST ? `\n  TOO MANY for a private page: ${all} files, it holds ${MOST}` : ''}`);
 }
 const list = args[0] === 'all' ? TOWER.map(n => FOLDER[n]) : args;
 if (!list.length) { console.error('which level? node tools/build.js 01, or all'); process.exit(1); }

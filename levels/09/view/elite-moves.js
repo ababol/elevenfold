@@ -19,11 +19,12 @@ export function magnetPhases(rule) {
   }
   return {
     start:edge(0,peak,pulling,true), end:edge(peak,hit,pulling,false), hit, area,
-    inner:edge(0,probe,z=>rule.push(peak,undefined,z)!==0,true),
+    inner:edge(0,probe,z=>rule.push(peak,undefined,-z)!==0,true),
     gone:edge(hit,rule.until,t=>rule.danger(t).length>0,false)
   };
 }
 const {start,end,hit:clap,area}=magnetPhases(magnet);
+const turns=Math.round((clap-.16)*1.12); // whole turns of the wheel while he pulls, always at the same pace
 export const size = {hw: 28, h: 68, aim: 36}, stride = 1.65;
 export const hits = {strike: .7, special: magnet.hit, drop: .9};
 export const clips = {
@@ -114,7 +115,7 @@ export function pose(J, clip, t, s, H) {
       nod=.16*thump+.205*brace+.065*stick-.185*pop;
       jaw=.34*thump+.22*brace+.44*pop;
       roll=.14*tug;
-      wheel=TAU*(r(.06,.38)+2*r(.16,clap))+.4*stick-.18*tug;
+      wheel=TAU*(r(.06,.38)+turns*r(.16,clap))+.4*stick-.18*tug;
       break;
     }
     case 'hurt': {
@@ -364,7 +365,7 @@ function effect(T,kit) {
     const release=rule.until-.069;
     for(let i=0;i<6;i++) {
       const d=i%2===0?1:-1, row=i>>1;
-      const born=start+.053+.138*i, elapsed=t-born;
+      const born=start+.053+.106*(end-start)*i, elapsed=t-born; // spread over the whole pull
       if(elapsed<0)continue;
       const pole=d>0?top:bottom;
       const from=range*(.553+.426*kit.rand(i,4));

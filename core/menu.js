@@ -99,7 +99,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   /** the title screen flies into the garden. how: '' a new game, 'continue' the saved one, 'anew' a new one instead of it */
   function depart(how) { busy = true; root.dataset.leaving = ''; wanted = false; mix(); on('play', chosen); setTimeout(() => { busy = false; if (mode) onPlay(how); }, leave * 1000); }
   function giveUp() {
-    const box = api.card(`<h2>Start a new game?</h2><p>Your saved game on ${LEVEL.number === 1 ? 'the ' : ''}${floorName()}, day ${saved.info?.day}, will be erased, and you begin on day 1 without your army.</p><div class="row"><button class="go">Keep my game</button><button>Start a new game</button></div>`, () => show('main')), [stay, go] = box.querySelectorAll('button');
+    const box = api.card(`<h2>Start a new game?</h2><p>Your saved game on ${LEVEL.number === 1 ? 'the ' : ''}${floorName()}, day ${saved.info?.day}, will be erased, and you begin on day 1 without your army and your gear.</p><div class="row"><button class="go">Keep my game</button><button>Start a new game</button></div>`, () => show('main')), [stay, go] = box.querySelectorAll('button');
     stay.onclick = () => { back(); }; go.onclick = () => { if (!busy) { blip(900, 220, 0.12); depart('anew'); } };
   }
   function personal() { // the link holds the key to the saved game (cloud.js)

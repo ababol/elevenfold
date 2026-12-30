@@ -18,6 +18,7 @@ if (grass && !await grass.loadGrass()) grass = null; // the painting is lost: th
 
 const rgb = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
 export const LOW = -BED * S, LAND = {from: -120, to: 328, water: () => Y(sea.y), rest: LOW - 0.6}, NATURE = []; // water: where a float lies on it, rest: where it stands at the lowest
+export const QUAY_ROWS = [0, -4.8, -9.6], UNDER_WALL = {model: 'quay', rows: QUAY_ROWS, deep: -LOW, front: 3.8}; // the quay is three tiles deep. UNDER_WALL: the place of the next wall shows a piece of it too (view/plot.js), because the quay only grows once the wall stands
 const own = {still: false}, HARD = {joints: false}, WEED = {'*': 'enamel'};
 const TREES = ['coral-tree-a', 'coral-tree-b'], STACKS = ['stack-a', 'stack-b', 'stack-c'];
 const FILES = {quay: HARD, 'quay-end': HARD, bed: HARD, 'oyster-a': HARD, 'oyster-b': HARD, spat: HARD, wrack: HARD, kelp: HARD, marker: HARD, net: HARD, 'way-in': {}, 'ledge-a': HARD, 'ledge-b': HARD, 'ledge-c': HARD, 'coral-tree-a': {}, 'coral-tree-b': {}, ...Object.fromEntries(STACKS.map(k => [k, {joints: false, kinds: {'basalt*': 'stone', 'kelp crust': 'enamel'}}]))};
@@ -124,7 +125,7 @@ export function makeWorld(scene, sky) {
   }
 
   /* ---------- the quay: tiles of 8 m, three deep. New ones come up from the water when the wall moves out ---------- */
-  const TILE = 8, ROWS = M.quay ? [0, -4.8, -9.6] : [0], stairs = new T.Group();
+  const TILE = 8, ROWS = M.quay ? QUAY_ROWS : [0], stairs = new T.Group();
   if (!M['quay-end']) { const m = new T.MeshStandardMaterial({color: '#5b3a35', roughness: 0.8}); for (let i = 0; i < 8; i++) { const b = new T.Mesh(new T.BoxGeometry(SLIP * S / 8 + 0.02, 0.14, 3.4), m); b.position.set((i + 0.5) * SLIP * S / 8, -(i + 0.5) * BED * S / 8 - 0.07 + 0.08, 0); b.castShadow = b.receiveShadow = true; stairs.add(b); } } else stairs.add(still('quay-end'));
   const deck = new T.Mesh(new T.BoxGeometry(1, 0.3, 14.6), solid({tag: ''})), tiles = [], hold = name => { const g = many(name, [], 0, {max: 90, shadow: true, wide: true}); scene.add(g); return g; }, quays = M.quay ? hold('quay') : null, behind = M.quay ? many('quay', [], 0, {max: 60, shadow: false, wide: true}) : null, spats = M.spat ? hold('spat') : null, D = new T.Object3D();
   if (behind) { behind.traverse(m => m.layers.set(1)); scene.add(behind); } // the rows further back: no shadows under the deck, not in the mirror

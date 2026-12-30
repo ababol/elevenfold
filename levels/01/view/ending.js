@@ -59,7 +59,7 @@ export function createEnding({scene, W, screen, camera, renderer, shared, focus,
     guest(m) {
       if (!gate || m.aboard === undefined) { turned = null; return null; } if (!flying()) root.position.set(metres(boss.x), 0, 0); root.updateMatrixWorld(true);
       const s = onTheWay({t: m.aboard, x: m.from, aside: GUEST3.aside, guest: true, n: 0}, (gate.x - boss.x) * S, (m.from - boss.x) * S, SHIP.DOOR, SHIP.DOCK), on = s.on === 'ship'; V.set(s.x, s.y, s.z); (on ? hold : root).localToWorld(V); const yaw = (on ? hold.rotation.y : 0) + s.yaw;
-      turned ??= Math.PI / 2; turned += Math.atan2(Math.sin(yaw - turned), Math.cos(yaw - turned)) * 0.15; return {x: V.x, y: V.y, z: V.z, yaw: turned};
+      turned ??= -1.45; turned += Math.atan2(Math.sin(yaw - turned), Math.cos(yaw - turned)) * 0.15; return {x: V.x, y: V.y, z: V.z, yaw: turned};
     },
     // The soldiers on the gangway and aboard (rules/port.js: crew). They stay on the ship for the whole flight.
     crew(draw, dt, now) {

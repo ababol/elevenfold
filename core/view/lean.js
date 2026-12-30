@@ -3,6 +3,20 @@
 //   lean()                    changes the parts three.js builds its drawing programs from. Before the first material is made
 //   softLight(renderer)(env)  after a new light was made (view/sky.js and the levels' own skies): lays the soft reflections out flat, in a corner of that picture that three.js leaves empty
 import * as T from 'three';
+// Safari's engine on a computer (mat.js calls this instead of lean): the same picture, with fewer looks at the sun's shadow, 16 for each point. A surface turned away from the sun gets no light from it, in the shade or not, so it doesn't ask. And the light that comes through a leaf uses what the leaf has already asked: sunShade.
+export function once() {
+  const C = T.ShaderChunk, change = (k, a, b) => { if (!C[k].includes(a)) throw Error(`three.js has changed: ${k}`); C[k] = C[k].replace(a, b); }; change('shadowmap_pars_fragment', '#if NUM_DIR_LIGHT_SHADOWS > 0', 'float sunShade = 1.0;\n#if NUM_DIR_LIGHT_SHADOWS > 0');
+  const was = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ],'; change('lights_fragment_begin', was, `{
+		#ifdef SUN_THROUGH
+		bool sunny = true;
+		#else
+		bool sunny = dot( geometryNormal, directLight.direction ) > 0.0;
+		#ifdef USE_CLEARCOAT
+		sunny = sunny || dot( geometryClearcoatNormal, directLight.direction ) > 0.0;
+		#endif
+		#endif
+		sunShade = ( directLight.visible && receiveShadow && sunny ) ? getShadow( directionalShadowMap[ i ],`); const end = 'vDirectionalShadowCoord[ i ] ) : 1.0;'; change('lights_fragment_begin', end, end + '\n\t\tdirectLight.color *= sunShade; }');
+}
 const TILE = 32, SOFT = [1, 0.8, 0.6, 0.4], full = T.ShaderChunk.cube_uv_reflection_fragment.replace('vec4 textureCubeUV(', 'vec4 fullCubeUV('); // SOFT: how rough the surface is that sees each of the four sheets
 let on = false;
 export function lean() {
