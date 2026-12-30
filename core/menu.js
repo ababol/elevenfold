@@ -12,7 +12,7 @@ const COMMANDS = [
   {keys: ['Escape'], does: 'Pause'},
 ];
 // The menu song grows with the band (rules/band.js): once alone, then with every musician who is free. All versions have the same notes at the same places. loop: length in seconds of the 48 bars; joins: seconds in which a new musician fades in
-const MENU_MUSIC = {file: n => n ? `music/band-${String(n).padStart(2, '0')}.mp3` : 'music/menu.mp3', loop: 128, volume: 0.55, joins: 2.5}, musicians = () => window.band?.joined().length || 0;
+const MENU_MUSIC = {file: n => n ? `music/band-${String(n).padStart(2, '0')}.mp3` : 'music/menu.mp3', loop: 128, volume: 0.55, joins: 2.5}, musicians = title => { const b = window.band, n = b?.joined().length || 0, all = title && b?.atHome?.().length || n; return NAMES.evening?.includes(all) ? all : n; }; // the title of the ground floor has everybody once the castle is won, where the build brings that song along
 
 export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'ElevenFold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
   const stop = new AbortController(), opt = {signal: stop.signal};
@@ -41,7 +41,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   window.menuBeat = () => audio && playing && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % playing.source.loopEnd * 1.5 : null;
   window.menuSong = n => playing?.n === n ? playing.source.buffer : null; // the band in the music hall plays the same recording (main.js): 45 MB in memory, once is enough
   const load = n => { const f = {n, data: fetch(MENU_MUSIC.file(n)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })}; f.data.catch(e => console.error('Menu music did not load', e)); return f; };
-  let file = load(musicians());
+  let file = load(musicians(true));
   function setUp() {
     if (audio) return;
     audio = new (window.AudioContext || window.webkitAudioContext)();
@@ -160,7 +160,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
     open(next) {
       mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; refresh(); if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
-      if (musicians() !== file.n) { file = load(musicians()); sing(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
+      const n = musicians(next === 'title'); if (n !== file.n) { file = load(n); sing(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
