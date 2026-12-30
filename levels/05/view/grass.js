@@ -1,7 +1,7 @@
 // Pearl Lowlands. Meadow springs and per-clump lighting on a tidal shelf.
 import * as T from 'three';
 import {shared, PHONE, painting} from './mat.js';
-import {bladeSheet} from './blades.js';
+import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {X, Y, rnd, smooth, lerp} from './kit.js';
 
 // PHONE: begin
@@ -95,12 +95,12 @@ function plantPhone(W,scene,groundAt,shells){
   const harvest={value:0},surface={value:low-.6};
   const vary='varying vec2 tex; varying vec3 light_,sky; varying float stem;';
   const m=new T.ShaderMaterial({
-    uniforms:{...shared,...sheet.uniforms,harvest,surface,garden:{value:atlas},
+    uniforms:{...shared,...AIR,...sheet.uniforms,harvest,surface,garden:{value:atlas},
       tints:{value:look.tint.map(c=>new T.Color(c))},shades:{value:new T.Vector3(...look.shade)},
       moon:{value:new T.Vector3(...look.moon)}},
     userData:{blades:true},blending:T.NoBlending,side:T.DoubleSide,
     vertexShader:`
-      ${vary} ${sheet.vertex}
+      ${vary} ${sheet.vertex} ${airGLSL}
       attribute vec4 spot;
       attribute vec4 card;
       uniform float uTime,uWind,uNight,harvest,surface;
@@ -127,6 +127,9 @@ function plantPhone(W,scene,groundAt,shells){
         float space=reach*(1.-smoothstep(.61,1.83,abs(ray+.52*lean)));
         float fold=space*(1.-smoothstep(.76,3.3,abs(d.y)));
         float bend=lean*(1.-.74*fold)+.52*fold*clamp(d.x*1.6,-1.,1.);
+        // The air of a passing arrow, along the line of sight.
+        vec2 air=flown(x+(x-cameraPosition.x)*z/max(4.,cameraPosition.z-z))*(1.-smoothstep(2.4,5.2,-z));
+        fold=max(fold,air.x);bend+=air.y;
         float rise=h*mix(.96+.12*sin(phase+.7),1.42,lift)*(1.-.57*fold-.21*bend*bend);
         float joint=y*(.62+.38*y);
         vec3 p=vec3(x+position.x*(.52+.48*wild),card.z+position.z+rise*y*(1.+.32*(1.-y)),z);
@@ -256,7 +259,8 @@ function plantPhone(W,scene,groundAt,shells){
     mesh.visible=state!=='title' && end>start;
     g.setDrawRange(start,Math.max(0,end-start));
   };
-  W.tracks=()=>{
+  W.tracks=(dt)=>{
+    airflow(dt,margin,()=>SEA);
     harvest.value=X(quay.end+SLIP)-.62;
     surface.value=W.canal.mesh.position.y;
   };
@@ -761,7 +765,7 @@ function tracks(uniforms,pieces){
         const dx=(i-x)/rx, a=4*(i+j*width);
         const t=Math.min(1,(1-dx*dx-dz*dz)*falloff);
         if(t<=0)continue;
-        const v=Math.round(255*force*t*t*(3-2*t));
+        let v=Math.round(255*force*t*t*(3-2*t));
         const cell=a>>2;
         const bend=dir*v/255;
         if(Math.abs(bend)>Math.abs(drive[cell])){
@@ -769,6 +773,8 @@ function tracks(uniforms,pieces){
           swinging=true;
         }
         if(live)data[a+3]=Math.max(data[a+3],v);
+        // An arrow opens the plants and is gone. It leaves no trodden path.
+        if(live==='air')v=Math.min(v,150);
         if(v>0&&v>=data[a]){
           empty=false;
           data[a]=v;
@@ -877,9 +883,8 @@ function tracks(uniforms,pieces){
     }
     for(const c of coins)stamp(c.x/20,.94,1.25,2.6,1,0,true);
     for(const c of chests)if(c.y>=300)stamp(c.x/20,0,1.76,3.8,1,0,true);
-    for(const a of arrows)if(a.mode==='fly'&&a.y>SEA-35&&margin(a.x/20)>0)
-      stamp(a.x/20,0,.92,.46,.51,Math.sign(a.vx));
-    else if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
+    furrows(stamp,margin,()=>SEA);
+    for(const a of arrows)if(a.mode==='planted'||a.mode==='stuck'&&a.rests){stamp(a.x/20,.9,1.42,2.8,1,0,true);impact(a,.9);}
     for(const a of fallen){stamp(a.x/20,0,1,3,1,0,true);impact(a,0);}
     // A passing foot loads a stem quickly. Free response is analytic, so
     // overshoot and damping stay the same at different frame rates.
