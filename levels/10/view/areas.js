@@ -170,7 +170,8 @@ const silk = dyed => `
 
 export const NEW_LIGHT = true; // false: the level is drawn as before the new light
 export const FINE = {
-  hush: 0.68, catapult: 0.62, frame: 0.36, // the Eye, the catapult and the gate after sunset
+  hush: 0.68, catapult: 0.42, frame: 0.36, // the Eye, the catapult and the gate after sunset
+  catapultDay: 0.27, // how bright its white paint is by day: as it comes it shone like a lamp here
   calm:.134, shadows:.70,
   byHour: [1,1,1], air: {strength:0}, environment:.54,
   arena: ({x}) => smooth(221,241,x), // back in the book's own light before the fight

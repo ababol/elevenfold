@@ -80,7 +80,8 @@ export const GATE_VIEW = `float blue=smoothstep(.01,.12,colour.b-colour.r);
   colour=mix(colour,mix(vec3(lum),colour,.9)*vec3(.74,.50,.45),blue*day);`;
 export const NEW_LIGHT = true; // false: the level is drawn as before the new light
 export const FINE = {
-  catapult: 0.48, // the Eye, the catapult and the gate after sunset
+  catapult: 0.32, // the Eye, the catapult and the gate after sunset
+  catapultDay: 0.24, // how bright its white paint is by day: as it comes it shone like a lamp here
   byHour: [1, 1, 1],
   arena: ({x}) => smooth(220, 243, x),
   boss: {asleep: 0, awake: 0, fallen: 0},
