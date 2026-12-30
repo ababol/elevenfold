@@ -27,8 +27,8 @@ window.band = {
   everybody() { return BAND.map(b => b.n).filter(n => this.joined().includes(n) || (() => { try { return localStorage.getItem(`elevenfold-band-${String(n).padStart(2, '0')}`) === '1'; } catch { return false; } })()); },
   /** who sits at the fire of the ground floor's title. Once the castle is won it is everybody who came along, in every later game too: paradise has a way home that leads there (Arnaud, 2026-12-30: "a portal to go back to main screen (where all musicians are there)"), and it says so behind the address: #home-12, or #home-11 without the voice */
   atHome() { return LEVEL.number === TOWER[0] ? TWELVE_UP.slice(0, Math.max(this.home, this.joined().length)) : this.joined(); },
-  /** the castle is won, with n of them. test: only for this visit */
-  won(n, test = false) { this.home = Math.max(this.home, n); if (!test) try { localStorage.setItem('elevenfold-home', this.home); } catch {} },
+  /** the castle is won, with n of them: the last time counts, so whoever leaves the voice behind doesn't find her at the fire (Arnaud, 2026-12-28: only if forgiven). test: only for this visit */
+  won(n, test = false) { this.home = n; if (!test) try { localStorage.setItem('elevenfold-home', this.home); } catch {} },
   home: 0, // how many came home: written down when the castle is won. From another address it comes behind this one
   /** what the musician of this level says after their first notes */
   tells: TELLS[mateOf()] || '',
