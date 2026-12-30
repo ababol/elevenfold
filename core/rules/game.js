@@ -248,7 +248,7 @@ function posts() {
   // At the front wall: knights just in front of it, shooters just behind it (Arnaud, 2026-12-23), in ranks of seven, so the last archer still reaches past it. rest: where a tired knight gets its breath back.
   const face = front(1) || 250, kind = u => TROOPS[u.kind].siege ? 'siege' : TROOPS[u.kind].melee ? 'melee' : 'bows', ranks = {melee: [], bows: [], siege: []};
   for (const u of home) if (!u.tower) ranks[kind(u)].push(u);
-  ranks.melee.forEach((u, i) => { u.post = face + 52 + i % 7 * 24 + Math.floor(i / 7) % 3 * 9; u.rest = face - 50 - i % 7 * 26; }); ranks.bows.forEach((u, i) => { u.post = face - 60 - i % 7 * 26 - Math.floor(i / 7) % 3 * 9; });
+  ranks.melee.forEach((u, i) => { u.rest = face - 50 - i % 7 * 26; u.post = awake() ? u.rest : face + 52 + i % 7 * 24 + Math.floor(i / 7) % 3 * 9; }); ranks.bows.forEach((u, i) => { u.post = face - 60 - i % 7 * 26 - Math.floor(i / 7) % 3 * 9; });
   const deep = Math.min(5, ranks.bows.length) * 26; ranks.siege.forEach((u, i) => { u.post = face - 70 - deep - i % 3 * 42 - Math.floor(i / 3) % 3 * 14; if (way && Math.abs(u.post - way.x) < 62) u.post = way.x + 62 + i % 3 * 16; }); // the wide ballistas behind, still in reach of the wall
   for (const u of home) if (!u.tower) u.post = Math.max(60, u.post);
 }
@@ -256,10 +256,11 @@ function posts() {
 const atPortal = () => { const r = nextRift(), line = front(1); return !!r && line > 0 && r.x - line < TUNE.stays; }, stays = u => !!TROOPS[u.kind].seat && atPortal();
 // A night to hold the wall: a portal is still open, or some of the attackers are left. With every portal closed a night is like a day for the army (Arnaud, 2026-12-30: "during the night if there is no more portal, my army dont need to barricade behind wall").
 const siegeNight = () => clock.part === 'night' && (!!nextRift() || clock.queue.length > 0 || mobs.some(m => (m.wave || m.raid) && !m.dead && m.mode !== 'flee'));
+// The boss is your own fight: while it is awake the whole army steps back behind the last wall and guards the base (Arnaud, 2026-12-30: "make them step back", "they defend the base, they join me once i defeated it"). They never hurt it, they only made it flinch and got hurt. They still strike the monsters it calls once those come to the wall.
 // The army needs no orders (Arnaud, 2026-12-23): archers in a tower stay there. Everyone else comes with you when you leave the base by day, and goes back to the front wall when you are in it, or on a night of attack.
 function stepArmy() {
-  const out = !siegeNight() && p.x > edge(1) + (town.out ? -20 : 30), held = atPortal(); if (out === !!town.out && held === !!town.held) return;
-  town.out = out; town.held = held; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !stays(u) && !u.duty && !u.crew && u.march === undefined; } posts();
+  const duel = awake(), out = !duel && !siegeNight() && p.x > edge(1) + (town.out ? -20 : 30), held = atPortal(); if (out === !!town.out && held === !!town.held && duel === !!town.duel) return;
+  town.out = out; town.held = held; town.duel = duel; for (const u of units) { if (u.duty) u.duty.back = !out || u.duty.back; u.follow = out && !keeps(u) && !stays(u) && !u.duty && !u.crew && u.march === undefined; } posts();
 }
 /* By day (Arnaud, 2026-12-23: "in day my knight and archer should hunt for animals and defend the lumberjack"):
    whoever works outside the walls gets a knight and an archer, who go ahead and clear the way. The others at home, and all but one archer of each tower, hunt.
@@ -772,26 +773,21 @@ function waitBelow(u, dt, T) {
   const at = Math.min(gate.foot - 160, mate ? mate.x - 76 : 1e9) - units.filter(o => o.follow).indexOf(u) * 24, gap = at - u.x;
   if (Math.abs(gap) > 4) { const v = (u.x > gate.foot - 10 ? Math.max(T.speed, 230) : T.speed) * dt; u.mode = 'go'; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else { u.mode = 'stand'; u.face = 1; }
 }
-// Blades don't hurt the boss, but it flinches.
-function knockBoss(u) { boss.flinch = TUNE.boss.flinch; if (near(u.x) && now > (boss.rang || 0)) { boss.rang = now + 0.9; sfx.block(); } burst(u.x + u.face * 26, u.y - 24, ['#fff', '#c9c2cf'], 5, 60); }
 function stepKnight(u, dt, T) {
   u.wait -= dt; u.t -= dt; u.hurt = Math.max(0, u.hurt - dt); u.y = standAt(u.x); u.calm = u.hurt > 0 ? 0 : (u.calm || 0) + dt;
   const post = u.duty ? dutyPost(u) : u.follow ? p.x + p.face * (34 + units.filter(o => o.follow && TROOPS[o.kind].melee).indexOf(u) * 22) : u.tired ? u.rest ?? u.post : u.post;
   if (gate && u.follow) return waitBelow(u, dt, T);
   if (u.hp <= T.tired && !u.follow) u.tired = true; if (u.follow || u.hp >= T.hp - 2) u.tired = false;
   if (u.calm > T.rest && u.hp < u.max && Math.abs(u.x - post) < 60 && !u.guard) { u.calm = 0; u.hp++; }
-  const door = u.tired && !u.duty && u.x < front(1) + 6 ? front(1) : 0, knocks = m => door && m.x > door && m.x - door < 34 + MOBS[m.kind].hw; // worn out, it stays behind the wall, but whoever beats on that wall gets its sword (Arnaud, 2026-12-30: "why is it staying behind the wall while someone attacks?")
+  const back = awake() && front(1), door = (u.tired || back) && !u.duty && u.x < front(1) + 6 ? front(1) : 0, knocks = m => door && m.x > door && m.x - door < 34 + MOBS[m.kind].hw; // worn out, it stays behind the wall, but whoever beats on that wall gets its sword (Arnaud, 2026-12-30: "why is it staying behind the wall while someone attacks?")
   let foe = null, best = 1e9; // the nearest enemy on the ground, close to the place this knight holds
-  for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > standAt(m.x) - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw || d < best && knocks(m) && m.y > standAt(m.x) - 60) { best = d; foe = m; } }
+  for (const m of mobs) { const d = Math.abs(m.x - u.x); if (m.y > standAt(m.x) - 60 && d < best && Math.abs(m.x - (u.duty ? u.x : post)) < (u.tired ? 40 : T.guard + (u.follow || u.duty ? 60 : 0)) + MOBS[m.kind].hw || d < best && knocks(m) && m.y > standAt(m.x) - 60) if (!back || m.x < back || knocks(m)) { best = d; foe = m; } }
   if (!foe && u.duty?.a && !u.duty.a.dead) foe = u.duty.a;
-  const rift = null, rock = !foe && !rift && u.follow && !LEVEL.aloof?.() && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;
-  const tx = foe ? foe.x : rift ? rift.x : rock ? boss.x : 0, wide = foe ? kindOf(foe).hw : rift ? 24 : GOLEM.half - 20, away = Math.abs(tx - u.x), some = foe || rift || rock;
+  const tx = foe ? foe.x : 0, wide = foe ? kindOf(foe).hw : 0, away = Math.abs(tx - u.x), some = foe;
   if (u.mode === 'slash') {
     if (!u.cut && u.t <= 0.16) {
       u.cut = true;
       if (foe && away < T.range + wide + 14) { if (BEASTS[foe.kind]) hurtBeast(foe, T.dmg, u); else damage(foe, u.tired ? T.dmg / 2 : T.dmg, u.x, false, u); } // a sword goes past a shield
-      else if (rift && away < T.range + wide + 14) hitRift(rift, T.dmg);
-      else if (rock && away < T.range + wide + 14) knockBoss(u);
     }
     if (u.t <= 0) { u.mode = 'stand'; u.wait = T.wait * (K.rally || 1) * (0.9 + Math.random() * 0.2); }
     return;
@@ -804,11 +800,11 @@ function stepKnight(u, dt, T) {
   for (const r of rifts) if (r.open && u.x > r.x - 40) u.x = r.x - 40;
 }
 // How a troop shoots: straight when the way is free, in a high curve over the wall when one of your walls stands between (Arnaud, 2026-12-23).
-function launch(u, T, foe, rift) {
-  const grip = T.siege ? 28 : 20, speed = T.siege ? 560 : 420, y0 = u.y - grip, ty = foe ? middle(foe) : rift ? floorAt(rift.x) - 44 : boss.y - (GOLEM.aim ?? 120); let time = 0.2, out = null;
+function launch(u, T, foe) {
+  const grip = T.siege ? 28 : 20, speed = T.siege ? 560 : 420, y0 = u.y - grip, ty = middle(foe); let time = 0.2, out = null;
   for (let i = 0; i < 3; i++) {
-    let tx = foe ? foe.x + foe.vx * time : rift ? rift.x : boss.x - (GOLEM.aim === undefined ? 90 : 0); const between = town.walls.filter(w => w.hp > 0 && w !== u.tower && (w.x - u.x) * ((foe ? foe.x : tx) - u.x) > 0 && Math.abs(w.x - u.x) < Math.abs((foe ? foe.x : tx) - u.x));
-    for (const w of between) if (foe && foe.x > w.x) tx = Math.max(tx, w.x + 14 + kindOf(foe).hw); // it stops at the wall
+    let tx = foe.x + foe.vx * time; const between = town.walls.filter(w => w.hp > 0 && w !== u.tower && (w.x - u.x) * (foe.x - u.x) > 0 && Math.abs(w.x - u.x) < Math.abs(foe.x - u.x));
+    for (const w of between) if (foe.x > w.x) tx = Math.max(tx, w.x + 14 + kindOf(foe).hw); // it stops at the wall
     const dx = tx - u.x, dy = ty - y0; let k = 0; for (const w of between) { const s = w.x + Math.sign(dx) * 4, low = y0 + dy * (s - u.x) / dx - (GROUND_Y - wallTop(w) - 6); if (low > 0) k = Math.max(k, low / (Math.abs(s - u.x) * Math.max(12, Math.abs(tx - s)))); }
     if (k) k = Math.min(k, 4 * 250 / (dx * dx)); // not higher than the picture
     if (!k) { const a = Math.atan2(dy, dx); out = {vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, g: 0, grip}; time = Math.hypot(dx, dy) / speed; continue; }
@@ -828,20 +824,17 @@ function stepUnit(u, dt, i) {
   let foe = null, best = range;
   for (const m of mobs) { const d = Math.hypot(m.x - u.x, middle(m) - (u.y - 20)); if (d < best) { best = d; foe = m; } }
   const game = !foe && u.duty?.a && !u.duty.a.dead && Math.abs(u.duty.a.x - u.x) < range * 0.85 ? u.duty.a : null; if (game) foe = game;
-  // With no enemy close, the army works on the Gatekeeper. A ballista that follows you goes for the rift first.
-  const rift = null, big = rift || !foe && awake() && Math.abs(boss.x - u.x) < range + 140;
-  if (rift) foe = null;
   if (u.mode === 'draw') {
     if (u.t <= 0) {
-      u.mode = 'loosed'; u.t = 0.2; const v = foe || big ? launch(u, T, foe, rift) : null;
+      u.mode = 'loosed'; u.t = 0.2; const v = foe ? launch(u, T, foe) : null;
       if (v) { const a = Math.atan2(v.vy, v.vx); shots.push({x: u.x + Math.cos(a) * 12, y: u.y - v.grip + Math.sin(a) * 12, vx: v.vx, vy: v.vy, g: v.g, a, ally: true, by: u, hunts: game, dmg: T.dmg * strong.dmg, pierce: T.siege && []}); if (near(u.x)) sfx.troop(); }
       u.wait = T.wait * strong.wait * (K.rally || 1) * (0.9 + Math.random() * 0.2);
     }
     return;
   }
   if (u.mode === 'loosed') { if (u.t <= 0) u.mode = 'stand'; return; }
-  const gap = rift && Math.abs(rift.x - u.x) < range - 20 ? 0 : post - u.x, slack = u.tower ? 3 : u.mode === 'go' ? 5 : 26, hurry = u.follow || Math.abs(gap) > 200;
-  if ((foe || big) && u.wait <= 0 && (Math.abs(gap) < 120 || foe && (best < 110 || u.duty))) { u.mode = 'draw'; u.t = 0.34; u.lob = launch(u, T, foe, rift); u.face = Math.sign((foe || rift || boss).x - u.x) || 1; return; }
+  const gap = post - u.x, slack = u.tower ? 3 : u.mode === 'go' ? 5 : 26, hurry = u.follow || Math.abs(gap) > 200;
+  if (foe && u.wait <= 0 && (Math.abs(gap) < 120 || best < 110 || u.duty)) { u.mode = 'draw'; u.t = 0.34; u.lob = launch(u, T, foe); u.face = Math.sign(foe.x - u.x) || 1; return; }
   if (u.duty && foe) { if (u.mode === 'go') u.mode = 'stand'; u.face = Math.sign(foe.x - u.x) || u.face; return; } // shoots from here, not from closer
   if (Math.abs(gap) > slack) { u.mode = 'go'; const v = (hurry ? T.speed : Math.min(110, T.speed)) * dt; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += v; }
   for (const r of rifts) if (r.open && u.x * Math.sign(r.x) > Math.abs(r.x) - 40) u.x = r.x - Math.sign(r.x) * 40;

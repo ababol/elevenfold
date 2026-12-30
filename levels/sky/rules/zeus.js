@@ -173,21 +173,16 @@ function kingSlap() {
   each(() => { if (Math.abs(p.x - b.spot) < slapRadius(b) && p.dodge <= 0 && p.y > GROUND_Y - HAIR.high - 60 && onHair(p)) { missed = false; hurtPlayer(b.spot); } });
   b.scored = missed; kingMode('slap', 0.5);
 }
-// The army waits at the last wall and looks on. It follows her again once he lies down.
-function keepArmy() {
-  if (units.some(u => u.follow)) { for (const u of units) u.follow = false; posts(); }
-}
-LEVEL.aloof = () => awake();
 stepBoss = function (dt) {
   if (!dt) return;
   const b = boss, T = TUNE.boss;
   b.flash = Math.max(0, b.flash - dt); b.shut = Math.max(0, b.shut - dt); b.slammed = Math.max(0, b.slammed - dt);
   if (b.mode === 'roam') return;
   if (b.mode === 'fallen') { b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true; climbOut(); return; }
-  b.t -= dt; b.lean += dt; keepArmy();
+  b.t -= dt; b.lean += dt;
   if (b.mode === 'roar' && b.phase === 1 && b.t <= 0.31 * b.long && b.t + dt > 0.31 * b.long) { if (!calm) shake = 5; sfx.thunder(); } // at his full height (view/waking.js)
   b.away = heroes().every(q => Math.abs(q.x - b.x) > 800) ? b.away + dt : 0;
-  if (b.away > T.losesYou) { town.out = undefined; return calmBoss(b.x); }
+  if (b.away > T.losesYou) return calmBoss(b.x);
   if (b.t > T.locks && b.mode === 'windup') aimFist(); // the red follows her until shortly before the blow
   if (b.mode === 'feel') { // nobody left on his head: he does not hit himself, his hand comes after her
     const who = heroes().find(onHair); b.lost = who ? 0 : b.lost + dt;
@@ -222,7 +217,6 @@ stepBoss = function (dt) {
   }
   kingSteps();
 };
-const bossDown = bossFalls; bossFalls = function () { bossDown(); town.out = undefined; };
 function dangers(mark) { // from, to, how high it lies, how far the warning is, and what it is
   const b = boss, k = kingAge(b) / b.long;
   if (b.mode === 'windup') mark(b.spot - ZEUS.fist, b.spot + ZEUS.fist, 0, k, 'fist');

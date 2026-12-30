@@ -80,13 +80,13 @@ function stepRider(u, dt, T) {
     if ((u.x - u.goal) * u.face >= 0 || u.x >= stop || u.struck.size >= RIDER.hits && !(u.strike > 0.2) || u.t <= 0) { u.mode = 'go'; u.wait = 0.4; u.again = RIDER.again[0] + Math.random() * (RIDER.again[1] - RIDER.again[0]); } return;
   }
   if (u.mode === 'rear') { if (u.t <= 0) { u.mode = 'charge'; u.t = 3; u.strike = 0; u.struck = new Set(); riderDust(u.x + u.face * 20, u.y, 8); } return; }
-  const foes = mobs.filter(m => !m.dead && m.mode !== 'flee' && m.y > standAt(m.x) - 60 && m.x < stop + 40 && !(m.home && !m.awake && !u.follow));
+  const foes = mobs.filter(m => !m.dead && m.mode !== 'flee' && m.y > standAt(m.x) - 60 && m.x < stop + 40 && !(m.home && !m.awake && !u.follow) && !(awake() && line && m.x > line)); // while the boss is awake they stay behind the wall too
   if (u.mode === 'blow') {
     const B = RIDER.blows[u.blow];
     if (!u.cut && B.time - u.t >= B.hit) {
       u.cut = true; let n = 0; if (u.blow === 'stomp') riderDust(u.x + u.face * 33, u.y, 10);
       for (const m of foes.filter(m => (m.x - u.x) * u.face > -MOBS[m.kind].hw && Math.abs(m.x - u.x) < B.reach + MOBS[m.kind].hw + 12).sort((a, b) => Math.abs(a.x - u.x) - Math.abs(b.x - u.x))) if (n++ < B.most) damage(m, T.dmg, u.x, false, u);
-      if (n && u.blow === 'jab' && near(u.x)) burst(u.x + u.face * 54, u.y - 20, ['#ffe9a8', '#ffc65a'], 5, 70); if (!n && riderRock(u)) knockBoss(u);
+      if (n && u.blow === 'jab' && near(u.x)) burst(u.x + u.face * 54, u.y - 20, ['#ffe9a8', '#ffc65a'], 5, 70);
     }
     if (u.t <= 0) { u.mode = 'stand'; u.wait = T.wait * (K.rally || 1) * (0.9 + Math.random() * 0.2); } return;
   }
@@ -97,15 +97,14 @@ function stepRider(u, dt, T) {
   }
   // The nearest monster at the place it holds. Tired, it only strikes what comes to it.
   let foe = null, best = 1e9; for (const m of foes) { const d = Math.abs(m.x - u.x); if (d < best && (u.tired ? Math.abs(m.x - post) < 70 : Math.abs(m.x - from) < (u.follow ? RIDER.guard : RIDER.out) + MOBS[m.kind].hw || !u.follow && m.x < from && m.x > from - 420)) { best = d; foe = m; } }
-  const rock = !foe && !u.tired && riderRock(u), tx = foe ? foe.x : boss.x, wide = foe ? MOBS[foe.kind].hw : GOLEM.half - 20, away = Math.abs(tx - u.x), dir = Math.sign(tx - u.x) || 1, reach = RIDER.blows.jab.reach + wide; u.ready = !!(foe || rock);
+  const tx = foe ? foe.x : post, wide = foe ? MOBS[foe.kind].hw : 0, away = Math.abs(tx - u.x), dir = Math.sign(tx - u.x) || 1, reach = RIDER.blows.jab.reach + wide; u.ready = !!foe;
   if (u.ready && away < reach) {
     u.face = dir; if (u.mode === 'go') u.mode = 'stand';
-    if (u.wait <= 0) { u.count = (u.count || 0) + 1; u.blow = foe && u.count % RIDER.stomps === 0 && away < RIDER.blows.stomp.reach + wide ? 'stomp' : 'jab'; u.mode = 'blow'; u.t = RIDER.blows[u.blow].time; u.cut = false; return; }
-    u.steps = !!foe && away < wide + RIDER.room + (u.steps ? 14 : 0) && (u.x - post) * dir > -60; if (u.steps) { const v = RIDER.step * dt; u.mode = 'go'; u.trot = true; u.x -= dir * v; u.run -= v; return; } // too close for the lance: the horse steps back
+    if (u.wait <= 0) { u.count = (u.count || 0) + 1; u.blow = u.count % RIDER.stomps === 0 && away < RIDER.blows.stomp.reach + wide ? 'stomp' : 'jab'; u.mode = 'blow'; u.t = RIDER.blows[u.blow].time; u.cut = false; return; }
+    u.steps = away < wide + RIDER.room + (u.steps ? 14 : 0) && (u.x - post) * dir > -60; if (u.steps) { const v = RIDER.step * dt; u.mode = 'go'; u.trot = true; u.x -= dir * v; u.run -= v; return; } // too close for the lance: the horse steps back
     if (away < reach - 6 - u.place * RIDER.apart || u.x >= stop) return; // near enough, for the second one too
   }
   const goal = Math.min(stop, u.ready ? tx - dir * (reach - 10 - u.place * RIDER.apart) : post), gap = goal - u.x;
   if (Math.abs(gap) > (u.mode === 'go' ? 6 : u.ready ? 4 : 30)) { u.trot = Math.abs(gap) < 110 && !(u.follow && !u.ready) || !u.follow && !u.ready && Math.abs(gap) < 160; u.mode = 'go'; const v = (u.trot ? RIDER.trot : RIDER.ride) * dt; u.x += clamp(gap, -v, v); u.face = Math.sign(gap); u.run += Math.min(v, Math.abs(gap)); } else if (u.mode !== 'stand') { u.mode = 'stand'; if (!u.ready) u.face = u.follow ? p.face : 1; }
   if (u.x > stop) u.x = stop;
 }
-const riderRock = u => u.follow && !LEVEL.aloof?.() && awake() && Math.abs(boss.x - u.x) < GOLEM.half + 160;
