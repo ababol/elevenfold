@@ -170,16 +170,17 @@ function followPhone(m, span) {
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
 // Play was pressed before the programs of what is seen first are there: the loading screen comes back until they are. PATIENCE: s at most
 // The opening shot is gone through behind it, a moment every 0.4 s, so that nothing is missing in it later (intro.quiet: without its voice).
+const missing = () => GPU.count.skipped - (GPU.count.wet || 0); // but for the water's mirror
 const PATIENCE = 40; let curtain = null, cover = null;
 const ranked = (rank, ...a) => { helpers.rank = rank; try { draw3(...a); } finally { helpers.rank = 0; } }; // only what this picture itself needs is urgent, not what is prepared in the background meanwhile
 function hold() {
-  if (!helpers || helpers.quick || coop.on) return; const n = GPU.count.skipped; ranked(2, 0, false); const film = intro.on && window.prepared === false; if (GPU.count.skipped === n && !film) return;
+  if (!helpers || helpers.quick || coop.on) return; const n = missing(); ranked(2, 0, false); const film = intro.on && window.prepared === false; if (missing() === n && !film) return;
   curtain = {since: performance.now(), most: 1, calm: 0, film}; if (film) { intro.quiet = true; curtain.at = 0; intro.bring().then(() => { if (curtain) curtain.at = 0.01; }, () => { if (curtain) curtain.film = false; }); } document.body.append(cover); byId('bar').style.width = '0%';
 }
 function behind() { // one picture behind the loading screen; true while it stays
-  const c = curtain, n = GPU.count.skipped, over = performance.now() - c.since > PATIENCE * 1000 || coop.on || menu.mode === 'title' || state !== 'play'; let done = false;
-  if (c.film && !over) { if (c.at) { if (c.at < intro.TIME) { intro.time = c.at; c.at += 0.4; } ranked(2, 0, false); if (GPU.count.skipped > n) c.missing = true; if (c.at >= intro.TIME && !helpers.left(2)) { if (!c.missing) done = true; c.missing = false; c.at = 0.01; } } }
-  else { ranked(2, 0, false); c.calm = GPU.count.skipped === n ? c.calm + 1 : 0; done = c.calm > 2; }
+  const c = curtain, n = missing(), over = performance.now() - c.since > PATIENCE * 1000 || coop.on || menu.mode === 'title' || state !== 'play'; let done = false;
+  if (c.film && !over) { if (c.at) { if (c.at < intro.TIME) { intro.time = c.at; c.at += 0.4; } ranked(2, 0, false); if (missing() > n) c.missing = true; if (c.at >= intro.TIME && !helpers.left(2)) { if (!c.missing) done = true; c.missing = false; c.at = 0.01; } } }
+  else { ranked(2, 0, false); c.calm = missing() === n ? c.calm + 1 : 0; done = c.calm > 2; }
   const left = helpers.left(2), bar = byId('bar'); c.most = Math.max(c.most, left); if (c.at !== 0) bar.style.width = `${Math.max(parseFloat(bar.style.width) || 0, 95 * (1 - left / c.most))}%`; if (!done && !over) return true;
   curtain = null; intro.quiet = false; if (c.film && intro.on) intro.start(); cover.remove(); views.snap = views.fresh = true; return false;
 }
