@@ -188,6 +188,7 @@ export function createLevel(o) {
     things(dt, now) { dome().update(dt, now, o.fresh); },
     glow(add) { if (boss.mode !== 'fallen' && awake() && !houseRising(boss) && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); }, // its open heart lights the road
     lit(one) { one(golem, 5, 9); for (const k in golems) if (golems[k] !== golem && golems[k].root.visible) one(golems[k], 5, 9); one(arm3, 2, 9); if (globe) for (const f of globe3?.figures || []) one(f, 0.8, 2); },
+    near: () => turning() ? null : {x0: boss.x - 190, x1: boss.x + 190, y0: boss.y - [270, 284, 272][boss.phase - 1], y1: GROUND_Y}, // on a phone: up to its eyes, with both fists
     eye: () => ({about: !turning() ? 0 : globe.to === 2 && !(globe.morph > 0) ? 1 : 0.42, tall: awake() ? [0, 0, 0.35, 1][season()] : 0}), // the whole dome while it grows
     // the port and the zeppelin (ending.js), made when the last part of the fight begins
     ahead(hero, crew) { // before the game begins: the bodies of the other seasons, the port and the zeppelin

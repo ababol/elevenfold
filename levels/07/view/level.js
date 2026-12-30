@@ -161,6 +161,7 @@ export function createLevel(o) {
     glow(add) {
       if (eyeOpen()) add(eyeAt().x, Y(eyeAt().y), 1, '#ffb52e', 1.1); for (const h of hoops) for (const q of [h.lo, h.hi]) if (q.wave > 0) add(q.x, Y(q.y), 0.6, '#7fe6ee', q.wave * 1.4, 7);
     },
+    near: () => { if (!boss.act || boss.act < 2) return {x0: boss.x - 150, x1: boss.x + 150, y0: boss.y - 250, y1: GROUND_Y}; const at = hoops.flatMap(h => [h.lo.x, h.hi.x]).filter(x => Math.abs(x - boss.cx) < 460); return {x0: Math.min(boss.cx - 200, ...at) - 24, x1: Math.max(boss.cx + 200, ...at) + 24, y0: boss.y - (boss.act === 3 ? 330 : 275), y1: GROUND_Y}; }, // on a phone: every hoop of the fight stays in the picture
     // Both giant hoops in the picture, or both roads.
     view(at, eye, dt, snap) {
       // Ease the daylight palette out in battle and at twilight.

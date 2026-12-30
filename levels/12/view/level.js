@@ -65,6 +65,7 @@ export function createLevel(o) {
     rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
     // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
     eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {aside: nerys3.film}; },
+    near: () => boss.phase === 3 || boss.mode === 'change' ? null : {x0: boss.x - 140, x1: boss.x + 140, y0: boss.y - 100, y1: boss.y}, // on a phone: the head and the wings; round the planet the eye is close already
     view(at, e, dt, snap) { eye = e; const k = (1 - e.far) * (1 - smooth(0, 1, e.close)); if (state === 'ending') screen.last.uniforms.white.value = ending / 1.2; if(camera.aspect>=1.6) at.cy-=.5*k; return nerys3.view(frameChange(at), dt, snap); },
     // Through the gate: a last look over the clouds in the morning.
     leave(camera, t) { const k = smooth(1.2, 6.5, t), x = X(gate?.x ?? p.x) + 6; camera.fov = 46; camera.position.set(x - 14 + t * 0.35, lerp(4, 13, k), lerp(23, 20, k)); camera.lookAt(x - 7 + t * 0.2, lerp(5, 9, k), -30); camera.updateProjectionMatrix(); focus.set(x, 6, 0); screen.last.uniforms.white.value = 1 - smooth(1.2, 2.4, t); },

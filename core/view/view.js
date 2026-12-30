@@ -501,6 +501,24 @@ own3 = OWN.createLevel({scene, camera, actors, renderer, screen, W, focus, land,
 const none = () => {};
 export const intro = OWN.createOpening?.({camera, W, sky: sky3.mesh, focus, still, scene, renderer, her: () => hero, hall: hall3, loaded: rest}) || {on: false, calm: 0, song: 1, wanted: () => false, bring: () => Promise.resolve(), start: none, skip: none, stop: none, move: none, look: none, draw: none}; // the opening shot before each new game started from the title screen, where the level has one
 const goodbye = {t: 0}, V3c = new T.Color();
+// A phone in the hand (Arnaud, 30 December 2026, of the boss fights on an iPhone: "it seem too dezoom its hard to see"): in a fight the eye comes as close as it can while everybody who plays, the boss and what is thrown stay in the picture. Tablets and computers keep the wide view.
+// CLOSER, in metres: room above Sella's head and under her feet (a strip of water), and beside and above the boss; near: never closer than this; most: nor than this part of the wide view's distance; thumbs: she stays within this part of the picture's width, because the thumbs lie in both corners. A level may name its boss's box itself, because GOLEM is what arrows meet and not what one sees: near() in createLevel gives {x0, x1, y0, y1} in pixels of the rules, or null for the wide view.
+const CLOSER = {over: 3.6, under: 1.1, beside: 1.2, above: 0.8, near: 23.5, most: 0.69, thumbs: 0.64}, HAND = PHONE && Math.min(screenSide(), 1e9) < 500; camera.userData.hand = HAND; let zoomed = {on: 0, z: 1, cx: 0, cy: 0, calm: 0};
+function screenSide() { const b = canvas.parentElement; return Math.min(b.clientWidth || innerWidth, b.clientHeight || innerHeight); }
+function closer(at, on, dt) {
+  const q = zoomed, ease = r => views.snap ? 1 : 1 - Math.exp(-dt * r); views.wide = {...at}; if (views.far) return at; q.on += (on - q.on) * ease(1.6); if (q.on < 0.002) { q.on = 0; q.z = 1; q.cx = q.cy = 0; q.moves = false; return at; }
+  const C = CLOSER, tan = Math.tan(17 * Math.PI / 180), N = own3.near ? own3.near() : {x0: boss.x - GOLEM.half, x1: boss.x + GOLEM.half, y0: boss.y - GOLEM.top, y1: boss.y}; let l = 1e9, r = -1e9, L = 1e9, R = -1e9, t = -1e9, b = 1e9, z = 1, dx = 0, dy = 0;
+  if (N) {
+    for (const o of two.on ? two.kits.map(k => k.p) : [p]) { l = Math.min(l, X(o.x)); r = Math.max(r, X(o.x)); t = Math.max(t, Y(o.y) + C.over); b = Math.min(b, Y(Math.max(o.y, standAt(o.x))) - C.under); }
+    L = X(N.x0) - C.beside; R = X(N.x1) + C.beside; t = Math.max(t, Y(N.y0) + C.above); b = Math.min(b, Y(N.y1) - C.beside);
+    const need = Math.max(C.near, at.dist * C.most, Math.max((R - L) / 2, (r - l) / 2 / C.thumbs, (r - L) / (1 + C.thumbs), (R - l) / (1 + C.thumbs)) / tan / camera.aspect, (t - b) / 2 / tan); z = Math.min(1, need / at.dist);
+    // It moves away at once when something needs the room, and comes closer only after a while: a picture that breathes makes one seasick.
+    if (z > q.z) q.calm = 0; else if (z > q.z - 0.06) z = q.z; else if ((q.calm += dt) < 0.9 && q.on > 0.5 && !views.snap) z = q.z;
+    const d = at.dist * Math.max(z, q.z), w = d * tan * camera.aspect, h = d * tan, fit = (v, a, b) => a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)); const some = clamp01((1 - Math.max(z, q.z)) / 0.08); dx = (fit(at.cx, Math.max(r - w * C.thumbs, R - w), Math.min(l + w * C.thumbs, L + w)) - at.cx) * some; dy = (fit(at.cy, t - h, b + h) - at.cy) * some; // the wide view keeps its own place
+  }
+  const was = q.z, low = q.cy; q.z += (z - q.z) * ease(z > q.z ? 3.4 : 1.3); q.cx += (dx - q.cx) * ease(3.4); q.cy += (dy - q.cy) * ease(3.4); const k = smooth(0, 1, q.on); q.moves = q.on > 0 && (q.on < 0.99 || Math.abs(q.z - was) * at.dist > dt * 0.7 || Math.abs(q.cy - low) > dt * 0.7); // the far land has to keep up, or a thin line shows where it begins
+  return {cx: at.cx + q.cx * k, cy: at.cy + q.cy * k, high: at.high * lerp(1, q.z, k), dist: at.dist * lerp(1, q.z, k)};
+}
 const guideZoom = dist => guide ? Math.max(guide.least || 1, guide.wide * S / (dist * (camera.aspect < 1.6 ? 1.6 / camera.aspect : 1) * Math.tan(17 * Math.PI / 180) * camera.aspect)) : 1; // how far to step back to see that much
 function moveCamera(dt) {
   eye.k = 0; if (film3() && own3.look(camera)) return;
@@ -520,6 +538,7 @@ function moveCamera(dt) {
   const wideHalf = sideDist * wide * Math.tan(17 * Math.PI / 180) * camera.aspect; eye.room = (eye.room ?? 0) + ((gate ? 9 : 0) - (eye.room ?? 0)) * ease(1.6); // room to the right of the map's end, more once the stairs stand there
   const side = Math.max(Math.min(eye.x, X(WORLD.max) + 0.6 + eye.room + eye.globe * 17 - wideHalf), X(LEFT) - 0.6 + wideHalf) * (1 - portWide * 0.8) + (gate ? X(gate.x) - 1.5 : 0) * portWide * 0.8; // the invisible wall stays at the left edge, on any screen; the port in the middle
   let cx = lerp(lerp(side, eye.px + eye.turn * 1.9, k), G ? Math.max(X(G.x), X(LEFT) - 0.6 + dist * wide * Math.tan(17 * Math.PI / 180) * camera.aspect) : 0, led), cy = led * (G ? (guideZoom(sideDist) - 1) * 2.6 : 0) + lerp(lerp(lerp(3.25, 6.9, eye.far) + eye.py * lerp(0.42, 0.25, eye.far) + eye.high * 2 + portWide * 3.6, 9.5, eye.globe), eye.py * lerp(1, 0.6, eye.far) + 2.15 + eye.far * 4.2, k), high = lerp(1.35, 1.25 - eye.far * 1.5, k); if (B) eye.lift = B.up ? 0.7 : 0; cy += (eye.lift || 0) * (sideDist - plain) * Math.tan(17 * Math.PI / 180) * (1 - k); /* a boss that wakes: the picture grows upwards, not into the empty ground in front */ if (own3.view && !rises) ({cx, cy, high, dist} = own3.view({cx, cy, high, dist}, eye, dt, views.snap)); // view: a level's own place for the camera in its fight
+  if (HAND) ({cx, cy, high, dist} = closer({cx, cy, high, dist}, (fight && !gate && !B && boss.mode !== 'fallen' ? 1 : 0) * (1 - k) * (1 - led), dt));
   camera.fov = lerp(34, 50, k); if (led || lens > 1) camera.fov = 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * lens * (1 + led * (guideZoom(sideDist * 1.12) - 1))) * 180 / Math.PI; /* a wider eye, not further back: trees stand on the near side of the water */ focus.set(cx, cy, 0); const sh = still ? 0 : shake * 0.02; camera.position.set(cx - Math.sin(yaw) * dist * back, Math.max(0.8, cy + high), Math.cos(yaw) * dist * back + lerp(0, 0.7, k)).add(V.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0)); camera.lookAt(cx + sh * (Math.random() - 0.5), cy, 0); camera.updateProjectionMatrix();
   const along = clamp01((p.x - START) / (WORLD.max - START)); placeCastle(lerp(0.235 - along * 0.1, 1.33, k), lerp(860 - along * 200, 560, k), lerp(7.7 + along * 0.6, 5.6, k), 1, 0.32 - along * 0.1); views.snap = false;
 }
@@ -577,7 +596,7 @@ export function draw3(dt, showTitle) {
     const interval = rapid ? .04 : .12;
     // The boss's change of the far land: every 8 pictures. The red moon: every 4, with half the points. Before, both cost a strip in every picture, for 6 s, just when the fight begins.
     const change = changing3(dt), red = clock.turn != null; backdrop.sharp = red ? 0.7 : 1;
-    backdrop.swift = red || (change && OWN.SKY_MOVES) || (handoff && dt*1.5 >= interval);
+    backdrop.swift = red || zoomed.moves || (change && OWN.SKY_MOVES) || (handoff && dt*1.5 >= interval);
     backdrop.moonrise = !backdrop.swift && (change || (handoff && dt*2.5 >= interval));
   }
   backdrop?.look(camera, side3() && !own3.flat?.() ? behind3 = line3() : 0); if (arrive > 0) { arrive = Math.max(0, arrive - Math.min(dt, 0.05) / 1.3); screen.last.uniforms.white.value = arrive * arrive * (3 - 2 * arrive); } views.white = arrive; shared.uCam.value = focus.x - more3() * 0.6;

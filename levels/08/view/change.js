@@ -415,7 +415,7 @@ export function ascent(D,{root,bare,life,film,fall,back,rush,land3,glow,sand}) {
     root.visible=true; film.visible=bubble>0 && part<1; glow.visible=k>.785;
     film.scale.set(23.4*bubble,15.2*bubble,21*bubble);
     film.position.set(mix(X(b.x),cx,down ? 1-ease(t,0,.33) : ease(k,.39,.78)),1+3.6*bubble,-3);
-    const tan=Math.tan(17*PI/180), dist=max(34,min(41,18.5/tan/camera.aspect));
+    const tan=Math.tan(17*PI/180), dist=max(camera.userData.hand ? 29 : 34,min(41,18.5/tan/camera.aspect));
     const room=max(0,20-tan*camera.aspect*dist);
     if (!down || life.cam==null) life.cam=(X(p.x)+X(b.x))*.5;
     const at=cx-.5+max(-room,min(room,life.cam-cx));

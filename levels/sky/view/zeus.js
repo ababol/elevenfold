@@ -166,6 +166,7 @@ export function createFight(o) {
         add(boss.x,9,-.35,'#9bceff',f*(still||calm?.4:1.04));
       }
     },
+    near:()=>null, // on a phone too: this fight has its own place for the eye at every moment
     view(frame,eye,dt,snap){
       const b=boss;
       rise=0;
