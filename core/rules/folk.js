@@ -113,7 +113,7 @@ function knock(f, dt) {
   f.hits = (f.hits || 0) + 1; if (near(f.x)) sfx.hammer(); burst(f.x + f.face * 17, f.mode === 'chop' ? 298 : 294, f.mode === 'chop' ? ['#c98d45', '#7ccb4a'] : ['#ffd98a', '#fff', '#c98d45'], 4, 70);
 }
 const beyond = x => x > (front(1) || LINES[0]) + 20;
-/* Families (Arnaud, 2026-12-23): at night farmers and builders go home, two by two. Villagers without a job wait outside, day and night. A couple that slept at home may have a child, who plays around town, becomes a teenager after two days and a grown villager without a job after four. */
+/* Families (Arnaud, 2026-12-23): at night farmers and builders go home, two by two, straight from their work as soon as evening falls (2026-12-30: they used to wait in the square until it was dark). Villagers without a job wait outside, day and night. A couple that slept at home may have a child, who plays around town, becomes a teenager after two days and a grown villager without a job after four. */
 const settled = () => folk.filter(f => !f.home && (f.job === 'farmer' || f.job === 'builder')), couples = () => { const l = settled(), r = []; for (let i = 0; i + 1 < l.length; i += 2) r.push([l[i], l[i + 1]]); return r; };
 const houses = () => [...TOWN.homes.filter(h => inTown(h[0])).map(h => h[0]), ...town.cottages.map(c => c.x)].filter(x => x < (front(1) || LINES[0]));
 // Where a builder belongs: the first one to the hut, the next to the house furthest out, and so on (tower defence test: a house in a garden shortens the walk to the far walls).
@@ -124,7 +124,7 @@ const houseOf = f => { const home = f.job === 'builder' ? baseOf(f) : f.farm?.x;
 function goHome(f, dt) {
   if (f.job === 'free' || f.job === 'wanderer') { f.inside = false; return false; }
   const work = f.job === 'builder' && (jobs.some(j => calmAt(j) && clearWay(f, j.x)) || town.walls.some(w => w.hp > 0 && w.hp < w.max && !(w.calm < 5) && calm4work(w.x - w.side * 40) && clearWay(f, w.x - w.side * 44)));
-  if (clock.part !== 'night' || work || f.task) { f.inside = false; return false; } if (f.inside) return true;
+  if (clock.part === 'day' || work || f.task) { f.inside = false; return false; } if (f.inside) return true;
   const x = houseOf(f); if (x === null || !clearWay(f, x) || !walkTo(f, x + (f.seed - 0.5) * 16, 170, dt)) return x !== null && f.mode === 'go' && clearWay(f, x);
   f.inside = true; f.mode = 'stand'; f.flee = 0; return true;
 }
