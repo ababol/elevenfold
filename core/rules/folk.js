@@ -53,10 +53,10 @@ const waitingAt = x => waitlist.filter(w => w.x === x).length;
 const comingTo = x => x === undefined ? 0 : waitingAt(x) + folk.filter(f => f.task && !f.task.group.over && f.task.x === x).length + units.filter(u => u.crew && u.crew.x === x).length;
 const hire = (x, done) => { waitlist.push({x, done}); serve(); sfx.pick(); };
 function serve() { while (waitlist.length && idle().length) { const w = waitlist.shift(); send(1, w.x, w.done); } }
-// The place where you hire: its price, or a villager with a cross once enough people are paid for there. need: where holding E leads when nobody is free.
+// The place where you hire: its price, or a villager with a cross once enough people are paid for there. need: where holding E leads when nobody is free. more.now: nothing is paid in advance there.
 function hirePlace(add, x, label, cost, done, more) {
   if (asks) return asks.set(x, done);
-  if (!idle().length && waitingAt(x) >= TUNE.waitMost) add(x, 'No free villager. Invite some at the camp', 0, null, {...more, lock: 'folk'}); else add(x, label, cost, () => hire(x, done), {...more, need: idle().length ? '' : 'folk'});
+  if (!idle().length && (more.now || waitingAt(x) >= TUNE.waitMost)) add(x, 'No free villager. Invite some at the camp', 0, null, {...more, lock: 'folk'}); else add(x, label, cost, () => hire(x, done), {...more, need: idle().length ? '' : 'folk'});
 }
 // Everything that gets built is paid first, then waits for a builder.
 function order(key, x, seconds, done) { jobs.push({key, x, left: seconds, need: seconds, done}); if (near(x)) sfx.hammer(); }

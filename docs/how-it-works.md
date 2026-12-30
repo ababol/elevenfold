@@ -97,7 +97,7 @@ Arnaud, 30 December 2026: "it teleport to next base, well it should walk/be tran
 
 ## Hold E
 
-Where something is missing, holding E steps the eye back to the place where you get it (`lead`, `wanted`, `stepGuide` in `core/rules/game.js`; `missing`, `guided` in `core/view/hud.js`). Arnaud, 30 December 2026: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map". So once the catapult is bought, the siege workshop shows its sign without a cross, with an arrow to the side where it stands, and holding E there shows it, drawn in gold. Test: `node tests/where.js build/NN`.
+Where something is missing, holding E steps the eye back to the place where you get it (`lead`, `wanted`, `stepGuide` in `core/rules/game.js`; `missing`, `guided` in `core/view/hud.js`). Arnaud, 30 December 2026: "once bough could we allow hold "E" to target/locate where is the trebuchet located on the map". So once the catapult is bought, the siege workshop shows its sign without a cross, with an arrow to the side where it stands, and holding E there shows it, drawn in gold. At a mounted knight's statue nothing is paid in advance: while no villager is free it only shows the villager with a cross, and holding E shows the camp. Test: `node tests/where.js build/NN`.
 
 ## The way out
 
