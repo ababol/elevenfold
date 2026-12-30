@@ -95,7 +95,7 @@ const LOOT = {
     ['Stormward gloves', '2 more arrows, missed ones come back', {arrows: 2, recall: true}], ['Meridian gauntlets', '5 more arrows', {arrows: 5}]],
 };
 
-// The order of the floors (Arnaud, 2026-12-28: "i like the reorg of level otherwise"): the levels by their number, from the ground up. This is the only place that says it; tools/build.js reads it here too, and online/api/_game.js has a copy.
+// The order of the floors (Arnaud, 2026-12-28: "i like the reorg of level otherwise"): the levels by their number, from the ground up. This is the only place that says it; tools/build.js reads it here too, and server/saves/api/_game.js has a copy.
 // LEVEL.number says what a level is: its saved games, its musician, its elite. It never changes. Where it stands may change, and only these ask for that: the name players read, the next page, the musicians you have already met, the menu's song, loot (BEST and LUCK, by hand).
 // 13 is The Sleeping Hills (levels/sky). 4, The Hanging Sawmill, was taken out; its folder stays, and it still leads on to the floor that followed it.
 const TOWER = [1, 2, 13, 3, 5, 7, 6, 8, 11, 10, 9, 12], ELSEWHERE = {13: 4}; // ELSEWHERE: level: whose musician waits there. Old Ivo and his hand drums (4) moved from the sawmill to the hills. Everybody else has the number of their level

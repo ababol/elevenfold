@@ -1,0 +1,34 @@
+// node play.js URL OUT W H [step] ['{"town":10.8,"win":1}'] : plays the page (load, scroll to the end, take over in the town, win the fight; mock: 40 = a driver that needs 40 ms a program and says when it is ready, and a list of questions asked before that) and writes down
+// every program (shader) with the place where it was built and first drawn with (OUT), and on a phone every thinned model (OUT.thin.json). For tools/programs.mjs and tools/thin.mjs
+const {chromium}=require('playwright');const [,,u,out,W,H,stepS='0.5',opts='{}']=process.argv;const O=JSON.parse(opts);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const c=await b.newContext({viewport:{width:+W,height:+H},deviceScaleFactor:O.dpr||1,...(+W<500?{isMobile:true,hasTouch:true}:{})}),p=await c.newPage();const bad=[];
+p.on('pageerror',e=>bad.push('ERR '+String(e.stack||e).slice(0,400)));p.on('response',r=>r.status()>=400&&bad.push(r.status()+' '+r.url()));p.on('console',m=>/error|warn/.test(m.type())&&bad.push(m.text().slice(0,300)));
+await p.addInitScript(O=>{window.THIN_REC=O.thin?[]:undefined;const G=WebGL2RenderingContext.prototype,L=window.REC=[],W=f=>{const o=G[f];return o};
+ if(O.mock){const ge=G.getExtension,gp=G.getProgramParameter;window.ASKED=[];let free=0;const ready=q=>performance.now()>=(q.free||0);
+  G.getExtension=function(n){return n==='KHR_parallel_shader_compile'?{COMPLETION_STATUS_KHR:0x91B1}:ge.call(this,n)};
+  const lk=G.linkProgram;G.linkProgram=function(q){free=Math.max(free,performance.now()+O.mock*3)+O.mock;q.free=free;return lk.call(this,q)};
+  const early=(q,w)=>{if(q&&q.free&&!ready(q))ASKED.push([w,Math.round(performance.now()),Math.round(q.free-performance.now()),(q.rec?.fs||'').length])};
+  G.getProgramParameter=function(q,k){if(k===0x91B1)return ready(q);early(q,'parameter');return gp.call(this,q,k)};for(const n of['getUniformLocation','useProgram','getProgramInfoLog']){const o=G[n];G[n]=function(q,...a){early(q,n);return o.call(this,q,...a)}}}
+ const ss=G.shaderSource,at=G.attachShader,ba=G.bindAttribLocation,lp=G.linkProgram;
+ G.shaderSource=function(s,t){s.src=t;return ss.call(this,s,t)};G.attachShader=function(q,s){(q.sh||=[]).push(s.src);return at.call(this,q,s)};
+ G.bindAttribLocation=function(q,i,n){(q.bi||=[]).push([i,n]);return ba.call(this,q,i,n)};
+ G.linkProgram=function(q){const by=window.PROGRAMS?.starting?'pre':'';const e=q.rec={t:Math.round(performance.now()),s:+(scrollY/innerHeight).toFixed(2),ready:document.documentElement.dataset.ready||'',phase:window.PHASE||'',by,at:O.stack?new Error().stack.split('\n').slice(2).map(l=>l.trim().split(' ').slice(1).join(' ').replace(/https?:..[^/]*..pages.m1-road./,'')).filter(l=>!/three.module/.test(l)).slice(0,6).join(' < '):undefined,vs:q.sh[0],fs:q.sh[1],bi:q.bi};L.push(e);return lp.call(this,q)};
+ const up=G.useProgram;let cur=null;G.useProgram=function(q){cur=q&&q.rec;return up.call(this,q)};
+ for(const f of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const o=G[f];G[f]=function(...a){if(cur&&!cur.done&&window.WARMING)cur.w=1;else if(cur&&!cur.done){const R=document.documentElement;if(R.dataset.ready==='yes'){cur.done=1;cur.d=window.PHASE==='scroll'?+(scrollY/innerHeight).toFixed(2):'play'}else if(cur.pre===undefined)cur.pre=R.classList.contains('live')?1:0}return o.apply(this,a)}}},O);
+const phase=s=>p.evaluate(s=>{window.PHASE=s},s),n=()=>p.evaluate(()=>REC.length),used=()=>p.evaluate(()=>window.PROGRAMS?.used),say=(...a)=>console.log(((Date.now()-T)/1000).toFixed(0)+'s',...a);const T=Date.now();
+await p.goto(u);await p.waitForFunction(()=>document.documentElement.dataset.ready==='yes',null,{timeout:300000});say('ready',await n(),'taken over',await used());
+if(!O.noscroll){const max=await p.evaluate(()=>(document.documentElement.scrollHeight-innerHeight)/innerHeight);say('screens',max);
+for(let s=0;s<=max+.01;s+=+stepS){await phase('scroll');await p.evaluate(s=>scrollTo({top:s*innerHeight,behavior:'instant'}),Math.min(s,max));const k=await n();await p.evaluate(()=>new Promise(r=>{let i=0;const f=()=>++i>2?r():requestAnimationFrame(f);requestAnimationFrame(f)}));await p.waitForTimeout(150);const m=await n();if(m!==k)say('at',s.toFixed(2),'+',m-k)}
+await p.waitForTimeout(4000);say('end',await n(),'taken over',await used());}
+if(!O.noscroll)await p.waitForFunction(()=>document.documentElement.dataset.whole==='yes',null,{timeout:120000}).catch(()=>say('not whole'));
+if(O.town){await phase('town');await p.evaluate(s=>scrollTo({top:s*innerHeight,behavior:'instant'}),O.town);await p.waitForTimeout(9000);await p.evaluate(()=>document.querySelector('#takeit').click());
+ for(const k of ['d','d','a','ArrowRight','e','w','ArrowLeft','e']){await p.keyboard.down(k);await p.waitForTimeout(1800);await p.keyboard.up(k)}say('town played',await n(),'taken over',await used());await p.keyboard.press('Escape');await p.waitForTimeout(3000)}
+if(O.win){await phase('win');await p.evaluate(()=>scrollTo({top:1e6,behavior:'instant'}));await p.waitForTimeout(14000);await p.evaluate(()=>document.querySelector('#takeit').click());await p.waitForTimeout(4000);
+ for(const k of ['ArrowUp','a','w','ArrowLeft']){await p.keyboard.down(k);await p.waitForTimeout(1200);await p.keyboard.up(k)}
+ say(await p.evaluate(()=>{try{boss.hp=1;transform();return boss.mode}catch(e){return String(e)}}));await p.waitForTimeout(9000);
+ say(await p.evaluate(()=>{for(let i=0;i<1200;i++)TAPE.tick();return JSON.stringify({mode:boss.mode,x:p.x,state})}));await p.waitForTimeout(3000);
+ say(await p.evaluate(()=>{p.x=mate.x+30;for(let i=0;i<600;i++)TAPE.tick();return mate.free}));await p.waitForTimeout(3000);
+ say(await p.evaluate(()=>{const g=document.body;p.x=gate.x;for(let i=0;i<60;i++)TAPE.tick();TAPE.act('+KeyE');for(let i=0;i<240;i++)TAPE.tick();if(state!=='ending'){state='ending';throughPortal()}return JSON.stringify({x:p.x,g:gate.x,state,ending})}).catch(e=>String(e)));await p.waitForTimeout(16000);await p.screenshot({path:out+'.jpg',type:'jpeg',timeout:60000}).catch(()=>{});
+ say('won',await n(),await p.evaluate(()=>getComputedStyle(document.querySelector('#after')).opacity))}
+if(!O.noscroll)await p.waitForFunction(()=>document.documentElement.dataset.all==='yes',null,{timeout:90000}).catch(()=>say('not all models'));require('fs').writeFileSync(out,JSON.stringify(await p.evaluate(()=>REC)));if(O.thin)require('fs').writeFileSync(out+'.thin.json',await p.evaluate(()=>JSON.stringify(THIN_REC)));if(O.mock)say('asked too early',await p.evaluate(()=>JSON.stringify([ASKED.length,ASKED.slice(0,8)])));say('programs',await p.evaluate(()=>{const r=window.PROGRAMS?.report?.();return r?JSON.stringify({...r,others:r.others.length,notUsed:r.notUsed.length}):''}));console.log([...new Set(bad)].slice(0,12));await b.close()})().catch(e=>{console.log('FAIL',e);process.exit(1)})

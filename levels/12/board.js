@@ -1,6 +1,6 @@
 // The leaderboard of paradise: who reached the top of the castle, ranked by the fewest deaths, then the fewest days, then the fastest time (Arnaud, 2026-12-26). All three count the whole journey, lost lives too (core/save.js).
 //   const board = createBoard();  await board.load();  board.rows;  const id = await board.add({name, deaths, day, time, kills, test, ...playedOn()});
-// On our own site one board for everybody (online/). On claude.ai the names are kept in the page's own database, so everyone who can open the game sees the same board. Where there is none (the files opened on a computer), they stay in this browser.
+// On our own site one board for everybody (server/saves/). On claude.ai the names are kept in the page's own database, so everyone who can open the game sees the same board. Where there is none (the files opened on a computer), they stay in this browser.
 // device: what it was played to the end on, 'desktop', 'mobile' or 'tablet' (Arnaud, 2026-12-27); null for names from before that.
 // version, made: the version of the game (version.json) and the commit it was built from, such as '0.1' and '2026-12-27 1889081' (Arnaud, 2026-12-27: "just in case i edit it and we haave to see score by version"). It is the version the journey ended in.
 // Runs in which the developer menu was used carry test: true and stand below the real ones.

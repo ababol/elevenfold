@@ -1,3 +1,6 @@
 node_modules/
 build/
 .DS_Store
+
+# The original songs and working files of the music stay on the computer
+/assets/
