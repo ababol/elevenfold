@@ -2,17 +2,17 @@
 // Local guitar axes in the rest pose
 const angle = 16 * Math.PI / 180, yaw = -6 * Math.PI / 180, tilt = 2 * Math.PI / 180
 const { sin, cos } = Math
-function board(x,y,z) {
+function axes(x,y,z) {
   const a = x*cos(angle) - y*sin(angle), b = x*sin(angle) + y*cos(angle)
   const c = z*cos(tilt) + b*sin(tilt)
   return [a*cos(yaw)+c*sin(yaw), b*cos(tilt)-z*sin(tilt), c*cos(yaw)-a*sin(yaw)]
 }
 function turn(j,x,y,z,t) {
   const s = sin(t/2)/Math.hypot(x,y,z)
-  j.quaternion.set(...board(s*x,s*y,s*z),cos(t/2))
+  j.quaternion.set(...axes(s*x,s*y,s*z),cos(t/2))
 }
 function move(j,x,y,z) {
-  const [a,b,c] = board(x,y,z)
+  const [a,b,c] = axes(x,y,z)
   j.position.x += a
   j.position.y += b
   j.position.z += c
@@ -320,7 +320,7 @@ export function down(J,u,H) {
   seat(J,u,H,true)
 }
 
-function aboard(J,b,H) {
+export function board(J,b,H) {
   walk(J,b,H)
   const phase = b-Math.floor(b), a = phase*2*Math.PI
   if (phase===0) return
@@ -370,4 +370,3 @@ function aboard(J,b,H) {
   J.foreR.rotateZ(-.16*(1-cos(a))+.20*pass)
 }
 
-export {aboard as board}
