@@ -158,7 +158,9 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
   func privacy() { // Apple's rule 5.1.1: easy to find inside the app
     if presentedViewController != nil { return }
     let c = UIViewController(), t = UITextView(); t.text = (try? String(contentsOf: Bundle.main.url(forResource: "privacy", withExtension: "txt")!, encoding: .utf8)) ?? ""; t.isEditable = false; t.font = .preferredFont(forTextStyle: .body); t.adjustsFontForContentSizeCategory = true; t.textContainerInset = UIEdgeInsets(top: 16, left: 20, bottom: 24, right: 20); t.dataDetectorTypes = [.link]
-    c.view = t; c.title = "Privacy Policy"; c.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }); present(Upright(rootViewController: c), animated: true)
+    c.view.backgroundColor = .systemBackground; t.alwaysBounceVertical = true; t.translatesAutoresizingMaskIntoConstraints = false; c.view.addSubview(t); let g = c.view.safeAreaLayoutGuide // clear of the camera and of the title
+    NSLayoutConstraint.activate([t.leadingAnchor.constraint(equalTo: g.leadingAnchor), t.trailingAnchor.constraint(equalTo: g.trailingAnchor), t.topAnchor.constraint(equalTo: g.topAnchor), t.bottomAnchor.constraint(equalTo: c.view.bottomAnchor)])
+    c.title = "Privacy Policy"; c.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }); present(Upright(rootViewController: c), animated: true)
   }
   final class Upright: UINavigationController { override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape } }
 
