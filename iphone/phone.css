@@ -5,3 +5,10 @@
 /* all twelve floors at once, without scrolling */
 @media(max-height:500px) and (min-aspect-ratio:6/5){#menu .view[data-view=card] .sheet:has([data-level]){max-width:none}#menu .view[data-view=card] .row:has([data-level]){display:grid;grid-template-columns:repeat(3,max-content);gap:9px;max-width:none!important}#menu .view[data-view=card] .row [data-level]{min-height:46px;padding:0 1em;text-align:left}
 #menu .view[data-view=card] .sheet:has(input.code:not([readonly])){margin-block:0 auto}} /* the friend's code: the keyboard takes the lower half */
+/* "Tap to start": the whole glass starts the game, only the sound and Privacy keep their own taps */
+#menu[data-view=start] .start::after{content:"";position:fixed;inset:0}#menu .mute,#menu .version{z-index:2}
+/* the frame around the chosen button stays clear of the camera */
+#menu .view[data-view=card]{padding-left:max(clamp(24px,6vw,110px),calc(env(safe-area-inset-left,0px) + 14px))}
+/* while the friend's code is typed, its explanation makes room, or iOS pushes the page up */
+#menu .view[data-view=card] .sheet:has(input.code:not([readonly]):focus) p{display:none}
+#menu input.code::placeholder{color:#b9c6e4;opacity:1}
