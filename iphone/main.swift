@@ -4,7 +4,7 @@
 import UIKit
 import WebKit
 
-let APP = "ElevenFold", SCHEME = "game", HOME = "game://elevenfold/", MEETING = ["0.peerjs.com", "elevenfold-relay.elevenfoldgame.workers.dev"] // core/coop/line.js: SERVERS
+let APP = "ElevenFold", SCHEME = "game", HOME = "game://elevenfold/", MEETING = ["0.peerjs.com", "elevenfold-relay.elevenfoldgame.workers.dev", "scores.elevenfoldgame.com"] // core/coop/line.js: SERVERS; the last one is the leaderboard (tools/build.js --scores)
 let NIGHT = UIColor(red: 11 / 255, green: 26 / 255, blue: 51 / 255, alpha: 1)
 struct Level: Codable { let id: String; let floor: Int; let name: String }
 struct Note: Codable { var at: String; var reached: [String] }

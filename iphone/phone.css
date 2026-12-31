@@ -13,3 +13,8 @@
 #menu .view[data-view=card] .sheet:has(input.code:not([readonly]):focus) p{display:none}
 #menu input.code::placeholder{color:#b9c6e4;opacity:1}
 #menu .view[data-view=card] input.code:not([readonly]){min-width:320px}
+/* the nickname in paradise: while it is typed, only the field and its buttons stay, above the keyboard */
+@media(max-height:500px){#board:has(#bname:focus){top:10px;transform:none;padding:12px 20px 14px}#board:has(#bname:focus) :is(#btitle,#btext){display:none}#board:has(#bname:focus) .ask button{margin-top:10px}#board:has(#bname:focus) small:empty{display:none}}
+@media(max-height:500px){#board{right:max(clamp(16px,5vw,80px),calc(env(safe-area-inset-right,0px) + 10px))}}
+/* the leaderboard on the title screen: half a line more, so that one sees that the list goes on */
+@media(max-height:500px){#menu .runs{max-height:198px;-webkit-overflow-scrolling:touch}}

@@ -1,7 +1,17 @@
-ElevenFold collects no data about you. It has no account, no advertising, no tracking and no analytics.
+ElevenFold has no account, no advertising, no tracking and no analytics.
 
-Your progress and your settings are saved only on this iPhone, inside the game's own folder, and in the iPhone's backup if you make one. The developer cannot see them. Deleting the game deletes them from the iPhone.
+WHAT STAYS ON THIS IPHONE. Your saved games and your settings are kept only on this iPhone, inside the game's own folder, and in the iPhone's backup if you make one. We cannot see them. Deleting the game deletes them.
 
-The game uses the internet only if you choose "Play as two" with a friend. Then a public service, PeerJS, introduces the two devices to each other, and Cloudflare helps to find the way between them. For this both services and your friend's device see your internet address (IP address). Nothing else about you is sent, and no name. After that the game goes straight from one device to the other, encrypted. Where a network allows no direct way, Cloudflare passes it on without being able to read it.
+THE LEADERBOARD, ONLY IF YOU JOIN IT. When you reach the top of the castle you can type a nickname and join the leaderboard, or skip it. Nothing about your game is sent before that. If you join, the game sends your nickname, your score (deaths, days, time, enemies beaten, whether a friend played with you), when your game began, the kind of device (computer, phone or tablet), the version of the game, and a random number that stands for you, so that you can delete your score later. Every player can see your nickname and your score, so please don't use your real name.
+
+If you open the leaderboard, the game asks our service for the list. If you report a nickname, the report is stored with your random number.
+
+YOUR INTERNET ADDRESS. Our service sees it, as every internet service does. We don't store it. To stop abuse we store a scrambled code made from it that changes every day. Codes that count requests are deleted after a few days; a report keeps its code.
+
+WHERE, AND HOW LONG. The service runs at Vercel and the database at Neon, both in Frankfurt, Germany. They work for us and may use the data for nothing else. Scores stay until you delete them.
+
+DELETING. On the title screen: Leaderboard, "Delete my scores". Do this before you delete the game: afterwards we can't tell which score was yours, except by its nickname. You can also write to contact@elevenfoldgame.com.
+
+PLAYING WITH A FRIEND. If you choose "Play as two", a public service, PeerJS, introduces the two devices to each other, and Cloudflare helps to find the way between them. For this both services and your friend's device see your internet address (IP address). Nothing else about you is sent, and no name. After that the game goes straight from one device to the other, encrypted. Where a network allows no direct way, Cloudflare passes it on without being able to read it.
 
 Questions: contact@elevenfoldgame.com
