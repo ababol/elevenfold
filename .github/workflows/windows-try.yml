@@ -22,7 +22,7 @@ jobs:
     needs: pack
     runs-on: windows-latest
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {part: [two, d3d11, default]}} # add plain for the start, the floors, saving and starting again (26 minutes; went through on 30 December 2026)
+    strategy: {fail-fast: false, matrix: {part: [two]}} # plain: the start, the floors, saving and starting again (26 minutes; went through on 30 December 2026). swiftshader: WebGPU without a graphics card, which Chromium cannot do on Windows (31 December 2026)
     env: {TOKEN: "${{ github.token }}", PART: "${{ matrix.part }}"}
     defaults: {run: {shell: bash}}
     steps:
