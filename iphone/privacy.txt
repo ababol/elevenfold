@@ -4,7 +4,7 @@ WHAT STAYS ON THIS IPHONE. Your saved games and your settings are kept only on t
 
 THE LEADERBOARD, ONLY IF YOU JOIN IT. When you reach the top of the castle you can type a nickname and join the leaderboard, or skip it. Nothing about your game is sent before that. If you join, the game sends your nickname, your score (deaths, days, time, enemies beaten, whether a friend played with you), when your game began, the kind of device (computer, phone or tablet), the version of the game, and a random number that stands for you, so that you can delete your score later. Every player can see your nickname and your score, so please don't use your real name.
 
-If you open the leaderboard, the game asks our service for the list. If you report a nickname, the report is stored with your random number.
+If you open the leaderboard, the game asks our service for the list. If you have joined it, your random number goes along, so that the list can show your own place. If you report a nickname, the report is stored with your random number.
 
 YOUR INTERNET ADDRESS. Our service sees it, as every internet service does. We don't store it. To stop abuse we store a scrambled code made from it that changes every day. Codes that count requests are deleted after a few days; a report keeps its code.
 
