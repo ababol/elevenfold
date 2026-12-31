@@ -122,6 +122,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
       P.setItem = function (k, v) { setItem.call(this, k, v); tell({[this === localStorage ? 'set' : 'tab']: String(k), to: String(v)}); };
       P.removeItem = function (k) { removeItem.call(this, k); tell({[this === localStorage ? 'drop' : 'untab']: String(k)}); };
       P.clear = function () { clear.call(this); tell({[this === localStorage ? 'empty' : 'untabAll']: 1}); };
+      addEventListener('mousedown', e => { if (document.activeElement?.matches?.('input:not([readonly])') && e.target.closest?.('button')) e.preventDefault(); }, true); // a button beside a field with the keyboard up: the field keeps the keyboard until the tap has counted. Otherwise the form jumps back to its long shape (phone.css) between finger and click, and the first tap on "Skip", "Join the leaderboard" or a friend's "Join" is lost
       for (const k of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(k, e => { if (!e.target.closest?.('[data-privacy]')) return; e.stopImmediatePropagation(); if (k === 'click') window.desktop.privacy(); }, true);
     })();
     """
