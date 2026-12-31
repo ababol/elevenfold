@@ -6,20 +6,20 @@ import {logo, mark, leave as flight} from './title/title.js'; // the picture beh
 import {drawHud, drawElf, pen} from './view/hud.js';
 import {startSounds, hear} from './sound.js';
 import {createCoop, invited} from './coop/play.js'; // two players: asleep until somebody plays with a friend
-import {createSave, lost} from './save.js'; // the game saves itself
+import {createSave, lost, wayTo, wayHere} from './save.js'; // the game saves itself
 import * as OWN from './own.js'; // the level's own music, words and extras (levels/NN/own.js)
 const byId = id => document.getElementById(id), LEVEL_MUSIC = OWN.MUSIC, letters = {};
 window.keyName = code => letters[code] || code.slice(3);
 window.panel = (title, body, button) => { byId('panel').hidden = false; byId('next').hidden = true; if (state === 'dead') { save.died(); forget(); } byId('ptitle').textContent = title; byId('ptext').textContent = body; byId('go').textContent = button; byId('panel').dataset.state = state; };
 /* ---------- from level to level (rules/march.js): the day, who comes along and the trail of the journey (save.js) stand behind the # of the next level's address, because every level is a page of its own:
-   #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far>-<what they wear>-<what player two wears> ---------- */
+   #came-<level they left>-<day>-<mounted knights>-<knights>-<archers>-<name of the game that was won>-<name of the journey>-<level it began in>-<deaths>-<days so far>-<seconds so far>-<what they wear>-<what player two wears>-with, if a friend has played along ---------- */
 const NEXT = byId('next').getAttribute('href'), onward = () => NEXT && march && (!coop.on || /^\.\.\//.test(NEXT)) /* two go up together where all floors stand side by side */ ? ` Day ${march.day} begins on the next floor.${comesAlong(march) ? ` ${comesAlong(march)} come${march.rider + march.knight + march.kip === 1 ? 's' : ''} along.` : ''}` : '';
 const BELOW = [TOWER[placeOf() - 2], LEVEL.number - 1]; // from where one comes here. The second: before 2026-12-28 the levels stood in the order of their numbers, and somebody may still be on the way
-let arrived = null; { const m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7})(?:-(g\w{7}))?(?:-(g\w{7}))?)?$/.exec(location.hash), most = (n, k) => Math.min(+n, k);
-  if (m && BELOW.includes(+m[1]) && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: placeOf() - 1, day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight), kit: kitOf(m[12]), friend: kitOf(m[13])}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0)}}; } } // who lost doesn't get them back by loading the page again
+let arrived = null; { const at = location.hash || wayHere() /* closed while this floor was loading: they still come from below */, m = /^#came-(\d{1,2})-(\d{1,4})-(\d)-(\d{1,2})-(\d{1,2})-(\w+)(?:-(\w+)-(\d{1,2})-(\d{1,4})-(\d{1,5})-(\d{1,7})(?:-(g\w{7}))?(?:-(g\w{7}))?(-with)?)?$/.exec(at), most = (n, k) => Math.min(+n, k);
+  if (m && BELOW.includes(+m[1]) && !lost(m[6]) && +m[2] > 0) { const knight = most(m[4], MARCH.others); came = {level: placeOf() - 1, day: +m[2], rider: most(m[3], MARCH.riders), knight, kip: most(m[5], MARCH.others - knight), kit: kitOf(m[12]), friend: kitOf(m[13])}; arrived = {pass: m[6], trail: {id: m[7] || m[6], from: +(m[8] || 0), deaths: +(m[9] || 0), days: +(m[10] || 0), time: +(m[11] || 0), ...m[14] ? {two: true} : {}}}; } } // who lost doesn't get them back by loading the page again
 const save = createSave({arrived, two: () => coop.on && !coop.host, changed: () => menu.refresh()});
 function forget() { if (/^#came-/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
-const above = () => { const t = save.total(); return `${NEXT}#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}${(two.on ? two.kits : [run]).map(k => '-' + kitCode(k)).join('')}`; };
+const above = () => { const t = save.total(), way = `#came-${LEVEL.number}-${march.day}-${march.rider}-${march.knight}-${march.kip}-${save.name}-${t.id}-${t.from}-${t.deaths}-${t.days}-${t.time}${(two.on ? two.kits : [run]).map(k => '-' + kitCode(k)).join('')}${t.two ? '-with' : ''}`; wayTo(nextLevel(), way); return NEXT + way; };
 byId('next').addEventListener('click', e => { if (coop.on) { e.preventDefault(); return coop.onward(); } byId('next').href = above(); audio?.suspend(); if (PHONE && BESIDE) { e.preventDefault(); goTo(above()); } }); // the page they leave falls silent, should it stay open beside the new one
 // The next floor starts by itself (Arnaud, 2026-12-30: "do we really need this title screen when switching to next floor ? i think we should play it right away no?"): the picture goes white, and the next page comes out of it.
 // The panel is left where no floor follows, where the next one is not beside this page (a private page may open another one only at a click), and for whoever comes back here with the browser's button.
@@ -72,7 +72,7 @@ async function throughPortal() {
 }
 // Come up from the floor below: no title screen, the game begins (see ascend). Some browsers allow sound only after a key or a click on this page: then it comes with the first one.
 function arriveHere() {
-  play(); menu.close(); arriving(); const from = performance.now(); audio?.resume().then(() => { if (performance.now() - from < 800) throughPortal(); }, () => {});
+  play(); save.keep(true); menu.close(); arriving(); const from = performance.now(); audio?.resume().then(() => { if (performance.now() - from < 800) throughPortal(); }, () => {});
   const on = ['keydown', 'pointerdown', 'touchend'], wake = () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); if (!audio || audio.state === 'running') for (const k of on) removeEventListener(k, wake, true); }; for (const k of on) addEventListener(k, wake, true);
 }
 window.throughPortal = throughPortal; // the way into the castle sounds and feels like the way into the level (rules/port.js)
@@ -126,10 +126,10 @@ function stays(from, song) {
 }
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
 const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); hold(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
-  startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); if (!h) { devJump(id); views.snap = true; } menu.close();
+  startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); else save.spoil(); if (!h) { devJump(id); views.snap = true; } menu.close();
 }});
 const coop = createCoop({menu,
-  begun(again, live, trail) { if (coop.host) { if (!live) save.begin(); } else save.leave(trail); intro.stop(); startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
+  begun(again, live, trail) { if (coop.host) { if (!live) save.begin(); save.together(); } else save.leave(trail); intro.stop(); startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
   over() { save.leave(); byId('panel').hidden = true; held.clear(); reset(); state = 'ready'; views.snap = true; menu.open('title'); },
   resume() { play(); },
   alone() { last = performance.now(); owed = 0; if (!save.on) save.begin(); },
