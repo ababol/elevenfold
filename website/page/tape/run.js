@@ -27,6 +27,8 @@ const TAPE = (() => {
   // The way out: the light takes both, then the page is told, once. The rules wait there: what comes next is the page's
   let through = false, calm = false; const GONE = .9;
   const way = () => { if (state !== 'ending') { through = false; return; } if (ending > GONE) { ending = GONE; if (!through) { through = true; window.throughPortal(); } } };
+  // The portal breaks and takes its pack along (Arnaud, 31 December 2026: three left over at the road "bring no value"): the same shards run outward from it, and whoever they reach is gone
+  const bursts = () => { const r = rifts[0], far = (r.fall || 0) * 1.7 * 420; mobs = mobs.filter(m => { const d = Math.abs(m.x - r.x); if (m.x > 2900 || d > 600) return false; if (d > far && r.fall < 1) return true; m.dead = true; shatter(m.x, middle(m), m.tough ? 44 : 30); return false; }); };
   // The moment after a win: he is stairs and gate, the cage stands open, the musician is free and plays, she listens, nobody attacks. AFTER keeps it alive with ticks
   const nobody = () => { mobs = []; shots = []; embers = []; waves = []; rocks = []; flames = []; clock.queue = []; clock.due = []; };
   function after({x = 34, free = 6} = {}) {
@@ -42,7 +44,7 @@ const TAPE = (() => {
     get dice() { return d; }, set dice(v) { d = v | 0; }, run,
     /** a key of the player: '+KeyA' down, '-KeyA' up, '!KeyE' tapped once, '=KeyA' held without the tap (two quick taps are a roll) */
     act(e) { run(() => { const c = e.slice(1); if (e[0] === '*') { const [n, ...o] = c.split(':'); return staged[n](...o); } if (e[0] === '-') return held.delete(c); if (e[0] === '=') return held.add(c); held.delete(c); press(c); if (e[0] === '+') held.add(c); }); },
-    tick() { if (calm) { nobody(); held.clear(); } run(() => { step(STEP); way(); }); for (const r of rifts) if (!r.open && r.falls && r.fall < 1) r.fall = Math.min(1, r.fall + STEP / 1.7); else if (r.open && !r.falls) { r.falls = true; r.fall = 0; } if (window.PLAYING || calm) return; if (clock.calm && !nextRift()) mobs = mobs.filter(m => m.x < 2900 && Math.abs(m.x - p.x) < 520); if (boss?.calm) stays(boss); },
+    tick() { if (calm) { nobody(); held.clear(); } run(() => { step(STEP); way(); }); for (const r of rifts) if (!r.open && r.falls && r.fall < 1) r.fall = Math.min(1, r.fall + STEP / 1.7); else if (r.open && !r.falls) { r.falls = true; r.fall = 0; } if (window.PLAYING || calm) return; if (clock.calm && !nextRift()) run(bursts); if (boss?.calm) stays(boss); },
     pack() { return {dice: d, world: world.pack(true)}; },
     unpack(k) { calm = through = false; run(() => world.unpack(k.world, null, true)); d = k.dice; bits = []; },
     save() { return {d, s: world.save(), bits: []}; },
