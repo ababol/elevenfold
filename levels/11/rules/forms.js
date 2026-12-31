@@ -76,7 +76,7 @@ function stepStag(dt) {
     if (b.t <= 0) { b.turn++; const n = b.turn % 3; b.thrown = 0;
       if (b.call <= 0 && !hounds.length) { b.call = T.houndsEvery; b.turn--; turnTo('bellWarn', W.bellWarn); }
       else if (n === 1) { b.left = b.hits > 1 ? 2 : 1; turnTo('tineWarn', W.tineWarn + (b.turn === 1 ? 0.45 : 0)); if (!b.hits && b.turn < 5) say(b.x, b.y - 290, 'Break the glowing antler!', '#fff'); }
-      else if (far < 120 || n === 0 && Math.random() < 0.6) { const goal = clamp(p.x - Math.sign(gapTo() || 1) * -330, HOME[0], HOME[1]); b.goal = Math.abs(goal - b.x) > 260 ? goal : b.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] : HOME[0]; turnTo('leapWarn', W.leapWarn); }
+      else if (far < 120 || n === 0 && Math.random() < 0.6) { const goal = clamp(p.x - Math.sign(gapTo() || 1) * -330, HOME[0], HOME[1]); b.goal = Math.abs(goal - b.x) > 260 ? goal : inReach(b.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] : HOME[0]); turnTo('leapWarn', W.leapWarn); }
       else turnTo('rakeWarn', W.rakeWarn); } }
   else if (b.mode === 'tineWarn') { if (b.t > 0.2) lookAt(); if (b.t <= 0) { throwTine(); b.left--; turnTo('tine', b.left > 0 ? T.again : T.tine); } }
   else if (b.mode === 'tine') { if (b.t <= 0) { if (b.left > 0) { throwTine(); b.left--; turnTo('tine', T.tine); } else rest(0.25); } }
@@ -98,7 +98,7 @@ const aimGreat = () => { const t = clamp(Math.atan2(p.y - 24 - (boss.y - GREAT.u
 function thornRain() { const n = WILDS.bow.thorns; for (let i = 0; i < n; i++) { const goal = clamp(p.x + (i - (n - 1) / 2) * 74, LEFT, WORLD.max - 10), t = 1.15 + (i % 2) * 0.3, y = -40; rocks.push({own: true, thorn: true, x: goal - boss.face * 50, y, goal, vx: boss.face * 50 / t, vy: (300 - y - 0.5 * TUNE.boss.rockGravity * t * t) / t}); } }
 function wineWave(d) { roll(boss.x + d * 60, boss.x, d, {wine: true, high: WILDS.bow.wineHigh, v: WILDS.bow.wine, reach: 620}); }
 // To the other side of the ride, away from Sella: the tree on the string needs room.
-function gallopOff() { boss.goal = boss.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] - 20 : HOME[0] + 20; if (Math.abs(boss.goal - p.x) < 300) boss.goal = clamp(p.x + Math.sign(boss.goal - p.x || 1) * 360, HOME[0], HOME[1]); boss.face = Math.sign(boss.goal - boss.x) || boss.face; turnTo('gallopWarn', TUNE.boss.sinkWarn); }
+function gallopOff() { boss.goal = boss.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] - 20 : HOME[0] + 20; if (Math.abs(boss.goal - p.x) < 300) boss.goal = clamp(p.x + Math.sign(boss.goal - p.x || 1) * 360, HOME[0], HOME[1]); boss.goal = inReach(boss.goal); boss.face = Math.sign(boss.goal - boss.x) || boss.face; turnTo('gallopWarn', TUNE.boss.sinkWarn); }
 function stepBow(dt) {
   const T = WILDS.bow, W = TUNE.boss, b = boss, far = Math.abs(gapTo()), rest = (more = 0) => turnTo('idle', T.gap + more), done = b.long - b.t;
   const up = ['gallopWarn', 'gallop'].includes(b.mode) ? 0 : b.mode === 'grow' ? Math.min(1, done / (b.long * 0.8)) : 1; b.grown = toward(b.grown ?? 0, up, dt * (up ? 9 : 1 / W.sinkWarn)); // how far the hedges stand up as her bow

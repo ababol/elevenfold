@@ -326,6 +326,7 @@ Two can also play at one computer ("Same screen"): one with a controller and the
 | `node tests/relay-two.js build/01` | two homes without a direct way: the game goes over the backup route alone (`server/relay/`) |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/play.js` | plays the whole tower on this computer: builds every floor and serves them at http://localhost:8470 with a page to choose a floor from |
+| `node tests/away.js build/NN` | what happens to the boss fight when Sella steps away: beside the last wall nobody has left, so the boss must stay awake; if she goes home it lies down, and the test tells whether the part and the wounds are still there when the Eye wakes it again. Level 11 keeps them (`boss.kept` in its rules/white-archer.js; Arnaud, 31 December 2026), the other floors begin again |
 | `node tests/casual.js build/NN` | a beginner on a phone who only does what the elf's phone hint says (`touch` in core/elf/boss-hints.js: where to stand, when to jump) wins every part of the boss fight; Sella shoots by herself |
 | `node tests/change.js build/NN out only=2` | how the boss changes into its next part: a strip of pictures, and every moment when the picture jumps |
 | `node tests/back.js build/11 out part=1` | how the White Archer's own arrow comes back and stuns her: a strip of pictures |
