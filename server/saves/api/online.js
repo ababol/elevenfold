@@ -16,7 +16,7 @@ async function mail({to, link}) {
 // The link in an email leads to an address of this project only, whatever the request says. Vercel sets these names.
 const HOSTS = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean), siteOf = host => !HOSTS.length || HOSTS.includes(host) ? host : HOSTS[0];
 // The Mac and iPhone apps have the game inside them and ask from there (Arnaud, 2026-12-31: one leaderboard for everybody). They only get the leaderboard: saved games and emails stay with this site's own pages.
-const APPS = ['game://elevenfold'], FOR_APPS = ['seen', 'score', 'board', 'report', 'forget'];
+const APPS = ['game://elevenfold'], FOR_APPS = ['score', 'board', 'report', 'forget'];
 const answer = (status, body, app = null) => new Response(body && JSON.stringify(body), {status, headers: {'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...app ? {'access-control-allow-origin': app, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400'} : {}}});
 const appOf = request => { const from = request.headers.get('origin'); return APPS.includes(from) ? from : null; }, hostOf = from => { try { return new URL(from).host; } catch { return null; } }; // "null" is an origin too
 

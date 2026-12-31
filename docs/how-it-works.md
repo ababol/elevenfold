@@ -188,22 +188,18 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 - Each name also carries the version of the game it ended in: the number in `version.json`, and the commit of the build. **Raise the number when a change makes scores hard to compare** (monsters, bosses, coins, days, Sella's strength); looks and sounds need no new number. As soon as names from more than one version stand on the board, players can pick one there. The bottom of the title screen shows the number too, with the commit, or with the build number of a program for Mac or Windows (`BUILD=12 node tools/build.js ...`). On the board the commit is only kept, not shown: with it, scores can still be told apart when somebody forgot the number.
 - Nobody can fill the database: a saved game has at most 120,000 letters, a connection may begin 60 a day, and above 800 MB nobody new is taken in. Everybody who already has a saved game goes on saving.
 - Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
-- The question "Join the leaderboard?" comes before the first game on the ground floor (`join()` in `core/menu.js`), because Apple's rule 5.1.1 and the law in Europe want a yes first. Without it nothing about a journey is sent. "Leaderboard" on the title screen shows the first ten, and there players leave again and delete what they have there.
+- Players choose at the end whether they join: only a nickname they type there sends a score, and nothing about a game is sent before. "Leaderboard" on the title screen shows the first ten; who has a score there can delete it.
 - Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
 
 ### The leaderboard in the Mac and iPhone apps, and against cheating
 
 Arnaud, 31 December 2026: "Yes I want it but it's nickname", "I want to make sure there is no way to trick the leaderboard". Builds with `--scores https://ADDRESS/api/online` have the leaderboard and nothing else online: saved games stay on the device. The service lets `game://elevenfold` in for that alone (`FOR_APPS` in `online.js`). Offline the game plays on.
 
-The rules run in the player's own program, so its numbers can't simply be believed. While a player who said yes plays, the game tells the service every 30 s, and at every death, how far the journey is (`watch` in `core/cloud.js`, `seen` in `_game.js`). The service adds a clock and a memory:
+It shouldn't be easy to trick, but it needn't stop everybody (Arnaud, the same day: "if I play on the plane and then I finish when I have connection should be able to be on the leaderboard", "You can choose to join leaderboard or not at the end", "It's ok if we don't cover all the cases cheat"). So the score goes out once, at the end, with the nickname. Without internet it waits in the browser and goes out as soon as there is some, or at the next start.
 
-- The journey must be known from its first five minutes on, on the ground floor (`LATE`).
-- Its time can't grow faster than real time, and every floor needs four minutes of it (`FLOOR`), one floor after the other.
-- Its time never runs backwards: putting an older save back, to undo a death, counts as that death.
-- Unseen play is fine while the game stays open. If it was closed in between, more than five minutes of it in a whole journey (`LOOSE`) and the journey no longer counts. The pause menu says so, and warns while the service can't be reached.
-- A score that can't be sent at the end is kept and sent at the next start.
-
-A program that plays along with all of this for hours can still make up a believable score. For that, and for rude nicknames the filter (`_names.js`) lets through:
+- In the game: only a journey that began on the ground floor counts, on every board. Help from the developer menu makes the whole journey a test (`save.spoil()`). A death is written down at the blow, and a lost heart at once, so quitting undoes neither.
+- In the service (`score` in `_game.js`): every floor needs four minutes (`FLOOR`) and a day, and no more time can have been played than has passed since the journey began, which stands in its name. Five scores a day from one connection.
+- Open: whoever puts old save files back, changes the game's files or talks to the service with a program of their own. For those, and for rude nicknames the filter (`_names.js`) lets through:
 
 | What | In the Neon console |
 |---|---|
@@ -211,7 +207,7 @@ A program that plays along with all of this for hours can still make up a believ
 | keep a player out for good, with all their scores | `update players set blocked = true where id = (select player from journeys where name = '...');` |
 | change a nickname | `update journeys set name = 'Player' where name = '...';` |
 
-A nickname three players have reported reads "Player" by itself; the score keeps its place. Journeys nobody finished are deleted after 180 days.
+A nickname three players have reported reads "Player" by itself; the score keeps its place.
 
 ## Phones and tablets: 60 pictures a second, never under 30
 

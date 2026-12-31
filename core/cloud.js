@@ -1,5 +1,5 @@
 // Where a saved game goes besides this browser. On claude.ai: the page's own database. On our own site: our little service (server/saves/), in builds with --online. Anywhere else: nowhere.
-// The leaderboard is asked for on our own site and, in builds with --scores ADDRESS, from the Mac and iPhone apps too: those send no saved games, only how far a journey is.
+// The leaderboard is asked for on our own site and, in builds with --scores ADDRESS, from the Mac and iPhone apps too: those send no saved games, only a score whose player has typed a nickname.
 // There is no account. This browser makes up a key of 128 random bits; the personal link holds it, and whoever opens the link has the same saved games. The link names the player, not a moment: it always leads to the newest one, and a lost game stays lost.
 const wait = s => new Promise(ok => setTimeout(ok, s * 1000)); export const late = (p, s) => Promise.race([p, wait(s).then(() => { throw Error('no answer'); })]);
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch {} }, KEY = 'elevenfold-key', LINKED = 'elevenfold-key-linked';
@@ -24,24 +24,12 @@ export async function openStore(level) {
   const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), id = await user?.id?.(); if (!db || !id) return null; const doc = db.doc(`data/users/${id}/save`);
   return {every: 30, set: text => late(doc.set({text}), 20), async get() { for (let i = 0; ; i++) { const s = await late(doc.get(), 12); if (s.exists) return s.data().text; if (!s.metadata?.fromCache) return null; if (i > 1) throw Error('not sure'); await wait(2); } }};
 }
-/* ---------- the journey tells how far it is (server/saves/api/_game.js says why). RUN: this start of the program; it stays the same from floor to floor and ends when the game is closed ---------- */
-const RUN = (() => { let id = null; try { id = sessionStorage.getItem('elevenfold-run'); } catch {} if (!id) { id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('elevenfold-run', id); } catch {} } return id; })();
-// Only for players who said yes (Apple's rule 5.1.1 and the law in Europe). on: null as long as nobody has asked them
-const CHOICE = 'elevenfold-board'; export const choice = BOARD ? {get on() { return {1: true, 0: false}[get(CHOICE)] ?? null; }, set(yes) { put(CHOICE, yes ? '1' : '0'); }, /** no more, and everything this player has there is deleted */ async forget() { choice.set(false); drop(); watch.last = null; await watch.told(); await ask({do: 'forget'}); }} : null;
-export const watch = BOARD ? (() => {
-  let next = null, busy = null, at = 0, last = '', timer = 0; const me = {out: null, away: false, every: 30, tell, told};
-  const send = async () => { clearTimeout(timer); timer = 0; const m = next; next = null; try { const a = await ask({do: 'seen', ...m}); me.away = false; me.out = a.counts ? null : a.why; } catch (e) { if (e.code === 'refused') return console.warn('The journey is not followed', e); me.away = true; next ||= m; timer = setTimeout(go, 10000); } }, go = () => busy = send().finally(() => { busy = null; if (next && !timer) go(); });
-  /** state: {journey, from, level, deaths, days, time, two, test}. now: the page may close, so it doesn't wait for an answer that is still on its way */
-  function tell(state, now = false) { if (!choice.on) return; const text = JSON.stringify(state); if (text === last) return; last = text; at = Math.max(at + 1, Date.now()); next = {run: RUN, at, ...state}; me.last = next; if (now && busy) { const m = next; ask({do: 'seen', ...m}).catch(() => {}); } if (!busy) go(); }
-  /** once the newest has arrived; false: it could not */
-  async function told() { for (let i = 0; i < 40 && (busy || next); i++) { if (me.away) return false; await wait(0.25); } return !next; }
-  return me;
-})() : null;
-/** the leaderboard for everybody */
-const CLAIM = 'elevenfold-claim', drop = () => { try { localStorage.removeItem(CLAIM); } catch {} }; // a score that could not be sent yet: {last: the journey's last news, score}
-async function claim(c) { try { await ask({do: 'seen', ...c.last}); const a = await ask({do: 'score', ...c.score}); drop(); return a; } catch (e) { if (e.code === 'refused') drop(); throw e; } }
+/** The leaderboard for everybody. Nothing is sent before a player who has reached the top types a nickname (Arnaud, 2026-12-31: "You can choose to join leaderboard or not at the end"). Without internet the score waits here until there is some */
+const WAITS = 'elevenfold-score', SENT = 'elevenfold-on-board', drop = k => { try { localStorage.removeItem(k); } catch {} };
+async function send(score) { try { const a = await ask({do: 'score', ...score}); drop(WAITS); if (a.counted) put(SENT, '1'); return a; } catch (e) { if (e.code === 'refused') drop(WAITS); throw e; } }
 export const boardOnline = BOARD ? {
   rows: async () => (await ask({do: 'board'})).rows, report: id => ask({do: 'report', id}),
-  add({journey, name, kills, device, version, made}) { const c = {last: watch.last, score: {journey, name, kills, device, version, made}}; put(CLAIM, JSON.stringify(c)); return claim(c); },
+  add({journey, from, deaths, day, time, name, kills, two, device, version, made}) { const score = {journey, from, deaths, days: day, time, name, kills, two: !!two, device, version, made}; put(WAITS, JSON.stringify(score)); return send(score); },
+  /** did this player put a score there? */ get mine() { return !!get(SENT) || !!get(WAITS); }, async forget() { drop(WAITS); await ask({do: 'forget'}); drop(SENT); },
 } : null;
-if (BOARD && choice.on) try { const c = JSON.parse(get(CLAIM)); if (c?.score && c.last) claim(c).catch(() => {}); } catch {}
+const later = () => { try { const score = JSON.parse(get(WAITS)); if (score) send(score).catch(() => {}); } catch {} }; if (BOARD) { later(); addEventListener('online', later); }
