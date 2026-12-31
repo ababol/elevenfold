@@ -13,7 +13,7 @@ jobs:
           curl -fsSLO $U/$F; curl -fsSL $U/SHASUMS256.txt | grep "\*$F\$" | sha256sum -c -; mkdir -p /tmp/el && unzip -q $F -d /tmp/el
           mkdir -p /tmp/kit && cd /tmp/kit && npm init -y >/dev/null && npm i --no-audit --no-fund resedit@3.1.1 pe-library@2.0.3 png-to-ico@3.0.2 esbuild@0.28.2 @fontsource/nunito-sans@6 @fontsource/cinzel@6
       - run: |
-          BUILD=14 node tools/build.js all --copy --site --two --out /tmp/site | tail -1
+          BUILD=17 node tools/build.js all --copy --site --two --scores https://scores.elevenfoldgame.com/api/online --out /tmp/site | tail -1
           MODS=/tmp/kit/node_modules node tools/windows/pack.js /tmp/site packed win /tmp/el
           cd packed && find . -type f | sort | xargs -d '\n' sha256sum | sha256sum | sed 's/^/::notice title=packed::/'
       - uses: actions/cache/save@v4
