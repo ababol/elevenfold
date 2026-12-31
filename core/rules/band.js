@@ -25,19 +25,24 @@ window.band = {
   next() { return TOWER.find(n => !this.joined().includes(mateOf(n))); },
   /** the same, and whoever was freed further up in an earlier game */
   everybody() { return BAND.map(b => b.n).filter(n => this.joined().includes(n) || (() => { try { return localStorage.getItem(`elevenfold-band-${String(n).padStart(2, '0')}`) === '1'; } catch { return false; } })()); },
-  /** who sits at the fire of the ground floor's title. Once the castle is won it is everybody who came along, in every later game too: paradise has a way home that leads there (Arnaud, 2026-12-30: "a portal to go back to main screen (where all musicians are there)"), and it says so behind the address: #home-12, or #home-11 without the voice */
+  /** who sits at the fire of the ground floor's title. Once the castle is won it is everybody who came along, until a new game begins: paradise has a way home that leads there (Arnaud, 2026-12-30: "a portal to go back to main screen (where all musicians are there)"), and it says so behind the address: #home-12, or #home-11 without the voice */
   atHome() { return LEVEL.number === TOWER[0] ? TWELVE_UP.slice(0, Math.max(this.home, this.joined().length)) : this.joined(); },
   /** the castle is won, with n of them: the last time counts, so whoever leaves the voice behind doesn't find her at the fire (Arnaud, 2026-12-28: only if forgiven). test: only for this visit */
-  won(n, test = false) { this.home = n; if (!test) try { localStorage.setItem('elevenfold-home', this.home); } catch {} },
-  back: false, // through the portal of paradise, just now: the title begins without a key (menu.js)
+  won(n, test = false) { this.home = n; this.visit = test; if (!test) try { localStorage.setItem('elevenfold-home', this.home); } catch {} },
+  back: false, // through the portal of paradise or out of a new game begun further up, just now: the title begins without a key (menu.js)
   home: 0, // how many came home: written down when the castle is won. From another address it comes behind this one
+  visit: false, // only for this visit (won(n, true))
+  /** The game is finished (Arnaud, 2026-12-31). Until "New game" there is no "Continue" any more, but "Floors", and what is played there is neither saved nor counted (save.js, menu.js). Only where all floors stand side by side: a private page doesn't know of the others */
+  get finished() { return !!NAMES.ground && this.home > 0 && !this.visit; },
+  /** a new game: everybody is locked up again, and nobody sits at the fire (Arnaud, 2026-12-31: "menu title with my musicians reset too") */
+  reset() { this.here = this.visit = false; this.home = 0; try { for (const b of BAND) localStorage.removeItem(`elevenfold-band-${String(b.n).padStart(2, '0')}`); localStorage.removeItem('elevenfold-home'); } catch {} },
   /** what the musician of this level says after their first notes */
   tells: TELLS[mateOf()] || '',
   /** "The guitar plays", "The hand drums play" */
   says: (does, n = mateOf()) => `The ${BAND[n - 1].plays} ${does}${/drums$/.test(BAND[n - 1].plays) ? '' : 's'}`,
 };
 try { window.band.home = [11, 12].find(n => localStorage.getItem('elevenfold-home') === String(n)) || 0; } catch {}
-if (typeof location !== 'undefined') { const m = /^#home-(1[12])(t?)$/.exec(location.hash); if (m) { window.band.back = true; window.band.won(+m[1], !!m[2]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } }
+if (typeof location !== 'undefined') { if (location.hash === '#new') { window.band.back = true; try { history.replaceState(null, '', location.pathname + location.search); } catch {} } const m = /^#home-(1[12])(t?)$/.exec(location.hash); if (m) { window.band.back = true; window.band.won(+m[1], !!m[2]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } }
 function resetBand() { mate = null; }
 function freeMate() {
   if (!mate || mate.free !== null) return; mate.free = 0; const y = standAt(mate.x); burst(mate.x, y - 26, ['#ffe9b0', '#ffb65c', '#bfd4ff', '#fff'], 34, 150); window.feel?.('free');
