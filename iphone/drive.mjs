@@ -1,6 +1,6 @@
 // Our tests' hand on the test version of the iPhone app (build.sh ... sim or phone). open() gives a page like mac-app-store/build/webkit/drive.mjs does, so that tower.mjs and two.mjs can use it.
 //   DEVICE=<simulator's udid>            the simulated iPhone, already booted; the app is installed anew unless KEEP=1
-//   PHONE=<identifier for devicectl>     the real one; the app is installed already
+//   PHONE=<identifier for devicectl>     the real one; the app is installed already, and starts with nothing kept unless KEEP=1
 import {execFile, spawn} from 'node:child_process'; import {promisify} from 'node:util'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const run = promisify(execFile), sleep = s => new Promise(d => setTimeout(d, s * 1000)), {DEVICE, PHONE, KEEP} = process.env, ID = 'com.elevenfold.try', big = {maxBuffer: 1 << 28};
 // silent, and no real controller of the Mac reaches it
@@ -13,7 +13,7 @@ export async function open(app, {init = '', fresh = true, loud = false} = {}) {
     kid = spawn('xcrun', ['simctl', 'launch', '--console-pty', DEVICE, ID]);
   } else {
     door = null; const t = fs.mkdtempSync(path.join(os.tmpdir(), 'door-')); fs.mkdirSync(path.join(t, 'door')); fs.writeFileSync(path.join(t, 'door/init.js'), before);
-    await run('xcrun', ['devicectl', 'device', 'copy', 'to', '--device', PHONE, '--domain-type', 'appDataContainer', '--domain-identifier', ID, '--source', path.join(t, 'door'), '--destination', 'Documents/door', '--remove-existing-content', 'true'], big);
+    await run('xcrun', ['devicectl', 'device', 'copy', 'to', '--device', PHONE, '--domain-type', 'appDataContainer', '--domain-identifier', ID, '--source', path.join(t, 'door'), '--destination', 'Documents/door', ...KEEP ? [] : ['--remove-existing-content', 'true']], big); // that takes away everything the app keeps, saves and the phone's cache of drawing programs too: every start is then the first after installing. KEEP=1: a start like a player's second one
     kid = spawn('xcrun', ['devicectl', 'device', 'process', 'launch', '--console', '--terminate-existing', '--device', PHONE, ID]);
   }
   let rest = ''; const ready = new Promise((ok, no) => { setTimeout(() => no(Error('not ready in 60 s: ' + rest.slice(-400))), 60000).unref(); heard.ready = ok; kid.on('exit', c => { gone = true; for (const f of heard.close) f(c); no(Error('closed at the start ' + c + ' ' + rest.slice(-400))); }); });

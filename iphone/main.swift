@@ -181,7 +181,8 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
   #if TESTING
   // The door for drive.mjs, through files, because that works on a simulated and on a real iPhone: Documents/door/ask-N.json {js} or {load} or {picture} or {press: "privacy"}; the answer is answer-N.json {value} or {error}.
   func door() {
-    try? FileManager.default.createDirectory(at: DOOR, withIntermediateDirectories: true); say("ready", ["ios": UIDevice.current.systemVersion]); var last = 0
+    try? FileManager.default.createDirectory(at: DOOR, withIntermediateDirectories: true); for f in (try? FileManager.default.contentsOfDirectory(at: DOOR, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent != "init.js" { try? FileManager.default.removeItem(at: f) } // what an earlier test left
+    say("ready", ["ios": UIDevice.current.systemVersion]); var last = 0
     Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [self] _ in
       let f = DOOR.appendingPathComponent("ask-\(last + 1).json"); guard let d = try? Data(contentsOf: f), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return }; last += 1; let n = last; try? FileManager.default.removeItem(at: f)
       func put(_ v: [String: Any]) { try? JSONSerialization.data(withJSONObject: v).write(to: DOOR.appendingPathComponent("answer-\(n).json"), options: .atomic) }
