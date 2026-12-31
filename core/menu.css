@@ -35,6 +35,7 @@ html[data-came] #wait{background:#fff6dc;color:#4a3a1c}html[data-came] #wait i{b
 h1.logo{position:absolute;margin:0}
 .items{display:grid;justify-items:start}
 .items button{display:flex;align-items:center;min-height:48px;outline:0}
+.floors{flex-wrap:wrap;max-width:30em}.floors+.row{margin-top:14px}#menu[data-two] [data-do=levels]{display:none} /* in a game for two nobody leaves for another floor alone */
 .sheet{max-height:100%;overflow:auto}
 .sheet h2{margin:0}
 .sheet dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 22px}
