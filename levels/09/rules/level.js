@@ -18,8 +18,8 @@ const SHOPS = [ // who sells what, from which base level on
   {x: 200, kind: 'knight', level: 1, art: 'armourer', name: 'Armour house'},
   {x: 815, kind: 'catapult', level: 2, art: 'workshop', name: 'Siege workshop'},
 ];
-// Astra's walls and towers of this level: how high their floors are.
-[[97, 0], [111, 72], [125, 80], [141, 88]].forEach(([deck, top], i) => Object.assign(STAGES[i], {deck, top}));
+// Astra's walls and towers of this level: how high their floors are, measured on the models (view/level.js: loadTown).
+[[97, 0], [111, 72], [125, 87], [141, 99]].forEach(([deck, top], i) => Object.assign(STAGES[i], {deck, top}));
 
 const MOBS = {
   cog: {trick: {dodge: 0.18}, does: 'leap', hp: 1, speed: 96, hw: 12, h: 22, reach: 78, warn: 0.4, rest: 0.42, wall: 1, coins: 0.06, jumps: true},
@@ -34,7 +34,7 @@ const NIGHT = {first: 6, more: 4, grow: 0.2, most: 70, freed: 0.58, army: {from:
 const BEST = 3, LUCK = [[0.25, 0.05, 0], [0.3, 0.1, 0.01], [0.35, 0.15, 0.03]];
 const DROP = {cog: 0.004, rat: 0.008, bat: 0.008, saw: 0.03, anvil: 0.03, tough: 0.03, night: 0.3};
 Object.assign(TUNE, {riftHp: [2, 2]});
-EYE.mast = true; // the Eye on poles, so the archers on the wall don't hide it
+EYE.mast = 6.05; // the Eye on poles, this many metres up, so the archers on the highest wall (99, so 4.95 m) don't hide it
 TUNE.boss = { // wind-ups long enough to read the body (Arnaud, 2026-12-24)
   waveSpeed: 235, waveReach: 430, rockGravity: 500, fireLife: 2.6, flinch: 0.3, losesYou: 6,
   // per part: gap = the pause between two attacks, stuck = how long its fingers are within a crane's reach, reach = how far to each side of a crane, jam = how long the crane holds them: without the first 0.62 s (HAND.bare) the heart is open for 2.5, 2.2 and 2 s (Arnaud, 2026-12-28)
@@ -59,6 +59,7 @@ const LEVEL = {number: 9, hall: true, id: 'aurora', name: 'Aurora Works', boss: 
   ways: {1740: 1486, 2520: 2350, 3800: 3612, 4740: 4470}, // last wall -> where the travel portal stands behind it
   siege: {560: 320, 1740: 1552, 2520: 2285, 3800: 3530, 4740: 4545}, // last wall -> where the catapult stands behind it
   merchant: 1425, camp: {deck: 41, back: 24},
+  tops: {gap: 8, back: 0}, // the walls are only 32 wide up there: the archers stand close together, each a little further back (PERCH in view/level.js)
   magnets: [...MACHINES.map(x => ({x})), ...PALMS.map(x => ({x, bare: true, boss: true}))], charger: 'saw',
   dry: true, // nobody fishes here
   // No tree to cut stands in front of a machine, and none in the land of the boss (Arnaud, 2026-12-25, for level 1).
