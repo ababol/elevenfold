@@ -1,0 +1,41 @@
+# Packs the game, makes ElevenFold-windows.exe from it, and installs, starts and removes it on a Windows machine of GitHub's. Publishes nothing: the file is an artifact of the run for one day.
+name: Make the Windows installer
+on: {push: {branches: [claude/project-thread-oqd589], paths: ['.github/workflows/windows-installer.yml', 'tools/windows/**']}}
+permissions: {contents: write} # keep.js hands over the report
+env: {VERSION: 1.0.0, BUILD: '17'}
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs: {files: "${{ steps.pack.outputs.files }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          V=45.8.2; U=https://github.com/electron/electron/releases/download/v$V; F=electron-v$V-win32-x64.zip
+          cd /tmp; curl -fsSLO $U/$F; curl -fsSL $U/SHASUMS256.txt | grep "\*$F\$" | sha256sum -c -; mkdir -p el && unzip -q $F -d el
+          mkdir -p kit && cd kit && npm init -y >/dev/null && npm i --no-audit --no-fund resedit@3.1.1 pe-library@2.0.3 png-to-ico@3.0.2 esbuild@0.28.2 @fontsource/nunito-sans@6 @fontsource/cinzel@6
+          sudo apt-get update -qq; sudo apt-get install -y -qq nsis >/dev/null
+      - id: pack
+        run: |
+          node tools/build.js all --copy --site --two --scores https://scores.elevenfoldgame.com/api/online --out /tmp/site | tail -1
+          MODS=/tmp/kit/node_modules node tools/windows/pack.js /tmp/site packed win /tmp/el
+          cd packed/ElevenFold; echo "files=$(find . -type f | wc -l)" >> $GITHUB_OUTPUT; find . -type f | LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum | sed 's/^/::notice title=packed::/'
+      - run: MODS=/tmp/kit/node_modules bash tools/windows/installer/make.sh packed/ElevenFold ElevenFold-windows.exe $VERSION $BUILD; echo "::notice title=installer::$(stat -c %s ElevenFold-windows.exe) bytes $(sha256sum ElevenFold-windows.exe | cut -d' ' -f1)"
+      - uses: actions/upload-artifact@v4
+        with: {name: installer, path: ElevenFold-windows.exe, compression-level: 0, retention-days: 1}
+  check:
+    needs: make
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: {TOKEN: "${{ github.token }}", FILES: "${{ needs.make.outputs.files }}"}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: tools/windows}
+      - uses: actions/download-artifact@v4
+        with: {name: installer}
+      - run: npm i --no-audit --no-fund --no-save --prefix tools/windows playwright-core@1
+      - timeout-minutes: 30
+        run: node tools/windows/installer/check.js ElevenFold-windows.exe out
+      - if: always()
+        run: node tools/windows/keep.js out check

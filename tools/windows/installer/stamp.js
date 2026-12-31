@@ -1,0 +1,8 @@
+// The Windows program's title line and file details say what the stores say.   MODS=node_modules node stamp.js ELEVENFOLD_FOLDER 1.0.0 17
+const fs = require('fs'), path = require('path'), [,, dir, version, build] = process.argv, app = path.join(dir, 'resources/app'), words = `data-version="Version ${version.replace(/\.0$/, '')}, build ${build}"`; let n = 0;
+for (const d of fs.readdirSync(app)) { const f = path.join(app, d, 'index.html'); if (!fs.existsSync(f)) continue; const t = fs.readFileSync(f, 'utf8'); if ((t.match(/data-version="[^"]*"/g) || []).length !== 1) throw Error(f); fs.writeFileSync(f, t.replace(/data-version="[^"]*"/, words)); n++; }
+if (n < 11) throw Error(`version line in ${n} pages`); console.log(words, n, 'pages');
+(async () => { const R = await require(path.join(process.env.MODS, 'resedit/cjs.cjs')).load(), f = path.join(dir, 'ElevenFold.exe'), exe = R.NtExecutable.from(fs.readFileSync(f), {ignoreCert: true}), r = R.NtExecutableResource.from(exe), v = version.split('.').map(Number), info = R.Resource.VersionInfo.fromEntries(r.entries)[0];
+  info.setFileVersion(...v, +build, 1033); info.setProductVersion(...v, +build, 1033); info.setStringValues({lang: 1033, codepage: 1200}, {LegalCopyright: '© 2026 Arnaud Babol'}); info.outputToResourceEntries(r.entries); r.outputResource(exe); fs.writeFileSync(f, Buffer.from(exe.generate()));
+  fs.writeFileSync(path.join(__dirname, 'icon.ico'), Buffer.from(await (m => (m.default || m)(path.join(app, 'icon.png')))(require(path.join(process.env.MODS, 'png-to-ico')))));
+})().catch(e => { console.error(e); process.exit(1); });
