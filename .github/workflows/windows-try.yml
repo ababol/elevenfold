@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p out; E=packed/ElevenFold/ElevenFold.exe
           case $PART in
-            two) SLOW=5 PICS=1 FLOORS=2 PW=$PWD/tools/windows/node_modules/playwright-core DATA="$RUNNER_TEMP" node tools/windows/two.mjs out $E 2>&1 | tee out/two.txt ;;
+            two) SLOW=3 FLOORS=2 PW=$PWD/tools/windows/node_modules/playwright-core DATA="$RUNNER_TEMP" node tools/windows/two.mjs out $E 2>&1 | tee out/two.txt ;;
             plain) node tools/windows/try.js $E out ;;
             *) ONLY=webgpu GPU_FLAGS="--use-webgpu-adapter=$PART" timeout 900 node tools/windows/try.js $E out ;;
           esac
