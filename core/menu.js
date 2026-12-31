@@ -32,7 +32,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
   const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open')], devSpots = [...root.querySelectorAll('[data-view=dev] button')];
   const bandstand = createBandstand($('.bandstand')); // who of the band is free, beside the entries of the pause menu
-  let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false;
+  let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false, been = false; // been: the game was played on this page
   try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
 
@@ -162,13 +162,14 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   const api = {
     get mode() { return mode; }, begin, show, choose, fire,
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
-    open(next) {
+    /** back: the player comes out of the game, from another page. Whoever comes back needs no "Press any key" (Arnaud, 2026-12-31: "when back to main screen please dont make me press a touch again so the sound press directly"): the entries are there at once, and the song with them. Where the browser still wants a key or a touch for sound, the first one starts it (controls.js) */
+    open(next, back = false) {
       mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; refresh(); if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
-      const n = musicians(next === 'title'); if (n !== file.n) { file = load(n); sing(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
+      const n = musicians(next === 'title'); if (n !== file.n) { file = load(n); sing(); } if (!audio && (been || back)) { if (next === 'title') return begin(); setUp(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
-    close() { mode = null; root.hidden = true; bandstand.show(false); wanted = false; mix(); document.activeElement?.blur(); }, refresh,
+    close() { been = true; mode = null; root.hidden = true; bandstand.show(false); wanted = false; mix(); document.activeElement?.blur(); }, refresh,
   };
   return api;
 }
