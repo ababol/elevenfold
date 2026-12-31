@@ -169,13 +169,14 @@ Arnaud, 27 December 2026: "they should play at the beginning of each level, like
 
 ## The saved game
 
-`core/save.js`. The game saves itself: every 5 s, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two is saved on the computer of the one who invited, as if they had played it alone; to go on together they continue it and let the friend step in again. Scenes of the developer menu are not saved, and neither ever replaces a save.
+`core/save.js`. The game saves itself: every 5 s, at every lost heart, on arriving on a floor, and whenever play stops. There is one save per level page, always the newest moment, and dying ends it. The title screen then offers "Continue, floor 2, day 7" and "New game". A game for two is saved on the computer of the one who invited, as if they had played it alone; to go on together they continue it and let the friend step in again. Scenes of the developer menu are not saved, and neither ever replaces a save.
 
 - It is the whole world of the rules as `world.pack` (`core/coop/state.js`) writes it, so a level needs no code for it as long as it keeps rules 5 and 6 of "Two players" below. What only the picture knows is not saved.
 - Where: the browser (`localStorage`), and on claude.ai also the page's own database, at `data/users/<player>/save`, because Safari forgets what a page in a frame keeps. The newer one counts.
 - A save from an older version is opened by name: what has come since stays as `reset()` left it, and two seconds are played unseen. If that breaks, the level begins again, with the army that came along.
 - The trail (`save.trail`: deaths, days, seconds, and the level it began in) goes along from level to level and survives dying. `save.finish()` ends the journey and gives the trail to the leaderboard: fewest deaths, then fewest days, then the fastest time. Days and time count lost lives too.
-- The name of the game that was won goes into the next level's address. Once that level is lost, the address gives no army any more.
+- The name of the game that was won goes into the next level's address. Once that level is lost, the address gives no army any more. The same words are written down before the next page opens (`wayTo()`): a program that is closed while the next floor loads opens that floor without them, and the army and the gear would be gone.
+- Help from the developer menu makes the whole journey a test (`save.spoil()`), also after a pause and on later floors.
 
 ## Online: the personal link and one leaderboard
 
@@ -183,12 +184,35 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 
 - No accounts: the browser makes up a key, and the personal link (`#resume-KEY`) holds it. The database keeps only its hash. The link leads to the newest saved game, never to an older one, and a lost game stays lost on every device.
 - The browser saves every 5 s as always, the service once a minute and whenever play stops. When the service is down, the browser goes on alone.
-- The leaderboard takes the numbers the service has seen grow while the game was saved, in all 12 levels of the tower, not those the page sends. Journeys that were under way when the order changed count too (`OLD` in `_game.js`). So it fills only once all levels are on one address (`--site`). Each name also carries the kind of device it was put there from: desktop, mobile or tablet (`playedOn` in `levels/12/board.js`).
+- Who is not on the leaderboard: a journey that didn't begin on the ground floor, and what was played with the developer menu. Each name also carries the kind of device it was put there from: desktop, mobile or tablet (`playedOn` in `core/board.js`), and whether a friend helped.
 - Each name also carries the version of the game it ended in: the number in `version.json`, and the commit of the build. **Raise the number when a change makes scores hard to compare** (monsters, bosses, coins, days, Sella's strength); looks and sounds need no new number. As soon as names from more than one version stand on the board, players can pick one there. The bottom of the title screen shows the number too, with the commit, or with the build number of a program for Mac or Windows (`BUILD=12 node tools/build.js ...`). On the board the commit is only kept, not shown: with it, scores can still be told apart when somebody forgot the number.
-- A made up score has to be played out in real time: the service must have seen nearly every level being played for 4 minutes (`WATCHED`, two may be missing), and it takes 5 names a day from one connection. The rules run in the player's browser, so this makes cheating slow, not impossible. To take a name off the board, set `hidden` to true in its row of `journeys`.
 - Nobody can fill the database: a saved game has at most 120,000 letters, a connection may begin 60 a day, and above 800 MB nobody new is taken in. Everybody who already has a saved game goes on saving.
 - Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
+- The question "Join the leaderboard?" comes before the first game on the ground floor (`join()` in `core/menu.js`), because Apple's rule 5.1.1 and the law in Europe want a yes first. Without it nothing about a journey is sent. "Leaderboard" on the title screen shows the first ten, and there players leave again and delete what they have there.
 - Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
+
+### The leaderboard in the Mac and iPhone apps, and against cheating
+
+Arnaud, 31 December 2026: "Yes I want it but it's nickname", "I want to make sure there is no way to trick the leaderboard". Builds with `--scores https://ADDRESS/api/online` have the leaderboard and nothing else online: saved games stay on the device. The service lets `game://elevenfold` in for that alone (`FOR_APPS` in `online.js`). Offline the game plays on.
+
+The rules run in the player's own program, so its numbers can't simply be believed. While a player who said yes plays, the game tells the service every 30 s, and at every death, how far the journey is (`watch` in `core/cloud.js`, `seen` in `_game.js`). The service adds a clock and a memory:
+
+- The journey must be known from its first five minutes on, on the ground floor (`LATE`).
+- Its time can't grow faster than real time, and every floor needs four minutes of it (`FLOOR`), one floor after the other.
+- Its time never runs backwards: putting an older save back, to undo a death, counts as that death.
+- Unseen play is fine while the game stays open. If it was closed in between, more than five minutes of it in a whole journey (`LOOSE`) and the journey no longer counts. The pause menu says so, and warns while the service can't be reached.
+- A score that can't be sent at the end is kept and sent at the next start.
+
+A program that plays along with all of this for hours can still make up a believable score. For that, and for rude nicknames the filter (`_names.js`) lets through:
+
+| What | In the Neon console |
+|---|---|
+| take one score off the board | `update journeys set hidden = true where name = '...';` |
+| keep a player out for good, with all their scores | `update players set blocked = true where id = (select player from journeys where name = '...');` |
+| change a nickname | `update journeys set name = 'Player' where name = '...';` |
+
+A nickname three players have reported reads "Player" by itself; the score keeps its place. Journeys nobody finished are deleted after 180 days.
+
 ## Phones and tablets: 60 pictures a second, never under 30
 
 A drawing order costs a phone more than the points it covers, so everything here saves orders. In the last part of level 1's boss fight there were about 725 a picture; now there are about 270. All of it runs only where `PHONE` is true; a computer draws as before.

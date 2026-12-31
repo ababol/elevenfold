@@ -29,8 +29,9 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     <div class="view" data-view="card"><section class="sheet" aria-live="polite"></section></div>
     <p class="version">${document.documentElement.dataset.version || ''}</p>
     <button class="dev-open" data-do="dev">Developer</button>
+    ${saved?.board ? '<button class="board-open" data-do="board">Leaderboard</button>' : ''}
     <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
-  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open')], devSpots = [...root.querySelectorAll('[data-view=dev] button')];
+  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open'), $('.board-open')].filter(Boolean), devSpots = [...root.querySelectorAll('[data-view=dev] button')];
   const bandstand = createBandstand($('.bandstand')); // who of the band is free, beside the entries of the pause menu
   let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false, been = false; // been: the game was played on this page
   try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
@@ -87,24 +88,41 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   function choose(i, quiet) {
     if (busy) return;
-    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : /anew|link/.test(d) ? !items[q].hidden : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
+    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'board' ? mode === 'title' : d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : /anew|link/.test(d) ? !items[q].hidden : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
     items.forEach((b, n) => { b.classList.toggle('on', n === i); b.classList.remove('shot'); }); items[i].focus({preventScroll: true});
   }
   function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); if (two?.first()) two.open(); }
   // Choosing an entry shoots its arrow, then acts.
   function fire(i) {
-    if (busy) return;
+    if (busy) return; if (items[i].dataset.do === 'board') { choose(i, true); on('commands', i); blip(900, 220, 0.12); return setTimeout(() => mode && board(), 120); }
+    if (items[i].dataset.do === 'play' && mode === 'title' && !saved?.info && asks()) { choose(i, true); on('commands', i); blip(900, 220, 0.12); return setTimeout(() => mode && join(() => depart('')), 120); }
     choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) return depart(saved?.info ? 'continue' : ''); on(/commands|dev|two|anew|link/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
     setTimeout(() => {
       busy = false; if (!mode) return;
-      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') two.open(); else if (items[i].dataset.do === 'anew') giveUp(); else if (items[i].dataset.do === 'link') personal(); else onResume();
+      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') { if (mode === 'title' && !saved?.info && asks()) join(() => two.open()); else two.open(); } else if (items[i].dataset.do === 'anew') giveUp(); else if (items[i].dataset.do === 'link') personal(); else onResume();
     }, 210);
   }
   /** the title screen flies into the garden. how: '' a new game, 'continue' the saved one, 'anew' a new one instead of it */
   function depart(how) { busy = true; root.dataset.leaving = ''; wanted = false; mix(); on('play', chosen); setTimeout(() => { busy = false; if (mode) onPlay(how); }, leave * 1000); }
   function giveUp() {
     const box = api.card(`<h2>Start a new game?</h2><p>Your saved game on ${LEVEL.number === 1 ? 'the ' : ''}${floorName()}, day ${saved.info?.day}, will be erased, and you begin on day 1 without your army and your gear.</p><div class="row"><button class="go">Keep my game</button><button>Start a new game</button></div>`, () => show('main')), [stay, go] = box.querySelectorAll('button');
-    stay.onclick = () => { back(); }; go.onclick = () => { if (!busy) { blip(900, 220, 0.12); depart('anew'); } };
+    stay.onclick = () => { back(); }; go.onclick = () => { if (!busy) { blip(900, 220, 0.12); if (asks()) join(() => depart('anew')); else depart('anew'); } };
+  }
+  /* ---------- the leaderboard. It hears how far a journey is from its first minutes on (cloud.js), so the question comes before the first journey, once ---------- */
+  const asks = () => LEVEL.number === 1 && saved?.board && saved.board.on === null, SENDS = 'While you play, the game then sends how far you are: floor, day, time and deaths, with a random number instead of a name. That keeps the leaderboard fair.';
+  function sheet(title, text, choices, esc) { const box = api.card(`<h2>${title}</h2>${text.map(t => `<p>${t}</p>`).join('')}<div class="row">${choices.map(([word], i) => `<button${i ? '' : ' class="go"'}>${word}</button>`).join('')}</div>`, esc); box.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { if (!busy) { blip(900, 220, 0.12); choices[i][1](b); } }; }); return box; }
+  function join(then) { const say = yes => () => { saved.board.set(yes); refresh(); then(); }; sheet('Join the leaderboard?', ['If you reach the top of the castle, you can put a nickname on a leaderboard that every player sees.', SENDS + ' You can change this on the title screen.'], [['Join', say(true)], ['Play without it', say(false)]], () => show('main')); }
+  const clockOf = s => `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`, many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  let runs = null; // the leaderboard itself, the same as in paradise (board.js), asked for when somebody opens it
+  function board(said = '') {
+    const on = saved.board.on, box = sheet('Leaderboard', [said || 'Fewest deaths first, then the fewest days, then the fastest time.'], [['Back', back], on ? ['You are taking part', part] : ['Join the leaderboard', part]], back), list = document.createElement('ol'); list.className = 'runs'; list.textContent = runs?.rows.length ? '' : 'Loading'; box.querySelector('p').after(list);
+    const fill = () => { if (!list.isConnected) return; list.replaceChildren(...runs.rows.filter(r => !r.test).slice(0, 10).map((r, i) => { const li = document.createElement('li'), put = (c, t) => { const e = document.createElement(c === 'rude' ? 'button' : 'span'); e.className = c; e.textContent = t; li.append(e); return e; }; put('n', i + 1); put('who', r.name); put('how', [many(r.deaths ?? 0, 'death'), many(r.day, 'day'), clockOf(r.time), r.two && 'with a friend'].filter(Boolean).join(', ')); if (runs.report && r.name !== 'Player') { const b = put('rude', 'Report'); b.setAttribute('aria-label', `Report the nickname ${r.name}`); b.onclick = () => { runs.report(r.id); board('Thank you. You won\'t see this nickname again.'); }; } return li; })); if (!runs.rows.length) list.textContent = runs.missed ? 'The leaderboard can\'t be reached. Please try again with internet.' : 'Nobody has reached the top of the castle yet.'; spots2 = [...box.querySelectorAll('.row button'), ...list.querySelectorAll('button')]; };
+    (async () => { runs ||= (await import('./board.js')).createBoard(); if (runs.rows.length) fill(); if (!said) await runs.load(); fill(); })().catch(e => console.warn('No leaderboard', e));
+  }
+  /** joining, and leaving again */
+  function part() {
+    const set = yes => () => { saved.board.set(yes); refresh(); board(); }, to = () => board(); if (!saved.board.on) return sheet('Join the leaderboard?', ['If you reach the top of the castle, you can put a nickname on a leaderboard that every player sees. Only a journey that begins on the ground floor after you join counts.', SENDS], [['Join', set(true)], ['Back', to]], to);
+    sheet('You are taking part', [SENDS.replace('the game then sends', 'the game sends'), 'If you turn it off, your journey no longer counts.'], [['Keep it on', to], ['Turn it off', set(false)], ['Turn it off and delete my scores', async b => { b.disabled = true; b.textContent = 'Deleting'; try { await saved.board.forget(); refresh(); sheet('Deleted', ['Your scores and your journeys are gone from the leaderboard.'], [['Back', to]], to); } catch { refresh(); sheet('Not deleted yet', ['The leaderboard is off, but it can\'t be reached to delete your scores. Please try again with internet.'], [['Try again', () => { saved.board.set(true); part(); }], ['Back', to]], to); } }]], to);
   }
   function personal() { // the link holds the key to the saved game (cloud.js)
     const send = matchMedia('(pointer: coarse)').matches && navigator.share, url = saved.link, mail = saved.mail, box = api.card(`<h2>Your personal link</h2><p>Open it on your phone, tablet or computer to continue this game there. Keep it to yourself: whoever has it can play your game.</p><input class="link" readonly aria-label="Your personal link"><div class="row"><button class="go">${send ? 'Send it to myself' : 'Copy link'}</button><button>Back</button></div>${mail ? '<div class="row mail"><input type="email" class="link" placeholder="Your email" aria-label="Your email" autocomplete="email" maxlength="200"><button>Email it to me</button></div><p class="told" role="status"></p>' : ''}`, back), [go, away, post] = box.querySelectorAll('button'), [field, to] = box.querySelectorAll('input'); field.value = url; away.onclick = back;

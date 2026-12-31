@@ -15,12 +15,18 @@ async function mail({to, link}) {
 }
 // The link in an email leads to an address of this project only, whatever the request says. Vercel sets these names.
 const HOSTS = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean), siteOf = host => !HOSTS.length || HOSTS.includes(host) ? host : HOSTS[0];
-const answer = (status, body) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
+// The Mac and iPhone apps have the game inside them and ask from there (Arnaud, 2026-12-31: one leaderboard for everybody). They only get the leaderboard: saved games and emails stay with this site's own pages.
+const APPS = ['game://elevenfold'], FOR_APPS = ['seen', 'score', 'board', 'report', 'forget'];
+const answer = (status, body, app = null) => new Response(body && JSON.stringify(body), {status, headers: {'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin', ...app ? {'access-control-allow-origin': app, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400'} : {}}});
+const appOf = request => { const from = request.headers.get('origin'); return APPS.includes(from) ? from : null; }, hostOf = from => { try { return new URL(from).host; } catch { return null; } }; // "null" is an origin too
+
+export async function OPTIONS(request) { const app = appOf(request); return app ? answer(204, null, app) : answer(403, {error: 'only from the game itself'}); }
 
 export async function POST(request) {
-  if (!game) return answer(503, {error: 'no database'});
-  const from = request.headers.get('origin'), host = request.headers.get('x-forwarded-host') || request.headers.get('host'); if (from && new URL(from).host !== host) return answer(403, {error: 'only from the game itself'});
-  if (+request.headers.get('content-length') > 400000) return answer(413, {error: 'too much'}); let ask; try { ask = JSON.parse(await request.text()); } catch { return answer(400, {error: 'not JSON'}); }
+  const app = appOf(request), say = (status, body) => answer(status, body, app); if (!game) return say(503, {error: 'no database'});
+  const from = request.headers.get('origin'), host = request.headers.get('x-forwarded-host') || request.headers.get('host'); if (from && !app && hostOf(from) !== host) return say(403, {error: 'only from the game itself'});
+  if (+request.headers.get('content-length') > 400000) return say(413, {error: 'too much'}); let ask; try { ask = JSON.parse(await request.text()); } catch { return say(400, {error: 'not JSON'}); }
+  if (app && !FOR_APPS.includes(ask?.do)) return say(403, {error: 'not for apps'});
   const day = new Date().toISOString().slice(0, 10), who = createHash('sha256').update(`${day} ${netOf(request.headers.get('x-real-ip'))} ${url}`).digest('hex').slice(0, 24); // which connection asks, as a name that changes every day and can't be turned back into an address
-  try { const {status = 200, ...body} = await game(ask, who, `https://${siteOf(host)}`); return answer(status, body); } catch (e) { console.error(e); return answer(500, {error: 'try again'}); }
+  try { const {status = 200, ...body} = await game(ask, who, `https://${siteOf(host)}`); return say(status, body); } catch (e) { console.error(e); return say(500, {error: 'try again'}); }
 }
