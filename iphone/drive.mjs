@@ -21,13 +21,13 @@ export async function open(app, {init = '', fresh = true, loud = false} = {}) {
   for (const s of [kid.stdout, kid.stderr]) { let part = ''; s.on('data', d => { const l = (part + d).split('\n'); part = l.pop(); l.forEach(line); }); }
   let turn = Promise.resolve(); const ask = o => turn = turn.catch(() => {}).then(() => one(o)); // one after the other: a real phone's files are slow
   async function one(o) {
-    if (gone) throw Error('the app is closed'); const me = ++n, q = `ask-${me}.json`, a = `answer-${me}.json`, end = Date.now() + 120000; let t;
+    if (gone) throw Error('the app is closed'); const me = ++n, q = `ask-${me}.json`, a = `answer-${me}.json`, end = Date.now() + 120000; let t, send, again = 0;
     if (door) { fs.writeFileSync(path.join(door, q + '.new'), JSON.stringify(o)); fs.renameSync(path.join(door, q + '.new'), path.join(door, q)); }
-    else { t = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-')); fs.writeFileSync(path.join(t, q), JSON.stringify(o)); await run('xcrun', ['devicectl', 'device', 'copy', 'to', '--device', PHONE, '--domain-type', 'appDataContainer', '--domain-identifier', ID, '--source', path.join(t, q), '--destination', 'Documents/door/' + q], big); }
+    else { t = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-')); fs.writeFileSync(path.join(t, q), JSON.stringify(o)); send = () => run('xcrun', ['devicectl', 'device', 'copy', 'to', '--device', PHONE, '--domain-type', 'appDataContainer', '--domain-identifier', ID, '--source', path.join(t, q), '--destination', 'Documents/door/' + q], big).then(() => 0, () => Date.now() + 8000); again = await send(); } // an error can also mean that the app was quicker and has taken the question away already: ask again only if no answer comes
     for (; Date.now() < end;) {
       let text; if (door) { const f = path.join(door, a); if (fs.existsSync(f)) { text = fs.readFileSync(f, 'utf8'); fs.rmSync(f); } }
       else if (await run('xcrun', ['devicectl', 'device', 'copy', 'from', '--device', PHONE, '--domain-type', 'appDataContainer', '--domain-identifier', ID, '--source', 'Documents/door/' + a, '--destination', path.join(t, a)], big).then(() => 1, () => 0)) text = fs.readFileSync(path.join(t, a), 'utf8');
-      if (text) { if (t) fs.rmSync(t, {recursive: true}); const v = JSON.parse(text); if ('error' in v) throw Error(v.error); return JSON.parse(v.value); } if (gone) throw Error('the app is closed'); await sleep(door ? 0.05 : 0.3);
+      if (text) { if (t) fs.rmSync(t, {recursive: true}); const v = JSON.parse(text); if ('error' in v) throw Error(v.error); return JSON.parse(v.value); } if (gone) throw Error('the app is closed'); if (again && Date.now() > again) again = await send(); await sleep(door ? 0.05 : 0.3);
     } throw Error('no answer in 120 s');
   }
   const code = (f, a) => typeof f === 'function' ? `(${f})(${JSON.stringify(a ?? null)})` : f, evaluate = (f, a) => ask({js: code(f, a)}), info = await ready;
