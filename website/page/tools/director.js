@@ -82,7 +82,7 @@ globalThis.nightAgain = (old, seed) => {
   const snap = () => { const w = JSON.parse(JSON.stringify(TAPE.pack())); at.push([step9, w]); TAPE.unpack(w); held.clear(); for (const h of was) held.add(h); }; snap();
   const play = (function* () {
     yield* stroll(front(1) - 60, 34); yield* until(() => clock.part === 'night', 40); mark9('night'); yield* fights(() => clock.part === 'day', () => front(1) - 40); mark9('dawn');
-    yield* wait(1.2); yield* buy(/^The Eye/); yield* until(() => !rifts[0].open, 9); mark9('closed'); yield* wait(2.1);
+    yield* wait(1.2); yield* buy(/^The Eye/); yield* until(() => !rifts[0].open, 9); mark9('closed'); yield* wait(2.87);
     const run = {hold: ['KeyD']}; while (p.x < 3950) yield run; mark9('road'); yield {hold: ['KeyD'], act: '*wake'}; while (p.x < 4527) yield run; mark9('there');
     yield* until(() => awake(), 14); mark9('wakes'); yield* until(() => boss.woke >= 2.1, 6); mark9('up'); yield* wait(4);
   })();
@@ -114,7 +114,7 @@ chapter('day', {most: 200, seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], good: () => p
     yield* until(() => clock.t > 63.5, 30); mark9('sunset');
     yield* stroll(front(1) - 60, 34); yield* until(() => clock.part === 'night', 40); mark9('night');
     yield* guard(() => clock.part === 'day', () => front(1) - 40); mark9('dawn');
-    yield* wait(1.2); yield* buy(/^The Eye/); yield* until(() => !rifts[0].open, 9); mark9('closed'); yield* wait(2.1);
+    yield* wait(1.2); yield* buy(/^The Eye/); yield* until(() => !rifts[0].open, 9); mark9('closed'); yield* wait(2.87);
     // along the road, past the fallen stones and through the wheat, to where he sleeps
     const run = {hold: ['KeyD']}; while (p.x < 3950) yield run; mark9('road'); yield {hold: ['KeyD'], act: '*wake'}; while (p.x < 4527) yield run; mark9('there');
     yield* until(() => awake(), 14); mark9('wakes'); yield* until(() => boss.woke >= 2.1, 6); mark9('up'); yield* wait(4);
