@@ -32,7 +32,7 @@ LEVEL.traitor = true; LEVEL.tells = telling; LEVEL.gives = 'Forgive Nerys'; LEVE
     if (mate.ask) { mate.ask.t += dt; return; }
     if ((mate.gift.t += dt) >= NERYS.flies) { mate.gift = null; freeMate(); goesUp(); }
   };
-  // Left and right choose, E takes it; so do the buttons of the panel (view/nerys.js). With two players, the one who stands in the way out answers; on one keyboard both can.
+  // Left and right choose, E takes it; so do the buttons of the panel (view/nerys.js). With two players, the one who stands in the way out answers; at one computer both can.
   function chooses(code) {
     const a = mate.ask; if (team && !two.duo.leash && p.who !== a.who) return;
     if (/^(KeyA|ArrowLeft)$/.test(code) && a.pick !== 0) { a.pick = 0; sfx.pick(); } else if (/^(KeyD|ArrowRight)$/.test(code) && a.pick !== 1) { a.pick = 1; sfx.pick(); }

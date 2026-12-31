@@ -44,7 +44,7 @@ export function createNerys({halo, flame, scene, still}) {
   buttons.forEach((b, i) => b.addEventListener('click', e => { e.preventDefault(); b.blur(); tap(i ? 'KeyD' : 'KeyA'); tap('KeyE'); })); // the same keys as everybody: with a friend, they travel to both computers
   let shown = '';
   function ask() {
-    const a = state === 'play' && !window.menu?.mode && mate?.ask, mine = a && (!two.on || two.duo.leash || a.who === two.local), touch = document.documentElement.dataset.controls === 'touch', key = c => window.keyName(c), now = !a ? '' : [a.pick, mine, touch, key('KeyA'), key('KeyD'), key('KeyE')].join(); if (now === shown) return; shown = now; panel.hidden = !a; panel.parentNode.classList.toggle('asks', !!a); if (!a) return;
+    const a = state === 'play' && !window.menu?.mode && mate?.ask, mine = a && (!two.on || two.duo.leash || a.who === two.local), touch = document.documentElement.dataset.controls === 'touch', key = c => window.keyName(c, a?.who), now = !a ? '' : [a.pick, mine, touch, key('KeyA'), key('KeyD'), key('KeyE')].join(); if (now === shown) return; shown = now; panel.hidden = !a; panel.parentNode.classList.toggle('asks', !!a); if (!a) return;
     buttons.forEach((b, i) => { b.classList.toggle('on', a.pick === i); b.disabled = !mine; });
     hint.replaceChildren(); if (!mine) hint.textContent = 'Your friend decides'; else if (!touch) { const word = (...l) => l.forEach(w => { if (w.key) { const k = document.createElement('kbd'); k.textContent = w.key; hint.append(k); } else hint.append(w); }); word({key: key('KeyA')}, {key: key('KeyD')}, a.pick < 0 ? 'to choose' : 'to choose, ', ...(a.pick < 0 ? [] : [{key: key('KeyE')}, 'to confirm'])); }
   }

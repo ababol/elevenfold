@@ -140,18 +140,19 @@ const coop = createCoop({menu,
 const goal = createGoal(byId('menu')); byId('go').addEventListener('click', play);
 const USED = /^(Key[WASDEC]|Space|Arrow(Left|Right|Up|Down))$/;
 try { navigator.keyboard?.getLayoutMap?.().then(m => m.forEach((key, code) => { if (/^Key/.test(code)) letters[code] = key.toUpperCase(); }), () => {}); } catch {}
+const seatOf = e => e.seat ?? (e.isTrusted ? undefined : 0); // two at one computer: whose controller it was (controls.js). A real key belongs to whoever has the keyboard
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || menu.mode) return;
   if (/^Key/.test(e.code) && /^\p{L}$/u.test(e.key)) letters[e.code] = e.key.toUpperCase();
   if (intro.on) { e.preventDefault(); if (!e.repeat) intro.skip(); return; } // any key skips the opening shot
   if (e.code === 'Escape') { if (state === 'play') { pause(); openPause(); } else if (/dead|won/.test(state)) { if (coop.on) return coop.leave(); byId('panel').hidden = true; state = 'ready'; reset(); menu.open('title'); } return; }
   if (/dead|won/.test(state)) { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && document.activeElement !== byId('go')) { if (byId('next').hidden) { e.preventDefault(); play(); } else if (document.activeElement !== byId('next') || e.code === 'Space') { e.preventDefault(); byId('next').click(); } } return; }
-  if (coop.shared && e.code !== 'KeyC' ? coop.press(e.code) : false) return e.preventDefault();
+  if (coop.shared && e.code !== 'KeyC' ? coop.press(e.code, seatOf(e)) : false) return e.preventDefault();
   if (state !== 'play' && !(coop.on && state === 'ending') || !USED.test(e.code)) return;
   e.preventDefault(); if (e.repeat) return; if (e.code === 'KeyC') { views.behind = !views.behind; return; }
-  if (coop.on) coop.press(e.code); else { press(e.code); held.add(e.code); }
+  if (coop.on) coop.press(e.code, seatOf(e)); else { press(e.code); held.add(e.code); }
 });
-addEventListener('keyup', e => coop.on ? coop.release(e.code) : held.delete(e.code));
+addEventListener('keyup', e => coop.on ? coop.release(e.code, seatOf(e)) : held.delete(e.code));
 const leave = () => { if (coop.mode === 'online') return coop.letGo(); intro.stop(); if (state === 'play') { pause(); openPause(); } held.clear(); };
 addEventListener('blur', leave); addEventListener('pagehide', () => save.keep(true)); document.addEventListener('visibilitychange', () => document.hidden && leave());
 
