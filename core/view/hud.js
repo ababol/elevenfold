@@ -2,7 +2,7 @@
 import {X, Y} from './kit.js';
 import {views} from './view.js';
 import * as OWN from './level.js';
-const useKey = (who = p.who) => keyName(who && two.duo.leash && two.on ? 'KeyO' : 'KeyE'); // the second one on the same keyboard has O
+const useKey = (who = p.who) => keyName('KeyE', who); // two at one computer: one may have a controller and the other the keyboard
 const canvas = document.getElementById('hud'), g = canvas.getContext('2d'); let HIGH = 360, W = 640, k = 2;
 const UI = {ivory: '#f6efdb', dark: '#13202c'}, FONT = '"Nunito Sans", system-ui, sans-serif';
 export function sizeHud() { const b = canvas.parentElement, w = b.clientWidth || innerWidth, h = b.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2); canvas.width = w * r; canvas.height = h * r; k = Math.min(canvas.height / 360, canvas.width / 380); HIGH = canvas.height / k; W = canvas.width / k; /* never less than 380 wide: a phone held upright */ }
@@ -62,7 +62,7 @@ function holdKey(x, y, word, on = hold ? clamp(hold.t / TUNE.hold, 0, 1) : 0, af
 }
 // The way out (Arnaud, 2026-12-27: "we should hold E to leave"): the sign stands over it as soon as you come near, and its ring fills while you hold E in it.
 function wayOut() {
-  if (state !== 'play' || !gate?.open) return false; const here = atExit(), far = Math.abs(p.x - gate.x), second = useKey() !== useKey(0); if (!here && (far > 190 || second)) return false;
+  if (state !== 'play' || !gate?.open) return false; const here = atExit(), far = Math.abs(p.x - gate.x), second = oneScreen() && p.who > 0; if (!here && (far > 190 || second)) return false;
   const q = at(gate.x, gate.y - (second ? 86 : 60), 0); if (!q) return false; g.globalAlpha = here ? 1 : clamp((190 - far) / 60, 0, 0.8);
   if (shut()) { // it stays shut until the musician is free (Arnaud, 2026-12-28): the same sign as wherever something is missing, and holding E shows the musician
     const x = clamp(q[0], 60, W - 60), y = clamp(q[1], 90, HIGH - 40);

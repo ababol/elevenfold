@@ -25,7 +25,10 @@ export function createLevel(o) {
   // Keep the light around the moon local so the castle reads against blue sky.
   const sky = o.sky3.mesh.material;
   sky.uniforms.townLight = townLight;
-  sky.fragmentShader = 'uniform vec2 townLight;\n' + sky.fragmentShader
+  // The flight's second shot looks down from the climbing zeppelin, past the end of the land: haze lies there, in the colour of the far hills, not the lower sky and the feet of the mountains.
+  const landHaze = sky.uniforms.landHaze = {value: new T.Color()}, fromAbove = sky.uniforms.fromAbove = {value: 0};
+  sky.fragmentShader = 'uniform vec2 townLight;uniform vec3 landHaze;uniform float fromAbove;\n' + sky.fragmentShader
+    .replace('gl_FragColor=vec4(c,1.);', 'if(flat_<.5)c=mix(c,landHaze,fromAbove*smoothstep(.01,-.05,q.y));gl_FragColor=vec4(c,1.);')
     .replace('pow(s,600.)*.5', 'pow(s,600.)*(.5-.3*townLight.y)')
     .replace('vec3(.11,.23,.48)', 'vec3(.11,.23,.48)*(1.-.94*townLight.y)')
     .replace('smoothstep(.35,.05,length(o))', 'smoothstep(.35+.11*townLight.y,.05,length(o))')
@@ -152,6 +155,7 @@ export function createLevel(o) {
     hour: townHour,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
     sky(n) {
+      const down = !!end3?.below; fromAbove.value = down ? 1 : 0; landHaze.value.copy(n.fog); if (W.farMats[0].visible === down) for (const m of W.farMats) m.visible = !down;
       const h = end3?.aloft; W.castle.userData.cosy.value = h ? h.y + h.z : .8 * (shared.airborne || 0); if (shared.airborne) shared.uNight.value *= 1 - .45 * shared.airborne; if (h) { shared.uNight.value = .3 * h.y + .5 * h.z; scene.environmentIntensity = .7 * h.x + .5 * h.y + 1.1 * h.z; return; } // windows glow warm, not white
       const night = light.y *= 1 - .85 * (n.red || 0);
       gateLight.value.set(smooth(.6, 1.3, clock.light), n.red || 0);
@@ -188,6 +192,7 @@ export function createLevel(o) {
     things(dt, now) { dome().update(dt, now, o.fresh); },
     glow(add) { if (boss.mode !== 'fallen' && awake() && !houseRising(boss) && boss.shut <= 0) add(boss.x + GOLEM.coreX, 12, 0.6, '#ffb84d', 1); }, // its open heart lights the road
     lit(one) { one(golem, 5, 9); for (const k in golems) if (golems[k] !== golem && golems[k].root.visible) one(golems[k], 5, 9); one(arm3, 2, 9); if (globe) for (const f of globe3?.figures || []) one(f, 0.8, 2); },
+    near: () => turning() ? null : {x0: boss.x - 190, x1: boss.x + 190, y0: boss.y - [270, 284, 300][boss.phase - 1], y1: GROUND_Y}, // on a phone: up to its forehead, with both fists; in part 3 it rises before a blow, and at 272 its eyes went out of the picture
     eye: () => ({about: !turning() ? 0 : globe.to === 2 && !(globe.morph > 0) ? 1 : 0.42, tall: awake() ? [0, 0, 0.35, 1][season()] : 0}), // the whole dome while it grows
     // the port and the zeppelin (ending.js), made when the last part of the fight begins
     ahead(hero, crew) { // before the game begins: the bodies of the other seasons, the port and the zeppelin

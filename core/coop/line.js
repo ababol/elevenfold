@@ -6,11 +6,11 @@
 export const SERVERS = {meeting: {}, ice: [{urls: 'stun:stun.cloudflare.com:3478'}], relay: 'https://elevenfold-relay.elevenfoldgame.workers.dev/ice', only: 'all', ...window.ELEVENFOLD_SERVERS};
 /** the helpers for one connection, and how many seconds their key works. Without an answer in time the direct way is all there is */
 async function helpers() { if (!SERVERS.relay) return {list: SERVERS.ice, lasts: 0}; try { const r = await fetch(SERVERS.relay, {signal: AbortSignal.timeout(4000)}), o = await r.json(); if (!r.ok || !Array.isArray(o.iceServers)) throw new Error(o.error || r.status); return {list: o.iceServers, lasts: o.lasts || 3600}; } catch (e) { console.warn('No backup route', String(e.message || e)); return {list: SERVERS.ice, lasts: 0}; } }
-const NAME = 'elevenfold-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', FAST = 100, PART = 5000; // PART: letters in one message at most, a browser refuses very long ones
-// A code: one letter for the floor, then ten at random. The floor is in it because every floor is a page of its own, and in the program for Steam and the Mac there is no address to send (play.js).
-const secret = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => LETTERS[v % LETTERS.length]).join(''), newCode = () => LETTERS[placeOf() - 1] + secret();
+const NAME = 'elevenfold-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789', FAST = 100, PART = 5000, CODE = 6; // PART: letters in one message at most, a browser refuses very long ones
+// A code: one letter for the floor, then five at random (Arnaud, 2026-12-30: "6 letter/number should be enough like BN23LP"): 28 million for each floor. The meeting server refuses a code that is in use, and then another one is drawn (createLine). The floor is in it because every floor is a page of its own, and in the program for Steam and the Mac there is no address to send (play.js).
+const secret = () => [...crypto.getRandomValues(new Uint8Array(CODE - 1))].map(v => LETTERS[v % LETTERS.length]).join(''), newCode = () => LETTERS[placeOf() - 1] + secret();
 /** which floor a code belongs to (its place in the tower, from 1), 0 when it is none */
-export const placeIn = code => /^[a-z0-9]{11}$/.test(code) ? LETTERS.indexOf(code[0]) + 1 : 0;
+export const placeIn = code => code.length === CODE && [...code].every(c => LETTERS.includes(c)) ? LETTERS.indexOf(code[0]) + 1 : 0;
 /** the same two on another floor */
 export const codeAt = (code, place) => LETTERS[place - 1] + code.slice(1);
 /** the code in the address of an invited friend */

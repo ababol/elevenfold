@@ -13,6 +13,7 @@ import {startPrograms} from './view/programs.js';
 import {createRoad, createRing, createStory} from './road.js';
 import {CASTLE, FAR, NIGHT, TOWN} from './view/parts.js';
 import {createTouch} from './touch.js';
+import {low as lying} from './low.js';
 const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const canvas = $('#c'), veil = $('#veil'), hands = $('#hands'), take = $('#take'), root = document.documentElement;
 for (const e of document.querySelectorAll('#end h2, #after h2, #after .line, #top .line')) letter(e, e.textContent.trim());
@@ -28,7 +29,7 @@ let END = 22.6, H = 1, L = 0, won = false; const MORE = 1.3; // won: he was beat
 // Whoever scrolls on while the castle is still loading flies on (road.js). When it is there, the page grows by the way they flew: they land at the castle, not in the evening, and nothing of the story is skipped. more9: those screens. They stay a stretch of flight, also on the way back
 const FAR9 = FLY + 5.24; // the tape waits here, before nightfall, for all that stands behind the portal
 let more9 = 0; const spot = (r = scrollY / H) => !more9 || r <= WAIT ? r : r < JOIN + more9 ? WAIT : r - more9, inFlight = () => more9 > 0 && scrollY / H > WAIT && scrollY / H < JOIN + more9;
-const measure = () => { H = innerHeight; L = H * (FLY + END + .3 + more9 + (won ? MORE : 0)); $('#way').style.height = L + H + 'px'; };
+const measure = () => { H = innerHeight; L = H * (FLY + END + .3 + more9 + (won ? MORE : 0)); $('#way').style.height = L + Math.max(H, lying.now ? $('#stage').clientHeight : 0) + 'px'; };
 const tapeAt = y => { const s = y / H - FLY; let i = 1; while (i < WAY.length - 1 && WAY[i][0] < s) i++; const [a, t] = WAY[i - 1], [b, u] = WAY[i]; return t + (u - t) * Math.min(1, (s - a) / (b - a)); }; // above the tape it reads on backwards: so the way back into the arrival does not stop first
 
 /* ---------- words ---------- */
@@ -71,10 +72,13 @@ function aim(y, dt) { // where the tape should be: the place in the page, and a 
 }
 let ready9 = 0; const flyOn = s => { if (!ready9) ready9 = performance.now(); return mode === 'opening' && road.waits && !road.trip && s > hold && performance.now() - ready9 < 7000; }; // the town is there, but the visitor is far beyond it: she flies on until the next stretch is there too, or he would go through two clouds
 let tempo = null, wasY = -1, moved = 0; // pace.js: the picture gets simpler where it comes late
+const words9 = [$('#end .get').lastElementChild, $('#after .get').lastElementChild];
+const end9 = () => film.wakeFrom && film.t > roar + .3; // the giant and the free morning are seen whole (low.js)
+let before9 = null; // what is prepared unseen, right before the page draws its picture (slices.js)
 function frame(now) {
   requestAnimationFrame(frame); if (document.hidden) { last = now; return; } let y = scrollY, s = spot(); const raw = y / H; if (y !== wasY || mode === 'play') { wasY = y; moved = now; }
   const calm = now - moved > 25000; if ((calm || tempo?.half) && now - last < 26) return; // nobody has scrolled for a while: 30 pictures a second are enough
-  const gap = (now - last) / 1000, dt = clamp(gap || .016, 0, .1); last = now; if (tempo && !calm) { if (mode === 'opening') tempo.rest(); else tempo.follow(gap); }
+  const gap = (now - last) / 1000, dt = clamp(gap || .016, 0, .1); last = now; lying.tick(dt, mode === 'play' ? .85 : mode === 'after' || end9() ? .5 : mode === 'tape' ? film.t < 45 ? .8 : .65 : .35, false, mode === 'after' ? words9[1] : end9() && mode === 'tape' ? words9[0] : null); if (tempo && !calm) { if (mode === 'opening') tempo.rest(); else tempo.follow(gap); } before9?.();
   if (mode !== 'play' && mode !== 'after') { if (road.cover < .98) ripe = 0; s = inFlight() ? road.step(raw, WAIT, dt, !!game, () => ripe > 2, raw) : road.step(s, game && !flyOn(s) ? hold : WAIT, dt, !!game, () => ripe > 2, raw, !!game && mode !== 'opening' && !won, game && mode === 'opening' && !story.leapt && s > WAIT ? LAND9 : Infinity); s = story.step(s, dt, !game || !!road.trip || road.cover > 0 || mode === 'opening' && (road.waits || road.live > .01) || inFlight() || won, gap, raw); y = s * H; if (road.waits && mode !== 'opening') there9 = smooth(hold - 1.2, hold, s); } // from here on: the place that is shown
   ring.show(road.waits && (mode === 'opening' || there9 > .9) && !inFlight() && !road.trip && mode !== 'play' && mode !== 'after', road.stay, laidPart(), dt); closing(dt);
   if (mode === 'play') { if (!dip && Math.abs(y - playAt) > (coarse ? 110 : 24) && !after.leaving?.through) giveBack(); if (y !== lastY) { lastY = y; quietY = 0; } else if ((quietY += dt) > .6) playAt = y; play(dt); } // a thumb that slips is not a wish to leave: only one clear swipe
@@ -107,10 +111,11 @@ addEventListener('pointermove', e => { const bull = mode === 'tape' && film.pos 
 let big = null; function offer() { const again = mode === 'after' && told > .5, up = ended > .5 || again, on = again || mode === 'play' && !after.leaving || mode === 'tape' && !road.trip && (film.t < film.wakeFrom && !early || up && (!early || !road.behind)); take.hidden = !on; if (up !== big && (mode === 'tape' || again)) { big = up; take.classList.toggle('again', again); take.classList.toggle('big', up); $('#takeit b').textContent = again ? 'Play again' : up ? 'Defeat the boss' : 'Take over'; $('#takeit small').textContent = again ? 'Fight him once more' : up ? 'Take over and fight him, in the real game' : 'It is the real game'; } }
 // The guitar player at the port: she asks to be asked. A click, and the whole band starts
 const her = $('#player'), says = her.firstElementChild; says.textContent = 'Shall I play?'; her.setAttribute('aria-label', 'Ask the guitar player to play: turns the sound on');
-function player2() { const q = mode === 'opening' && flown < .12 && !early && opening?.player(); her.hidden = !q; if (q) { const [x, y, free] = clear(q); her.classList.toggle('free', free); her.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
+function player2() { const q = mode === 'opening' && flown < .12 && !early && opening?.player(); her.hidden = !q; if (q) { const [x, y, free] = clear(q); her.classList.toggle('aside', free); her.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
 // Her words never lie on the name, the line under it or the buttons: a little to the side, and in a very small window in a free corner
 const kept = document.querySelectorAll('#top h1 img, #top .line, #top .get, #sound');
 function clear([x, y]) { const w = says.offsetWidth / 2 + 8, h = says.offsetHeight + 8, r = [...kept].map(e => e.getBoundingClientRect()), ok = (x, y) => x - w > 0 && x + w < innerWidth && y - h - 14 > 0 && y < innerHeight - 4 && r.every(q => x + w < q.left || x - w > q.right || y - 6 < q.top || y - h - 14 > q.bottom);
+  if (innerHeight < 340 && innerWidth > innerHeight && !ok(x, y)) for (const d of [w + 20, -w - 20]) for (const e of [46, 40, 34]) if (ok(x + d, y + e)) return [x + d, y + e, true]; // a phone held sideways: beside her, not over the statue's face
   for (const d of [[0, 0], [w * .8, 0], [-w * .8, 0], [0, 34], [w * .8, 34], [w * 1.6, 0], [w * 1.6, 34], [0, -34]]) if (ok(x + d[0], y + d[1])) return [x + d[0], y + d[1], false];
   for (const f of [.1, .3, .5, .7, .9]) for (const k of [1, 0, .5]) { const u = w + 4 + (innerWidth - 2 * w - 8) * k, v = h + 18 + (innerHeight - h - 26) * f; if (ok(u, v)) return [u, v, true]; } return [innerWidth - w - 6, h + 70, true]; }
 her.onclick = () => { sound.turn(!sound.on); }; addEventListener('sounded', e => { says.textContent = e.detail ? 'Hear that?' : 'Shall I play?'; if (!e.detail) return; if (opening && mode === 'opening') { opening.hop = 1; const q = opening.player(); if (q && !her.hidden) notes(q[0], q[1] + 30); setTimeout(() => { if (sound.on && mode === 'opening') { opening.flash = 1; sound.play('ship-horn', .55); } }, 1700); } });
@@ -175,7 +180,7 @@ async function caps() { const name = {}; try { const m = await navigator.keyboar
 caps();
 
 /* ---------- loading ---------- */
-let wide = innerWidth; const sized = () => { if (coarse && innerWidth === wide && H) return; wide = innerWidth; const at = H ? scrollY / H : 0; measure(); if (at) scrollTo(0, at * H); if (mode === 'opening') opening?.resize(); };
+let wide = innerWidth; const sized = () => { if (coarse && innerWidth === wide && H) return; wide = innerWidth; const at = H ? scrollY / H : 0; measure(); if (at) scrollTo(0, at * H); lying.tick(0, lying.part, true); if (mode === 'opening') opening?.resize(); };
 measure(); addEventListener('resize', sized);
 let begun = false; { let t = 0; const first = now => { if (begun || root.classList.contains('failed')) return; closing(clamp((now - t) / 1000, 0, .1)); t = now; requestAnimationFrame(first); }; requestAnimationFrame(first); } // before the first live picture
 const failed = e => { console.warn(e); root.classList.add('failed'); };
@@ -190,6 +195,6 @@ const failed = e => { console.warn(e); root.classList.add('failed'); };
     { const place = t => { if (t < 0) return FLY + t * .325; let i = 1; while (i < WAY.length - 1 && WAY[i][1] < t) i++; const [a, u] = WAY[i - 1], [b, v] = WAY[i]; return FLY + a + (b - a) * clamp((t - u) / (v - u), 0, 1); }; story.end = FLY + END; story.stops = [[-8.4, -5.2, 2], [8, S - 3, 1.05], [N - 2, D - 4, 1.8], [C - 5.4, C - 1, 1.6], [C - .5, C + 1.8, 2.7], [B + 1.2, W - 1.2, 2.1], [W - .8, W + 1.6, 1.4]].map(([a, b, sec]) => [place(a), place(b), sec]); }
     words([[-8.4, -5.2, 'The first floor: the Threshing Plain.'], [6.6, S + 13, 'Build by day.'], [N - 6, D - 2, 'Hold by night.'], [C - 6.4, C - .1, 'Close what they come from.'], [B + 1.2, W - 1.2, 'Defeat the boss.']]);
     await opening?.near; await loadRules(); window.throughPortal = through; sound.wire(); player = createPlayer(tape, {jumped}); player.seek(0); film.start(film.marks); film.at(HAND); await opening?.far; await programs.stage[1]; for (const k of [.3, .5, .6, .8, .97]) { await picture(); window.WARMING = true; opening?.draw(0, k); cloud.draw(0, .01, 0, 0, true); window.WARMING = false; sky(0); } /* the flight once, unseen, so that nothing is new when it is scrolled to */ const it = await loadView(); it.V.views.snap = true; await programs.stage[2]; opening?.leave(); it.V.resize(); it.V.lit(); opening?.enter(); sky(0); /* a new size empties the canvas */ const V = it.V;
-    arrival = await createArrival({V, R, player, still, coarse}); await arrival.warm(() => { opening?.leave(); }, () => { warmed++; opening?.enter(); sky(0); }, () => V.early(picture, 'now')); await V.early(() => new Promise(r => setTimeout(r, 4)), 'now'); it.V = {...V, draw3: (dt, title) => arrival.lead(() => V.draw3(dt, title))}; { const r = scrollY / H; if (mode === 'opening' && road.waits && r > LAND9 && (!story.leapt || r < FLY + END - 1 && !early) && !still) { more9 = r - LAND9; measure(); } } game = it; tempo = createPace(V.quality, V.PHONE); delete window.R3; root.dataset.ready = 'yes'; theRest(V).catch(e => { console.warn(e); hold = Infinity; });
+    arrival = await createArrival({V, R, player, still, coarse}); await arrival.warm(() => { opening?.leave(true); }, soon => { warmed++; opening?.enter(); if (!soon) sky(0); /* else the picture that comes right after it does that */ }, () => V.early(picture, 'now'), f => new Promise((r, no) => { before9 = () => { try { if (f()) { before9 = null; r(); } } catch (e) { before9 = null; no(e); } }; })); await V.early(() => new Promise(r => setTimeout(r, 4)), 'now'); it.V = {...V, draw3: (dt, title) => arrival.lead(() => V.draw3(dt, title))}; { const r = scrollY / H; if (mode === 'opening' && road.waits && r > LAND9 && (!story.leapt || r < FLY + END - 1 && !early) && !still) { more9 = r - LAND9; measure(); } } game = it; tempo = createPace(V.quality, V.PHONE); delete window.R3; root.dataset.ready = 'yes'; theRest(V).catch(e => { console.warn(e); hold = Infinity; });
   } catch (e) { failed(e); }
 })();

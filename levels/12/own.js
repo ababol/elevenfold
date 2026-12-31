@@ -1,11 +1,11 @@
 // What the shared main.js and sound.js take from level 12.
 export {seeBoss, hearFirst, hearBoss} from './orbit-sounds.js';
-// One song for exploring and one for the dragon (C and E, picked by Arnaud, 2026-12-24), Lux in Tenebris for night attacks. files: the first one the browser can read is used. The songs of the party: view/party.js
-// The voice that is missing from the band's song hums its tune inside the dragon, louder with every form, and alone for a moment when it falls (Nerys, rules/nerys.js). Made by /nerys-reveal/source/hum.py in the project's files: her own notes in the key and at the pace of the boss song.
-const HUM = {files: [{file: 'music/hum-12.ogg', from: 0, loop: 47.990167}, {file: 'music/hum-12.mp3', from: 0.15, loop: 47.990167}], volume: () => awake() ? [0.12, 0.2, 0.28][boss.phase - 1] : LEVEL.tells?.() && mate.age < 4.4 ? 0.34 : 0};
+// One song for exploring (C, picked by Arnaud, 2026-12-24), "I had a dream" for the dragon (their own melody with a sung voice, picked by Arnaud, 2026-12-31), Lux in Tenebris for night attacks. fresh: it begins at its first note each time a fight begins. files: the first one the browser can read is used. The songs of the party: view/party.js
+// The voice that is missing from the band's song hums its tune, alone for a moment, when the dragon falls and its song has faded (Nerys, rules/nerys.js). Silent in the fight: the song has a voice of its own now, in another key. Made by /nerys-reveal/source/hum.py in the project's files.
+const HUM = {files: [{file: 'music/hum-12.ogg', from: 0, loop: 47.990167}, {file: 'music/hum-12.mp3', from: 0.15, loop: 47.990167}], volume: () => !awake() && LEVEL.tells?.() && mate.age > 1 && mate.age < 4.4 ? 0.34 : 0};
 export const MUSIC = {
   explore: {files: [{file: 'music/explore-12.ogg', from: 0, loop: 44.994208}, {file: 'music/explore-12.mp3', from: 0.15, loop: 44.994208}], volume: 0.2},
-  boss: {files: [{file: 'music/boss-12.ogg', from: 0, loop: 47.990167}, {file: 'music/boss-12.mp3', from: 0.15, loop: 47.990167}], volume: 0.22, with: HUM},
+  boss: {files: [{file: 'music/dream-12.ogg', from: 0.15, loop: 63.157896}, {file: 'music/dream-12.mp3', from: 0.15, loop: 63.157896}], volume: 0.22, fresh: true, with: HUM},
   fight: {files: [{file: 'music/fight.ogg', from: 0, loop: 64}, {file: 'music/fight.mp3', from: 0.15, loop: 64}], volume: 0.22},
 };
 // This floor's own sounds, made with ElevenLabs. Steps, wings and an arrow on the dragon's scales have the names the shared sound.js asks for.

@@ -1,6 +1,7 @@
 // The sounds of the level. The rules only know small beeps: those are switched off here, and the real sounds are played by watching what changed since the last frame.
 import {createSounds} from './sounds/sounds.js';
 import * as OWN from './own.js';
+import {PHONE} from './view/mat.js';
 export const sound = {get box() { return box; }}; let eyeVoice = null, box = null, was = null, loops = {}, draw = null, steps = 0, asked = {};
 const HEAR = 520; // how far away something can still be heard, in rules px
 const at = (name, x = p.x, gain = 1, o = {}) => { const d = x - p.x, far = Math.abs(d) / HEAR; if (!box || !soundOn || far > 1) return null; if (window.KEEP) (window.heard ||= {})[name] = (window.heard[name] || 0) + 1; return box.play(name, {pan: Math.max(-0.8, Math.min(0.8, d / 420)), gain: gain * (1 - far) ** 1.4, ...o}); };
@@ -9,7 +10,7 @@ const loop = (name, gain, o) => { if (gain > 0.02 && soundOn) { loops[name] ? lo
 window.tone = () => {}; for (const k of Object.keys(sfx)) sfx[k] = () => { asked[k] = (asked[k] || 0) + 1; };
 // OWN.BANK: a folder with the level's own sounds next to the shared ones. One that says `replaces` is only an own take of a shared sound.
 export async function startSounds(audio) {
-  if (box) return; const bank = folder => createSounds(audio, {gain: 0.5, base: new URL(folder, import.meta.url).href}), all = await bank('./sounds/'); if (!OWN.BANK) { box = all; return; }
+  if (box) return; const bank = folder => createSounds(audio, {gain: 0.5, spare: PHONE, base: new URL(folder, import.meta.url).href}), all = await bank('./sounds/'); if (!OWN.BANK) { box = all; return; }
   const own = await bank(OWN.BANK); box = {bus: all.bus, list: {...all.list, ...own.list}, play: (n, o) => own.list[n] ? own.play(n, o) : all.play(n, o), volume(v) { all.volume(v); own.volume(v); }};
 }
 const see = () => ({trip: trip && (trip.mode === 'go' && trip.t > 0.62 ? 'in' : trip.mode), hp: p.hp, orb: orb.mode, knocks: EYE.knocks.filter(k => beamLit() >= k).length, arrows: p.arrows, ground: p.ground, vy: p.vy, dodge: p.dodge > 0, missed: p.missed > 0, aim: !!p.aim, coins: run.coins, state, part: clock.part, bloody: !!clock.bloody, stage: town.stage, build: town.build, hall: town.hall.hp, open: rifts.filter(r => r.open).length, riftHp: rifts.map(r => r.hp), units: units.length, folk: folk.length, jobs: jobs.length, cut: trees.map(t => t.cut), doors: town.walls.map(w => !!w.open), chests: chests.filter(c => c.open).length, purse: folk.map(f => f.job === 'farmer' ? f.coins || 0 : 0),

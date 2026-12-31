@@ -27,16 +27,17 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
     <div class="view" data-view="dev"><section class="sheet" aria-label="Developer"><h2>Developer</h2>${[...new Set(jumps.map(j => j.group))].map(g => jumpRow(g, jumps.filter(j => j.group === g))).join('')}${jumpRow('Right now', helps)}<button class="back">Back</button></section></div>
     <div class="view" data-view="card"><section class="sheet" aria-live="polite"></section></div>
+    <p class="version">${document.documentElement.dataset.version || ''}</p>
     <button class="dev-open" data-do="dev">Developer</button>
     <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
   const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open')], devSpots = [...root.querySelectorAll('[data-view=dev] button')];
   const bandstand = createBandstand($('.bandstand')); // who of the band is free, beside the entries of the pause menu
-  let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false;
+  let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false, been = false; // been: the game was played on this page
   try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
   $('.note').hidden = !matchMedia('(hover: none) and (pointer: coarse)').matches;
 
   /* ---------- music and sounds ---------- */
-  let audio, music, playing = null, wanted = false, sleep, since = 0; // playing: {n: with how many musicians, source, gain}
+  let audio, music, playing = null, wanted = false, sleep, since = 0, left = 0; const glass = !!window.controls?.glass; // playing: {n: with how many musicians, source, gain}
   // Where the song is, in beats: 90 a minute, 4 to a bar, 48 bars. null while it can't be heard. Sella plays along with it on the title screen.
   window.menuBeat = () => audio && playing && wanted && !muted && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - since) % playing.source.loopEnd * 1.5 : null;
   window.menuSong = n => playing?.n === n ? playing.source.buffer : null; // the band in the music hall plays the same recording (main.js): 45 MB in memory, once is enough
@@ -49,12 +50,12 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   // Starts the song, or lets a new musician join: the fuller song goes on at the very place where the other one is, and takes over.
   function sing() {
-    const f = file, was = playing; if (!audio || was?.n === f.n) return;
+    const f = file, was = playing; if (!audio || was?.n === f.n || f.busy) return; f.busy = true;
     f.data.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
-      if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
+      f.busy = false; if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
       const source = audio.createBufferSource(), gain = audio.createGain(), now = audio.currentTime, t = now + MENU_MUSIC.joins; source.buffer = b; source.loop = true; source.loopEnd = Math.min(MENU_MUSIC.loop, b.duration); source.connect(gain).connect(music);
       if (was) { gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, t); was.gain.gain.setValueAtTime(1, now); was.gain.gain.linearRampToValueAtTime(0, t); was.source.stop(t); was.source.onended = () => was.gain.disconnect(); } else since = now;
-      source.start(now, was ? (now - since) % source.loopEnd : 0); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); f.data = Promise.resolve(null); mix();
+      if (left) { since = now - left; left = 0; } source.start(now, (now - since) % source.loopEnd); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); if (!glass) f.data = Promise.resolve(null); mix();
     }).catch(e => console.error('Menu music did not start', e));
   }
   // Fades the music in with the menu and out with the game. It picks up where it left off.
@@ -63,8 +64,11 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     clearTimeout(sleep);
     const on = wanted && !muted && !document.hidden, now = audio.currentTime;
     music.gain.cancelScheduledValues(now); music.gain.setTargetAtTime(on ? MENU_MUSIC.volume : 0, now, on ? 0.35 : 0.15);
-    if (on) audio.resume().catch(() => {}); else sleep = setTimeout(() => audio.suspend(), 900);
+    if (on) { audio.resume().catch(() => {}); if (!playing && left) sing(); } else sleep = setTimeout(() => { if (glass) lay(); sleep = setTimeout(() => audio.suspend(), glass ? 200 : 0); }, 900);
   }
+  // Phones: unpacked, the song is 46 MB. It is put away when the menu closes and unpacked again when it opens, and goes on where it was.
+  function lay() { // before the player sleeps, or it would keep the song
+    if (!playing) return; const {source, gain} = playing; left = (audio.currentTime - since) % source.loopEnd || 0.001; playing = null; source.stop(); gain.disconnect(); }
   function blip(from, to, time) {
     if (!audio || muted || audio.state !== 'running') return;
     const o = audio.createOscillator(), a = audio.createGain(), t = audio.currentTime;
@@ -158,13 +162,14 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   const api = {
     get mode() { return mode; }, begin, show, choose, fire,
     end() { stop.abort(); clearTimeout(sleep); mode = null; audio?.close(); audio = null; delete root.dataset.leaving; },
-    open(next) {
+    /** back: the player comes out of the game, from another page. Whoever comes back needs no "Press any key" (Arnaud, 2026-12-31: "when back to main screen please dont make me press a touch again so the sound press directly"): the entries are there at once, and the song with them. Where the browser still wants a key or a touch for sound, the first one starts it (controls.js) */
+    open(next, back = false) {
       mode = next; root.hidden = false; delete root.dataset.leaving; root.dataset.mode = next; refresh(); if (two) { const b = $('[data-do=two]'); b.querySelector('span').textContent = two.on() ? 'Leave the game' : two.name; } root.toggleAttribute('data-two', !!two?.on()); chosen = 0; busy = false;
-      const n = musicians(next === 'title'); if (n !== file.n) { file = load(n); sing(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
+      const n = musicians(next === 'title'); if (n !== file.n) { file = load(n); sing(); } if (!audio && (been || back)) { if (next === 'title') return begin(); setUp(); } wanted = !!audio; mix(); show(audio ? 'main' : 'start'); // browsers allow sound only after a first key or click
     },
     /** a page with words and buttons of its own (coop/play.js); esc: what Esc does there */
     card(html, esc) { const box = $('.view[data-view=card] .sheet'); box.innerHTML = html; spots2 = [...box.querySelectorAll('button')]; leaveCard = esc; show('card'); return box; },
-    close() { mode = null; root.hidden = true; bandstand.show(false); wanted = false; mix(); document.activeElement?.blur(); }, refresh,
+    close() { been = true; mode = null; root.hidden = true; bandstand.show(false); wanted = false; mix(); document.activeElement?.blur(); }, refresh,
   };
   return api;
 }

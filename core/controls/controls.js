@@ -8,7 +8,7 @@ const HERE = new URL('.', document.currentScript.src).href, el = id => document.
 const keep = {get(k, or) { try { return JSON.parse(localStorage.getItem('controls-' + k)) ?? or; } catch { return or; } }, set(k, v) { try { localStorage.setItem('controls-' + k, JSON.stringify(v)); } catch {} }};
 
 /* ---------- where the game is: menu, sheet (the board with the names), panel (dead, won), play, or nothing yet ---------- */
-const rule = () => { try { return state; } catch { return ''; } }, her = () => { try { return p; } catch { return null; } };
+const rule = () => { try { return state; } catch { return ''; } }, her = () => { try { return shared() ? two.kits[seat].p : p; } catch { return null; } };
 function place() {
   const m = el('menu'), b = el('board'); if (m && !m.hidden && m.dataset.mode) return 'menu'; if (b && !b.hidden) return 'sheet';
   if (el('panel') && !el('panel').hidden) return 'panel'; return /^(play|ending|paradise)$/.test(rule()) ? 'play' : '';
@@ -17,22 +17,26 @@ const view = () => el('menu')?.dataset.view;
 
 /* ---------- sending keys to the game ---------- */
 const NAMES = {Space: ' ', Enter: 'Enter', Escape: 'Escape', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight'};
-const send = (type, code) => dispatchEvent(new KeyboardEvent(type, {code, key: NAMES[code] || '', bubbles: true, cancelable: true}));
+// Two at one computer (coop/play.js, Arnaud, 31 December 2026): one has a controller and the other the keyboard, or both have a controller. coop.chairs says who has what: 'keys' or {index, id, brand}.
+// Each has keys held down and a stick of their own. sit(i, ...) does something for player i: the made up key then carries `seat`, and main.js hands it to the right one. Everywhere else, seat 0 is the only one.
+const SEATS = [0, 1].map(() => ({downs: new Map(), stick: {dir: 0, aim: false, at: 0}})), shared = () => !!window.coop?.shared; let seat = 0, {downs, stick} = SEATS[0]; // downs: key -> who holds it down (a button, a stick, a finger)
+function sit(i, fn) { const was = seat; ({downs, stick} = SEATS[seat = i]); try { return fn(); } finally { ({downs, stick} = SEATS[seat = was]); } }
+const keySeat = () => shared() ? window.coop.chairs.indexOf('keys') : 0; // who plays with the keyboard, -1: nobody
+const send = (type, code) => { const e = new KeyboardEvent(type, {code, key: NAMES[code] || '', bubbles: true, cancelable: true}); e.seat = seat; dispatchEvent(e); };
 const tap = code => { send('keydown', code); send('keyup', code); };
-const downs = new Map(); // key -> who holds it down (a button, a stick, a finger)
 function down(code, who) { const s = downs.get(code) || new Set(), first = !s.size; s.add(who); downs.set(code, s); if (first) send('keydown', code); }
 function up(code, who) { const s = downs.get(code); if (!s?.delete(who) || s.size) return; downs.delete(code); send('keyup', code); }
 function drop(who) { for (const code of [...downs.keys()]) up(code, who); }
-function dropAll() { for (const code of [...downs.keys()]) { downs.delete(code); send('keyup', code); } }
+function dropAll() { for (const i of [0, 1]) sit(i, () => { for (const code of [...downs.keys()]) { downs.delete(code); send('keyup', code); } }); }
 // Two players (coop/): what a finger or a stick does to her besides keys travels to the friend as well, so it goes through coopKey.
-const both = () => typeof two === 'object' && two.on, calm = () => { if (both()) return window.coopKey('t'); const q = her(); if (q && 'tapKey' in q) q.tapKey = ''; }; // the last key no longer counts as the first of a double tap
+const both = () => typeof two === 'object' && two.on, calm = () => { if (both()) return window.coopKey('t', seat); const q = her(); if (q && 'tapKey' in q) q.tapKey = ''; }; // the last key no longer counts as the first of a double tap
 const walk = (dir, who) => { for (const [code, d] of [['KeyA', -1], ['KeyD', 1]]) if (dir === d) { if (!downs.get(code)?.has(who)) { down(code, who); calm(); } } else up(code, who); }; // a thumb that trembles is no double tap: dodging has its own button
 // Aiming and shooting are one thing in this game: the arrow keys. Eight directions, 0 = right, 2 = down, 4 = left, 6 = up.
 const octant = (x, y) => (Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8;
 const ARROWS = [['ArrowRight'], ['ArrowRight', 'ArrowDown'], ['ArrowDown'], ['ArrowDown', 'ArrowLeft'], ['ArrowLeft'], ['ArrowLeft', 'ArrowUp'], ['ArrowUp'], ['ArrowUp', 'ArrowRight']];
 const shoot = (oct, who) => { drop(who); for (const code of ARROWS[oct]) down(code, who); };
 const facing = () => { try { if (rule() === 'paradise') return 0; } catch {} return (her()?.face ?? 1) < 0 ? 4 : 0; };
-function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; if (both()) window.coopKey('d'); else q.drop = 0.18; return true; } // down through a ledge
+function dropDown() { const q = her(); if (rule() !== 'play' || !q?.ground || !q.on || q.on.solid) return false; if (both()) window.coopKey('d', seat); else q.drop = 0.18; return true; } // down through a ledge
 const usable = () => { if (rule() !== 'play') return true; try { return !!spot() || wayFree() || barred(); } catch { return true; } };
 
 /* ---------- a phone is always played sideways (Arnaud, 25 and 26 December 2026) ---------- */
@@ -98,15 +102,17 @@ if (GLASS) {
 
 /* ---------- which one is being used: it decides the signs on the screen ---------- */
 let device = GLASS ? 'touch' : 'keys', brand = 'xbox', shown = null;
-function using(d, b) { if (d === device && (!b || b === brand)) return; device = d; if (b) brand = b; if (d !== 'touch') lift(); root.dataset.controls = d; words(); if (place() === 'menu' && view() === 'commands' && !shown) paint(); }
+function using(d, b) { if (shared() && place() === 'play') { const c = window.coop.chairs[0]; d = c === 'keys' ? c : 'pad'; b = c.brand; } /* two at one computer: the picture speaks to the first one, and doesn't change with every key of the other */ if (d === device && (!b || b === brand)) return; device = d; if (b) brand = b; if (d !== 'touch') lift(); root.dataset.controls = d; words(); if (place() === 'menu' && view() === 'commands' && !shown) paint(); }
 const PADS = {
   xbox: {a: 'A', b: 'B', x: 'X', y: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', view: 'View', menu: 'Menu', name: 'Xbox'},
   ps: {a: '✕', b: '○', x: '□', y: '△', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', view: 'Create', menu: 'Options', name: 'PlayStation'},
   switch: {a: 'B', b: 'A', x: 'Y', y: 'X', l1: 'L', r1: 'R', l2: 'ZL', r2: 'ZR', view: '−', menu: '+', name: 'Switch'},
 };
-const ON_PAD = {KeyE: 'y', KeyW: 'a', KeyS: 'l1', KeyA: '←', KeyD: '→', KeyC: 'view'}, ON_TOUCH = {KeyE: '◆', KeyW: '▲', KeyS: '▼', KeyA: '←', KeyD: '→'};
+const ON_PAD = {KeyE: 'y', KeyW: 'a', KeyS: 'l1', KeyA: '←', KeyD: '→', KeyC: 'view', Space: 'r1'}, ON_TOUCH = {KeyE: '◆', KeyW: '▲', KeyS: '▼', KeyA: '←', KeyD: '→'};
 // The signs in the game (hud.js) ask keyName('KeyE'). main.js brings its own answer; this one knows about the rest.
-Object.defineProperty(window, 'keyName', {configurable: true, set() {}, get: () => code => device === 'pad' ? PADS[brand][ON_PAD[code]] || ON_PAD[code] || '' : device === 'touch' ? ON_TOUCH[code] || '' : label(binds[code] || code, true)});
+Object.defineProperty(window, 'keyName', {configurable: true, set() {}, get: () => (code, who) => shared() ? sign(code, window.coop.chairs[who ?? her()?.who ?? 0]) : device === 'pad' ? PADS[brand][ON_PAD[code]] || ON_PAD[code] || '' : device === 'touch' ? ON_TOUCH[code] || '' : label(binds[code] || code, true)});
+/** what a key of the game is called for somebody who has the keyboard ('keys') or this controller. who, in keyName: which of the two at one computer, else whoever's turn it is */
+const sign = (code, chair) => chair === 'keys' ? label(binds[code] || code, true) : PADS[chair.brand][ON_PAD[code]] || ON_PAD[code] || '';
 function words() { const b = document.querySelector('#menu .start'); if (b) b.textContent = device === 'touch' ? 'Tap to start' : device === 'pad' ? 'Press any button' : 'Press any key'; }
 
 /* ---------- keyboard: letters of your layout, and keys you choose ---------- */
@@ -148,11 +154,11 @@ addEventListener('keydown', e => {
   if (asking) { eat(e); if (!e.repeat) answer(e); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || writing(e)) return; const at = place();
   if (at === 'menu') { if (view() === 'commands' && /^(Escape|Backspace)$/.test(e.code) && out()) return eat(e); if (view() === 'commands' && !/^(Escape|Backspace|Tab|F\d+)$/.test(e.code) && e.code !== 'KeyM') { eat(e); inCommands(e.code, e.repeat); } return; }
-  if (at !== 'play') return; const game = back[e.code];
-  if (game === e.code) return; if (game) { eat(e); if (!e.repeat) down(game, 'key ' + e.code); } else if (SAME[e.code]) eat(e);
+  if (at !== 'play') return; const game = back[e.code], mine = keySeat(); if (mine < 0 && game !== 'KeyC') { if (game || SAME[e.code]) eat(e); return; } // two controllers: the keyboard only pauses and turns the camera
+  if (game === e.code) return; if (game) { eat(e); if (!e.repeat) sit(Math.max(0, mine), () => down(game, 'key ' + e.code)); } else if (SAME[e.code]) eat(e);
 }, {capture: true});
 addEventListener('keyup', e => {
-  if (!e.isTrusted) return; lit(e.code, false); const game = back[e.code]; if (!game || game === e.code) return; e.stopImmediatePropagation(); up(game, 'key ' + e.code);
+  if (!e.isTrusted) return; lit(e.code, false); const game = back[e.code]; if (!game || game === e.code) return; e.stopImmediatePropagation(); sit(Math.max(0, keySeat()), () => up(game, 'key ' + e.code));
 }, {capture: true});
 function answer(e) {
   const code = e.code, game = asking; if (code === 'Escape') { asking = null; return paint(game); }
@@ -162,7 +168,7 @@ function answer(e) {
 }
 
 /* ---------- game controllers: PlayStation, Xbox, Switch and what looks like them ---------- */
-let refused = false, connected = '', before = {}, stick = {dir: 0, aim: false, at: 0}, rest = 0, nav = {dir: '', at: 0};
+let refused = false, connected = '', before = {}, rest = 0, nav = {dir: '', at: 0};
 function brandOf(id) { return /054c|dualsense|dualshock|playstation|^wireless controller/i.test(id) ? 'ps' : /057e|nintendo|joy-?con|pro controller/i.test(id) ? 'switch' : 'xbox'; }
 function read(pad) { // buttons by place: 0 lower, 1 right, 2 left, 3 upper, 4-5 shoulders, 6-7 triggers, 8 view, 9 menu, 10-11 sticks, 12-15 cross, 17 touchpad
   let b = pad.buttons.map(q => q.pressed || q.value > 0.4), a = [...pad.axes];
@@ -183,30 +189,38 @@ const FEEL = {
   enter: {rank: 6, menu: true, beats: [[0.06, 0, 300], [0.12, 0.02, 400], [0.22, 0.08, 300], [0.4, 0.2, 200], [0.6, 0.3, 400], [0.9, 0.5, 250], [0.4, 0.15, 350], [0.2, 0.05, 400]]}, // pressing Play: it grows with the portal's sound, and is strongest when the garden appears (1.6 s). menu: it begins while the menu is still there
   slam: {rank: 4, beats: [[0.85, 0.2, 260]]}, knock: {rank: 5, beats: [[0.6, 0.25, 140]]}, wake: {rank: 6, beats: [[0.4, 0.1, 500], [0.9, 0.3, 700]]}, free: {rank: 6, beats: [[0.5, 0.4, 160], [0.15, 0.1, 500]]}, fall: {rank: 7, beats: [[1, 0.6, 400], [0.7, 0.3, 500], [0.35, 0.1, 600]]},
 };
-let shakes = keep.get('vibration', true), playing = {rank: 0, until: 0, timer: 0}, shaken = false;
-const motorOf = q => { const m = q?.vibrationActuator; return m?.playEffect && (!m.effects || [...m.effects].includes('dual-rumble')) ? m : q?.hapticActuators?.[0]?.pulse ? q.hapticActuators[0] : null; }, motor = () => { const list = pads(); return motorOf(list.find(q => q.index === poll.pad) || list[0]); };
+let shakes = keep.get('vibration', true), shaken = false; const shaking = new Map(); // shaking: which controller -> {rank, until, timer}
+const motorOf = q => { const m = q?.vibrationActuator; return m?.playEffect && (!m.effects || [...m.effects].includes('dual-rumble')) ? m : q?.hapticActuators?.[0]?.pulse ? q.hapticActuators[0] : null; }, motor = at => { const list = pads(); return motorOf(at < 0 ? list.find(q => q.index === poll.pad) || list[0] : list.find(q => q.index === at)); }; // at: a controller, -1 the one in use
 // A controller keeps shaking until it is told to stop: a Mac starts every effect without an end, and only the page ends it. So hush() is sent after the last beat and whenever the game is left, to every controller, because a cable plugged in can turn one into another.
-function hush() { if (!shaken) return; shaken = false; for (const q of pads()) try { const m = motorOf(q); (m?.reset ? m.reset() : m?.pulse(0, 0))?.catch?.(() => {}); } catch {} }
-function still() { clearTimeout(playing.timer); playing = {rank: 0, until: 0, timer: 0}; hush(); }
-function feel(name, test) {
-  const f = FEEL[name], t = performance.now(); if (!f || !shakes || document.hidden || device !== 'pad' || !test && !f.menu && place() !== 'play' || t < playing.until && f.rank < playing.rank || !motor()) return false;
-  clearTimeout(playing.timer); playing = {rank: f.rank, until: t + f.beats.reduce((n, b) => n + b[2], 0), timer: 0}; const mine = playing;
+const rest_ = m => { try { (m?.reset ? m.reset() : m?.pulse(0, 0))?.catch?.(() => {}); } catch {} };
+function hush() { if (!shaken) return; shaken = false; for (const q of pads()) rest_(motorOf(q)); }
+function still() { for (const s of shaking.values()) clearTimeout(s.timer); shaking.clear(); hush(); }
+/** who: only for this one of two at one computer; without it for both */
+function feel(name, test, who) {
+  const f = FEEL[name]; if (!f || !shakes || document.hidden || !test && !f.menu && place() !== 'play') return false;
+  if (shared()) return window.coop.chairs.filter((c, i) => c !== 'keys' && (who ?? i) === i && shake(f, c.index)).length > 0; return device === 'pad' && shake(f, -1);
+}
+function shake(f, at) {
+  const t = performance.now(), now = shaking.get(at); if (now && t < now.until && f.rank < now.rank || !motor(at)) return false;
+  clearTimeout(now?.timer); const mine = {rank: f.rank, until: t + f.beats.reduce((n, b) => n + b[2], 0), timer: 0}; shaking.set(at, mine); const quiet = () => shaking.size > 1 ? rest_(motor(at)) : hush(); // the other one's may go on
   const beat = i => {
-    if (playing !== mine) return; if (!f.beats[i]) return still(); const [strong, weak, ms] = f.beats[i], next = f.beats[i + 1], long = next && (next[0] || next[1]) ? ms + 80 : ms; // a beat lasts into the next one, so the motors change their strength and don't stop and start in between
-    if (!strong && !weak) hush(); else try { const m = motor(); shaken = true; (m?.playEffect ? m.playEffect('dual-rumble', {startDelay: 0, duration: long, strongMagnitude: strong, weakMagnitude: weak}) : m?.pulse(Math.max(strong, weak), ms))?.catch?.(() => {}); } catch {}
+    if (shaking.get(at) !== mine) return; if (!f.beats[i]) { quiet(); return void shaking.delete(at); } const [strong, weak, ms] = f.beats[i], next = f.beats[i + 1], long = next && (next[0] || next[1]) ? ms + 80 : ms; // a beat lasts into the next one, so the motors change their strength and don't stop and start in between
+    if (!strong && !weak) quiet(); else try { const m = motor(at); shaken = true; (m?.playEffect ? m.playEffect('dual-rumble', {startDelay: 0, duration: long, strongMagnitude: strong, weakMagnitude: weak}) : m?.pulse(Math.max(strong, weak), ms))?.catch?.(() => {}); } catch {}
     mine.timer = setTimeout(beat, ms, i + 1);
   };
   beat(0); return true;
 }
 window.feel = feel;
 function poll(t) {
-  const list = pads(), was = connected; connected = list.map(q => q.id).join(', '); if (was !== connected) { if (was && !connected && device === 'pad' && rule() === 'play' && place() === 'play') { dropAll(); tap('Escape'); } if (view() === 'commands') paint(); }
-  const at = place() + rule() + view(); if (at !== poll.at) { poll.at = at; if (poll.was !== place()) { rest = t + (place() === 'panel' || place() === 'sheet' ? 700 : 120); if (poll.was === 'play') still(); poll.was = place(); dropAll(); stick.dir = 0; stick.aim = true; lift(); } } // a new screen: nothing you still hold down counts there, but a stick held aside goes on walking
+  const list = pads(), was = connected; connected = list.map(q => q.id).join(', '); let fresh = []; if (was !== connected) { fresh = list.filter(q => !before[q.index]); for (const i in before) if (!list.some(q => q.index === +i)) delete before[i]; if (!window.coop?.plugs?.() && was && !connected && device === 'pad' && rule() === 'play' && place() === 'play') { dropAll(); tap('Escape'); } if (view() === 'commands') paint(); }
+  const at = place() + rule() + view(); if (at !== poll.at) { poll.at = at; if (poll.was !== place()) { rest = t + (place() === 'panel' || place() === 'sheet' ? 700 : 120); if (poll.was === 'play') still(); poll.was = place(); dropAll(); for (const s of SEATS) { s.stick.dir = 0; s.stick.aim = true; } if (shared()) using(device); lift(); } } // a new screen: nothing you still hold down counts there, but a stick held aside goes on walking
   for (const pad of list) {
     const {b, a} = read(pad), old = before[pad.index] || [], hit = i => b[i] && !old[i], left = i => !b[i] && old[i]; before[pad.index] = b;
     const any = b.findIndex((q, i) => q && !old[i]), far = Math.max(Math.hypot(a[0], a[1]), Math.hypot(a[2], a[3])) > 0.5;
-    if (any >= 0 || far) { poll.pad = pad.index; using('pad', brandOf(pad.id)); } if (poll.pad !== pad.index) continue;
-    const where = place(); if (where === 'play') inPlay(b, a, hit, left, t); else if (t > rest || where === 'menu') inMenu(where, b, a, hit, any, t);
+    if (any >= 0 || far) { poll.pad = pad.index; using('pad', brandOf(pad.id)); }
+    if (fresh.includes(pad) && window.coop?.seating) continue; // the press that made a new controller known only puts it on the card
+    const where = place(); if (shared() && where === 'play') { const i = window.coop.chairs.findIndex(c => c.index === pad.index); if (i >= 0) sit(i, () => inPlay(b, a, hit, left, t)); else if (hit(9)) tap('Escape'); continue; }
+    if (poll.pad !== pad.index) continue; if (where === 'play') inPlay(b, a, hit, left, t); else if (t > rest || where === 'menu') inMenu(where, b, a, hit, any, t);
   }
 }
 // The game dodges where you walk. To dodge the other way while walking on, it sees that direction for a moment, in the same instant.
@@ -547,5 +561,6 @@ new MutationObserver(() => { const m = el('menu'); if (!m?.dataset.mode) return;
 
 addEventListener('blur', () => { still(); dropAll(); lift(); asking = null; }); addEventListener('pagehide', still); document.addEventListener('visibilitychange', () => { if (document.hidden) still(); });
 root.dataset.controls = device; whichWay(); const loop = t => { requestAnimationFrame(loop); poll(t); touchLook(t); hintLook(); }; requestAnimationFrame(loop);
-window.controls = {get simple() { return simple; }, get device() { return device; }, get binds() { return {...binds}; }, get layout() { return layout(); }, get downs() { return [...downs.keys()]; }, get refused() { return refused; }, get place() { return place(); }, get way() { return way; }, get edge() { return edge; }, glass: GLASS};
+const about = q => ({index: q.index, id: q.id, brand: brandOf(q.id), name: PADS[brandOf(q.id)].name});
+window.controls = {sign, /** the controllers that are there, the one in use first */ get pads() { return pads().map(about).sort((a, b) => (b.index === poll.pad) - (a.index === poll.pad) || a.index - b.index); }, get simple() { return simple; }, get device() { return device; }, get binds() { return {...binds}; }, get layout() { return layout(); }, get downs() { return [...downs.keys()]; }, get refused() { return refused; }, get place() { return place(); }, get way() { return way; }, get edge() { return edge; }, glass: GLASS};
 })();

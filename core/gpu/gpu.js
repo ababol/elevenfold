@@ -24,7 +24,7 @@ class Gpu {
     this.most = device.limits.maxVertexBuffers; this.filters = device.features.has('float32-filterable'); this.stats = {}; this.count = {passes: 0, draws: 0, orders: 0, pipelines: 0, twins: 0, forged: 0, skipped: 0, programs: 0, submits: 0, bytes: 0, groups: 0, errors: 0}; this.errors = [];
     this.gpu = {cold: this.cold, device, adapter, name: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description].filter(Boolean).join(' '), stats: this.stats, count: this.count, errors: this.errors, flush: () => this.flush(), photo: () => this.photo(), waiting: () => this.making, made: () => this.count.pipelines};
     device.addEventListener('uncapturederror', e => { this.count.errors++; if (this.errors.length < 40 && !this.errors.includes(e.error.message)) this.errors.push(e.error.message); console.error('WebGPU: ' + e.error.message.slice(0, 1500)); });
-    this.lost = false; device.lost.then(i => { this.lost = true; canvas.dispatchEvent(new Event('webglcontextlost', {cancelable: true})); console.error('WebGPU: the graphics chip is gone: ' + i.message); });
+    this.lost = this.left = false; device.lost.then(i => { this.lost = true; if (this.left) return; canvas.dispatchEvent(new Event('webglcontextlost', {cancelable: true})); console.error('WebGPU: the graphics chip is gone: ' + i.message); });
     this.serial = 1; this.encoder = null; this.pass = null; this.list = []; this.making = 0;
     // the numbers of a picture
     this.ring = device.createBuffer({size: RING, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST}); this.ringBytes = new Uint8Array(RING); this.ringWords = new Uint32Array(this.ringBytes.buffer); this.ringAt = 0;
@@ -340,9 +340,15 @@ class Forge {
 const SHAPE = {'2D': 3553, '3D': 32879, Cube: 34067, '2DArray': 35866};
 const KINDS = {float: 5126, vec2: 35664, vec3: 35665, vec4: 35666, int: 5124, ivec2: 35667, ivec3: 35668, ivec4: 35669, bool: 35670, bvec2: 35671, bvec3: 35672, bvec4: 35673, mat2: 35674, mat3: 35675, mat4: 35676, sampler2D: 35678, sampler3D: 35679, samplerCube: 35680, sampler2DArray: 36289, uint: 5125, uvec2: 36294, uvec3: 36295, uvec4: 36296};
 
+// A page that is left (another floor, loading again) can keep everything on the graphics chip while the next one loads. On an iPhone the two together were too much: iOS closed Safari's whole graphics process (886 MB, 30 December 2026).
+// So it is given back at once. If the browser brings such a page back, it has to load again.
+function leaving(gl) {
+  addEventListener('pagehide', () => { if (gl.left) return; gl.left = true; for (const w of gl.forge?.workers || []) w.terminate(); gl.device.destroy(); try { gl.ringBytes.buffer.transfer(0); } catch {} });
+  const back = () => { if (gl.left && !document.hidden) location.reload(); }; addEventListener('pageshow', back); document.addEventListener('visibilitychange', back);
+}
 export async function openGpu(canvas) {
   if (!navigator.gpu) return null; const adapter = await navigator.gpu.requestAdapter({powerPreference: 'high-performance'}); if (!adapter) return null; const want = ['float32-filterable', 'timestamp-query'].filter(f => adapter.features.has(f)), l = adapter.limits;
-  const options = {requiredFeatures: want, requiredLimits: {maxVertexBuffers: l.maxVertexBuffers, maxInterStageShaderVariables: l.maxInterStageShaderVariables, maxTextureDimension2D: l.maxTextureDimension2D, maxBufferSize: l.maxBufferSize}}, device = await adapter.requestDevice(options), gl = new Gpu(canvas, adapter, device), own = canvas.getContext.bind(canvas); canvas.getContext = (kind, ...a) => kind === 'webgl2' ? gl : own(kind, ...a);
+  const options = {requiredFeatures: want, requiredLimits: {maxVertexBuffers: l.maxVertexBuffers, maxInterStageShaderVariables: l.maxInterStageShaderVariables, maxTextureDimension2D: l.maxTextureDimension2D, maxBufferSize: l.maxBufferSize}}, device = await adapter.requestDevice(options), gl = new Gpu(canvas, adapter, device), own = canvas.getContext.bind(canvas); leaving(gl); canvas.getContext = (kind, ...a) => kind === 'webgl2' ? gl : own(kind, ...a);
   // whoever copies the canvas in the middle of a picture wants what was ordered so far
   for (const K of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) if (K) { const was = K.prototype.drawImage; K.prototype.drawImage = function (src, ...a) { if (src === canvas) gl.flush(); return was.call(this, src, ...a); }; } if (window.FORGE ?? !window.GPU_ALONE) try { const safari = !/Chrome/.test(navigator.userAgent), many = window.FORGE > 0 ? window.FORGE : 2; /* 20 new programs on a Mac: 4.9 s with one, 2.5 s with two, and no less with four or six */ gl.forge = gl.gpu.forge = new Forge(gl, options, safari || window.FORGE > 0 ? many : 0); } catch (e) { console.warn('No helpers for the drawing programs:', e); } gl.gpu.settled = async (tell, rank) => gl.forge?.settled(tell, rank); return gl;
 }

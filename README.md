@@ -28,7 +28,7 @@ A castle floats above the garden, eleven floors high. A dragon wanted the music 
 - **Hold by night.** Monsters come out of the portals. Shoot in eight directions, dodge, double jump, and fetch your arrows back before the next wave.
 - **Wake the giant.** The Eye on your last wall closes the portals and wakes the boss of the floor.
 - **Free the band.** Every musician you free joins the song. The more of them, the fuller the music.
-- **Play as two.** Online with a friend, or both on one keyboard.
+- **Play as two.** Online with a friend, or both on one screen: a controller and the keyboard, or two controllers.
 
 | | |
 |---|---|
