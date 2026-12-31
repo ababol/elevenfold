@@ -35,6 +35,6 @@ export async function open(app, {init = '', fresh = true, loud = false} = {}) {
     async waitForFunction(f, a, {timeout = 30000, polling = 250} = {}) { for (const end = Date.now() + timeout; Date.now() < end;) { if (await evaluate(`!!(${code(f, a)})`).catch(e => { if (gone) throw e; return false; })) return; await sleep(polling / 1000); } throw Error(`not after ${timeout / 1000} s: ${code(f, a).slice(0, 160)}`); },
     keyboard: {press: k => evaluate(`(() => { const to = document.activeElement || document.body, o = {key: ${JSON.stringify(k)}, code: ${JSON.stringify(/^[a-z]$/i.test(k) ? 'Key' + k.toUpperCase() : k)}, bubbles: true, cancelable: true}; to.dispatchEvent(new KeyboardEvent('keydown', o)); to.dispatchEvent(new KeyboardEvent('keyup', o)); })()`)},
     // the glass itself, with the camera's notch: only on a simulated iPhone; the page alone on a real one
-    async screenshot({path: to} = {}) { let b; if (DEVICE) { const f = path.join(os.tmpdir(), `sim-${process.pid}.png`); await run('xcrun', ['simctl', 'io', DEVICE, 'screenshot', f]); b = fs.readFileSync(f); fs.rmSync(f); } else b = Buffer.from(await ask({picture: 1}), 'base64'); if (to) fs.writeFileSync(to, b); return b; }};
+    async screenshot({path: to} = {}) { let b; if (DEVICE) { const f = path.join(os.tmpdir(), `sim-${process.pid}-${DEVICE.slice(0, 8)}.png`); await run('xcrun', ['simctl', 'io', DEVICE, 'screenshot', f]); b = fs.readFileSync(f); fs.rmSync(f); } else b = Buffer.from(await ask({picture: 1}), 'base64'); if (to) fs.writeFileSync(to, b); return b; }};
   return page;
 }

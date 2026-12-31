@@ -68,25 +68,36 @@ final class Files: NSObject, WKURLSchemeHandler {
 
 /* ---------- the page ---------- */
 final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
-  let memory = Memory(), files = Files(); var page: WKWebView!, content: WKUserContentController!, dead = false, ends: [Date] = []
+  let memory = Memory(), files = Files(); var page: WKWebView!, content: WKUserContentController!, netRules: WKContentRuleList!, dead = false, ends: [Date] = [], floor = "", session: [String: String] = [:]
   override var prefersStatusBarHidden: Bool { true }
   override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all } // a swipe near the edge is a dodge first; iOS asks for a second one before it leaves the game
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
 
   override func viewDidLoad() {
     super.viewDidLoad(); view.backgroundColor = NIGHT
+    NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main) { [weak self] _ in self?.page?.scrollView.setContentOffset(.zero, animated: false) } // the page was pushed up for the field with the friend's code
+    guardNet { [self] in
+      fresh()
+      #if TESTING
+      door()
+      #endif
+      load()
+    }
+  }
+  // Every floor gets a page of its own. In one and the same page iOS still holds the old floor while the new one is being built, and at 2 GB it closes the page (iPhone 16 Pro, second or third floor of an evening).
+  func fresh() {
+    if let old = page { old.navigationDelegate = nil; old.stopLoading(); content.removeAllScriptMessageHandlers(); content.removeAllUserScripts(); content.removeAllContentRuleLists(); old.removeFromSuperview(); page = nil; content = nil }
     let c = WKWebViewConfiguration(); content = c.userContentController; c.setURLSchemeHandler(files, forURLScheme: SCHEME); content.add(self, name: "app")
     c.mediaTypesRequiringUserActionForPlayback = []; c.allowsInlineMediaPlayback = true; c.allowsAirPlayForMediaPlayback = false; c.allowsPictureInPictureMediaPlayback = false; c.dataDetectorTypes = []; c.preferences.javaScriptCanOpenWindowsAutomatically = false; c.preferences.isElementFullscreenEnabled = false
     page = WKWebView(frame: view.bounds, configuration: c); page.autoresizingMask = [.flexibleWidth, .flexibleHeight]; page.navigationDelegate = self; page.allowsLinkPreview = false; page.isOpaque = false; page.backgroundColor = NIGHT; page.underPageBackgroundColor = NIGHT
     let s = page.scrollView; s.contentInsetAdjustmentBehavior = .never; s.isScrollEnabled = false; s.bounces = false; s.showsVerticalScrollIndicator = false; s.showsHorizontalScrollIndicator = false
-    view.addSubview(page)
-    NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main) { [weak self] _ in self?.page.scrollView.setContentOffset(.zero, animated: false) } // the page was pushed up for the field with the friend's code
-    script(); guardNet { [self] in
-      #if TESTING
-      page.isInspectable = true; door()
-      #endif
-      load()
-    }
+    view.addSubview(page); content.add(netRules); script()
+    #if TESTING
+    page.isInspectable = true
+    #endif
+  }
+  func move(_ to: URL) { // to another floor: the old page saves as on every farewell, then it goes, and gets a moment to give its memory back
+    page.evaluateJavaScript("dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})); 1") { [self] _, _ in floor = ""; fresh(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in page.load(URLRequest(url: to)) } }
   }
   func load(_ hash: String = "") { dead = false; page.load(URLRequest(url: URL(string: HOME + memory.note.at + "/index.html" + hash)!)) }
 
@@ -95,21 +106,22 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
     let hosts = MEETING.flatMap { ["https://\($0)/", "wss://\($0)/"] }
     let rules: [[String: Any]] = ["^https?://", "^wss?://", "^ftp://"].map { ["trigger": ["url-filter": $0], "action": ["type": "block"]] } + hosts.map { ["trigger": ["url-filter": "^" + NSRegularExpression.escapedPattern(for: $0).replacingOccurrences(of: "\\/", with: "/")], "action": ["type": "ignore-previous-rules"]] }
     let text = String(data: try! JSONSerialization.data(withJSONObject: rules), encoding: .utf8)!
-    WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "net", encodedContentRuleList: text) { [self] list, error in guard let list else { fatalError("no net rules: \(String(describing: error))") }; content.add(list); then() } // never without them
+    WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "net", encodedContentRuleList: text) { [self] list, error in guard let list else { fatalError("no net rules: \(String(describing: error))") }; netRules = list; then() } // never without them
   }
   // What the game may ask the program for, and the second copy of the saves. Made anew for every page, so that it knows the newest state.
   // navigator.standalone: the game then behaves as from the Home Screen: under the camera, signs and buttons clear of it, no card about full screen (core/controls/controls.js).
   func script() {
     content.removeAllUserScripts(); let reached = LEVELS.filter { memory.note.reached.contains($0.id) }
     let js = """
-    (() => { const tell = m => window.webkit.messageHandlers.app.postMessage(m), kept = \(json(memory.saves));
+    (() => { const tell = m => window.webkit.messageHandlers.app.postMessage(m), kept = \(json(memory.saves)), tab = \(json(session));
+      try { for (const k in tab) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, tab[k]); } catch {}
       Object.defineProperty(navigator, 'standalone', {value: true, configurable: true});
       Object.defineProperty(window, 'desktop', {value: Object.freeze({phone: true, privacy: () => tell({privacy: 1}), levels: \(json(reached)), floors: \(json(LEVELS))})});
       try { for (const k in kept) if (localStorage.getItem(k) === null) localStorage.setItem(k, kept[k]); for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); if (kept[k] !== v) tell({set: k, to: v}); } } catch (e) { console.error('saves', e); }
       const P = Storage.prototype, {setItem, removeItem, clear} = P;
-      P.setItem = function (k, v) { setItem.call(this, k, v); if (this === localStorage) tell({set: String(k), to: String(v)}); };
-      P.removeItem = function (k) { removeItem.call(this, k); if (this === localStorage) tell({drop: String(k)}); };
-      P.clear = function () { clear.call(this); if (this === localStorage) tell({empty: 1}); };
+      P.setItem = function (k, v) { setItem.call(this, k, v); tell({[this === localStorage ? 'set' : 'tab']: String(k), to: String(v)}); };
+      P.removeItem = function (k) { removeItem.call(this, k); tell({[this === localStorage ? 'drop' : 'untab']: String(k)}); };
+      P.clear = function () { clear.call(this); tell({[this === localStorage ? 'empty' : 'untabAll']: 1}); };
       for (const k of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(k, e => { if (!e.target.closest?.('[data-privacy]')) return; e.stopImmediatePropagation(); if (k === 'click') window.desktop.privacy(); }, true);
     })();
     """
@@ -123,13 +135,14 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
     if b["privacy"] != nil { privacy() }
     else if let k = b["set"] as? String, let v = b["to"] as? String { if memory.saves[k] != v { memory.saves[k] = v; memory.changed() } }
     else if let k = b["drop"] as? String { memory.saves[k] = nil; memory.changed() } else if b["empty"] != nil { memory.saves = [:]; memory.changed() }
+    if let k = b["tab"] as? String { session[k] = b["to"] as? String } else if let k = b["untab"] as? String { session[k] = nil } else if b["untabAll"] != nil { session = [:] }
     #if TESTING
     if let t = b["log"] as? String { say("error", t) }
     #endif
   }
   func webView(_: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
     guard let u = a.request.url, a.targetFrame != nil, u.absoluteString.hasPrefix(HOME) else { return decisionHandler(.cancel) }
-    if a.targetFrame!.isMainFrame { note(u); script() }; decisionHandler(.allow)
+    if a.targetFrame!.isMainFrame { let to = u.pathComponents.count > 1 ? u.pathComponents[1] : ""; note(u); if !floor.isEmpty && to != floor { decisionHandler(.cancel); return DispatchQueue.main.async { self.move(u) } }; floor = to; script() }; decisionHandler(.allow)
   }
   func note(_ u: URL) {
     let id = u.pathComponents.count > 1 ? u.pathComponents[1] : "", hash = u.fragment ?? ""; guard LEVELS.contains(where: { $0.id == id }), !hash.hasPrefix("join=") else { return } // visiting a friend's floor is not reaching it
@@ -145,10 +158,11 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
     dead = true; if UIApplication.shared.applicationState == .active { again() } // behind other apps nothing may load: front() does it
   }
   func again() { // back to the last save. Three times in two minutes: stop and say so, instead of trying for ever
-    ends = ends.filter { $0.timeIntervalSinceNow > -120 } + [Date()]; if ends.count < 3 { return load() }
-    let a = UIAlertController(title: "ElevenFold needs more memory", message: "Your game is saved. Close other apps, then try again.", preferredStyle: .alert); a.addAction(UIAlertAction(title: "Try again", style: .default) { [self] _ in ends = []; load() }); present(a, animated: true)
+    ends = ends.filter { $0.timeIntervalSinceNow > -120 } + [Date()]; if ends.count < 3 { return afresh() }
+    let a = UIAlertController(title: "ElevenFold needs more memory", message: "Your game is saved. Close other apps, then try again.", preferredStyle: .alert); a.addAction(UIAlertAction(title: "Try again", style: .default) { [self] _ in ends = []; afresh() }); present(a, animated: true)
   }
-  func front() { UIApplication.shared.isIdleTimerDisabled = true; setNeedsUpdateOfScreenEdgesDeferringSystemGestures(); if dead && presentedViewController == nil { ends = []; load() } } // with a controller nobody touches the glass, and the screen would go dark
+  func afresh() { dead = false; floor = ""; fresh(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in load() } } // the graphics process ends with the page; a page that starts before the next one is there finds no graphics and stays empty
+  func front() { UIApplication.shared.isIdleTimerDisabled = true; setNeedsUpdateOfScreenEdgesDeferringSystemGestures(); if dead && presentedViewController == nil { ends = []; afresh() } } // with a controller nobody touches the glass, and the screen would go dark
   func behind() { // 'blur' pauses the game and saves
     UIApplication.shared.isIdleTimerDisabled = false; var id = UIBackgroundTaskIdentifier.invalid; let done = { if id != .invalid { UIApplication.shared.endBackgroundTask(id); id = .invalid } }
     id = UIApplication.shared.beginBackgroundTask(expirationHandler: done); page.evaluateJavaScript("dispatchEvent(new Event('blur')); window.save?.keep?.(true); 1") { _, _ in }
