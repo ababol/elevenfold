@@ -29,6 +29,7 @@ window.band = {
   atHome() { return LEVEL.number === TOWER[0] ? TWELVE_UP.slice(0, Math.max(this.home, this.joined().length)) : this.joined(); },
   /** the castle is won, with n of them: the last time counts, so whoever leaves the voice behind doesn't find her at the fire (Arnaud, 2026-12-28: only if forgiven). test: only for this visit */
   won(n, test = false) { this.home = n; if (!test) try { localStorage.setItem('elevenfold-home', this.home); } catch {} },
+  back: false, // through the portal of paradise, just now: the title begins without a key (menu.js)
   home: 0, // how many came home: written down when the castle is won. From another address it comes behind this one
   /** what the musician of this level says after their first notes */
   tells: TELLS[mateOf()] || '',
@@ -36,7 +37,7 @@ window.band = {
   says: (does, n = mateOf()) => `The ${BAND[n - 1].plays} ${does}${/drums$/.test(BAND[n - 1].plays) ? '' : 's'}`,
 };
 try { window.band.home = [11, 12].find(n => localStorage.getItem('elevenfold-home') === String(n)) || 0; } catch {}
-if (typeof location !== 'undefined') { const m = /^#home-(1[12])(t?)$/.exec(location.hash); if (m) { window.band.won(+m[1], !!m[2]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } }
+if (typeof location !== 'undefined') { const m = /^#home-(1[12])(t?)$/.exec(location.hash); if (m) { window.band.back = true; window.band.won(+m[1], !!m[2]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } }
 function resetBand() { mate = null; }
 function freeMate() {
   if (!mate || mate.free !== null) return; mate.free = 0; const y = standAt(mate.x); burst(mate.x, y - 26, ['#ffe9b0', '#ffb65c', '#bfd4ff', '#fff'], 34, 150); window.feel?.('free');
