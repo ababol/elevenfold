@@ -132,3 +132,5 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 /* an iPhone sees one button only: it lies there as it is, in the middle, instead of filling the whole width */
 @media (max-width:640px) and (max-aspect-ratio:1/1){#top .get>:only-child,#end .get>:only-child,#after .get>:only-child{flex:0 0 auto;margin:0 auto;flex-direction:row;gap:12px;font-size:19px;padding:12px 24px 13px 19px;text-align:left}#top .get>:only-child small,#end .get>:only-child small,#after .get>:only-child small{font-size:13px}#top .get>:only-child img,#end .get>:only-child img,#after .get>:only-child img{width:28px;height:28px}}
 @media (min-aspect-ratio:1/1) and (min-height:521px){#end .free span{display:block}}
+/* upright phones: the "Not yet" line stands above the buttons, not on them */
+@media (max-width:640px) and (max-aspect-ratio:1/1){html:not([data-hands=touch].playing) #tell{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 122px);width:max-content}}
