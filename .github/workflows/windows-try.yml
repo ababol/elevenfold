@@ -22,21 +22,22 @@ jobs:
     needs: pack
     runs-on: windows-latest
     timeout-minutes: 60
-    env: {TOKEN: "${{ github.token }}"}
+    strategy: {fail-fast: false, matrix: {part: [two, d3d11, default]}} # add plain for the start, the floors, saving and starting again (26 minutes; went through on 30 December 2026)
+    env: {TOKEN: "${{ github.token }}", PART: "${{ matrix.part }}"}
+    defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: tools/windows}
       - uses: actions/cache/restore@v4
         with: {path: packed, key: "packed-${{ github.run_id }}", enableCrossOsArchive: true, fail-on-cache-miss: true}
       - run: npm i --no-audit --no-fund --no-save --prefix tools/windows playwright-core@1
-      - run: node tools/windows/try.js packed/ElevenFold/ElevenFold.exe seen
-        timeout-minutes: 45
+      - timeout-minutes: 40
+        run: |
+          mkdir -p out; E=packed/ElevenFold/ElevenFold.exe
+          case $PART in
+            two) SLOW=5 PICS=1 FLOORS=2 PW=$PWD/tools/windows/node_modules/playwright-core DATA="$RUNNER_TEMP" node tools/windows/two.mjs out $E 2>&1 | tee out/two.txt ;;
+            plain) node tools/windows/try.js $E out ;;
+            *) ONLY=webgpu GPU_FLAGS="--use-webgpu-adapter=$PART" timeout 900 node tools/windows/try.js $E out ;;
+          esac
       - if: always()
-        run: node tools/windows/keep.js seen seen
-      - name: Two copies, over the real meeting service
-        if: always()
-        timeout-minutes: 10
-        shell: bash
-        run: FLOORS=2 PW=$PWD/tools/windows/node_modules/playwright-core DATA="$RUNNER_TEMP" node tools/windows/two.mjs two packed/ElevenFold/ElevenFold.exe > two.txt 2>&1; mkdir -p two && cp two.txt two/ && tail -30 two.txt
-      - if: always()
-        run: node tools/windows/keep.js two two
+        run: node tools/windows/keep.js out $PART
