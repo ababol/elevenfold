@@ -127,7 +127,7 @@ export async function openParadise({all = true, scene, camera, renderer, screen,
   const party = {held: new Set(), beat, time, me, people, beasts, props, fire, sound, group, water, danced: 0, copied: 0, spot: null, watching: false, busy: false, onExit: null, onBoard: null, credits: tvPicture, get near() { return near(); },
     pace: 2, all, page: null, // pace: beats a second of what is being played. page: the empty page (page.js)
     async music(seconds) { party.heard = seconds; },
-    writeBoard(rows, mine) { drawBoard(boardCanvas, rows, mine); boardMap.needsUpdate = true; }, press, draw, end, camera: cam3};
+    writeBoard(rows) { drawBoard(boardCanvas, rows); boardMap.needsUpdate = true; }, press, draw, end, camera: cam3};
   // the places where E does something: x, how near, the words beside the key
   function near() {
     if (party.page?.on) return null;
@@ -246,8 +246,8 @@ function screenBox(f, name = 'screen') { const mine = new Set(f.joints.flatMap((
 
 /* ---------- the board of names ---------- */
 export const clockOf = s => { s = Math.round(s); const h = floor(s / 3600), m = floor(s / 60) % 60, q = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${q}` : `${m}:${q}`; };
-function drawBoard(c, rows, mine) {
+function drawBoard(c, rows) { // rows: board.view(). Seven fit; whoever stands below them has the last line
   const g = c.getContext('2d'), W = c.width, H = c.height; const back = g.createLinearGradient(0, 0, 0, H); back.addColorStop(0, '#2b1650'); back.addColorStop(1, '#4a1d63'); g.fillStyle = back; g.fillRect(0, 0, W, H); g.textBaseline = 'middle'; g.fillStyle = '#ffd76a'; g.font = '700 84px Garden, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('They made it', W / 2, 78);
-  const list = rows.slice(0, 7); if (!list.length) { g.fillStyle = '#ffe9d2'; g.font = '700 54px Garden, system-ui, sans-serif'; g.fillText('Nobody yet', W / 2, H / 2); return; }
-  list.forEach((r, i) => { const y = 188 + i * 98, me = r.id && r.id === mine; if (me) { g.fillStyle = 'rgba(255,215,106,.22)'; g.beginPath(); g.roundRect(28, y - 44, W - 56, 88, 18); g.fill(); } g.font = '700 58px Garden, system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = i < 3 && !r.test ? ['#ffd76a', '#dfe6ff', '#ffb27a'][i] : '#b9a4e8'; g.fillText(r.test ? '' : String(i + 1), 56, y); g.fillStyle = r.test ? '#b9a4e8' : '#fff3df'; g.fillText(r.name, 130, y, 410); g.textAlign = 'right'; g.font = '700 48px Garden, system-ui, sans-serif'; g.font = '700 36px Garden, system-ui, sans-serif'; g.fillText(r.test ? 'test' : `${r.deaths === null ? '' : r.deaths === 1 ? '1 death, ' : `${r.deaths} deaths, `}${r.day} day${r.day === 1 ? '' : 's'}`, W - 230, y, 330); g.font = '700 48px Garden, system-ui, sans-serif'; g.fillText(clockOf(r.time), W - 52, y); });
+  const own = rows.findIndex(r => r.mine), list = own > 6 ? [...rows.slice(0, 6), rows[own]] : rows.slice(0, 7); if (!list.length) { g.fillStyle = '#ffe9d2'; g.font = '700 54px Garden, system-ui, sans-serif'; g.fillText('Nobody yet', W / 2, H / 2); return; }
+  list.forEach((r, i) => { const y = 188 + i * 98, me = r.mine; if (me) { g.fillStyle = 'rgba(255,215,106,.22)'; g.beginPath(); g.roundRect(28, y - 44, W - 56, 88, 18); g.fill(); } g.font = '700 58px Garden, system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = i < 3 && !r.test ? ['#ffd76a', '#dfe6ff', '#ffb27a'][i] : '#b9a4e8'; g.fillText(r.place ?? '', 56, y, 66); g.fillStyle = r.test ? '#b9a4e8' : '#fff3df'; g.fillText(r.name, 130, y, 410); g.textAlign = 'right'; g.font = '700 48px Garden, system-ui, sans-serif'; g.font = '700 36px Garden, system-ui, sans-serif'; g.fillText(r.test ? 'test' : `${r.deaths === null ? '' : r.deaths === 1 ? '1 death, ' : `${r.deaths} deaths, `}${r.day} day${r.day === 1 ? '' : 's'}`, W - 230, y, 330); g.font = '700 48px Garden, system-ui, sans-serif'; g.fillText(clockOf(r.time), W - 52, y); });
 }

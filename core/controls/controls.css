@@ -123,5 +123,5 @@ html[data-phone] body{-webkit-user-select:none;user-select:none;-webkit-touch-ca
 #edges{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 html[data-covers] #menu .mute{right:calc(env(safe-area-inset-right,0px) + 16px)}
 html[data-covers] #menu [data-fill]{right:calc(env(safe-area-inset-right,0px) + 68px)}
-html[data-covers] #menu .dev-open{left:calc(env(safe-area-inset-left,0px) + 16px)}
+html[data-covers] #menu :is(.dev-open,.board-open){left:calc(env(safe-area-inset-left,0px) + 16px)}
 html[data-covers] #panel{padding-left:calc(env(safe-area-inset-left,0px) + 24px);padding-right:calc(env(safe-area-inset-right,0px) + 24px)}
