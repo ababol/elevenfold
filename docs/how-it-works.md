@@ -255,6 +255,7 @@ Computers, iPhones and iPads draw with WebGPU; Android (not tried there yet) and
 
 - **Shaders take time in Safari's engine**: 0.3 s for each one the browser has never seen, a few ms at later starts, and it finishes one only when it is first drawn with. Two helpers (`Forge` in `gpu.js`) make each one and draw with it once, before the game does.
 - **What has no shader yet is not drawn**, but only in pictures that are drawn again all the time: the main picture, shadows, and render targets marked `target.again = true` (`GPU.road` in `core/view/view.js`). Never mark one that is drawn once and kept.
+- **When the graphics chip is taken away** (a driver fails, iOS is short of memory), the game saves itself and loads the floor again (`drawAgain` in `core/view/mat.js`). In Chrome's engine on a computer, the program for Windows too, it then draws with WebGL at once; on phones and in Safari's engine it first tries WebGPU once more, and takes WebGL if that fails within a minute. This lasts until the tab or the program is closed.
 - **The very first start** is therefore longer: the title's shaders come first, and if Play is pressed early the loading screen returns until the picture, or the opening shot, is complete (`hold` in `core/main.js`).
 
 ## The icon on a phone's home screen
@@ -293,7 +294,7 @@ Two can also play at one computer ("Same screen"): one with a controller and the
 | `node tests/same-sounds.js OLD NEW` | they sound the same |
 | `PHONE=1 node tests/far-land.js build/NN`, also with `turn=36` or `ENGINE=webgpu` | the far trees of a phone move smoothly while Sella walks: no jump when their picture is renewed |
 | `ENGINE=webgpu node tests/first.js build/NN night8,boss1,boss3` | no shader is drawn with first in play: every COLD list is empty |
-| `node tests/chip-gone.js build/01 1` (or `2`) | a phone whose graphics chip is taken away while the game loads: it loads again by itself, the second time with WebGL. A page that is left gives everything on the chip back |
+| `node tests/chip-gone.js build/01 1` (or `2`) | a phone whose graphics chip is taken away while the game loads: it loads again by itself, the second time with WebGL. A page that is left gives everything on the chip back. `PHONE=0` in front: a computer, with WebGL after the first time; `play` instead of `1`: in the middle of a game. `PHONE=0 SAFARI=1` and `2`: the Mac app |
 | `PHONE=1 node tests/leaving.js build/01` | a phone that opens the game twice in one tab: the page that is left lets go of its points, pictures and sounds at once. iOS allows both together 2,048 MB and closes the game above that. Also that faces, unpacked only when needed, still blink |
 | `ENGINE=webgpu node tests/helpers.js build/12` | the helpers that make drawing programs go after 20 s without work and come back for the next order |
 | `ENGINE=webgpu node tests/held.js build/01` | pictures that were thrown away really leave the memory: stillHeld stays near 0 |
