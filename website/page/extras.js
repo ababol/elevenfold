@@ -18,7 +18,7 @@ export function buttons() {
   for (const box of document.querySelectorAll('.get')) box.replaceChildren(...LIST.map(([id, a, b, to, says], i) => {
     const e = document.createElement(to ? 'a' : 'button'); if (to) { e.href = to; e.rel = 'noopener'; if (!/\.(zip|exe|dmg|msi)$/.test(to)) e.target = '_blank'; } else e.type = 'button';
     e.className = !to && (i || LIST.some(l => l[3])) ? 'soon' : ''; e.innerHTML = `<img src="kit/brand/${id}.svg" alt=""><span><small>${a}</small>${box.dataset.place === 'after' ? b.replace(/^(on|for) /, '') : b}</span>`;
-    e.onclick = () => { if (says) tell(says); dispatchEvent(new CustomEvent('asked', {detail: id})); }; return e;
+    e.onclick = () => { if (!to) tell(says); dispatchEvent(new CustomEvent('asked', {detail: id})); }; return e;
   }));
   const free = document.querySelector('#end .free'); if (ALSO && !free.dataset.also) { free.dataset.also = 1; free.insertAdjacentHTML('beforeend', ` <span>Also for ${ALSO}.</span>`); }
 }
