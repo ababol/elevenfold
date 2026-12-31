@@ -24,7 +24,7 @@ async function file(request) {
   return new Response('', {status: 404});
 }
 
-const MEETING = ['0.peerjs.com', 'elevenfold-relay.elevenfoldgame.workers.dev']; // core/coop/line.js: SERVERS
+const MEETING = ['0.peerjs.com', 'elevenfold-relay.elevenfoldgame.workers.dev' /* core/coop/line.js: SERVERS */, 'scores.elevenfoldgame.com' /* the leaderboard, for who joins it: tools/build.js --scores */];
 let win = null;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 ipcMain.on('quit', () => app.quit()); ipcMain.on('levels', e => { e.returnValue = {reached: LEVELS.filter(l => note.reached.includes(l.id)), all: LEVELS}; });
@@ -35,7 +35,7 @@ app.whenReady().then(() => {
   const {width, height} = screen.getPrimaryDisplay().workAreaSize, w = Math.min(1600, Math.round(width * 0.85)), h = Math.round(Math.min(w * 9 / 16, height * 0.9));
   win = new BrowserWindow({width: w, height: h, minWidth: 960, minHeight: 540, useContentSize: true, fullscreen: note.full && !process.env.WINDOWED, backgroundColor: '#0b1a33', title: 'ElevenFold', icon: path.join(HERE, 'icon.png'), show: false, webPreferences: {preload: path.join(HERE, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: !!process.env.LOOK, backgroundThrottling: false, spellcheck: false}});
   win.once('ready-to-show', () => win.show()); win.on('page-title-updated', e => e.preventDefault());
-  const c = win.webContents; c.session.webRequest.onBeforeRequest({urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*']}, (d, answer) => { let ok = false; try { const u = new URL(d.url); ok = MEETING.includes(u.host) && /^(https|wss):$/.test(u.protocol); } catch {} answer({cancel: !ok}); }); // only the service that introduces two players, and only once somebody chooses that; the game itself goes straight between the two
+  const c = win.webContents; c.session.webRequest.onBeforeRequest({urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*']}, (d, answer) => { let ok = false; try { const u = new URL(d.url); ok = MEETING.includes(u.host) && /^(https|wss):$/.test(u.protocol); } catch {} answer({cancel: !ok}); }); // only the service that introduces two players and the leaderboard, each only once somebody chooses it; the game itself goes straight between the two
   c.session.setPermissionRequestHandler((_, what, answer) => answer(['fullscreen', 'pointerLock', 'keyboardLock'].includes(what))); c.setWindowOpenHandler(() => ({action: 'deny'})); c.on('will-navigate', e => { if (!e.url.startsWith('game://elevenfold/')) e.preventDefault(); });
   c.on('did-navigate', (_, url) => { const at = new URL(url), id = at.pathname.split('/')[1]; if (!LEVELS.some(l => l.id === id) || at.hash.startsWith('#join=')) return; /* visiting a friend's floor is not reaching it */ if (at.hash !== '#two') note.at = id; /* they went up in the friend's journey; their own waits where it was */ if (!note.reached.includes(id)) note.reached = [...note.reached, id]; keep(); });
   c.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && !k.isAutoRepeat && (k.key === 'F11' || k.key === 'Enter' && k.alt)) { e.preventDefault(); note.full = !win.isFullScreen(); win.setFullScreen(note.full); keep(); } });
