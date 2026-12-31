@@ -5,6 +5,7 @@ import {load, figure, still as model} from './view/models.js';
 import {newPerson} from './view/people.js';
 import * as SHIP from './air/zeppelin.js';
 import * as FILM from './air/film.js';
+import {createSlices} from './slices.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, soft = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, ease5 = x => { x = clamp(x, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); };
 export const HAND = 4.8, ROAD = .62; // ROAD: part of the arrival at which Sella stands on the road
 //          // second of the tape at which the page's normal camera has the picture
@@ -97,7 +98,7 @@ export async function createArrival({V, R, player, still, coarse}) {
     own.l.set(Math.cos(way) * Math.cos(tip), Math.sin(tip), Math.sin(way) * Math.cos(tip)).multiplyScalar(12).add(own.p);
   }
   let bend = null, back = 0; const seen = []; // back from the tape: the two cameras never stand in quite the same place, so the difference is carried along and fades
-  S.enter = (glides = false) => { S.on = V.intro.on = true; V.intro.move = move; V.intro.look = look; hold.visible = true; if (glides) { lastU = 1; back = 1; bend = {p: camera.position.clone(), l: focus.clone(), f: camera.fov}; if (seen.length > 1 && seen[1].p.distanceTo(seen[0].p) < 3) for (const k of ['p', 'l']) bend[k].add(seen[1][k]).sub(seen[0][k]); /* and at the same speed */ } else { V.views.fresh = V.views.snap = true; lastU = -1; back = 0; } };
+  S.enter = (glides = false, same = false) => { S.on = V.intro.on = true; V.intro.move = move; V.intro.look = look; hold.visible = true; if (glides) { lastU = 1; back = 1; bend = {p: camera.position.clone(), l: focus.clone(), f: camera.fov}; if (seen.length > 1 && seen[1].p.distanceTo(seen[0].p) < 3) for (const k of ['p', 'l']) bend[k].add(seen[1][k]).sub(seen[0][k]); /* and at the same speed */ } else { V.views.fresh = !same; V.views.snap = true; lastU = -1; back = 0; } };
   S.leave = () => { S.on = V.intro.on = false; V.intro.move = V.intro.look = () => {}; hold.visible = false; for (const c of crew) c.a.root.visible = false; };
   let step = 0;
   function move(dt) {
@@ -128,9 +129,10 @@ export async function createArrival({V, R, player, still, coarse}) {
   /** the clock of wind and water has gone on during the arrival: the tape's pictures keep that lead, so that no sail jumps */
   S.lead = f => { const at = now; now = at + clock9; try { f(); } finally { now = at; } seen.push({p: camera.position.clone(), l: focus.clone()}); if (seen.length > 2) seen.shift(); };
   /** everything that the graphics card has to learn, before anybody sees it: shaders first, side by side, then hidden pictures of the places on the way */
-  S.warm = async (before, after, gently) => {
+  S.warm = async (before, after, gently, each) => {
     const pause = () => new Promise(r => setTimeout(r, 60)); before(); S.enter(); S.u = 0; camera.updateMatrixWorld(); R.setRenderTarget(V.debug.screen.main); const ready = R.compileAsync ? R.compileAsync(scene, camera).catch(() => {}) : null; R.setRenderTarget(null); S.leave(); after(); await Promise.race([ready, new Promise(r => setTimeout(r, 6000))]); await gently?.(); /* the first draw of a program costs 30 ms even when it is built: a few in each picture, so that the flight goes on */
-    for (const u of [.05, .45, .8, 1]) { await pause(); before(); S.enter(); S.draw(0, u); S.leave(); after(); }
+    const {main} = V.debug.screen, slices = window.SLICES = createSlices(R, each, to => !to || to === main || !!to.again);
+    await slices.run([.05, .45, .8, 1].map(u => same => { before(); S.enter(false, same); V.debug.screen.fresh = true; /* with reflection and shadows */ S.draw(0, u); S.leave(); after(true); }));
   };
   S.leave(); return S;
 }

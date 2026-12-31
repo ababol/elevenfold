@@ -4,6 +4,7 @@ import {smooth, lerp, clamp01} from './view/kit.js';
 import {dancePose} from './view/dances.js';
 import {singer} from './sing.js';
 import {putBowAway} from './bow.js';
+import {low} from './low.js';
 const X = x => x * .05, aspect = () => innerWidth / innerHeight;
 const pose = (x, y, z, tx, ty, tz, fov) => [x, y, z, tx, ty, tz, fov], mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 /** the last picture, in metres from the gate (its x). Seen from the field in front: the stairs he became rise to the lit gate, before them Sella and Anselm on the bank, the sun beside them. Wide windows: the words at the left. Upright: words above and below */
@@ -15,7 +16,7 @@ const shot = () => aspect() < 1.1 ? SHOTS.tall() : SHOTS.wide();
 const gateAt = () => [X(gate.x), 10.3 + 1.75, -.9];
 export function createAfter({film, still, beat = () => null}) {
   const A = {fill: 0, open: 0, on: false, leaving: null}; let from = null, last = null, seconds = 0, spot = null; const V = {};
-  const final = () => { const g = X(gate.x), c = shot().cam; return pose(g + c[0], c[1], c[2], g + c[3], ...c.slice(4)); };
+  const final = () => { const g = X(gate.x), c = shot().cam; return pose(g + c[0], c[1], c[2], g + c[3], c[4], c[5], 360 / Math.PI * Math.atan(Math.tan(c[6] * Math.PI / 360) * low.zoom)); };
   const near = () => { const [x, y, z] = gateAt(); return pose(x - .5, y - .1, z + 3.1, x, y, z, 46); }, out = () => { const [x, y, z] = gateAt(); return pose(x - 2.6, y - .4, z + 6.2, x - .1, y - .1, z, 48); };
   /** where the camera is now, or null: the page's and the game's own cameras go on */
   const now = () => {
