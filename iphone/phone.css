@@ -12,3 +12,4 @@
 /* while the friend's code is typed, its explanation makes room, or iOS pushes the page up */
 #menu .view[data-view=card] .sheet:has(input.code:not([readonly]):focus) p{display:none}
 #menu input.code::placeholder{color:#b9c6e4;opacity:1}
+#menu .view[data-view=card] input.code:not([readonly]){min-width:320px}
