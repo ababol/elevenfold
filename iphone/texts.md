@@ -66,7 +66,7 @@ All, without mainland China and Vietnam: both ask for a government licence for g
 
 ## Notes for Apple's review
 ElevenFold is a complete game for one or two players, with a ground floor and eleven castle floors. Everything is inside the app: it loads no web page and has no account. It needs the internet only for Play as two and for the leaderboard.
-How to see the game quickly: Play starts the ground floor. Hold the iPhone sideways. The left thumb walks, the big button on the right jumps, and held near a building it builds or hires. A quick swipe dodges. Sella shoots by herself. The floors reached so far are under Floors.
+How to see the game quickly: Play starts the ground floor. Hold the iPhone sideways. The left thumb walks, the big button on the right jumps, and held near a building it builds or hires. A quick swipe dodges. Sella shoots by herself. "New game" on the title screen always begins on the ground floor. "Floors", to play any floor again, appears there once the whole castle is won.
 How to see two players: on two devices, Play as two, Invite a friend shows a code; on the other one, Play as two, Join a friend takes it. There is no chat and no matching with strangers.
 The leaderboard is on the title screen, bottom left. A nickname can only be typed after the last boss, at the end of a whole game, and joining is optional. Rude words are refused, every name has "Report" beside it, and three reports hide a name for everybody. "Delete my scores" appears there once a score was sent from this device. Contact: contact@elevenfoldgame.com.
 The local network is used only for the direct connection between two players (WebRTC).
