@@ -5,22 +5,30 @@
 // - so it also goes online, where only this player can read it, and where their other devices find it (cloud.js).
 // A game for two is saved on the computer of the one who invited, as their own game: they can continue it alone, or let the friend step in again. Not saved: scenes of the developer menu. A saved game stays as it was while you try those.
 import {openStore, place, personalLink, mailLink, ANY, OURS} from './cloud.js';
-const N = LEVEL.number, KEY = `elevenfold-save-${LEVEL.key || String(N).padStart(2, '0')}${place}`, LOST = 'elevenfold-lost', EVERY = 5; // seconds between two saves in this browser
+const N = LEVEL.number, KEY = `elevenfold-save-${LEVEL.key || String(N).padStart(2, '0')}${place}`, LOST = 'elevenfold-lost', WAY = n => `elevenfold-way-${n}${place}`, EVERY = 5; // seconds between two saves in this browser
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), wait = s => new Promise(ok => setTimeout(ok, s * 1000));
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 const parse = t => { try { const r = JSON.parse(t); return r && r.at && r.trail ? r : null; } catch { return null; } };
 
+/** the castle is won and no new game has begun: floors are played again for fun, and nothing of that is saved or counted (rules/band.js) */
+const finished = () => !!window.band?.finished;
 /** games that ended in death: neither an old address nor a second window brings them back */
 export const lost = id => !!id && (read(LOST) || '').split(' ').includes(id);
-const lose = id => { if (id && !lost(id)) write(LOST, [...(read(LOST) || '').split(' ').filter(Boolean), id].slice(-40).join(' ')); };
-/** a journey from its first level on. from: the level it began in, 0 when it doesn't count. days, time: what earlier levels and lost lives took */
+const lose = id => { if (id && !lost(id)) write(LOST, [...(read(LOST) || '').split(' ').filter(Boolean), id].slice(-60).join(' ')); };
+/** The way up to a level, as it stands behind the # of its address. It is written down before the page of that level opens: a program that is closed while the next floor loads comes back without it, and the army and the gear would be gone. */
+export const wayTo = (n, way) => { if (!finished()) write(WAY(n), way); }, wayHere = () => !finished() && read(WAY(N)) || '';
+/** the saved games of all floors that stand beside this one, by their keys */
+const ours = what => RegExp(`^elevenfold-${what}-[a-z0-9]+${place}$`), saves = () => { try { return Object.keys(localStorage).filter(k => ours('save').test(k)).map(k => [k, parse(read(k))]); } catch { return []; } };
+/** forgets the saved games of all floors and the ways up to them. lose(): should one of them still lie online or in a second window, it is over there too. but: this one stays */
+const wipe = but => { for (const [k, r] of saves()) if (k !== but) { lose(r?.game); try { localStorage.removeItem(k); } catch {} } try { for (const k of Object.keys(localStorage)) if (ours('way').test(k)) localStorage.removeItem(k); } catch {} };
+/** a journey from its first level on. from: the level it began in, 0 when it doesn't count (played as a test, or begun for two). days, time: what earlier levels and lost lives took */
 const newTrail = (from = N) => ({id: newId(), from, deaths: 0, days: 0, time: 0});
 
 /** arrived: {pass, trail} from the address of the page. pass: the name of the game that was won in the level before; it opens this level once. two(): a friend's game is running here. changed(): the menu should look again */
 export function createSave({arrived = null, two = () => false, changed = () => {}}) {
-  let game = null, pass = arrived?.pass || null, trail = arrived?.trail || newTrail(), stored = parse(read(KEY)), works = true, seen = '', since = 0; // game: the name of the one that is being saved, null: what is played now is not
+  let game = null, pass = arrived?.pass || null, trail = arrived?.trail || newTrail(), stored = parse(read(KEY)), works = true, seen = '', since = 0, hearts = Infinity, ended = false; // game: the name of the one that is being saved, null: what is played now is not
   let store = null, asking = ANY, next = null, sending = false, sentAt = -1e9; // the copy online: where, whether it may still hold something newer, what goes there next
-  const live = () => stored && !stored.over && !lost(stored.game) && (!arrived || stored.pass === arrived.pass) ? stored : null; // who arrives on a new journey begins this level anew
+  const live = () => stored && !finished() && !stored.over && !lost(stored.game) && (!arrived || stored.pass === arrived.pass) ? stored : null; // who arrives on a new journey begins this level anew
   const total = () => ({...trail, from: game ? trail.from : 0, days: trail.days + dayHere(), time: Math.round(trail.time + stats.time)});
   const spent = (t, r) => ({...t, days: t.days + (r.spent?.days || 0), time: t.time + (r.spent?.time || 0)});
 
@@ -57,8 +65,10 @@ export function createSave({arrived = null, two = () => false, changed = () => {
     ready, keep, total, get info() { return live(); }, get on() { return !!game; }, get trail() { return trail; }, get name() { return game || newId(); },
     /** a new game starts, just before reset(). anew: the player gives the saved one up. Without it a saved game is never replaced, and this one is not saved */
     begin(anew = false) {
-      const old = live(); seen = ''; if (old && !anew && old.game !== game) { game = null; return; }
-      if (old && anew) { lose(old.game); lose(old.pass); trail = N === 1 ? newTrail() : {...spent(old.trail, old), deaths: old.trail.deaths + 1}; arrived = pass = came = null; } // level 1 is where every journey begins; further up, giving up is losing
+      if (finished()) { game = null; trail = newTrail(0); return; }
+      const old = live(); seen = ''; hearts = Infinity; if (old && !anew && old.game !== game) { game = null; return; }
+      if (ended) { trail = newTrail(); ended = false; } // the last journey is over and written down
+      else if (old && anew) { lose(old.game); lose(old.pass); trail = N === 1 ? newTrail() : {...spent(old.trail, old), deaths: old.trail.deaths + 1}; arrived = pass = came = null; } // level 1 is where every journey begins; further up, giving up is losing
       else if (state === 'won') trail = N === 1 ? newTrail() : total(); // the same level once more
       else if (state === 'ready' && !arrived) trail = N > 1 && stored?.over && !stored.done ? stored.trail : newTrail();
       else if (state === 'play' && !arrived) trail = newTrail(0); // begun for two
@@ -67,7 +77,15 @@ export function createSave({arrived = null, two = () => false, changed = () => {
     /** lost: the save is gone, the trail counts it */
     died() { if (game) { trail = {...total(), deaths: trail.deaths + 1}; over(); } },
     /** the journey ends here: paradise, or the last level there is on this site. The trail goes to the ranking */
-    finish() { const t = total(); if (game) { trail = t; over({done: true}); } return t; },
+    finish() { const t = total(); if (game) { trail = t; ended = true; over({done: true}); if (NAMES.ground) wipe(KEY); } return t; },
+    /** a journey of their own waits on some floor: whoever helped a friend to the top of the castle still has that one, and hasn't finished the game */
+    get waits() { return saves().some(([, r]) => r && !r.over && !lost(r.game)); },
+    /** a new game from the ground floor on: nothing of the last one stays, on no floor */
+    fresh() { if (NAMES.ground) { wipe(); stored = next = null; } arrived = pass = came = game = null; ended = false; trail = newTrail(); },
+    /** help from the developer menu: from here on the journey is a test, on every floor and after every pause */
+    spoil() { trail = {...trail, from: 0, tested: true}; },
+    /** a friend plays along: the leaderboard says so */
+    together() { trail = {...trail, two: true}; },
     /** once everything has arrived online */
     async sent() { for (let i = 0; i < 60 && (sending || next && store); i++) await wait(0.25); },
     /** the link that opens the saved game on another device, null where there is none */
@@ -76,15 +94,18 @@ export function createSave({arrived = null, two = () => false, changed = () => {
     get mail() { return this.link && mailLink(); },
     /** what is played now is not saved: a scene of the developer menu, or a friend's game, whose journey we count along */
     leave(theirs = null) { game = null; seen = ''; if (theirs) trail = theirs; },
-    tick(dt) { if ((since += dt) < EVERY || state !== 'play') return; since = 0; keep(); },
+    tick(dt) {
+      if (state !== 'play') return; const hurt = p.hp < hearts; hearts = p.hp;
+      if ((since += dt) < EVERY && !hurt) return; since = 0; keep(); // a lost heart is written down at once: switching the game off doesn't bring it back
+    },
     /** puts the saved game back. False: it came from an older version of the game and could not be opened; then this level has begun anew, with who came along */
     load() {
-      const r = live(); game = r.game; pass = r.pass; trail = r.trail; seen = ''; came = r.came; reset(); if (r.build === NAMES.build) { world.unpack(r.world, null, true); settle(); return true; }
+      const r = live(); game = r.game; pass = r.pass; trail = r.trail; seen = ''; hearts = Infinity; came = r.came; reset(); if (r.build === NAMES.build) { world.unpack(r.world, null, true); settle(); return true; }
       try { world.unpack(r.world, r.names, true); settle(); attempt(); return true; } catch (e) { console.warn('The saved game is from another version', e); came = r.came; reset(); trail = spent(trail, r); return false; }
     },
     /** what the pause menu says about it */
     get note() {
-      if (two() || !/^(play|paused)$/.test(state)) return ''; if (!game) return live() ? `This game isn't saved. Your saved game, on ${N === 1 ? 'the ' : ''}${floorName()}, day ${live().day}, is still there.` : 'This game isn\'t saved.';
+      if (two() || !/^(play|paused)$/.test(state)) return ''; if (!game && finished()) return 'You have finished the game, so this isn\'t saved and doesn\'t count for the leaderboard. "New game" on the title screen starts a run that does.'; if (!game) return live() ? `This game isn't saved. Your saved game, on ${N === 1 ? 'the ' : ''}${floorName()}, day ${live().day}, is still there.` : 'This game isn\'t saved.';
       return asking ? '' : (store || works && !window.claude?.use) ? 'Your game is saved. You can close it and continue later.' : 'Your game can\'t be saved here. It ends when you close this page.';
     },
   };

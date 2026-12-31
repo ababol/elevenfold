@@ -1,5 +1,6 @@
 // The title and pause menu of the garden level, without its old pixel look. Two entries: Play or Resume, and Commands. Each title screen dresses it with its own logo, mark and title.css.
 import {createBandstand} from './bandstand/bandstand.js';
+import {boardOnline} from './cloud.js';
 const COMMANDS = [
   {keys: ['KeyA', 'KeyD'], does: 'Move left and right'},
   {keys: ['KeyA', 'KeyA'], or: ['KeyD', 'KeyD'], does: 'Tap twice to dodge'},
@@ -14,6 +15,9 @@ const COMMANDS = [
 // The menu song grows with the band (rules/band.js): once alone, then with every musician who is free. All versions have the same notes at the same places. loop: length in seconds of the 48 bars; joins: seconds in which a new musician fades in
 const MENU_MUSIC = {file: n => n ? `music/band-${String(n).padStart(2, '0')}.mp3` : 'music/menu.mp3', loop: 128, volume: 0.55, joins: 2.5}, musicians = title => { const b = window.band, n = b?.joined().length || 0, all = title && b?.atHome?.().length || n; return NAMES.evening?.includes(all) ? all : n; }; // the title of the ground floor has everybody once the castle is won, where the build brings that song along
 
+// In the programs for Mac, Windows and iPhone: all floors, to play any of them again once the game is finished (Arnaud, 2026-12-31: "keep it only once you finish game"). A new game hides them again.
+const FLOORS = window.desktop?.floors, finished = () => !!window.band?.finished, above = () => NAMES.ground && placeOf() > 1; // above: "New game" leads down to the ground floor (main.js)
+
 export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], helps = [], logo = 'ElevenFold', mark = '', leave = 0.21, on = () => {}, two = null, saved = null}) { // saved: the saved game (save.js)
   const stop = new AbortController(), opt = {signal: stop.signal};
   const caps = {ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→', Escape: 'Esc'};
@@ -23,14 +27,15 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   root.tabIndex = -1;
   root.innerHTML = `<h1 class="logo" aria-label="ElevenFold">${logo}</h1>
     <div class="view" data-view="start"><button class="start">Press any key</button></div>
-    <div class="view" data-view="main"><figure class="bandstand" hidden><canvas aria-hidden="true"></canvas><figcaption></figcaption></figure><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="anew" hidden>${mark}<span>New game</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}</nav><p class="kept" hidden></p><button class="elsewhere" data-do="link" hidden>Continue on another device</button><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
+    <div class="view" data-view="main"><figure class="bandstand" hidden><canvas aria-hidden="true"></canvas><figcaption></figcaption></figure><nav class="items" aria-label="Menu"><button data-do="play">${mark}<span>Play</span></button><button data-do="anew" hidden>${mark}<span>New game</span></button><button data-do="commands">${mark}<span>Commands</span></button>${two ? `<button data-do="two">${mark}<span>${two.name}</span></button>` : ''}${FLOORS ? `<button data-do="levels" hidden>${mark}<span>Floors</span></button>` : ''}</nav><p class="kept" hidden></p><button class="elsewhere" data-do="link" hidden>Continue on another device</button><p class="note" hidden>You need a keyboard to play, so open this on a computer.</p></div>
     <div class="view" data-view="commands"><section class="sheet" aria-label="Commands"><h2>Commands</h2><dl>${COMMANDS.map(row).join('')}</dl><button class="back">Back</button></section></div>
     <div class="view" data-view="dev"><section class="sheet" aria-label="Developer"><h2>Developer</h2>${[...new Set(jumps.map(j => j.group))].map(g => jumpRow(g, jumps.filter(j => j.group === g))).join('')}${jumpRow('Right now', helps)}<button class="back">Back</button></section></div>
     <div class="view" data-view="card"><section class="sheet" aria-live="polite"></section></div>
     <p class="version">${document.documentElement.dataset.version || ''}</p>
     <button class="dev-open" data-do="dev">Developer</button>
+    ${boardOnline ? '<button class="board-open" data-do="board">Leaderboard</button>' : ''}
     <button class="mute" aria-label="Mute sound" title="Mute (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>`;
-  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open')], devSpots = [...root.querySelectorAll('[data-view=dev] button')];
+  const $ = s => root.querySelector(s), items = [...root.querySelectorAll('.items button'), $('.elsewhere'), $('.dev-open'), $('.board-open')].filter(Boolean), devSpots = [...root.querySelectorAll('[data-view=dev] button')];
   const bandstand = createBandstand($('.bandstand')); // who of the band is free, beside the entries of the pause menu
   let spots2 = [], leaveCard = null, mode = null, view = '', chosen = 0, busy = false, muted = false, been = false; // been: the game was played on this page
   try { muted = localStorage.getItem('menu-muted') === '1'; } catch {}
@@ -87,25 +92,47 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   function choose(i, quiet) {
     if (busy) return;
-    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : /anew|link/.test(d) ? !items[q].hidden : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
+    const n = items.length, can = q => { const d = items[q].dataset.do; return d === 'board' ? mode === 'title' : d === 'dev' ? mode === 'pause' && jumps.length && !two?.on() : /play|anew|link|levels/.test(d) ? !items[q].hidden && !(d === 'levels' && two?.on()) : true; }, way = i < chosen && !quiet ? -1 : 1; i = (i + n) % n; while (!can(i)) i = (i + way + n) % n; if (i !== chosen && !quiet) blip(520, 700, 0.06); if (i !== chosen || quiet) on('choose', i); chosen = i;
     items.forEach((b, n) => { b.classList.toggle('on', n === i); b.classList.remove('shot'); }); items[i].focus({preventScroll: true});
   }
   function begin() { on('begin'); setUp(); wanted = true; mix(); show('main'); if (two?.first()) two.open(); }
   // Choosing an entry shoots its arrow, then acts.
   function fire(i) {
-    if (busy) return;
-    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) return depart(saved?.info ? 'continue' : ''); on(/commands|dev|two|anew|link/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
+    if (busy) return; if (items[i].dataset.do === 'board') { choose(i, true); on('commands', i); blip(900, 220, 0.12); return setTimeout(() => mode && board(), 120); }
+    choose(i, true); busy = true; items[i].classList.add('shot'); blip(900, 220, 0.12); const plays = items[i].dataset.do === 'play' && mode === 'title'; if (plays) return depart(saved?.info ? 'continue' : ''); on(/commands|dev|two|anew|link|levels/.test(items[i].dataset.do) ? 'commands' : 'resume', i);
     setTimeout(() => {
       busy = false; if (!mode) return;
-      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') two.open(); else if (items[i].dataset.do === 'anew') giveUp(); else if (items[i].dataset.do === 'link') personal(); else onResume();
+      if (items[i].dataset.do === 'commands') show('commands'); else if (items[i].dataset.do === 'dev') show('dev'); else if (items[i].dataset.do === 'two') two.open(); else if (items[i].dataset.do === 'anew') giveUp(); else if (items[i].dataset.do === 'link') personal(); else if (items[i].dataset.do === 'levels') levels(); else onResume();
     }, 210);
   }
   /** the title screen flies into the garden. how: '' a new game, 'continue' the saved one, 'anew' a new one instead of it */
   function depart(how) { busy = true; root.dataset.leaving = ''; wanted = false; mix(); on('play', chosen); setTimeout(() => { busy = false; if (mode) onPlay(how); }, leave * 1000); }
   function giveUp() {
-    const box = api.card(`<h2>Start a new game?</h2><p>Your saved game on ${LEVEL.number === 1 ? 'the ' : ''}${floorName()}, day ${saved.info?.day}, will be erased, and you begin on day 1 without your army and your gear.</p><div class="row"><button class="go">Keep my game</button><button>Start a new game</button></div>`, () => show('main')), [stay, go] = box.querySelectorAll('button');
+    const r = saved.info, here = `Your saved game on ${LEVEL.number === 1 ? 'the ' : ''}${floorName()}, day ${r?.day}, will be erased`, text = finished() ? `The whole castle begins again: day 1 on the ground floor, with the band locked up.${FLOORS ? ' "Floors" comes back when you have finished it again.' : ''} Your scores stay on the leaderboard.`
+      : above() ? `${r ? `${here}. ` : ''}You begin again on the ground floor, on day 1, without your army and your gear, and the band is locked up again.` : `${here}, and you begin on day 1 without your army and your gear.`;
+    const box = api.card(`<h2>Start a new game?</h2><p>${text}</p><div class="row"><button class="go">${r ? 'Keep my game' : 'Back'}</button><button>Start a new game</button></div>`, () => show('main')), [stay, go] = box.querySelectorAll('button');
     stay.onclick = () => { back(); }; go.onclick = () => { if (!busy) { blip(900, 220, 0.12); depart('anew'); } };
   }
+  function levels() {
+    const at = location.pathname.split('/').at(-2), box = api.card(`<h2>Floors</h2><div class="row floors">${FLOORS.map(l => `<button data-level="${l.id}"${l.id === at ? ' class="go"' : ''}>${l.floor ? l.floor + '.' : 'Ground floor:'} ${l.name}</button>`).join('')}</div><div class="row"><button>Back</button></div>`, back);
+    box.querySelectorAll('button').forEach(b => { b.onclick = () => { const to = b.dataset.level; if (busy) return; if (!to) return back(); blip(900, 220, 0.12); if (to === at) return mode === 'title' ? depart('') : back(); busy = true; setTimeout(() => { location.href = `../${to}/index.html`; }, 150); }; });
+  }
+  /* ---------- the leaderboard, for everybody to look at. Players join it at the end of the castle (levels/12/view/party.js) ---------- */
+  function sheet(title, text, choices, esc) { const box = api.card(`<h2>${title}</h2>${text.map(t => `<p>${t}</p>`).join('')}<div class="row">${choices.map(([word], i) => `<button${i ? '' : ' class="go"'}>${word}</button>`).join('')}</div>`, esc); box.querySelectorAll('button').forEach((b, i) => { b.onclick = () => { if (!busy) { blip(900, 220, 0.12); choices[i][1](b); } }; }); return box; }
+  const clockOf = s => `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`, many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  let runs = null, placeOf = null; // the leaderboard itself, the same as in paradise (board.js), asked for when somebody opens it
+  function board(said = '', season) {
+    const box = sheet('Leaderboard', [said || 'Fewest deaths first, then the fewest days, then the fastest time. Reach the top of the castle, and you can add your nickname.'], [['Back', back], ...boardOnline.mine ? [['Delete my scores', remove]] : []], back), list = document.createElement('ol'), told = box.querySelector('p'), row = box.querySelector('.row'), erase = row.children[1] || null; list.className = 'runs'; list.textContent = 'Loading'; told.after(list);
+    const button = (word, act) => { const b = document.createElement('button'); b.textContent = word; b.onclick = () => { if (!busy) { blip(900, 220, 0.12); act(); } }; row.insertBefore(b, erase); };
+    const fill = () => {
+      if (!list.isConnected) return; const rows = runs.view().filter(r => !r.test), at = placeOf(runs), all = runs.seasons, next = all[(all.indexOf(runs.season) + 1) % all.length]; if (runs.season) box.querySelector('h2').textContent = `Leaderboard, season ${runs.season}`; if (at && !said) told.textContent = `${at}Fewest deaths first, then the fewest days, then the fastest time.`;
+      list.replaceChildren(...rows.map(r => { const li = document.createElement('li'), put = (c, t) => { const e = document.createElement(c === 'rude' ? 'button' : 'span'); e.className = c; e.textContent = t; li.append(e); return e; }; li.className = [r.mine && 'me', r.far && 'far'].filter(Boolean).join(' '); put('n', r.place ?? ''); put('who', r.name); put('how', [many(r.deaths ?? 0, 'death'), many(r.day, 'day'), clockOf(r.time), r.two && 'with a friend'].filter(Boolean).join(', ')); if (runs.report && !r.mine && r.name !== 'Player') { const b = put('rude', 'Report'); b.setAttribute('aria-label', `Report the nickname ${r.name}`); b.onclick = () => { runs.report(r.id); board('Thank you. You won\'t see this nickname again.'); }; } return li; }));
+      if (!rows.length) list.textContent = runs.missed ? 'The leaderboard can\'t be reached. Please try again with internet.' : 'Nobody has reached the top of the castle yet.';
+      const me = list.querySelector('.me'); if (me && me.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom + 1) button('My place', () => me.scrollIntoView({block: 'center'})); if (all.length > 1) button(`Season ${next}`, () => board('', next)); spots2 = [...box.querySelectorAll('.row button'), ...list.querySelectorAll('button')];
+    };
+    (async () => { const fresh = !runs; if (fresh) { const b = await import('./board.js'); placeOf = b.placeOf; runs = b.createBoard(); } if (!said || fresh) await runs.load(season); fill(); })().catch(e => console.warn('No leaderboard', e));
+  }
+  const remove = () => sheet('Delete your scores?', ['The scores you sent from this device leave the leaderboard for good.'], [['Keep them', () => board()], ['Delete them', async b => { b.disabled = true; b.textContent = 'Deleting'; let said = 'Your scores are deleted.'; try { await boardOnline.forget(); runs = null; } catch { said = 'The leaderboard can\'t be reached. Please try again with internet.'; } if (mode) { board(said); } }]], () => board());
   function personal() { // the link holds the key to the saved game (cloud.js)
     const send = matchMedia('(pointer: coarse)').matches && navigator.share, url = saved.link, mail = saved.mail, box = api.card(`<h2>Your personal link</h2><p>Open it on your phone, tablet or computer to continue this game there. Keep it to yourself: whoever has it can play your game.</p><input class="link" readonly aria-label="Your personal link"><div class="row"><button class="go">${send ? 'Send it to myself' : 'Copy link'}</button><button>Back</button></div>${mail ? '<div class="row mail"><input type="email" class="link" placeholder="Your email" aria-label="Your email" autocomplete="email" maxlength="200"><button>Email it to me</button></div><p class="told" role="status"></p>' : ''}`, back), [go, away, post] = box.querySelectorAll('button'), [field, to] = box.querySelectorAll('input'); field.value = url; away.onclick = back;
     go.onclick = async () => { if (send) return void navigator.share({title: 'My ElevenFold game', url}).catch(() => {}); try { await navigator.clipboard.writeText(url); } catch { field.select(); document.execCommand('copy'); } go.textContent = 'Copied'; setTimeout(() => { go.textContent = 'Copy link'; }, 1800); };
@@ -113,7 +140,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   }
   /** the entries and the line below them, by what is saved */
   function refresh() {
-    if (!mode) return; const r = mode === 'title' && saved?.info; items[0].querySelector('span').textContent = mode === 'pause' ? 'Resume' : !r ? 'Play' : r.won ? `Continue to ${floorName(nextLevel())}, day ${r.day + 1}` : `Continue, ${floorName()}, day ${r.day}`; $('[data-do=anew]').hidden = !r; const k = $('.kept'); k.textContent = mode === 'pause' && saved?.note || ''; k.hidden = !k.textContent; $('.elsewhere').hidden = !(mode === 'pause' && saved?.link);
+    if (!mode) return; const r = mode === 'title' && saved?.info; items[0].querySelector('span').textContent = mode === 'pause' ? 'Resume' : !r ? above() ? `Play ${floorName()}` : 'Play' : r.won ? `Continue to ${floorName(nextLevel())}, day ${r.day + 1}` : `Continue, ${floorName()}, day ${r.day}`; items[0].hidden = mode === 'title' && finished() && !above(); $('[data-do=anew]').hidden = mode !== 'title' || !r && !finished() && !above(); if (FLOORS) $('[data-do=levels]').hidden = !finished(); const k = $('.kept'); k.textContent = mode === 'pause' && saved?.note || ''; k.hidden = !k.textContent; $('.elsewhere').hidden = !(mode === 'pause' && saved?.link);
   }
   function back() { on('back'); blip(700, 480, 0.07); show('main'); }
 
