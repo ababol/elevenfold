@@ -93,7 +93,7 @@ export async function createOpening({R, canvas, still, coarse, sound}) {
   /** the renderer is shared with the game: each of the two finds it as it left it */
   const states = () => { R.toneMapping = own.tone; R.outputColorSpace = own.out; R.autoClear = true; R.toneMappingExposure = 1; R.shadowMap.enabled = false; R.setRenderTarget(null); };
   S.enter = () => { other = null; states(); S.resize(); };
-  S.leave = () => { other = true; smooth4?.dispose(); smooth4 = null; R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.shadowMap.enabled = true; };
+  S.leave = back => { other = true; if (!back) { smooth4?.dispose(); smooth4 = null; } R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false; R.shadowMap.enabled = true; };
   // k: 0 at the top of the page to 1 in the cloud before the castle. Second of the film
   const PLAN = [[0, 0], [.08, .6], [.21, 3.3], [.37, 7.6], [.57, CUT], [.765, 17.2], [1, 25.8]]; S.second = k => { let i = 1; while (i < PLAN.length - 1 && PLAN[i][0] < k) i++; const [a, t] = PLAN[i - 1], [b, u] = PLAN[i]; return t + (u - t) * clamp((k - a) / (b - a), 0, 1); };
   /** the camera wanders round the ship with the scroll, there and back, nearer and farther */
