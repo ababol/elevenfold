@@ -57,8 +57,9 @@ kbd{display:inline-grid;place-items:center;min-width:32px;height:30px;padding:0 
 .board-open{position:absolute;left:16px;bottom:16px;min-height:48px;padding:0 12px;font-size:15px;opacity:.8;outline:0;text-shadow:0 1px 3px #041439} /* where "Developer" is in the pause menu */
 #menu:not([data-mode=title][data-view=main]) .board-open{display:none}
 .board-open.on,.board-open:hover{opacity:1;color:var(--gold)}
-#menu .runs{list-style:none;margin:0 0 .4em;padding:0;max-height:min(24em,42vh);overflow:auto;font-size:.9em;font-variant-numeric:tabular-nums}
-#menu .runs li{display:grid;grid-template-columns:1.6em minmax(5em,auto) 1fr auto;gap:0 .7em;align-items:center;min-height:44px}
+#menu .runs{list-style:none;margin:0 0 .9em;padding:0;max-height:min(24em,42vh);overflow:auto;font-size:.9em;font-variant-numeric:tabular-nums}
+#menu .runs li{display:grid;grid-template-columns:minmax(1.6em,auto) minmax(5em,auto) 1fr auto;gap:0 .7em;align-items:center;min-height:44px;padding:0 8px}
+#menu .runs .me{background:#ffc97630;border-radius:6px}#menu .runs .far{border-top:2px dotted #c9d6f2;margin-top:.5em}
 #menu .runs .n{color:var(--gold);font-weight:800}#menu .runs .who{font-weight:800}#menu .runs .how{color:#c9d6f2}
 #menu .runs .rude{min-height:44px;padding:0 8px;border:0;background:none;box-shadow:none;color:#c9d6f2;font-size:.8em;font-weight:400;text-decoration:underline}#menu .runs .rude:focus-visible{outline:2px solid var(--gold)}
 #menu .view[data-view=dev]{background:#041536f2;align-items:center;padding:20px clamp(16px,5vw,80px)}

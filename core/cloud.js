@@ -28,7 +28,7 @@ export async function openStore(level) {
 const WAITS = 'elevenfold-score', SENT = 'elevenfold-on-board', drop = k => { try { localStorage.removeItem(k); } catch {} };
 async function send(score) { try { const a = await ask({do: 'score', ...score}); drop(WAITS); if (a.counted) put(SENT, '1'); return a; } catch (e) { if (e.code === 'refused') drop(WAITS); throw e; } }
 export const boardOnline = BOARD ? {
-  rows: async () => (await ask({do: 'board'})).rows, report: id => ask({do: 'report', id}),
+  /** a season of it, the newest unless told; id: the score this player has just sent. Who has no score there says nothing about themselves */ see: (season, id) => ask({do: 'board', ...OURS || get(SENT) ? {key} : {}, season, id}), report: id => ask({do: 'report', id}),
   add({journey, from, deaths, day, time, name, kills, two, device, version, made}) { const score = {journey, from, deaths, days: day, time, name, kills, two: !!two, device, version, made}; put(WAITS, JSON.stringify(score)); return send(score); },
   /** did this player put a score there? */ get mine() { return !!get(SENT) || !!get(WAITS); }, async forget() { drop(WAITS); await ask({do: 'forget'}); drop(SENT); },
 } : null;

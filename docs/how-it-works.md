@@ -185,11 +185,23 @@ Only on our own site, in builds with `--online` (`NAMES.online`); everywhere els
 - No accounts: the browser makes up a key, and the personal link (`#resume-KEY`) holds it. The database keeps only its hash. The link leads to the newest saved game, never to an older one, and a lost game stays lost on every device.
 - The browser saves every 5 s as always, the service once a minute and whenever play stops. When the service is down, the browser goes on alone.
 - Who is not on the leaderboard: a journey that didn't begin on the ground floor, and what was played with the developer menu. Each name also carries the kind of device it was put there from: desktop, mobile or tablet (`playedOn` in `core/board.js`), and whether a friend helped.
-- Each name also carries the version of the game it ended in: the number in `version.json`, and the commit of the build. **Raise the number when a change makes scores hard to compare** (monsters, bosses, coins, days, Sella's strength); looks and sounds need no new number. As soon as names from more than one version stand on the board, players can pick one there. The bottom of the title screen shows the number too, with the commit, or with the build number of a program for Mac or Windows (`BUILD=12 node tools/build.js ...`). On the board the commit is only kept, not shown: with it, scores can still be told apart when somebody forgot the number.
+- Each name also carries the version of the game it ended in: the number in `version.json`, and the commit of the build. **Raise the number when a change makes scores hard to compare** (monsters, bosses, coins, days, Sella's strength); looks and sounds need no new number. A new version never changes the board or starts it anew; that is what seasons are for. The bottom of the title screen shows the number too, with the commit, or with the build number of a program for Mac or Windows (`BUILD=12 node tools/build.js ...`). On the board the commit is only kept, not shown: with it, scores can still be told apart when somebody forgot the number.
 - Nobody can fill the database: a saved game has at most 120,000 letters, a connection may begin 60 a day, and above 800 MB nobody new is taken in. Everybody who already has a saved game goes on saving.
 - Emails go out through Resend, a few a day per player, connection and address. Addresses are not kept.
-- Players choose at the end whether they join: only a nickname they type there sends a score, and nothing about a game is sent before. "Leaderboard" on the title screen shows the first ten; who has a score there can delete it.
+- Players choose at the end whether they join: only a nickname they type there sends a score, and nothing about a game is sent before. "Leaderboard" on the title screen shows the first ten; who has a score there also sees their own place with the two above and the two below, and can delete it. Every nickname of a player has one place, with its best score.
 - Settings in the Vercel project: `DATABASE_URL` (set by Neon), `RESEND_API_KEY` (sending only, our domain only), `MAIL_FROM` if the sender should change. Without them the game leaves out what needs them.
+
+### Seasons: starting the leaderboard anew
+
+Arnaud, 31 December 2026: "I could release a new version of a game to fix a bug and choose to not reset leaderboard". So the leaderboard begins anew only when somebody runs this in the Neon console, and no app needs an update for it:
+
+| What | In the Neon console |
+|---|---|
+| start a new season now | `insert into seasons (number) select max(number) + 1 from seasons;` |
+| start one at a certain time | `insert into seasons (number, began) select max(number) + 1, '2027-03-01 18:00+01' from seasons;` |
+| take the newest one back | `delete from seasons where number = (select max(number) from seasons) and number > 1;` |
+
+Nothing is deleted. A score belongs to the season in which it arrived, so after taking a season back its scores stand in the one before. Older seasons stay on the board to look at: a button on the title screen, a choice at the end of the game.
 
 ### The leaderboard in the Mac and iPhone apps, and against cheating
 
