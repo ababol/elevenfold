@@ -13,7 +13,7 @@ jobs:
           curl -fsSLO $U/$F; curl -fsSL $U/SHASUMS256.txt | grep "\*$F\$" | sha256sum -c -; mkdir -p /tmp/el && unzip -q $F -d /tmp/el
           mkdir -p /tmp/kit && cd /tmp/kit && npm init -y >/dev/null && npm i --no-audit --no-fund resedit@3.1.1 pe-library@2.0.3 png-to-ico@3.0.2 esbuild@0.28.2 @fontsource/nunito-sans@6 @fontsource/cinzel@6
       - run: |
-          node tools/build.js all --copy --site --two --out /tmp/site | tail -1
+          BUILD=14 node tools/build.js all --copy --site --two --out /tmp/site | tail -1
           MODS=/tmp/kit/node_modules node tools/windows/pack.js /tmp/site packed win /tmp/el
           cd packed && find . -type f | sort | xargs -d '\n' sha256sum | sha256sum | sed 's/^/::notice title=packed::/'
       - uses: actions/cache/save@v4
@@ -22,7 +22,7 @@ jobs:
     needs: pack
     runs-on: windows-latest
     timeout-minutes: 60
-    strategy: {fail-fast: false, matrix: {part: [two]}} # plain: the start, the floors, saving and starting again (26 minutes; went through on 30 December 2026). swiftshader: WebGPU without a graphics card, which Chromium cannot do on Windows (31 December 2026)
+    strategy: {fail-fast: false, matrix: {part: [two, plain]}} # plain: the start, the floors, saving and starting again (26 minutes; went through on 30 December 2026). swiftshader: WebGPU without a graphics card, which Chromium cannot do on Windows (31 December 2026)
     env: {TOKEN: "${{ github.token }}", PART: "${{ matrix.part }}"}
     defaults: {run: {shell: bash}}
     steps:
@@ -36,7 +36,7 @@ jobs:
           mkdir -p out; E=packed/ElevenFold/ElevenFold.exe
           case $PART in
             two) SLOW=3 FLOORS=2 PW=$PWD/tools/windows/node_modules/playwright-core DATA="$RUNNER_TEMP" node tools/windows/two.mjs out $E 2>&1 | tee out/two.txt ;;
-            plain) node tools/windows/try.js $E out ;;
+            plain) ONLY=plain node tools/windows/try.js $E out ;;
             *) ONLY=webgpu GPU_FLAGS="--use-webgpu-adapter=$PART" timeout 900 node tools/windows/try.js $E out ;;
           esac
       - if: always()
