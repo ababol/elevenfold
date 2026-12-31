@@ -2,9 +2,9 @@
 // The far land is a picture that slides along and is renewed every 16 pictures (core/view/backdrop.js). Here she walks at an even pace, and the part above the road is compared with the picture before, moved to where it fits best.
 // A picture in which the far land was renewed may not change much more than those right before and after it. Before 31 December 2026 it did, two to four times as much, and all trees jumped. turn: in which picture she turns round. rest=1: she stands still first and sets off.
 // like=1: the same walk twice, once with all trees drawn directly as on a computer; the far land may not waver much beside that. An even change is not enough: on 31 December 2026 it was even, and still the treetops went half transparent four times a second.
-// WAVER: how much the difference in brightness between the two walks comes and goes, in patches of 6 points, on a scale of 255; between what each floor had before that repair (01: 4.4) and after it (01: 2.8).
+// WAVER: how much the difference in brightness between the two walks comes and goes, in patches of 6 points, on a scale of 255. The limits lie 15 % above what each floor had right after that repair (01: 2.9, before it 4.0).
 'use strict';
-const WAVER = {};
+const WAVER = {'01': 3.3, '02': 5.6, '03': 7.7, '05': 1.1, '06': 3.7, '07': 2.3, '08': 5.1, '09': 6.0, '10': 5.8, '11': 3.9, '12': 2.0, sky: 1.6};
 const path = require('path'), {open} = require('./browser.js'), [, , DIR, ...rest] = process.argv, a = Object.fromEntries(rest.map(x => x.split('=')));
 if (process.env.PHONE !== '1') { console.error('only phones draw the far land this way: PHONE=1'); process.exit(1); }
 (async () => {
