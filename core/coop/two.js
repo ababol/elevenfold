@@ -106,7 +106,7 @@ const two = (() => {
   function lie(dt) { p.hurt = Math.max(0, p.hurt - dt); p.vx = toward(p.vx, 0, 500 * dt); p.vy = Math.min(TUNE.maxFall, p.vy + TUNE.gravity * dt); fall(p, dt, 5); }
   function getUp(hearts) { Object.assign(p, {down: false, help: 0, hp: Math.min(hearts, K.maxHp), hurt: 0.66, safe: 1.6}); p.arrows = Math.max(p.arrows, 2); sfx.dawn(); burst(p.x, p.y - 20, ['#fff6d0', '#ffd766', '#9cf5b8'], 24, 110); say(p.x, p.y - 52, 'Back up!', '#ffd766'); }
   function help(dt) { stow(); for (const i of [0, 1]) { const q = kits[i].p; if (!q.down) continue; const near_ = as(other(i), () => friendDown() && held.has('KeyE') && p.hurt < 0.6, false); q.help = clamp(q.help + (near_ ? dt / HELP.time : -dt / 3), 0, 1); if (q.help >= 1) as(i, () => getUp(HELP.hearts)); } }
-  function leash() { stow(); const [a, b] = kits.map(b => b.p), far = Math.abs(a.x - b.x) - duo.leash; if (far <= 0 || kits.some(b => b.trip)) return; const s = Math.sign(a.x - b.x); for (const [q, d] of [[a, s], [b, -s]]) if (q.vx * d > 0) { q.x -= d * far; q.vx = 0; return; } } // on one keyboard both share one picture
+  function leash() { stow(); const [a, b] = kits.map(b => b.p), far = Math.abs(a.x - b.x) - duo.leash; if (far <= 0 || kits.some(b => b.trip)) return; const s = Math.sign(a.x - b.x); for (const [q, d] of [[a, s], [b, -s]]) if (q.vx * d > 0) { q.x -= d * far; q.vx = 0; return; } } // at one computer both share one picture
 
   /* ---------- keys: '+KeyA' pressed and held, '-KeyA' let go, '!KeyE' pressed only; the rest comes from a controller or a finger (controls.js) ---------- */
   function act(e) {
@@ -134,7 +134,7 @@ const two = (() => {
     for (const k of ['step', 'press', ...Object.keys(OWN)]) real[k] = new Function(`return ${k}`)(); OWN.stepBoss = twice(real.stepBoss); OWN.stepHazards = twice(real.stepHazards); for (const k in OWN) set(k, OWN[k]);
     const w = was = {sfx: {...sfx}, step: LEVEL.step}; for (const k of ['feel', 'won', 'panel', 'tone', 'throughPortal']) w[k] = globalThis[k]; if (w.step) LEVEL.step = twice(w.step);
     for (const k in sfx) { const f = sfx[k]; sfx[k] = (...a) => playing ? tellSound(k, f, a) : f(...a); } if (w.tone) globalThis.tone = (...a) => playing ? tellSound('tone' + a[0], w.tone, a) : w.tone(...a);
-    globalThis.feel = k => { if (!playing) return w.feel?.(k); if (!LOCAL.has(k) || cur === local) told.push({k: 'f ' + k, x: p.x, run: () => w.feel?.(k)}); };
+    globalThis.feel = k => { if (!playing) return w.feel?.(k); const who = cur; if (duo.leash && LOCAL.has(k)) return void told.push({k: 'f ' + k, x: p.x, run: () => w.feel?.(k, false, who)}); /* one computer, two controllers: only theirs shakes */ if (!LOCAL.has(k) || cur === local) told.push({k: 'f ' + k, x: p.x, run: () => w.feel?.(k)}); };
     for (const k of ['won', 'panel', 'throughPortal']) globalThis[k] = (...a) => { if (!playing) return w[k]?.(...a); told.push({k, x: 0, late: k !== 'throughPortal', run: () => w[k]?.(...a)}); }; // late: only once nothing can change that moment any more
   }
   /** seed: the same number on both computers. me: 0 or 1, who sits here. jump: a scene of the developer menu. fingers: who plays with them. leash: both on one screen, so many pixels apart at most. clock: what `now` starts from. came: who came along from the level before (rules/march.js) */

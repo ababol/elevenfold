@@ -237,7 +237,9 @@ Each player has their own coins (`run.coins`), gear, and goods at the merchant's
 
 Two people can play the whole tower. When a floor is won, both pages leave for the floor above by themselves, with the army and everybody's own gear (`onward` in `play.js`). The window remembers for a quarter of an hour that two are on their way (`sessionStorage`, `elevenfold-two`), so the next page connects them by itself (`arrive`). From the moment one is `going`, everything but the friend's `up` is ignored: a world sent again then would wipe that note. This needs all floors side by side on one site (`--site`). After the last boss the game for two ends, and each goes to the party on their own screen (`finish`).
 
-A code is one letter for the floor and ten at random, because every floor is a page of its own. On a website it travels inside the link. In the program for Steam and the Mac there is no address to send: when `window.desktop.floors` is there, the cards show the code, and "Join a friend" takes one and opens the right floor.
+A code has six letters and numbers: one for the floor, because every floor is a page of its own, and five at random. The server that introduces players refuses a code that is in use, and the game draws another. On a website it travels inside the link. In the program for Steam and the Mac there is no address to send: when `window.desktop.floors` is there, the cards show the code, and "Join a friend" takes one and opens the right floor.
+
+Two can also play at one computer ("Same screen"): one with a controller and the other with the keyboard, or both with a controller. `chairs` in `play.js` says who has what. `controls.js` turns each controller into keys for its player (`sit`, `e.seat`), and `keyName(code, who)` gives the sign on that player's controller or keyboard.
 
 `p` is always the player whose turn it is. The boss (`stepBoss`), what it throws (`stepHazards`, `LEVEL.hazards`) and `LEVEL.step` run twice in every step: with `dt = 0` for one player, then with the real `dt` for the one closest to the boss. `LEVEL.player` runs for each. What a level's rules have to respect:
 
@@ -281,7 +283,9 @@ A code is one letter for the floor and ten at random, because every floor is a p
 | `node tests/wake-night.js build/NN` | at dusk and at night the Eye wakes the boss once every portal is closed, and not while something attacks |
 | `node tests/leave-two.js build/NN` | two players free the musician and leave through the way out, once led by each: the floor ends for both, and the same army goes up |
 | `node tests/next-floor.js SITE` | from each floor to the next in the real pages: no screen between, and army, day, gear, hearts and arrows come along; `film=1` plays the whole way out |
-| `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, both floors changing by themselves with everybody's gear, starting without a friend who doesn't come, two on one keyboard |
+| `node tests/up-two.js SITE` | the same in two real pages, SITE built with `all --site --two`: the invitation, saving, continuing with a friend, both floors changing by themselves with everybody's gear, starting without a friend who doesn't come, two at one computer |
+| `node tests/code-two.js SITE` | the code for a friend where there is no address to send: six letters and numbers, a new one when it is in use, typed on another floor it opens the right one |
+| `node tests/seats.js SITE` | two at one computer: a controller and the keyboard, two controllers, swapping, a controller that is unplugged, pausing, the next floor |
 | `node tests/relay-two.js build/01` | two homes without a direct way: the game goes over the backup route alone (`server/relay/`) |
 | `node tests/boss.js build/NN` | the boss can be beaten in every part, by the test player in `tests/bosses/NN.js`; `simple=1`: also on a phone where Sella shoots by herself |
 | `node tests/play.js` | plays the whole tower on this computer: builds every floor and serves them at http://localhost:8470 with a page to choose a floor from |
