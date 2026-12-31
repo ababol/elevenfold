@@ -1,2 +1,7 @@
 
 .version [data-privacy]{pointer-events:auto;display:inline-block;padding:14px 12px 10px;margin:-14px -12px -10px;text-decoration:underline;text-underline-offset:.2em}
+/* a finger needs more room than a mouse: 36 points a line instead of 28, and larger letters */
+@media(max-height:500px) and (min-aspect-ratio:6/5){html[data-title=a1] #menu[data-mode=title],html[data-title=a1] #menu[data-mode=title]:has([data-do=anew]:not([hidden])){--top:7vh;--gap:1.1em;--row:37px;font-size:20px}html[data-title=a1] #menu[data-mode=title] .view:is([data-view=start],[data-view=main]){font-size:20px}}
+/* all twelve floors at once, without scrolling */
+@media(max-height:500px) and (min-aspect-ratio:6/5){#menu .view[data-view=card] .sheet:has([data-level]){max-width:none}#menu .view[data-view=card] .row:has([data-level]){display:grid;grid-template-columns:repeat(3,max-content);gap:9px;max-width:none!important}#menu .view[data-view=card] .row [data-level]{min-height:46px;padding:0 1em;text-align:left}
+#menu .view[data-view=card] .sheet:has(input.code:not([readonly])){margin-block:0 auto}} /* the friend's code: the keyboard takes the lower half */
