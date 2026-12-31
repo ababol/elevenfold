@@ -24,7 +24,7 @@ export {openTitle} from './aurora-title.js';
 
 /* ---------- loading ---------- */
 export const BUILT = ['hall', 'gate-wall', 'town-wall', 'archer-tower', 'home-a', 'home-b', 'builder-hut', 'bowmaker', 'armourer', 'workshop', 'lamp', 'ledge']; // all of the town is Astra's
-export const INSIDE = true, PERCH = [-2.7, -2.7], APART = 0.55; // APART: how much the picture steps back behind the road; it is dark here already
+export const INSIDE = true, PERCH = [-2.7, -2.1, 0.35], APART = 0.55; // APART: how much the picture steps back behind the road; it is dark here already
 const WALL_SIZE = [0.8, 0.9, 0.85, 0.8], merge = list => mergeGeometries(list.map(g => { const q = new T.BufferGeometry(); for (const n of ['position', 'normal', 'color', '_kj']) q.setAttribute(n, g.attributes[n]); q.setIndex(g.index); return q; }));
 // One house and one workshop serve several trades; the banner beside the door says which.
 async function loadTown() {
