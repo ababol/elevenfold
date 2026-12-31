@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           V=45.8.2; U=https://github.com/electron/electron/releases/download/v$V; F=electron-v$V-win32-x64.zip
-          cd /tmp; curl -fsSLO $U/$F; curl -fsSL $U/SHASUMS256.txt | grep "\*$F\$" | sha256sum -c -; mkdir -p el && unzip -q $F -d el
+          cd /tmp; R="--retry 8 --retry-all-errors --retry-delay 5"; curl $R -fsSLO $U/$F; curl $R -fsSL $U/SHASUMS256.txt | grep "\*$F\$" | sha256sum -c -; mkdir -p el && unzip -q $F -d el
           mkdir -p kit && cd kit && npm init -y >/dev/null && npm i --no-audit --no-fund resedit@3.1.1 pe-library@2.0.3 png-to-ico@3.0.2 esbuild@0.28.2 @fontsource/nunito-sans@6 @fontsource/cinzel@6
           sudo apt-get update -qq; sudo apt-get install -y -qq nsis >/dev/null
       - id: pack
