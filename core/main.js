@@ -7,6 +7,7 @@ import {drawHud, drawElf, pen} from './view/hud.js';
 import {startSounds, hear} from './sound.js';
 import {createCoop, invited} from './coop/play.js'; // two players: asleep until somebody plays with a friend
 import {createSave, lost, wayTo, wayHere} from './save.js'; // the game saves itself
+import {unroll, player} from './tape.js'; // phones: songs are unpacked piece by piece
 import * as OWN from './own.js'; // the level's own music, words and extras (levels/NN/own.js)
 const byId = id => document.getElementById(id), LEVEL_MUSIC = OWN.MUSIC, letters = {};
 window.keyName = code => letters[code] || code.slice(3);
@@ -47,11 +48,10 @@ function goOn() { // the saved game
 
 /* ---------- music: one song by day, one for night attacks, one while the boss fights you ---------- */
 // with: {files, volume()}: a second part of a song, exactly as long, that goes along with it and may be heard without it (level 12: the voice inside the dragon).
-let songs, played = '';
+let songs, played = ''; const fit = ({files}) => PHONE ? [...files].sort((a, b) => /mp3$/.test(b.file) - /mp3$/.test(a.file)) : files, unpack = async (bytes, from) => PHONE && await unroll(audio, bytes, from) || audio.decodeAudioData(bytes), loud = g => () => g.gain.value > 0.0005;
 async function loadSong(song, to, first) { // first: the song this one goes along with
-  const {files} = song;
-  for (const {file, from, loop} of files) try {
-    const b = await audio.decodeAudioData(await song.data || await (await fetch(file)).arrayBuffer()), begin = () => { song.source?.stop(); const s = song.source = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = from; s.loopEnd = Math.min(from + loop, b.duration); s.connect(to); if (first) s.start(0, from + (audio.currentTime - first.since) % loop); else { song.since = audio.currentTime; s.start(0, from); song.with?.begin?.(); } };
+  for (const {file, from, loop} of fit(song)) try {
+    const b = await unpack(await song.data || await (await fetch(file)).arrayBuffer(), from), begin = () => { song.source?.stop(); const s = song.source = player(audio, b); s.heard = loud(to); s.loop = true; s.loopStart = from; s.loopEnd = Math.min(from + loop, b.duration); s.connect(to); if (first) s.start(audio.currentTime, from + (audio.currentTime - first.since) % loop); else { song.since = audio.currentTime; s.start(0, from); song.with?.begin?.(); } };
     song.begin = begin; begin(); if (song.with) { const g = song.with.gain = audio.createGain(); g.gain.value = 0; g.connect(audio.destination); loadSong(song.with, g, song); } return;
   } catch (e) { console.warn('This browser could not play', file, e); }
 }
@@ -59,7 +59,7 @@ function startMusic() {
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); startSounds(audio).catch(e => console.error('No sounds', e)); if (songs) return; songs = {};
     for (const [name, song] of Object.entries(LEVEL_MUSIC)) {
-      const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination); songs[name] = gain; if (!PHONE || name === 'explore') loadSong(song, gain); else for (const {file} of song.files.slice(0, 1)) song.data = fetch(file).then(r => r.arrayBuffer()).catch(() => null); // phones: unpacked, the songs of a level are 64 MB. The other ones wait packed until they are needed (mixMusic)
+      const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination); songs[name] = gain; if (!PHONE || name === 'explore') loadSong(song, gain); else for (const {file} of fit(song).slice(0, 1)) song.data = fetch(file).then(r => r.arrayBuffer()).catch(() => null); // phones: the other songs wait until they are needed (mixMusic)
     }
   } catch (e) { console.error('No sound', e); }
 }
@@ -95,12 +95,12 @@ const openPause = () => { goal.show({say: typeof goalLine === 'function' ? goalL
 // The band in the music hall (rules/hall.js) is heard near it, instead of the level's song: the menu's song with everybody who was free when you came to this level. It goes on while nobody hears it, so whoever comes back finds it further on.
 let hall = null; const HALL_SONG = {volume: 0.5, under: 0.04, loop: 128}; // under: what is left of the level's song right in front of the hall
 window.hallBeat = () => hall?.source && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - hall.since) % hall.source.loopEnd * 1.5 : null; // where the song is, in beats: the players keep to it (view/band.js)
-const bandSong = n => Promise.resolve(window.menuSong?.(n) || fetch(`music/band-${String(n).padStart(2, '0')}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)));
+const bandSong = n => Promise.resolve(window.menuSong?.(n) || fetch(`music/band-${String(n).padStart(2, '0')}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => unpack(b)));
 function hearHall(near) {
   if (hall) return hall.gain.gain.setTargetAtTime(near * HALL_SONG.volume, audio.currentTime, 0.5); if (!near) return;
   const n = placeOf() - 1, me = hall = {gain: audio.createGain()}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
   bandSong(n).then(b => {
-    const s = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(); me.since = audio.currentTime; me.source = s;
+    const s = player(audio, b); s.heard = loud(me.gain); s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); me.since = audio.currentTime; s.start(me.since); me.source = s;
   }).catch(e => { console.warn('The band can not be heard', e); setTimeout(() => { if (hall === me) hall = null; }, 20000); });
 }
 function mixMusic() {
@@ -116,15 +116,15 @@ function mixMusic() {
 let solo = null, soloFile = null; const STAY = {volume: 0.5, bar: 40, full: 520, hears: 900}, /* bar: where freed-NN.mp3 ends in the song; full, hears: px from the musician */ bandNear = () => LEVEL.guest && state === 'ending' ? 0 /* the flight has its own sounds */ : clamp((STAY.hears - Math.abs(p.x - mate.x)) / (STAY.hears - STAY.full), 0, 1), FREED = `music/freed-${String(placeOf()).padStart(2, '0')}.mp3`;
 function hearBand() {
   if (!mate || state === 'paradise') { if (solo) { solo.gain.gain.setTargetAtTime(0, audio.currentTime, 0.3); solo.source?.stop(audio.currentTime + 1.5); solo = null; } return; }
-  if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
+  if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => unpack(b, 0)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
   if (mate.free !== null) window.band.keep(); if (solo) { solo.gain.gain.setTargetAtTime(!soundOn || menu.mode || !/play|ending|won/.test(state) ? 0 : solo.stays ? STAY.volume * bandNear() : 0.6, audio.currentTime, solo.stays ? 0.4 : 0.1); return; }
   if (mate.free === null || mate.free < (LEVEL.rises || 0) || !audio) return; if (mate.free > 1.5 + (LEVEL.rises || 0)) return stays(audio.currentTime, bandSong(window.band.joined().length)); // a saved game, or the piece is over
-  const me = solo = {gain: audio.createGain()}; me.gain.connect(audio.destination); mixMusic(); if (hall?.source) { hall.source.stop(); hall = null; } const song = bandSong(window.band.joined().length); song.catch(() => {}); // 45 MB each: the hall gives its song back
-  soloFile.then(b => { if (!b || solo !== me) { if (solo === me) solo = null; return; } const s = me.source = audio.createBufferSource(); s.buffer = b; s.connect(me.gain); s.onended = () => { me.gain.disconnect(); if (solo === me) { solo = null; if (mate) stays(ends, song); } }; s.start(); const ends = audio.currentTime + MATE.solo; if (window.KEEP) (window.heard ||= {})[FREED] = 1; });
+  const me = solo = {gain: audio.createGain()}; me.gain.connect(audio.destination); mixMusic(); if (hall?.source) { hall.source.stop(); hall = null; } const song = bandSong(window.band.joined().length); song.catch(() => {}); // on a computer 45 MB each: the hall gives its song back
+  soloFile.then(b => { if (!b || solo !== me) { if (solo === me) solo = null; return; } const s = me.source = player(audio, b); s.connect(me.gain); s.onended = () => { me.gain.disconnect(); if (solo === me) { solo = null; if (mate) stays(ends, song); } }; s.start(); const ends = audio.currentTime + MATE.solo; if (window.KEEP) (window.heard ||= {})[FREED] = 1; });
 }
 function stays(from, song) {
   const me = solo = {gain: audio.createGain(), stays: true}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
-  song.then(b => { if (solo !== me) return; const s = me.source = audio.createBufferSource(), t = audio.currentTime; s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(t, (STAY.bar * 8 / 3 + Math.max(0, t - from)) % s.loopEnd); }).catch(e => { console.warn('The band can not be heard', e); });
+  song.then(b => { if (solo !== me) return; const s = me.source = player(audio, b), t = audio.currentTime; s.heard = loud(me.gain); s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(t, (STAY.bar * 8 / 3 + Math.max(0, t - from)) % s.loopEnd); }).catch(e => { console.warn('The band can not be heard', e); });
 }
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
 const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { if (how === 'anew') { window.band.reset(); if (NAMES.ground) save.fresh(); if (downTo()) { going = true; document.documentElement.dataset.leaves = ''; audio?.suspend(); return setTimeout(() => goTo(`${downTo()}#new`), 450); } } state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); hold(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js

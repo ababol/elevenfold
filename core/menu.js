@@ -1,6 +1,7 @@
 // The title and pause menu of the garden level, without its old pixel look. Two entries: Play or Resume, and Commands. Each title screen dresses it with its own logo, mark and title.css.
 import {createBandstand} from './bandstand/bandstand.js';
 import {boardOnline} from './cloud.js';
+import {unroll, player} from './tape.js';
 const COMMANDS = [
   {keys: ['KeyA', 'KeyD'], does: 'Move left and right'},
   {keys: ['KeyA', 'KeyA'], or: ['KeyD', 'KeyD'], does: 'Tap twice to dodge'},
@@ -56,9 +57,9 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
   // Starts the song, or lets a new musician join: the fuller song goes on at the very place where the other one is, and takes over.
   function sing() {
     const f = file, was = playing; if (!audio || was?.n === f.n || f.busy) return; f.busy = true;
-    f.data.then(data => audio?.decodeAudioData(data.slice(0))).then(b => {
+    f.data.then(async data => audio && (glass && await unroll(audio, data, was ? null : left) || audio.decodeAudioData(data.slice(0)))).then(b => { // phones: piece by piece
       f.busy = false; if (!audio || !b || f !== file) return; // the menu was closed for good meanwhile, or somebody else has joined
-      const source = audio.createBufferSource(), gain = audio.createGain(), now = audio.currentTime, t = now + MENU_MUSIC.joins; source.buffer = b; source.loop = true; source.loopEnd = Math.min(MENU_MUSIC.loop, b.duration); source.connect(gain).connect(music);
+      const source = player(audio, b), gain = audio.createGain(), now = audio.currentTime, t = now + MENU_MUSIC.joins; source.loop = true; source.loopEnd = Math.min(MENU_MUSIC.loop, b.duration); source.connect(gain).connect(music);
       if (was) { gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, t); was.gain.gain.setValueAtTime(1, now); was.gain.gain.linearRampToValueAtTime(0, t); was.source.stop(t); was.source.onended = () => was.gain.disconnect(); } else since = now;
       if (left) { since = now - left; left = 0; } source.start(now, (now - since) % source.loopEnd); playing = {n: f.n, source, gain}; window.band?.tune?.(audio, gain, since); if (!glass) f.data = Promise.resolve(null); mix();
     }).catch(e => console.error('Menu music did not start', e));
@@ -71,7 +72,7 @@ export function createMenu(root, {onPlay, onResume, onMute, onJump, jumps = [], 
     music.gain.cancelScheduledValues(now); music.gain.setTargetAtTime(on ? MENU_MUSIC.volume : 0, now, on ? 0.35 : 0.15);
     if (on) { audio.resume().catch(() => {}); if (!playing && left) sing(); } else sleep = setTimeout(() => { if (glass) lay(); sleep = setTimeout(() => audio.suspend(), glass ? 200 : 0); }, 900);
   }
-  // Phones: unpacked, the song is 46 MB. It is put away when the menu closes and unpacked again when it opens, and goes on where it was.
+  // Phones: the song is put away when the menu closes, and goes on where it was when it opens again.
   function lay() { // before the player sleeps, or it would keep the song
     if (!playing) return; const {source, gain} = playing; left = (audio.currentTime - since) % source.loopEnd || 0.001; playing = null; source.stop(); gain.disconnect(); }
   function blip(from, to, time) {
