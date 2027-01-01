@@ -10,9 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://ababol.itch.io/elevenfold"><b>▶ Play online</b></a> ·
   <a href="https://elevenfoldgame.com"><b>Website</b></a> ·
   <a href="docs/media/trailer.mp4"><b>Trailer with sound</b></a> ·
-  <a href="#play-it-on-your-computer"><b>Play it</b></a> ·
+  <a href="#run-it-from-the-code"><b>Run it from the code</b></a> ·
   <a href="docs/how-it-works.md"><b>How it works</b></a>
 </p>
 
@@ -36,7 +37,9 @@ A castle floats above the garden, eleven floors high. A dragon wanted the music 
 | ![A serpent winds through two hoops that send arrows somewhere else](docs/media/hoops.jpg) | ![A black whale under a red bridge, drawn in ink](docs/media/ink.jpg) |
 | ![A town on the water at dusk](docs/media/town.jpg) | ![A wooden hydra in a misty forest](docs/media/hydra.jpg) |
 
-## Play it on your computer
+## Run it from the code
+
+Only want to play? [Play online on itch.io](https://ababol.itch.io/elevenfold), free, nothing to install.
 
 You need [Node.js](https://nodejs.org) and a browser. There is nothing else to install.
 
