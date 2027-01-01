@@ -60,7 +60,7 @@ window.PLAYER = (() => {
     boss1: {seconds: 30, set() { devJump('boss1'); boss.lit = 1; wakeBoss(); p.x = boss.x - 250; }, play: duel(1)}, boss2: {seconds: 30, set() { devJump('boss2'); }, play: duel(2)}, boss3: {seconds: 30, set() { devJump('boss3'); }, play: duel(3)},
     // The last hit, the musician, the way out with E held. leaves: the page may go to the next floor by itself, so nothing can come after it
     ending: {seconds: 110, leaves: true, set() { devJump('ending'); full(); }, play() {
-      if (state === 'ending') { P.over ||= false; return; } if (state === 'won') { P.over = true; return; } if (!gate?.open || mate && !mate.free) { if (mate && !mate.free && Number.isFinite(mate.x)) { if (walk(mate.x)) held.add('KeyE'); return; } between(boss.x - 380, boss.x - 200); lively(); return; }
+      if (state === 'ending') { P.over ||= false; return; } if (state === 'won') { P.over = LEVEL.number !== 12; /* there the party of the last floor begins */ return; } if (!gate?.open || mate && !mate.free) { if (mate && !mate.free && Number.isFinite(mate.x)) { const there = walk(mate.x); key('KeyE', there && p.ground); if (!there && p.ground && Math.abs(p.vx) < 20 && clock9 - jumped > 0.8) jump(); return; } between(boss.x - 380, boss.x - 200); lively(); return; }
       const s = (gate.steps || []).filter(s => s.y < p.y - 4).sort((a, b) => b.y - a.y)[0], x = s ? s.x + s.w / 2 : gate.x; if (atExit()) { still(); held.add('KeyE'); return; } held.delete('KeyE'); walk(x); if (s && Math.abs(x - p.x) < 80 && (p.ground || p.vy > -30 && p.jumps)) jump(); if (!p.ground) held.add('KeyW'); }}
   };
   for (const [k, s] of Object.entries(SCENES)) if (!DO && /^boss/.test(k)) delete SCENES[k];
