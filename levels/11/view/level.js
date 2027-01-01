@@ -317,7 +317,7 @@ export function createLevel(o) {
         golem.glow.visible = flare > .01;
         golem.glow.scale.setScalar(3.5 * flare);
       }
-      golem.hurt.value += ((b.mode === 'fallen' ? 0.25 : bossHurt() * 0.55) - golem.hurt.value) * ease(5);
+      golem.hurt.value += ((b.mode === 'fallen' ? 0.25 : herHurt() * 0.55) - golem.hurt.value) * ease(5);
     }
     forms.bow(golem, b, now, dt, ctx);
   }
