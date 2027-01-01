@@ -277,7 +277,7 @@ function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one 
   return z;
 }
 // Phones: the far land as a picture that slides along (view/backdrop.js), from 8 metres behind the road on, near the boss from BEHIND: it is deep, and its far side must not be cut off. Only while the eye looks at the road from the side.
-const NEAREST = OWN.FAR_LAND || 8, BEHIND = Math.max(12, 5 - (OWN.BOSS_DEPTH?.[0] ?? -5.5)), backdrop = PHONE && OWN.BACKDROP !== false ? screen.backdrop = createBackdrop({renderer, scene, screen}) : null, side3 = () => state === 'play' && !film3() && eye.close < 0.01 && !intro.on; let behind3 = BEHIND; const line3 = () => own3.behind?.() || (boss && Math.abs(X(boss.x) - focus.x) < (behind3 > NEAREST ? 62 : 55) ? BEHIND : NEAREST); // a level says behind() while its boss stands deeper than that: a body the line cuts through is drawn twice
+const NEAREST = OWN.FAR_LAND || 8, BEHIND = Math.max(12, 5 - (OWN.BOSS_DEPTH?.[0] ?? -5.5)), backdrop = PHONE && OWN.BACKDROP !== false ? screen.backdrop = createBackdrop({renderer, scene, screen, sky: sky3}) : null, side3 = () => state === 'play' && !film3() && eye.close < 0.01 && !intro.on; let behind3 = BEHIND; const line3 = () => own3.behind?.() || (boss && Math.abs(X(boss.x) - focus.x) < (behind3 > NEAREST ? 62 : 55) ? BEHIND : NEAREST); // a level says behind() while its boss stands deeper than that: a body the line cuts through is drawn twice
 // flat: right now the level's own last pass asks how far the far land is
 function showPeople(dt) { cards?.plan(dt, side3() || own3.small?.() ? LIGHT[quality.level].cards + (quality.steady ? 3 : 1) : 0, screen.heavy);
   const z = second.on ? second.both(dt) : second.alone(dt);

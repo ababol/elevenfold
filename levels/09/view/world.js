@@ -110,6 +110,7 @@ export function makeWorld(scene, sky) {
     g.position.set(x, y, z); g.rotation.set(o.tilt || 0, o.turn || 0, 0);
     g.scale.setScalar(o.s || 1); g.add(q);
     const near = z > -30;
+    if (near && o.spin) g.userData.live3 = true; // phones: drawn anew for every picture, or its teeth show twice (core/view/backdrop.js). The ones far away turn by less than a point meanwhile
     if (name === 'wheel' && (!o.dark || z > -30) && o.pier !== false) {
       const b = still('pier', near ? 0 : 1, o.dark ? {solid: o.dark} : {});
       for (const m of b.children) m.castShadow = false;

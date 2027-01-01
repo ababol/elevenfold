@@ -147,6 +147,7 @@ export function createLevel(o) {
     // the fight on the loose stone: the whole plain turns, and the eye sees the stone from the side and a little higher
     set(dt) { const loose = fight.set(dt); if (loose) { fight.field(stage.turn); if (loose === true) W.stand(focus.x, 60); } return loose; },
     late(dt, now) { fight.late(dt, now); W.tracks?.(dt,o.actors); },
+    flat: () => stage.on, // phones: the whole plain turns round the boss, so a stored picture of it (core/view/backdrop.js) showed mills and trees twice. Drawn directly it is about a fifth more triangles
     depth: stairDepth, eye: () => ({aside: stage.on}), behind: () => fight.figures[2]?.root.visible ? 28 : 0 /* the giant walks 6 to 18 metres behind the road */, deep: () => boss.mode === 'burst' ? 34 * smooth(0, 1.65, boss.t) : stage.on ? 34 : 0,
     near: () => boss.phase === 3 ? {x0: boss.x - 300, x1: boss.x + 300, y0: boss.y - 285, y1: boss.y} : {x0: boss.x - 130, x1: boss.x + 130, y0: boss.y - 175, y1: boss.y}, // on a phone: the ox with its horns; the giant with fist and scythe
     view(at, eye, dt, snap) {
