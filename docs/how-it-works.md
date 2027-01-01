@@ -213,12 +213,14 @@ It shouldn't be easy to trick, but it needn't stop everybody (Arnaud, the same d
 
 - In the game: only a journey that began on the ground floor counts, on every board. Help from the developer menu makes the whole journey a test (`save.spoil()`). A death is written down at the blow, and a lost heart at once, so quitting undoes neither.
 - In the service (`score` in `_game.js`): every floor needs four minutes (`FLOOR`) and a day, and no more time can have been played than has passed since the journey began, which stands in its name. Five scores a day from one connection.
+- The browser version on itch.io (Arnaud, 1 January 2027) asks from `https://html-classic.itch.zone`, an address all games there share (`APPS` in `online.js`). The rules are the same, but it is the easiest place to cheat: anybody can open the browser's own tools next to the game. So its scores are marked `via = 'itch'`.
 - Open: whoever puts old save files back, changes the game's files or talks to the service with a program of their own. For those, and for rude nicknames the filter (`_names.js`) lets through:
 
 | What | In the Neon console |
 |---|---|
 | take one score off the board | `update journeys set hidden = true where name = '...';` |
 | keep a player out for good, with all their scores | `update players set blocked = true where id = (select player from journeys where name = '...');` |
+| take everything off that came from the browser version on itch.io | `update journeys set hidden = true where via = 'itch';` |
 | change a nickname | `update journeys set name = 'Player' where name = '...';` |
 
 A nickname three players have reported reads "Player" by itself; the score keeps its place.
