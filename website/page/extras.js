@@ -2,15 +2,16 @@
 import {createSong} from './song.js';
 // WHERE THE GAME CAN BE HAD. An empty address = not open yet: that button says "Coming soon". Open one by filling in its address, nothing else
 const APP = 'https://apps.apple.com/app/id6854465236'; // one entry for Mac and iPhone; it opens for visitors when Arnaud presses Release, each of the two for itself
-const OPEN = {iphone: '', mac: '', dmg: 'https://github.com/ababol/elevenfold/releases/latest/download/ElevenFold-mac.dmg', windows: 'https://github.com/ababol/elevenfold/releases/latest/download/ElevenFold-windows.exe', steam: ''};
-// Each visitor sees what fits the device (Arnaud, 31 December 2026: "3 is max", "base on the device"). Unknown ones (Android, Linux, iPad) see all three
+const OPEN = {iphone: '', mac: '', dmg: 'https://github.com/ababol/elevenfold/releases/latest/download/ElevenFold-mac.dmg', windows: 'https://github.com/ababol/elevenfold/releases/latest/download/ElevenFold-windows.exe', steam: '', browser: 'https://ababol.itch.io/elevenfold'};
+// Each visitor sees what fits the device (Arnaud, 31 December 2026: "3 is max", "base on the device"). Android, Linux and iPads have no version of their own: they can play in the browser (1 January 2027, "yes")
 const ua = navigator.userAgent, DEVICE = /iPhone|iPod/.test(ua) ? 'iphone' : /iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'other' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'other';
 // [picture, small line, large line, address, what is said on a click]
 const NOTYET = 'Coming soon', STEAM = ['steam', OPEN.steam ? 'Play it' : NOTYET, 'on Steam', OPEN.steam, OPEN.steam ? '' : 'Not yet: the band is still tuning up. The page on Steam opens soon.'];
 const WINDOWS = ['windows11', OPEN.windows ? 'Download' : NOTYET, 'for Windows', OPEN.windows, OPEN.windows ? 'Your download starts. If Windows doesn\'t know the publisher yet: "More info", then "Run anyway".' : 'Not yet: Sella is still packing the arrows. The download comes here.'];
+const BROWSER = ['play', 'Play now', 'in browser', OPEN.browser, ''];
 const apple = (small, large, to, says = '') => ['apple', to ? small : NOTYET, large, to, to ? says : 'Not yet: the airship has no landing place there so far. It is on its way.'];
 const BOTH = OPEN.mac && OPEN.iphone ? 'Mac and iPhone' : OPEN.mac ? 'For Mac' : 'For iPhone';
-const LIST = {iphone: [apple('Get it on the', 'App Store', OPEN.iphone)], mac: [OPEN.mac || !OPEN.dmg ? apple('Get it on the', 'Mac App Store', OPEN.mac) : apple('Download', 'for Mac', OPEN.dmg, 'Your download starts. It needs macOS 14 or newer.'), STEAM], windows: [WINDOWS, STEAM], other: [apple(BOTH, 'App Store', OPEN.mac || OPEN.iphone), WINDOWS, STEAM]}[DEVICE];
+const LIST = {iphone: [apple('Get it on the', 'App Store', OPEN.iphone)], mac: [OPEN.mac || !OPEN.dmg ? apple('Get it on the', 'Mac App Store', OPEN.mac) : apple('Download', 'for Mac', OPEN.dmg, 'Your download starts. It needs macOS 14 or newer.'), STEAM], windows: [WINDOWS, STEAM], other: [BROWSER, apple(BOTH, 'App Store', OPEN.mac || OPEN.iphone), WINDOWS]}[DEVICE];
 // under the last picture: where else it can be had, only what is open
 const ALSO = DEVICE === 'other' ? '' : [['Mac', OPEN.mac || OPEN.dmg, 'mac'], ['iPhone', OPEN.iphone, 'iphone'], ['Windows', OPEN.windows, 'windows']].filter(o => o[1] && o[2] !== DEVICE).map(o => o[0]).join(' and ');
 let timer; const tell = t => { const e = document.querySelector('#tell'); e.textContent = t; e.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => e.classList.remove('on'), Math.max(4200, t.length * 85)); };
