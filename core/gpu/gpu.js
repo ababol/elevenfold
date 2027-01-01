@@ -15,7 +15,7 @@ const FUNC = {512: 'never', 513: 'less', 514: 'equal', 515: 'less-equal', 516: '
 const WRAP = {10497: 'repeat', 33071: 'clamp-to-edge', 33648: 'mirror-repeat'}, TOPOLOGY = {0: 'triangle-list', 1: 'line-list', 3: 'line-strip', 4: 'triangle-list', 5: 'triangle-strip'};
 // A short name for a long text: two sums over it and its length
 const sum = s => { let a = 0x9E3779B9, b = 0x85EBCA6B; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5BD1E995) ^ b >>> 13; } return `${a >>> 0}.${b >>> 0}.${s.length} `; };
-const RING = 8 << 20, TYPES = {5120: ['sint8', 'snorm8', 1], 5121: ['uint8', 'unorm8', 1], 5122: ['sint16', 'snorm16', 2], 5123: ['uint16', 'unorm16', 2], 5124: ['sint32', 0, 4], 5125: ['uint32', 0, 4], 5126: ['float32', 0, 4], 5131: ['float16', 0, 2]};
+const RING = 8 << 20, BLOCK = 1 << 20, SMALL = 1 << 16, TYPES = {5120: ['sint8', 'snorm8', 1], 5121: ['uint8', 'unorm8', 1], 5122: ['sint16', 'snorm16', 2], 5123: ['uint16', 'unorm16', 2], 5124: ['sint32', 0, 4], 5125: ['uint32', 0, 4], 5126: ['float32', 0, 4], 5131: ['float16', 0, 2]};
 let ids = 1; const known = new Map(), intern = key => { let n = known.get(key); if (!n) known.set(key, n = known.size + 1); return n; }; // a short number for a long description
 
 class Gpu {
@@ -28,7 +28,7 @@ class Gpu {
     this.serial = 1; this.encoder = null; this.pass = null; this.list = []; this.making = 0;
     // the numbers of a picture
     this.ring = device.createBuffer({size: RING, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST}); this.ringBytes = new Uint8Array(RING); this.ringWords = new Uint32Array(this.ringBytes.buffer); this.ringAt = 0;
-    this.zero = device.createBuffer({size: 64, usage: GPUBufferUsage.VERTEX, mappedAtCreation: true}); new Float32Array(this.zero.getMappedRange()).set([0, 0, 0, 1]); this.zero.unmap();
+    this.zero = device.createBuffer({size: 64, usage: GPUBufferUsage.VERTEX, mappedAtCreation: true}); new Float32Array(this.zero.getMappedRange()).set([0, 0, 0, 1]); this.zero.unmap(); this.zero = {buf: this.zero, at: 0, size: 64};
     // what WebGL remembers
     this.caps = new Set([3024]); this.units = Array.from({length: 32}, () => ({})); this.unit = 0; this.buffers = {}; this.program = null; this.vao = this.newVao(); this.home = this.vao; this.drawTo = null; this.readFrom = null; this.renderbuffer = null; this.store = {}; this.view = [0, 0, canvas.width, canvas.height]; this.cut = [0, 0, canvas.width, canvas.height];
     this.clearTo = [0, 0, 0, 0]; this.clearZ = 1; this.mask = 15; this.depthOn = true; this.depthTest = 513; this.face = 2305; this.cullSide = 1029; this.blendBy = [1, 0, 1, 0]; this.blendHow = [32774, 32774]; this.blendWith = [0, 0, 0, 0]; this.offset = [0, 0]; this.stateOld = true; this.stateKey = 0;
@@ -62,12 +62,21 @@ class Gpu {
     if (k === 35052) { const one = data.BYTES_PER_ELEMENT; this.buffers[k].mail = new Uint8Array(data.buffer, data.byteOffset + from_ * one, (length_ || data.length - from_) * one); return; } // numbers on their way into a picture: they go straight on
     const b = this.bufferOf(k), n = typeof data === 'number' ? data : data.byteLength; if (b.buf) this.bury(b.buf); b.size = n; b.version++; if (b.forms) for (const q of b.forms.values()) this.bury(q); b.forms = null; b.used = 0; const from = typeof data === 'number' ? null : new Uint8Array(data.buffer || data, data.byteOffset || 0, n);
     if (k === 35051) { b.bytes = new Uint8Array(n); b.buf = null; return; } b.src = from && k !== Q.ELEMENT ? from : null; b.byte = k === Q.ELEMENT && data.BYTES_PER_ELEMENT === 1;
-    let bytes = from; if (b.byte) { const wide = Uint16Array.from(from); bytes = new Uint8Array(wide.buffer); } const size = Math.max(4, (bytes ? bytes.length : n) + 3 & ~3); b.buf = this.device.createBuffer({size, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST, mappedAtCreation: !!bytes}); if (bytes) { new Uint8Array(b.buf.getMappedRange()).set(bytes); b.buf.unmap(); }
+    let bytes = from; if (b.byte) { const wide = Uint16Array.from(from); bytes = new Uint8Array(wide.buffer); } const size = Math.max(4, (bytes ? bytes.length : n) + 3 & ~3); b.buf = this.spot(size, bytes, k !== Q.ELEMENT && usage === 35044);
+  }
+  // Every buffer of its own takes whole pages of 16 KB, and a floor has 4,000 to 7,000 of them, most far smaller: 50 MB of nothing on an iPhone. So small points that don't change lie together in large ones. Not the lists of corners: Safari's engine checks a whole list anew, in the middle of a picture, as soon as anything in its buffer was written.
+  // A place is used only once, and a large one goes when nothing in it is needed any more.
+  spot(size, bytes, still) {
+    const {device} = this; if (still && bytes && size <= SMALL) {
+      let h = this.heap; const at = h ? h.used + 15 & ~15 : 0; if (!h || at + size > BLOCK) { if (h) { h.full = true; if (!h.live) h.buf.destroy(); } h = this.heap = {buf: device.createBuffer({size: BLOCK, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST}), used: 0, live: 0}; return this.spot(size, bytes, still); }
+      h.used = at + size; h.live++; if (bytes.length & 3) { const pad = new Uint8Array(size); pad.set(bytes); bytes = pad; } device.queue.writeBuffer(h.buf, at, bytes); return {buf: h.buf, at, size, shared: true, destroy() { if (!--h.live && h.full) h.buf.destroy(); }};
+    }
+    const buf = device.createBuffer({size, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST, mappedAtCreation: !!bytes}); if (bytes) { new Uint8Array(buf.getMappedRange()).set(bytes); buf.unmap(); } return {buf, at: 0, size, destroy() { buf.destroy(); }};
   }
   bufferSubData(k, at, data, from = 0, length = 0) {
-    const b = this.bufferOf(k), one = data.BYTES_PER_ELEMENT || 1; let bytes = new Uint8Array(data.buffer || data, (data.byteOffset || 0) + from * one, length ? length * one : data.byteLength - from * one); if (!bytes.length) return; if (b.used === this.serial) this.flush(); b.version++; if (b.forms) { for (const q of b.forms.values()) this.bury(q); b.forms = null; } // an order that waits still needs the old numbers
+    const b = this.bufferOf(k); if (b.buf?.shared && b.src) { const own = this.spot(b.buf.size, b.src, false); this.bury(b.buf); b.buf = own; } const one = data.BYTES_PER_ELEMENT || 1; let bytes = new Uint8Array(data.buffer || data, (data.byteOffset || 0) + from * one, length ? length * one : data.byteLength - from * one); if (!bytes.length) return; if (b.used === this.serial) this.flush(); b.version++; if (b.forms) { for (const q of b.forms.values()) this.bury(q); b.forms = null; } // an order that waits still needs the old numbers
     if (at & 3 || bytes.length & 3) { if (!b.src) { const pad = new Uint8Array(bytes.length + 3 & ~3); pad.set(bytes); bytes = pad; } else { const a = at & ~3, z = Math.min(b.src.length + 3 & ~3, at + bytes.length + 3 & ~3), pad = new Uint8Array(z - a); pad.set(b.src.subarray(a, z)); pad.set(bytes, at - a); bytes = pad; at = a; } }
-    if (b.byte) { const wide = Uint16Array.from(bytes); bytes = new Uint8Array(wide.buffer); at *= 2; } this.device.queue.writeBuffer(b.buf, at, bytes);
+    if (b.byte) { const wide = Uint16Array.from(bytes); bytes = new Uint8Array(wide.buffer); at *= 2; } this.device.queue.writeBuffer(b.buf.buf, b.buf.at + at, bytes);
   }
   bury(thing) { (this.dead ||= []).push(thing); this.later(); } // it may still be in an order that waits
   /* ---------- how points are laid out ---------- */
@@ -97,9 +106,9 @@ class Gpu {
     w = {version: v.version, id: intern('way ' + all), kinds, slots, layouts: slots.map(s => ({arrayStride: s.stride, stepMode: P.half.points || s.divisor ? 'instance' : 'vertex', attributes: s.list.map(l => ({shaderLocation: l.loc, format: l.format, offset: l.at - s.min}))}))}; v.ways.set(P.half.id, w); return w;
   }
   formed(b, f) { // points whose steps WebGPU can't take, laid out anew
-    if (f.all) { const now = f.all.map(p => p.b.version).join(); if (f.made && f.now === now) return f.made; f.now = now; const from = f.all.map(p => p.form ? this.packed(p.b, p.form) : p.b.src.subarray(p.min)), n = Math.min(...f.all.map((p, i) => Math.ceil(from[i].length / p.stride))), out = new Uint8Array(n * f.to); f.all.forEach((p, k) => { const a = from[k]; for (let i = 0; i < n; i++) out.set(a.subarray(i * p.stride, Math.min(a.length, (i + 1) * p.stride)), i * f.to + p.at); }); if (f.made) this.bury(f.made); f.made = this.device.createBuffer({size: out.length, usage: GPUBufferUsage.VERTEX, mappedAtCreation: true}); new Uint8Array(f.made.getMappedRange()).set(out); f.made.unmap(); return f.made; }
+    if (f.all) { const now = f.all.map(p => p.b.version).join(); if (f.made && f.now === now) return f.made; f.now = now; const from = f.all.map(p => p.form ? this.packed(p.b, p.form) : p.b.src.subarray(p.min)), n = Math.min(...f.all.map((p, i) => Math.ceil(from[i].length / p.stride))), out = new Uint8Array(n * f.to); f.all.forEach((p, k) => { const a = from[k]; for (let i = 0; i < n; i++) out.set(a.subarray(i * p.stride, Math.min(a.length, (i + 1) * p.stride)), i * f.to + p.at); }); if (f.made) this.bury(f.made); f.made = this.spot(out.length, out, false); return f.made; }
     const key = `${f.size} ${f.bytes} ${f.stride} ${f.offset}`; b.forms ||= new Map(); let r = b.forms.get(key); if (r) return r; const out = this.packed(b, f);
-    r = this.device.createBuffer({size: out.length, usage: GPUBufferUsage.VERTEX, mappedAtCreation: true}); new Uint8Array(r.getMappedRange()).set(out); r.unmap(); b.forms.set(key, r); return r;
+    r = this.spot(out.length, out, !!b.buf?.shared); b.forms.set(key, r); return r;
   }
   packed(b, f) { const n = Math.floor((b.size - f.offset - f.size * f.bytes) / f.stride) + 1, out = new Uint8Array(n * f.to); for (let i = 0; i < n; i++) for (let k = 0; k < f.size * f.bytes; k++) out[i * f.to + k] = b.src[f.offset + i * f.stride + k]; return out; }
   /* ---------- pictures ---------- */
@@ -278,8 +287,8 @@ class Gpu {
     for (const d of list) {
       if (d.pipe !== pipe) { r.setPipeline(pipe = d.pipe); this.count.orders++; } if (d.g0 !== g0 || d.offs[0] !== o0 || d.offs[1] !== o1) { r.setBindGroup(0, g0 = d.g0, d.offs); o0 = d.offs[0]; o1 = d.offs[1]; } if (d.g1 && d.g1 !== g1) r.setBindGroup(1, g1 = d.g1);
       if (!view || d.view[0] !== view[0] || d.view[1] !== view[1] || d.view[2] !== view[2] || d.view[3] !== view[3]) { view = d.view; r.setViewport(view[0], view[1], view[2], view[3], 0, 1); } const c = d.cut; if (!cut || c[0] !== cut[0] || c[1] !== cut[1] || c[2] !== cut[2] || c[3] !== cut[3]) { cut = c; r.setScissorRect(c[0], c[1], c[2], c[3]); }
-      if (d.way) for (let i = 0; i < d.bufs.length; i++) { const s = d.way.slots[i], b = d.bufs[i] || this.zero, at = d.bufs[i] && !s.form ? s.min : 0; if (bufs[i * 2] !== b || bufs[i * 2 + 1] !== at) { r.setVertexBuffer(i, b, at); bufs[i * 2] = b; bufs[i * 2 + 1] = at; } } if (d.blend) r.setBlendConstant(d.blend);
-      if (d.index) { if (index !== d.index || pipe.wide !== d.wide) { r.setIndexBuffer(index = d.index, d.wide ? 'uint32' : 'uint16'); pipe.wide = d.wide; } r.drawIndexed(d.count, d.many, d.first, 0, 0); } else r.draw(d.count, d.many, d.first, d.from || 0);
+      if (d.way) for (let i = 0; i < d.bufs.length; i++) { const s = d.way.slots[i], b = d.bufs[i] || this.zero, at = d.bufs[i] && !s.form ? s.min : 0; if (bufs[i * 2] !== b || bufs[i * 2 + 1] !== at) { r.setVertexBuffer(i, b.buf, b.at + at, b.size - at); bufs[i * 2] = b; bufs[i * 2 + 1] = at; } } if (d.blend) r.setBlendConstant(d.blend);
+      if (d.index) { if (index !== d.index || pipe.wide !== d.wide) { index = d.index; r.setIndexBuffer(index.buf, d.wide ? 'uint32' : 'uint16', index.at, index.size); pipe.wide = d.wide; } r.drawIndexed(d.count, d.many, d.first, 0, 0); } else r.draw(d.count, d.many, d.first, d.from || 0);
     }
     r.end(); if (P.resolveZ) this.resolveDepth(e, f.depth, P.resolveZ.depth);
   }
