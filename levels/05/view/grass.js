@@ -1,6 +1,6 @@
 // Pearl Lowlands. Meadow springs and per-clump lighting on a tidal shelf.
 import * as T from 'three';
-import {shared, PHONE, letGo, painting} from './mat.js';
+import {shared, PHONE, letGo, spare, painting} from './mat.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {X, Y, rnd, smooth, lerp} from './kit.js';
 
@@ -34,6 +34,7 @@ function phoneAtlas(image){
     }
     levels.push({data,width:n,height:n});
   }
+  spare(c,image);
   const t=new T.DataTexture(levels[0].data,1024,1024);
   t.mipmaps=levels;
   t.magFilter=T.LinearFilter;

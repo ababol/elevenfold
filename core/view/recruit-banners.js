@@ -1,7 +1,7 @@
 // Cloth banners that say who you hire at each place: one tool painted on worn linen, on a tall wooden pole.
 //   const b = banner('archer');  b.position.set(x, 0, z);  scene.add(b);  every frame: swayBanners(time, hour)
 import * as T from 'three';
-import {FINE, PHONE, shared, style, rgb, letGo} from './mat.js';
+import {FINE, PHONE, shared, style, rgb, letGo, spare} from './mat.js';
 const INK = '#1f3d45', LINEN = '#eadfc3'; export const DYE = {farmer: '#4b83a6', builder: '#c4702e', archer: '#6d5594', knight: '#a63f3c', siege: '#4a5a78', catapult: '#4a5a78', mender: '#3f7f6c', wall: '#b9822e'};
 const WIDE = 1.05, HIGH = 1.8, TOP = 4.65, PX = 512, PY = Math.round(PX * HIGH / WIDE);
 
@@ -52,7 +52,7 @@ export function cloth(job, dyed = false) { // the painted linen, as a canvas
   // the emblem, on its own sheet so that wear eats into the paint only
   const e = document.createElement('canvas'); e.width = PX; e.height = PY; const q = e.getContext('2d'); q.lineCap = 'round'; q.lineJoin = 'round'; q.fillStyle = q.strokeStyle = dyed ? '#f7edd2' : INK; q.translate(PX / 2, PY / 2 + 8); q.scale(1.22, 1.22); q.translate(-150, -262); EMBLEM[job](q); q.setTransform(1, 0, 0, 1, 0, 0);
   q.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 240; i++) { q.fillStyle = `rgba(0,0,0,${0.12 + noise() * 0.3})`; q.fillRect(noise() * PX, noise() * PY, 3 + noise() * 14, 1.5 + noise() * 1.5); }
-  g.globalAlpha = FINE ? 1 : 0.95; g.drawImage(e, 0, 0); g.globalAlpha = 1;
+  g.globalAlpha = FINE ? 1 : 0.95; g.drawImage(e, 0, 0); spare(e); g.globalAlpha = 1;
   g.fillStyle = 'rgba(70,50,28,.07)'; for (let y = 0; y < PY; y += 4) g.fillRect(0, y, PX, 1.4); for (let x = 0; x < PX; x += 4) g.fillRect(x, 0, 1.4, PY); // weave
   g.strokeStyle = dyed ? 'rgba(255,240,210,.45)' : 'rgba(110,82,48,.5)'; g.lineWidth = FINE ? 6 : 3; g.setLineDash(FINE ? [16,8] : [12, 9]); g.strokeRect(24, 52, PX - 48, PY - 108); g.restore(); return c;
 }

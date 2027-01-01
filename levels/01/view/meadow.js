@@ -1,6 +1,6 @@
 // Glasshouse gardens. Fixed roots, shared light and the spring grid from the plain.
 import * as T from 'three';
-import {shared, PHONE, letGo, poolsGLSL, painting} from './mat.js';
+import {shared, PHONE, letGo, spare, poolsGLSL, painting} from './mat.js';
 import {GLOWS, gateLight} from './areas.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
@@ -438,6 +438,7 @@ function phoneAtlas(image){
     }
     levels.push({data,width:n,height:n});
   }
+  spare(c,image);
   const t=new T.DataTexture(levels[0].data,1024,1024);
   t.mipmaps=levels;
   t.magFilter=T.LinearFilter;
