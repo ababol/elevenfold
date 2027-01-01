@@ -2,7 +2,7 @@
 import {createSong} from './song.js';
 // WHERE THE GAME CAN BE HAD. An empty address = not open yet: that button says "Coming soon". Open one by filling in its address, nothing else
 const APP = 'https://apps.apple.com/app/id6854465236'; // one entry for Mac and iPhone; it opens for visitors when Arnaud presses Release, each of the two for itself
-const OPEN = {iphone: '', mac: '', dmg: '', windows: '', steam: ''};
+const OPEN = {iphone: '', mac: '', dmg: '', windows: 'https://github.com/ababol/elevenfold/releases/latest/download/ElevenFold-windows.exe', steam: ''};
 // Each visitor sees what fits the device (Arnaud, 31 December 2026: "3 is max", "base on the device"). Unknown ones (Android, Linux, iPad) see all three
 const ua = navigator.userAgent, DEVICE = /iPhone|iPod/.test(ua) ? 'iphone' : /iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'other' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : 'other';
 // [picture, small line, large line, address, what is said on a click]
