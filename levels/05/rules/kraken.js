@@ -9,6 +9,7 @@ const GOLEM = {top: 250, half: 80, coreX: KRAKEN.eyeX, stone: []}; // what the s
 // The front of the closed lids is the pivot of the sleeping pose.
 LEVEL.wakeAt = (at = {}) => { at.x = boss.x - 42; at.y = SEA - 62; at.z = 1.65; return at; };
 LEVEL.wakeWide = 186;
+const leftIt = () => heroes().every(q => q.x < LINES[LAST] - 360); // standing behind the last wall, as far back as the travel portal, is not leaving the fight (Arnaud, 2027-01-01)
 let sweeps = []; // low waves its arms send along the sea floor: jump over them or dodge through
 function calmBoss() {
   boss = {x: KRAKEN.x, y: SEA, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, done: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, arm: true, lostAt: 0, rise: 0, open: 0, taken: 0, slams: [], post: {x: KRAKEN.x - 170, up: 0}, sway: 0, cast: null, did: null, hx: KRAKEN.x - 60, hy: DEEP.hy, side: 1};
@@ -110,7 +111,7 @@ function stepBoss(dt) {
     if (gate.open) each(takeExit); return;
   }
   if (b.phase === 1 && p.x > b.x - KRAKEN.keep) { p.x = b.x - KRAKEN.keep; p.vx = Math.min(0, p.vx); } // its body. Later it is behind the road or above it, and she can walk to the end (Arnaud, 2026-12-28)
-  b.away = Math.abs(p.x - b.x) > 860 ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Net Kraken lost sight of you'); return calmBoss(); }
+  b.away = leftIt() ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The Net Kraken lost sight of you'); return calmBoss(); }
   if ((b.call -= dt) <= 0) { b.call = T.calls[b.phase - 1]; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards[b.phase - 1]; i++) { spawnMob(pick([['crab'], ['crab', 'kite'], ['crab', 'kite', 'hound']][b.phase - 1]), clamp(p.x + (i ? 300 : -330), WORLD.min, b.x - 110), {raid: true, awake: true}); const m = mobs.at(-1); burst(m.x, middle(m), ['#fff', '#bff5ee'], 14, 110); } }
   if (b.mode !== 'climb') sea.goal = 0;
   if (b.phase === 2) swim(dt);
