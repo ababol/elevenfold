@@ -5,7 +5,7 @@
 // s.heard = () => false: nobody hears it now, so nothing is unpacked, and the song goes on in silence.
 const PIECE = 8, AHEAD = 5, JOIN = 0.004, SEAM = 0.001, LOOK = 250; // seconds of a piece, and how early the next one is laid out; how long one piece melts into the next, and the end of a loop into its beginning; ms between two looks
 // An mp3 file consists of frames of 1152 points, and a decoder needs the few before a place to get that place right. START: what comes before the first point of the song (encoder 576, decoder 529). LEAD: points the browser's decoder adds (+) or takes away (-) in front of a piece. tests/tape.js measures both against the whole file.
-const FRAME = 1152, BEFORE = 4, START = 1105, LEAD = 0;
+const FRAME = 1152, BEFORE = 4, START = 1105, APPLE = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent), LEAD = APPLE ? -529 : 0; // Apple's takes the decoder's own 529 away (measured in iOS 26.2)
 const KBIT = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], HZ = [44100, 48000, 32000];
 /** where each frame begins, and how many points a second has */
 export function frames(bytes) {
