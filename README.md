@@ -2,10 +2,10 @@
   <a href="https://elevenfoldgame.com"><img src="docs/media/cover.jpg" alt="ElevenFold: Sella the archer leaps over a sea of clouds, an airship and the floating castle behind her" width="100%"></a>
 </p>
 
-<h3 align="center">Climb the castle. Free the band.</h3>
+<h3 align="center">Build by day, hold by night</h3>
 
 <p align="center">
-  A town to build by day, walls to hold by night, giants to wake.<br>
+  A town to build, walls to hold, giants to wake, a band to free.<br>
   An archery game in 3D that runs in the browser.
 </p>
 
