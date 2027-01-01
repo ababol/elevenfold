@@ -1,7 +1,7 @@
 // Cloth banners that say who you hire at each place: one tool painted on worn linen, on a tall wooden pole.
 //   const b = banner('archer');  b.position.set(x, 0, z);  scene.add(b);  every frame: swayBanners(time, hour)
 import * as T from 'three';
-import {FINE, PHONE, shared, style, rgb} from './mat.js';
+import {FINE, PHONE, shared, style, rgb, letGo} from './mat.js';
 const INK = '#1f3d45', LINEN = '#eadfc3'; export const DYE = {farmer: '#4b83a6', builder: '#c4702e', archer: '#6d5594', knight: '#a63f3c', siege: '#4a5a78', catapult: '#4a5a78', mender: '#3f7f6c', wall: '#b9822e'};
 const WIDE = 1.05, HIGH = 1.8, TOP = 4.65, PX = 512, PY = Math.round(PX * HIGH / WIDE);
 
@@ -114,7 +114,7 @@ function linenLight(s) {
 
 export function banner(job, dyed = false) {
   const g = new T.Group(), pole = rod(0.05, TOP + 0.24, wood), bar = rod(0.032, WIDE + 0.3, wood), tip = new T.Mesh(new T.SphereGeometry(0.075, 12, 8), brass); pole.position.y = (TOP + 0.24) / 2; bar.rotation.z = Math.PI / 2; bar.position.set(WIDE / 2 + 0.02, TOP + 0.02, 0.06); tip.position.y = TOP + 0.28;
-  const map = new T.CanvasTexture(cloth(job, dyed)); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  const map = letGo(new T.CanvasTexture(cloth(job, dyed))); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   // More samples across the folds, the same triangle count.
   const seed = all.length * 1.7;
   const q = new T.PlaneGeometry(WIDE, HIGH, FINE ? 28 : 14, FINE ? 11 : 22); q.translate(WIDE / 2 + 0.09, TOP - HIGH / 2 + 0.04, 0.07); const m = new T.Mesh(q, new T.MeshStandardMaterial({map, alphaTest: 0.5, side: T.DoubleSide, roughness: 0.95, emissive: '#ffd9a0', emissiveMap: map, emissiveIntensity: 0})); m.castShadow = m.receiveShadow = true;

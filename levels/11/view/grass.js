@@ -1,7 +1,7 @@
 // The Last Hunt. Root placement and colours belong to the park.
 // Light, contact grid and springs follow the Glasshouse meadow.
 import * as T from 'three';
-import {shared, PHONE, painting} from './mat.js';
+import {shared, PHONE, letGo, painting} from './mat.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
@@ -329,7 +329,7 @@ function phoneAtlas(image){
   t.magFilter=T.LinearFilter;
   t.minFilter=T.LinearMipmapLinearFilter;
   t.needsUpdate=true;
-  return t;
+  return letGo(t);
 }
 
 // The title looks straight into the second field. Save its old plants

@@ -8,9 +8,9 @@ import * as T from 'three';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
-import {oneCloth, blinkOf} from './people.js';
+import {oneCloth, blinkOf, sharedFaces, wakeFaces} from './people.js';
 const SETS = ['road', 'tideline', 'vesper', 'dawnglass', 'upland', 'bastion', 'stormward', 'meridian']; // the order of LOOT
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(), icons = new Map(), LIST = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', '_glow'];
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(), icons = new Map(), LIST = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', '_glow']; loader.register(p => sharedFaces(p) || {});
 const load = name => { if (!files.has(name)) { const p = loader.loadAsync(`people/${name}.glb`); files.set(name, p); p.catch(() => files.delete(name)); } return files.get(name); };
 const folder = (who, slot, i) => who !== 'sella' && (i < 0 || slot === 'helm' || slot === 'gloves') ? who : 'gear';
 const piece = (slot, i, who) => load(`${folder(who, slot, i)}/${slot}-${i < 0 ? 'plain' : SETS[i]}`), whole = (wear, who) => Promise.all([load(`${who === 'sella' ? 'gear' : who}/base`), ...SLOTS.map((s, n) => piece(s, wear[n], who))]);
@@ -33,5 +33,5 @@ export async function dressed(wear, who = 'sella') {
   const groups = new Map(); let home = null; for (const part of parts) for (const m of meshes(part.scene)) { const k = m.material.name; if (k === 'face') continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
   for (const o of now) if (o.isMesh) { home ||= o.parent; if (o.material.name === 'face') o.bind(bones, o.bindMatrix); else o.removeFromParent(); }
   for (const [name, list] of groups) { const glow = list.some(m => m.geometry.attributes._glow), o = new T.SkinnedMesh(mergeGeometries(list.map(m => even(m.geometry, glow))), list[0].material); o.name = name; home.add(o); o.bind(bones, new T.Matrix4()); }
-  oneCloth(scene); return Object.assign(await blinkOf(base), {scene, free() { for (const m of meshes(scene)) if (m.material.name !== 'face') m.geometry.dispose(); }});
+  oneCloth(scene); await wakeFaces(scene); return Object.assign(await blinkOf(base), {scene, free() { for (const m of meshes(scene)) if (m.material.name !== 'face') m.geometry.dispose(); }});
 }

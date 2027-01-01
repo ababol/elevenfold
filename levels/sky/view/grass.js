@@ -1,6 +1,6 @@
 // The Sleeping Hills. The roots, palette and cloud profile belong to this floor.
 import * as T from 'three';
-import {shared,PHONE,painting} from './mat.js';
+import {shared,PHONE, letGo,painting} from './mat.js';
 import {uHills,HILLS,hillY} from './hills.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
@@ -108,7 +108,7 @@ function phoneAtlas(image){
   t.magFilter=T.LinearFilter;
   t.minFilter=T.LinearMipmapLinearFilter;
   t.needsUpdate=true;
-  return t;
+  return letGo(t);
 }
 
 // The original batch puts daylight flowers first. Compact both parts when

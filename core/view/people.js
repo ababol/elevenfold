@@ -9,14 +9,14 @@ import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {Look} from './ink.js';
 import {PHONE} from './mat.js';
 import {MeshoptSimplifier as Simplifier} from '../vendor/meshopt_simplifier.module.js';
-const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map();
+const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(); loader.register(p => sharedFaces(p) || {});
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
 export const detail = {lines: true}; // the drawn lines go when the computer is slow
 export const lightReady = () => Simplifier.ready;
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => { if (!files.has(name)) await dress(name, await loader.loadAsync(`people/${name}.glb`)); }));
 async function dress(name, g) {
-  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); if (PHONE && name !== 'sella' /* title/alive.js paints with hers */) g.scene.traverse(o => { if (o.material?.name === 'face' && o.material.map) letGo(o.material.map); }); files.set(name, Object.assign(more, {scene: g.scene}));
+  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); if (PHONE && name === 'sella') g.scene.traverse(o => { if (o.material?.map) o.material.map.userData.keep = true; }); /* title/alive.js paints with hers */ if (PHONE && !/^(small|teen|mate)-?/.test(name)) await wakeFaces(g.scene); files.set(name, Object.assign(more, {scene: g.scene}));
 }
 /** All musicians of the Twelve, in a build that has them (tools/build.js, --band): {level: {play, locked}}. Then newPerson('mate-3') is the one of level 3. Elsewhere null. */
 let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(null) : band ||= Promise.all([import('./mates.js'), fetch('people/band.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })]).then(async ([{AT, MATES}, all]) => {
@@ -26,13 +26,28 @@ let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(nul
 export async function blinkOf(g) {
   const {json} = g.parser, extra = json.extras || {}; if (!extra.blink) return {extra, shut: null}; const ready = t => { t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t; };
   if (!PHONE) return {extra, shut: ready(await g.parser.getDependency('texture', 1))};
-  const t = json.textures[1], image = json.images[t.source ?? Object.values(t.extensions)[0].source], blob = new Blob([await g.parser.getDependency('bufferView', image.bufferView)], {type: image.mimeType}); let shut = null, asked = false; // unpacked when they blink for the first time
-  return {extra, get shut() { if (!asked) { asked = true; createImageBitmap(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}).then(b => { const t = ready(new T.Texture(b)); t.needsUpdate = true; shut = letGo(t); }, () => {}); } return shut; }};
+  const shut = ready(await faceOf(g.parser, 1)); return {extra, get shut() { if (asleep(shut)) { shut.userData.wake().catch(() => {}); return null; } return shut; }}; // unpacked when they blink for the first time
 }
-// Phones: an unpacked face is 1 to 2 MB, and there are over a hundred. Once the graphics chip has it, the page needs it no more. (Should the chip lose it, a phone with WebGPU loads the page anew: mat.js. With WebGL it is sent once more, so there it stays.)
-function letGo(t) {
-  t.onUpdate = () => { const b = t.image; t.onUpdate = null; if (!window.GPU || !(b instanceof ImageBitmap)) return; t.source.data = {width: b.width, height: b.height}; b.close(); }; return t;
+/* ---------- faces on phones ---------- */
+// An unpacked face is 1 to 2 MB, and every file brings its own two, although all jobs of a town face wear the same ones: 190 pictures, 69 different. iOS closes a page over 2,048 MB, and the first evening on an iPhone ran at 1,650 (1 January 2027). So here each
+// picture exists once, is unpacked when somebody wears it, and is let go as soon as the graphics chip has it. Thrown away (the opening shot does that with the band), it sleeps until somebody wears it again. (Should the chip lose it, a phone with WebGPU loads the page anew: mat.js. With WebGL it is sent once more, so there it stays unpacked.)
+const faces = new Map();
+async function faceOf(parser, i) {
+  const {json} = parser, t = json.textures[i], image = json.images[t.extensions?.EXT_texture_webp?.source ?? t.source], how = json.samplers?.[t.sampler] || {}, bytes = new Uint8Array(await parser.getDependency('bufferView', image.bufferView));
+  let sum = 2166136261; for (const b of bytes) sum = Math.imul(sum ^ b, 16777619); const key = [sum, bytes.length, how.wrapS, how.wrapT].join(); if (!faces.has(key)) faces.set(key, sleeper(new Blob([bytes], {type: image.mimeType}), how)); return faces.get(key);
 }
+const WRAP = {33071: T.ClampToEdgeWrapping, 33648: T.MirroredRepeatWrapping, 10497: T.RepeatWrapping};
+function sleeper(blob, how) {
+  const t = new T.Texture(null, undefined, WRAP[how.wrapS] ?? T.RepeatWrapping, WRAP[how.wrapT] ?? T.RepeatWrapping); t.flipY = false; let coming = null; // version 0: nothing is sent to the chip
+  const shut = () => { const b = t.image; if (b instanceof ImageBitmap && !t.userData.keep && window.GPU) { t.source.data = {width: b.width, height: b.height}; b.close(); } };
+  t.userData.wake = () => coming ||= createImageBitmap(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}).then(b => { t.image = b; t.onUpdate = () => { t.onUpdate = null; shut(); }; t.needsUpdate = true; }, e => { coming = null; throw e; });
+  t.addEventListener('dispose', () => { if (!t.version || t.userData.keep || !window.GPU) return; t.onUpdate = null; shut(); t.source.data = null; t.version = 0; coming = null; }); return t;
+}
+const asleep = t => !!t?.userData.wake && !t.version;
+/** for GLTFLoader.register: takes the place of its own reader for these pictures */
+export const sharedFaces = parser => PHONE ? {name: 'EXT_texture_webp', loadTexture: i => parser.json.images[parser.json.textures[i].extensions?.EXT_texture_webp?.source ?? parser.json.textures[i].source]?.bufferView === undefined ? null : faceOf(parser, i)} : null;
+/** unpacks the faces of a figure now, so that it can be shown at once */
+export const wakeFaces = scene => { const all = []; scene.traverse(o => { if (asleep(o.material?.map)) all.push(o.material.map.userData.wake()); }); return Promise.all(all); };
 // Cloth, leather and metal become one mesh: fewer things to draw for a big army. How shiny each point is stays with the point.
 export function oneCloth(scene) {
   const list = []; scene.traverse(o => { if (o.isMesh && /^(cloth|leather|metal)$/.test(o.material.name)) list.push(o); }); if (!list.length) return; const glows = list.some(o => o.geometry.attributes._glow);
@@ -52,16 +67,17 @@ function dye(scene, {h, s}) {
 }
 // Phones: the same body in about a quarter of the triangles, for when it is small on the screen: 30,000 of them, and the line round it, stood on a hundred points of height. All points stay as they are, so joints, colours and pictures fit; only fewer triangles use them.
 const SMALL = 0.36, TINY = 0.1; // up to which part of the picture's height. TINY: she herself in a boss fight, 20 points high; she still had 10,000 triangles there, and the line round her as many
+let rests = 0; // the tool's memory is given back once nobody else comes
 export function lighter(g, part = .25, off = .03, as = 'light') {
   if (g.userData[as]) return g.userData[as]; const p = g.attributes.position, c = g.attributes.color, n = p.count; if (!g.index || !Simplifier.supported || g.index.count < 1500) return g;
-  const at = new Float32Array(n * 3), more = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (c) more.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); }
+  clearTimeout(rests); rests = setTimeout(() => Simplifier.rest(), 3000); const at = new Float32Array(n * 3), more = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (c) more.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); }
   const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, off, ['Permissive']);
   const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(index), 1)); g.boundingSphere || g.computeBoundingSphere(); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.userData = {...g.userData, [as]: b, fine: g}; return g.userData[as] = b;
 }
 export function newPerson(name, friend = false, light = PHONE) { // friend: player two. light: the lighter body while they are small on the screen (once await lightReady() is done). name: or a file made by dressed() in gear.js
   const file = typeof name === 'string' ? files.get(name) : name; if (!file) return null;
   const {extra} = file, own = {line: .5, tone: .5, rim: .6, soft: .12, fill: .10, near: .5, flat: 0, colour: '#33262b', ...extra.look}, root = Object.assign(new T.Group(), {userData: {friend}}), J = {}, meshes = [], body = copyOf(file.scene); root.add(body);
-  body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face;
+  body.traverse(o => { if (o.isBone) J[o.name] = o; if (o.isMesh) meshes.push(o); }); let face; if (PHONE && meshes.some(o => asleep(o.material.map))) { body.visible = false; wakeFaces(body).finally(() => { body.visible = true; }); } // nobody is seen without a face
   for (const o of meshes) {
     const m = o.material, line = m.name === 'line'; o.frustumCulled = o.isSkinnedMesh; /* models.js, joints */ o.castShadow = !line; o.receiveShadow = m.name !== 'face'; m.side = T.DoubleSide; m.shadowSide = T.BackSide; m.flatShading = !!own.flat && !/face|line/.test(m.name); m.envMapIntensity = .8; m.emissive.set('#ffffff'); m.emissiveIntensity = 0;
     if (o.geometry.attributes._shine) shine(m); if (o.geometry.attributes._glow) glow(m); if (m.name === 'face') { face = {m, open: m.map}; m.map.anisotropy = 8; m.roughness = 1; } if (m.name === 'face' || m.name === 'skin') skinLight(m, own.skin ?? .5);
@@ -83,6 +99,7 @@ export function newPerson(name, friend = false, light = PHONE) { // friend: play
     up.copy(H).sub(E).normalize().applyQuaternion(q2.copy(q1).invert()); J.foreR.quaternion.slerp(q2.setFromUnitVectors(d2, up), hold); J.armR.updateMatrixWorld(true);
   }
   function moveBody(dt, s) {
+    if (face && asleep(face.open)) face.open.userData.wake().catch(() => {}); // thrown away by somebody else who wore it
     if (kept) { J.armR.rotation.copy(kept[0]); J.foreR.rotation.copy(kept[1]); kept = null; }
     (s.pose || posePerson)(f, s, dt); J.nock.position.y += wrist + .2; root.updateMatrixWorld(true); if (!turned && (s.aim ? s.drawn : 0) > .3) { J.nock.position.y += (PULL - .42) * s.drawn; J.nock.updateMatrixWorld(true); } stringHand(dt, s);
     if (face && extra.blink && me.blinks && !window.KEEP) { next -= dt; face.m.map = next < 0 && file.shut || face.open; if (next < -.13) next = 2.5 + Math.random() * 3.5; }

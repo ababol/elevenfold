@@ -1,6 +1,6 @@
 // Canyon of Twins. Wine plumes, silver sage and yucca.
 import * as T from 'three';
-import {shared, PHONE, painting} from './mat.js';
+import {shared, PHONE, letGo, painting} from './mat.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
@@ -154,7 +154,7 @@ function phoneAtlas(image){
   t.magFilter=T.LinearFilter;
   t.minFilter=T.LinearMipmapLinearFilter;
   t.needsUpdate=true;
-  return t;
+  return letGo(t);
 }
 
 // Remove the old tufts before their geometry is made.

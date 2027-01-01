@@ -1,6 +1,6 @@
 // Glasshouse gardens. Fixed roots, shared light and the spring grid from the plain.
 import * as T from 'three';
-import {shared, PHONE, poolsGLSL, painting} from './mat.js';
+import {shared, PHONE, letGo, poolsGLSL, painting} from './mat.js';
 import {GLOWS, gateLight} from './areas.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
@@ -443,7 +443,7 @@ function phoneAtlas(image){
   t.magFilter=T.LinearFilter;
   t.minFilter=T.LinearMipmapLinearFilter;
   t.needsUpdate=true;
-  return t;
+  return letGo(t);
 }
 
 // Skip whole cells before lighting. Only the boundary blades need a test against gx.

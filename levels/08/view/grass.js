@@ -1,6 +1,6 @@
 // Bubble Trench. Fixed roots, shared light and the track grid from the meadow.
 import * as T from 'three';
-import {shared, PHONE, painting} from './mat.js';
+import {shared, PHONE, letGo, painting} from './mat.js';
 import {bladeSheet, furrows, airflow, AIR, airGLSL} from './blades.js';
 import {rnd, smooth, lerp} from './kit.js';
 
@@ -802,7 +802,7 @@ function phoneAtlas(image){
   t.magFilter=T.LinearFilter;
   t.minFilter=T.LinearMipmapLinearFilter;
   t.needsUpdate=true;
-  return t;
+  return letGo(t);
 }
 
 export const replaces = x => margin(x)>=0;
