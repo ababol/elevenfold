@@ -86,7 +86,7 @@ intro.voice = {
     if (!soundOn || !audio) return; const at = performance.now(); this.want = true;
     try { const b = await fetchStory(), late = from + (performance.now() - at) / 1000; if (!this.want || late >= b.duration) return; const s = audio.createBufferSource(), g = audio.createGain(); s.buffer = b; s.connect(g).connect(audio.destination); s.start(0, late); this.now = {s, g}; } catch (e) { story = null; console.warn('No voice', e); }
   },
-  stop() { this.want = false; if (!this.now) return; const {s, g} = this.now; this.now = null; try { g.gain.setTargetAtTime(0, audio.currentTime, 0.06); s.stop(audio.currentTime + 0.4); } catch {} },
+  stop() { this.want = false; if (PHONE) story = null; /* 10 MB, and most play it once */ if (!this.now) return; const {s, g} = this.now; this.now = null; try { g.gain.setTargetAtTime(0, audio.currentTime, 0.06); s.stop(audio.currentTime + 0.4); } catch {} },
 };
 window.showOpening = () => { if (audio) fetchStory().catch(() => {}); intro.start(); };
 addEventListener('pointerdown', () => intro.skip());

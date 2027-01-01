@@ -7,7 +7,7 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {Look} from './ink.js';
-import {PHONE} from './mat.js';
+import {PHONE, spare} from './mat.js';
 import {MeshoptSimplifier as Simplifier} from '../vendor/meshopt_simplifier.module.js';
 const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(); loader.register(p => sharedFaces(p) || {});
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
@@ -16,11 +16,11 @@ export const lightReady = () => Simplifier.ready;
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => { if (!files.has(name)) await dress(name, await loader.loadAsync(`people/${name}.glb`)); }));
 async function dress(name, g) {
-  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); if (PHONE && name === 'sella') g.scene.traverse(o => { if (o.material?.map) o.material.map.userData.keep = true; }); /* title/alive.js paints with hers */ if (PHONE && !/^(small|teen|mate)-?/.test(name)) await wakeFaces(g.scene); files.set(name, Object.assign(more, {scene: g.scene}));
+  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); if (PHONE && name === 'sella') g.scene.traverse(o => { if (o.material?.map) o.material.map.userData.keep = true; }); /* title/alive.js paints with hers */ if (PHONE && !/^(small|teen|mate)-?/.test(name)) await wakeFaces(g.scene); spare(g.parser.extensions.KHR_binary_glTF?.body); files.set(name, Object.assign(more, {scene: g.scene}));
 }
 /** All musicians of the Twelve, in a build that has them (tools/build.js, --band): {level: {play, locked}}. Then newPerson('mate-3') is the one of level 3. Elsewhere null. */
 let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(null) : band ||= Promise.all([import('./mates.js'), fetch('people/band.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })]).then(async ([{AT, MATES}, all]) => {
-  for (const [n, [from, size]] of Object.entries(AT)) if (!files.has(`mate-${n}`)) await dress(`mate-${n}`, await loader.parseAsync(all.slice(from, from + size), 'people/')); return MATES; // one after the other: the page stays awake
+  for (const [n, [from, size]] of Object.entries(AT)) if (!files.has(`mate-${n}`)) await dress(`mate-${n}`, await loader.parseAsync(all.slice(from, from + size), 'people/')); spare(all); return MATES; // one after the other: the page stays awake
 }).catch(e => { band = null; throw e; });
 // How a figure wants to be drawn, and its picture with closed eyes.
 export async function blinkOf(g) {
@@ -71,7 +71,7 @@ let rests = 0; // the tool's memory is given back once nobody else comes
 export function lighter(g, part = .25, off = .03, as = 'light') {
   if (g.userData[as]) return g.userData[as]; const p = g.attributes.position, c = g.attributes.color, n = p.count; if (!g.index || !Simplifier.supported || g.index.count < 1500) return g;
   clearTimeout(rests); rests = setTimeout(() => Simplifier.rest(), 3000); const at = new Float32Array(n * 3), more = new Float32Array(n * 3); for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (c) more.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3); }
-  const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, off, ['Permissive']);
+  const [index] = Simplifier.simplifyWithAttributes(new Uint32Array(g.index.array), at, 3, more, 3, [.4, .4, .4], null, Math.round(g.index.count / 3 * part) * 3, off, ['Permissive']); spare(at, more);
   const b = new T.BufferGeometry(); Object.assign(b.attributes, g.attributes); b.setIndex(new T.BufferAttribute(new g.index.array.constructor(index), 1)); g.boundingSphere || g.computeBoundingSphere(); b.boundingSphere = g.boundingSphere; b.boundingBox = g.boundingBox; b.userData = {...g.userData, [as]: b, fine: g}; return g.userData[as] = b;
 }
 export function newPerson(name, friend = false, light = PHONE) { // friend: player two. light: the lighter body while they are small on the screen (once await lightReady() is done). name: or a file made by dressed() in gear.js
