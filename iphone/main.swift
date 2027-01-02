@@ -5,7 +5,7 @@ import UIKit
 import WebKit
 
 let APP = "ElevenFold", SCHEME = "game", HOME = "game://elevenfold/", MEETING = ["0.peerjs.com", "elevenfold-relay.elevenfoldgame.workers.dev", "scores.elevenfoldgame.com"] // core/coop/line.js: SERVERS; the last one is the leaderboard (tools/build.js --scores)
-let NIGHT = UIColor(red: 11 / 255, green: 26 / 255, blue: 51 / 255, alpha: 1)
+let NIGHT = UIColor(red: 11 / 255, green: 26 / 255, blue: 51 / 255, alpha: 1), DAWN = UIColor(red: 1, green: 246 / 255, blue: 220 / 255, alpha: 1)
 struct Level: Codable { let id: String; let floor: Int; let name: String }
 struct Note: Codable { var at: String; var reached: [String] }
 let ENV = ProcessInfo.processInfo.environment
@@ -87,7 +87,7 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
   // Every floor gets a page of its own. In one and the same page iOS still holds the old floor while the new one is being built, and at 2 GB it closes the page (iPhone 16 Pro, second or third floor of an evening).
   func fresh() {
     if let old = page { old.navigationDelegate = nil; old.stopLoading(); content.removeAllScriptMessageHandlers(); content.removeAllUserScripts(); content.removeAllContentRuleLists(); old.removeFromSuperview(); page = nil; content = nil }
-    let c = WKWebViewConfiguration(); content = c.userContentController; c.setURLSchemeHandler(files, forURLScheme: SCHEME); content.add(self, name: "app")
+    view.backgroundColor = NIGHT; let c = WKWebViewConfiguration(); content = c.userContentController; c.setURLSchemeHandler(files, forURLScheme: SCHEME); content.add(self, name: "app")
     c.mediaTypesRequiringUserActionForPlayback = []; c.allowsInlineMediaPlayback = true; c.allowsAirPlayForMediaPlayback = false; c.allowsPictureInPictureMediaPlayback = false; c.dataDetectorTypes = []; c.preferences.javaScriptCanOpenWindowsAutomatically = false; c.preferences.isElementFullscreenEnabled = false
     page = WKWebView(frame: view.bounds, configuration: c); page.autoresizingMask = [.flexibleWidth, .flexibleHeight]; page.navigationDelegate = self; page.allowsLinkPreview = false; page.isOpaque = false; page.backgroundColor = NIGHT; page.underPageBackgroundColor = NIGHT
     let s = page.scrollView; s.contentInsetAdjustmentBehavior = .never; s.isScrollEnabled = false; s.bounces = false; s.showsVerticalScrollIndicator = false; s.showsHorizontalScrollIndicator = false
@@ -97,7 +97,11 @@ final class Screen: UIViewController, WKNavigationDelegate, WKScriptMessageHandl
     #endif
   }
   func move(_ to: URL) { // to another floor: the old page saves as on every farewell, then it goes, and gets a moment to give its memory back
-    page.evaluateJavaScript("dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})); 1") { [self] _, _ in floor = ""; fresh(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in page.load(URLRequest(url: to)) } }
+    // iOS ends the graphics process too when memory is short, 0.2 to 0.6 s after the page, and a page that has begun to load by then stops (Arnaud's iPhone, 1 January 2027, with 0.4 s here). Should it ever take longer, the page opens anew by itself (core/index.html).
+    page.evaluateJavaScript("dispatchEvent(new PageTransitionEvent('pagehide', {persisted: false})); 1") { [self] _, _ in
+      floor = ""; fresh(); if to.fragment?.hasPrefix("came-") == true || to.fragment == "two" { for v in [view, page, page.scrollView] { v!.backgroundColor = DAWN } } // the floor below ended in white, and the next one's loading screen has this colour (core/menu.css)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in page.load(URLRequest(url: to)) }
+    }
   }
   func load(_ hash: String = "") { dead = false; page.load(URLRequest(url: URL(string: HOME + memory.note.at + "/index.html" + hash)!)) }
 

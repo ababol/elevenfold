@@ -206,7 +206,7 @@ export function makeWorld(scene, sky) {
       }
     };
   }
-  const turning = []; const mill = (name, x, z, s, turn) => { W.clearCrop?.(name,x,z); const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
+  const turning = []; const mill = (name, x, z, s, turn) => { W.clearCrop?.(name,x,z); const f = figure(name), g = f.root; for (const m of f.meshes) m.material.side = T.DoubleSide; g.position.set(x, groundAt(x, z), z); g.rotation.y = turn; g.scale.setScalar(s); g.userData.live3 = true; /* phones: its sails turn, so it is never in the picture of the far land (core/view/backdrop.js) */ scene.add(g); marks.push({g, x, r: 130}); (LEVEL.mills ||= []).push(x * 20); turning.push({f, g, v: 0.16 + rnd(x) * 0.08, at: rnd(x, 2) * 6}); };
   for (const [x, z, s, t] of [[38, -74, 0.92, 0.3], [108, -27, 0.62, 0.25], [168, -84, 1, 0.3], [250, -70, 0.9, 0.4], [-74, -84, 0.9, 0.5]]) mill('l2-mill', x, z, s, t); for (const [x, z, t] of [[91, -22, -0.4], [123, -40, 0.3], [205, -46, 0.35], [-34, -46, 0.4]]) mill('l2-mill-small', x, z, 1.1, t);
   W.turn = t => { for (const o of turning) if (o.g.visible) { o.f.J.sails.rotation.z = -(o.at + t * o.v); if (o.f.J.cap) o.f.J.cap.rotation.y = Math.sin(t * 0.07 + o.at) * 0.1; } };
   for (let i = 0; i < 17; i++) mark(i % 2 ? 'l2-bins-a' : 'l2-bins-b', -130 + i * 36 + rnd(i, 1) * 8, -112 - rnd(i, 4) * 34, {s: 0.8 + rnd(i, 3) * 0.45, turn: (rnd(i, 5) < 0.5 ? Math.PI : 0) + (rnd(i, 6) - 0.5) * 0.4, flat: true, r: 220});

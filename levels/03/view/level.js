@@ -76,6 +76,7 @@ export function createLevel(o) {
   return {
     view: frame,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
+    flat: () => W.sway.bow.value > .002 || W.sway.sink.value > .002, // phones: the trees bend to the boss's breath and sink, far ones too, so no stored picture of them then (core/view/backdrop.js). Drawn directly it is fewer triangles
     ahead() { if (have('lung-fold')) phases ||= createPhases({scene, shared, halo, wood: W.sway}); }, // what the fight itself brings, made during the title screen (computers)
     boss(dt) {
       const b = boss, ready = have('lung-fold');

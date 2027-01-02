@@ -66,9 +66,13 @@ vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){float lod=triLod(
  if(w.x>0.){s=textureLod(t,vec3(p.z,-p.y,l),lod).rgb;bump+=vec3(0.,1.-s.g*2.,s.r*2.-1.)*w.x;g+=s.b*w.x;}if(w.y>0.){s=textureLod(t,vec3(p.x,-p.z,l),lod).rgb;bump+=vec3(s.r*2.-1.,0.,1.-s.g*2.)*w.y;g+=s.b*w.y;}if(w.z>0.){s=textureLod(t,vec3(p.x,-p.y,l),lod).rgb;bump+=vec3(s.r*2.-1.,1.-s.g*2.,0.)*w.z;g+=s.b*w.z;}return vec3(g);}` : `
 vec3 tri(sampler2DArray t,vec3 p,vec3 n,float l,out vec3 bump){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;vec3 a=texture(t,vec3(p.z,-p.y,l)).rgb,b=texture(t,vec3(p.x,-p.z,l)).rgb,c=texture(t,vec3(p.x,-p.y,l)).rgb;
  vec2 A=a.rg*2.-1.,B=b.rg*2.-1.,D=c.rg*2.-1.;bump=vec3(0.,-A.y,A.x)*w.x+vec3(B.x,0.,-B.y)*w.y+vec3(D.x,-D.y,0.)*w.z;return vec3(a.b*w.x+b.b*w.y+c.b*w.z);}`;
+// Phones with WebGPU: a picture that is on the graphics chip is not needed in the page any more (an iPhone's page has 2 GB for everything, people.js). Not for pictures that change, are thrown away and used again, or are read later. With WebGL they stay: a chip that lost them gets them once more.
+export const letGo = t => { if (PHONE && window.GPU) t.onUpdate = () => { const i = t.image; t.onUpdate = null; t.source.data = {width: i.width, height: i.height, depth: i.depth, data: null}; for (const m of t.mipmaps) m.data = null; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 0; }; return t; };
+// Phones: memory that was only needed for a moment goes back now, not when the page tidies up: while a floor loads, that is hundreds of MB. Also canvases and pictures. Nobody may use them afterwards.
+export const spare = (...lists) => { if (PHONE) for (const l of lists) try { if (l.getContext) l.width = l.height = 0; else if (l.close) l.close(); else if (l.tagName) l.removeAttribute('src'); else (l.buffer || l).transfer(0); } catch {} };
 export function loadTextures(base = '') {
   const get = async (url) => createImageBitmap(await (await fetch(base + url)).blob(), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
-  const layers = (im,slot) => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; slot.value = t; };
+  const layers = (im,slot) => { const s = im.width, n = im.height / s, c = new OffscreenCanvas(s, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, s, im.height).data.buffer), s, s, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; slot.value = letGo(t); spare(im, c); };
   // The title reads this file as a regular PNG. Its private fiNe chunk
   // holds four length-prefixed PNGs. Decode RGBE directly, never via canvas.
   async function finish() {
@@ -92,12 +96,12 @@ export function loadTextures(base = '') {
     await Promise.all([decode('finish').then(im => layers(im,shared.uFinish)), ...keys.map(async key => {
       const t = new T.Texture(await decode(key));
       t.flipY = t.generateMipmaps = false; t.minFilter = t.magFilter = T.NearestFilter;
-      t.wrapS = T.RepeatWrapping; t.needsUpdate = true; probes[key].value = t;
+      t.wrapS = T.RepeatWrapping; t.needsUpdate = true; probes[key].value = letGo(t);
     })]);
   }
   const extra = FINE ? [finish()] : [];
   return Promise.all([...extra,get('tex/detail.png').then(im=>layers(im,shared.uDetail)),
-    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; leafMap.value = t; for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
+    get('tex/leaf.png').then(im => { const t = new T.Texture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = PHONE ? 1 : 4; t.needsUpdate = true; leafMap.value = letGo(t); for (const m of leafMats) m.map = t, m.needsUpdate = true; })]);
 }
 const leafMap = {value: null}, leafMats = new Set();
 const common = (m, s) => { Object.assign(s.uniforms, shared, m.uniforms2); };
