@@ -8,6 +8,7 @@ function coilNow() {
 }
 const meetsBone = (x, y) => { const s = coilNow(); return Math.hypot(x - s.head[0], y - s.head[1]) < EATER.skull || s.at.some(b => Math.hypot(x - b[0], y - b[1]) < EATER.bone); };
 let eyeAt = () => boss.act ? actEye() : {x: boss.x + EATER.eyeX, y: RING_Y};
+const leftIt = () => heroes().every(q => q.x < LINES[LAST] - 360); // standing behind the last wall, as far back as the travel portal, is not leaving the fight (Arnaud, 2027-01-01)
 const coiled = () => !['dive', 'travel', 'rise', 'fallen'].includes(boss.mode), eyeOpen = () => boss.mode === 'open' && boss.shut <= 0;
 const bossDoes = (mode, t) => { boss.mode = mode; boss.t = boss.len = t; }, lerpTo = (a, b, k) => a + (b - a) * k;
 calmBoss = function (x = BOSS_HOME) {
@@ -86,7 +87,7 @@ stepBoss = function (dt) {
     if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
-  b.away = Math.abs(p.x - b.x) > 900 ? b.away + dt : 0; if (b.away > T.losesYou && coiled()) { shed(); say(p.x, p.y - 60, 'The Fossil Eater lost sight of you'); return calmBoss(); }
+  b.away = leftIt() && Math.abs(p.x - b.x) > 900 ? b.away + dt : 0; if (b.away > T.losesYou && coiled()) { shed(); say(p.x, p.y - 60, 'The Fossil Eater lost sight of you'); return calmBoss(); }
   if (b.act) return stepAct(dt); // the second and third part: rules/phases.js
   if ((b.call -= dt) <= 0) { b.call = T.call; for (let i = 0; i < 2 && mobs.filter(m => Math.abs(m.x - b.x) < 900).length < T.guards; i++) { spawnMob('hopper', clamp(b.x + (i ? -360 : 190), WORLD.min, WORLD.max - 20), {raid: true, awake: true}); const m = mobs.at(-1); if (m) burst(m.x, middle(m), ['#ff8a5c', '#fff'], 14, 110); } }
   const next = () => { bossDoes('idle', T.gap[0]); };

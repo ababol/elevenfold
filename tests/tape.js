@@ -1,0 +1,30 @@
+// Songs unpacked piece by piece on phones (core/tape.js) sound like the whole file.   node tests/tape.js [all]     all: the pieces of every song, not only of four
+// In a page on the iPhone or in Safari:  await (await import('/tape-check.js')).check([files])  is the same first part; see `check` below. It says by how many points LEAD in core/tape.js is wrong for that browser.
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'); let pw; for (const at of [process.env.PW, 'playwright', '/opt/node22/lib/node_modules/playwright', '/opt/node-tools/node_modules/playwright']) try { pw ||= at && require(at); } catch {}
+const CHECK = exports.CHECK = `export async function check(files, tape = './tape.js') {
+  const T = await import(tape), out = []; for (const f of files) {
+    const B = await (await fetch(f)).arrayBuffer(), map = T.frames(B); if (!map) { out.push({f, bad: 'no frames'}); continue; } const W = await new OfflineAudioContext(2, 1, map.rate).decodeAudioData(B.slice(0)), w = W.getChannelData(1), r = {f, length: +(W.duration - map.length).toFixed(4), off: []};
+    for (const a of [0, 0.15, 8.15, Math.floor(map.length / 2), map.length - 5]) { const q = await T.piece(B, map, a, Math.min(a + 8, map.length)), c = q.buffer.getChannelData(1), at = Math.round(a * map.rate), i = Math.round(q.from * map.rate); let best = [1e9, 0];
+      for (let s = -2600; s < 2600; s++) { let e = 0; for (let k = 3000; k < 150000 && e < best[0]; k += 211) e += Math.abs((c[i + k + s] ?? 0) - w[at + k]); if (e < best[0]) best = [e, s]; } let worst = 0; for (let k = a ? 0 : 1200; k < 200000 && at + k < w.length - 3000; k++) worst = Math.max(worst, Math.abs((c[i + k + best[1]] ?? 0) - w[at + k])); r.off.push(best[1] + ' ' + worst.toFixed(5)); }
+    out.push(r);
+  } return out;
+}`;
+if (require.main === module) (async () => {
+  const web = http.createServer((q, r) => { const f = q.url.slice(1); if (f === 'tape-check.js') { r.writeHead(200, {'content-type': 'text/javascript'}); return r.end(CHECK); } fs.readFile(path.join(ROOT, f || 'none'), (e, d) => { r.writeHead(200, {'content-type': f.endsWith('.js') ? 'text/javascript' : e ? 'text/html' : 'audio/mpeg'}); r.end(e ? '<p>' : d); }); }).listen(0); await new Promise(ok => web.once('listening', ok));
+  const b = await pw.chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']}), p = await b.newPage(); let wrong = 0; const say = (ok, t) => { if (!ok) wrong++; console.log(ok ? 'ok   ' : 'WRONG', t); }; await p.goto(`http://localhost:${web.address().port}/`);
+  const mp3 = fs.readdirSync(path.join(ROOT, 'levels')).flatMap(l => { const d = path.join(ROOT, 'levels', l, 'music'); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => /mp3$/.test(f)).map(f => `/levels/${l}/music/${f}`) : []; }), files = process.argv[2] === 'all' ? [...mp3, ...fs.readdirSync(path.join(ROOT, 'core/music')).map(f => '/core/music/' + f)] : ['/core/music/band-01.mp3', '/core/music/freed-01.mp3', '/levels/01/music/explore.mp3', '/levels/sky/music/boss-sky.mp3'];
+  for (const r of await p.evaluate(async files => (await import('/tape-check.js')).check(files, '/core/tape.js'), files)) say(!r.bad && Math.abs(r.length) < 0.06 && r.off.every(o => /^0 0\.0000/.test(o)), JSON.stringify(r));
+  // The player against an ordinary one: the same loop from both at once, one of them upside down. What is left is the difference.
+  const d = await p.evaluate(async () => {
+    const T = await import('/core/tape.js'), a = new AudioContext({sampleRate: 48000}); await a.resume(); await a.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('most', class extends AudioWorkletProcessor { process(i) { let m = [0, 0]; i.forEach((c, n) => { for (const v of c[0] || []) m[n] = Math.max(m[n], Math.abs(v)); }); this.port.postMessage([currentTime, ...m]); return true; } })`], {type: 'text/javascript'})));
+    const B = await (await fetch('/levels/01/music/explore.mp3')).arrayBuffer(), roll = await T.unroll(a, B.slice(0), 0.15), s = T.player(a, roll), w = a.createBufferSource(), minus = a.createGain(), m = new AudioWorkletNode(a, 'most', {numberOfInputs: 2}), log = []; minus.gain.value = -1; m.port.onmessage = e => log.push(e.data);
+    w.buffer = await a.decodeAudioData(B); for (const o of [s, w]) { o.loop = true; o.loopStart = 0.15; o.loopEnd = 11.15; } s.connect(m); w.connect(minus).connect(m, 0, 0); w.connect(m, 0, 1); m.connect(a.destination); const t = Math.ceil((a.currentTime + 0.1) * 48000) / 48000; s.start(t, 0.15); w.start(t, 0.15); await new Promise(ok => setTimeout(ok, 25000));
+    const live = s.on, loud = Math.max(...log.map(l => l[2])), off = log.filter(l => l[1] > 0.004).map(l => +(l[0] - t).toFixed(3)); let ended = 0; s.onended = () => ended++; s.stop(); await new Promise(ok => setTimeout(ok, 300));
+    // not heard for a while, then entered at the right place
+    const q = T.player(a, roll), x = a.createBufferSource(), log2 = log.length; x.buffer = w.buffer; w.stop(); let heard = false; for (const o of [q, x]) { o.loop = true; o.loopStart = 0.15; o.loopEnd = 11.15; } q.heard = () => heard; q.connect(m); x.connect(minus); const t2 = Math.ceil((a.currentTime + 0.1) * 48000) / 48000; q.start(t2, 3); x.start(t2, 3); await new Promise(ok => setTimeout(ok, 9000)); const idle = q.on; heard = true; await new Promise(ok => setTimeout(ok, 2500)); const end = log.slice(-400);
+    return {live, loud, off, ended, idle, back: Math.max(...end.map(l => l[1])), late: log.length - log2};
+  });
+  say(d.loud > 0.1 && d.live <= 2 && d.ended === 1, `the player plays: ${JSON.stringify({loud: d.loud, pieces: d.live, ended: d.ended})}`); say(d.off.length <= 4 && d.off.every(t => Math.min(t % 11, 11 - t % 11) < 0.02), `no difference but at the seam of the loop: ${d.off.join(', ')}`); say(d.idle === 0 && d.back < 0.004, `silent for a while, then in step again: ${JSON.stringify([d.idle, d.back])}`);
+  await b.close(); web.close(); console.log(wrong ? wrong + ' WRONG' : 'SONGS AS BEFORE'); process.exit(wrong ? 1 : 0);
+})();

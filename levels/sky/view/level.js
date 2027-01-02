@@ -6,6 +6,7 @@ import {createFoam} from './foam.js';
 import {loadBeasts} from './foes.js';
 export * from './land.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
+export const UP = [.9, .1]; // Olympus rises with the eye, as far as it goes along with it (core/view/backdrop.js: FOLLOWS)
 export const later = async () => (await Promise.all([landLater(), loadBeasts(), loadZeus()])).flatMap(l => l || []);
 export function createLevel(o) {
   const all = {}, parts = [createLand(o), createFight(o), createFoam(o)];

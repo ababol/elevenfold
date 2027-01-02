@@ -1,4 +1,4 @@
-import {lens,frameChange} from './change.js';
+import {lens,frameChange,falling} from './change.js';
 // What only level 12 has in its picture: Astra's bridge, town and monsters, the rings of light, the glass dragon with its three forms, the world that folds and curls up, and the party at the top.
 // core/view/view.js calls createLevel once and then these functions for every picture (see README.md).
 import * as T from 'three';
@@ -68,6 +68,7 @@ export function createLevel(o) {
   return {
     // Before anything is placed: how far the world is folded or curled up. 'over': the road is straight again.
     set(dt) { morning.drain = sunDrain(o.fresh ? 9 : dt); morning.duel += ((awake() || gate ? 1 : 0) - morning.duel) * (o.fresh ? 1 : 1 - Math.exp(-dt * 0.9)); if (!planet.set()) return; W.update(focus.x); return 'over'; },
+    flat: () => boss?.mode === 'change' || falling(), // phones: towers, the sundial, sun and moon all move while the boss changes, so nothing of the far land is stored then (core/view/backdrop.js). Drawn directly it is no more triangles
     rifts: () => true, /* the portals are in things.js */ project: planet.project, paint: party3.paint,
     // The planet lies far out on the road (rules/turn.js): the eye goes there with her.
     eye() { if (eye && other.moved !== moved) { const d = X(other.moved - moved); eye.x += d; eye.px += d; } moved = other.moved; return {aside: nerys3.film}; },

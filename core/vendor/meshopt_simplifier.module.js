@@ -17,10 +17,11 @@ var MeshoptSimplifier = (function () {
 		};
 	}
 
-	var instance;
+	var instance, module;
 
 	var ready = WebAssembly.instantiate(unpack(wasm), {}).then(function (result) {
 		instance = result.instance;
+		module = result.module;
 		instance.exports.__wasm_call_ctors();
 	});
 
@@ -357,6 +358,13 @@ var MeshoptSimplifier = (function () {
 	return {
 		ready: ready,
 		supported: true,
+
+		// ElevenFold: its memory only ever grows (37 MB after all people on a phone). A fresh one takes its place between two uses.
+		rest: function () {
+			if (!module || instance.exports.memory.buffer.byteLength < 4e6) return;
+			instance = new WebAssembly.Instance(module, {});
+			instance.exports.__wasm_call_ctors();
+		},
 
 		compactMesh: function (indices) {
 			assert(

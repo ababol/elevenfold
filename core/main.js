@@ -1,5 +1,5 @@
 // Starts everything: panels, keyboard, music, the menu, and the clock that ties the rules (rules/) to the 3D picture (view/).
-import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareTitle, rest, elf, intro, bringOpening, arriving, PHONE, WEBKIT} from './view/view.js';
+import {draw3, views, quality, resize, titleReady, titleOn, prepare3, prepareLater, early, prepareTitle, rest, elf, intro, bringOpening, arriving, PHONE, WEBKIT} from './view/view.js';
 import {createMenu} from './menu.js';
 import {createGoal} from './goal.js'; // how far you are, on the pause screen
 import {logo, mark, leave as flight} from './title/title.js'; // the picture behind the menu
@@ -7,6 +7,7 @@ import {drawHud, drawElf, pen} from './view/hud.js';
 import {startSounds, hear} from './sound.js';
 import {createCoop, invited} from './coop/play.js'; // two players: asleep until somebody plays with a friend
 import {createSave, lost, wayTo, wayHere} from './save.js'; // the game saves itself
+import {unroll, player} from './tape.js'; // phones: songs are unpacked piece by piece
 import * as OWN from './own.js'; // the level's own music, words and extras (levels/NN/own.js)
 const byId = id => document.getElementById(id), LEVEL_MUSIC = OWN.MUSIC, letters = {};
 window.keyName = code => letters[code] || code.slice(3);
@@ -47,11 +48,10 @@ function goOn() { // the saved game
 
 /* ---------- music: one song by day, one for night attacks, one while the boss fights you ---------- */
 // with: {files, volume()}: a second part of a song, exactly as long, that goes along with it and may be heard without it (level 12: the voice inside the dragon).
-let songs, played = '';
+let songs, played = ''; const fit = ({files}) => PHONE ? [...files].sort((a, b) => /mp3$/.test(b.file) - /mp3$/.test(a.file)) : files, unpack = async (bytes, from) => PHONE && await unroll(audio, bytes, from) || audio.decodeAudioData(bytes), loud = g => () => g.gain.value > 0.0005;
 async function loadSong(song, to, first) { // first: the song this one goes along with
-  const {files} = song;
-  for (const {file, from, loop} of files) try {
-    const b = await audio.decodeAudioData(await song.data || await (await fetch(file)).arrayBuffer()), begin = () => { song.source?.stop(); const s = song.source = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = from; s.loopEnd = Math.min(from + loop, b.duration); s.connect(to); if (first) s.start(0, from + (audio.currentTime - first.since) % loop); else { song.since = audio.currentTime; s.start(0, from); song.with?.begin?.(); } };
+  for (const {file, from, loop} of fit(song)) try {
+    const b = await unpack(await song.data || await (await fetch(file)).arrayBuffer(), from), begin = () => { song.source?.stop(); const s = song.source = player(audio, b); s.heard = loud(to); s.loop = true; s.loopStart = from; s.loopEnd = Math.min(from + loop, b.duration); s.connect(to); if (first) s.start(audio.currentTime, from + (audio.currentTime - first.since) % loop); else { song.since = audio.currentTime; s.start(0, from); song.with?.begin?.(); } };
     song.begin = begin; begin(); if (song.with) { const g = song.with.gain = audio.createGain(); g.gain.value = 0; g.connect(audio.destination); loadSong(song.with, g, song); } return;
   } catch (e) { console.warn('This browser could not play', file, e); }
 }
@@ -59,7 +59,7 @@ function startMusic() {
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); startSounds(audio).catch(e => console.error('No sounds', e)); if (songs) return; songs = {};
     for (const [name, song] of Object.entries(LEVEL_MUSIC)) {
-      const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination); songs[name] = gain; if (!PHONE || name === 'explore') loadSong(song, gain); else for (const {file} of song.files.slice(0, 1)) song.data = fetch(file).then(r => r.arrayBuffer()).catch(() => null); // phones: unpacked, the songs of a level are 64 MB. The other ones wait packed until they are needed (mixMusic)
+      const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination); songs[name] = gain; if (!PHONE || name === 'explore') loadSong(song, gain); else for (const {file} of fit(song).slice(0, 1)) song.data = fetch(file).then(r => r.arrayBuffer()).catch(() => null); // phones: the other songs wait until they are needed (mixMusic)
     }
   } catch (e) { console.error('No sound', e); }
 }
@@ -86,7 +86,7 @@ intro.voice = {
     if (!soundOn || !audio) return; const at = performance.now(); this.want = true;
     try { const b = await fetchStory(), late = from + (performance.now() - at) / 1000; if (!this.want || late >= b.duration) return; const s = audio.createBufferSource(), g = audio.createGain(); s.buffer = b; s.connect(g).connect(audio.destination); s.start(0, late); this.now = {s, g}; } catch (e) { story = null; console.warn('No voice', e); }
   },
-  stop() { this.want = false; if (!this.now) return; const {s, g} = this.now; this.now = null; try { g.gain.setTargetAtTime(0, audio.currentTime, 0.06); s.stop(audio.currentTime + 0.4); } catch {} },
+  stop() { this.want = false; if (PHONE) story = null; /* 10 MB, and most play it once */ if (!this.now) return; const {s, g} = this.now; this.now = null; try { g.gain.setTargetAtTime(0, audio.currentTime, 0.06); s.stop(audio.currentTime + 0.4); } catch {} },
 };
 window.showOpening = () => { if (audio) fetchStory().catch(() => {}); intro.start(); };
 addEventListener('pointerdown', () => intro.skip());
@@ -95,12 +95,12 @@ const openPause = () => { goal.show({say: typeof goalLine === 'function' ? goalL
 // The band in the music hall (rules/hall.js) is heard near it, instead of the level's song: the menu's song with everybody who was free when you came to this level. It goes on while nobody hears it, so whoever comes back finds it further on.
 let hall = null; const HALL_SONG = {volume: 0.5, under: 0.04, loop: 128}; // under: what is left of the level's song right in front of the hall
 window.hallBeat = () => hall?.source && audio.state === 'running' ? Math.max(0, audio.currentTime - (audio.outputLatency || 0) - hall.since) % hall.source.loopEnd * 1.5 : null; // where the song is, in beats: the players keep to it (view/band.js)
-const bandSong = n => Promise.resolve(window.menuSong?.(n) || fetch(`music/band-${String(n).padStart(2, '0')}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => audio.decodeAudioData(b)));
+const bandSong = n => Promise.resolve(window.menuSong?.(n) || fetch(`music/band-${String(n).padStart(2, '0')}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => unpack(b)));
 function hearHall(near) {
   if (hall) return hall.gain.gain.setTargetAtTime(near * HALL_SONG.volume, audio.currentTime, 0.5); if (!near) return;
   const n = placeOf() - 1, me = hall = {gain: audio.createGain()}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
   bandSong(n).then(b => {
-    const s = audio.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(); me.since = audio.currentTime; me.source = s;
+    const s = player(audio, b); s.heard = loud(me.gain); s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); me.since = audio.currentTime; s.start(me.since); me.source = s;
   }).catch(e => { console.warn('The band can not be heard', e); setTimeout(() => { if (hall === me) hall = null; }, 20000); });
 }
 function mixMusic() {
@@ -116,19 +116,19 @@ function mixMusic() {
 let solo = null, soloFile = null; const STAY = {volume: 0.5, bar: 40, full: 520, hears: 900}, /* bar: where freed-NN.mp3 ends in the song; full, hears: px from the musician */ bandNear = () => LEVEL.guest && state === 'ending' ? 0 /* the flight has its own sounds */ : clamp((STAY.hears - Math.abs(p.x - mate.x)) / (STAY.hears - STAY.full), 0, 1), FREED = `music/freed-${String(placeOf()).padStart(2, '0')}.mp3`;
 function hearBand() {
   if (!mate || state === 'paradise') { if (solo) { solo.gain.gain.setTargetAtTime(0, audio.currentTime, 0.3); solo.source?.stop(audio.currentTime + 1.5); solo = null; } return; }
-  if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
+  if (audio) soloFile ||= fetch(FREED).then(r => r.arrayBuffer()).then(b => unpack(b, 0)).catch(e => { console.warn('The musician can not be heard', e); return null; }); // while they still wait
   if (mate.free !== null) window.band.keep(); if (solo) { solo.gain.gain.setTargetAtTime(!soundOn || menu.mode || !/play|ending|won/.test(state) ? 0 : solo.stays ? STAY.volume * bandNear() : 0.6, audio.currentTime, solo.stays ? 0.4 : 0.1); return; }
   if (mate.free === null || mate.free < (LEVEL.rises || 0) || !audio) return; if (mate.free > 1.5 + (LEVEL.rises || 0)) return stays(audio.currentTime, bandSong(window.band.joined().length)); // a saved game, or the piece is over
-  const me = solo = {gain: audio.createGain()}; me.gain.connect(audio.destination); mixMusic(); if (hall?.source) { hall.source.stop(); hall = null; } const song = bandSong(window.band.joined().length); song.catch(() => {}); // 45 MB each: the hall gives its song back
-  soloFile.then(b => { if (!b || solo !== me) { if (solo === me) solo = null; return; } const s = me.source = audio.createBufferSource(); s.buffer = b; s.connect(me.gain); s.onended = () => { me.gain.disconnect(); if (solo === me) { solo = null; if (mate) stays(ends, song); } }; s.start(); const ends = audio.currentTime + MATE.solo; if (window.KEEP) (window.heard ||= {})[FREED] = 1; });
+  const me = solo = {gain: audio.createGain()}; me.gain.connect(audio.destination); mixMusic(); if (hall?.source) { hall.source.stop(); hall = null; } const song = bandSong(window.band.joined().length); song.catch(() => {}); // on a computer 45 MB each: the hall gives its song back
+  soloFile.then(b => { if (!b || solo !== me) { if (solo === me) solo = null; return; } const s = me.source = player(audio, b); s.connect(me.gain); s.onended = () => { me.gain.disconnect(); if (solo === me) { solo = null; if (mate) stays(ends, song); } }; s.start(); const ends = audio.currentTime + MATE.solo; if (window.KEEP) (window.heard ||= {})[FREED] = 1; });
 }
 function stays(from, song) {
   const me = solo = {gain: audio.createGain(), stays: true}; me.gain.gain.value = 0; me.gain.connect(audio.destination);
-  song.then(b => { if (solo !== me) return; const s = me.source = audio.createBufferSource(), t = audio.currentTime; s.buffer = b; s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(t, (STAY.bar * 8 / 3 + Math.max(0, t - from)) % s.loopEnd); }).catch(e => { console.warn('The band can not be heard', e); });
+  song.then(b => { if (solo !== me) return; const s = me.source = player(audio, b), t = audio.currentTime; s.heard = loud(me.gain); s.loop = true; s.loopEnd = Math.min(HALL_SONG.loop, b.duration); s.connect(me.gain); s.start(t, (STAY.bar * 8 / 3 + Math.max(0, t - from)) % s.loopEnd); }).catch(e => { console.warn('The band can not be heard', e); });
 }
 /* ---------- menu and keyboard. Keys go by position, so AZERTY plays on ZQSD ---------- */
-const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { if (how === 'anew') { window.band.reset(); if (NAMES.ground) save.fresh(); if (downTo()) { going = true; document.documentElement.dataset.leaves = ''; audio?.suspend(); return setTimeout(() => goTo(`${downTo()}#new`), 450); } } state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); if (how !== 'continue' && intro.wanted()) showOpening(); hold(); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
-  startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); else save.spoil(); if (!h) { devJump(id); views.snap = true; } menu.close();
+const menu = createMenu(byId('menu'), {logo, mark, leave: flight, on(event, i) { titleOn(event, i); if (event === 'begin' ? !save.info : document.querySelectorAll('#menu .items button')[i]?.dataset.do === 'anew' && event === 'commands') bringOpening(); /* its band and hall come while the title screen is open, as soon as a new game is likely */ if (event === 'play') { throughPortal(); window.feel?.('enter'); } }, saved: save, onPlay(how) { if (how === 'anew') { window.band.reset(); if (NAMES.ground) save.fresh(); if (downTo()) { going = true; document.documentElement.dataset.leaves = ''; audio?.suspend(); return setTimeout(() => goTo(`${downTo()}#new`), 450); } } state = 'ready'; if (how === 'continue') goOn(); else play(how); menu.close(); const film = how !== 'continue' && intro.wanted(); whenReady(() => { if (film) showOpening(); hold(); }); }, onResume() { play(); menu.close(); }, onMute(muted) { soundOn = !muted; }, jumps: JUMPS, helps: HELPS, two: NAMES.offered ? {name: 'Play as two', first: invited, on: () => coop.on, open: () => coop.on ? coop.leave() : coop.open()} : null, onJump(id) { // the developer menu, rules/dev.js
+  startMusic(); held.clear(); state = 'play'; const h = HELPS.find(o => o.id === id); if (h) h.act(); if (!h || id === 'came') save.leave(); else save.spoil(); if (!h) { devJump(id); views.snap = true; } menu.close(); whenReady(() => {});
 }});
 const coop = createCoop({menu,
   begun(again, live, trail) { if (coop.host) { if (!live) save.begin(); save.together(); } else save.leave(trail); intro.stop(); startMusic(); if (!again) throughPortal(); byId('panel').hidden = true; byId('go').blur(); views.snap = true; },
@@ -163,12 +163,12 @@ let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
 // On a Mac with Safari's engine (the App Store app) the picture stays at its finest (Arnaud, 30 December 2026: "i dont want the picture simpler to hold 60"). Only a Mac that stays under about 42 pictures a second for 6 s gets a simpler one: a busy moment of another program doesn't count.
-const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, slow: 0, rest: 0, weak: 0, again: 5};
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, slow: 0, soft: 0, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
   pace.list.push(dt); pace.sum += dt; if (pace.sum < (PHONE ? 0.8 : 1.5)) return; /* a warm phone slows down within 3 s */ const L = pace.list.sort((a, b) => a - b), k = L.length >> 3, m = PHONE ? L.slice(k, -k || undefined).reduce((a, b) => a + b, 0) / (L.length - 2 * k) /* a screen shows a picture after 17 or 33 ms: the middle one alone says nothing */ : L[L.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
-  if (PHONE) return window.GPU?.forge?.open.size ? undefined : followPhone(m, span); /* while drawing programs are still being made, slow says nothing about the picture */
+  if (PHONE) return window.GPU?.forge?.busy && !GPU.plays() ? undefined : followPhone(m, span, L.filter(d => d > 0.025).length / L.length); /* while drawing programs are still being made, slow says nothing about the picture */
   if (WEBKIT && (pace.weak = m > SLOW ? pace.weak + 1 : 0) % 4) return; if (m > SLOW) {
     if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } pace.good = 0; if (pace.rest > 0) return;
     if (pace.from === null) { pace.from = quality.level; pace.was = m; }
@@ -177,23 +177,33 @@ function follow(dt) {
 }
 // Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. With WebGPU it begins with the finest one. With WebGL it begins with the simplest one, because one hardly sees the difference, and goes to a finer one after a minute of 60 pictures. The first time that is too much, it stays with the simplest: each change while playing can be felt.
 // The steady 30 is the very last resort, after more than 3 s below 37 pictures with the simplest picture, and is left again after 5 s (10, 20, 40 when that fails): an iPhone with little to do halves its own speed, so 30 pictures kept it slow, and the trial of 60 woke it up (Arnaud's speed test of 27 December 2026).
-function followPhone(m, span) {
+// A warm iPhone that has to draw the finest picture gives its processor only half the speed, so the city stays at 50 to 55 for minutes (2 January 2027). The middle pictures (m) don't show that, because each fifth one or so comes late. late: that share.
+// More than one in twelve for 4 s of the last few: one step simpler, where the processor is fast again.
+function followPhone(m, span, late) {
   const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
   if (quality.steady) { pace.good += span; if (pace.good >= pace.again) { to(quality.most); pace.raised = true; pace.again = Math.min(40, pace.again * 2); } return; }
+  if (window.GPU && step < quality.most && (pace.soft = late > 0.08 ? pace.soft + 1 : Math.max(0, pace.soft - 1)) > 4) { pace.soft = 0; pace.raised = false; pace.need = Math.min(480, pace.need * 2); return to(step + 1); }
   pace.weak = m > 0.027 ? pace.weak + 1 : 0;
   if (window.GPU && step < quality.most && (pace.slow = m > SLOW ? pace.slow + 1 : 0) % 4) return; // with WebGPU an iPhone holds the finest picture, so only 3 s in a row are a reason to give it up, as on the Mac: a busy moment right after Play took it away for two minutes
   if (m > SLOW) { pace.raised = false; if (step < quality.most) { pace.need = window.GPU ? Math.min(480, pace.need * 2) : Infinity; to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); } else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
-  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
+  pace.good = m < GOOD && !(window.GPU && late > 0.05) ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
 // Play was pressed before the programs of what is seen first are there: the loading screen comes back until they are. PATIENCE: s at most
 // The opening shot is gone through behind it, a moment every 0.4 s, so that nothing is missing in it later (intro.quiet: without its voice).
 const missing = () => GPU.count.skipped - (GPU.count.wet || 0); // but for the water's mirror
 const PATIENCE = 40; let curtain = null, cover = null;
+if (PHONE && window.GPU) GPU.plays = () => state === 'play' && menu.mode !== 'title' && !intro.on && !gate && !curtain; // then the helpers leave the phone to the game
+if (PHONE && window.GPU) GPU.loads = () => !!byId('wait');
 const ranked = (rank, ...a) => { helpers.rank = rank; try { draw3(...a); } finally { helpers.rank = 0; } }; // only what this picture itself needs is urgent, not what is prepared in the background meanwhile
 function hold() {
   if (!helpers || helpers.quick || coop.on) return; const n = missing(); ranked(2, 0, false); const film = intro.on && window.prepared === false; if (missing() === n && !film) return;
   curtain = {since: performance.now(), most: 1, calm: 0, film}; if (film) { intro.quiet = true; curtain.at = 0; intro.bring().then(() => { if (curtain) curtain.at = 0.01; }, () => { if (curtain) curtain.film = false; }); } document.body.append(cover); byId('bar').style.width = '0%';
+}
+// Phones show the title screen before everything is prepared (view.js, early). Play was pressed sooner than that: the loading screen stands in front until the rest is done, and only then it goes on.
+let gate = false; async function whenReady(then) {
+  if (!early || early.over) return then(); gate = true; document.body.append(cover); const bar = byId('bar'); bar.style.width = '0%';
+  await Promise.race([early.finish(v => { bar.style.width = `${Math.max(parseFloat(bar.style.width) || 0, 95 * v)}%`; }).catch(e => console.warn('Not prepared', e)), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); early.end(); gate = false; cover.remove(); then();
 }
 function behind() { // one picture behind the loading screen; true while it stays
   const c = curtain, n = missing(), over = performance.now() - c.since > PATIENCE * 1000 || coop.on || menu.mode === 'title' || state !== 'play'; let done = false;
@@ -204,7 +214,7 @@ function behind() { // one picture behind the loading screen; true while it stay
 }
 function frame(t) {
   requestAnimationFrame(frame); if (!window.auto) { last = t; return; } if (window.cap && t - last < 1000 / window.cap - 6) return; const begun = performance.now(); window.painted++;
-  const dt = (t - last) / 1000; last = t; if (curtain && behind()) return; owed = Math.min(owed + dt, 0.1);
+  const dt = (t - last) / 1000; last = t; if (gate || curtain && behind()) return; if (early && !early.over && coop.on && state === 'play') early.end(); /* a friend is already waiting: what is missing comes while they play, as on a computer */ owed = Math.min(owed + dt, 0.1);
   if (coop.on) { owed = 0; coop.frame(dt); } else if (menu.mode !== 'title' && state !== 'paused') while (owed >= STEP) { step(STEP); owed -= STEP; } else owed = 0;
   if (!coop.on || coop.host) save.tick(dt); hear(dt); hearBand();
   if (!intro.on) follow(dt); // before the drawing: a finer or simpler picture changes the canvas, and a canvas that changes its size is empty until it is drawn
@@ -212,10 +222,10 @@ function frame(t) {
   if (++ticks % 15 === 0) mixMusic();
   window.work = (window.work ?? 0) * 0.9 + (performance.now() - begun) * 0.1; // ms of our own work in a picture, shown by rules/fps.js: the next recording then says what is slow
 }
-reset(); state = 'ready'; await prepare3(); draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
+reset(); state = 'ready'; await prepare3(!!arrived); if (!early) draw3(0.016, false); // once behind the loading bar, so that pressing Play doesn't have to wait for it
 // WebGPU: helpers make the drawing programs, and what has none yet is not drawn (Forge in gpu/gpu.js). That takes long only at the first start on a computer. The title picture's come first; the loading screen goes when it is really there.
 const helpers = window.GPU?.forge, title = async () => { if (!helpers) return; for (let i = 0; i < 5; i++) { const n = GPU.count.skipped; ranked(1, 0.016, true); if (GPU.count.skipped === n) break; await helpers.settled(v => window.onLoading?.(0.7 + 0.3 * v), 1); } GPU.flush(); await Promise.race([GPU.device.queue.onSubmittedWorkDone(), new Promise(ok => setTimeout(ok, 3000))]); };
 const known = Promise.race([save.ready, new Promise(ok => setTimeout(ok, 5000))]); if (arrived) await known; const straight = arrived && !save.info; // whoever comes back to a floor they have begun gets the title screen, with "Continue"
-if (!straight) { await titleReady(); await prepareTitle(); draw3(0.016, true); await title(); await known; } const both = coop.arrive(); cover = byId('wait'); cover.remove(); if (both) ; else if (straight) { arriveHere(); hold(); } else menu.open('title', !!arrived || !!window.band?.back); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
+if (!straight) { await titleReady(); await prepareTitle(); draw3(0.016, true); prepareLater(); await title(); await known; } const both = coop.arrive(); cover = byId('wait'); cover.remove(); if (both) ; else if (straight) { arriveHere(); hold(); } else menu.open('title', !!arrived || !!window.band?.back); early?.show(); window.loaded?.(); Object.assign(window, {menu, coop, save, play, views, draw3, drawHud, quality, resize});
 requestAnimationFrame(t => { last = t; frame(t); });
 if (/[?&]speed\b/.test(location.search)) rest.catch(() => {}).then(() => import('./speedtest.js')).then(m => m.speedtest()); // the speed test for a phone

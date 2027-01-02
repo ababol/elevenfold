@@ -5,6 +5,24 @@
 const GOLEM = {coreX: 0, get top() { return stagOn() ? 262 : 172; }, get half() { return stagOn() ? STAG.half : 62; }}; // its measures change with its shape
 const HUNTRESS = {mask: [50, 146], sunk: [70, 130], kneel: [76, 98], bow: [90, 134], wide: 26, back: 104}; // forward of her middle, above the ground; px
 const HOME = [ARENA + 110, WORLD.max - 120]; // how far she goes to each side
+// The fight's progress is never lost without a reason the player can see (Arnaud, 2026-12-31). She stays within REACH.room of Sella by herself and comes back when Sella steps away. Only when everybody has gone further from her lawn than REACH.gone, back into the garden, does she lie down, and then her wounds stay: boss.kept = [part, hits], and the Eye wakes her into the same part.
+const REACH = {room: 700, back: 480, gone: 760};
+const inReach = x => clamp(clamp(x, p.x - REACH.room, p.x + REACH.room), HOME[0], HOME[1]);
+const alone = () => heroes().every(q => q.x < HOME[0] - REACH.gone);
+function comeBackTo() { // everybody is far away: she goes there instead of attacking from where nobody sees her
+  const b = boss; if (!heroes().every(q => Math.abs(q.x - b.x) > REACH.room)) return; const goal = clamp(p.x + Math.sign(b.x - p.x) * REACH.back, HOME[0], HOME[1]); if (Math.abs(goal - b.x) < 120) return;
+  b.goal = goal; b.face = Math.sign(goal - b.x); const mode = b.form === 'stag' ? 'leapWarn' : 'gallopWarn'; turnTo(mode, TUNE.boss[b.form === 'bow' ? 'sinkWarn' : mode]);
+}
+function lieDown() {
+  const b = boss, kept = b.phase > 1 || b.hits ? [b.phase, b.hits] : null; shed(); shots = shots.filter(s => !s.big); say(p.x, p.y - 60, kept ? 'The White Archer lies down, but her wounds stay' : 'The White Archer lies down again'); calmBoss(); boss.kept = kept;
+}
+function fightOn() { // she is up again: back into the part she was in, with the wounds she had
+  const b = boss, [part, hits] = b.kept; b.kept = null; b.phase = part; b.hits = hits; b.call = TUNE.boss.calls[part - 1];
+  if (part === 1) turnTo('idle', 0.65); else if (part === 2) turnTo('kneel', WILDS.change.kneel); // the hedges close around her once more
+  else { b.form = 'bow'; b.grown = 0; b.goal = clamp(p.x + (Math.sign(b.x - p.x) || 1) * 380, HOME[0], HOME[1]); if (Math.abs(b.goal - b.x) < 60) return turnTo('grow', WILDS.bow.grow); b.face = Math.sign(b.goal - b.x); b.met = false; turnTo('gallop', Math.abs(b.goal - b.x) / TUNE.boss.gallop + 0.2); } // a few steps to where Sella sees all of it, and the garden rises as her bow
+}
+const herHurt = () => boss.kept ? (LEVEL.hits.slice(0, boss.kept[0] - 1).reduce((n, k) => n + k, 0) + boss.kept[1]) / LEVEL.hits.reduce((n, k) => n + k, 0) : bossHurt(); // for her look: asleep she still shows what she has lost
+LEVEL.noBar = () => !!boss.kept; // no life bar until she is up: it would show a full one
 // What she shot and Sella struck comes back to her (Arnaud, 2026-12-28): {kind: 'arrow', 'tine' or 'cypress', x, y, a: where it flies now, from: {x, y, a: where it flew before}, t: seconds since the clash, long: seconds until it hits her}
 let back = null;
 const BACK = {turn: 0.16, v: 460, least: 0.5, most: 0.8}; // turn: it hangs in the air for so long, turning round
@@ -12,7 +30,7 @@ let rolls = []; // what runs along the ride: dust from the stag's hooves, leaves
 function maskAt() { const other = formMask(); if (other) return other; const b = boss, m = b.mode === 'open' ? HUNTRESS.sunk : b.mode === 'kneel' || b.mode === 'fallen' ? HUNTRESS.kneel : HUNTRESS.mask; return {x: b.x + b.face * m[0], y: b.y - m[1]}; }
 const bowAt = () => ({x: boss.x + boss.face * HUNTRESS.bow[0], y: boss.y - HUNTRESS.bow[1]});
 calmBoss = (x = BOSS_HOME) => {
-  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, taken: 0, speed: 0, aim: 0, long: 1, form: 'archer', grown: 0};
+  boss = {x, y: GROUND_Y, phase: 1, hits: 0, mode: 'roam', dir: -1, face: -1, step: 0, t: 2, turn: 0, call: TUNE.boss.calls[0], shut: 1, onTop: 0, flash: 0, fist: 0, slammed: 0, crumble: 0, away: 0, taken: 0, speed: 0, aim: 0, long: 1, form: 'archer', grown: 0, kept: null};
   waves = []; rocks = []; flames = []; rolls = []; hounds = []; halves = []; back = null; gate = null;
 };
 // She calls the pack: a big breath in and a roar, and at the end of it the monsters come.
@@ -158,14 +176,15 @@ stepBoss = dt => {
     if (b.woke != null) b.t = b.long - b.woke;
     b.onTop = 0;
     each(rideUp);
-    if (b.t <= 0) turnTo('idle', .65);
+    if (b.t <= 0) b.kept ? fightOn() : turnTo('idle', .65);
     return;
   }
   if (b.mode === 'fallen') {
     b.speed = 0; b.crumble = Math.max(0, b.crumble - dt); if (!b.crumble) gate.open = true;
     climbOut(); return;
   }
-  b.away = heroes().every(q => Math.abs(q.x - b.x) > 760) ? b.away + dt : 0; if (b.away > T.losesYou) { shed(); say(p.x, p.y - 60, 'The White Archer lies down again'); calmBoss(); return; }
+  b.away = alone() ? b.away + dt : 0; if (b.away > T.losesYou) return lieDown();
+  if (dt && b.mode === 'idle' && b.t <= 0) comeBackTo();
   b.call -= dt;
   const gap = p.x - b.x, look = () => { if (Math.abs(gap) > 40) b.face = Math.sign(gap); }, rest = (more = 0) => turnTo('idle', T.gap + more);
   if (b.mode === 'dread') stepBack(dt); else if (b.form === 'stag') stepStag(dt); else if (b.form === 'bow') stepBow(dt);
@@ -176,7 +195,7 @@ stepBoss = dt => {
     else if (b.t <= 0) { b.turn++; const n = b.turn % 3; // every third move at the latest is a shot she can answer: never more than two between
       if (n === 1 || b.turn < 3) { b.aim = aimAt(); turnTo('draw', T.draw + (b.turn === 1 ? 0.5 : 0)); if (b.turn < 5 && !b.hits) say(b.x, b.y - 200, 'Shoot her arrow out of the air!', '#fff'); }
       else if (n === 2) { const mode = far < SWEEP.near ? 'stompWarn' : 'sweepWarn'; turnTo(mode, T[mode]); }
-      else { b.goal = clamp(p.x + Math.sign(gap) * 270, HOME[0], HOME[1]); if (Math.abs(b.goal - b.x) < 200) b.goal = b.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] : HOME[0]; b.face = Math.sign(b.goal - b.x); turnTo('gallopWarn', T.gallopWarn); } } }
+      else { b.goal = clamp(p.x + Math.sign(gap) * 270, HOME[0], HOME[1]); if (Math.abs(b.goal - b.x) < 200) b.goal = inReach(b.x < (HOME[0] + HOME[1]) / 2 ? HOME[1] : HOME[0]); b.face = Math.sign(b.goal - b.x); turnTo('gallopWarn', T.gallopWarn); } } }
   else if (b.mode === 'draw') { if (b.t > 0.16) { look(); b.aim = aimAt(); } if (b.t <= 0) { loose(); turnTo('loose', 0.7); } }
   else if (b.mode === 'loose') { if (b.t <= 0) rest(); }
   else if (b.mode === 'open') { if (b.t <= 0) rest(0.2); }

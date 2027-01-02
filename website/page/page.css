@@ -18,9 +18,9 @@ button,a{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highli
 h1 img{display:block;width:clamp(250px,33vw,540px);height:auto;filter:drop-shadow(0 3px 10px #04143955)}
 .line{font-size:clamp(21px,2vw,30px);margin-top:.5em;text-shadow:0 1px 3px #041439cc,0 0 22px #04143999}
 .get{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
-.get button{display:flex;align-items:center;gap:11px;border:0;cursor:pointer;text-align:left;line-height:1.1;font-size:17px;padding:11px 18px 12px 14px;border-radius:7px;background:var(--cream);color:var(--night);box-shadow:0 5px 0 #b56426,0 9px 18px #04143944;transition:transform .12s,box-shadow .12s}
-.get button:hover{transform:translateY(-2px);box-shadow:0 7px 0 #b56426,0 12px 20px #04143944}
-.get button:active{transform:translateY(4px);box-shadow:0 1px 0 #b56426}
+.get>*{box-sizing:border-box;text-decoration:none;display:flex;align-items:center;gap:11px;border:0;cursor:pointer;text-align:left;line-height:1.1;font-size:17px;padding:11px 18px 12px 14px;border-radius:7px;background:var(--cream);color:var(--night);box-shadow:0 5px 0 #b56426,0 9px 18px #04143944;transition:transform .12s,box-shadow .12s}
+.get>*:hover{transform:translateY(-2px);box-shadow:0 7px 0 #b56426,0 12px 20px #04143944}
+.get>*:active{transform:translateY(4px);box-shadow:0 1px 0 #b56426}
 .get img{width:24px;height:24px;display:block}
 .get small{display:block;font-size:13px;opacity:.75}
 .get .soon{background:var(--blue);color:var(--cream);box-shadow:inset 0 0 0 2px #ffedcc55,0 5px 0 #020b22}
@@ -30,7 +30,7 @@ h1 img{display:block;width:clamp(250px,33vw,540px);height:auto;filter:drop-shado
 #words .low{left:auto;right:var(--side);top:auto;bottom:clamp(26px,7vh,80px);text-align:right}
 #end,#after{position:fixed;inset:0;height:100vh;height:100svh;padding:clamp(24px,6vh,64px) var(--side) clamp(24px,18vh,190px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;opacity:0;visibility:hidden;transform-origin:30% 50%;pointer-events:none;z-index:2}#end:before,#after:before{content:'';position:absolute;inset:-4%;z-index:-1;background:linear-gradient(90deg,#04143999,#04143955 30%,#04143900 56%)}.failed #after{display:none}.failed #end{position:absolute;inset:auto 0 0;opacity:1!important;visibility:visible!important}
 .name{display:block;width:clamp(200px,19vw,330px);height:auto;filter:drop-shadow(0 3px 10px #04143966)}
-#end h2,#after h2{font-size:clamp(40px,5.1vw,88px);max-width:7.6em;margin-top:.35em}#end .get,#after .get{margin-top:28px;max-width:54vw;gap:10px}#end .get button,#after .get button{font-size:18px;padding:13px 19px 14px 15px}#end .get img,#after .get img{width:28px;height:28px}
+#end h2,#after h2{font-size:clamp(40px,5.1vw,88px);max-width:7.6em;margin-top:.35em}#end .get,#after .get{margin-top:28px;max-width:54vw;gap:10px}#end .get>*,#after .get>*{font-size:18px;padding:13px 19px 14px 15px}#end .get img,#after .get img{width:28px;height:28px}
 .free{margin-top:22px;text-shadow:0 1px 3px #041439cc}
 #sound{position:fixed;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:flex;align-items:center;gap:7px;background:#041439b8;border:0;border-radius:7px;padding:8px 12px 8px 9px;font-size:15px;cursor:pointer;z-index:5}
 svg{fill:currentColor}#sound svg{width:22px;height:22px}#sound path+path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#sound[aria-pressed=false] .on,#sound[aria-pressed=true] .off{display:none}
@@ -68,20 +68,20 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 #tell{position:fixed;left:50%;bottom:32px;transform:translate(-50%,20px);max-width:min(560px,88vw);background:var(--night);color:var(--cream);padding:14px 20px;border-radius:7px;opacity:0;transition:.25s;pointer-events:none;z-index:9;text-align:center}
 #tell.on{opacity:1;transform:translate(-50%,0)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-@media (pointer:coarse){#give,#takeit,#sound,.get button{min-height:44px}.keys,.playing #take .keys{display:none}}
+@media (pointer:coarse){#give,#takeit,#sound,.get>*{min-height:44px}.keys,.playing #take .keys{display:none}}
 @media (max-width:640px) and (max-aspect-ratio:1/1){
   #take.big{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 197px)}#take.big b{font-size:21px}#take.big small{font-size:14px}
   #top{align-items:center;text-align:center;padding-top:max(74px,calc(env(safe-area-inset-top) + 66px))}h1 img{width:min(68vw,300px)}
-  .get{gap:9px;margin-top:14px;justify-content:center}#top .get{position:absolute;bottom:22px;left:12px;right:12px;flex-wrap:nowrap}#top .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#top .get small{font-size:11px}
+  .get{gap:9px;margin-top:14px;justify-content:center}#top .get{position:absolute;bottom:22px;left:12px;right:12px;flex-wrap:nowrap}#top .get>*{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#top .get small{font-size:11px}
   #words h2{top:max(64px,calc(env(safe-area-inset-top) + 50px));right:var(--side);width:fit-content}
-  #end,#after{align-items:center;text-align:center;justify-content:flex-start;padding:max(22px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}#end:before,#after:before{background:linear-gradient(#04143988,#04143900 34%,#04143900 58%,#041439b0 80%,#041439e6)}.name{width:150px}#end h2,#after h2{font-size:36px;margin-top:10px}#end .name{width:clamp(112px,19vh,150px)}.free{order:3;margin:auto 0 0;font-size:15px;text-wrap:balance}#end .get,#after .get{order:4;margin-top:12px;align-self:stretch;flex-wrap:nowrap;max-width:none}#end .get button,#after .get button{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#end .get small,#after .get small{font-size:11px}
+  #end,#after{align-items:center;text-align:center;justify-content:flex-start;padding:max(22px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}#end:before,#after:before{background:linear-gradient(#04143988,#04143900 34%,#04143900 58%,#041439b0 80%,#041439e6)}.name{width:150px}#end h2,#after h2{font-size:36px;margin-top:10px}#end .name{width:clamp(112px,19vh,150px)}.free{order:3;margin:auto 0 0;font-size:15px;text-wrap:balance}#end .get,#after .get{order:4;margin-top:12px;align-self:stretch;flex-wrap:nowrap;max-width:none}#end .get>*,#after .get>*{flex:1;flex-direction:column;gap:5px;font-size:13px;padding:9px 4px 10px;text-align:center;justify-content:center}#end .get small,#after .get small{font-size:11px}
   #take{right:14px}#take.big{left:50%;right:auto;transform:translateX(-50%)}#takeit{white-space:nowrap;text-align:center}#sound span{display:none}#sound{padding:11px}
 }
 .note{position:fixed;width:34px;height:34px;z-index:4;pointer-events:none;filter:drop-shadow(0 2px 3px #04143988)}
 .playing #takeit{display:none}.playing #sound{top:max(64px,calc(min(100vh / 360,100vw / 380)*30 + 10px))}
 @media (pointer:fine){#give{top:auto;bottom:max(26px,env(safe-area-inset-bottom))}}
 @media (pointer:coarse){.playing #take{display:none}#give{top:64px}}
-@media (min-width:1700px){.get button{font-size:21px;padding:14px 23px 15px 18px}.get small{font-size:15px}.get img{width:30px;height:30px}#takeit b{font-size:19px}#take.big b{font-size:31px}#take.big small{font-size:18px}}
+@media (min-width:1700px){.get>*{font-size:21px;padding:14px 23px 15px 18px}.get small{font-size:15px}.get img{width:30px;height:30px}#takeit b{font-size:19px}#take.big b{font-size:31px}#take.big small{font-size:18px}}
 .get .soon img{filter:invert(1) sepia(.35)}
 
 /* goes with letters.js; in page.js: import {letter} from './letters.js'; letter(h, words) in place of h.textContent = words, and h.classList.add('low') in place of h.className = 'low' (it wiped the class); then letter(e, e.textContent.trim()) for '#end h2' and '#top .line' */
@@ -111,16 +111,16 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 /* a low window on a computer or a small tablet: everything of the last screens fits, one line for each thing */
 @media (max-height:700px) and (min-aspect-ratio:1/1){
   #end,#after{justify-content:center;padding-top:16px;padding-bottom:16px}.name{width:min(24vw,36vh)}#end h2.drawn,#after h2.drawn{font-size:clamp(26px,6.4vh,42px);max-width:none;white-space:nowrap;margin-top:clamp(10px,3.4vh,24px)}
-  #end .get,#after .get,#after .go+.get{margin-top:clamp(12px,3.4vh,24px);max-width:none;flex-wrap:nowrap}#end .get button,#after .get button{white-space:nowrap}#end .free,#after .free{margin-top:clamp(14px,3.6vh,24px)}#after .go{margin-top:clamp(12px,3.4vh,24px)}.foot,#after .foot{position:static;margin-top:clamp(4px,1.6vh,12px)}
+  #end .get,#after .get,#after .go+.get{margin-top:clamp(12px,3.4vh,24px);max-width:none;flex-wrap:nowrap}#end .get>*,#after .get>*{white-space:nowrap}#end .free,#after .free{margin-top:clamp(14px,3.6vh,24px)}#after .go{margin-top:clamp(12px,3.4vh,24px)}.foot,#after .foot{position:static;margin-top:clamp(4px,1.6vh,12px)}
 }
 /* a phone held sideways, a low window: from 265 points high (Safari with its bars and tabs) to 440. Last in this file, so it has the last word. What the pictures do there: low.js */
 @media (max-height:520px) and (min-aspect-ratio:1/1){
   #still{height:100vh;height:100svh}#player span{font-size:15px;padding:6px 12px}
-  #top{padding-top:clamp(12px,5vh,20px)}h1 img{width:min(30vw,50vh)}.line,#top .line{font-size:clamp(16px,5vh,19px);margin-top:.4em}.get{margin-top:12px;gap:9px}.get button{font-size:14px;padding:8px 12px 9px 10px}.get small{font-size:11px}
+  #top{padding-top:clamp(12px,5vh,20px)}h1 img{width:min(30vw,50vh)}.line,#top .line{font-size:clamp(16px,5vh,19px);margin-top:.4em}.get{margin-top:12px;gap:9px}.get>*{font-size:14px;padding:8px 12px 9px 10px}.get small{font-size:11px}
   #sound{top:clamp(10px,4vh,16px);right:var(--side)}#words h2{font-size:clamp(21px,7vh,28px);top:clamp(14px,6vh,24px);max-width:15em}#words .low{top:auto;bottom:clamp(16px,6vh,26px)}
   #end,#after{padding:10px var(--side) max(8px,calc(env(safe-area-inset-bottom) - 8px));justify-content:center}#end:before,#after:before{background:linear-gradient(90deg,#041439a6,#04143966 34%,#04143900 62%)}
   .name{width:min(24vw,40vh)}#end h2.drawn,#after h2.drawn{font-size:clamp(20px,7.6vh,31px);max-width:none;margin-top:clamp(7px,3.4vh,16px);white-space:nowrap}
-  #end .get,#after .get,#after .go+.get{margin-top:clamp(8px,3.4vh,16px);max-width:none;gap:8px;flex-wrap:nowrap}#end .get button,#after .get button{font-size:14px;padding:7px 11px 8px 9px;white-space:nowrap}#end .get img,#after .get img{width:22px;height:22px}#end .get small,#after .get small{font-size:11px}
+  #end .get,#after .get,#after .go+.get{margin-top:clamp(8px,3.4vh,16px);max-width:none;gap:8px;flex-wrap:nowrap}#end .get>*,#after .get>*{font-size:14px;padding:7px 11px 8px 9px;white-space:nowrap}#end .get img,#after .get img{width:22px;height:22px}#end .get small,#after .get small{font-size:11px}
   .free,#after .free{margin-top:clamp(11px,4vh,18px);font-size:13px;max-width:40vw}#end .free{max-width:none;white-space:nowrap}
   .foot,#after .foot{position:static;margin-top:clamp(0px,1.4vh,6px);font-size:13px;gap:22px}.foot a{padding:5px 0}
   #after .line{font-size:clamp(15px,5vh,20px);margin-top:.45em}#after .go{font-size:clamp(15px,4.6vh,18px);margin-top:clamp(6px,3vh,14px)}
@@ -129,3 +129,8 @@ html.playing{overscroll-behavior:none}.playing body,.playing body *{touch-action
 }
 @media (max-height:330px) and (min-aspect-ratio:1/1){#after .free{display:none}} /* no room for two lines more: the buttons say it */
 @media (pointer:coarse) and (max-height:520px) and (min-aspect-ratio:1/1){#give{top:46px;left:var(--side);transform:none;padding:7px 13px 8px;font-size:14px;min-height:38px}.playing #sound{top:46px}[data-hands=touch].playing #tell{top:50px}} /* the giant's bar of life is in the middle at the top */
+/* an iPhone sees one button only: it lies there as it is, in the middle, instead of filling the whole width */
+@media (max-width:640px) and (max-aspect-ratio:1/1){#top .get>:only-child,#end .get>:only-child,#after .get>:only-child{flex:0 0 auto;margin:0 auto;flex-direction:row;gap:12px;font-size:19px;padding:12px 24px 13px 19px;text-align:left}#top .get>:only-child small,#end .get>:only-child small,#after .get>:only-child small{font-size:13px}#top .get>:only-child img,#end .get>:only-child img,#after .get>:only-child img{width:28px;height:28px}}
+@media (min-aspect-ratio:1/1) and (min-height:521px){#end .free span{display:block}}
+/* upright phones: the "Not yet" line stands above the buttons, not on them */
+@media (max-width:640px) and (max-aspect-ratio:1/1){html:not([data-hands=touch].playing) #tell{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 122px);width:max-content}}

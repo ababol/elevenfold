@@ -70,7 +70,7 @@ export function poseArcher(f, b, now, dt, forms) {
   else if (f.yaw === null || mode === 'open') f.yaw = yaw;
   else if (!sweeping) f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6));
   f.root.rotation.y = f.yaw;
-  const life = b.mode === 'fallen' ? 0 : 1 - bossHurt(); for (const [n, at] of [['plate0', 0.67], ['plate1', 0.34]]) f.J[n]?.scale.setScalar(life > at ? 1 : 0.0001); // armour she loses on the way
+  const life = b.mode === 'fallen' ? 0 : 1 - herHurt(); for (const [n, at] of [['plate0', 0.67], ['plate1', 0.34]]) f.J[n]?.scale.setScalar(life > at ? 1 : 0.0001); // armour she loses on the way
 }
 // Parts 2 and 3 (view/forms3.js). In part 3 she is moved as if she always looked left; looking right is the mirror image, with the bow she holds.
 function poseWild(f, b, dt, forms) {
@@ -81,5 +81,5 @@ function poseWild(f, b, dt, forms) {
   if (first) f.motion.reset(o); else f.motion.update(d, o);
   if (garden) { f.root.rotation.y = 0; f.rig.rotation.y = -turned; f.root.scale.x = forms.turn(b, dt); f.yaw = b.face * turned; }
   else { const yaw = b.face * turned; if (f.yaw === null) f.yaw = yaw; f.yaw += (yaw - f.yaw) * (1 - exp(-d * 6)); f.rig.rotation.y = 0; f.root.scale.x = 1; f.root.rotation.y = f.yaw; }
-  for (const n of ['plate0', 'plate1']) f.J[n]?.scale.setScalar(b.mode === 'fallen' || bossHurt() >= (n === 'plate0' ? 0.33 : 0.66) ? 0.0001 : 1);
+  for (const n of ['plate0', 'plate1']) f.J[n]?.scale.setScalar(b.mode === 'fallen' || herHurt() >= (n === 'plate0' ? 0.33 : 0.66) ? 0.0001 : 1);
 }

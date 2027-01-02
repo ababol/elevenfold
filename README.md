@@ -2,17 +2,18 @@
   <a href="https://elevenfoldgame.com"><img src="docs/media/cover.jpg" alt="ElevenFold: Sella the archer leaps over a sea of clouds, an airship and the floating castle behind her" width="100%"></a>
 </p>
 
-<h3 align="center">Climb the castle. Free the band.</h3>
+<h3 align="center">Build by day, hold by night</h3>
 
 <p align="center">
-  A town to build by day, walls to hold by night, giants to wake.<br>
+  A town to build, walls to hold, giants to wake, a band to free.<br>
   An archery game in 3D that runs in the browser.
 </p>
 
 <p align="center">
+  <a href="https://ababol.itch.io/elevenfold"><b>▶ Play online</b></a> ·
   <a href="https://elevenfoldgame.com"><b>Website</b></a> ·
   <a href="docs/media/trailer.mp4"><b>Trailer with sound</b></a> ·
-  <a href="#play-it-on-your-computer"><b>Play it</b></a> ·
+  <a href="#run-it-from-the-code"><b>Run it from the code</b></a> ·
   <a href="docs/how-it-works.md"><b>How it works</b></a>
 </p>
 
@@ -36,7 +37,9 @@ A castle floats above the garden, eleven floors high. A dragon wanted the music 
 | ![A serpent winds through two hoops that send arrows somewhere else](docs/media/hoops.jpg) | ![A black whale under a red bridge, drawn in ink](docs/media/ink.jpg) |
 | ![A town on the water at dusk](docs/media/town.jpg) | ![A wooden hydra in a misty forest](docs/media/hydra.jpg) |
 
-## Play it on your computer
+## Run it from the code
+
+Only want to play? [Play online on itch.io](https://ababol.itch.io/elevenfold), free, nothing to install.
 
 You need [Node.js](https://nodejs.org) and a browser. There is nothing else to install.
 

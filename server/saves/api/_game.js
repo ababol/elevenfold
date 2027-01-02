@@ -24,6 +24,7 @@ const TABLES = [
   `create table if not exists journeys (player bigint not null references players on delete cascade, id text not null, began_in smallint not null, deaths int not null, days int not null, time int not null, levels int not null default 0, began timestamptz not null default now(), name text, kills int, done timestamptz, primary key (player, id))`,
   `alter table journeys add column if not exists device text, add column if not exists version text, add column if not exists made text, add column if not exists seen jsonb, add column if not exists hidden boolean not null default false`, // hidden: set it to true by hand to take a score off the board.levels, seen: from before 2026-12-31, no longer used
   `alter table journeys add column if not exists two boolean not null default false`,
+  `alter table journeys add column if not exists via text`, // 'itch': sent from the browser version on itch.io, where everybody has the browser's own tools at hand. Nothing for the apps
   `alter table players add column if not exists blocked boolean not null default false`, // set it to true by hand: none of this player's scores is shown, and no new one is taken
   `create table if not exists reports (player bigint not null references players on delete cascade, id text not null, who text not null, primary key (id, player), unique (id, who))`, // who: the connection, a name that changes every day
   // The leaderboard begins anew only when Arnaud starts a season, never with a new version of the game (Arnaud, 2026-12-31): insert into seasons (number) select max(number) + 1 from seasons. Nothing is deleted: a score belongs to the season it arrived in, so older seasons can still be looked at, and deleting the newest season takes it back.
@@ -72,12 +73,12 @@ export function createGame(query, mail = null) {
       for (const [name, what, most] of [[`player ${player}`, 'mail', MAILS.player], [who, 'mail', MAILS.who], [hash(`${new Date().toISOString().slice(0, 10)} ${to}`).slice(0, 24), 'mailed', MAILS.address], ['all', 'mail', MAILS.all]]) if (await often(name, what, most)) return no(429, 'enough for today');
       await mail({to, link: `${site}${path}#resume-${key}`}); return {sent: true};
     },
-    async score({key, journey, from, deaths, days, time, name, kills, two, device, version, made}, who) {
+    async score({key, journey, from, deaths, days, time, name, kills, two, device, version, made}, who, site, via = null) {
       name = nameOf(name); if (!word(journey) || !name || ![[from, LEVELS], [deaths, 1e5], [days, 1e5], [time, 1e8], [kills, 1e7]].every(([v, m]) => whole(v, m))) return no(400, 'not a score'); if (rude(name)) return {counted: false, why: 'name'};
       const began = beganAt(journey); if (from !== 1) return {counted: false, why: 'start'}; if (began === null || days < TOWER.length || time < TOWER.length * FLOOR || time > (Date.now() - began) / 1000 * 1.1 + 600) return {counted: false, why: 'time'};
       const player = await enter(key, who), id = `${player}-${journey}`; if (player.error) return player; if ((await query(`select blocked from players where id = $1`, [player]))[0].blocked) return {counted: false, why: 'blocked'};
       const old = async () => (await query(`select 1 from journeys where player = $1 and id = $2 and done is not null`, [player, journey])).length; if (await old()) return {id, counted: true}; if (await often(who, 'score', SCORES_A_DAY)) return no(429, 'enough for today');
-      await query(`insert into journeys (player, id, began_in, deaths, days, time, began, done, name, kills, two, device, version, made) values ($1, $2, 1, $3, $4, $5, to_timestamp($6), now(), $7, $8, $9, $10, $11, $12) on conflict (player, id) do update set deaths = excluded.deaths, days = excluded.days, time = excluded.time, began = excluded.began, done = excluded.done, name = excluded.name, kills = excluded.kills, two = excluded.two, device = excluded.device, version = excluded.version, made = excluded.made where journeys.done is null`, [player, journey, deaths, days, time, began / 1000, name, kills, !!two, DEVICES.includes(device) ? device : null, shaped(version, /^[\d.]{1,12}$/), shaped(made, /^[\w +-]{1,24}$/)]); return {id, counted: true};
+      await query(`insert into journeys (player, id, began_in, deaths, days, time, began, done, name, kills, two, device, version, made, via) values ($1, $2, 1, $3, $4, $5, to_timestamp($6), now(), $7, $8, $9, $10, $11, $12, $13) on conflict (player, id) do update set deaths = excluded.deaths, days = excluded.days, time = excluded.time, began = excluded.began, done = excluded.done, name = excluded.name, kills = excluded.kills, two = excluded.two, device = excluded.device, version = excluded.version, made = excluded.made, via = excluded.via where journeys.done is null`, [player, journey, deaths, days, time, began / 1000, name, kills, !!two, DEVICES.includes(device) ? device : null, shaped(version, /^[\d.]{1,12}$/), shaped(made, /^[\w +-]{1,24}$/), via]); return {id, counted: true};
     },
     async board({key, season, id}) {
       const seasons = (await query(`select number from seasons where began <= now() order by began desc, number desc`, [])).map(s => s.number), now = seasons.includes(season) ? season : seasons[0], player = /^[\w-]{22}$/.test(key) ? await find(key) ?? null : null, sent = typeof id === 'string' ? id.replace(/^\d*-/, '').slice(0, 40) : null;
@@ -95,8 +96,8 @@ export function createGame(query, mail = null) {
     async forget({key}) { const player = await find(key); if (player) { await query(`delete from reports where id in (select player || '-' || id from journeys where player = $1)`, [player]); await query(`delete from journeys where player = $1`, [player]); await query(`delete from players p where id = $1 and not exists (select 1 from saves where player = p.id)`, [player]); } return {gone: true}; },
   };
 
-  return async (ask, who = '', site = '') => {
+  return async (ask, who = '', site = '', via = null) => {
     const f = Object.hasOwn(DO, ask?.do) && DO[ask.do]; if (!f) return no(400, 'what?'); if (ask.do !== 'board' && !/^[\w-]{22}$/.test(ask.key)) return no(400, 'no key'); if (/^(load|save)$/.test(ask.do) && !(whole(ask.level, LEVELS) && ask.level)) return no(400, 'no level');
-    await tables(); return f(ask, who, site);
+    await tables(); return f(ask, who, site, via);
   };
 }
