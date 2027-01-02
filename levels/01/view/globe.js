@@ -55,7 +55,7 @@ export function makeGlobe(scene, {shared, have, model, crowd, halo, flame}) {
       mid.value = X(g.x); grow.value = turn && g.to === 2 ? Math.min(1, g.t / GLOBE.grow) : 1; // it grows out of the ground: first the ring, then the ribs and the glass
       root.visible = g.stage !== 'broken'; root.position.set(X(g.x), 0, -1); pane.uniforms.a.value = 0.45 + 0.55 * clamp01((cut.value + 1) / 27); pane.uniforms.light.value.set('#e6f3ff').lerp(PINK, weather.spring).lerp(GOLD, weather.autumn);
       if (g.stage === 'broken') { // it flies apart
-        if (broke < 0) { broke = 0; if (!pieces.length) pieces = [...Array(18)].map((_, i) => { const m = use('globe-piece', lump(new T.TorusGeometry(HIGH, 0.2, 4, 5, 0.13).translate(-HIGH, 0, 0), '#3a3038'))(); m.userData = {a: rnd(i) * Math.PI * 2, h: rnd(i + 40), s: rnd(i + 80)}; scene.add(m); return m; }); }
+        if (broke < 0) { broke = 0; if (!pieces.length) pieces = [...Array(18)].map((_, i) => { const m = use('globe-piece', lump(new T.TorusGeometry(HIGH, 0.2, 4, 5, 0.13).translate(-HIGH, 0, 0), '#3a3038'))(); m.userData = {a: rnd(i) * Math.PI * 2, h: rnd(i + 40), s: rnd(i + 80), live3: true /* phones: it flies, so it is never in the far picture (core/view/backdrop.js) */}; scene.add(m); return m; }); }
         broke += dt; for (const m of pieces) { const {a, h, s} = m.userData, r = HIGH * Math.cos(h * 1.4) + broke * (5 + 7 * s), y = HIGH * Math.sin(h * 1.4) + broke * 4 * s - 9 * broke * broke; m.visible = broke < 3 && y > -0.5; m.position.set(X(g.x) + Math.sin(a) * r, Math.max(-0.4, y), Math.cos(a) * r * 0.7 - 6); m.rotation.set(broke * (1 + s * 3), a, broke * (2 - 3 * s)); }
       } else for (const m of pieces) m.visible = false;
     } else for (const m of pieces) m.visible = false;

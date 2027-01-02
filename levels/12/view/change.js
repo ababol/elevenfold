@@ -256,7 +256,7 @@ function flyRings(sets,L,camera,sky,b,k,d){
     r.visible=u.wind.value<1; s.root.visible=r.visible;
   }
 }
-const falling=()=>boss?.mode==='fallen' && gate && !gate.open;
+export const falling=()=>boss?.mode==='fallen' && gate && !gate.open;
 const fallTime=()=>1-boss.crumble/boss.fell;
 export function heavens(){
   if(falling()){

@@ -25,7 +25,7 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
   const {moonlight, garden, grade, nightProbe} = await import('../title/light.js');
   const uHouse = {value:0};
   const sella = newPerson('sella'), group = new T.Group(), marks = W.marks.map(m => m.g.position.y); sella.blinks = false; // alive.js draws her eyes itself
-  for (const o of hidden) o.visible = false; scene.add(sella.root, group); W.graze(0); W.lay(0); W.trees([], () => false); for (const l of lamps) { l.intensity = 0; l.distance = 13; l.decay = 2; }
+  for (const o of hidden) o.visible = false; scene.add(sella.root, group); W.graze(0); W.lay(0); const met = new Set(scene.children); /* what comes into the scene later (people, the other places) is hidden too: see draw() */ W.trees([], () => false); for (const l of lamps) { l.intensity = 0; l.distance = 13; l.decay = 2; }
   Object.assign(camera, {fov: 42}); camera.up.set(0, 1, 0); camera.rotation.set(0, 0, 0); W.castle.visible = true; W.castle.userData.first.value = 0; shadow.far = 160; screen.last.uniforms.white.value = 0;
   const c = {T, phone: PHONE, scene, camera, group, W, M, screen, renderer, shared, sky, lamps, still, sella, groundAt, load, model, many, figure, relod, arrow, solid, leaves, glass, joined: () => window.JOINED ?? window.band?.atHome?.() ?? [] /* the levels whose musicians are free (core/rules/band.js) */, focus: 166 + LAND.twin, origin: 177.3 + LAND.twin, hour: 0.12, mood: {}, castle: {x: 260, y: 90, z: -380}, pose: {mode: 'stand', yaw: 0, wind: 1}, at: new T.Vector3(166 + LAND.twin, 0, 0), shadows: 26, off: new Set(),
     mates: friends(moonlight), // who can sit at the fire once they are free (title/guests.js)
@@ -54,7 +54,7 @@ export async function openTitle({scene, camera, renderer, screen, sun, hemi, sky
   return {
     on(event, i) { made.on?.(event, i); }, life: made.life, ctx: c, // for the tests
     draw(dt) {
-      if (!open) return; clock += dt; n++; const t = still ? 0 : clock; shared.uTime.value = t; shared.uWind.value = still ? 0 : 0.45; shared.uTownL.value = shared.uTownR.value = -1e3; shared.uStage.value = shared.uFrom.value = 0;
+      if (!open) return; clock += dt; n++; for (const o of scene.children) if (!met.has(o)) { met.add(o); if (o.visible && !o.isLight) { o.visible = false; hidden.push(o); } } const t = still ? 0 : clock; shared.uTime.value = t; shared.uWind.value = still ? 0 : 0.45; shared.uTownL.value = shared.uTownR.value = -1e3; shared.uStage.value = shared.uFrom.value = 0;
       made.frame(dt, clock); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); shared.uCam.value = c.focus;
       const k = c.castle, castle = W.castle; castle.position.set(k.x, k.y + (still ? 0 : Math.sin(clock / 2.6) * (k.bob ?? 1)), k.z); castle.rotation.set(0, k.turn || 0, 0); castle.scale.setScalar(k.size || 1); castle.userData.hazeAmount.value = k.haze ?? 0.16; castle.userData.relod(0);
       if (n % 20 === 1) W.update(c.focus, () => false, Math.min(.94, quality.near), quality.coarse, 1); for (const m of c.off) m.g.visible = false;

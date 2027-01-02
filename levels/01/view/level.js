@@ -14,6 +14,7 @@ import {createEnding, FILES as ENDING_FILES} from './ending.js';
 export * as MATE from './mate.js'; // the musician to free here (people/mate.glb)
 export {createOpening} from '../opening/opening.js';
 
+export const PROGRAMS = true; // there is a list of what this level draws with (programs.json, tools/programs.js)
 export const SOON = ['boss', 'boss-rock'], LATER = ['boss-spring', 'boss-autumn', ...GLOBE_MODELS, ...ENDING_FILES], DRAWN = ['boss']; // models: loaded with the town, and after everything else. DRAWN: which of SOON get the drawn look
 export const mood = (mood, x) => { [mood.spring, mood.autumn] = seasonAt(shared.uGlobe.value, x); mood.winter *= 1 - Math.min(1, mood.spring + mood.autumn); }; // the seasons under the dome colour the light
 export const warm = () => weather.warm || 0; // how far the snow has melted, 0 to 1

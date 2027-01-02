@@ -33,12 +33,17 @@ if (/^#(came-|two$)/.test(location.hash)) document.documentElement.dataset.came 
     const p = Object.assign(document.createElement('span'), {textContent: words}), b = Object.assign(document.createElement('button'), {id: 'again', type: 'button', textContent: 'Try again'}); p.setAttribute('role', 'alert'); b.addEventListener('click', again); w.append(p, b);
   }
   const LOST = 'The connection dropped while loading.', why = () => gone ? LOST : 'Something went wrong while loading.';
+  function afresh(words) {
+    if (over || anew) return; let n = 2; try { n = +sessionStorage.getItem('elevenfold-again') || 0; if (n < 2) sessionStorage.setItem('elevenfold-again', n + 1); } catch {}
+    if (n < 2 && navigator.onLine !== false) { anew = true; setTimeout(() => { if (!over) location.reload(); }, 1500); } else stuck(words); // over: it came to its end all the same
+  }
+  // Not the line but the game itself stopped. On an iPhone that happens when iOS ends its graphics process just as the next floor begins to load (Arnaud's iPhone, 1 January 2027): a moment later everything is there again, so the page opens anew by itself, twice at most too. What it was is kept for whoever looks for the cause: localStorage 'elevenfold-stopped'.
+  const failed = e => { if (over || anew) return; try { localStorage.setItem('elevenfold-stopped', `${new Date().toISOString()} ${location.pathname} ${Math.round(performance.now())} ms ${String(e?.stack && !String(e.stack).includes(e.message) ? e.message + ' ' + e.stack : e?.stack || e).slice(0, 600)}`); } catch {} gone ? stuck(LOST) : afresh(why()); };
   addEventListener('error', e => { if (/ResizeObserver/.test(e.message)) return; /* Safari says so when the phone is turned; nothing is lost */ // a script or a style that got lost: the browser doesn't ask for it again, so the page opens anew, twice at most
-    const url = e.target?.src || (e.target?.rel === 'stylesheet' && e.target.href); if (over) return; if (!url) return e.target === window && stuck(why()); if (!/^(SCRIPT|LINK)$/.test(e.target.tagName) || !ours(url)) return;
-    if (anew) return; let n = 2; try { n = +sessionStorage.getItem('elevenfold-again') || 0; if (n < 2) sessionStorage.setItem('elevenfold-again', n + 1); } catch {}
-    if (n < 2 && navigator.onLine !== false) { anew = true; setTimeout(() => location.reload(), 1500); } else stuck(LOST);
+    const url = e.target?.src || (e.target?.rel === 'stylesheet' && e.target.href); if (over) return; if (!url) return e.target === window && failed(e.error || e.message); if (!/^(SCRIPT|LINK)$/.test(e.target.tagName) || !ours(url)) return;
+    afresh(LOST);
   }, true);
-  addEventListener('unhandledrejection', () => stuck(why())); // the loading itself gave up
+  addEventListener('unhandledrejection', e => failed(e.reason)); // the loading itself gave up
   addEventListener('online', () => { if (!over && document.getElementById('again')) again(); });
   const look = setInterval(() => { if (!document.hidden && performance.now() - moved > SLOW * 1000) stuck('This takes longer than usual.'); }, 1000);
   window.onLoading = v => { life(); const bar = document.getElementById('bar'); if (bar) bar.style.width = `${v * 100}%`; };
