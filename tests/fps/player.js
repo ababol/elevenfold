@@ -65,19 +65,26 @@ window.PLAYER = (() => {
   };
   for (const [k, s] of Object.entries(SCENES)) if (!DO && /^boss/.test(k)) delete SCENES[k];
   let beam = ''; function think(dt) { clock9 += dt; if (orb.mode !== beam) { beam = orb.mode; if (beam === 'fire') count('beams'); } if (!scene || coop?.on) return; busy += dt; safe(); if (busy < 1 / 30) return; busy = 0; if (state === 'play' && (trip || guide)) return; if (state === 'play' || state === 'ending' || state === 'won') scene.play(); }
-  function hook() { if (real) return; real = window.step; window.step = dt => { think(dt); real(dt); }; }
+  function hook() { if (real) return; real = window.step; window.step = dt => { think(dt); const t = performance.now(); real(dt); probe.step += performance.now() - t; }; }
+  // Once a second, what the page's own time goes to. [work: ms of our own in a picture; spin: ms for always the same sum, more means the phone's processor is slower; step: ms of the rules in a picture; chip: ms of handing over to the graphics chip in a picture;
+  // swept: how often the browser collected garbage; made: drawing programs made since the second before; left: those still ordered]. Safari's clock counts whole ms, so only the mean of many says something.
+  const probe = {step: 0, chip: 0, work: 0, spin: 0, spins: 0, swept: 0, n: 0, made: 0}, spin = () => { let a = 1; for (let i = 1; i < 120000; i++) a = (a * 1.0000001 + i % 7) % 1000; return a; }; let sink = 0, asked = 0;
+  const bin = window.FinalizationRegistry && new FinalizationRegistry(() => { const t = performance.now(); if (t - asked > 2) probe.swept++; asked = t; });
+  if (window.GPU) { const q = GPU.device.queue; for (const k of ['submit', 'writeBuffer', 'writeTexture']) { const was = q[k]; q[k] = function (...a) { const t = performance.now(); try { return was.apply(this, a); } finally { probe.chip += performance.now() - t; } }; } }
+  const look = () => { probe.n++; probe.work += window.work || 0; bin?.register({}, 0); if (probe.n % 4) return; const t = performance.now(); sink += spin(); probe.spin += performance.now() - t; probe.spins++; };
+  const tell = () => { const n = probe.n || 1, made = window.GPU?.count.forged || 0, one = v => +v.toFixed(1), out = [one(probe.work / n), +(probe.spin / (probe.spins || 1)).toFixed(2), one(probe.step / n), one(probe.chip / n), probe.swept, made - probe.made, window.GPU?.forge?.open.size ?? 0]; Object.assign(probe, {step: 0, chip: 0, work: 0, spin: 0, spins: 0, swept: 0, n: 0, made}); return out; };
   P.names = Object.keys(SCENES);
   P.begin = name => { hook(); still(); window.menu?.close?.(); window.save?.leave?.(); scene = null; P.over = false; way9 = 1; turned = 0; SCENES[name].set(); state = 'play'; jumped = rolled = shot = clock9; if (window.views) views.snap = true; scene = SCENES[name]; P.scene = name; P.done = {}; return P; };
   P.stop = () => { still(); scene = null; };
   /* ---------- counting the pictures ---------- */
   const next = () => new Promise(requestAnimationFrame);
   P.run = async ({scenes = P.names, seconds = 0, say = () => {}, between: rest = 0} = {}) => {
-    for (const name of scenes) { P.begin(name); say(name); const long = seconds || SCENES[name].seconds, row = {name, fps: 0, low: 99, slow: 0, stops: 0, longest: 0, late: [], seconds: []}; P.rows.push(row);
+    for (const name of scenes) { P.begin(name); say(name); const long = seconds || SCENES[name].seconds, row = {name, fps: 0, low: 99, slow: 0, stops: 0, longest: 0, late: [], seconds: [], probe: []}; P.rows.push(row);
       for (let i = 0; i < 40; i++) await next(); // the jump itself is no part of the game
-      let begun = await next(), last = begun, seen = window.painted, from = begun, n = 0, all = 0, gap = 0, g = {...window.GPU?.count}, skip = false; const gaps = [];
-      while ((last - begun) < long * 1000 && !P.over) { const t = await next(); if (document.hidden) { skip = true; last = t; continue; } if (window.painted === seen) continue; gap = t - last; last = t; seen = window.painted; if (skip) { skip = false; from = t; n = 0; continue; } n++; all++; gaps.push(gap); const c = window.GPU?.count;
+      tell(); let begun = await next(), last = begun, seen = window.painted, from = begun, n = 0, all = 0, gap = 0, g = {...window.GPU?.count}, skip = false; const gaps = [];
+      while ((last - begun) < long * 1000 && !P.over) { const t = await next(); if (document.hidden) { skip = true; last = t; continue; } if (window.painted === seen) continue; gap = t - last; last = t; seen = window.painted; if (skip) { skip = false; from = t; n = 0; continue; } n++; all++; gaps.push(gap); look(); const c = window.GPU?.count;
         if (gap > 30) { row.stops++; row.longest = Math.max(row.longest, gap); row.late.push({at: +((t - begun) / 1000).toFixed(1), ms: Math.round(gap), part: clock.part, x: Math.round(p.x), draws: c ? c.draws - g.draws : undefined, made: c ? c.programs - g.programs : undefined, groups: c ? c.groups - g.groups : undefined, mobs: mobs.length, level: window.quality?.level}); row.late.sort((a, b) => b.ms - a.ms).splice(14); } g = {...c};
-        if (t - from >= 1000) { const f = 1000 * n / (t - from); row.seconds.push(Math.round(f)); row.low = Math.min(row.low, f); if (f < 50) row.slow++; from = t; n = 0; } row.fps = 1000 * all / (t - begun); }
+        if (t - from >= 1000) { const f = 1000 * n / (t - from); row.seconds.push(Math.round(f)); row.probe.push(tell()); row.low = Math.min(row.low, f); if (f < 50) row.slow++; from = t; n = 0; } row.fps = 1000 * all / (t - begun); }
       gaps.sort((a, b) => a - b); Object.assign(row, {ms99: Math.round(gaps[gaps.length * 0.99 | 0] || 0), work: +(window.work || 0).toFixed(1), step: window.quality?.steady ? 's' : window.quality?.level, folk: folk.length, units: units.length, done: P.done, ended: P.over}); if (rest) { P.stop(); await new Promise(ok => setTimeout(ok, rest * 1000)); } }
     P.stop(); return P.rows;
   };
