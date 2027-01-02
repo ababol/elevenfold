@@ -322,9 +322,8 @@ class Forge {
   }
   // The list of what this floor will draw with (programs.json, written by tools/programs.js from a real start). On a first start the helpers begin with it in the first second, while the files are still being read: what the game orders later, the browser then knows already, and it takes a few ms instead of 0.3 s.
   // What the game really orders always goes first. Nothing depends on the list: a program that has changed since is made when it is ordered, as before, and a list that hardly fits any more is put away. {lines, texts: [[line ...]], sums: [short name of each text], ways: ["[how,sets]"], jobs: [[text of the points, text of the colours or -1, way]]}
-  // A third helper joins for it: on a Mac everything was there after 15.5 s instead of 18.5. It goes with the others (rest), and two come back.
+  // No more than two helpers for it: an iPhone makes two programs at a time, a third helper only made each one take longer (title after 18.2 s with three, 18.0 with two). A Mac would gain 3 s from a third.
   async ahead(url) {
-    if (!window.FORGE && this.workers.length) { const {staff} = this; this.staff = 1; this.hire(); this.staff = staff; }
     try {
       const r = await fetch(url); if (!r.ok || this.off) return; const {lines, texts, sums, ways, jobs} = await r.json(), text = i => i < 0 ? '' : texts[i].map(n => lines[n]).join('\n');
       for (const [at, [v, f, w]] of jobs.entries()) { const way = ways[w], h = {at, texts: () => [text(v), text(f)], f, way, state: 0 /* 1: a helper makes it, 2: made, 3: a helper makes it because the game ordered it */}; this.soon.push(h); this.listed.set(sums[v] + (sums[f] || '') + way, h); } this.list = jobs.length; this.feed();
