@@ -24,9 +24,9 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf
 const git = (...ask) => execFileSync('git', ask, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim(); let MADE = null; try { MADE = git('log', '-1', '--format=%cs %h', '--abbrev=7') + (git('status', '--porcelain') ? '+' : ''); } catch {} // null: this folder is no git repository
 const SAYS = `Version ${VERSION}${process.env.BUILD ? `, build ${process.env.BUILD}` : MADE ? `, ${MADE.split(' ')[1]}` : ''}`; // at the bottom of the title screen. BUILD=12: the number of a program for Mac or Windows; without it the commit
 
-// Too many files for a private page: the scripts of the rules that follow each other in index.html become one file. They share their names anyway, so nothing changes for them.
+// Too many files for a private page: the scripts of the rules that follow each other in index.html become one file, and those of coop/ and elf/ a second one. They share their names anyway, so nothing changes for them.
 function join(to, page, text) {
-  let saved = 0, n = 0; const joined = page.replace(/(?:<script src="rules\/[\w-]+\.js"><\/script>\n){2,}/g, run => {
+  let saved = 0, n = 0; const joined = page.replace(/(?:<script src="rules\/[\w-]+\.js"><\/script>\n){2,}|(?:<script src="(?:coop|elf)\/[\w-]+\.js"><\/script>\n){2,}/g, run => {
     const list = [...run.matchAll(/src="([^"]+)"/g)].map(m => m[1]), one = `rules/all-${++n}.js`; fs.writeFileSync(path.join(to, one), list.map(f => `// ${f}\n${text(f)}`).join('\n')); for (const f of list) fs.rmSync(path.join(to, f)); saved += list.length - 1; return `<script src="${one}"></script>\n`; });
   fs.writeFileSync(path.join(to, 'index.html'), joined); return saved;
 }
