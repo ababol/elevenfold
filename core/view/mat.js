@@ -105,13 +105,13 @@ export function loadTextures(base = '') {
 }
 const leafMap = {value: null}, leafMats = new Set();
 const common = (m, s) => { Object.assign(s.uniforms, shared, m.uniforms2); };
-// Phones (backdrop.js): a plant belongs wholly to the near picture (whole 1) or to the far land (whole 2), also where its crown reaches over the line between the two. What reaches too far in the one is pressed against its far end; what reaches out of the other, up to 10 m, lies in the thin layer between its near end and the line.
+// Phones (backdrop.js): a plant belongs wholly to the near picture (whole 1) or to the far land (whole 2), also where its crown reaches over the line between the two. What reaches too far in the one is pressed against its far end; what reaches out of the other, up to 10 m, lies in a layer of some 15 cm at its near end, before all else there. (Until 2 January 2027 the layer went as far as the line, 1.5 m: a wreck or a cliff that stood in there hid whatever reached out before it, and level 8's great shells had no lip.)
 const WHOLE = v => !PHONE ? v : v.replace('#include <common>', `#include <common>
       #ifdef USE_INSTANCING
       attribute float whole;
       #endif`).replace('#include <project_vertex>', `#include <project_vertex>
       #ifdef USE_INSTANCING
-      if(whole>.5){float w_=gl_Position.w,p2=projectionMatrix[2][2],p3=projectionMatrix[3][2],line_=p3/(p2-1.)/.97;if(whole<1.5)gl_Position.z=min(gl_Position.z,w_*.9998);else if(w_<line_)gl_Position.z=w_*((1.-p2+p3/line_)*max(0.,1.-(line_-w_)*.1)-1.);}
+      if(whole>.5){float w_=gl_Position.w,p2=projectionMatrix[2][2],p3=projectionMatrix[3][2],slab_=p3/(p2-1.)*1.003;if(whole<1.5)gl_Position.z=min(gl_Position.z,w_*.9998);else if(w_<slab_)gl_Position.z=w_*((1.-p2+p3/slab_)*max(0.,1.-(slab_-w_)*.1)-1.);}
       #endif`);
 // Leaves and grass bend with the wind: more at the top than at the foot.
 const sway = `{vec3 w0=vec3(0.);
