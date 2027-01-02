@@ -6,26 +6,30 @@ import {solid, leaves, glass, PHONE, KINDS, spare} from './mat.js';
 export const M = {}, PARTS = ['solid', 'leaf', 'glass'];
 const simplifier = PHONE && newSimplifier(); if (PHONE) await simplifier.ready; let rests = 0; // its memory is given back a moment after the last use
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// While the title screen of a phone is open and the rest still comes in (view.js, early): one piece of work, then a picture, so that Sella's evening goes on smoothly. between.picture: waits for the next picture, or null: everything at once
+export const between = {picture: null}; let line = Promise.resolve(), since = 0;
+export const piece = work => { if (!between.picture) return work(); const done = line.then(async () => { if (between.picture && performance.now() - since > 8) { await between.picture(); since = performance.now(); } return work(); }); line = done.catch(() => {}); return done; };
 export async function load(names, base = '', onPart = () => {}, exact) {
   await Promise.all(names.map(async name => {
     if (M[name]) return onPart(name); const r = await fetch(`${base}models/${name}.glb`); if (!r.ok) throw Error(`${name}: ${r.status}`);
     const bytes = await r.arrayBuffer(), g = await loader.parseAsync(bytes, ''), info = {...g.scenes[0].userData, ...g.scene.userData}, make = (name, list = []) => { const m = {name, solid: [], leaf: [], glass: [], joints: list.map(j => ({name: j[0], parent: j[1], at: j.slice(2)}))}; for (const j of m.joints) { const p = m.joints.find(q => q.name === j.parent); j.world = p ? p.world.map((v, i) => v + j.at[i]) : [...j.at]; } return m; };
-    const own = make(name, info.joints), shot = info.shot && make(name + '-shot', info.shot); // a file can hold a second model, whose meshes are called shot-solid0 ...: what this one throws
+    await piece(() => {}); const own = make(name, info.joints), shot = info.shot && make(name + '-shot', info.shot); // a file can hold a second model, whose meshes are called shot-solid0 ...: what this one throws
     spare(bytes, g.parser.extensions.KHR_binary_glTF?.body); g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const [, of, part, n] = o.name.match(/^(shot-)?([a-z]+)(\d)/), m = of ? shot : own, q = o.geometry; q.applyMatrix4(o.matrixWorld);
       if (m.joints.length > 1) { const kj = q.attributes._kj, si = new Uint8Array(kj.count * 4), sw = new Uint8Array(kj.count * 4); for (let i = 0; i < kj.count; i++) { si[i * 4] = Math.round(kj.getY(i)); sw[i * 4] = 255; } q.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); q.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, true)); }
       q.computeBoundingSphere(); q.computeBoundingBox(); m[part][+n] = q; if (PHONE && part === 'leaf' && m.joints.length < 2) outerFirst(q); });
-    for (const m of [own, shot]) if (m) { lighten(m, exact); for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; /* what the water mirrors, view/world.js */ q.userData.crown = m.leaf[0]; /* view/backdrop.js */ if (q.userData.far) q.userData.far.userData.crown = m.leaf[0]; }); M[m.name] = m; } onPart(name);
+    for (const m of [own, shot]) if (m) { for (const step of lightening(m, exact)) await piece(step); for (const p of PARTS) m[p].forEach((q, i) => { q.userData.coarse = m[p][i + 1]; /* what the water mirrors, view/world.js */ q.userData.crown = m.leaf[0]; /* view/backdrop.js */ if (q.userData.far) q.userData.far.userData.crown = m.leaf[0]; }); M[m.name] = m; } onPart(name);
   })); return M;
 }
 // Phones: Astra's shapes have up to 117 000 triangles, many of them smaller than one point of the picture, and each one costs the graphics chip as much as four points (speed tests on an iPhone, 27 December 2026).
 // So each shape gets lighter as soon as it is loaded: edges fall away as long as nothing moves further than half a point of the picture in a boss fight, 2 to 5 cm, and as long as colours and light stay (else the striped straw of level 2's giant became dough). Points at one place, of one joint, surface and colour, count as one; each corner then takes the point whose light suits the new triangle best. Small lights on things that stand still keep all their points.
 // exact: true for a shape the level bends by its points or takes apart, or the names of the joints that must keep all their points. loose: how far edges of this one may move, in metres, for what is only seen from afar.
 const FAR = 0.14; // metres
-export function lighten(m, exact, loose = 0) {
-  if (exact || loose) m.exact = true; if (!PHONE || exact === true) return m;
+export function lighten(m, exact, loose = 0) { for (const step of lightening(m, exact, loose)) step(); return m; }
+function lightening(m, exact, loose = 0) { // the same in single steps
+  if (exact || loose) m.exact = true; if (!PHONE || exact === true) return [];
   const held = m.joints.length > 1 && m.joints.map(j => !!exact && exact.test(j.name));
-  const raw = m.solid; m.solid = m.solid.map((g, i) => count(g) > 900 ? lighter(g, (loose || Math.min(held ? Math.max(0.05, Math.min(0.08, size(g) / 250)) : 0.05, Math.max(0.02, size(g) / 200))) * (1 + i * 0.4), ['Prune'], held) : g); // the next line: the lightest one of all, see slightly()
-  m.solid.forEach((g, i) => { if (count(g) < 700) return; const off = Math.max(FAR, loose * 1.7), far = lighter(raw[i], off, ['Prune'], held, loose ? 1 : off / 0.05); if (count(far) > count(g) * 0.8 || surface(far) < surface(g) * (loose ? 0.55 : 0.7)) return; if (g === raw[i]) g.userData = {...g.userData}; far.userData = {...g.userData}; g.userData.far = far; }); return m;
+  const raw = m.solid, light = []; return [...raw.map((g, i) => () => { light[i] = count(g) > 900 ? lighter(g, (loose || Math.min(held ? Math.max(0.05, Math.min(0.08, size(g) / 250)) : 0.05, Math.max(0.02, size(g) / 200))) * (1 + i * 0.4), ['Prune'], held) : g; }), () => { m.solid = light; }, // the next line: the lightest one of all, see slightly()
+    ...raw.map((r, i) => () => { const g = light[i]; if (count(g) < 700) return; const off = Math.max(FAR, loose * 1.7), far = lighter(raw[i], off, ['Prune'], held, loose ? 1 : off / 0.05); if (count(far) > count(g) * 0.8 || surface(far) < surface(g) * (loose ? 0.55 : 0.7)) return; if (g === raw[i]) g.userData = {...g.userData}; far.userData = {...g.userData}; g.userData.far = far; })];
 }
 const surface = g => { const p = g.attributes.position.array, I = g.index?.array, n = I ? I.length : p.length / 3; let sum = 0; for (let i = 0; i < n; i += 3) { const a = (I ? I[i] : i) * 3, b = (I ? I[i + 1] : i + 1) * 3, c = (I ? I[i + 2] : i + 2) * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], wx = p[c] - p[a], wy = p[c + 1] - p[a + 1], wz = p[c + 2] - p[a + 2]; sum += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2; } return sum; };
 const size = g => (g.boundingSphere || g.computeBoundingSphere(), g.boundingSphere.radius), crowds = new Map(); // crowds: shapes too small for lighten(), drawn a hundred times

@@ -8,6 +8,7 @@ import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {Look} from './ink.js';
 import {PHONE, spare} from './mat.js';
+import {piece} from './models.js';
 import {MeshoptSimplifier as Simplifier} from '../vendor/meshopt_simplifier.module.js';
 const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(); if (PHONE) loader.register(p => sharedFaces(p));
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
@@ -16,7 +17,7 @@ export const lightReady = () => Simplifier.ready;
 export const havePerson = name => files.has(name);
 export const loadPeople = names => Promise.all(names.map(async name => { if (!files.has(name)) await dress(name, await loader.loadAsync(`people/${name}.glb`)); }));
 async function dress(name, g) {
-  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; g.scene.traverse(o => { if (o.isSkinnedMesh) lighter(o.geometry); }); } const own = DYES[name.split('-')[0]]; if (own) dye(g.scene, own); if (PHONE && name === 'sella') g.scene.traverse(o => { if (o.material?.map) o.material.map.userData.keep = true; }); /* title/alive.js paints with hers */ if (PHONE && !/^(small|teen|mate)-?/.test(name)) await wakeFaces(g.scene); spare(g.parser.extensions.KHR_binary_glTF?.body); files.set(name, Object.assign(more, {scene: g.scene}));
+  const more = await blinkOf(g); oneCloth(g.scene); if (PHONE) { await Simplifier.ready; const all = []; g.scene.traverse(o => { if (o.isSkinnedMesh) all.push(o.geometry); }); for (const q of all) await piece(() => { lighter(q); }); } const own = DYES[name.split('-')[0]]; if (own) await piece(() => { dye(g.scene, own); }); if (PHONE && name === 'sella') g.scene.traverse(o => { if (o.material?.map) o.material.map.userData.keep = true; }); /* title/alive.js paints with hers */ if (PHONE && !/^(small|teen|mate)-?/.test(name)) await wakeFaces(g.scene); spare(g.parser.extensions.KHR_binary_glTF?.body); files.set(name, Object.assign(more, {scene: g.scene}));
 }
 /** All musicians of the Twelve, in a build that has them (tools/build.js, --band): {level: {play, locked}}. Then newPerson('mate-3') is the one of level 3. Elsewhere null. */
 let band = null; export const loadBand = () => !NAMES.band ? Promise.resolve(null) : band ||= Promise.all([import('./mates.js'), fetch('people/band.glb').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })]).then(async ([{AT, MATES}, all]) => {
