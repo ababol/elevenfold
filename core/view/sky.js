@@ -74,13 +74,14 @@ const daylightDisc = `
 export function makeSky(renderer, shared) {
   const u = {top: {value: C('#fff')}, mid: {value: C('#fff')}, low: {value: C('#fff')}, cloud: {value: C('#fff')}, sunC: {value: C('#fff')}, sunD: {value: new T.Vector3(0, 1, 0)}, night: {value: 0}, t: {value: 0}, flat_: {value: 0}, warm: {value: 0}, red: {value: 0}, ground: {value: C('#fff')}};
   u.daySun = {value: new T.Vector3()};
+  u.discCap = {value: 1e3}; // phones: in the sky of a stored far picture the sun or moon adds no more than this while it moves (backdrop.js)
   u.daySunColor = {value: new T.Vector3()};
   u.daySunGlow = {value: new T.Vector4()};
   const mat = new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-    fragmentShader: `uniform vec3 daySun,daySunColor;uniform vec4 daySunGlow;varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red,warm;${SKY_GLSL}
+    fragmentShader: `uniform float discCap;uniform vec3 daySun,daySunColor;uniform vec4 daySunGlow;varying vec3 d;uniform vec3 top,mid,low,cloud,sunC,sunD,ground;uniform float night,t,flat_,red,warm;${SKY_GLSL}
     void main(){vec3 q=normalize(d);vec3 c=skyAt(q,1.-flat_);float s=max(dot(q,sunD),0.);if(flat_<.5){
     if(warm>0.)c+=warm*sunC*(.32*smoothstep(.94,1.,s)+.48*smoothstep(.987,1.,s));
-    ${AREAS.DISC || (NEW_LIGHT ? daylightDisc : plainDisc)} ${redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
+    vec3 undisced=c;${AREAS.DISC || (NEW_LIGHT ? daylightDisc : plainDisc)} ${redMoon('smoothstep(.4,.65,fb(m*1.8+3.))')}c=min(c,undisced+discCap);}else c=mix(c,ground,smoothstep(.02,-.12,q.y));gl_FragColor=vec4(c,1.);}`});
   if (FINE) {
     const photo = style.image;
     const sources = {park:'park,q,.184',sky:'sky,q,.846',sunset:'sunset,q,.061',night:'nightMap,q,.1'};

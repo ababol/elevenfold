@@ -3,7 +3,7 @@ import * as T from 'three';
 import {openGpu} from '../gpu/gpu.js';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
 import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE, WEBKIT, CALM} from './mat.js';
-import {M, MAT, load, have, still as model, figure, relod, piece, between} from './models.js';
+import {M, MAT, load, have, still as model, figure, relod, slightly, piece, between} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
 import {createSecond} from './friend.js'; // the aviator, when two play
@@ -297,7 +297,7 @@ function showHero(hero, guard, shield, dt, behind = 0) { // Sella as p, the one 
   return z;
 }
 // Phones: the far land as a picture that slides along (view/backdrop.js), from 8 metres behind the road on, near the boss from BEHIND: it is deep, and its far side must not be cut off. Only while the eye looks at the road from the side.
-const NEAREST = OWN.FAR_LAND || 8, BEHIND = Math.max(12, 5 - (OWN.BOSS_DEPTH?.[0] ?? -5.5)), backdrop = PHONE && OWN.BACKDROP !== false ? screen.backdrop = createBackdrop({renderer, scene, screen}) : null, side3 = () => state === 'play' && !film3() && eye.close < 0.01 && !intro.on; let behind3 = BEHIND; const line3 = () => own3.behind?.() || (boss && Math.abs(X(boss.x) - focus.x) < (behind3 > NEAREST ? 62 : 55) ? BEHIND : NEAREST); // a level says behind() while its boss stands deeper than that: a body the line cuts through is drawn twice
+const NEAREST = OWN.FAR_LAND || 8, BEHIND = Math.max(12, 5 - (OWN.BOSS_DEPTH?.[0] ?? -5.5)), backdrop = PHONE && OWN.BACKDROP !== false ? screen.backdrop = createBackdrop({renderer, scene, screen, sky: sky3}) : null, side3 = () => state === 'play' && !film3() && eye.close < 0.01 && !intro.on; let behind3 = BEHIND; const line3 = () => own3.behind?.() || (boss && Math.abs(X(boss.x) - focus.x) < (behind3 > NEAREST ? 62 : 55) ? BEHIND : NEAREST); // a level says behind() while its boss stands deeper than that: a body the line cuts through is drawn twice
 // flat: right now the level's own last pass asks how far the far land is
 function showPeople(dt) { cards?.plan(dt, side3() || own3.small?.() ? LIGHT[quality.level].cards + (quality.steady ? 3 : 1) : 0, screen.heavy);
   const z = second.on ? second.both(dt) : second.alone(dt);
@@ -595,7 +595,7 @@ function lookThrough(dt) {
   dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0);
   const gateFine = light(hourOf(0), 0, fx, !!shared.uCanal);
   ways3.hide();
-  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); if (window.GPU && GPU.count.skipped !== missing) l.age = now - 19.5; /* something in it has no program yet: taken again soon */ r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; const shades = r.shadowMap.needsUpdate = !PHONE || !sun.shadow.map; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); if (PHONE) slightly(scene, 0, () => r.render(scene, other)); else r.render(scene, other); if (window.GPU && GPU.count.skipped !== missing) l.age = now - 19.5; /* something in it has no program yet: taken again soon */ r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; if (shades) screen.fresh = true; /* its shadows are of the other place */ else screen.spare = true; /* phones: without shadows, or mirror, shadows and all eight strips of the far land had to be drawn anew in this same picture: 1,300 drawing orders instead of 240, a stop every two seconds of each dusk in a town with a portal (Arnaud, 1 January 2027) */
   // A portal render borrowed the lamps and pool positions at its destination.
   // Restore them this frame even on a phone between scheduled light updates.
   shared.uFine.value = gateFine;

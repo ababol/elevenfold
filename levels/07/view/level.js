@@ -104,7 +104,7 @@ export function createLevel(o) {
   }
   W.mirror = (r, c) => W.canal.mesh.visible && W.canal.mirror(r, scene, c);
   scene.traverse(q => { if (q.isMesh && /^ledge-/.test(q.parent?.userData.model)) q.material = W.rock; });
-  const showHoops = makeHoops(scene, shared.uTime, W.rock), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, vane = null;
+  let lay07 = null, still07 = 99; const showHoops = makeHoops(scene, shared.uTime, W.rock), phases = makePhases(scene, shared, crowd, makeHoops), twin = makeTwin(scene), V = new T.Vector3(); let golem = null, vane = null;
   const showGate = prepareGate(M['way-out'], figure, scene, halo, openWay);
   prepareEater = () => {
     golem = eater(); golem.glow = halo('#ffb52e', 3);
@@ -130,6 +130,7 @@ export function createLevel(o) {
   const waves3 = crowd(crest, 10), wavesUp = upper(crest, 6), rocksUp = upper(rock, 8), ringsUp = upper(ring, 8), arrowsUp = upper(flight, 24); crowd(flight, 1); // never shown: only so that view/warm.js prepares it before the fight
   return {
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
+    flat: () => { const y = over.visible ? over.position.y : null; still07 = y === lay07 ? still07 + 1 : 0; lay07 = y; return still07 < 20; }, // phones: while the upper canyon comes down or goes up, no stored picture of the far land (core/view/backdrop.js), which showed its rocks twice
     boss(dt) {
       phases.show(boss, dt, now, camera.position, clock.light > 1 ? 1 : 0); if (!golem?.root.visible || !boss.act) phases.hide();
       const b = boss, near = seen(b.x, 75) && !(b.mode === 'fallen' && fallProgress(b) >= .867); if (golem) golem.root.visible = golem.glow.visible = near;
