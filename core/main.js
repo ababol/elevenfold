@@ -163,12 +163,12 @@ let last = 0, owed = 0, ticks = 0; window.auto = !window.KEEP;
 // The picture gets simpler when it runs slowly, and finer again when there is time to spare. Judged by the middle one of the last 1.5 s of pictures, so a short hitch or a file that loads changes nothing.
 // Phones and tablets aim at 60 pictures a second (Arnaud, 26 December 2026: "Can we target 60fps mini 30?"). A phone that is warm slows itself down; if it can't hold 60 even with the simplest picture, it shows a steady 30, which is half the work, cools down, and tries 60 again later.
 // On a Mac with Safari's engine (the App Store app) the picture stays at its finest (Arnaud, 30 December 2026: "i dont want the picture simpler to hold 60"). Only a Mac that stays under about 42 pictures a second for 6 s gets a simpler one: a busy moment of another program doesn't count.
-const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, slow: 0, rest: 0, weak: 0, again: 5};
+const SLOW = PHONE ? 0.0205 : 0.0235, GOOD = PHONE ? 0.0182 : 0.019, pace = {ready: false, list: [], sum: 0, skip: 1, from: null, was: 0, good: 0, need: PHONE ? 60 : 8, slow: 0, soft: 0, rest: 0, weak: 0, again: 5};
 rest.catch(() => {}).then(() => { pace.ready = true; pace.skip = 2; });
 function follow(dt) {
   if (!pace.ready || document.hidden || dt > 1.5) return; if (pace.skip > 0) { pace.skip -= dt; return; } pace.rest = Math.max(0, pace.rest - dt);
   pace.list.push(dt); pace.sum += dt; if (pace.sum < (PHONE ? 0.8 : 1.5)) return; /* a warm phone slows down within 3 s */ const L = pace.list.sort((a, b) => a - b), k = L.length >> 3, m = PHONE ? L.slice(k, -k || undefined).reduce((a, b) => a + b, 0) / (L.length - 2 * k) /* a screen shows a picture after 17 or 33 ms: the middle one alone says nothing */ : L[L.length >> 1], span = pace.sum, to = n => { quality.set(n); pace.skip = 0.5; pace.good = 0; }; pace.list = []; pace.sum = 0;
-  if (PHONE) return window.GPU?.forge?.busy && !GPU.plays() ? undefined : followPhone(m, span); /* while drawing programs are still being made, slow says nothing about the picture */
+  if (PHONE) return window.GPU?.forge?.busy && !GPU.plays() ? undefined : followPhone(m, span, L.filter(d => d > 0.025).length / L.length); /* while drawing programs are still being made, slow says nothing about the picture */
   if (WEBKIT && (pace.weak = m > SLOW ? pace.weak + 1 : 0) % 4) return; if (m > SLOW) {
     if (pace.raised) { pace.need = Math.min(240, pace.need * 2); pace.raised = false; } pace.good = 0; if (pace.rest > 0) return;
     if (pace.from === null) { pace.from = quality.level; pace.was = m; }
@@ -177,13 +177,16 @@ function follow(dt) {
 }
 // Steps: 0 to quality.most at 60 pictures a second, one more: the simplest picture 30 times a second. With WebGPU it begins with the finest one. With WebGL it begins with the simplest one, because one hardly sees the difference, and goes to a finer one after a minute of 60 pictures. The first time that is too much, it stays with the simplest: each change while playing can be felt.
 // The steady 30 is the very last resort, after more than 3 s below 37 pictures with the simplest picture, and is left again after 5 s (10, 20, 40 when that fails): an iPhone with little to do halves its own speed, so 30 pictures kept it slow, and the trial of 60 woke it up (Arnaud's speed test of 27 December 2026).
-function followPhone(m, span) {
+// A warm iPhone that has to draw the finest picture gives its processor only half the speed, so the city stays at 50 to 55 for minutes (2 January 2027). The middle pictures (m) don't show that, because each fifth one or so comes late. late: that share.
+// More than one in twelve for 4 s of the last few: one step simpler, where the processor is fast again.
+function followPhone(m, span, late) {
   const step = quality.level + (quality.steady ? 1 : 0), last = quality.most + 1, to = n => { quality.set(Math.min(n, quality.most), n === last); window.cap = n === last ? 30 : 60; pace.skip = 0.5; pace.good = 0; };
   if (quality.steady) { pace.good += span; if (pace.good >= pace.again) { to(quality.most); pace.raised = true; pace.again = Math.min(40, pace.again * 2); } return; }
+  if (window.GPU && step < quality.most && (pace.soft = late > 0.08 ? pace.soft + 1 : Math.max(0, pace.soft - 1)) > 4) { pace.soft = 0; pace.raised = false; pace.need = Math.min(480, pace.need * 2); return to(step + 1); }
   pace.weak = m > 0.027 ? pace.weak + 1 : 0;
   if (window.GPU && step < quality.most && (pace.slow = m > SLOW ? pace.slow + 1 : 0) % 4) return; // with WebGPU an iPhone holds the finest picture, so only 3 s in a row are a reason to give it up, as on the Mac: a busy moment right after Play took it away for two minutes
   if (m > SLOW) { pace.raised = false; if (step < quality.most) { pace.need = window.GPU ? Math.min(480, pace.need * 2) : Infinity; to(m > 0.028 ? Math.min(quality.most, step + 2) : step + 1); } else if (pace.weak > 3) { pace.weak = 0; to(last); } return; }
-  pace.good = m < GOOD ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
+  pace.good = m < GOOD && !(window.GPU && late > 0.05) ? pace.good + span : 0; if (pace.good > 6) { pace.raised = false; pace.again = 5; } if (pace.good >= pace.need && step > 0) { to(step - 1); pace.raised = true; }
 }
 window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0: as many as the screen shows
 // Play was pressed before the programs of what is seen first are there: the loading screen comes back until they are. PATIENCE: s at most
