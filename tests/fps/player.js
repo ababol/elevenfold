@@ -25,7 +25,7 @@ window.PLAYER = (() => {
   // To and fro between two places, at a run, with a short stop at each end
   function between(a, b) { if (clock9 < turned) { key('KeyA', false); key('KeyD', false); return; } if (walk(way9 > 0 ? b : a)) { way9 = -way9; turned = clock9 + 0.5; } }
   // The Eye costs coins and wants her beside it
-  function theEye() { if (!orbReady() || !orbGoal() || orbGoal() === 'boss') return false; const x = orb.x + EYE.stand; if (Math.abs(x - p.x) > 700) return false; if (!walk(x) || !p.ground) return true; if (clock9 - paid > 0.18) { paid = clock9; press('KeyE'); } if (orb.mode === 'charge') count('beams'); return true; }
+  function theEye() { if (!orbReady() || !orbGoal() || orbGoal() === 'boss') return false; const x = orb.x + EYE.stand; if (Math.abs(x - p.x) > 700) return false; if (!walk(x) || !p.ground) return true; if (clock9 - paid > 0.18) { paid = clock9; press('KeyE'); } return true; }
   const safe = () => { p.hp = K.maxHp; town.hall.hp = town.hall.max; for (const w of town.walls) w.hp = w.max; run.coins = Math.max(run.coins, 30); };
   /* ---------- the boss: what the hints for phones say, as in tests/casual.js ---------- */
   const near = (d, jumps = 0) => [() => boss.x + (Math.sign(p.x - boss.x) || -1) * d, jumps], reins = (middle, far) => () => { const open = [-1, 1].filter((w, i) => !boss.reins[i]), side = Math.sign(p.x - middle()) || -1, there = /dizzy|bowed/.test(boss.mode) && open.length && !open.includes(side) ? -side : side; return middle() + there * far; };
@@ -64,7 +64,7 @@ window.PLAYER = (() => {
       const s = (gate.steps || []).filter(s => s.y < p.y - 4).sort((a, b) => b.y - a.y)[0], x = s ? s.x + s.w / 2 : gate.x; if (atExit()) { still(); held.add('KeyE'); return; } held.delete('KeyE'); walk(x); if (s && Math.abs(x - p.x) < 80 && (p.ground || p.vy > -30 && p.jumps)) jump(); if (!p.ground) held.add('KeyW'); }}
   };
   for (const [k, s] of Object.entries(SCENES)) if (!DO && /^boss/.test(k)) delete SCENES[k];
-  function think(dt) { clock9 += dt; if (!scene || coop?.on) return; busy += dt; safe(); if (busy < 1 / 30) return; busy = 0; if (state === 'play' && (trip || guide)) return; if (state === 'play' || state === 'ending' || state === 'won') scene.play(); }
+  let beam = ''; function think(dt) { clock9 += dt; if (orb.mode !== beam) { beam = orb.mode; if (beam === 'fire') count('beams'); } if (!scene || coop?.on) return; busy += dt; safe(); if (busy < 1 / 30) return; busy = 0; if (state === 'play' && (trip || guide)) return; if (state === 'play' || state === 'ending' || state === 'won') scene.play(); }
   function hook() { if (real) return; real = window.step; window.step = dt => { think(dt); real(dt); }; }
   P.names = Object.keys(SCENES);
   P.begin = name => { hook(); still(); window.menu?.close?.(); window.save?.leave?.(); scene = null; P.over = false; way9 = 1; turned = 0; SCENES[name].set(); state = 'play'; jumped = rolled = shot = clock9; if (window.views) views.snap = true; scene = SCENES[name]; P.scene = name; P.done = {}; return P; };
