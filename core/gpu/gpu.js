@@ -32,7 +32,7 @@ class Gpu {
     // what WebGL remembers
     this.caps = new Set([3024]); this.units = Array.from({length: 32}, () => ({})); this.unit = 0; this.buffers = {}; this.program = null; this.vao = this.newVao(); this.home = this.vao; this.drawTo = null; this.readFrom = null; this.renderbuffer = null; this.store = {}; this.view = [0, 0, canvas.width, canvas.height]; this.cut = [0, 0, canvas.width, canvas.height];
     this.clearTo = [0, 0, 0, 0]; this.clearZ = 1; this.mask = 15; this.depthOn = true; this.depthTest = 513; this.face = 2305; this.cullSide = 1029; this.blendBy = [1, 0, 1, 0]; this.blendHow = [32774, 32774]; this.blendWith = [0, 0, 0, 0]; this.offset = [0, 0]; this.stateOld = true; this.stateKey = 0;
-    this.samplers = new Map(); this.modules = new Map(); this.pipes = new Map(); this.canvasTarget = {canvas: true, id: 0, color: null, depth: null, wantsDepth: false};
+    this.samplers = new Map(); this.modules = new Map(); this.held = new Set(); this.pipes = new Map(); this.canvasTarget = {canvas: true, id: 0, color: null, depth: null, wantsDepth: false};
     this.blank = {}; for (const [k, kind] of [['2D', '2d'], ['3D', '3d'], ['Cube', 'cube'], ['2DArray', '2d-array']]) { const t = this.createTexture(); this.define(t, kind, 'rgba8unorm', 1, 1, kind === 'cube' ? 6 : 1, 1); this.blank[k] = t; }
   }
   /* ---------- asking ---------- */
@@ -202,7 +202,8 @@ class Gpu {
   /* ---------- programs ---------- */
   createShader(kind) { return {kind, text: ''}; } shaderSource(s, t) { s.text = t; } compileShader() {} getShaderParameter(s, k) { return k === 35663 ? s.kind : true; } getShaderInfoLog() { return ''; } getShaderSource(s) { return s.text; } deleteShader(s) { if (s) s.text = ''; } createProgram() { return {id: ids++, half: null, serial: 0}; } attachShader(p, s) { p[s.kind === 35633 ? 'vertex' : 'fragment'] = s.text; } detachShader() {} bindAttribLocation() {} validateProgram() {} isProgram(p) { return !!p; }
   deleteProgram(p) { if (this.program === p) this.program = null; }
-  module(code) { let m = this.modules.get(code); if (!m) { m = this.device.createShaderModule({code}); this.modules.set(code, m); m.getCompilationInfo?.().then(i => { const bad = i.messages.filter(q => q.type === 'error'); if (bad.length) { const l = code.split('\n'); this.errors.push(...bad.slice(0, 2).map(q => `${q.message} | ${(l[q.lineNum - 1] || '').slice(0, 300)}`)); (this.gpu.broken ||= []).push(code); } }); } return m; }
+  // Only held while they may be asked for again: Safari's graphics process keeps the whole text of each in pieces, 66 MB for the 312 of a floor, and is near its limit in a boss fight (then iOS has it free memory hundreds of times, 38 pictures a second). What is made from them lives on without them.
+  module(code) { let m = this.modules.get(code)?.deref(); if (!m) { m = this.device.createShaderModule({code}); this.modules.set(code, new WeakRef(m)); m.getCompilationInfo?.().then(i => { const bad = i.messages.filter(q => q.type === 'error'); if (bad.length) { const l = code.split('\n'); this.errors.push(...bad.slice(0, 2).map(q => `${q.message} | ${(l[q.lineNum - 1] || '').slice(0, 300)}`)); (this.gpu.broken ||= []).push(code); } }); } this.held.add(m); this.letting ||= setTimeout(() => { this.letting = 0; this.held.clear(); }, 10000); return m; }
   linkProgram(p) {
     this.halves ||= new Map(); const key = sum(p.vertex) + sum(p.fragment); let h = this.halves.get(key);
     if (!h) { try { const t = translate(p.vertex, p.fragment); h = {id: ids++, ...t, ways: new Map(), layouts: new Map(), pipes: new Map()}; } catch (e) { p.failed = e.message; this.errors.push(e.message); console.error(e.message); return; } this.halves.set(key, h); this.count.programs++; }
