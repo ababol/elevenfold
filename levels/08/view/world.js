@@ -183,6 +183,7 @@ export function makeWorld(scene, sky) {
   /* ---------- what grows and lies here ---------- */
   const chunks = [], plant = (names, cx, o = {}) => { for (const [name, list] of Object.entries(names)) { if (!list.length) continue; const g = many(name, list, o.lod || 0, {shadow: o.shadow, solid: o.solid}); if (o.layer) g.traverse(m => m.layers.set(o.layer)); scene.add(g); chunks.push({g, x: cx, r: o.r || 90, wild: !!o.wild, fine: !!o.fine}); } }, put = (o, name, e) => (o[name] ||= []).push(e);
   const seaMat = sunken('sea'), farMat = sunken('far', `outgoingLight*=${lin('#8fa0d8')};`);
+  seaMat.userData.whole = false; // the great shells lie on both sides of the line (core/view/backdrop.js): a wreck in it hid their lips
   const tall = sunken('tall'); tall.side = T.DoubleSide; { const base = tall.onBeforeCompile; tall.onBeforeCompile = s => { base(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{float o_=instanceMatrix[3].x,h_=max(0.,position.y);transformed.x+=.0065*h_*h_*(sin(uTime*.55+o_*.7-h_*.22)+.35*sin(uTime*1.1+o_-h_*.5));}\n#endif'); }; } // long kelp leans to and fro as a whole
   const GAPS = [[218, -58, 3.9, 1.35, 0.2], [246, -59, 3.2, 1.35, 3.2]]; // where chance left the far row open and the sky showed through, seen from the camera's place in the boss fight: [x, z, size, height, turn]
   for (let cx = LAND.from; cx < LAND.to; cx += 24) { // pinnacles in three rows that fade into the blue, a bed of great shells before them
