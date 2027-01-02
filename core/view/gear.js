@@ -9,8 +9,9 @@ import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {oneCloth, blinkOf, sharedFaces, wakeFaces} from './people.js';
+import {PHONE} from './mat.js';
 const SETS = ['road', 'tideline', 'vesper', 'dawnglass', 'upland', 'bastion', 'stormward', 'meridian']; // the order of LOOT
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(), icons = new Map(), LIST = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', '_glow']; loader.register(p => sharedFaces(p) || {});
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(), icons = new Map(), LIST = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', '_glow']; if (PHONE) loader.register(p => sharedFaces(p));
 const load = name => { if (!files.has(name)) { const p = loader.loadAsync(`people/${name}.glb`); files.set(name, p); p.catch(() => files.delete(name)); } return files.get(name); };
 const folder = (who, slot, i) => who !== 'sella' && (i < 0 || slot === 'helm' || slot === 'gloves') ? who : 'gear';
 const piece = (slot, i, who) => load(`${folder(who, slot, i)}/${slot}-${i < 0 ? 'plain' : SETS[i]}`), whole = (wear, who) => Promise.all([load(`${who === 'sella' ? 'gear' : who}/base`), ...SLOTS.map((s, n) => piece(s, wear[n], who))]);
