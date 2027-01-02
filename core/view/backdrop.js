@@ -245,7 +245,7 @@ export function createBackdrop({renderer, scene, screen, sky = null, stays = []}
     paint(camera, live, show, e[5] * screen.h / 2 / Math.max(1, camera.position.z) /* the same shapes as on the road: on the simplest ones the light flickers as they turn */); return true;
   }
   // The far things still throw their shadows: they are hidden only once three.js has begun with the shadows.
-  const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate) return cast.apply(this, a); const l = [...hidden]; show(); slightly(scene, 0, () => twins(a[0].length === 1 && a[0][0].isDirectionalLight ? a[0][0] : null, () => cast.apply(this, a))); hide(l); };
+  const shadows = renderer.shadowMap, cast = shadows.render; shadows.render = function (...a) { if (!shadows.needsUpdate) return cast.apply(this, a); const l = [...hidden]; show(); slightly(scene, 0, () => twins(a[0].length === 1 && a[0][0].isDirectionalLight ? a[0][0] : null, () => cast.apply(this, a))); hide(l); renderer.info.render.frame++; }; /* three.js sends the places of a crowd once for each number of this: what was drawn into the shadows with other places would count as sent, and the part on show had none at all. Its corners then met in the middle, and black strips lay over the title screen (Mac, 2 January 2027) */
   // The piece of sky round a sun or moon that moves, with the mist, rays and glass over it. It lies endlessly far off, so the one picture is right for the mirror in the water too.
   let orb = null, rests = 0; const course = [], HAD = 2.5 * 16 /* pictures: as old as the older backdrop can be */, WIDE = .075 /* the largest moon and some room */, D = new T.Vector3();
   function orbit(camera) {
