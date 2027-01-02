@@ -9,7 +9,7 @@ import {mergeGeometries} from '../vendor/utils/BufferGeometryUtils.js';
 import {Look} from './ink.js';
 import {PHONE, spare} from './mat.js';
 import {MeshoptSimplifier as Simplifier} from '../vendor/meshopt_simplifier.module.js';
-const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(); loader.register(p => sharedFaces(p) || {});
+const PI = Math.PI, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map(); if (PHONE) loader.register(p => sharedFaces(p));
 export const FACES = ['wren', 'tobin', 'noor', 'idris', 'mei', 'ren', 'marta', 'aldo'], JOBS = ['wanderer', 'villager', 'builder', 'farmer', 'archer', 'knight', 'mender'];
 export const detail = {lines: true}; // the drawn lines go when the computer is slow
 export const lightReady = () => Simplifier.ready;
@@ -45,7 +45,7 @@ function sleeper(blob, how) {
 }
 const asleep = t => !!t?.userData.wake && !t.version;
 /** for GLTFLoader.register: takes the place of its own reader for these pictures */
-export const sharedFaces = parser => PHONE ? {name: 'EXT_texture_webp', loadTexture: i => parser.json.images[parser.json.textures[i].extensions?.EXT_texture_webp?.source ?? parser.json.textures[i].source]?.bufferView === undefined ? null : faceOf(parser, i)} : null;
+export const sharedFaces = parser => ({name: 'EXT_texture_webp', loadTexture: i => parser.json.images[parser.json.textures[i].extensions?.EXT_texture_webp?.source ?? parser.json.textures[i].source]?.bufferView === undefined ? null : faceOf(parser, i)});
 /** unpacks the faces of a figure now, so that it can be shown at once */
 export const wakeFaces = scene => { const all = []; scene.traverse(o => { if (asleep(o.material?.map)) all.push(o.material.map.userData.wake()); }); return Promise.all(all); };
 // Cloth, leather and metal become one mesh: fewer things to draw for a big army. How shiny each point is stays with the point.
