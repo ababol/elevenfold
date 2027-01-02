@@ -3,7 +3,7 @@ import * as T from 'three';
 import {openGpu} from '../gpu/gpu.js';
 import {S, X, Y, rnd, lerp, clamp01, smooth} from './kit.js';
 import {dressLand, FINE, style, shared, loadTextures, solid, leaves, glass, wreck, PHONE, WEBKIT, CALM} from './mat.js';
-import {M, MAT, load, have, still as model, figure, relod} from './models.js';
+import {M, MAT, load, have, still as model, figure, relod, slightly} from './models.js';
 import {makeWorld, NATURE, LAND, groundAt} from './world.js';
 import {makeSky} from './sky.js';
 import {createSecond} from './friend.js'; // the aviator, when two play
@@ -575,7 +575,7 @@ function lookThrough(dt) {
   dressTown(); showBanners(); showThings(0); for (const s of slots) if (s.gate) turnDoor(s, 0, still); showPeople(0);
   const gateFine = light(hourOf(0), 0, fx, !!shared.uCanal);
   ways3.hide();
-  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; r.shadowMap.needsUpdate = true; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); r.render(scene, other); if (window.GPU && GPU.count.skipped !== missing) l.age = now - 19.5; /* something in it has no program yet: taken again soon */ r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; screen.fresh = true; /* its shadows are of the other place */
+  const r = renderer, auto = r.autoClear, sh = r.shadowMap.needsUpdate; r.autoClear = true; const shades = r.shadowMap.needsUpdate = !PHONE || !sun.shadow.map; W.far.position.set(x * 0.9, 0, dist * 0.9 - 8); scene.updateMatrixWorld(); paintBlades(r, other); r.setRenderTarget(l.target); if (PHONE) slightly(scene, 0, () => r.render(scene, other)); else r.render(scene, other); if (window.GPU && GPU.count.skipped !== missing) l.age = now - 19.5; /* something in it has no program yet: taken again soon */ r.setRenderTarget(null); r.autoClear = auto; r.shadowMap.needsUpdate = sh; if (shades) screen.fresh = true; /* its shadows are of the other place */ else screen.spare = true; /* phones: without shadows, or mirror, shadows and all eight strips of the far land had to be drawn anew in this same picture: 1,300 drawing orders instead of 240, a stop every two seconds of each dusk in a town with a portal (Arnaud, 1 January 2027) */
   // A portal render borrowed the lamps and pool positions at its destination.
   // Restore them this frame even on a phone between scheduled light updates.
   shared.uFine.value = gateFine;
