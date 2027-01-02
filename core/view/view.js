@@ -106,7 +106,7 @@ async function finish(tell) { // behind the loading screen after Play: the rest 
   const me = early; me.hurry = true; between.picture = null; me.tell = tell; await me.ready; if (!me.over) await wholeRoad(v => tell(0.8 + 0.15 * v), me); if (!me.over) await all3?.run(breath, v => tell(0.95 + 0.05 * v)); me.end();
 }
 /** begins it, once the title screen only waits for its drawing programs: on an iPhone that takes 10 s at the first start, and the page has nothing to do meanwhile */
-export function prepareLater() { if (early) { letRest(); early.ready = warmPhone().catch(e => console.warn('Not prepared', e)); } }
+export function prepareLater() { if (early) { Promise.race([early.seen, new Promise(ok => setTimeout(ok, 1000))]).then(letRest); /* a later start shows the title screen within that second, and the files would only hold it up */ early.ready = warmPhone().catch(e => console.warn('Not prepared', e)); } }
 async function wholeRoad(tell, me = {}) { // the whole road is really drawn, piece by piece, and the city also at night
   while (!screen.ready()) await rested(); const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x);
   for (const [i, x] of places.entries()) { if (me.over) return; const was = {x: p.x, cam, state, light: clock.light}; p.x = x; cam = x - VIEW.w / 2; state = 'play'; if (!i) clock.light = 2; views.snap = screen.fresh = true; /* fresh: with its mirror and shadows */ try { draw3(0, false); } finally { p.x = was.x; cam = was.cam; state = was.state; clock.light = was.light; } tell((i + 1) / places.length); await breath(); }
