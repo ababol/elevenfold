@@ -97,7 +97,7 @@ async function warmComputer() {
 }
 // Phones with the title screen first. early: null, or what is still to do; main.js asks for the rest of it (finish) when Play is pressed.
 export let early = null; async function warmPhone() {
-  const calm = calmly(), pause = () => early.hurry ? breath() : calm(), files = [...REST, ...AREA_MODELS], look = setInterval(() => early.tell(0.4 * files.filter(have).length / files.length), 250);
+  const calm = calmly(), pause = () => early.hurry || !early.shown ? breath() : calm(), files = [...REST, ...AREA_MODELS], look = setInterval(() => early.tell(0.4 * files.filter(have).length / files.length), 250);
   await rest.catch(() => {}); clearInterval(look); await elfReady; await ways3.ready(); do await pause(); while (!scene.environment && !early.hurry); screen.ready();
   for (let i = 0; i < 2; i++) { atBoss(() => own3.boss?.(0)); await pause(); } for (const job of atBoss(() => own3.ahead?.(hero, party())) || []) { await pause(); atBoss(job); }
   const all = makeWarm(); await all.run(pause, v => early.tell(0.4 + 0.4 * v), true); all3 = all; await pause(); sky3.mirror(scene, 'ahead', true); window.prepared = true;
@@ -105,14 +105,14 @@ export let early = null; async function warmPhone() {
 async function finish(tell) { // behind the loading screen after Play: the rest of it at full speed, then the whole road
   const me = early; me.hurry = true; between.picture = null; me.tell = tell; await me.ready; if (!me.over) await wholeRoad(v => tell(0.8 + 0.15 * v), me); if (!me.over) await all3?.run(breath, v => tell(0.95 + 0.05 * v)); me.end();
 }
-/** begins it, once the title screen is there */
-export function prepareLater() { if (early) { if (!early.hurry && !early.over) between.picture = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok))); letRest(); early.ready = warmPhone().catch(e => console.warn('Not prepared', e)); } }
+/** begins it, once the title screen only waits for its drawing programs: on an iPhone that takes 10 s at the first start, and the page has nothing to do meanwhile */
+export function prepareLater() { if (early) { letRest(); early.ready = warmPhone().catch(e => console.warn('Not prepared', e)); } }
 async function wholeRoad(tell, me = {}) { // the whole road is really drawn, piece by piece, and the city also at night
   while (!screen.ready()) await rested(); const places = [p.x]; for (let x = Math.max(WORLD.min, -1200); x < Math.min(WORLD.max, 1e4); x += 800) places.push(x);
   for (const [i, x] of places.entries()) { if (me.over) return; const was = {x: p.x, cam, state, light: clock.light}; p.x = x; cam = x - VIEW.w / 2; state = 'play'; if (!i) clock.light = 2; views.snap = screen.fresh = true; /* fresh: with its mirror and shadows */ try { draw3(0, false); } finally { p.x = was.x; cam = was.cam; state = was.state; clock.light = was.light; } tell((i + 1) / places.length); await breath(); }
 }
 export async function prepare3(arrived) {
-  if (!PHONE) { if (!window.KEEP) warmComputer(); return; } if (EARLY && !arrived) { window.prepared = false; early = {over: false, hurry: false, tell() {}, finish, end() { if (this.over) return; between.picture = null; this.over = window.prepared = true; views.snap = views.fresh = screen.fresh = true; }}; return; } letRest(); const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
+  if (!PHONE) { if (!window.KEEP) warmComputer(); return; } if (EARLY && !arrived) { window.prepared = false; early = {over: false, hurry: false, shown: false, tell() {}, finish, show() { this.shown = true; if (!this.hurry && !this.over) between.picture = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok))); } /* from now on somebody looks at the title screen */, end() { if (this.over) return; between.picture = null; this.over = window.prepared = true; views.snap = views.fresh = screen.fresh = true; }}; return; } letRest(); const tell = v => window.onLoading?.(0.4 + 0.6 * v), late = () => rest.catch(() => {}).then(() => { warm3 ||= makeWarm(); });
   const files = [...REST, ...AREA_MODELS], look = setInterval(() => tell(0.3 * files.filter(have).length / files.length), 250);
   const here = await Promise.race([rest.then(() => elfReady).then(() => ways3.ready()).then(() => true, () => true), new Promise(ok => setTimeout(ok, PATIENCE * 1000))]); clearInterval(look); window.prepared = here; if (!here) return late(); // a slow line: play with what is there, the rest is prepared while playing
   views.fresh = true; light(clock.light); /* the light things mirror and the lamps come first: every program is another one without them */ screen.ready(); await breath(); const all = all3 = makeWarm(); await all.run(breath, v => tell(0.3 + 0.5 * v));
