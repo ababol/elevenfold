@@ -191,6 +191,7 @@ window.cap = PHONE ? 60 : 0; window.painted = 0; // pictures a second at most, 0
 const missing = () => GPU.count.skipped - (GPU.count.wet || 0); // but for the water's mirror
 const PATIENCE = 40; let curtain = null, cover = null;
 if (PHONE && window.GPU) GPU.plays = () => state === 'play' && menu.mode !== 'title' && !intro.on && !gate && !curtain; // then the helpers leave the phone to the game
+if (PHONE && window.GPU) GPU.loads = () => !!byId('wait');
 const ranked = (rank, ...a) => { helpers.rank = rank; try { draw3(...a); } finally { helpers.rank = 0; } }; // only what this picture itself needs is urgent, not what is prepared in the background meanwhile
 function hold() {
   if (!helpers || helpers.quick || coop.on) return; const n = missing(); ranked(2, 0, false); const film = intro.on && window.prepared === false; if (missing() === n && !film) return;
