@@ -356,7 +356,7 @@ class Forge {
   /** the browser still knows the programs from an earlier start: a few ms each. The middle one of the last 15 counts, so a single slow one changes nothing */
   timed(ms) {
     (this.took ||= []).push(ms); if (this.took.length > 15) this.took.shift();
-    if (this.list && this.first === undefined && this.took.length > 11) { this.first = this.took.slice(6).sort((a, b) => a - b)[3] >= 40; if (!this.first) this.soon.length = 0; } // with a list, programs 7 to 12 say whether this is a first start. The first ones are always slow, because the helpers are only just waking up, and later ones say nothing: a program that is much like another one is quick too. Not a first start: the browser knows them all
+    if (this.list && this.first === undefined && (this.timings = (this.timings || 0) + 1) > 31) { this.first = this.took.slice(-12).sort((a, b) => a - b)[6] >= 40; if (!this.first) this.soon.length = 0; } // with a list, programs 21 to 32 say whether this is a first start (on a Mac 340 to 370 ms, else 4). The first ones are always slow, because the helpers are only just waking up, and later ones say nothing: a program that is much like another one is quick too. Not a first start: the browser knows them all
   }
   get pace() { const l = [...this.took || []].sort((a, b) => a - b); return l[l.length >> 1]; } get quick() { return this.first !== undefined ? !this.first : this.pace < 40; }
   /** until everything of this rank and above is there, and with rank 0 also used once. tell(0 to 1) */
