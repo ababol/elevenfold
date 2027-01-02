@@ -269,6 +269,7 @@ export function createLevel(o) {
   return {
     view: inFrame,
     late: W.tracks && (dt => W.tracks(dt, o.actors)),
+    flat: () => isle.on, // phones: the rocks round the boss's island move, so no stored picture of them (core/view/backdrop.js). Drawn directly it is fewer triangles
     boss(dt) {
       // An arrow can wake the Nautilus while the camera is still outside its lair.
       const shade = awake() || gate ? 1 : 0;
